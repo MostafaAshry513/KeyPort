@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.EditorSearcher
 
 /**
  * KeyPort: keyboard-first native editor.
@@ -61,11 +62,22 @@ class MainActivity : ComponentActivity() {
     private var workspace by mutableStateOf<Workspace?>(null)
     private var sidebar by mutableStateOf(false)
 
-    private enum class Focus { EDITOR, TREE, PALETTE }
+    private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO }
     private var focus by mutableStateOf(Focus.EDITOR)
     private var query by mutableStateOf("")
     private var paletteSel by mutableIntStateOf(0)
     private var matches by mutableStateOf<List<Entry>>(emptyList())
+
+    // Find / replace / go to line
+    private var findText by mutableStateOf("")
+    private var replText by mutableStateOf("")
+    private var replMode by mutableStateOf(false)
+    private var inReplField by mutableStateOf(false)
+    private var caseSens by mutableStateOf(false)
+    private var useRegex by mutableStateOf(false)
+    private var findInfo by mutableStateOf("")
+    private var gotoText by mutableStateOf("")
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private val prefs by lazy { getSharedPreferences("keyport", Context.MODE_PRIVATE) }
 
@@ -129,9 +141,17 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                             )
+                            if (focus == Focus.FIND) FindBar()
+                            if (focus == Focus.GOTO) {
+                                Text(
+                                    text = "Go to line: $gotoText\u2588   (Enter go, Esc cancel)",
+                                    color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                                )
+                            }
                             Text(
                                 text = "${Syntax.languageName(doc?.scope)}   $cursorText   $themeName   " +
-                                    "Ctrl+P files  Ctrl+B tree  Ctrl+O open  Ctrl+S save  Ctrl+W close",
+                                    "Ctrl+P files  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+S save",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
@@ -173,6 +193,30 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun FindBar() {
+        val hi = Color.White
+        val lo = Color(0xFF9DA0A8)
+        Column(Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp)) {
+            Text(
+                text = "Find: $findText" + (if (!inReplField) "\u2588" else "") + "   $findInfo   " +
+                    (if (caseSens) "[Aa]" else "[aa]") + (if (useRegex) " [.*]" else " [  ]"),
+                color = if (!inReplField) hi else lo, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+            )
+            if (replMode) {
+                Text(
+                    text = "Repl: $replText" + (if (inReplField) "\u2588" else ""),
+                    color = if (inReplField) hi else lo, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                )
+            }
+            Text(
+                text = "Enter next  Shift+Enter prev  Alt+C case  Alt+R regex" +
+                    (if (replMode) "  Tab field  Enter(repl) replace  Ctrl+Enter all" else "  Ctrl+H replace"),
+                color = lo, fontSize = 10.sp, maxLines = 1,
+            )
         }
     }
 
@@ -230,6 +274,13 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) paletteKey(event)
             return true
         }
+        if (focus == Focus.FIND || focus == Focus.GOTO) {
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (barKey(event)) return true
+            } else if (!event.isCtrlPressed) {
+                return true
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val ctrl = event.isCtrlPressed
             val alt = event.isAltPressed
@@ -241,6 +292,9 @@ class MainActivity : ComponentActivity() {
                         return true
                     }
                     KeyEvent.KEYCODE_P -> { openPalette(); return true }
+                    KeyEvent.KEYCODE_F -> { openFind(false); return true }
+                    KeyEvent.KEYCODE_H -> { openFind(true); return true }
+                    KeyEvent.KEYCODE_G -> { gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
                     KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true }
                     KeyEvent.KEYCODE_N -> { newDoc(); return true }
@@ -312,6 +366,113 @@ class MainActivity : ComponentActivity() {
             }
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
         }
+    }
+
+    private fun openFind(replace: Boolean) {
+        val ed = editor ?: return
+        replMode = replace
+        inReplField = false
+        val c = ed.cursor
+        if (c.isSelected) {
+            val sel = ed.text.substring(c.left, c.right)
+            if (sel.isNotEmpty() && !sel.contains('\n')) findText = sel
+        }
+        focus = Focus.FIND
+        runSearch(jump = true)
+    }
+
+    private fun closeBar() {
+        runCatching { editor?.searcher?.stopSearch() }
+        findInfo = ""
+        goFocus(Focus.EDITOR)
+    }
+
+    private fun runSearch(jump: Boolean) {
+        val ed = editor ?: return
+        if (findText.isEmpty()) {
+            runCatching { ed.searcher.stopSearch() }
+            findInfo = ""
+            return
+        }
+        try {
+            val type = if (useRegex) EditorSearcher.SearchOptions.TYPE_REGULAR_EXPRESSION
+            else EditorSearcher.SearchOptions.TYPE_NORMAL
+            ed.searcher.search(findText, EditorSearcher.SearchOptions(type, !caseSens))
+        } catch (e: Exception) {
+            findInfo = "bad pattern"
+            return
+        }
+        handler.postDelayed({
+            if (focus != Focus.FIND) return@postDelayed
+            if (jump) runCatching { ed.searcher.gotoNext() }
+            refreshInfo()
+        }, 150)
+    }
+
+    private fun refreshInfo() {
+        val ed = editor ?: return
+        findInfo = runCatching {
+            val n = ed.searcher.matchedPositionCount
+            if (n == 0) "no matches" else "${ed.searcher.currentMatchedPositionIndex + 1}/$n"
+        }.getOrDefault("")
+    }
+
+    /** Key handling while the find or go-to bar is open. True when consumed. */
+    private fun barKey(event: KeyEvent): Boolean {
+        val ctrl = event.isCtrlPressed
+        val alt = event.isAltPressed
+        val shift = event.isShiftPressed
+        val k = event.keyCode
+        if (focus == Focus.GOTO) {
+            when (k) {
+                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    val n = gotoText.toIntOrNull()
+                    goFocus(Focus.EDITOR)
+                    if (n != null) editor?.let { it.jumpToLine((n - 1).coerceIn(0, it.text.lineCount - 1)) }
+                }
+                KeyEvent.KEYCODE_DEL -> gotoText = gotoText.dropLast(1)
+                else -> if (!ctrl && !alt) {
+                    val c = event.unicodeChar
+                    if (c in '0'.code..'9'.code) gotoText += c.toChar() else return true
+                } else return false
+            }
+            return true
+        }
+        // FIND
+        if (ctrl && k == KeyEvent.KEYCODE_ENTER) {
+            if (replMode) runCatching { editor?.searcher?.replaceAll(replText) { refreshInfo() } }
+            return true
+        }
+        if (alt && k == KeyEvent.KEYCODE_C) { caseSens = !caseSens; runSearch(false); return true }
+        if (alt && k == KeyEvent.KEYCODE_R) { useRegex = !useRegex; runSearch(false); return true }
+        if (ctrl) return when (k) {
+            KeyEvent.KEYCODE_F -> { replMode = false; inReplField = false; true }
+            KeyEvent.KEYCODE_H -> { replMode = true; true }
+            else -> false // other shortcuts (save, tabs, ...) keep working
+        }
+        when (k) {
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> closeBar()
+            KeyEvent.KEYCODE_TAB -> if (replMode) inReplField = !inReplField
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                val s = editor?.searcher ?: return true
+                runCatching {
+                    if (inReplField) { s.replaceCurrentMatch(replText); s.gotoNext() }
+                    else if (shift) s.gotoPrevious() else s.gotoNext()
+                }
+                handler.postDelayed({ refreshInfo() }, 100)
+            }
+            KeyEvent.KEYCODE_DEL -> {
+                if (inReplField) replText = replText.dropLast(1) else { findText = findText.dropLast(1); runSearch(true) }
+            }
+            else -> if (!alt) {
+                val c = event.unicodeChar
+                if (c > 31 && c != 127) {
+                    if (inReplField) replText += c.toChar() else { findText += c.toChar(); runSearch(true) }
+                }
+            }
+        }
+        return true
     }
 
     private fun openPalette() {

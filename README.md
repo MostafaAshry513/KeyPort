@@ -18,6 +18,8 @@ Built on [Sora Editor](https://github.com/Rosemoe/sora-editor). Debug APKs are o
 | Ctrl+Shift+O | Open a folder (project) |
 | Ctrl+B | Show / hide the file tree |
 | Ctrl+Shift+E | Focus the file tree (arrows or J/K move, Right/Left expand/collapse, Enter opens, Esc back to editor) |
+| Ctrl+F / Ctrl+H | Find / find and replace (Enter next, Shift+Enter previous, Tab switches field, Ctrl+Enter replace all, Alt+C case, Alt+R regex, Esc closes) |
+| Ctrl+G | Go to line |
 | Ctrl+P | Quick open: type part of a file name, Up/Down or Ctrl+N pick, Enter opens, Esc cancels |
 | Ctrl+Z / Ctrl+Y, Ctrl+A/C/X/V | Undo, redo, select all, copy, cut, paste (editor built-ins) |
 
@@ -26,7 +28,7 @@ Built on [Sora Editor](https://github.com/Rosemoe/sora-editor). Debug APKs are o
 1. Dark theme and syntax colors (done: darcula default, 4 themes, 10 languages)
 2. Tabs and multi-file (done)
 3. File tree and quick-open (Ctrl+P) (done)
-4. Find / replace, go to line
+4. Find / replace, go to line (done)
 5. Smart completion (Python first)
 6. In-app terminal and SSH to a server
 7. Remote projects over SSH/SFTP, git, command palette
