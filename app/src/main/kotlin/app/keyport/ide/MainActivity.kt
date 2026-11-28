@@ -97,6 +97,11 @@ class MainActivity : ComponentActivity() {
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
         Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
+        Cmd("Edit: Select Next Occurrence", "Ctrl+D") { editOp { EditOps.selectNext(it) } },
+        Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
+        Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
+        Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
+        Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
     ) }
@@ -112,6 +117,8 @@ class MainActivity : ComponentActivity() {
     private var gotoText by mutableStateOf("")
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    private var fontSize = 14f
+    private var wrap = false
     private var termOpen by mutableStateOf(false)
     private var term: TerminalPane? = null
     private val vault by lazy { SshVault(this) }
@@ -140,6 +147,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        fontSize = prefs.getFloat("font", 14f)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
@@ -161,7 +169,11 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
                                 factory = { ctx ->
                                     CodeEditor(ctx).also { ed ->
-                                        ed.setTextSize(14f)
+                                        ed.setTextSize(fontSize)
+                                        ed.tabWidth = 4
+                                        ed.props.stickyScroll = true
+                                        ed.isHighlightCurrentLine = true
+                                        ed.isWordwrap = wrap
                                         ed.typefaceText = Typeface.MONOSPACE
                                         ed.colorScheme = Syntax.colorScheme()
                                         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
@@ -348,6 +360,10 @@ class MainActivity : ComponentActivity() {
                         return true
                     }
                     KeyEvent.KEYCODE_P -> { openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
+                    KeyEvent.KEYCODE_D -> if (focus == Focus.EDITOR) { editOp { EditOps.selectNext(it) }; return true }
+                    KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { editOp { EditOps.selectLine(it) }; return true }
+                    KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { zoom(2f); return true }
+                    KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { zoom(-2f); return true }
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
@@ -366,6 +382,7 @@ class MainActivity : ComponentActivity() {
             }
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
+                    KeyEvent.KEYCODE_Z -> { toggleWrap(); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
@@ -546,6 +563,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         return true
+    }
+
+    private fun zoom(d: Float) {
+        fontSize = (fontSize + d).coerceIn(8f, 40f)
+        editor?.setTextSize(fontSize)
+        prefs.edit().putFloat("font", fontSize).apply()
+    }
+
+    private fun toggleWrap() {
+        wrap = !wrap
+        editor?.isWordwrap = wrap
+        toast(if (wrap) "Word wrap on" else "Word wrap off")
     }
 
     private fun editOp(f: (CodeEditor) -> Unit) {

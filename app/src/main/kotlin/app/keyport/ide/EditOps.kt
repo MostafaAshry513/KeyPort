@@ -96,4 +96,30 @@ object EditOps {
         }
         t.endBatchEdit()
     }
+
+    fun selectLine(ed: CodeEditor) {
+        val (a, b) = ed.range()
+        val t = ed.text
+        if (b < t.lineCount - 1) ed.setSelectionRegion(a, 0, b + 1, 0) else ed.setSelectionRegion(a, 0, b, ed.len(b))
+    }
+
+    /** Ctrl+D: select the word, then each next occurrence (wraps). Single selection, not multi-cursor. */
+    fun selectNext(ed: CodeEditor) {
+        val c = ed.cursor
+        if (!c.isSelected) {
+            ed.selectWord(c.leftLine, c.leftColumn)
+            return
+        }
+        val t = ed.text
+        val needle = t.substring(c.left, c.right)
+        if (needle.isEmpty()) return
+        val all = t.toString()
+        var i = all.indexOf(needle, c.right)
+        if (i < 0) i = all.indexOf(needle)
+        if (i < 0) return
+        val s = t.indexer.getCharPosition(i)
+        val e = t.indexer.getCharPosition(i + needle.length)
+        ed.setSelectionRegion(s.line, s.column, e.line, e.column)
+        ed.ensureSelectionVisible()
+    }
 }
