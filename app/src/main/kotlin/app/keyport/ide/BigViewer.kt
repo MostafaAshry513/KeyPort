@@ -86,7 +86,6 @@ class BigViewerState(val title: String, val file: File) {
             KeyEvent.KEYCODE_PAGE_UP -> jump(top - page)
             KeyEvent.KEYCODE_MOVE_HOME -> jump(0)
             KeyEvent.KEYCODE_MOVE_END -> jump((index?.lineCount ?: 1) - page)
-            KeyEvent.KEYCODE_END -> jump((index?.lineCount ?: 1) - page)
             KeyEvent.KEYCODE_G -> if (e.isCtrlPressed || !e.isShiftPressed) { prompt = "g"; input = "" }
             KeyEvent.KEYCODE_F -> if (e.isCtrlPressed) { prompt = "f"; input = "" }
             KeyEvent.KEYCODE_SLASH -> { prompt = "f"; input = "" }
