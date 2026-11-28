@@ -1,0 +1,161 @@
+package app.keyport.ide
+
+/** Pure text edit: replace [start,end) with [insert], then put caret/selection at [selStart,selEnd]. */
+data class TextEdit(val start: Int, val end: Int, val insert: String, val selStart: Int, val selEnd: Int = selStart) {
+    fun apply(text: String): String = text.substring(0, start) + insert + text.substring(end)
+}
+
+/** Bracket match / jump / auto-close / surround as pure functions over text. */
+object BracketTools {
+    private const val OPEN = "([{"
+    private const val CLOSE = ")]}"
+    private const val QUOTES = "\"'`"
+
+    /** true for chars that are real code (not inside string/comment). */
+    fun codeMask(text: String, lineComments: List<String> = listOf("//"), blockComments: Boolean = true): BooleanArray {
+        val n = text.length
+        val m = BooleanArray(n) { true }
+        var i = 0
+        while (i < n) {
+            val c = text[i]
+            if (blockComments && c == '/' && i + 1 < n && text[i + 1] == '*') {
+                val e = text.indexOf("*/", i + 2).let { if (it < 0) n else it + 2 }
+                for (k in i until e) m[k] = false
+                i = e; continue
+            }
+            val lc = lineComments.firstOrNull { text.startsWith(it, i) }
+            if (lc != null) {
+                val e = text.indexOf('\n', i).let { if (it < 0) n else it }
+                for (k in i until e) m[k] = false
+                i = e; continue
+            }
+            if (c in QUOTES) {
+                val lineEnd = text.indexOf('\n', i).let { if (it < 0) n else it }
+                var j = i + 1
+                var close = -1
+                val limit = if (c == '`') n else lineEnd
+                while (j < limit) {
+                    if (text[j] == '\\') { j += 2; continue }
+                    if (text[j] == c) { close = j; break }
+                    j++
+                }
+                // lifetimes / apostrophes: single quote only counts as a char literal if short
+                if (c == '\'' && (close < 0 || !(close == i + 2 || text.getOrNull(i + 1) == '\\'))) { i++; continue }
+                if (close < 0) { i++; continue }
+                for (k in i..close) m[k] = false
+                i = close + 1; continue
+            }
+            i++
+        }
+        return m
+    }
+
+    /** Index of the bracket matching the one at [pos], or null. */
+    fun findMatch(text: String, pos: Int, mask: BooleanArray = codeMask(text)): Int? {
+        if (pos !in text.indices || !mask[pos]) return null
+        val c = text[pos]
+        val o = OPEN.indexOf(c)
+        if (o >= 0) {
+            var d = 0
+            for (i in pos until text.length) {
+                if (!mask[i]) continue
+                if (text[i] == c) d++ else if (text[i] == CLOSE[o]) { d--; if (d == 0) return i }
+            }
+            return null
+        }
+        val k = CLOSE.indexOf(c)
+        if (k >= 0) {
+            var d = 0
+            for (i in pos downTo 0) {
+                if (!mask[i]) continue
+                if (text[i] == c) d++ else if (text[i] == OPEN[k]) { d--; if (d == 0) return i }
+            }
+        }
+        return null
+    }
+
+    /** Bracket adjacent to caret (char after caret first, then before) and its match: (bracketPos, matchPos). */
+    fun matchAt(text: String, caret: Int): Pair<Int, Int>? {
+        val mask = codeMask(text)
+        for (p in intArrayOf(caret, caret - 1)) {
+            if (p in text.indices && (text[p] in OPEN || text[p] in CLOSE)) {
+                val m = findMatch(text, p, mask)
+                if (m != null) return p to m
+            }
+        }
+        return null
+    }
+
+    /** Caret position to jump to for "go to matching bracket" (just after the match for closers, before for openers). */
+    fun jumpTarget(text: String, caret: Int): Int? {
+        val (p, m) = matchAt(text, caret) ?: return null
+        return if (m > p) m + 1 else m
+    }
+
+    /** Index of the innermost unclosed opening bracket before caret (for "select enclosing"). */
+    fun enclosing(text: String, caret: Int): Pair<Int, Int>? {
+        val mask = codeMask(text)
+        val stack = ArrayDeque<Int>()
+        for (i in 0 until minOf(caret, text.length)) {
+            if (!mask[i]) continue
+            if (text[i] in OPEN) stack.addLast(i)
+            else if (text[i] in CLOSE && stack.isNotEmpty() && OPEN.indexOf(text[stack.last()]) == CLOSE.indexOf(text[i])) stack.removeLast()
+        }
+        while (stack.isNotEmpty()) {
+            val o = stack.removeLast()
+            val c = findMatch(text, o, mask)
+            if (c != null && c >= caret) return o to c
+        }
+        return null
+    }
+
+    private fun isWordChar(c: Char) = c.isLetterOrDigit() || c == '_'
+
+    /** Edit for typing [typed] at caret with no selection; null = let the editor insert it normally. */
+    fun autoClose(text: String, caret: Int, typed: Char): TextEdit? {
+        val next = text.getOrNull(caret)
+        val prev = text.getOrNull(caret - 1)
+        if (typed in CLOSE && next == typed) return TextEdit(caret, caret + 1, "", caret + 1) // type-over
+        if (typed in QUOTES) {
+            if (next == typed) return TextEdit(caret, caret + 1, "", caret + 1)
+            if (prev != null && (isWordChar(prev) || prev == typed)) return null // apostrophe / """ start
+            if (next != null && isWordChar(next)) return null
+            return TextEdit(caret, caret, "$typed$typed", caret + 1)
+        }
+        val o = OPEN.indexOf(typed)
+        if (o >= 0) {
+            if (next != null && !next.isWhitespace() && next !in CLOSE && next != ',' && next != ';') return null
+            return TextEdit(caret, caret, "$typed${CLOSE[o]}", caret + 1)
+        }
+        return null
+    }
+
+    /** Backspace between an empty pair "()" deletes both. */
+    fun backspace(text: String, caret: Int): TextEdit? {
+        val p = text.getOrNull(caret - 1) ?: return null
+        val n = text.getOrNull(caret) ?: return null
+        val ok = (OPEN.indexOf(p).let { it >= 0 && CLOSE[it] == n }) || (p in QUOTES && p == n)
+        return if (ok) TextEdit(caret - 1, caret + 1, "", caret - 1) else null
+    }
+
+    /** Wrap selection when typing an opener or quote; selection stays on the inner text. */
+    fun surround(text: String, selStart: Int, selEnd: Int, typed: Char): TextEdit? {
+        if (selStart >= selEnd) return null
+        val o = OPEN.indexOf(typed)
+        val close = when { o >= 0 -> CLOSE[o]; typed in QUOTES -> typed; else -> return null }
+        val inner = text.substring(selStart, selEnd)
+        return TextEdit(selStart, selEnd, "$typed$inner$close", selStart + 1, selEnd + 1)
+    }
+
+    /** Enter between {} / () / [] : put the closer on its own line, caret on an indented middle line. */
+    fun enterBetween(text: String, caret: Int, indentUnit: String = "    "): TextEdit? {
+        val p = text.getOrNull(caret - 1) ?: return null
+        val n = text.getOrNull(caret) ?: return null
+        val o = OPEN.indexOf(p)
+        if (o < 0 || CLOSE[o] != n) return null
+        val ls = text.lastIndexOf('\n', caret - 1) + 1
+        val indent = text.substring(ls, caret).takeWhile { it == ' ' || it == '\t' }
+        val ins = "\n$indent$indentUnit\n$indent"
+        return TextEdit(caret, caret, ins, caret + 1 + indent.length + indentUnit.length)
+    }
+}

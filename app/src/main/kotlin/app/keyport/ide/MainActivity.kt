@@ -116,8 +116,10 @@ class MainActivity : ComponentActivity() {
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
-        Cmd("Python: Outline (symbols)", "Alt+O") { lspOutline() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
+        Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
+        Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
+        Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
@@ -154,6 +156,8 @@ class MainActivity : ComponentActivity() {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private var fontSize = 14f
+    private val settingsFile by lazy { java.io.File(filesDir, "settings.json") }
+    private var tabSize = 4
     private var wrap = false
     private var termOpen by mutableStateOf(false)
     private var term: TerminalPane? = null
@@ -185,6 +189,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         autosave = prefs.getBoolean("autosave", false)
+        tabSize = prefs.getInt("tab", 4)
         fontSize = prefs.getFloat("font", 14f)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
         Syntax.init(this, themeName)
@@ -213,7 +218,7 @@ class MainActivity : ComponentActivity() {
                                 factory = { ctx ->
                                     CodeEditor(ctx).also { ed ->
                                         ed.setTextSize(fontSize)
-                                        ed.tabWidth = 4
+                                        ed.tabWidth = tabSize
                                         ed.props.stickyScroll = true
                                         ed.isHighlightCurrentLine = true
                                         ed.isWordwrap = wrap
@@ -463,6 +468,8 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_G -> if (shift) { openPalette(PalMode.GIT); return true } else { gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
+                    KeyEvent.KEYCODE_COMMA -> if (focus == Focus.EDITOR) { openSettings(); return true }
+                    KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { jumpBracket(); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, false) }; return true }
@@ -479,7 +486,7 @@ class MainActivity : ComponentActivity() {
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { toggleWrap(); return true }
-                    KeyEvent.KEYCODE_O -> { lspOutline(); return true }
+                    KeyEvent.KEYCODE_O -> { outline(); return true }
                     KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
@@ -864,6 +871,63 @@ class MainActivity : ComponentActivity() {
         if (lsp != null || lspWarming) return
         lspWarming = true
         Thread { try { ensureLsp() } finally { lspWarming = false } }.start()
+    }
+
+    private fun settingsFromPrefs(): Settings = Settings(
+        fontSize = fontSize, tabSize = tabSize, theme = themeName, wordWrap = wrap,
+        autosave = if (autosave) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF,
+    )
+
+    private fun applySettings(s: Settings) {
+        fontSize = s.fontSize; tabSize = s.tabSize; wrap = s.wordWrap
+        autosave = s.autosave != AutosaveMode.OFF
+        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("autosave", autosave).apply()
+        editor?.let { it.setTextSize(fontSize); it.tabWidth = tabSize; it.isWordwrap = wrap }
+        if (s.theme != themeName && s.theme in Syntax.themes) {
+            themeName = s.theme
+            Syntax.setTheme(s.theme)
+            editor?.let { ed -> ed.colorScheme = Syntax.colorScheme(); docs.getOrNull(active)?.let { ed.setEditorLanguage(Syntax.language(it.scope)) } }
+            prefs.edit().putString("theme", s.theme).apply()
+        }
+    }
+
+    private fun openSettings() {
+        docs.firstOrNull { it.isSettings }?.let { active = docs.indexOf(it); return }
+        val text = if (settingsFile.exists()) settingsFile.readText() else settingsFromPrefs().toJson()
+        docs.add(Doc(null, "settings.json", text).also { it.isSettings = true })
+        active = docs.size - 1
+    }
+
+    private fun saveSettings(doc: Doc) {
+        val raw = doc.content.toString()
+        val r = SettingsCodec.parse(raw, settingsFromPrefs())
+        if (r.warnings.any { it.startsWith("invalid JSON") || it == "settings root must be an object" }) {
+            toast("Settings not saved: " + r.warnings.first())
+            return
+        }
+        settingsFile.writeText(raw)
+        applySettings(r.settings)
+        doc.dirty = false
+        toast(if (r.warnings.isEmpty()) "Settings applied" else "Applied. " + r.warnings.first())
+    }
+
+    private fun jumpBracket() {
+        val ed = editor ?: return
+        val text = ed.text.toString()
+        val t = BracketTools.jumpTarget(text, ed.cursor.left) ?: run { toast("No matching bracket"); return }
+        val p = ed.text.indexer.getCharPosition(t)
+        ed.setSelection(p.line, p.column)
+    }
+
+    /** Outline for any language: pylsp for Python, regex outline for the rest. */
+    private fun outline() {
+        val doc = docs.getOrNull(active) ?: return
+        if (doc.scope == "source.python") { lspOutline(); return }
+        val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
+        if (syms.isEmpty()) { toast("No symbols found"); return }
+        showList(syms.map { s -> PRow("  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1)) {
+            editor?.let { it.jumpToLine(s.line.coerceIn(0, it.text.lineCount - 1)) }
+        } }, "${syms.size} symbols")
     }
 
     private fun showList(rows: List<PRow>, info: String) {
@@ -1291,6 +1355,7 @@ class MainActivity : ComponentActivity() {
 
     private fun save(saveAs: Boolean) {
         val doc = docs.getOrNull(active) ?: return
+        if (doc.isSettings) { saveSettings(doc); return }
         val rp = doc.remote
         if (rp != null && !saveAs) {
             Thread {

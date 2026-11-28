@@ -1,0 +1,457 @@
+package app.keyport.ide
+
+/*
+ * Settings store + keybindings + dispatcher. Pure Kotlin/JVM (no Android, no org.json).
+ *
+ *   val store = SettingsStore(); store.loadJson(text); store.update { it.copy(tabSize = 2) }
+ *   val km = Keymap.load(userJson)            // defaults + user overrides
+ *   km.conflicts                              // list of Conflict
+ *   val d = KeymapDispatcher(km); d.dispatch(KeyInput("p", ctrl = true))  // -> DispatchResult
+ */
+
+// ------------------------------------------------------------------ tiny JSON
+
+object MiniJson {
+    class JsonError(msg: String) : Exception(msg)
+
+    fun parse(s: String): Any? {
+        val p = P(s)
+        p.ws()
+        val v = p.value()
+        p.ws()
+        if (p.i != s.length) throw JsonError("trailing data at ${p.i}")
+        return v
+    }
+
+    private class P(val s: String) {
+        var i = 0
+        fun ws() {
+            while (i < s.length) {
+                if (s[i].isWhitespace()) i++
+                else if (s.startsWith("//", i)) { while (i < s.length && s[i] != '\n') i++ } // allow comments
+                else break
+            }
+        }
+        fun value(): Any? {
+            if (i >= s.length) throw JsonError("unexpected end")
+            return when (val c = s[i]) {
+                '{' -> obj()
+                '[' -> arr()
+                '"' -> str()
+                't' -> lit("true", true)
+                'f' -> lit("false", false)
+                'n' -> lit("null", null)
+                else -> if (c == '-' || c.isDigit()) num() else throw JsonError("unexpected '$c' at $i")
+            }
+        }
+        fun lit(w: String, v: Any?): Any? {
+            if (!s.startsWith(w, i)) throw JsonError("bad literal at $i")
+            i += w.length; return v
+        }
+        fun num(): Any {
+            val st = i
+            if (s[i] == '-') i++
+            while (i < s.length && (s[i].isDigit() || s[i] in ".eE+-")) i++
+            val t = s.substring(st, i)
+            return t.toLongOrNull() ?: t.toDoubleOrNull() ?: throw JsonError("bad number '$t'")
+        }
+        fun str(): String {
+            i++
+            val sb = StringBuilder()
+            while (true) {
+                if (i >= s.length) throw JsonError("unterminated string")
+                val c = s[i++]
+                if (c == '"') break
+                if (c == '\\') {
+                    if (i >= s.length) throw JsonError("bad escape")
+                    when (val e = s[i++]) {
+                        'n' -> sb.append('\n'); 't' -> sb.append('\t'); 'r' -> sb.append('\r')
+                        'b' -> sb.append('\b'); 'f' -> sb.append('\u000c')
+                        'u' -> {
+                            if (i + 4 > s.length) throw JsonError("bad \\u")
+                            sb.append(s.substring(i, i + 4).toIntOrNull(16)?.toChar() ?: throw JsonError("bad \\u"))
+                            i += 4
+                        }
+                        '"', '\\', '/' -> sb.append(e)
+                        else -> throw JsonError("bad escape \\$e")
+                    }
+                } else sb.append(c)
+            }
+            return sb.toString()
+        }
+        fun arr(): List<Any?> {
+            i++
+            val out = ArrayList<Any?>()
+            ws()
+            if (i < s.length && s[i] == ']') { i++; return out }
+            while (true) {
+                ws(); out.add(value()); ws()
+                if (i >= s.length) throw JsonError("unterminated array")
+                if (s[i] == ',') { i++; ws(); if (i < s.length && s[i] == ']') { i++; return out }; continue }
+                if (s[i] == ']') { i++; return out }
+                throw JsonError("expected , or ] at $i")
+            }
+        }
+        fun obj(): Map<String, Any?> {
+            i++
+            val out = LinkedHashMap<String, Any?>()
+            ws()
+            if (i < s.length && s[i] == '}') { i++; return out }
+            while (true) {
+                ws()
+                if (i >= s.length || s[i] != '"') throw JsonError("expected key at $i")
+                val k = str(); ws()
+                if (i >= s.length || s[i] != ':') throw JsonError("expected : at $i")
+                i++; ws()
+                out[k] = value(); ws()
+                if (i >= s.length) throw JsonError("unterminated object")
+                if (s[i] == ',') { i++; ws(); if (i < s.length && s[i] == '}') { i++; return out }; continue }
+                if (s[i] == '}') { i++; return out }
+                throw JsonError("expected , or } at $i")
+            }
+        }
+    }
+
+    fun quote(s: String): String {
+        val sb = StringBuilder("\"")
+        for (c in s) when (c) {
+            '"' -> sb.append("\\\""); '\\' -> sb.append("\\\\"); '\n' -> sb.append("\\n")
+            '\r' -> sb.append("\\r"); '\t' -> sb.append("\\t")
+            else -> if (c < ' ') sb.append(String.format("\\u%04x", c.code)) else sb.append(c)
+        }
+        return sb.append('"').toString()
+    }
+}
+
+// ------------------------------------------------------------------ settings
+
+enum class AutosaveMode(val id: String) {
+    OFF("off"), AFTER_DELAY("afterDelay"), ON_FOCUS_CHANGE("onFocusChange");
+    companion object { fun parse(s: String?) = values().firstOrNull { it.id == s } }
+}
+
+data class Settings(
+    val fontSize: Float = 14f,
+    val tabSize: Int = 4,
+    val insertSpaces: Boolean = true,
+    val theme: String = "darcula",
+    val wordWrap: Boolean = false,
+    val autosave: AutosaveMode = AutosaveMode.OFF,
+    val autosaveDelayMs: Int = 1000
+) {
+    companion object {
+        const val FONT_MIN = 8f
+        const val FONT_MAX = 40f
+        const val TAB_MIN = 1
+        const val TAB_MAX = 16
+        const val DELAY_MIN = 200
+        const val DELAY_MAX = 60_000
+        val THEMES = listOf("darcula", "ayu-dark", "solarized_dark", "quietlight")
+    }
+
+    /** Clamp every value into its legal range. */
+    fun sanitized() = copy(
+        fontSize = fontSize.coerceIn(FONT_MIN, FONT_MAX).let { if (it.isNaN()) 14f else it },
+        tabSize = tabSize.coerceIn(TAB_MIN, TAB_MAX),
+        theme = if (theme.isBlank()) "dark" else theme,
+        autosaveDelayMs = autosaveDelayMs.coerceIn(DELAY_MIN, DELAY_MAX)
+    )
+
+    fun toJson(): String = buildString {
+        append("{\n")
+        append("  \"fontSize\": ").append(if (fontSize % 1f == 0f) fontSize.toInt().toString() else fontSize.toString()).append(",\n")
+        append("  \"tabSize\": $tabSize,\n")
+        append("  \"insertSpaces\": $insertSpaces,\n")
+        append("  \"theme\": ").append(MiniJson.quote(theme)).append(",\n")
+        append("  \"wordWrap\": $wordWrap,\n")
+        append("  \"autosave\": ").append(MiniJson.quote(autosave.id)).append(",\n")
+        append("  \"autosaveDelayMs\": $autosaveDelayMs\n")
+        append("}\n")
+    }
+}
+
+class SettingsParseResult(val settings: Settings, val warnings: List<String>)
+
+object SettingsCodec {
+    /** Lenient: bad/unknown fields are skipped with a warning; invalid JSON returns [base] + warning. */
+    fun parse(json: String, base: Settings = Settings()): SettingsParseResult {
+        val w = ArrayList<String>()
+        val root = try { MiniJson.parse(json) } catch (e: MiniJson.JsonError) {
+            return SettingsParseResult(base, listOf("invalid JSON: ${e.message}"))
+        }
+        if (root !is Map<*, *>) return SettingsParseResult(base, listOf("settings root must be an object"))
+        var s = base
+        for ((k, v) in root) {
+            when (k) {
+                "fontSize" -> if (v is Number) s = s.copy(fontSize = v.toFloat()) else w.add("fontSize: expected number")
+                "tabSize" -> if (v is Number) s = s.copy(tabSize = v.toInt()) else w.add("tabSize: expected number")
+                "insertSpaces" -> if (v is Boolean) s = s.copy(insertSpaces = v) else w.add("insertSpaces: expected boolean")
+                "theme" -> if (v is String) s = s.copy(theme = v) else w.add("theme: expected string")
+                "wordWrap" -> if (v is Boolean) s = s.copy(wordWrap = v) else w.add("wordWrap: expected boolean")
+                "autosave" -> {
+                    val m = AutosaveMode.parse(v as? String)
+                    if (m != null) s = s.copy(autosave = m) else w.add("autosave: expected off|afterDelay|onFocusChange")
+                }
+                "autosaveDelayMs" -> if (v is Number) s = s.copy(autosaveDelayMs = v.toInt()) else w.add("autosaveDelayMs: expected number")
+                else -> w.add("unknown setting '$k'")
+            }
+        }
+        val clean = s.sanitized()
+        if (clean != s) w.add("some values were out of range and were clamped")
+        return SettingsParseResult(clean, w)
+    }
+}
+
+/** Observable holder. Persistence is the caller's job: listen and write toJson(). */
+class SettingsStore(initial: Settings = Settings()) {
+    var current: Settings = initial.sanitized()
+        private set
+    private val listeners = ArrayList<(Settings, Settings) -> Unit>()
+
+    fun addListener(l: (old: Settings, new: Settings) -> Unit) { listeners.add(l) }
+    fun removeListener(l: (Settings, Settings) -> Unit) { listeners.remove(l) }
+
+    fun update(f: (Settings) -> Settings): Settings {
+        val old = current
+        val new = f(old).sanitized()
+        if (new != old) { current = new; listeners.toList().forEach { it(old, new) } }
+        return new
+    }
+
+    /** Returns warnings. */
+    fun loadJson(json: String): List<String> {
+        val r = SettingsCodec.parse(json, Settings())
+        update { r.settings }
+        return r.warnings
+    }
+
+    fun zoom(delta: Float) = update { it.copy(fontSize = it.fontSize + delta) }
+    fun cycleTheme(): Settings = update {
+        val i = Settings.THEMES.indexOf(it.theme)
+        it.copy(theme = Settings.THEMES[(i + 1) % Settings.THEMES.size])
+    }
+    fun toggleWrap() = update { it.copy(wordWrap = !it.wordWrap) }
+    fun toJson() = current.toJson()
+}
+
+// ------------------------------------------------------------------ keys
+
+/** Physical-ish key event, UI-agnostic. [key] is a normalized name: "a", "1", "enter", "f5", "up"... */
+data class KeyInput(
+    val key: String,
+    val ctrl: Boolean = false,
+    val shift: Boolean = false,
+    val alt: Boolean = false,
+    val meta: Boolean = false
+) {
+    fun toChord() = KeyChord(KeyChord.normalizeKey(key), ctrl, shift, alt, meta)
+}
+
+data class KeyChord(
+    val key: String,
+    val ctrl: Boolean = false,
+    val shift: Boolean = false,
+    val alt: Boolean = false,
+    val meta: Boolean = false
+) {
+    companion object {
+        private val ALIASES = mapOf(
+            "esc" to "escape", "return" to "enter", "del" to "delete", "ins" to "insert",
+            "space" to "space", " " to "space", "pgup" to "pageup", "pgdn" to "pagedown",
+            "pagedn" to "pagedown", "arrowup" to "up", "arrowdown" to "down", "arrowleft" to "left",
+            "arrowright" to "right", "plus" to "+", "minus" to "-", "comma" to ",", "period" to ".",
+            "slash" to "/", "backslash" to "\\"
+        )
+        private val MODS = mapOf(
+            "ctrl" to 0, "control" to 0, "shift" to 1, "alt" to 2, "option" to 2,
+            "meta" to 3, "cmd" to 3, "win" to 3, "super" to 3
+        )
+        private val NAMED = setOf("enter", "tab", "escape", "space", "backspace", "delete", "insert", "home", "end",
+            "pageup", "pagedown", "up", "down", "left", "right")
+
+        fun normalizeKey(k: String): String {
+            val l = if (k.length == 1) k.lowercase() else k.lowercase().trim()
+            return ALIASES[l] ?: l
+        }
+
+        private fun validKey(k: String) =
+            k in NAMED || (k.length == 1 && !k[0].isWhitespace()) || Regex("^f([1-9]|1[0-9]|2[0-4])$").matches(k)
+
+        /** "ctrl+shift+p" -> chord, or null if malformed. A lone "+" key is written "ctrl+plus". */
+        fun parse(s: String): KeyChord? {
+            val parts = s.trim().split('+').map { it.trim() }
+            if (parts.any { it.isEmpty() }) return null
+            val flags = BooleanArray(4)
+            for (m in parts.dropLast(1)) {
+                val i = MODS[m.lowercase()] ?: return null
+                if (flags[i]) return null
+                flags[i] = true
+            }
+            val key = normalizeKey(parts.last())
+            if (MODS.containsKey(key) || !validKey(key)) return null
+            return KeyChord(key, flags[0], flags[1], flags[2], flags[3])
+        }
+    }
+
+    override fun toString(): String = buildList {
+        if (ctrl) add("ctrl"); if (shift) add("shift"); if (alt) add("alt"); if (meta) add("meta"); add(key)
+    }.joinToString("+")
+}
+
+/** One or more chords: "ctrl+k ctrl+s". */
+data class KeySeq(val chords: List<KeyChord>) {
+    companion object {
+        fun parse(s: String): KeySeq? {
+            val parts = s.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (parts.isEmpty() || parts.size > 3) return null
+            val cs = parts.map { KeyChord.parse(it) ?: return null }
+            return KeySeq(cs)
+        }
+    }
+    override fun toString() = chords.joinToString(" ")
+}
+
+// ------------------------------------------------------------------ keymap
+
+data class Binding(val seq: KeySeq, val command: String, val whenCtx: String? = null, val user: Boolean = false)
+
+data class Conflict(val a: Binding, val b: Binding, val kind: Kind) {
+    /** SAME = identical sequence & context; PREFIX = one sequence is a strict prefix of the other. */
+    enum class Kind { SAME, PREFIX }
+}
+
+class KeymapIssue(val index: Int, val message: String)
+
+class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyList()) {
+
+    /** Same-context duplicates and prefix clashes between bindings with different commands. */
+    val conflicts: List<Conflict> by lazy { findConflicts(bindings) }
+
+    fun forCommand(cmd: String) = bindings.filter { it.command == cmd }
+
+    companion object {
+        /** Command ids use "area.action". UI owner maps them to real actions. */
+        val DEFAULTS: List<Binding> = listOf(
+            "ctrl+s" to "file.save", "ctrl+shift+s" to "file.saveAll", "ctrl+n" to "file.new",
+            "ctrl+o" to "file.open", "ctrl+w" to "tab.close", "ctrl+tab" to "tab.next",
+            "ctrl+shift+tab" to "tab.prev", "ctrl+p" to "palette.files",
+            "ctrl+shift+p" to "palette.commands", "ctrl+f" to "find.open", "ctrl+h" to "find.replace",
+            "ctrl+shift+f" to "search.project", "f3" to "find.next", "shift+f3" to "find.prev",
+            "ctrl+g" to "goto.line", "ctrl+z" to "edit.undo", "ctrl+shift+z" to "edit.redo",
+            "ctrl+y" to "edit.redo", "ctrl+x" to "edit.cut", "ctrl+c" to "edit.copy", "ctrl+v" to "edit.paste",
+            "ctrl+a" to "edit.selectAll", "ctrl+d" to "edit.selectNext", "ctrl+l" to "edit.selectLine",
+            "ctrl+/" to "edit.toggleComment", "ctrl+shift+k" to "edit.deleteLine",
+            "ctrl+shift+d" to "edit.duplicateLine", "alt+up" to "edit.moveLineUp",
+            "alt+down" to "edit.moveLineDown", "tab" to "edit.indent", "shift+tab" to "edit.outdent",
+            "ctrl+b" to "view.toggleSidebar", "ctrl+`" to "view.toggleTerminal",
+            "ctrl+k z" to "view.zenMode", "alt+z" to "view.toggleWrap", "ctrl+plus" to "view.zoomIn",
+            "ctrl+-" to "view.zoomOut", "ctrl+0" to "view.zoomReset", "ctrl+k ctrl+t" to "view.cycleTheme",
+            "ctrl+k ctrl+s" to "settings.keybindings", "ctrl+," to "settings.open",
+            "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
+            "ctrl+space" to "lsp.complete", "ctrl+." to "lsp.quickFix", "f5" to "run.start",
+            "ctrl+shift+g" to "git.status"
+        ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
+
+        /**
+         * User file: JSON array of {"key": "ctrl+k ctrl+x", "command": "foo.bar", "when": "editorFocus"}.
+         * A command starting with "-" removes that command's matching default (VS Code style).
+         * User bindings come after defaults and win on the same key+context. Bad entries are reported
+         * in [Keymap.issues] and skipped.
+         */
+        fun load(userJson: String?, defaults: List<Binding> = DEFAULTS): Keymap {
+            if (userJson.isNullOrBlank()) return Keymap(defaults)
+            val issues = ArrayList<KeymapIssue>()
+            val root = try { MiniJson.parse(userJson) } catch (e: MiniJson.JsonError) {
+                return Keymap(defaults, listOf(KeymapIssue(-1, "invalid JSON: ${e.message}")))
+            }
+            if (root !is List<*>) return Keymap(defaults, listOf(KeymapIssue(-1, "keybindings root must be an array")))
+            var list = defaults.toMutableList()
+            root.forEachIndexed { i, e ->
+                val m = e as? Map<*, *>
+                val key = m?.get("key") as? String
+                val cmd = m?.get("command") as? String
+                if (key == null || cmd == null || cmd.isBlank()) { issues.add(KeymapIssue(i, "needs string 'key' and 'command'")); return@forEachIndexed }
+                val seq = KeySeq.parse(key)
+                if (seq == null) { issues.add(KeymapIssue(i, "bad key '$key'")); return@forEachIndexed }
+                val wh = (m["when"] as? String)?.trim()?.ifEmpty { null }
+                if (cmd.startsWith("-")) {
+                    val target = cmd.substring(1)
+                    val before = list.size
+                    list = list.filterNot { it.seq == seq && it.command == target && it.whenCtx == wh }.toMutableList()
+                    if (list.size == before) issues.add(KeymapIssue(i, "nothing to remove for '$key' -> $target"))
+                } else {
+                    // user binding replaces any earlier binding on same seq+context
+                    list.removeAll { it.seq == seq && it.whenCtx == wh }
+                    list.add(Binding(seq, cmd, wh, user = true))
+                }
+            }
+            return Keymap(list, issues)
+        }
+
+        fun findConflicts(bs: List<Binding>): List<Conflict> {
+            val out = ArrayList<Conflict>()
+            for (i in bs.indices) for (j in i + 1 until bs.size) {
+                val a = bs[i]; val b = bs[j]
+                if (a.command == b.command) continue
+                val ctxClash = a.whenCtx == b.whenCtx || a.whenCtx == null || b.whenCtx == null
+                if (!ctxClash) continue
+                if (a.seq == b.seq && a.whenCtx == b.whenCtx) out.add(Conflict(a, b, Conflict.Kind.SAME))
+                else if (a.seq != b.seq) {
+                    val x = a.seq.chords; val y = b.seq.chords
+                    val (s, l) = if (x.size <= y.size) x to y else y to x
+                    if (s.size < l.size && l.subList(0, s.size) == s) out.add(Conflict(a, b, Conflict.Kind.PREFIX))
+                }
+            }
+            return out
+        }
+    }
+}
+
+// ------------------------------------------------------------------ dispatcher
+
+sealed class DispatchResult {
+    /** Run this command; the key was consumed. */
+    data class Command(val id: String) : DispatchResult()
+    /** First chord(s) of a multi-chord binding matched; key consumed, waiting for more. */
+    data class Pending(val chords: List<KeyChord>) : DispatchResult()
+    /** Nothing bound: let the editor insert the character / handle normally. */
+    object None : DispatchResult() { override fun toString() = "None" }
+    /** A pending sequence was broken by this key; it is consumed (like VS Code) and the state reset. */
+    data class Cancelled(val chords: List<KeyChord>) : DispatchResult()
+}
+
+/**
+ * Turns [KeyInput]s into command ids. [contexts] is queried per dispatch for active `when` names
+ * (e.g. "editorFocus"); a binding with whenCtx == null always applies, and context-specific bindings
+ * win over global ones. Pure modifier presses should not be passed in.
+ */
+class KeymapDispatcher(
+    keymap: Keymap,
+    private val contexts: () -> Set<String> = { emptySet() }
+) {
+    var keymap: Keymap = keymap
+        set(v) { field = v; reset() }
+    private var pending = ArrayList<KeyChord>()
+
+    val isPending get() = pending.isNotEmpty()
+    fun reset() = pending.clear()
+
+    fun dispatch(input: KeyInput): DispatchResult {
+        val chord = input.toChord()
+        if (chord.key in setOf("ctrl", "shift", "alt", "meta", "control")) return DispatchResult.None
+        val ctx = contexts()
+        val active = keymap.bindings.filter { it.whenCtx == null || it.whenCtx in ctx }
+        val wasPending = pending.isNotEmpty()
+        val seq = pending + chord
+        // later bindings win (user), context-specific beat global
+        val rank = compareBy<Binding>({ if (it.whenCtx != null) 1 else 0 }, { if (it.user) 1 else 0 })
+        val exact = active.filter { it.seq.chords == seq }.maxWithOrNull(rank)
+        val longer = active.any { it.seq.chords.size > seq.size && it.seq.chords.subList(0, seq.size) == seq }
+        return when {
+            exact != null && !(longer && false) -> { pending.clear(); DispatchResult.Command(exact.command) }
+            longer -> { pending = ArrayList(seq); DispatchResult.Pending(seq) }
+            wasPending -> { val c = seq; pending.clear(); DispatchResult.Cancelled(c) }
+            else -> DispatchResult.None
+        }
+    }
+}

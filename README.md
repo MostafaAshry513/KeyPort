@@ -96,8 +96,10 @@ The full list, including find/replace, tree and terminal keys, is in [docs/KEYMA
 | Alt+H | Python hover docs |
 | F12 / Shift+F12 | Python definition / references |
 | F2 | Rename Python symbol |
-| Alt+O | Python outline |
+| Alt+O | Symbol outline |
 | Alt+Shift+F | Format Python document |
+| Ctrl+, | Open settings.json |
+| Ctrl+Shift+\\ | Jump to matching bracket |
 
 ## Roadmap
 

@@ -37,8 +37,10 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Ctrl+Shift+M | Problems |
 | F12 / Shift+F12 | Python definition / references |
 | F2 | Rename Python symbol |
-| Alt+O | Python outline |
+| Alt+O | Symbol outline |
 | Alt+Shift+F | Format Python document |
+| Ctrl+, | Open settings.json |
+| Ctrl+Shift+\\ | Jump to matching bracket |
 
 ## Editing
 
