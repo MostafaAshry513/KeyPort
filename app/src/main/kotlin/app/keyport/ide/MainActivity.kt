@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private var problems by mutableStateOf<List<Diag>>(emptyList())
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
     private var gitRoot = ""
+    private var filesSrc: List<Entry>? = null
+    private var filePaths: List<String> = emptyList()
     private var inputPrompt = ""
     private var inputAction: (String) -> Unit = {}
     private var remoteAll: List<String> = emptyList()
@@ -642,9 +644,8 @@ class MainActivity : ComponentActivity() {
         when (palMode) {
             PalMode.FILES -> {
                 val ws = workspace
-                matches = if (ws == null) emptyList() else ws.files
-                    .mapNotNull { e -> Workspace.fuzzy(query, e)?.let { e to it } }
-                    .sortedBy { it.second }.take(8).map { it.first }
+                if (ws != null && ws.files !== filesSrc) { filesSrc = ws.files; filePaths = ws.files.map { it.path } }
+                matches = if (ws == null) emptyList() else FuzzySearch.filter(query, filePaths, 8).map { ws.files[it.index] }
                 palRows = matches.map { e -> PRow(e.path) { openUri(e.uri) } }
             }
             PalMode.COMMANDS -> {
@@ -666,13 +667,7 @@ class MainActivity : ComponentActivity() {
             PalMode.INPUT -> palRows = emptyList()
             PalMode.RGREP -> {}
             PalMode.RFILES -> {
-                val q = query.lowercase().replace(" ", "")
-                palRows = remoteAll.asSequence().filter { pth ->
-                    var i = 0
-                    val n = pth.lowercase()
-                    for (ch in n) if (i < q.length && ch == q[i]) i++
-                    i == q.length
-                }.sortedBy { it.length }.take(10).map { pth -> PRow(pth.removePrefix(remoteFs.cwd).trimStart('/')) { openRemote(pth) } }.toList()
+                palRows = FuzzySearch.filter(query, remoteAll, 10).map { m -> val pth = m.text; PRow(pth.removePrefix(remoteFs.cwd).trimStart('/')) { openRemote(pth) } }
             }
             PalMode.REMOTE -> {
                 val q = query.lowercase()

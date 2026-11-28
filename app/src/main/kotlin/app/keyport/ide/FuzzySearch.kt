@@ -1,0 +1,117 @@
+package app.keyport.ide
+
+/**
+ * fzf / VS Code quick-open style fuzzy matcher. Pure Kotlin, no Android deps.
+ * Query chars must appear in order (case-insensitive, whitespace in query ignored).
+ * Score rewards consecutive runs, word starts, camelCase humps and path-segment starts,
+ * and penalises gaps and late first match. Optimal alignment via DP with backtracking.
+ */
+object FuzzySearch {
+    data class Match(val index: Int, val text: String, val score: Int, val positions: List<Int>)
+
+    private const val MATCH = 16
+    private const val CONSECUTIVE = 18
+    private const val WORD_START = 14
+    private const val CAMEL = 12
+    private const val SEGMENT_START = 18
+    private const val FIRST_CHAR = 6
+    private const val EXACT_CASE = 2
+    private const val GAP_OPEN = 3
+    private const val GAP_EXT = 1
+    private const val LEAD_PEN = 1
+    private const val LEAD_MAX = 8
+    private const val FILENAME_BONUS = 40
+    private const val NEG = Int.MIN_VALUE / 2
+
+    private fun isSep(c: Char) = c == '/' || c == '\\' || c == '_' || c == '-' || c == '.' || c == ' ' || c == ':'
+
+    private fun bonus(cand: String, j: Int): Int {
+        if (j == 0) return WORD_START + FIRST_CHAR
+        val p = cand[j - 1]
+        val c = cand[j]
+        return when {
+            p == '/' || p == '\\' -> SEGMENT_START
+            isSep(p) -> WORD_START
+            p.isLowerCase() && c.isUpperCase() -> CAMEL
+            p.isLetter() && c.isDigit() -> CAMEL / 2
+            else -> 0
+        }
+    }
+
+    fun score(query: String, candidate: String): Int? = match(query, candidate)?.first
+
+    /** Returns (score, positions) or null when query is not a subsequence. */
+    fun match(query: String, candidate: String): Pair<Int, List<Int>>? {
+        val full = matchCore(query, candidate) ?: return null
+        val slash = maxOf(candidate.lastIndexOf('/'), candidate.lastIndexOf('\\'))
+        if (slash < 0 || query.isBlank()) return full
+        // whole query inside the file name: strong boost (VS Code quick-open behaviour)
+        val base = matchCore(query, candidate.substring(slash + 1)) ?: return full
+        val s = base.first + FILENAME_BONUS
+        return if (s > full.first) s to base.second.map { it + slash + 1 } else full
+    }
+
+    private fun matchCore(query: String, candidate: String): Pair<Int, List<Int>>? {
+        val q = query.filter { !it.isWhitespace() }
+        if (q.isEmpty()) return 0 to emptyList()
+        val n = candidate.length
+        val m = q.length
+        if (m > n) return null
+        val lc = candidate.lowercase().let { if (it.length == n) it else candidate }
+        val lq = q.lowercase().let { if (it.length == m) it else q }
+        // quick subsequence check
+        run {
+            var qi = 0
+            for (ch in lc) if (qi < m && ch == lq[qi]) qi++
+            if (qi < m) return null
+        }
+        val h = Array(m) { IntArray(n) { NEG } }
+        val par = Array(m) { IntArray(n) { -1 } } // previous matched index
+        for (i in 0 until m) {
+            // F[p]: best of H[i-1][k]-gap for k<=p-2
+            var f = NEG
+            var fIdx = -1
+            for (p in 0 until n) {
+                if (i > 0) {
+                    f = if (f > NEG) f - GAP_EXT else NEG
+                    if (p >= 2 && h[i - 1][p - 2] > NEG && h[i - 1][p - 2] - GAP_OPEN > f) {
+                        f = h[i - 1][p - 2] - GAP_OPEN; fIdx = p - 2
+                    }
+                }
+                if (lc[p] != lq[i]) continue
+                val b = MATCH + bonus(candidate, p) + if (q[i].isUpperCase() && candidate[p] == q[i]) EXACT_CASE else 0
+                if (i == 0) {
+                    h[0][p] = b - minOf(p, LEAD_MAX) * LEAD_PEN
+                } else {
+                    var best = NEG
+                    var from = -1
+                    if (p >= 1 && h[i - 1][p - 1] > NEG) {
+                        best = h[i - 1][p - 1] + CONSECUTIVE; from = p - 1
+                    }
+                    if (f > best) { best = f; from = fIdx }
+                    if (best > NEG) { h[i][p] = best + b; par[i][p] = from }
+                }
+            }
+        }
+        var bestEnd = -1
+        var bestScore = NEG
+        for (p in 0 until n) if (h[m - 1][p] > bestScore) { bestScore = h[m - 1][p]; bestEnd = p }
+        if (bestEnd < 0) return null
+        val pos = IntArray(m)
+        var p = bestEnd
+        for (i in m - 1 downTo 0) { pos[i] = p; p = par[i][p] }
+        // prefer shorter candidates slightly; filename-match bonus
+        return (bestScore - n / 8) to pos.toList()
+    }
+
+    fun filter(query: String, candidates: List<String>, limit: Int): List<Match> {
+        if (limit <= 0) return emptyList()
+        val out = ArrayList<Match>()
+        for ((i, c) in candidates.withIndex()) {
+            val r = match(query, c) ?: continue
+            out.add(Match(i, c, r.first, r.second))
+        }
+        out.sortWith(compareByDescending<Match> { it.score }.thenBy { it.text.length }.thenBy { it.index })
+        return if (out.size > limit) out.subList(0, limit).toList() else out
+    }
+}

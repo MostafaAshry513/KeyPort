@@ -1,0 +1,62 @@
+# Architecture
+
+KeyPort is a single-module native Android app written in Kotlin with Jetpack Compose for the shell UI. The editing surface is Sora Editor, a native `View`. There is no WebView and no Termux dependency at runtime.
+
+This document describes the code on `main`. Pieces that are still in development are marked.
+
+## Overview
+
+```
+ hardware keyboard
+        |
+ MainActivity.dispatchKeyEvent   (global shortcuts, focus routing)
+        |
+        +--> Compose shell: tabs, file tree, palette, find bar, status
+        |
+        +--> Sora CodeEditor  <--  Syntax (TextMate grammars + themes)
+        |          |            <--  PythonLanguage --> PythonRuntime --> completer.py (jedi, via Chaquopy)
+        |          +--> EditOps (line commands)
+        |
+        +--> Workspace (project folder via Storage Access Framework)
+        |
+        +--> TerminalPane (terminal-view + own line editor) --> jsch SSH session
+        |
+        +--> RemoteFs (jsch SFTP) <-- SshVault (key + pinned host keys)
+```
+
+## Components
+
+### MainActivity (`MainActivity.kt`)
+Owns the app state: open documents, active tab, focus mode (editor, tree, palette, find bar, go-to-line, terminal), and the command list. It overrides `dispatchKeyEvent`, so shortcuts are resolved before any view handles the key, and the current focus mode decides where unhandled keys go. Open local files are restored on the next launch (remote tabs are not).
+
+### Documents (`Doc.kt`)
+A small model for an open buffer: name, URI or remote path, language scope, unsaved-changes flag, and the Sora `Content` object that keeps its own undo history while the tab is in the background.
+
+### Sora Editor
+[Sora Editor](https://github.com/Rosemoe/sora-editor) (`io.github.rosemoe:editor`, LGPL-2.1-or-later) provides the text widget: rendering, selection, undo, scrolling, word wrap and sticky scroll. KeyPort uses it as an unmodified library. `EditOps.kt` adds VS Code style line commands on top (comment toggle, move, duplicate, delete, indent, select next occurrence), each wrapped in a batch edit so it is one undo step.
+
+### Syntax highlighting (`Syntax.kt`, `assets/textmate/`)
+Highlighting uses `language-textmate` with TextMate grammars bundled as assets: Python, Kotlin, Java, JavaScript, JSON, XML, HTML, CSS, Markdown, shell, C, C++, Go, Rust, TypeScript, YAML, TOML, SQL and Dockerfile. Four themes are registered (darcula, ayu-dark, solarized_dark, quietlight). File extension maps to a grammar scope in `Syntax.kt`.
+
+### Python completion (`PythonCompletion.kt`, `python/completer.py`)
+[Chaquopy](https://chaquo.com/chaquopy/) embeds CPython 3.12 in the app and installs [jedi](https://github.com/davidhalter/jedi) at build time. `PythonRuntime` starts the interpreter on a background thread and warms jedi up. `PythonLanguage` wraps the TextMate language: on a completion request it calls `completer.complete(source, line, column, path)` and turns the result into Sora completion items. Until jedi is ready, or if it throws, completion falls back to Sora's plain word completion. Only `arm64-v8a` is built.
+
+### Project tree (`Workspace.kt`)
+A folder is opened with the Storage Access Framework (`Ctrl+Shift+O`), so KeyPort needs no broad storage permission. `Workspace` lists documents through `DocumentsContract` and keeps a flattened list of visible rows for the tree. `FuzzySearch` ranks local and remote quick-open matches.
+
+### Terminal (`TerminalPane.kt`)
+The display is Termux's `terminal-view` and terminal emulator library (Apache-2.0). KeyPort does not run a local shell. `TerminalPane` provides a small line editor and a few built-in commands (`ssh`, `key`, `forget`, `help`) and, once connected, bridges the keyboard to a jsch shell channel.
+
+### SSH identity (`SshVault.kt`)
+Login is key-only. The RSA 3072 private key is encrypted with AES-GCM using a non-exportable key in the Android Keystore, and stored in app-private preferences. The same class stores the last target and the pinned host key fingerprint per `host:port` (trust on first use; a changed key is refused until `forget` is run).
+
+### SFTP and remote editing (`RemoteFs.kt`)
+`RemoteFs` opens an SFTP channel with jsch using the same key and pinned host key as the terminal. It supports list, read, write, create, rename, delete, mtime checks and path canonicalisation. `GitRemote` runs Git commands over the same SSH session. Reads over 2 MB are refused. All calls block and run off the main thread. Remote files open as normal tabs and save back over SFTP.
+
+## Diagnostics and current gaps
+
+`Diagnostics.kt` runs pyflakes for Python through Chaquopy, parses JSON syntax errors, and provides basic bracket checks for several languages. It displays markers in the editor and entries in the Problems palette. This is not an LSP client; LSP completion and diagnostics are still planned.
+
+## Build
+
+Gradle with the Android Gradle plugin, Kotlin, Compose and Chaquopy. CI builds a debug APK on every push using JDK 17 and Python 3.12 (Chaquopy needs a matching Python on the build machine). See the README for local build steps.

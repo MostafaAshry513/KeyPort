@@ -5,8 +5,9 @@ import io.github.rosemoe.sora.widget.CodeEditor
 /** VS Code style line commands, all keyboard driven. Each edit is one undo step. */
 object EditOps {
     fun commentPrefix(scope: String?): String? = when (scope) {
-        "source.python", "source.shell" -> "# "
-        "source.kotlin", "source.java", "source.js" -> "// "
+        "source.python", "source.shell", "source.yaml", "source.toml", "source.dockerfile" -> "# "
+        "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts" -> "// "
+        "source.sql" -> "-- "
         else -> null
     }
 

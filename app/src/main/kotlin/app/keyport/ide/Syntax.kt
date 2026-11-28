@@ -30,6 +30,13 @@ object Syntax {
         "html" to "text.html.basic", "htm" to "text.html.basic",
         "css" to "source.css",
         "md" to "text.html.markdown", "markdown" to "text.html.markdown",
+        "c" to "source.c", "h" to "source.c",
+        "cpp" to "source.cpp", "cc" to "source.cpp", "cxx" to "source.cpp", "c++" to "source.cpp",
+        "hpp" to "source.cpp", "hh" to "source.cpp", "hxx" to "source.cpp", "h++" to "source.cpp", "ino" to "source.cpp",
+        "go" to "source.go", "rs" to "source.rust",
+        "ts" to "source.ts", "mts" to "source.ts", "cts" to "source.ts",
+        "yaml" to "source.yaml", "yml" to "source.yaml", "toml" to "source.toml",
+        "sql" to "source.sql", "dockerfile" to "source.dockerfile",
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
@@ -49,6 +56,7 @@ object Syntax {
         }
         registry.setTheme(initialTheme)
         GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
+        runCatching { GrammarRegistry.getInstance().loadGrammars("textmate/languages-extra.json") }
         ready = true
     }
 
@@ -59,6 +67,8 @@ object Syntax {
     fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
 
     fun scopeFor(fileName: String): String? {
+        if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
+        if (fileName == "Cargo.lock" || fileName == "Pipfile") return "source.toml"
         val ext = fileName.substringAfterLast('.', "").lowercase()
         return extToScope[ext]
     }
@@ -74,6 +84,15 @@ object Syntax {
         "source.css" -> "CSS"
         "text.html.markdown" -> "Markdown"
         "source.shell" -> "Shell"
+        "source.c" -> "C"
+        "source.cpp" -> "C++"
+        "source.go" -> "Go"
+        "source.rust" -> "Rust"
+        "source.ts" -> "TypeScript"
+        "source.yaml" -> "YAML"
+        "source.toml" -> "TOML"
+        "source.sql" -> "SQL"
+        "source.dockerfile" -> "Dockerfile"
         else -> "Plain text"
     }
 
