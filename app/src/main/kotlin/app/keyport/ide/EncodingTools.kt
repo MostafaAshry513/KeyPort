@@ -28,6 +28,20 @@ object EncodingTools {
         Triple(byteArrayOf(0xFE.toByte(), 0xFF.toByte()), "UTF-16BE", 2),
     )
 
+    private fun validUtf32le(b: ByteArray): Boolean {
+        if (b.size % 4 != 0) return false
+        // FF FE 00 00 is also UTF-16LE BOM plus a leading NUL. Treat it as UTF-32LE
+        // only when the following scalar bytes have a UTF-32 shape, not UTF-16 pairs.
+        if (b.size >= 8 && !(b[5] == 0.toByte() && b[6] == 0.toByte() && b[7] == 0.toByte())) return false
+        var i = 4
+        while (i < b.size) {
+            val cp = (b[i].toInt() and 0xFF) or ((b[i + 1].toInt() and 0xFF) shl 8) or ((b[i + 2].toInt() and 0xFF) shl 16) or ((b[i + 3].toInt() and 0xFF) shl 24)
+            if (cp < 0 || cp > 0x10FFFF || cp in 0xD800..0xDFFF) return false
+            i += 4
+        }
+        return true
+    }
+
     private fun startsWith(b: ByteArray, p: ByteArray) = b.size >= p.size && p.indices.all { b[it] == p[it] }
 
     fun detectLineEnding(text: String): Triple<LineEnding, Boolean, Int> {
@@ -68,7 +82,10 @@ object EncodingTools {
         var off = 0
         var cs: String? = forceCharset
         var bom = false
-        for ((p, name, len) in BOMS) if (startsWith(bytes, p)) { if (cs == null || cs == name) { cs = name; off = len; bom = true }; break }
+        for ((p, name, len) in BOMS) if (startsWith(bytes, p)) {
+            // FF FE 00 00 is also a UTF-16LE BOM followed by U+0000-ish data: accept UTF-32LE only if the length fits and every code point is valid.
+            if (name == "UTF-32LE" && !validUtf32le(bytes)) continue
+            if (cs == null || cs == name) { cs = name; off = len; bom = true }; break }
         var text: String? = null
         if (cs == null) {
             cs = guessUtf16(bytes)

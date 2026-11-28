@@ -250,6 +250,7 @@ class MainActivity : ComponentActivity() {
                                         snippetSession = null
                                         if (doc.scope == "source.python") warmLsp()
                                         ed.setText(doc.content)
+                                        ed.isEditable = !doc.readOnly
                                         ed.setEditorLanguage(Syntax.language(doc.scope))
                                         if (focus == Focus.EDITOR) ed.requestFocus()
                                         scheduleLint()
@@ -278,7 +279,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             Text(
-                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + (doc?.enc?.let { EncodingTools.label(it) + "   " } ?: "") + "$themeName   $themeName   " +
+                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + (if (doc?.readOnly == true) "read-only   " else if (doc?.light == true) "light mode   " else "") + (doc?.enc?.let { EncodingTools.label(it) + "   " } ?: "") + "$themeName   $themeName   " +
                                     "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
@@ -801,12 +802,15 @@ class MainActivity : ComponentActivity() {
         toast("Downloading...")
         Thread {
             try {
-                val text = remoteFs.read(path)
+                val (raw, size) = remoteFs.readBytes(path)
+                val pr = LargeOpen.prepare(raw, size)
+                if (pr == null) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }
+                val text = pr.text
                 val mt = runCatching { remoteFs.mtime(path) }.getOrDefault(0L)
                 runOnUiThread {
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
-                    docs.add(Doc(null, path.substringAfterLast('/'), text).also { it.remote = path; it.remoteMtime = mt })
+                    docs.add(Doc(null, path.substringAfterLast('/'), text).also { it.remote = path; it.remoteMtime = mt; LargeOpen.apply(it, pr) }); pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                     active = docs.size - 1
                     if (line > 0) handler.postDelayed({ editor?.let { it.jumpToLine((line - 1).coerceIn(0, it.text.lineCount - 1)) } }, 300)
                 }
@@ -954,6 +958,7 @@ class MainActivity : ComponentActivity() {
     /** Outline for any language: pylsp for Python, regex outline for the rest. */
     private fun outline() {
         val doc = docs.getOrNull(active) ?: return
+        if (doc.light || doc.readOnly) { toast("Outline is off in large-file mode"); return }
         if (doc.scope == "source.python") { lspOutline(); return }
         val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
         if (syms.isEmpty()) { toast("No symbols found"); return }
@@ -1081,7 +1086,7 @@ class MainActivity : ComponentActivity() {
         if (back || ed.cursor.isSelected) return false
         val text = doc.content.toString()
         val idx = ed.cursor.left
-        val res = SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name)) ?: return false
+        val res = SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name), SnippetContext(indentUnit = " ".repeat(tabSize.coerceIn(1, 8)))) ?: return false
         val body = res.text.substring(res.replacedStart, res.replacedEnd)
         applyingSnippet = true
         try {
@@ -1367,19 +1372,21 @@ class MainActivity : ComponentActivity() {
         }
         Thread {
             try {
-                val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, 5_000_000) }
-                if (bytes == null) { runOnUiThread { toast("File is larger than 5 MB, not opened") }; return@Thread }
+                val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) }
+                if (bytes == null) { runOnUiThread { toast("Cannot read file") }; return@Thread }
                 val name = displayName(uri)
-                val dec = EncodingTools.decode(bytes)
-                if (dec.info.binary) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }
-                val text = dec.text
+                val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
+                val pr = LargeOpen.prepare(bytes, size)
+                if (pr == null) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }
+                val text = pr.text
                 runOnUiThread {
                     if (docs.any { it.uri == uri }) return@runOnUiThread
                     // Replace an untouched empty untitled tab instead of stacking tabs.
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
-                    docs.add(Doc(uri, name, text).also { it.enc = dec.info })
+                    docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr) })
                     active = docs.size - 1
+                    pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                 }
             } catch (e: Exception) {
                 runOnUiThread { toast("Open failed: ${e.message}") }
@@ -1390,6 +1397,7 @@ class MainActivity : ComponentActivity() {
     private fun save(saveAs: Boolean) {
         val doc = docs.getOrNull(active) ?: return
         if (doc.isSettings) { saveSettings(doc); return }
+        if (doc.readOnly) { toast("Read-only: ${doc.note ?: "large file"}"); return }
         val rp = doc.remote
         if (rp != null && !saveAs) {
             Thread {
@@ -1400,7 +1408,7 @@ class MainActivity : ComponentActivity() {
                         runOnUiThread { toast("File changed on the server since you opened it. Ctrl+S again to overwrite.") }
                         return@Thread
                     }
-                    remoteFs.write(rp, doc.content.toString())
+                    remoteFs.writeBytes(rp, EncodingTools.encode(doc.content.toString(), doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)))
                     val nm = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
                     runOnUiThread { doc.dirty = false; doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; toast("Uploaded ${doc.name}") }
                 } catch (e: Throwable) {
@@ -1443,9 +1451,10 @@ class MainActivity : ComponentActivity() {
             for (s in saved) {
                 val uri = Uri.parse(s)
                 try {
-                    val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, 5_000_000) } ?: continue
-                    val dec = EncodingTools.decode(bytes)
-                    if (!dec.info.binary) loaded.add(Doc(uri, displayName(uri), dec.text).also { it.enc = dec.info })
+                    val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) } ?: continue
+                    val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
+                    val prepared = LargeOpen.prepare(bytes, size) ?: continue
+                    loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared) })
                 } catch (_: Exception) {
                 }
             }

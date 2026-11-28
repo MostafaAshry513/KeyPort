@@ -90,7 +90,24 @@ class MarkdownParser {
     // ---------------------------------------------------------------- blocks
 
     private val reAtx = Regex("^ {0,3}(#{1,6})(?:[ \\t]+(.*?))?(?:[ \\t]+#+)?[ \\t]*$")
-    private val reHr = Regex("^ {0,3}([-*_])(?:[ \\t]*\\1){2,}[ \\t]*$")
+    /** Thematic break test without a backreference regex (that overflowed the stack on long runs). */
+    private object reHr {
+        fun matches(l: String): Boolean {
+            var i = 0
+            while (i < l.length && i < 4 && l[i] == ' ') i++
+            if (i > 3 || i >= l.length) return false
+            val c = l[i]
+            if (c != '-' && c != '*' && c != '_') return false
+            var n = 0
+            while (i < l.length) {
+                val ch = l[i]
+                if (ch == c) n++ else if (ch != ' ' && ch != '\t') return false
+                i++
+            }
+            return n >= 3
+        }
+    }
+    private var blockDepth = 0
     private val reFence = Regex("^( {0,3})(`{3,}|~{3,})[ \\t]*([^`]*)$")
     private val reListMarker = Regex("^( {0,3})([-+*]|\\d{1,9}[.)])( +|$)")
     private val reSetext = Regex("^ {0,3}(=+|-+)[ \\t]*$")
@@ -154,6 +171,12 @@ class MarkdownParser {
     }
 
     private fun parseBlocks(lines: List<String>): List<MdBlock> {
+        if (blockDepth >= 32) return listOf(MdBlock.CodeBlock(null, lines.joinToString("\n"), false))
+        blockDepth++
+        try { return parseBlocksInner(lines) } finally { blockDepth-- }
+    }
+
+    private fun parseBlocksInner(lines: List<String>): List<MdBlock> {
         val out = ArrayList<MdBlock>()
         var i = 0
         while (i < lines.size) {

@@ -72,6 +72,19 @@ class RemoteFs(private val vault: SshVault) {
         return ch.get(path).use { it.readBytes() }.toString(Charsets.UTF_8)
     }
 
+    /** Reads up to the large-file cap; returns bytes and the real size. */
+    @Synchronized
+    fun readBytes(path: String): Pair<ByteArray, Long> {
+        val ch = ensure()
+        val size = ch.stat(path).size
+        return ch.get(path).use { LargeOpen.readCapped(it) } to size
+    }
+
+    @Synchronized
+    fun writeBytes(path: String, bytes: ByteArray) {
+        ensure().put(bytes.inputStream(), path, ChannelSftp.OVERWRITE)
+    }
+
     @Synchronized
     fun write(path: String, text: String) {
         ensure().put(text.toByteArray(Charsets.UTF_8).inputStream(), path, ChannelSftp.OVERWRITE)

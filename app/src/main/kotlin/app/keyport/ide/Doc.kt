@@ -23,6 +23,9 @@ class Doc(uri: Uri?, name: String, text: String) {
     var enc: EncodingInfo? = null
     var remoteMtime: Long = 0
     var overwriteArmed = false
+    var light = false
+    var readOnly = false
+    var note: String? = null
 
     init {
         content.addContentListener(object : ContentListener {
@@ -38,5 +41,5 @@ class Doc(uri: Uri?, name: String, text: String) {
         })
     }
 
-    val scope: String? get() = Syntax.scopeFor(name)
+    val scope: String? get() = if (light || readOnly) null else Syntax.scopeFor(name)
 }
