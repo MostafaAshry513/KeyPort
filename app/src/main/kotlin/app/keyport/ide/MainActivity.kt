@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
         Syntax.init(this, themeName)
+        PythonRuntime.start(this)
         restoreSession()
         if (docs.isEmpty()) newDoc()
         prefs.getString("tree", null)?.let { runCatching { openFolder(Uri.parse(it), remember = false) } }

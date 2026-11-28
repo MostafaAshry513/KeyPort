@@ -29,6 +29,6 @@ Built on [Sora Editor](https://github.com/Rosemoe/sora-editor). Debug APKs are o
 2. Tabs and multi-file (done)
 3. File tree and quick-open (Ctrl+P) (done)
 4. Find / replace, go to line (done)
-5. Smart completion (Python first)
+5. Smart completion (Python via jedi embedded with Chaquopy: done; other languages later)
 6. In-app terminal and SSH to a server
 7. Remote projects over SSH/SFTP, git, command palette

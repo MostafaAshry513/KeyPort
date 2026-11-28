@@ -77,6 +77,9 @@ object Syntax {
         else -> "Plain text"
     }
 
-    fun language(scope: String?): Language =
-        if (scope == null) EmptyLanguage() else TextMateLanguage.create(scope, true)
+    fun language(scope: String?, filePath: String? = null): Language {
+        if (scope == null) return EmptyLanguage()
+        val base = TextMateLanguage.create(scope, true)
+        return if (scope == "source.python") PythonLanguage(base, filePath) else base
+    }
 }
