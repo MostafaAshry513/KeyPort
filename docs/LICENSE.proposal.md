@@ -1,5 +1,5 @@
-# License decision
+# License notes
 
-The project owner chose the MIT License on November 28, 2026, to give users broad freedom to use and modify KeyPort. The root `LICENSE` file is the project license.
+The repository currently includes an MIT License for KeyPort source. Third-party components keep their own licenses and notices; see `THIRD_PARTY.md` and the license files beside bundled grammars.
 
-Third-party components retain their own licenses and notices; see `THIRD_PARTY.md` and the license files beside bundled grammars.
+This file does not record a separate licensing decision or replace the root `LICENSE` file.

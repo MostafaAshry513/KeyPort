@@ -347,6 +347,8 @@ class LspClient(
         sendRequest(method, params, requestTimeoutMs) { r -> r.fold({ cont.resume(it) }, { cont.resumeWithException(it) }) }
     }
 
+    internal fun requestBlockingInternal(method: String, params: Any?, timeoutMs: Long): Any? = requestBlocking(method, params, timeoutMs)
+
     private fun requestBlocking(method: String, params: Any?, timeoutMs: Long): Any? {
         val latch = java.util.concurrent.CountDownLatch(1)
         var result: Result<Any?> = Result.failure(LspException("Timeout: $method"))

@@ -68,7 +68,8 @@ class MainActivity : ComponentActivity() {
     private var paletteSel by mutableIntStateOf(0)
     private var matches by mutableStateOf<List<Entry>>(emptyList())
     private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
-    private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS }
+    private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
+    private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<List<MdBlock>?>(null)
     private val previewScroll = androidx.compose.foundation.ScrollState(0)
     private var snippetSession: SnippetSession? = null
@@ -112,6 +113,11 @@ class MainActivity : ComponentActivity() {
         Cmd("File: Toggle Auto Save (on focus loss)", "") { autosave = !autosave; prefs.edit().putBoolean("autosave", autosave).apply(); toast("Auto save " + (if (autosave) "on" else "off")) },
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
+        Cmd("Python: Go to Definition", "F12") { lspDefinition() },
+        Cmd("Python: Find References", "Shift+F12") { lspReferences() },
+        Cmd("Python: Rename Symbol", "F2") { lspRename() },
+        Cmd("Python: Outline (symbols)", "Alt+O") { lspOutline() },
+        Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
@@ -341,7 +347,7 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.padding(top = 48.dp).width(420.dp).background(Color(0xFF2B2D30))) {
                 Text(
-                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588",
+                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588",
                     color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
                 )
@@ -406,6 +412,10 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
+            KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
+            KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
+        }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
             !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) snippetSession = null
@@ -469,6 +479,8 @@ class MainActivity : ComponentActivity() {
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { toggleWrap(); return true }
+                    KeyEvent.KEYCODE_O -> { lspOutline(); return true }
+                    KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
@@ -732,6 +744,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             PalMode.GIT -> {}
+            PalMode.LIST -> palRows = listAll.filter { query.isEmpty() || it.label.contains(query, ignoreCase = true) }.take(40)
             PalMode.INPUT -> palRows = emptyList()
             PalMode.RGREP -> {}
             PalMode.RFILES -> {
@@ -851,6 +864,96 @@ class MainActivity : ComponentActivity() {
         if (lsp != null || lspWarming) return
         lspWarming = true
         Thread { try { ensureLsp() } finally { lspWarming = false } }.start()
+    }
+
+    private fun showList(rows: List<PRow>, info: String) {
+        palMode = PalMode.LIST
+        listAll = rows
+        query = ""
+        paletteSel = 0
+        palInfo = info
+        updateMatches()
+        focus = Focus.PALETTE
+    }
+
+    private fun lspPython(f: (LspClient, LspFeatures, String, Int, Int, String, Doc) -> Unit) {
+        val doc = docs.getOrNull(active) ?: return
+        val ed = editor ?: return
+        if (doc.scope != "source.python") { toast("Language features work in Python files"); return }
+        val line = ed.cursor.leftLine
+        val col = ed.cursor.leftColumn
+        val text = doc.content.toString()
+        val uri = lspUri(doc)
+        toast("Asking language server...")
+        Thread {
+            try {
+                val c = ensureLsp() ?: run { runOnUiThread { toast("Language server failed to start") }; return@Thread }
+                lspSync(c, uri, text)
+                f(c, LspFeatures(c.asRpc(), 15_000), uri, line, col, text, doc)
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun jumpTo(r: LspRange) {
+        editor?.let {
+            it.jumpToLine(r.start.line.coerceIn(0, it.text.lineCount - 1))
+            it.setSelection(r.start.line.coerceIn(0, it.text.lineCount - 1), r.start.character)
+        }
+    }
+
+    private fun lspDefinition() = lspPython { _, f, uri, l, c, _, _ ->
+        val locs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
+        runOnUiThread {
+            val here = locs.filter { it.uri == uri }
+            when {
+                here.isNotEmpty() -> jumpTo(here[0].range)
+                locs.isNotEmpty() -> toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1))
+                else -> toast("No definition found")
+            }
+        }
+    }
+
+    private fun lspReferences() = lspPython { _, f, uri, l, c, text, _ ->
+        val locs = kotlinx.coroutines.runBlocking { f.references(uri, l, c) }
+        val lines = text.split("\n")
+        runOnUiThread {
+            val rows = locs.filter { it.uri == uri }.map { r ->
+                PRow("${r.range.start.line + 1}:${r.range.start.character + 1}  ${lines.getOrNull(r.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(r.range) }
+            }
+            if (rows.isEmpty()) toast("No references") else showList(rows, "${rows.size} references")
+        }
+    }
+
+    private fun lspOutline() = lspPython { _, f, uri, _, _, _, _ ->
+        val syms = kotlinx.coroutines.runBlocking { f.documentSymbols(uri) }
+        val rows = ArrayList<PRow>()
+        fun walk(l: List<DocSymbol>, d: Int) { for (s in l) { rows.add(PRow("  ".repeat(d) + symbolKindName(s.kind) + " " + s.name + "  :" + (s.selection.start.line + 1)) { jumpTo(s.selection) }); walk(s.children, d + 1) } }
+        walk(syms, 0)
+        runOnUiThread { if (rows.isEmpty()) toast("No symbols") else showList(rows, "${rows.size} symbols") }
+    }
+
+    private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
+        val edits = kotlinx.coroutines.runBlocking { f.format(uri) }
+        runOnUiThread {
+            if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
+            val out = LspFeatures.applyEdits(text, edits)
+            if (out != text) { doc.content.replace(0, doc.content.length, out); toast("Formatted") }
+        }
+    }
+
+    private fun lspRename() {
+        promptInput("Rename to") { n ->
+            lspPython { _, f, uri, l, c, _, doc ->
+                val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
+                val ed = we?.changes?.get(uri)
+                runOnUiThread {
+                    if (ed.isNullOrEmpty()) { toast("Rename not possible here"); return@runOnUiThread }
+                    val out = LspFeatures.applyEdits(doc.content.toString(), ed)
+                    doc.content.replace(0, doc.content.length, out)
+                    toast("Renamed (${ed.size} edits)")
+                }
+            }
+        }
     }
 
     private fun showPreview() {

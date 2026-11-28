@@ -55,7 +55,7 @@ Login is key-only. The RSA 3072 private key is encrypted with AES-GCM using a no
 
 ## Language tools and current gaps
 
-`LspClient` implements JSON-RPC framing, initialization, document synchronization, hover, completion parsing and diagnostics notifications. The app currently starts an embedded pylsp server for Python hover; broader LSP completion wiring remains in progress. `Diagnostics` runs pyflakes for Python, checks JSON syntax and simple bracket balance. Snippets and Markdown preview are implemented with `SnippetEngine` and `MarkdownRenderer`/`MdView`. Hot exit restores unsaved local and untitled tabs; remote buffers are not persisted.
+`LspClient` implements JSON-RPC framing, initialization, document synchronization, hover, completion parsing and diagnostics notifications. The app starts an embedded pylsp server and exposes Python hover, definition, references, rename, document symbols, signature help and formatting requests. General LSP completion popup integration and cross-language/workspace-wide edits remain in progress. `Diagnostics` runs pyflakes for Python, checks JSON syntax and simple bracket balance. Snippets and Markdown preview are implemented with `SnippetEngine` and `MarkdownRenderer`/`MdView`. Hot exit restores unsaved local and untitled tabs; remote buffers are not persisted.
 
 ## Build
 
