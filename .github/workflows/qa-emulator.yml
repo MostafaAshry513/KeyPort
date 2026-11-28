@@ -1,0 +1,82 @@
+name: QA emulator regression
+
+# Runs the latest debug APK on a hardware-accelerated x86_64 emulator (free on public repos),
+# drives it with adb, and uploads screenshots + logcat. Manual or after the build workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+  workflow_run:
+    workflows: ['Build debug APK']
+    types: [completed]
+    branches: [main]
+
+jobs:
+  qa:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            let runId = context.payload.workflow_run && context.payload.workflow_run.id;
+            if (!runId) {
+              const r = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo,
+                workflow_id: 'build.yml', branch: 'main', status: 'success', per_page: 1 });
+              runId = r.data.workflow_runs[0].id;
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Local sshd for terminal and SFTP tests (runner-only, test user)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE
+          printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null
+          sudo chown qa:qa /home/qa/crlf.txt
+
+      - name: Run regression on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/qa/run_f01_f22.sh apk/app-debug.apk qa-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-results
+          path: qa-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort QA'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat qa-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
