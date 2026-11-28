@@ -17,6 +17,8 @@ class RemoteFs(private val vault: SshVault) {
     @Synchronized
     private fun ensure(): ChannelSftp {
         sftp?.let { if (it.isConnected && session?.isConnected == true) return it }
+        runCatching { sftp?.disconnect(); session?.disconnect() }
+        sftp = null; session = null
         val t = vault.lastTarget() ?: error("No server yet. Open the terminal (Ctrl+`) and run: ssh user@host")
         val user = t.substringBefore("@")
         val hp = t.substringAfter("@")
@@ -26,14 +28,11 @@ class RemoteFs(private val vault: SshVault) {
         val jsch = JSch()
         jsch.addIdentity("keyport", priv, vault.publicKey()?.toByteArray(), null)
         val s = jsch.getSession(user, host, port)
-        s.setConfig("StrictHostKeyChecking", "no")
+        jsch.hostKeyRepository = HostPin(vault, hp, jsch)
+        s.setConfig("StrictHostKeyChecking", "yes")
         s.setConfig("PreferredAuthentications", "publickey")
         s.setServerAliveInterval(20000)
         s.connect(15000)
-        val fp = s.hostKey.getFingerPrint(jsch)
-        val known = vault.hostKey(t.substringAfter("@"))
-        if (known == null) vault.saveHostKey(hp, fp)
-        else if (known != fp) { s.disconnect(); error("Host key changed. Run 'forget' in the terminal.") }
         val ch = s.openChannel("sftp") as ChannelSftp
         ch.connect(10000)
         session = s; sftp = ch

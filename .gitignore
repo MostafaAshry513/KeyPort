@@ -9,3 +9,8 @@ captures/
 *.apk
 __pycache__/
 *.pyc
+app/*.jks
+
+# Local debug signing key; never commit.
+app/keyport-debug.jks
+app/keyport-ci.jks

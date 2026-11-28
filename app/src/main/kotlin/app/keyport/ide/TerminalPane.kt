@@ -39,6 +39,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private var connected = false
     private var busy = false
     private val line = StringBuilder()
+    private val inbox = ArrayList<ByteArray>()
+    private var inboxPosted = false
     private val pendingPrint = StringBuilder()
 
     private val out = object : TerminalOutput() {
@@ -193,12 +195,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 "Ctrl+` returns to the editor\r\n"); prompt() }
             "key" -> showKey()
             "forget" -> {
-                vault.lastTarget()?.let { vault.forgetHostKey(it) }
+                vault.lastTarget()?.let { vault.forgetHostKey(it.substringAfter("@")) }
                 print("Host key forgotten.\r\n"); prompt()
             }
             "ssh" -> {
-                val t = parts.getOrNull(1) ?: vault.lastTarget() ?: DEFAULT
-                connect(t)
+                val t = parts.getOrNull(1) ?: vault.lastTarget()
+                if (t == null) { print("Usage: ssh user@host[:port]\r\n"); prompt() } else connect(t)
             }
             else -> { print("Unknown command: ${parts[0]}. Type help.\r\n"); prompt() }
         }
@@ -208,11 +210,15 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         busy = true
         print(if (vault.hasKey()) "" else "Generating RSA 3072 key (takes a few seconds)...\r\n")
         Thread {
-            val pub = vault.publicKey() ?: vault.generate()
-            ui.post {
-                copy(pub)
-                print("Public key (copied). Append it to ~/.ssh/authorized_keys on the server:\r\n$pub\r\n")
-                busy = false; prompt()
+            try {
+                val pub = vault.publicKey() ?: vault.generate()
+                ui.post {
+                    copy(pub)
+                    print("Public key (copied). Append it to ~/.ssh/authorized_keys on the server:\r\n$pub\r\n")
+                    busy = false; prompt()
+                }
+            } catch (t: Throwable) {
+                ui.post { print("Key generation failed: ${t.message}\r\n"); busy = false; prompt() }
             }
         }.start()
     }
@@ -246,23 +252,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 val jsch = JSch()
                 jsch.addIdentity("keyport", priv, vault.publicKey()?.toByteArray(), null)
                 val s = jsch.getSession(user, host, port)
-                s.setConfig("StrictHostKeyChecking", "no")
+                jsch.hostKeyRepository = HostPin(vault, hostPort, jsch) { fp -> ui.post { print("New host key pinned: $fp\r\n") } }
+                s.setConfig("StrictHostKeyChecking", "yes")
                 s.setConfig("PreferredAuthentications", "publickey")
                 s.setServerAliveInterval(20000)
                 s.connect(15000)
-                val fp = s.hostKey.getFingerPrint(jsch)
-                val known = vault.hostKey(hostPort)
-                if (known == null) {
-                    vault.saveHostKey(hostPort, fp)
-                    ui.post { print("New host key pinned: $fp\r\n") }
-                } else if (known != fp) {
-                    s.disconnect()
-                    ui.post {
-                        print("\u001b[31mHOST KEY CHANGED for $hostPort! Not connecting.\r\nExpected $known\r\nGot      $fp\r\nIf you reinstalled the server, run: forget\r\n\u001b[0m")
-                        busy = false; prompt()
-                    }
-                    return@Thread
-                }
                 val ch = s.openChannel("shell") as ChannelShell
                 ch.setPtyType("xterm-256color")
                 ch.setPtySize(cols, rows, 0, 0)
@@ -276,12 +270,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                     val n = inp.read(buf)
                     if (n < 0) break
                     val chunk = buf.copyOf(n)
-                    ui.post { emu?.append(chunk, chunk.size); top = 0; invalidate() }
+                    synchronized(inbox) { inbox.add(chunk); if (inboxPosted) return@synchronized; inboxPosted = true
+                        ui.post {
+                            val all = synchronized(inbox) { val l = ArrayList(inbox); inbox.clear(); inboxPosted = false; l }
+                            for (c in all) emu?.append(c, c.size)
+                            top = 0; invalidate()
+                        } }
                 }
             } catch (t: Throwable) {
                 ui.post {
                     val m = t.message ?: t.javaClass.simpleName
                     print("\u001b[31mFailed: $m\u001b[0m\r\n")
+                    if (m.contains("changed", true)) print("\u001b[31mHOST KEY CHANGED for $hostPort. Refusing to connect. If you reinstalled the server, run: forget\u001b[0m\r\n")
                     if (m.contains("Auth", true)) print("Server rejected the key. Run 'key' and add it to authorized_keys.\r\n")
                 }
             }
@@ -296,5 +296,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         }.start()
     }
 
-    companion object { const val DEFAULT = "179.236.70.209" }
+    /** Closes the SSH session. Called from Activity.onDestroy. */
+    fun shutdown() {
+        runCatching { channel?.disconnect(); session?.disconnect() }
+        channel = null; session = null; connected = false
+        io.shutdownNow()
+    }
 }

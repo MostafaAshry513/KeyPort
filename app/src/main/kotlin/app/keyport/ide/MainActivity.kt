@@ -69,8 +69,14 @@ class MainActivity : ComponentActivity() {
     private var matches by mutableStateOf<List<Entry>>(emptyList())
     private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
     private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS }
+    private var preview by mutableStateOf<List<MdBlock>?>(null)
+    private val previewScroll = androidx.compose.foundation.ScrollState(0)
+    private var snippetSession: SnippetSession? = null
+    private var applyingSnippet = false
     private var problems by mutableStateOf<List<Diag>>(emptyList())
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
+    private var hoverText by mutableStateOf("")
+    private var lsp: LspClient? = null
     private var gitRoot = ""
     private var filesSrc: List<Entry>? = null
     private var filePaths: List<String> = emptyList()
@@ -93,7 +99,8 @@ class MainActivity : ComponentActivity() {
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close Tab", "Ctrl+W") { closeActive() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
-        Cmd("View: Toggle Terminal", "Ctrl+`") { toggleTerminal() },
+        Cmd("View: Focus Terminal / Editor", "Ctrl+`") { toggleTerminal() },
+        Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
@@ -102,6 +109,8 @@ class MainActivity : ComponentActivity() {
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
         Cmd("Remote: Disconnect SFTP", "") { remoteFs.close(); toast("SFTP closed") },
         Cmd("File: Toggle Auto Save (on focus loss)", "") { autosave = !autosave; prefs.edit().putBoolean("autosave", autosave).apply(); toast("Auto save " + (if (autosave) "on" else "off")) },
+        Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
+        Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
@@ -161,6 +170,7 @@ class MainActivity : ComponentActivity() {
             if (uri != null && doc != null) {
                 doc.uri = uri
                 doc.name = displayName(uri)
+                doc.remote = null
                 write(doc)
             }
         }
@@ -179,7 +189,6 @@ class MainActivity : ComponentActivity() {
             if (com.chaquo.python.Python.isStarted()) Diagnostics.pythonRunner = Diagnostics.chaquopyRunner()
         }.start()
         restoreSession()
-        if (docs.isEmpty()) newDoc()
         prefs.getString("tree", null)?.let { runCatching { openFolder(Uri.parse(it), remember = false) } }
 
         setContent {
@@ -206,7 +215,16 @@ class MainActivity : ComponentActivity() {
                                         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
                                             cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"
                                         }
-                                        ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { scheduleLint() }
+                                        ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
+                                            scheduleLint()
+                                            val ss = snippetSession
+                                            if (ss != null && !applyingSnippet) {
+                                                val st = ev.changeStart.index
+                                                val len = ev.changeEnd.index - st
+                                                if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT) ss.onEdit(st, 0, len)
+                                                else if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_DELETE) ss.onEdit(st, len, 0)
+                                            }
+                                        }
                                         editor = ed
                                     }
                                 },
@@ -223,7 +241,7 @@ class MainActivity : ComponentActivity() {
                             if (termOpen) {
                                 AndroidView(
                                     modifier = Modifier.fillMaxWidth().weight(0.9f),
-                                    factory = { ctx -> TerminalPane(ctx, vault).also { term = it } },
+                                    factory = { ctx -> term ?: TerminalPane(ctx, vault).also { term = it } },
                                 )
                             }
                             if (focus == Focus.FIND) FindBar()
@@ -231,6 +249,13 @@ class MainActivity : ComponentActivity() {
                                 Text(
                                     text = "Go to line: $gotoText\u2588   (Enter go, Esc cancel)",
                                     color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                                )
+                            }
+                            if (hoverText.isNotEmpty()) {
+                                Text(
+                                    text = hoverText + "   (Esc closes)",
+                                    color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
                                 )
                             }
@@ -245,6 +270,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    preview?.let { MdView.Preview(it, previewScroll) }
                     if (focus == Focus.PALETTE) Palette()
                 }
             }
@@ -362,6 +388,27 @@ class MainActivity : ComponentActivity() {
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (preview != null) {
+            if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
+                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
+                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) preview = null
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> previewScroll.dispatchRawDelta(120f)
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> previewScroll.dispatchRawDelta(-120f)
+                KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> previewScroll.dispatchRawDelta(900f)
+                KeyEvent.KEYCODE_PAGE_UP -> previewScroll.dispatchRawDelta(-900f)
+                KeyEvent.KEYCODE_MOVE_HOME -> previewScroll.dispatchRawDelta(-1e7f)
+                KeyEvent.KEYCODE_MOVE_END -> previewScroll.dispatchRawDelta(1e7f)
+            }
+            return true
+        }
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
+            !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) snippetSession = null
+        if (hoverText.isNotEmpty() && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { hoverText = ""; return true }
+        if (event.keyCode == KeyEvent.KEYCODE_J && event.isCtrlPressed && focus != Focus.PALETTE) {
+            if (event.action == KeyEvent.ACTION_DOWN) togglePanel()
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
             if (event.action == KeyEvent.ACTION_DOWN) toggleTerminal()
             return true
@@ -396,6 +443,7 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { editOp { EditOps.selectLine(it) }; return true }
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { zoom(2f); return true }
                     KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { zoom(-2f); return true }
+                    KeyEvent.KEYCODE_V -> if (shift && focus == Focus.EDITOR) { showPreview(); return true }
                     KeyEvent.KEYCODE_M -> if (shift) { openPalette(PalMode.PROBLEMS); return true }
                     KeyEvent.KEYCODE_G -> if (shift) { openPalette(PalMode.GIT); return true } else { gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
@@ -416,6 +464,7 @@ class MainActivity : ComponentActivity() {
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { toggleWrap(); return true }
+                    KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
@@ -439,10 +488,22 @@ class MainActivity : ComponentActivity() {
         if (f == Focus.EDITOR) editor?.requestFocus()
     }
 
+    /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
     private fun toggleTerminal() {
         if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
         termOpen = true
         focus = Focus.TERMINAL
+    }
+
+    private fun togglePanel() {
+        if (termOpen) { termOpen = false; if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR) }
+        else { termOpen = true; focus = Focus.TERMINAL }
+    }
+
+    override fun onDestroy() {
+        term?.shutdown()
+        remoteFs.close()
+        super.onDestroy()
     }
 
     private fun toggleSidebar() {
@@ -724,6 +785,80 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    /** Alt+H: pylsp hover (docs/signature) at the cursor, Python tabs only. */
+    private fun hoverAtCursor() {
+        val doc = docs.getOrNull(active) ?: return
+        val ed = editor ?: return
+        if (doc.scope != "source.python") { toast("Hover works in Python files"); return }
+        val line = ed.cursor.leftLine
+        val col = ed.cursor.leftColumn
+        val text = doc.content.toString()
+        val uri = "file:///keyport/" + (doc.remote ?: doc.name).trimStart('/').replace(" ", "_")
+        hoverText = "Loading..."
+        Thread {
+            try {
+                var c = lsp
+                if (c == null) {
+                    c = LspClient(LspServers.localSocketServer { port ->
+                        com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
+                    })
+                    if (!c.start()) { runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
+                    lsp = c
+                }
+                c.didOpen(uri, "python", 1, "")
+                c.didChangeFull(uri, (System.currentTimeMillis() / 1000).toInt(), text)
+                val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
+                runOnUiThread { hoverText = h?.text?.trim()?.take(600) ?: "No info" }
+            } catch (e: Throwable) {
+                runOnUiThread { hoverText = "Hover failed: ${e.message}" }
+            }
+        }.start()
+    }
+
+    private fun showPreview() {
+        val d = docs.getOrNull(active) ?: return
+        if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
+        preview = Markdown.parse(d.content.toString())
+    }
+
+    private fun selectRange(a: Int, b: Int) {
+        val ed = editor ?: return
+        val t = ed.text
+        val p = t.indexer.getCharPosition(a)
+        val q = t.indexer.getCharPosition(b)
+        ed.setSelectionRegion(p.line, p.column, q.line, q.column)
+    }
+
+    /** Tab: expand a snippet prefix before the cursor, or jump to the next tab stop. Returns false to let Tab act normally. */
+    private fun snippetTab(back: Boolean): Boolean {
+        val ed = editor ?: return false
+        val doc = docs.getOrNull(active) ?: return false
+        val sess = snippetSession
+        if (sess != null) {
+            val r = if (back) sess.prev() else sess.next()
+            if (r == null) { snippetSession = null; return false }
+            selectRange(r.start, r.end)
+            if (r.index == 0) snippetSession = null
+            return true
+        }
+        if (back || ed.cursor.isSelected) return false
+        val text = doc.content.toString()
+        val idx = ed.cursor.left
+        val res = SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name)) ?: return false
+        val body = res.text.substring(res.replacedStart, res.replacedEnd)
+        applyingSnippet = true
+        try {
+            val t = ed.text
+            val a = t.indexer.getCharPosition(res.replacedStart)
+            val b = t.indexer.getCharPosition(res.replacedEnd - body.length + (idx - res.replacedStart).coerceAtLeast(0))
+            t.replace(a.line, a.column, b.line, b.column, body)
+        } finally { applyingSnippet = false }
+        snippetSession = SnippetSession(res.stops)
+        selectRange(res.cursor, res.selectionEnd)
+        if (res.stops.size <= 1) snippetSession = null
+        return true
+    }
+
     private fun scheduleLint() {
         handler.removeCallbacks(lintTask)
         handler.postDelayed(lintTask, 800)
@@ -871,8 +1006,8 @@ class MainActivity : ComponentActivity() {
             for (e in files) {
                 if (hits.size >= 60) break
                 try {
-                    val text = contentResolver.openInputStream(e.uri)?.use { it.readBytes() } ?: continue
-                    if (text.size > 1_000_000 || text.take(2000).any { it == 0.toByte() }) continue
+                    val text = contentResolver.openInputStream(e.uri)?.use { readLimited(it, 1_000_000) } ?: continue
+                    if (text.take(2000).any { it == 0.toByte() }) continue
                     val lines = String(text).split("\n")
                     for ((i, l) in lines.withIndex()) {
                         if (l.contains(q, ignoreCase = true)) {
@@ -965,26 +1100,45 @@ class MainActivity : ComponentActivity() {
         editor?.tag = null // force reload of the new active doc
     }
 
+    private fun readLimited(input: java.io.InputStream, max: Int): ByteArray? {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(16 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            if (out.size() > max) return null
+        }
+        return out.toByteArray()
+    }
+
     private fun openUri(uri: Uri) {
         val existing = docs.indexOfFirst { it.uri == uri }
         if (existing >= 0) { active = existing; return }
         try {
-            try {
-                contentResolver.takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            } catch (_: SecurityException) {
-            }
-            val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                ?: error("cannot open file")
-            // Replace an untouched empty untitled tab instead of stacking tabs.
-            val first = docs.singleOrNull()
-            if (first != null && first.uri == null && !first.dirty && first.content.length == 0) docs.clear()
-            docs.add(Doc(uri, displayName(uri), text))
-            active = docs.size - 1
-        } catch (e: Exception) {
-            toast("Open failed: ${e.message}")
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: SecurityException) {
         }
+        Thread {
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, 5_000_000) }
+                if (bytes == null) { runOnUiThread { toast("File is larger than 5 MB, not opened") }; return@Thread }
+                val name = displayName(uri)
+                val text = String(bytes, Charsets.UTF_8)
+                runOnUiThread {
+                    if (docs.any { it.uri == uri }) return@runOnUiThread
+                    // Replace an untouched empty untitled tab instead of stacking tabs.
+                    val first = docs.singleOrNull()
+                    if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
+                    docs.add(Doc(uri, name, text))
+                    active = docs.size - 1
+                }
+            } catch (e: Exception) {
+                runOnUiThread { toast("Open failed: ${e.message}") }
+            }
+        }.start()
     }
 
     private fun save(saveAs: Boolean) {
@@ -1027,19 +1181,43 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restoreSession() {
-        val saved = prefs.getString("open", null)?.split("\n")?.filter { it.isNotBlank() } ?: return
-        for (s in saved) {
-            val uri = Uri.parse(s)
-            try {
-                val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: continue
-                docs.add(Doc(uri, displayName(uri), text))
-            } catch (_: Exception) {
+        val saved = prefs.getString("open", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        val act = prefs.getInt("active", 0)
+        Thread {
+            val loaded = ArrayList<Doc>()
+            for (s in saved) {
+                val uri = Uri.parse(s)
+                try {
+                    val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, 5_000_000) } ?: continue
+                    loaded.add(Doc(uri, displayName(uri), String(bytes, Charsets.UTF_8)))
+                } catch (_: Exception) {
+                }
             }
-        }
-        active = prefs.getInt("active", 0).coerceIn(0, (docs.size - 1).coerceAtLeast(0))
+            // Untitled tabs saved on pause (hot exit)
+            val hot = java.io.File(filesDir, "hot")
+            val hotNames = prefs.getString("hotnames", null)?.split("\n") ?: emptyList()
+            hotNames.forEachIndexed { i, n ->
+                val f = java.io.File(hot, "$i.txt")
+                if (f.exists() && n.isNotBlank()) loaded.add(Doc(null, n, f.readText()).also { it.dirty = true })
+            }
+            runOnUiThread {
+                docs.addAll(0, loaded)
+                if (docs.isEmpty()) newDoc() else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
+                active = act.coerceIn(0, (docs.size - 1).coerceAtLeast(0))
+                editor?.tag = null
+            }
+        }.start()
     }
 
     override fun onPause() {
+        run {
+            // Hot exit: keep unsaved untitled tabs across process death.
+            val hot = java.io.File(filesDir, "hot").also { it.mkdirs() }
+            hot.listFiles()?.forEach { it.delete() }
+            val u = docs.filter { it.uri == null && it.remote == null && it.content.length > 0 }
+            u.forEachIndexed { i, d -> runCatching { java.io.File(hot, "$i.txt").writeText(d.content.toString()) } }
+            prefs.edit().putString("hotnames", u.joinToString("\n") { it.name }).apply()
+        }
         if (autosave) docs.filter { it.dirty && it.uri != null }.forEach { write(it) }
         super.onPause()
         prefs.edit()

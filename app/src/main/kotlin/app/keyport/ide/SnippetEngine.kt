@@ -1,0 +1,478 @@
+package app.keyport.ide
+
+import java.util.Calendar
+import java.util.Locale
+import java.util.UUID
+
+/*
+ * VS Code style snippet engine. Pure Kotlin/JVM.
+ *
+ * Supported syntax:
+ *   $1  ${1}  ${1:default}  ${1|a,b,c|}  $0
+ *   nested placeholders in defaults:  ${1:foo ${2:bar}}
+ *   mirrors: same index used twice (later ones copy the first default)
+ *   variables: $NAME ${NAME} ${NAME:fallback}
+ *   escapes: \$  \}  \\
+ *
+ * Quick use:
+ *   val e = SnippetEngine.expand("def \${1:name}(\${2:args}):\n\t\$0")
+ *   e.text ; e.tabStops (in navigation order, $0 last)
+ *
+ *   val r = SnippetEngine.expandAll(buffer, cursor, "python")   // "ifmain<Tab>"
+ *   r?.text ; r?.stops ; r?.cursor
+ *   val s = SnippetSession(r.stops) ; s.next() / s.prev() -> TabRange (selection)
+ */
+
+/** One occurrence of a tab stop. start/end are offsets into the text. */
+data class TabStop(
+    val index: Int,
+    val start: Int,
+    val end: Int,
+    val placeholder: String = "",
+    val choices: List<String> = emptyList()
+) {
+    val isFinal get() = index == 0
+}
+
+data class Expansion(
+    val text: String,
+    /** All occurrences ordered for navigation: 1,2,3.. then 0 (always present, implicit at end). */
+    val tabStops: List<TabStop>
+) {
+    /** Navigation groups: mirrors of one index are one group. First element is the primary one. */
+    val groups: List<List<TabStop>>
+        get() = tabStops.groupBy { it.index }.entries
+            .sortedBy { if (it.key == 0) Int.MAX_VALUE else it.key }
+            .map { it.value }
+}
+
+data class SnippetContext(
+    val filename: String? = null,
+    val selectedText: String = "",
+    val clipboard: String = "",
+    val currentLine: String = "",
+    val lineIndex: Int = 0,
+    val now: () -> Long = { System.currentTimeMillis() },
+    val indentUnit: String = "    "
+)
+
+data class Snippet(
+    val prefix: String,
+    val name: String,
+    val body: String,
+    val description: String = ""
+)
+
+/** Result of inserting a snippet into a buffer. Offsets are absolute in [text]. */
+data class InsertResult(
+    val text: String,
+    /** Where to put the caret / selection first: first stop (or $0). */
+    val cursor: Int,
+    val selectionEnd: Int,
+    val stops: List<TabStop>,
+    val replacedStart: Int,
+    val replacedEnd: Int,
+    val snippet: Snippet? = null
+)
+
+data class TabRange(val index: Int, val start: Int, val end: Int, val mirrors: List<IntRange>, val choices: List<String>)
+
+object SnippetEngine {
+
+    // ------------------------------------------------------------------ AST
+    private sealed class Node {
+        class Lit(val s: String) : Node()
+        class Stop(val index: Int, val children: List<Node>, val choices: List<String>) : Node()
+        class Var(val name: String, val children: List<Node>?) : Node()
+    }
+
+    private class Parser(val s: String) {
+        var i = 0
+
+        fun parse(untilBrace: Boolean): List<Node> {
+            val out = ArrayList<Node>()
+            val lit = StringBuilder()
+            fun flush() { if (lit.isNotEmpty()) { out.add(Node.Lit(lit.toString())); lit.setLength(0) } }
+            while (i < s.length) {
+                val c = s[i]
+                if (c == '\\' && i + 1 < s.length && s[i + 1] in "$}\\") {
+                    lit.append(s[i + 1]); i += 2; continue
+                }
+                if (untilBrace && c == '}') { flush(); return out }
+                if (c == '$') {
+                    val n = parseDollar()
+                    if (n == null) { lit.append('$'); i++ } else { flush(); out.add(n) }
+                    continue
+                }
+                lit.append(c); i++
+            }
+            flush()
+            return out
+        }
+
+        /** s[i] == '$'. Returns node and advances i, or null (leaving i) when not a valid form. */
+        private fun parseDollar(): Node? {
+            val st = i
+            var j = i + 1
+            if (j >= s.length) return null
+            val c = s[j]
+            if (c.isDigit()) {
+                var k = j
+                while (k < s.length && s[k].isDigit()) k++
+                i = k
+                return Node.Stop(s.substring(j, k).toInt(), emptyList(), emptyList())
+            }
+            if (c.isLetter() || c == '_') {
+                var k = j
+                while (k < s.length && (s[k].isLetterOrDigit() || s[k] == '_')) k++
+                i = k
+                return Node.Var(s.substring(j, k), null)
+            }
+            if (c == '{') {
+                j++
+                // number
+                var k = j
+                while (k < s.length && s[k].isDigit()) k++
+                if (k > j) {
+                    val idx = s.substring(j, k).toInt()
+                    if (k < s.length && s[k] == '}') { i = k + 1; return Node.Stop(idx, emptyList(), emptyList()) }
+                    if (k < s.length && s[k] == ':') {
+                        i = k + 1
+                        val kids = parse(true)
+                        if (i >= s.length) { i = st; return null }
+                        i++ // }
+                        return Node.Stop(idx, kids, emptyList())
+                    }
+                    if (k < s.length && s[k] == '|') {
+                        val e = s.indexOf("|}", k + 1)
+                        if (e < 0) { i = st; return null }
+                        val ch = s.substring(k + 1, e).split(',').map { it.trim() }
+                        i = e + 2
+                        return Node.Stop(idx, listOf(Node.Lit(ch.firstOrNull() ?: "")), ch)
+                    }
+                    i = st; return null
+                }
+                // variable
+                if (j < s.length && (s[j].isLetter() || s[j] == '_')) {
+                    k = j
+                    while (k < s.length && (s[k].isLetterOrDigit() || s[k] == '_')) k++
+                    val name = s.substring(j, k)
+                    if (k < s.length && s[k] == '}') { i = k + 1; return Node.Var(name, null) }
+                    if (k < s.length && s[k] == ':') {
+                        i = k + 1
+                        val kids = parse(true)
+                        if (i >= s.length) { i = st; return null }
+                        i++
+                        return Node.Var(name, kids)
+                    }
+                }
+            }
+            i = st
+            return null
+        }
+    }
+
+    // ------------------------------------------------------------------ render
+
+    private fun flatten(nodes: List<Node>, ctx: SnippetContext, defaults: Map<Int, String>): String {
+        val sb = StringBuilder()
+        for (n in nodes) when (n) {
+            is Node.Lit -> sb.append(n.s)
+            is Node.Stop -> {
+                val inner = flatten(n.children, ctx, defaults)
+                sb.append(if (inner.isNotEmpty()) inner else defaults[n.index] ?: "")
+            }
+            is Node.Var -> sb.append(resolveVar(n, ctx, defaults))
+        }
+        return sb.toString()
+    }
+
+    private fun resolveVar(v: Node.Var, ctx: SnippetContext, defaults: Map<Int, String>): String {
+        val r = variable(v.name, ctx)
+        if (r != null && (r.isNotEmpty() || v.children == null)) return r
+        if (v.children != null) return flatten(v.children, ctx, defaults)
+        return v.name // unknown variable: VS Code inserts the name
+    }
+
+    private val MONTHS = arrayOf("January", "February", "March", "April", "May", "June", "July",
+        "August", "September", "October", "November", "December")
+    private val DAYS = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+
+    private fun two(n: Int) = if (n < 10) "0$n" else n.toString()
+
+    fun variable(name: String, ctx: SnippetContext): String? {
+        val cal = Calendar.getInstance().apply { timeInMillis = ctx.now() }
+        val file = ctx.filename?.substringAfterLast('/')
+        return when (name) {
+            "CURRENT_YEAR" -> cal.get(Calendar.YEAR).toString()
+            "CURRENT_YEAR_SHORT" -> two(cal.get(Calendar.YEAR) % 100)
+            "CURRENT_MONTH" -> two(cal.get(Calendar.MONTH) + 1)
+            "CURRENT_MONTH_NAME" -> MONTHS[cal.get(Calendar.MONTH)]
+            "CURRENT_MONTH_NAME_SHORT" -> MONTHS[cal.get(Calendar.MONTH)].take(3)
+            "CURRENT_DATE" -> two(cal.get(Calendar.DAY_OF_MONTH))
+            "CURRENT_DAY_NAME" -> DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1]
+            "CURRENT_DAY_NAME_SHORT" -> DAYS[cal.get(Calendar.DAY_OF_WEEK) - 1].take(3)
+            "CURRENT_HOUR" -> two(cal.get(Calendar.HOUR_OF_DAY))
+            "CURRENT_MINUTE" -> two(cal.get(Calendar.MINUTE))
+            "CURRENT_SECOND" -> two(cal.get(Calendar.SECOND))
+            "CURRENT_SECONDS_UNIX" -> (ctx.now() / 1000).toString()
+            "TM_FILENAME" -> file ?: ""
+            "TM_FILENAME_BASE" -> file?.substringBeforeLast('.') ?: ""
+            "TM_DIRECTORY" -> ctx.filename?.substringBeforeLast('/', "") ?: ""
+            "TM_FILEPATH" -> ctx.filename ?: ""
+            "TM_SELECTED_TEXT" -> ctx.selectedText
+            "TM_CURRENT_LINE" -> ctx.currentLine
+            "TM_LINE_INDEX" -> ctx.lineIndex.toString()
+            "TM_LINE_NUMBER" -> (ctx.lineIndex + 1).toString()
+            "CLIPBOARD" -> ctx.clipboard
+            "UUID" -> UUID.randomUUID().toString()
+            "RANDOM" -> String.format(Locale.ROOT, "%06d", (Math.random() * 1_000_000).toInt())
+            "RANDOM_HEX" -> String.format(Locale.ROOT, "%06x", (Math.random() * 0xFFFFFF).toInt())
+            "LINE_COMMENT" -> lineComment(file)
+            "BLOCK_COMMENT_START" -> if (lineComment(file) == "#") "" else "/*"
+            "BLOCK_COMMENT_END" -> if (lineComment(file) == "#") "" else "*/"
+            else -> null
+        }
+    }
+
+    private fun lineComment(file: String?): String {
+        val ext = file?.substringAfterLast('.', "")?.lowercase() ?: ""
+        return when (ext) {
+            "py", "sh", "bash", "rb", "yml", "yaml", "toml" -> "#"
+            "lua", "sql" -> "--"
+            else -> "//"
+        }
+    }
+
+    /** Parse and render a snippet body (no buffer context). */
+    fun expand(snippet: String, ctx: SnippetContext = SnippetContext()): Expansion {
+        val nodes = Parser(snippet).parse(false)
+
+        // first non-empty default per index (for mirrors)
+        val defaults = HashMap<Int, String>()
+        fun scan(l: List<Node>) {
+            for (n in l) if (n is Node.Stop) {
+                if (n.children.isNotEmpty() && !defaults.containsKey(n.index)) {
+                    val t = flatten(n.children, ctx, defaults)
+                    if (t.isNotEmpty()) defaults[n.index] = t
+                }
+                scan(n.children)
+            } else if (n is Node.Var && n.children != null) scan(n.children)
+        }
+        scan(nodes)
+        val choicesByIdx = HashMap<Int, List<String>>()
+        fun scanCh(l: List<Node>) {
+            for (n in l) if (n is Node.Stop) {
+                if (n.choices.isNotEmpty() && !choicesByIdx.containsKey(n.index)) choicesByIdx[n.index] = n.choices
+                scanCh(n.children)
+            }
+        }
+        scanCh(nodes)
+
+        val sb = StringBuilder()
+        val stops = ArrayList<TabStop>()
+
+        fun render(l: List<Node>) {
+            for (n in l) when (n) {
+                is Node.Lit -> sb.append(n.s.replace("\t", ctx.indentUnit))
+                is Node.Var -> {
+                    val r = variable(n.name, ctx)
+                    if (r != null && (r.isNotEmpty() || n.children == null)) sb.append(r)
+                    else if (n.children != null) render(n.children)
+                    else sb.append(n.name)
+                }
+                is Node.Stop -> {
+                    val start = sb.length
+                    if (n.children.isNotEmpty()) render(n.children)
+                    if (sb.length == start) {
+                        val d = defaults[n.index]
+                        if (d != null) sb.append(d.replace("\t", ctx.indentUnit))
+                    }
+                    val ch = if (n.choices.isNotEmpty()) n.choices else choicesByIdx[n.index] ?: emptyList()
+                    stops.add(TabStop(n.index, start, sb.length, sb.substring(start), ch))
+                }
+            }
+        }
+        render(nodes)
+
+        if (stops.none { it.index == 0 }) stops.add(TabStop(0, sb.length, sb.length))
+        // navigation order: by index (0 last), then position
+        val ordered = stops.sortedWith(compareBy({ if (it.index == 0) Int.MAX_VALUE else it.index }, { it.start }))
+        return Expansion(sb.toString(), ordered)
+    }
+
+    /**
+     * Insert [snippet] into [text] replacing [replaceStart, replaceEnd). Continuation lines get
+     * the indentation of the line where the insert happens.
+     */
+    fun insert(
+        text: String, replaceStart: Int, replaceEnd: Int, snippet: String,
+        ctx: SnippetContext = SnippetContext()
+    ): InsertResult {
+        val lineStart = text.lastIndexOf('\n', maxOf(0, replaceStart - 1)).let { if (replaceStart == 0) 0 else it + 1 }
+        val indent = text.substring(lineStart, replaceStart).takeWhile { it == ' ' || it == '\t' }
+        val c2 = ctx.copy(
+            currentLine = ctx.currentLine.ifEmpty { text.substring(lineStart).substringBefore('\n') },
+            lineIndex = if (ctx.lineIndex != 0) ctx.lineIndex else text.substring(0, lineStart).count { it == '\n' }
+        )
+        val e = expand(snippet, c2)
+        // re-indent: map offsets through inserted indentation
+        val sb = StringBuilder()
+        val map = IntArray(e.text.length + 1)
+        for (k in e.text.indices) {
+            map[k] = sb.length
+            sb.append(e.text[k])
+            if (e.text[k] == '\n') sb.append(indent)
+        }
+        map[e.text.length] = sb.length
+        val body = sb.toString()
+        val newText = text.substring(0, replaceStart) + body + text.substring(replaceEnd)
+        val stops = e.tabStops.map {
+            it.copy(start = replaceStart + map[it.start], end = replaceStart + map[it.end])
+        }
+        val first = stops.first()
+        return InsertResult(newText, first.start, first.end, stops, replaceStart, replaceStart + body.length)
+    }
+
+    /**
+     * Tab-trigger: take the word before [cursor], find a snippet with that prefix for [language]
+     * (python/kotlin/js or file extension) and expand it in place. Returns null when no snippet matches.
+     * Extra user snippets are checked first.
+     */
+    fun expandAll(
+        text: String, cursor: Int, language: String = "python",
+        ctx: SnippetContext = SnippetContext(),
+        extra: List<Snippet> = emptyList()
+    ): InsertResult? {
+        val c = cursor.coerceIn(0, text.length)
+        var s = c
+        while (s > 0 && (text[s - 1].isLetterOrDigit() || text[s - 1] == '_')) s--
+        if (s == c) return null
+        val word = text.substring(s, c)
+        val sn = (extra + Snippets.forLanguage(language)).firstOrNull { it.prefix == word } ?: return null
+        return insert(text, s, c, sn.body, ctx).copy(snippet = sn)
+    }
+
+    /** Prefix candidates for completion popups. */
+    fun suggest(prefix: String, language: String, extra: List<Snippet> = emptyList()): List<Snippet> =
+        (extra + Snippets.forLanguage(language)).filter { it.prefix.startsWith(prefix) }
+}
+
+/** Tab / shift-tab navigation over an [InsertResult.stops] list. Call [onEdit] as the user types. */
+class SnippetSession(stops: List<TabStop>) {
+    private var all = stops.toMutableList()
+    private val order: List<Int> get() = all.map { it.index }.distinct()
+        .sortedBy { if (it == 0) Int.MAX_VALUE else it }
+    private var pos = -1
+    var finished = false
+        private set
+
+    private fun range(idx: Int): TabRange {
+        val g = all.filter { it.index == idx }
+        val p = g.first()
+        return TabRange(idx, p.start, p.end, g.drop(1).map { it.start..it.end }, p.choices)
+    }
+
+    fun current(): TabRange? = if (pos in order.indices) range(order[pos]) else null
+
+    fun next(): TabRange? {
+        val o = order
+        if (pos + 1 >= o.size) { finished = true; return null }
+        pos++
+        val r = range(o[pos])
+        if (r.index == 0) finished = true
+        return r
+    }
+
+    fun prev(): TabRange? {
+        if (pos <= 0) return current()
+        pos--
+        finished = false
+        return range(order[pos])
+    }
+
+    /** Shift stops after a text edit: [offset] replaced [deleted] chars with [inserted] chars. */
+    fun onEdit(offset: Int, deleted: Int, inserted: Int) {
+        val delta = inserted - deleted
+        val endDel = offset + deleted
+        all = all.map { t ->
+            fun mv(p: Int, isEnd: Boolean): Int = when {
+                p < offset -> p
+                p >= endDel && !(isEnd && p == offset && deleted == 0 && false) -> p + delta
+                else -> offset + inserted // inside deleted region
+            }
+            val s = if (t.start == offset && deleted == 0) t.start else mv(t.start, false)
+            val e = if (t.end == offset && deleted == 0) t.end + inserted else mv(t.end, true)
+            t.copy(start = s, end = maxOf(s, e))
+        }.toMutableList()
+    }
+}
+
+object Snippets {
+    private fun s(prefix: String, name: String, vararg body: String) =
+        Snippet(prefix, name, body.joinToString("\n"), name)
+
+    val python: List<Snippet> = listOf(
+        s("def", "function", "def \${1:name}(\${2:args}):", "\t\${3:\"\"\"\${4:doc}\"\"\"}", "\t\${0:pass}"),
+        s("class", "class", "class \${1:Name}\${2:(\${3:object})}:", "\tdef __init__(self\${4:, args}):", "\t\t\${0:pass}"),
+        s("ifmain", "if __name__ == '__main__'", "if __name__ == \"__main__\":", "\t\${0:main()}"),
+        s("for", "for loop", "for \${1:item} in \${2:items}:", "\t\${0:pass}"),
+        s("try", "try/except", "try:", "\t\${1:pass}", "except \${2:Exception} as \${3:e}:", "\t\${0:raise}"),
+        s("with", "with", "with \${1:open(\${2:path})} as \${3:f}:", "\t\${0:pass}"),
+        s("import", "import", "import \${1:module}"),
+        s("from", "from import", "from \${1:module} import \${0:name}"),
+        s("if", "if", "if \${1:cond}:", "\t\${0:pass}"),
+        s("while", "while", "while \${1:cond}:", "\t\${0:pass}"),
+        s("lambda", "lambda", "lambda \${1:x}: \${0:x}"),
+        s("main", "main function", "def main():", "\t\${0:pass}", "", "", "if __name__ == \"__main__\":", "\tmain()")
+    )
+
+    val kotlin: List<Snippet> = listOf(
+        s("fun", "function", "fun \${1:name}(\${2:args}): \${3:Unit} {", "\t\$0", "}"),
+        s("class", "class", "class \${1:Name}(\${2}) {", "\t\$0", "}"),
+        s("dclass", "data class", "data class \${1:Name}(val \${2:id}: \${3:Int})"),
+        s("object", "object", "object \${1:Name} {", "\t\$0", "}"),
+        s("interface", "interface", "interface \${1:Name} {", "\t\$0", "}"),
+        s("when", "when", "when (\${1:x}) {", "\t\${2:1} -> \${3:TODO()}", "\telse -> \$0", "}"),
+        s("if", "if", "if (\${1:cond}) {", "\t\$0", "}"),
+        s("for", "for loop", "for (\${1:i} in \${2:0 until n}) {", "\t\$0", "}"),
+        s("try", "try/catch", "try {", "\t\${1}", "} catch (e: \${2:Exception}) {", "\t\$0", "}"),
+        s("main", "main", "fun main() {", "\t\$0", "}"),
+        s("val", "val", "val \${1:name}\${2:: \${3:Type}} = \$0"),
+        s("pkg", "package", "package \${1:com.example}")
+    )
+
+    val javascript: List<Snippet> = listOf(
+        s("fn", "function", "function \${1:name}(\${2:args}) {", "\t\$0", "}"),
+        s("afn", "async function", "async function \${1:name}(\${2:args}) {", "\t\$0", "}"),
+        s("arrow", "arrow function", "const \${1:name} = (\${2:args}) => {", "\t\$0", "};"),
+        s("class", "class", "class \${1:Name} {", "\tconstructor(\${2:args}) {", "\t\t\$0", "\t}", "}"),
+        s("for", "for loop", "for (let \${1:i} = 0; \$1 < \${2:arr}.length; \$1++) {", "\t\$0", "}"),
+        s("forof", "for of", "for (const \${1:item} of \${2:items}) {", "\t\$0", "}"),
+        s("if", "if", "if (\${1:cond}) {", "\t\$0", "}"),
+        s("try", "try/catch", "try {", "\t\${1}", "} catch (\${2:err}) {", "\t\$0", "}"),
+        s("log", "console.log", "console.log(\${1:value});\$0"),
+        s("import", "import", "import \${2:name} from '\${1:module}';"),
+        s("imp", "import named", "import { \${2:name} } from '\${1:module}';"),
+        s("then", "promise then", "\${1:promise}.then((\${2:res}) => {", "\t\$0", "});")
+    )
+
+    fun canonicalLanguage(lang: String): String {
+        val l = lang.lowercase().trimStart('.').substringAfterLast('.')
+        return when (l) {
+            "py", "python", "pyw" -> "python"
+            "kt", "kts", "kotlin" -> "kotlin"
+            "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript" -> "javascript"
+            else -> l
+        }
+    }
+
+    fun forLanguage(lang: String): List<Snippet> = when (canonicalLanguage(lang)) {
+        "python" -> python
+        "kotlin" -> kotlin
+        "javascript" -> javascript
+        else -> emptyList()
+    }
+
+    fun languageForFile(name: String): String = canonicalLanguage(name.substringAfterLast('/'))
+}

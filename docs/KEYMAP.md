@@ -31,9 +31,9 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Ctrl+Shift+E | Focus the file tree |
 | Ctrl+Shift+R | Browse server files over SFTP |
 | Ctrl+Shift+F | Find in files |
-| Alt+P | Quick open a remote file (after connecting) |
-| Alt+G | Search remote files with grep (after connecting) |
-| Ctrl+Shift+G | Git status / changes (inside a remote repository) |
+| Alt+P | Quick-open remote file (after SSH connect) |
+| Alt+G | Search remote files with grep (after SSH connect) |
+| Ctrl+Shift+G | Git status / changes in remote repository |
 | Ctrl+Shift+M | Problems |
 
 ## Editing
@@ -59,7 +59,10 @@ Each line command is a single undo step.
 | Ctrl+= / Ctrl+- | Zoom in / out |
 | Alt+Z | Toggle word wrap |
 | Ctrl+Alt+T | Cycle color theme (darcula, ayu-dark, solarized_dark, quietlight) |
-| Ctrl+` | Show / hide the terminal |
+| Ctrl+` | Focus terminal / return to editor (panel remains open) |
+| Ctrl+J | Show / hide terminal panel |
+| Ctrl+Shift+V | Markdown preview (Esc closes) |
+| Alt+H | Python hover documentation at cursor |
 
 ## Find and replace
 
@@ -92,7 +95,7 @@ Open with `Ctrl+F` (find) or `Ctrl+H` (find and replace).
 | Enter | Run / open the selected item |
 | Esc | Cancel |
 
-The palette has modes for files (`Ctrl+P`), commands (`Ctrl+Shift+P`), local search (`Ctrl+Shift+F`), remote browsing (`Ctrl+Shift+R`), remote quick-open (`Alt+P`), remote grep (`Alt+G`), Git status (`Ctrl+Shift+G`) and diagnostics (`Ctrl+Shift+M`). Remote shortcuts need an active SSH connection.
+The palette has modes for files (`Ctrl+P`), commands (`Ctrl+Shift+P`), local search (`Ctrl+Shift+F`), remote browsing (`Ctrl+Shift+R`), remote quick-open (`Alt+P`), remote grep (`Alt+G`), Git status (`Ctrl+Shift+G`) and diagnostics (`Ctrl+Shift+M`). Remote shortcuts require an SSH connection.
 
 ## Terminal
 
@@ -105,10 +108,9 @@ The palette has modes for files (`Ctrl+P`), commands (`Ctrl+Shift+P`), local sea
 
 Terminal commands: `ssh user@host[:port]`, `ssh` (reconnect to the last target), `key` (show and copy the public key), `forget` (forget the pinned host key), `help`.
 
-## Not bound yet
-
-LSP actions (go to definition, hover, rename) and diagnostics navigation are not part of the keymap on `main` yet. They will be listed here when they ship.
-
-## Remote and Git commands
-
-These actions are available from the command palette after an SSH connection: `Remote: Disconnect SFTP`, `File: Toggle Auto Save (on focus loss)`, `Git: Commit All Tracked`, `Git: Pull`, `Git: Push`, `Git: Log`, and `Git: Diff Current File`. Remote autosave on focus loss applies only to local files; remote file saves still use Ctrl+S.
+## Added after the first draft
+- Ctrl+J show/hide terminal panel. Ctrl+` moves focus between editor and terminal.
+- Ctrl+Shift+P command palette, Ctrl+Shift+F find in files, Ctrl+Shift+M problems, Ctrl+Shift+G git (server repo), Ctrl+Shift+R server files (SFTP), Alt+P / Alt+G server quick open / grep.
+- Ctrl+/ comment, Alt+Up/Down move line, Shift+Alt+Up/Down duplicate, Ctrl+Shift+K delete line, Ctrl+] / Ctrl+[ indent, Ctrl+D next occurrence, Ctrl+L select line, Alt+Z wrap, Ctrl+= / Ctrl+- zoom.
+- Tab expands a snippet prefix (Python, Kotlin, JS) and jumps between tab stops; Esc ends the snippet.
+- Ctrl+Shift+V Markdown preview (Esc closes). Alt+H Python hover docs.

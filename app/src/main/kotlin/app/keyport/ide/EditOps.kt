@@ -13,7 +13,11 @@ object EditOps {
 
     private fun CodeEditor.range(): Pair<Int, Int> {
         val c = cursor
-        return minOf(c.leftLine, c.rightLine) to maxOf(c.leftLine, c.rightLine)
+        val a = minOf(c.leftLine, c.rightLine)
+        var b = maxOf(c.leftLine, c.rightLine)
+        // A selection that ends at column 0 of a later line does not include that line.
+        if (b > a && c.isSelected && (if (c.rightLine >= c.leftLine) c.rightColumn else c.leftColumn) == 0) b--
+        return a to b
     }
 
     private fun CodeEditor.len(l: Int) = text.getColumnCount(l)

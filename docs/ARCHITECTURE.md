@@ -2,7 +2,7 @@
 
 KeyPort is a single-module native Android app written in Kotlin with Jetpack Compose for the shell UI. The editing surface is Sora Editor, a native `View`. There is no WebView and no Termux dependency at runtime.
 
-This document describes the code on `main`. Pieces that are still in development are marked.
+This document describes the code on `main`.
 
 ## Overview
 
@@ -45,17 +45,17 @@ Highlighting uses `language-textmate` with TextMate grammars bundled as assets: 
 A folder is opened with the Storage Access Framework (`Ctrl+Shift+O`), so KeyPort needs no broad storage permission. `Workspace` lists documents through `DocumentsContract` and keeps a flattened list of visible rows for the tree. `FuzzySearch` ranks local and remote quick-open matches.
 
 ### Terminal (`TerminalPane.kt`)
-The display is Termux's `terminal-view` and terminal emulator library (Apache-2.0). KeyPort does not run a local shell. `TerminalPane` provides a small line editor and a few built-in commands (`ssh`, `key`, `forget`, `help`) and, once connected, bridges the keyboard to a jsch shell channel.
+The display is Termux's `terminal-view` and terminal emulator library (Apache-2.0). KeyPort does not run a local shell. `TerminalPane` provides a small line editor and built-in commands (`ssh`, `key`, `forget`, `help`) and bridges the keyboard to a JSch shell channel. Ctrl+backtick moves focus between editor and terminal; Ctrl+J shows or hides the terminal panel.
 
 ### SSH identity (`SshVault.kt`)
-Login is key-only. The RSA 3072 private key is encrypted with AES-GCM using a non-exportable key in the Android Keystore, and stored in app-private preferences. The same class stores the last target and the pinned host key fingerprint per `host:port` (trust on first use; a changed key is refused until `forget` is run).
+Login is key-only. The RSA 3072 private key is encrypted with AES-GCM using a non-exportable key in the Android Keystore, and stored in app-private preferences. The same class stores the last target and the pinned host key fingerprint per `host:port`. `HostPin` validates the fingerprint during the SSH handshake (trust on first use; a changed key is refused until `forget` is run).
 
 ### SFTP and remote editing (`RemoteFs.kt`)
 `RemoteFs` opens an SFTP channel with jsch using the same key and pinned host key as the terminal. It supports list, read, write, create, rename, delete, mtime checks and path canonicalisation. `GitRemote` runs Git commands over the same SSH session. Reads over 2 MB are refused. All calls block and run off the main thread. Remote files open as normal tabs and save back over SFTP.
 
-## Diagnostics and current gaps
+## Language tools and current gaps
 
-`Diagnostics.kt` runs pyflakes for Python through Chaquopy, parses JSON syntax errors, and provides basic bracket checks for several languages. It displays markers in the editor and entries in the Problems palette. This is not an LSP client; LSP completion and diagnostics are still planned.
+`LspClient` implements JSON-RPC framing, initialization, document synchronization, hover, completion parsing and diagnostics notifications. The app currently starts an embedded `pylsp` server locally for Python hover; remote server transport and broader completion wiring remain in progress. `Diagnostics` also runs pyflakes for Python, checks JSON syntax and basic bracket balance. Snippet expansion and Markdown preview are implemented in `SnippetEngine` and `MarkdownRenderer`/`MdView`.
 
 ## Build
 

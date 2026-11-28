@@ -13,8 +13,8 @@ android {
         applicationId = "app.keyport.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.10.0"
+        versionCode = 11
+        versionName = "0.11.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
@@ -42,8 +42,15 @@ chaquopy {
     defaultConfig {
         version = "3.12"
         pip {
-            install("jedi")
+            install("jedi==0.19.2")
             install("pyflakes")
+            // ujson has no Android wheel: install pylsp without deps and list them (pylsp falls back to stdlib json).
+            options("--no-deps")
+            install("parso")
+            install("pluggy")
+            install("python-lsp-jsonrpc")
+            install("docstring-to-markdown")
+            install("python-lsp-server")
         }
     }
 }
