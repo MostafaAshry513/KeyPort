@@ -4,7 +4,7 @@ Updated: 2026-11-29
 
 **Verified (the real bar): [--------------------] 0%**
 
-Built but not yet verified by QA: [#############-------] 65%
+Built but not yet verified by QA: [########------------] 42%
 
 Verified steps: none yet
 
