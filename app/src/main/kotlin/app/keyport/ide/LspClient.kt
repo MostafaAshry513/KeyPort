@@ -90,7 +90,7 @@ object LspFraming {
                 length = line.substring(idx + 1).trim().toIntOrNull() ?: -1
             }
         }
-        if (length < 0) return null
+        if (length < 0 || length > 32 * 1024 * 1024) return null
         val buf = ByteArray(length)
         var got = 0
         while (got < length) {

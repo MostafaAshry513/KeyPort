@@ -26,10 +26,11 @@ Screenshots are not added yet. Planned:
 Requirements: an Android 8.0 (API 26) or newer device with an arm64 processor (arm64-v8a only for now), and a hardware keyboard for the best experience.
 
 1. If Android reports a signature mismatch during an update, uninstall the older build first.
-2. Open the [Releases page](https://github.com/MostafaAshry513/KeyPort/releases) on your phone.
-3. Download `KeyPort-debug.apk` from the latest release.
-4. Open the file. Android will ask you to allow installs from your browser or file manager. Allow it for this install.
-5. Launch KeyPort.
+2. If installing over a previous build fails with a signature mismatch, uninstall the previous build first.
+3. Open the [Releases page](https://github.com/MostafaAshry513/KeyPort/releases) on your phone.
+4. Download `KeyPort-debug.apk` from the latest release.
+5. Open the file. Android will ask you to allow installs from your browser or file manager. Allow it for this install.
+6. Launch KeyPort.
 
 These are debug-signed builds, not Play Store builds. Updates are manual. Builds signed by different keys cannot update in place, so uninstall the existing app before installing a newly signed build.
 
@@ -89,6 +90,11 @@ The full list, including find/replace, tree and terminal keys, is in [docs/KEYMA
 | Ctrl+` | Focus terminal / return to editor |
 | Ctrl+J | Show / hide terminal panel |
 | Ctrl+Shift+R | Browse server files (SFTP) |
+| Alt+P / Alt+G | Quick-open / search remote files |
+| Ctrl+Shift+G | Git status in a remote repository |
+| Ctrl+Shift+M | Problems |
+| Ctrl+Shift+V | Markdown preview |
+| Alt+H | Python hover docs |
 | Alt+P / Alt+G | Quick-open / search remote files |
 | Ctrl+Shift+G | Git status in a remote repository |
 | Ctrl+Shift+M | Problems |

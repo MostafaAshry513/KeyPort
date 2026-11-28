@@ -35,6 +35,10 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Alt+G | Search remote files with grep (after SSH connect) |
 | Ctrl+Shift+G | Git status / changes in remote repository |
 | Ctrl+Shift+M | Problems |
+| Alt+P | Quick-open remote file (after SSH connect) |
+| Alt+G | Search remote files with grep (after SSH connect) |
+| Ctrl+Shift+G | Git status / changes in remote repository |
+| Ctrl+Shift+M | Problems |
 
 ## Editing
 

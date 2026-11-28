@@ -76,7 +76,8 @@ class MainActivity : ComponentActivity() {
     private var problems by mutableStateOf<List<Diag>>(emptyList())
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
     private var hoverText by mutableStateOf("")
-    private var lsp: LspClient? = null
+    @Volatile private var lsp: LspClient? = null
+    @Volatile private var lspWarming = false
     private var gitRoot = ""
     private var filesSrc: List<Entry>? = null
     private var filePaths: List<String> = emptyList()
@@ -231,6 +232,8 @@ class MainActivity : ComponentActivity() {
                                 update = { ed ->
                                     if (doc != null && ed.tag !== doc) {
                                         ed.tag = doc
+                                        snippetSession = null
+                                        if (doc.scope == "source.python") warmLsp()
                                         ed.setText(doc.content)
                                         ed.setEditorLanguage(Syntax.language(doc.scope))
                                         if (focus == Focus.EDITOR) ed.requestFocus()
@@ -797,26 +800,57 @@ class MainActivity : ComponentActivity() {
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val text = doc.content.toString()
-        val uri = "file:///keyport/" + (doc.remote ?: doc.name).trimStart('/').replace(" ", "_")
+        val uri = lspUri(doc)
         hoverText = "Loading..."
         Thread {
             try {
-                var c = lsp
-                if (c == null) {
-                    c = LspClient(LspServers.localSocketServer { port ->
-                        com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
-                    })
-                    if (!c.start()) { runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
-                    lsp = c
-                }
-                c.didOpen(uri, "python", 1, "")
-                c.didChangeFull(uri, (System.currentTimeMillis() / 1000).toInt(), text)
+                val c = ensureLsp()
+                if (c == null) { runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
+                lspSync(c, uri, text)
                 val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
                 runOnUiThread { hoverText = h?.text?.trim()?.take(600) ?: "No info" }
             } catch (e: Throwable) {
                 runOnUiThread { hoverText = "Hover failed: ${e.message}" }
             }
         }.start()
+    }
+
+    private fun lspUri(doc: Doc) = "file:///keyport/" + (doc.remote ?: doc.name).trimStart('/').replace(" ", "_")
+
+    private val lspLock = Any()
+    private val lspOpen = HashSet<String>()
+    private val lspVersions = HashMap<String, Int>()
+
+    /** One shared pylsp client; created once, restarted if it died. */
+    private fun ensureLsp(): LspClient? = synchronized(lspLock) {
+        lsp?.let { if (it.isRunning) return it }
+        lspOpen.clear()
+        val c = LspClient(LspServers.localSocketServer { port ->
+            com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
+        }, requestTimeoutMs = 15_000)
+        c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
+        if (!c.start()) return null
+        lsp = c
+        c
+    }
+
+    private fun lspSync(c: LspClient, uri: String, text: String) = synchronized(lspLock) {
+        val v = (lspVersions[uri] ?: 0) + 1
+        lspVersions[uri] = v
+        if (lspOpen.add(uri)) c.didOpen(uri, "python", v, text) else c.didChangeFull(uri, v, text)
+    }
+
+    private fun lspClose(doc: Doc) {
+        val uri = lspUri(doc)
+        val c = lsp ?: return
+        Thread { synchronized(lspLock) { if (lspOpen.remove(uri)) runCatching { c.didClose(uri) } } }.start()
+    }
+
+    /** Start the language server in the background when a Python file is first shown, so the first hover is warm. */
+    private fun warmLsp() {
+        if (lsp != null || lspWarming) return
+        lspWarming = true
+        Thread { try { ensureLsp() } finally { lspWarming = false } }.start()
     }
 
     private fun showPreview() {
@@ -868,15 +902,20 @@ class MainActivity : ComponentActivity() {
         handler.postDelayed(lintTask, 800)
     }
 
+    private val lintExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var lintSeq = 0
+
     private val lintTask = Runnable {
         val ed = editor ?: return@Runnable
         val doc = docs.getOrNull(active) ?: return@Runnable
         val text = doc.content.toString()
         val scope = doc.scope
-        Thread {
+        val seq = ++lintSeq
+        lintExec.execute {
+            if (seq != lintSeq) return@execute
             val res = try { Diagnostics.check(text, scope) } catch (_: Throwable) { emptyList() }
             runOnUiThread {
-                if (docs.getOrNull(active) !== doc) return@runOnUiThread
+                if (docs.getOrNull(active) !== doc || seq != lintSeq) return@runOnUiThread
                 problems = res
                 val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
                 val t = ed.text
@@ -894,7 +933,7 @@ class MainActivity : ComponentActivity() {
                 }
                 ed.diagnostics = c
             }
-        }.start()
+        }
     }
 
     private fun showText(title: String, text: String) {
@@ -1098,6 +1137,8 @@ class MainActivity : ComponentActivity() {
             toast("Unsaved changes. Ctrl+S to save, or Ctrl+W again to discard.")
             return
         }
+        snippetSession = null
+        lspClose(doc)
         docs.removeAt(active)
         if (docs.isEmpty()) newDoc()
         active = active.coerceAtMost(docs.size - 1)
