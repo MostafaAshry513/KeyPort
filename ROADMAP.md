@@ -112,7 +112,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F20 | Hot exit, session restore, autosave | 0.9 | v0.12 | - |
 | F21 | Emulator build (x86_64) and logcat hooks | 0.4 | v0.17 | - |
 | F22 | CI, release flow, license, docs | 1.7 | v0.11 | - |
-| R01 | Large file policy and remote encoding | 1.4 | - | - |
+| R01 | Large file policy and remote encoding | 1.4 | v0.18 | - |
 | R02 | LSP completion popup and signature help | 3.6 | - | - |
 | R03 | Local tree file operations, recent files and folders | 1.2 | - | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | - | - |
