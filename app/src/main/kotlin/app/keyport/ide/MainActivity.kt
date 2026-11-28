@@ -67,6 +67,36 @@ class MainActivity : ComponentActivity() {
     private var query by mutableStateOf("")
     private var paletteSel by mutableIntStateOf(0)
     private var matches by mutableStateOf<List<Entry>>(emptyList())
+    private class PRow(val label: String, val run: () -> Unit)
+    private enum class PalMode { FILES, COMMANDS, SEARCH }
+    private var palMode by mutableStateOf(PalMode.FILES)
+    private var palRows by mutableStateOf<List<PRow>>(emptyList())
+    private var palInfo by mutableStateOf("")
+    private var searchedQuery = ""
+    private class Cmd(val name: String, val keys: String, val run: () -> Unit)
+    private val commands: List<Cmd> by lazy { listOf(
+        Cmd("File: Save", "Ctrl+S") { save(false) },
+        Cmd("File: Save As", "Ctrl+Shift+S") { save(true) },
+        Cmd("File: Open File", "Ctrl+O") { openLauncher.launch(arrayOf("*/*")) },
+        Cmd("File: Open Folder", "Ctrl+Shift+O") { folderLauncher.launch(null) },
+        Cmd("File: New File", "Ctrl+N") { newDoc() },
+        Cmd("File: Close Tab", "Ctrl+W") { closeActive() },
+        Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
+        Cmd("View: Toggle Terminal", "Ctrl+`") { toggleTerminal() },
+        Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
+        Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
+        Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
+        Cmd("Search: Find", "Ctrl+F") { openFind(false) },
+        Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
+        Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
+        Cmd("Edit: Toggle Line Comment", "Ctrl+/") { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) } },
+        Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
+        Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
+        Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
+        Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
+        Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
+        Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
+    ) }
 
     // Find / replace / go to line
     private var findText by mutableStateOf("")
@@ -162,7 +192,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Text(
                                 text = "${Syntax.languageName(doc?.scope)}   $cursorText   $themeName   " +
-                                    "Ctrl+P files  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
+                                    "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
@@ -236,19 +266,22 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.padding(top = 48.dp).width(420.dp).background(Color(0xFF2B2D30))) {
                 Text(
-                    text = "> $query\u2588",
+                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; else -> "" }) + query + "\u2588",
                     color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
                 )
                 val ws = workspace
-                if (ws == null) {
-                    Text("No folder open. Ctrl+Shift+O", color = Color(0xFF9DA0A8), fontSize = 13.sp, modifier = Modifier.padding(10.dp))
-                } else if (matches.isEmpty()) {
-                    Text(if (ws.scanning) "Scanning..." else "No match", color = Color(0xFF9DA0A8), fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                val hint = when {
+                    palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" else palInfo
+                    palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
+                    palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match"
+                    palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
+                    else -> ""
                 }
-                matches.forEachIndexed { i, e ->
+                if (hint.isNotEmpty()) Text(hint, color = Color(0xFF9DA0A8), fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                palRows.forEachIndexed { i, r ->
                     Text(
-                        text = e.path, fontSize = 13.sp, maxLines = 1,
+                        text = r.label, fontSize = 13.sp, maxLines = 1,
                         color = if (i == paletteSel) Color.White else Color(0xFFB0B3B8),
                         modifier = Modifier.fillMaxWidth()
                             .background(if (i == paletteSel) Color(0xFF2E436E) else Color.Transparent)
@@ -310,8 +343,12 @@ class MainActivity : ComponentActivity() {
                         if (shift) folderLauncher.launch(null) else openLauncher.launch(arrayOf("*/*"))
                         return true
                     }
-                    KeyEvent.KEYCODE_P -> { openPalette(); return true }
-                    KeyEvent.KEYCODE_F -> { openFind(false); return true }
+                    KeyEvent.KEYCODE_P -> { openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
+                    KeyEvent.KEYCODE_F -> { if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
+                    KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
+                    KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
+                    KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, false) }; return true }
+                    KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, true) }; return true }
                     KeyEvent.KEYCODE_H -> { openFind(true); return true }
                     KeyEvent.KEYCODE_G -> { gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
@@ -320,6 +357,12 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_S -> { save(shift); return true }
                     KeyEvent.KEYCODE_W -> { closeActive(); return true }
                     KeyEvent.KEYCODE_TAB -> { switchBy(if (shift) -1 else 1); return true }
+                }
+            }
+            if (alt && !ctrl && focus == Focus.EDITOR) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
@@ -500,33 +543,101 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun openPalette() {
+    private fun editOp(f: (CodeEditor) -> Unit) {
+        editor?.let { f(it) }
+    }
+
+    private fun openPalette(mode: PalMode = PalMode.FILES) {
         query = ""
         paletteSel = 0
+        palMode = mode
+        palInfo = ""
+        searchedQuery = ""
+        palRows = emptyList()
         updateMatches()
         focus = Focus.PALETTE
     }
 
     private fun updateMatches() {
-        val ws = workspace
-        matches = if (ws == null) emptyList() else ws.files
-            .mapNotNull { e -> Workspace.fuzzy(query, e)?.let { e to it } }
-            .sortedBy { it.second }.take(8).map { it.first }
-        paletteSel = paletteSel.coerceIn(0, (matches.size - 1).coerceAtLeast(0))
+        when (palMode) {
+            PalMode.FILES -> {
+                val ws = workspace
+                matches = if (ws == null) emptyList() else ws.files
+                    .mapNotNull { e -> Workspace.fuzzy(query, e)?.let { e to it } }
+                    .sortedBy { it.second }.take(8).map { it.first }
+                palRows = matches.map { e -> PRow(e.path) { openUri(e.uri) } }
+            }
+            PalMode.COMMANDS -> {
+                val q = query.lowercase().replace(" ", "")
+                palRows = commands.filter { c ->
+                    var i = 0
+                    val n = c.name.lowercase()
+                    for (ch in n) if (i < q.length && ch == q[i]) i++
+                    i == q.length
+                }.take(10).map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
+            }
+            PalMode.SEARCH -> {}
+        }
+        paletteSel = paletteSel.coerceIn(0, (palRows.size - 1).coerceAtLeast(0))
+    }
+
+    private fun runSearch() {
+        val ws = workspace ?: run { palInfo = "No folder open"; return }
+        val q = query
+        if (q.isEmpty()) return
+        searchedQuery = q
+        palInfo = "Searching..."
+        palRows = emptyList()
+        Thread {
+            val hits = ArrayList<PRow>()
+            val files = ws.files
+            for (e in files) {
+                if (hits.size >= 60) break
+                try {
+                    val text = contentResolver.openInputStream(e.uri)?.use { it.readBytes() } ?: continue
+                    if (text.size > 1_000_000 || text.take(2000).any { it == 0.toByte() }) continue
+                    val lines = String(text).split("\n")
+                    for ((i, l) in lines.withIndex()) {
+                        if (l.contains(q, ignoreCase = true)) {
+                            val ln = i + 1
+                            hits.add(PRow("${e.path}:$ln  ${l.trim().take(80)}") { openAt(e.uri, ln) })
+                            if (hits.size >= 60) break
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            runOnUiThread {
+                if (searchedQuery == q) {
+                    palRows = hits
+                    paletteSel = 0
+                    palInfo = if (hits.isEmpty()) "No results in ${files.size} files" else "${hits.size} results"
+                }
+            }
+        }.start()
+    }
+
+    private fun openAt(uri: Uri, line: Int) {
+        openUri(uri)
+        handler.postDelayed({
+            editor?.let { it.jumpToLine((line - 1).coerceIn(0, it.text.lineCount - 1)) }
+        }, 300)
     }
 
     private fun paletteKey(event: KeyEvent) {
+        val last = (palRows.size - 1).coerceAtLeast(0)
         when (event.keyCode) {
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
             KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                val e = matches.getOrNull(paletteSel)
+                if (palMode == PalMode.SEARCH && query != searchedQuery) { runSearch(); return }
+                val r = palRows.getOrNull(paletteSel)
                 goFocus(Focus.EDITOR)
-                if (e != null) openUri(e.uri)
+                r?.run?.invoke()
             }
-            KeyEvent.KEYCODE_DPAD_DOWN -> paletteSel = (paletteSel + 1).coerceAtMost((matches.size - 1).coerceAtLeast(0))
+            KeyEvent.KEYCODE_DPAD_DOWN -> paletteSel = (paletteSel + 1).coerceAtMost(last)
             KeyEvent.KEYCODE_DPAD_UP -> paletteSel = (paletteSel - 1).coerceAtLeast(0)
-            KeyEvent.KEYCODE_N -> if (event.isCtrlPressed) paletteSel = (paletteSel + 1).coerceAtMost((matches.size - 1).coerceAtLeast(0)) else typeChar(event)
+            KeyEvent.KEYCODE_N -> if (event.isCtrlPressed) paletteSel = (paletteSel + 1).coerceAtMost(last) else typeChar(event)
             KeyEvent.KEYCODE_DEL -> { query = query.dropLast(1); updateMatches() }
             else -> typeChar(event)
         }
