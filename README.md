@@ -1,3 +1,3 @@
-# PortKey
+# KeyPort
 
-PortKey, a keyboard-first native Android IDE. Work in progress.
+KeyPort, a keyboard-first native Android IDE. Work in progress.
