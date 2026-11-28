@@ -67,8 +67,10 @@ class MainActivity : ComponentActivity() {
     private var query by mutableStateOf("")
     private var paletteSel by mutableIntStateOf(0)
     private var matches by mutableStateOf<List<Entry>>(emptyList())
-    private class PRow(val label: String, val run: () -> Unit)
-    private enum class PalMode { FILES, COMMANDS, SEARCH }
+    private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
+    private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE }
+    private val remoteFs by lazy { RemoteFs(vault) }
+    private var remoteList: List<RemoteEntry> = emptyList()
     private var palMode by mutableStateOf(PalMode.FILES)
     private var palRows by mutableStateOf<List<PRow>>(emptyList())
     private var palInfo by mutableStateOf("")
@@ -86,6 +88,7 @@ class MainActivity : ComponentActivity() {
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
+        Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
@@ -266,7 +269,7 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.padding(top = 48.dp).width(420.dp).background(Color(0xFF2B2D30))) {
                 Text(
-                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; else -> "" }) + query + "\u2588",
+                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; else -> "" }) + query + "\u2588",
                     color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
                 )
@@ -275,6 +278,7 @@ class MainActivity : ComponentActivity() {
                     palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" else palInfo
                     palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
                     palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match"
+                    palMode == PalMode.REMOTE -> palInfo
                     palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
                     else -> ""
                 }
@@ -344,6 +348,7 @@ class MainActivity : ComponentActivity() {
                         return true
                     }
                     KeyEvent.KEYCODE_P -> { openPalette(if (shift) PalMode.COMMANDS else PalMode.FILES); return true }
+                    KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
@@ -556,6 +561,7 @@ class MainActivity : ComponentActivity() {
         palRows = emptyList()
         updateMatches()
         focus = Focus.PALETTE
+        if (mode == PalMode.REMOTE) remoteCd(remoteFs.cwd.ifEmpty { null })
     }
 
     private fun updateMatches() {
@@ -577,8 +583,57 @@ class MainActivity : ComponentActivity() {
                 }.take(10).map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
             }
             PalMode.SEARCH -> {}
+            PalMode.REMOTE -> {
+                val q = query.lowercase()
+                val base = remoteFs.cwd
+                val up = PRow("../", true) { remoteCd(parentOf(base)) }
+                palRows = listOf(up) + remoteList.filter { q.isEmpty() || it.name.lowercase().contains(q) }.take(30).map { e ->
+                    val full = (if (base.endsWith("/")) base else "$base/") + e.name
+                    if (e.isDir) PRow(e.name + "/", true) { remoteCd(full) } else PRow(e.name) { openRemote(full) }
+                }
+            }
         }
         paletteSel = paletteSel.coerceIn(0, (palRows.size - 1).coerceAtLeast(0))
+    }
+
+    private fun parentOf(p: String): String? =
+        if (p == "/" || p.isEmpty()) "/" else p.trimEnd('/').substringBeforeLast('/').ifEmpty { "/" }
+
+    private fun remoteCd(path: String?) {
+        palInfo = "Connecting..."
+        Thread {
+            try {
+                val target = path ?: remoteFs.canon(".")
+                val list = remoteFs.list(target)
+                remoteFs.cwd = target
+                runOnUiThread {
+                    remoteList = list; query = ""; paletteSel = 0
+                    palInfo = "${remoteFs.target ?: ""}  $target"
+                    updateMatches()
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { palInfo = "Failed: ${e.message}"; remoteList = emptyList(); palRows = emptyList() }
+            }
+        }.start()
+    }
+
+    private fun openRemote(path: String) {
+        val ex = docs.indexOfFirst { it.remote == path }
+        if (ex >= 0) { active = ex; return }
+        toast("Downloading...")
+        Thread {
+            try {
+                val text = remoteFs.read(path)
+                runOnUiThread {
+                    val first = docs.singleOrNull()
+                    if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
+                    docs.add(Doc(null, path.substringAfterLast('/'), text).also { it.remote = path })
+                    active = docs.size - 1
+                }
+            } catch (e: Throwable) {
+                runOnUiThread { toast("Open failed: ${e.message}") }
+            }
+        }.start()
     }
 
     private fun runSearch() {
@@ -632,6 +687,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 if (palMode == PalMode.SEARCH && query != searchedQuery) { runSearch(); return }
                 val r = palRows.getOrNull(paletteSel)
+                if (r != null && r.stay) { r.run(); return }
                 goFocus(Focus.EDITOR)
                 r?.run?.invoke()
             }
@@ -708,6 +764,18 @@ class MainActivity : ComponentActivity() {
 
     private fun save(saveAs: Boolean) {
         val doc = docs.getOrNull(active) ?: return
+        val rp = doc.remote
+        if (rp != null && !saveAs) {
+            Thread {
+                try {
+                    remoteFs.write(rp, doc.content.toString())
+                    runOnUiThread { doc.dirty = false; doc.closeArmed = false; toast("Uploaded ${doc.name}") }
+                } catch (e: Throwable) {
+                    runOnUiThread { toast("Upload failed: ${e.message}") }
+                }
+            }.start()
+            return
+        }
         if (doc.uri == null || saveAs) saveAsLauncher.launch(doc.name) else write(doc)
     }
 

@@ -17,6 +17,9 @@ class Doc(uri: Uri?, name: String, text: String) {
     /** Set after a first Ctrl+W on a dirty tab; a second Ctrl+W then discards. */
     var closeArmed = false
 
+    /** Absolute path on the SSH server when this tab is a remote file. */
+    var remote: String? = null
+
     init {
         content.addContentListener(object : ContentListener {
             override fun beforeReplace(content: Content) {}
