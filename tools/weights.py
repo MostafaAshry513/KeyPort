@@ -7,7 +7,9 @@ tot = sum(eff(r) for r in rows)
 w = {r["id"]: round(eff(r) * 100 / tot, 1) for r in rows}
 big = max(w, key=w.get); w[big] = round(w[big] + 100 - sum(w.values()), 1)
 t = open("ROADMAP.md", encoding="utf-8").read()
-t = re.sub(r"^\| ([FR]\d+) \| ([^|]*?) \| [\d.]+ \| (\S+) \| ([^|]*?) \|$", lambda m: f"| {m[1]} | {m[2]} | {w[m[1]]} | {m[3]} | {m[4]} |", t, flags=re.M)
-t = re.sub(r"^### ([FR]\d+) (.*) \([\d.]+ points\)$", lambda m: f"### {m[1]} {m[2]} ({w[m[1]]} points)", t, flags=re.M)
+t = re.sub(r"^\| ([FR]\d+[ab]?) \| ([^|]*?) \| [\d.]+ \| (\S+) \| ([^|]*?) \|$", lambda m: f"| {m[1]} | {m[2]} | {w[m[1]]} | {m[3]} | {m[4]} |", t, flags=re.M)
+t = re.sub(r"^### ([FR]\d+[ab]?) (.*) \([\d.]+ points\)$", lambda m: f"### {m[1]} {m[2]} ({w[m[1]]} points)", t, flags=re.M)
+t = re.sub(r"^\| ([FR]\d+[ab]?) \| ([^|]*) \| ([^|]*) \| ([^|]*) \| ([^|]*) \| ([^|]*) \| ([^|]*) \|$",
+           lambda m: (lambda r: f"| {r['id']} | {r['impl_days']} | {r['risk']} | {r['test']} | {eff(r):.1f} | {w[r['id']]} | {r['reason']} |")(next(x for x in rows if x['id'] == m[1])) if m[1] in w else m[0], t, flags=re.M)
 open("ROADMAP.md", "w", encoding="utf-8").write(t)
 print("total", round(sum(w.values()), 1))

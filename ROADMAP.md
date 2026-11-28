@@ -44,12 +44,12 @@ Total weighted effort: 281.2 units.
 
 | ID | Days | Risk | Test | Effort | Weight | Why |
 |---|---|---|---|---|---|---|
-| F01 | 6 | 3 | 3 | 10.1 | 3.6 | Editor widget integration, SAF persistence, tab lifecycle, undo stacks; everything depends on it |
+| F01 | 6 | 3 | 3 | 10.1 | 3.5 | Editor widget integration, SAF persistence, tab lifecycle, undo stacks; everything depends on it |
 | F02 | 4 | 2 | 2 | 5.3 | 1.9 | TextMate grammars + theme mapping; visual checking per language |
 | F03 | 4 | 2 | 2 | 5.3 | 1.9 | Tree UI, keyboard nav, fuzzy ranker, large folders |
 | F04 | 3 | 2 | 2 | 4.0 | 1.4 | Search UI over Sora searcher; regex and undo semantics |
-| F05 | 6 | 3 | 3 | 10.1 | 3.6 | Embedded Python runtime (Chaquopy) packaging, jedi, threading, startup cost |
-| F06 | 10 | 3 | 3 | 16.8 | 6.0 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
+| F05 | 6 | 3 | 3 | 10.1 | 3.5 | Embedded Python runtime (Chaquopy) packaging, jedi, threading, startup cost |
+| F06 | 10 | 3 | 3 | 16.8 | 5.9 | Terminal emulator + SSH channel + Keystore key vault + host pinning + IME/key mapping; security-sensitive |
 | F07 | 5 | 2 | 2 | 6.6 | 2.3 | SFTP browse/edit/save, conflict detection, error paths |
 | F08 | 2 | 1 | 1 | 2.0 | 0.7 | Palette list over existing commands |
 | F09 | 3 | 2 | 2 | 4.0 | 1.4 | Folder walk + remote grep, result navigation |
@@ -57,7 +57,7 @@ Total weighted effort: 281.2 units.
 | F11 | 3 | 2 | 2 | 4.0 | 1.4 | Background linting, squiggles, problem list |
 | F12 | 3 | 1 | 2 | 3.3 | 1.2 | Wraps git over exec; output display only |
 | F13 | 2 | 1 | 1 | 2.0 | 0.7 | Add grammar files + registration |
-| F14 | 10 | 3 | 3 | 16.8 | 6.0 | LSP client over stdio in embedded Python: init, sync, hover, rename, refs, restart |
+| F14 | 10 | 3 | 3 | 16.8 | 5.9 | LSP client over stdio in embedded Python: init, sync, hover, rename, refs, restart |
 | F15 | 3 | 2 | 2 | 4.0 | 1.4 | Tab-stop session state machine bound to editor |
 | F16 | 3 | 1 | 1 | 3.0 | 1.1 | Markdown renderer view |
 | F17 | 2 | 1 | 1 | 2.0 | 0.7 | JSON settings store + live apply |
@@ -66,22 +66,23 @@ Total weighted effort: 281.2 units.
 | F20 | 2 | 2 | 2 | 2.6 | 0.9 | Lifecycle save/restore of dirty and untitled tabs |
 | F21 | 1 | 1 | 1 | 1.0 | 0.4 | ABI + log lines |
 | F22 | 4 | 2 | 1 | 4.8 | 1.7 | CI workflow, release flow, docs |
-| R01 | 3 | 2 | 2 | 4.0 | 1.4 | Size policy, light mode, read-only view, remote encoding |
-| R02 | 6 | 3 | 3 | 10.1 | 3.6 | Popup UI over Sora, async LSP completion, interplay with snippets and jedi, key capture |
+| R01a | 2 | 2 | 2 | 2.6 | 0.9 | Size policy, light mode, 2 MB read-only preview for huge files, remote encoding/CRLF byte-exact |
+| R01b | 3 | 2 | 3 | 4.3 | 1.5 | Windowed read-only viewer over a sparse line index: scroll, go to line, find, tail; no whole-file load |
+| R02 | 6 | 3 | 3 | 10.1 | 3.5 | Popup UI over Sora, async LSP completion, interplay with snippets and jedi, key capture |
 | R03 | 3 | 1 | 2 | 3.3 | 1.2 | Tree create/rename/delete via SAF, recent lists |
 | R04 | 4 | 2 | 2 | 5.3 | 1.9 | Second tree backend (SFTP), shared UI, lazy loading |
-| R05 | 7 | 3 | 3 | 11.8 | 4.2 | Multiple emulator sessions, selection model, scrollback search, reconnect state machine |
-| R06 | 10 | 3 | 3 | 16.8 | 6.0 | Two editor instances, shared documents, focus model, layout and session restore |
-| R07 | 14 | 3 | 3 | 23.5 | 8.2 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
-| R08 | 6 | 3 | 3 | 10.1 | 3.6 | Re-route every shortcut through one table; any slip regresses existing keys |
+| R05 | 7 | 3 | 3 | 11.8 | 4.1 | Multiple emulator sessions, selection model, scrollback search, reconnect state machine |
+| R06 | 10 | 3 | 3 | 16.8 | 5.9 | Two editor instances, shared documents, focus model, layout and session restore |
+| R07 | 14 | 3 | 3 | 23.5 | 8.3 | Sora has no multi-cursor: needs input pipeline, selection model, undo; maybe fork |
+| R08 | 6 | 3 | 3 | 10.1 | 3.5 | Re-route every shortcut through one table; any slip regresses existing keys |
 | R09 | 3 | 2 | 2 | 4.0 | 1.4 | Preview list, multi-file edit with undo safety, local and remote |
 | R10 | 4 | 2 | 2 | 5.3 | 1.9 | Task definitions, terminal integration, error link parsing |
 | R11 | 8 | 2 | 3 | 11.5 | 4.1 | Index/staging over exec, diff gutter, blame, branches; many repo states to test |
-| R12 | 12 | 3 | 3 | 20.2 | 7.2 | Language servers on server tunneled over SSH, framing, install states, per-language quirks |
+| R12 | 12 | 3 | 3 | 20.2 | 7.1 | Language servers on server tunneled over SSH, framing, install states, per-language quirks |
 | R13 | 6 | 2 | 2 | 7.9 | 2.8 | Folding ranges in Sora, breadcrumb from outline |
 | R14 | 4 | 2 | 2 | 5.3 | 1.9 | pdb in terminal, breakpoint toggle, key wiring |
-| R15 | 6 | 3 | 3 | 10.1 | 3.6 | RTL/bidi in editor, IME composing, tablet and split-screen layouts |
-| R16 | 6 | 2 | 3 | 8.6 | 3.1 | Profiling, startup, memory, ANR fixes across all areas |
+| R15 | 6 | 3 | 3 | 10.1 | 3.5 | RTL/bidi in editor, IME composing, tablet and split-screen layouts |
+| R16 | 6 | 2 | 3 | 8.6 | 3.0 | Profiling, startup, memory, ANR fixes across all areas |
 | R17 | 4 | 2 | 3 | 5.8 | 2.0 | Real-use walkthrough on his phone, bug fixing, sign-off |
 
 ## Weights
@@ -90,12 +91,12 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 
 | ID | Step | Weight | Built | Verified |
 |---|---|---|---|---|
-| F01 | Native editor, tabs, open/save via SAF | 3.6 | v0.1 | - |
+| F01 | Native editor, tabs, open/save via SAF | 3.5 | v0.1 | - |
 | F02 | Syntax highlighting, 4 themes | 1.9 | v0.2 | - |
 | F03 | File tree, quick open (fuzzy) | 1.9 | v0.3 | - |
 | F04 | Find / replace / go to line | 1.4 | v0.4 | - |
-| F05 | Python completion (jedi) | 3.6 | v0.5 | - |
-| F06 | Terminal + SSH key login, pinned host key | 6.0 | v0.6 | - |
+| F05 | Python completion (jedi) | 3.5 | v0.5 | - |
+| F06 | Terminal + SSH key login, pinned host key | 5.9 | v0.6 | - |
 | F07 | SFTP browse / edit / save remote files | 2.3 | v0.8 | - |
 | F08 | Command palette | 0.7 | v0.7 | - |
 | F09 | Find in files (local) and grep on server | 1.4 | v0.10 | - |
@@ -103,7 +104,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10 | - |
 | F12 | Git on the VPS: status, diff, commit, pull, push, log | 1.2 | v0.10 | - |
 | F13 | Extra language grammars | 0.7 | v0.10 | - |
-| F14 | Python LSP: hover, definition, references, rename, outline, format | 6.0 | v0.14 | - |
+| F14 | Python LSP: hover, definition, references, rename, outline, format | 5.9 | v0.14 | - |
 | F15 | Snippets with tab stops | 1.4 | v0.11 | - |
 | F16 | Markdown preview | 1.1 | v0.11 | - |
 | F17 | settings.json tab with live apply | 0.7 | v0.15 | - |
@@ -112,35 +113,36 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F20 | Hot exit, session restore, autosave | 0.9 | v0.12 | - |
 | F21 | Emulator build (x86_64) and logcat hooks | 0.4 | v0.17 | - |
 | F22 | CI, release flow, license, docs | 1.7 | v0.11 | - |
-| R01 | Large file policy and remote encoding | 1.4 | v0.18 | - |
-| R02 | LSP completion popup and signature help | 3.6 | - | - |
+| R01a | Large file policy, light mode, capped preview, remote encoding | 0.9 | v0.18 | - |
+| R01b | Windowed viewer for files over 8 MB | 1.5 | - | - |
+| R02 | LSP completion popup and signature help | 3.5 | - | - |
 | R03 | Local tree file operations, recent files and folders | 1.2 | - | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | - | - |
-| R05 | Multiple terminals, selection, search, auto reconnect | 4.2 | - | - |
-| R06 | Split editor (side by side) | 6.0 | - | - |
-| R07 | Multi-cursor | 8.2 | - | - |
-| R08 | Keymap dispatcher and user keybindings.json | 3.6 | - | - |
+| R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | - | - |
+| R06 | Split editor (side by side) | 5.9 | - | - |
+| R07 | Multi-cursor | 8.3 | - | - |
+| R08 | Keymap dispatcher and user keybindings.json | 3.5 | - | - |
 | R09 | Replace in files, regex search | 1.4 | - | - |
 | R10 | Tasks and run configs | 1.9 | - | - |
 | R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.1 | - | - |
-| R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.2 | - | - |
+| R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.1 | - | - |
 | R13 | Code folding and breadcrumbs | 2.8 | - | - |
 | R14 | Debugging basics | 1.9 | - | - |
-| R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.6 | - | - |
-| R16 | Performance and stability pass | 3.1 | - | - |
+| R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.5 | - | - |
+| R16 | Performance and stability pass | 3.0 | - | - |
 | R17 | Final acceptance | 2.0 | - | - |
 
 `python3 tools/progress.py` recomputes PROGRESS.md from this table.
 
 ## Order of the remaining steps
 
-R01, R02, R03, R04, R05, R06, R07, R08, R09, R10, R11, R12, R13, R14, R15, R16, R17.
-Reasons: R01 closes a data-safety gap. R02 to R05 are the most used daily features still missing. R06 and R07 change the editor core, so they come after the basics are verified. R08 (keymap refactor) comes after most shortcuts exist so it can be regression-tested once. R09 to R14 round out project, git and language support. R15 to R17 harden and hand over.
+R01a, R01b, R02, R03, R04, R05, R06, R07, R08, R09, R10, R11, R12, R13, R14, R15, R16, R17.
+Reasons: R01a and R01b close a data-safety gap. R02 to R05 are the most used daily features still missing. R06 and R07 change the editor core, so they come after the basics are verified. R08 (keymap refactor) comes after most shortcuts exist so it can be regression-tested once. R09 to R14 round out project, git and language support. R15 to R17 harden and hand over.
 Each step is small enough to test alone. The loop for every step: build, QA tests it alone, QA runs the regression suite, the operator marks it Verified and refreshes PROGRESS.md, then the next step starts.
 
 ## Step specifications
 
-### F01 Native editor, tabs, open/save via SAF (3.6 points)
+### F01 Native editor, tabs, open/save via SAF (3.5 points)
 Acceptance:
 - Open a file with Ctrl+O, edit, Ctrl+S saves to the same file (re-open shows changes)
 - Ctrl+N new tab, Ctrl+W closes, dirty tab needs a second Ctrl+W to discard
@@ -162,12 +164,12 @@ Acceptance:
 - Ctrl+H replace one and Ctrl+Enter replace all; one Ctrl+Z undoes the replace-all
 - Ctrl+G jumps to a line number
 
-### F05 Python completion (jedi) (3.6 points)
+### F05 Python completion (jedi) (3.5 points)
 Acceptance:
 - Typing `os.pa` in a .py tab offers path completions within 2 s of the runtime being ready
 - No crash if the runtime is still starting
 
-### F06 Terminal + SSH key login, pinned host key (6.0 points)
+### F06 Terminal + SSH key login, pinned host key (5.9 points)
 Acceptance:
 - `key` prints and copies a public key; the private key never appears in logs or UI
 - `ssh user@host` with the key opens a shell; typing, Ctrl+C, arrows, vim/htop render
@@ -211,7 +213,7 @@ Acceptance:
 Acceptance:
 - C, C++, Go, Rust, TypeScript, YAML, TOML, SQL, Dockerfile files are coloured (visual check per language)
 
-### F14 Python LSP: hover, definition, references, rename, outline, format (6.0 points)
+### F14 Python LSP: hover, definition, references, rename, outline, format (5.9 points)
 Acceptance:
 - Alt+H hover shows docs; F12 jumps to a definition in the same file; Shift+F12 lists references
 - F2 renames a local symbol; Alt+O lists symbols; Alt+Shift+F formats (black)
@@ -256,12 +258,20 @@ Acceptance:
 - Every push builds in CI; a release has a working direct APK URL
 - LICENSE (MIT), THIRD_PARTY.md, README, KEYMAP, ARCHITECTURE match the code
 
-### R01 Large file policy and remote encoding (1.4 points)
+### R01a Large file policy, light mode, capped preview, remote encoding (0.9 points)
 Acceptance:
-- Files over 1 MB open without highlight/LSP (light mode), over 8 MB in a read-only viewer; no ANR
+- Files over 1 MB open in light mode (no highlight, LSP, diagnostics, outline); status bar shows "light mode"
+- Files over 8 MB never load whole into the editor
 - Remote files keep CRLF and encoding on save (byte compare)
 
-### R02 LSP completion popup and signature help (3.6 points)
+### R01b Windowed viewer for files over 8 MB (1.5 points)
+Acceptance:
+- A 100 MB log opens in the read-only viewer within 10 s of copy time, with no ANR and no memory growth beyond the sparse index
+- Up/Down, PgUp/PgDn, Home/End scroll; Ctrl+G jumps to a line; "/" finds case-insensitively and "n" goes to the next match; Esc closes
+- Line numbers are correct on a file with CRLF and with a last line without a newline; lines over 400 chars are cut with an ellipsis
+- Works for local files (SAF) and server files (downloaded to cache); opening a second big file replaces the cache copy
+
+### R02 LSP completion popup and signature help (3.5 points)
 Acceptance:
 - Ctrl+Space and auto-trigger show a popup from pylsp; Up/Down/Enter/Tab accept, Esc closes
 - Signature help shows while typing arguments
@@ -277,23 +287,23 @@ Acceptance:
 - The sidebar can switch between local folder and server folder; expand, open, new, rename, delete work
 - Ctrl+P quick open works inside the server folder tree
 
-### R05 Multiple terminals, selection, search, auto reconnect (4.2 points)
+### R05 Multiple terminals, selection, search, auto reconnect (4.1 points)
 Acceptance:
 - Ctrl+Shift+` opens a second terminal; switching keeps both alive
 - Keyboard text selection and copy in the terminal; Ctrl+F searches scrollback
 - A dropped SSH connection offers one-key reconnect
 
-### R06 Split editor (side by side) (6.0 points)
+### R06 Split editor (side by side) (5.9 points)
 Acceptance:
 - Ctrl+\ splits; the same or another file shows in each pane; focus moves with Ctrl+1/2
 - Editing the same file in both panes stays in sync; closing a pane works; session restore keeps the split
 
-### R07 Multi-cursor (8.2 points)
+### R07 Multi-cursor (8.3 points)
 Acceptance:
 - Ctrl+Alt+Down/Up adds a cursor on the next/previous line; Ctrl+D adds the next occurrence as a real cursor
 - Typing, deleting, paste, undo act on all cursors; Esc returns to one
 
-### R08 Keymap dispatcher and user keybindings.json (3.6 points)
+### R08 Keymap dispatcher and user keybindings.json (3.5 points)
 Acceptance:
 - All shortcuts route through one keymap table with ids; keybindings.json overrides and removes bindings
 - A conflict list is shown; a cheat-sheet command lists every binding; existing shortcuts behave exactly as before (full regression)
@@ -313,7 +323,7 @@ Acceptance:
 - Stage and unstage files, commit staged; switch and create branches
 - Gutter marks for added/changed/deleted lines in the open server file; blame for the current line
 
-### R12 LSP for TypeScript, Go, Kotlin over SSH (7.2 points)
+### R12 LSP for TypeScript, Go, Kotlin over SSH (7.1 points)
 Acceptance:
 - A language server running on the VPS is reached over an SSH channel; hover, definition, diagnostics work for at least TypeScript and Go
 - Missing server shows a clear message with the install command
@@ -326,12 +336,12 @@ Acceptance:
 Acceptance:
 - Run a Python file under pdb in the terminal with breakpoint toggle (F9) and step keys wired to the terminal
 
-### R15 Arabic text, RTL, IME, tablet and foldable layout (3.6 points)
+### R15 Arabic text, RTL, IME, tablet and foldable layout (3.5 points)
 Acceptance:
 - Arabic text in comments and strings renders and edits correctly; soft keyboard and hardware keyboard both type
 - Layout is usable on a tablet width and in split-screen
 
-### R16 Performance and stability pass (3.1 points)
+### R16 Performance and stability pass (3.0 points)
 Acceptance:
 - Cold start under 3 s on a mid phone; a 5000-file folder does not freeze; 30 minutes of mixed use with no crash or ANR; memory stays stable
 

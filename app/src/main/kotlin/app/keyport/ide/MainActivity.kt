@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
     private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<List<MdBlock>?>(null)
+    private var bigViewer by mutableStateOf<BigViewerState?>(null)
     private val previewScroll = androidx.compose.foundation.ScrollState(0)
     private var snippetSession: SnippetSession? = null
     private var applyingSnippet = false
@@ -290,6 +291,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     preview?.let { MdView.Preview(it, previewScroll) }
+                    bigViewer?.let { BigViewer.Content(it) }
                     if (focus == Focus.PALETTE) Palette()
                 }
             }
@@ -409,6 +411,11 @@ class MainActivity : ComponentActivity() {
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        bigViewer?.let { v ->
+            v.handleKey(event)
+            if (v.closeRequested) bigViewer = null
+            return true
+        }
         if (preview != null) {
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
@@ -796,6 +803,20 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    private fun showBigViewer(title: String, copy: (java.io.File) -> Unit) {
+        runOnUiThread { toast("Large file: copying for the read-only viewer...") }
+        Thread {
+            try {
+                val dir = java.io.File(cacheDir, "bigview").also { it.mkdirs(); it.listFiles()?.forEach { f -> f.delete() } }
+                val f = java.io.File(dir, "view.dat")
+                copy(f)
+                runOnUiThread { bigViewer = BigViewerState(title, f) }
+            } catch (e: Throwable) {
+                runOnUiThread { toast("Open failed: ${e.message}") }
+            }
+        }.start()
+    }
+
     private fun openRemote(path: String, line: Int = 0) {
         val ex = docs.indexOfFirst { it.remote == path }
         if (ex >= 0) { active = ex; if (line > 0) handler.postDelayed({ editor?.let { it.jumpToLine((line - 1).coerceIn(0, it.text.lineCount - 1)) } }, 200); return }
@@ -803,6 +824,10 @@ class MainActivity : ComponentActivity() {
         Thread {
             try {
                 val (raw, size) = remoteFs.readBytes(path)
+                if (size > LargeFileStrategy.LIGHT_MAX_BYTES) {
+                    showBigViewer(path.substringAfterLast('/')) { remoteFs.download(path, it) }
+                    return@Thread
+                }
                 val pr = LargeOpen.prepare(raw, size)
                 if (pr == null) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }
                 val text = pr.text
@@ -1375,6 +1400,10 @@ class MainActivity : ComponentActivity() {
                 val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) }
                 if (bytes == null) { runOnUiThread { toast("Cannot read file") }; return@Thread }
                 val name = displayName(uri)
+                if (bytes.size > LargeFileStrategy.LIGHT_MAX_BYTES) {
+                    showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") }
+                    return@Thread
+                }
                 val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                 val pr = LargeOpen.prepare(bytes, size)
                 if (pr == null) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }

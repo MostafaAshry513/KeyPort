@@ -1,0 +1,141 @@
+package app.keyport.ide
+
+import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.io.File
+
+/**
+ * Read-only windowed viewer for files too big to load into the editor (over 8 MB).
+ * Only the visible lines are read, through [LargeFileIndex]. Keys: arrows, PgUp/PgDn, Home/End (first/last line),
+ * Ctrl+G go to line, "/" or Ctrl+F find (case-insensitive), "n" next match, Esc/q close.
+ */
+class BigViewerState(val title: String, val file: File) {
+    var index by mutableStateOf<LargeFileIndex?>(null)
+    var error by mutableStateOf<String?>(null)
+    var top by mutableIntStateOf(0)
+    var rows by mutableIntStateOf(30)
+    var prompt by mutableStateOf<String?>(null)   // null = none, "g" = go to line, "f" = find
+    var input by mutableStateOf("")
+    var status by mutableStateOf("Indexing...")
+    private var lastQuery = ""
+
+    init {
+        Thread {
+            try {
+                val idx = LargeFileIndex.build(file)
+                index = idx
+                status = "${idx.lineCount} lines"
+            } catch (e: Throwable) { error = e.message ?: "cannot read file" }
+        }.start()
+    }
+
+    private fun clampTop() {
+        val n = index?.lineCount ?: 0
+        top = top.coerceIn(0, maxOf(0, n - 1))
+    }
+
+    fun jump(line: Int) { top = line; clampTop() }
+
+    private fun find(from: Int) {
+        val idx = index ?: return
+        status = "Searching..."
+        val q = lastQuery
+        Thread {
+            val hit = try { idx.find(q, from) } catch (_: Throwable) { null }
+            if (hit != null) { top = hit; status = "match at line ${hit + 1}   (n = next)" } else status = "no match for \"$q\""
+        }.start()
+    }
+
+    /** Returns true when the key was consumed; Esc with nothing to cancel sets [closeRequested]. */
+    var closeRequested by mutableStateOf(false)
+
+    fun handleKey(e: KeyEvent): Boolean {
+        if (e.action != KeyEvent.ACTION_DOWN) return true
+        val p = prompt
+        if (p != null) {
+            when (e.keyCode) {
+                KeyEvent.KEYCODE_ESCAPE -> prompt = null
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (p == "g") input.toIntOrNull()?.let { jump(it - 1) }
+                    else if (input.isNotEmpty()) { lastQuery = input; find(top + 1) }
+                    prompt = null
+                }
+                KeyEvent.KEYCODE_DEL -> input = input.dropLast(1)
+                else -> {
+                    val c = e.unicodeChar
+                    if (c >= 32 && !e.isCtrlPressed && (p == "f" || c.toChar().isDigit())) input += c.toChar()
+                }
+            }
+            return true
+        }
+        val page = maxOf(1, rows - 2)
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_ESCAPE -> closeRequested = true
+            KeyEvent.KEYCODE_Q -> if (!e.isCtrlPressed && !e.isAltPressed) closeRequested = true
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> jump(top + 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> jump(top - 1)
+            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> jump(top + page)
+            KeyEvent.KEYCODE_PAGE_UP -> jump(top - page)
+            KeyEvent.KEYCODE_MOVE_HOME -> jump(0)
+            KeyEvent.KEYCODE_MOVE_END -> jump((index?.lineCount ?: 1) - page)
+            KeyEvent.KEYCODE_END -> jump((index?.lineCount ?: 1) - page)
+            KeyEvent.KEYCODE_G -> if (e.isCtrlPressed || !e.isShiftPressed) { prompt = "g"; input = "" }
+            KeyEvent.KEYCODE_F -> if (e.isCtrlPressed) { prompt = "f"; input = "" }
+            KeyEvent.KEYCODE_SLASH -> { prompt = "f"; input = "" }
+            KeyEvent.KEYCODE_N -> if (lastQuery.isNotEmpty()) find(top + 1)
+        }
+        return true
+    }
+}
+
+object BigViewer {
+    @Composable
+    fun Content(s: BigViewerState) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF1E1F22))) {
+            val lineH = 16.dp
+            val rows = maxOf(5, ((maxHeight - 56.dp) / lineH).toInt())
+            SideEffect { s.rows = rows }
+            val idx = s.index
+            Column(Modifier.fillMaxSize()) {
+                Text(
+                    "${s.title}   read-only viewer (file is too big to edit)   ${s.status}",
+                    color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(8.dp),
+                )
+                val err = s.error
+                when {
+                    err != null -> Text("Cannot open: $err", color = Color(0xFFFF6B68), modifier = Modifier.padding(12.dp))
+                    idx == null -> Text("Indexing the file...", color = Color.LightGray, modifier = Modifier.padding(12.dp))
+                    else -> {
+                        val lines = remember(s.top, rows, idx) { try { idx.readLines(s.top, rows, 400) } catch (_: Throwable) { emptyList() } }
+                        val width = idx.lineCount.toString().length
+                        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp)) {
+                            lines.forEachIndexed { i, l ->
+                                Text(
+                                    (s.top + i + 1).toString().padStart(width) + "  " + l,
+                                    color = Color(0xFFBCBEC4), fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                    maxLines = 1, softWrap = false, modifier = Modifier.height(lineH),
+                                )
+                            }
+                        }
+                    }
+                }
+                val p = s.prompt
+                Text(
+                    if (p == "g") "Go to line: ${s.input}\u2588  (Enter, Esc)" else if (p == "f") "Find: ${s.input}\u2588  (Enter, Esc)"
+                    else "Up/Down PgUp/PgDn Home/End  Ctrl+G line  / find  n next  Esc close",
+                    color = Color.White, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                )
+            }
+        }
+    }
+}

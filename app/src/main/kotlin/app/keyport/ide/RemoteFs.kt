@@ -77,7 +77,14 @@ class RemoteFs(private val vault: SshVault) {
     fun readBytes(path: String): Pair<ByteArray, Long> {
         val ch = ensure()
         val size = ch.stat(path).size
+        if (size > LargeFileStrategy.LIGHT_MAX_BYTES) return ByteArray(0) to size
         return ch.get(path).use { LargeOpen.readCapped(it) } to size
+    }
+
+    /** Streams a remote file to [dest] (used for the large-file viewer). */
+    @Synchronized
+    fun download(path: String, dest: java.io.File) {
+        dest.outputStream().use { ensure().get(path, it) }
     }
 
     @Synchronized

@@ -3,7 +3,7 @@
 import re, datetime
 rows = []
 for line in open("ROADMAP.md", encoding="utf-8"):
-    m = re.match(r"\| ([FR]\d+) \| ([^|]*) \| ([\d.]+) \| (\S+) \| ([^|]*) \|$", line.rstrip())
+    m = re.match(r"\| ([FR]\d+[ab]?) \| ([^|]*) \| ([\d.]+) \| (\S+) \| ([^|]*) \|$", line.rstrip())
     if m:
         rows.append((m[1], m[2], float(m[3]), m[4], m[5].strip()))
 total = sum(r[2] for r in rows)
