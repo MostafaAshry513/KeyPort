@@ -14,7 +14,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,12 +58,25 @@ class MainActivity : ComponentActivity() {
     private var cursorText by mutableStateOf("Ln 1, Col 1")
     private var themeName by mutableStateOf("darcula")
     private var editor: CodeEditor? = null
+    private var workspace by mutableStateOf<Workspace?>(null)
+    private var sidebar by mutableStateOf(false)
+
+    private enum class Focus { EDITOR, TREE, PALETTE }
+    private var focus by mutableStateOf(Focus.EDITOR)
+    private var query by mutableStateOf("")
+    private var paletteSel by mutableIntStateOf(0)
+    private var matches by mutableStateOf<List<Entry>>(emptyList())
 
     private val prefs by lazy { getSharedPreferences("keyport", Context.MODE_PRIVATE) }
 
     private val openLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             uris.forEach { openUri(it) }
+        }
+
+    private val folderLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) openFolder(uri, remember = true)
         }
 
     private val saveAsLauncher =
@@ -74,42 +95,109 @@ class MainActivity : ComponentActivity() {
         Syntax.init(this, themeName)
         restoreSession()
         if (docs.isEmpty()) newDoc()
+        prefs.getString("tree", null)?.let { runCatching { openFolder(Uri.parse(it), remember = false) } }
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 val bg = Color(0xFF1E1F22)
-                Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
-                    TabBar()
-                    val doc = docs.getOrNull(active)
-                    AndroidView(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        factory = { ctx ->
-                            CodeEditor(ctx).also { ed ->
-                                ed.setTextSize(14f)
-                                ed.typefaceText = Typeface.MONOSPACE
-                                ed.colorScheme = Syntax.colorScheme()
-                                ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
-                                    cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"
-                                }
-                                editor = ed
-                            }
-                        },
-                        update = { ed ->
-                            if (doc != null && ed.tag !== doc) {
-                                ed.tag = doc
-                                ed.setText(doc.content)
-                                ed.setEditorLanguage(Syntax.language(doc.scope))
-                                ed.requestFocus()
-                            }
-                        },
-                    )
+                Box(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
+                    Row(Modifier.fillMaxSize()) {
+                        val ws = workspace
+                        if (sidebar) Sidebar(ws)
+                        Column(Modifier.weight(1f)) {
+                            TabBar()
+                            val doc = docs.getOrNull(active)
+                            AndroidView(
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                factory = { ctx ->
+                                    CodeEditor(ctx).also { ed ->
+                                        ed.setTextSize(14f)
+                                        ed.typefaceText = Typeface.MONOSPACE
+                                        ed.colorScheme = Syntax.colorScheme()
+                                        ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
+                                            cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"
+                                        }
+                                        editor = ed
+                                    }
+                                },
+                                update = { ed ->
+                                    if (doc != null && ed.tag !== doc) {
+                                        ed.tag = doc
+                                        ed.setText(doc.content)
+                                        ed.setEditorLanguage(Syntax.language(doc.scope))
+                                        if (focus == Focus.EDITOR) ed.requestFocus()
+                                    }
+                                },
+                            )
+                            Text(
+                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   $themeName   " +
+                                    "Ctrl+P files  Ctrl+B tree  Ctrl+O open  Ctrl+S save  Ctrl+W close",
+                                color = Color(0xFFB0B3B8),
+                                fontSize = 11.sp,
+                                modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (focus == Focus.PALETTE) Palette()
+                }
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Sidebar(ws: Workspace?) {
+        Column(Modifier.width(220.dp).fillMaxSize().background(Color(0xFF2B2D30))) {
+            Text(
+                text = (ws?.name ?: "No folder") + if (focus == Focus.TREE) "  \u25C0" else "",
+                color = Color.White, fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+            )
+            if (ws == null) {
+                Text("Ctrl+Shift+O to open a folder", color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                return
+            }
+            val state = rememberLazyListState()
+            LaunchedEffect(ws.selected) { if (ws.rows.isNotEmpty()) state.animateScrollToItem((ws.selected - 3).coerceAtLeast(0)) }
+            LazyColumn(state = state) {
+                itemsIndexed(ws.rows) { i, row ->
+                    val sel = i == ws.selected && focus == Focus.TREE
                     Text(
-                        text = "${Syntax.languageName(doc?.scope)}   $cursorText   $themeName   " +
-                            "Ctrl+O open  Ctrl+S save  Ctrl+W close  Ctrl+Tab switch",
-                        color = Color(0xFFB0B3B8),
-                        fontSize = 11.sp,
-                        modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 4.dp),
-                        maxLines = 1,
+                        text = (if (row.entry.isDir) (if (row.expanded) "\u25BE " else "\u25B8 ") else "   ") + row.entry.name,
+                        color = if (row.entry.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                        fontSize = 13.sp, maxLines = 1,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
+                            .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
+                    )
+                }
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun Palette() {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.padding(top = 48.dp).width(420.dp).background(Color(0xFF2B2D30))) {
+                Text(
+                    text = "> $query\u2588",
+                    color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
+                )
+                val ws = workspace
+                if (ws == null) {
+                    Text("No folder open. Ctrl+Shift+O", color = Color(0xFF9DA0A8), fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                } else if (matches.isEmpty()) {
+                    Text(if (ws.scanning) "Scanning..." else "No match", color = Color(0xFF9DA0A8), fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                }
+                matches.forEachIndexed { i, e ->
+                    Text(
+                        text = e.path, fontSize = 13.sp, maxLines = 1,
+                        color = if (i == paletteSel) Color.White else Color(0xFFB0B3B8),
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (i == paletteSel) Color(0xFF2E436E) else Color.Transparent)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
             }
@@ -138,13 +226,23 @@ class MainActivity : ComponentActivity() {
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (focus == Focus.PALETTE) {
+            if (event.action == KeyEvent.ACTION_DOWN) paletteKey(event)
+            return true
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val ctrl = event.isCtrlPressed
             val alt = event.isAltPressed
             val shift = event.isShiftPressed
             if (ctrl && !alt) {
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_O -> { openLauncher.launch(arrayOf("*/*")); return true }
+                    KeyEvent.KEYCODE_O -> {
+                        if (shift) folderLauncher.launch(null) else openLauncher.launch(arrayOf("*/*"))
+                        return true
+                    }
+                    KeyEvent.KEYCODE_P -> { openPalette(); return true }
+                    KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
+                    KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true }
                     KeyEvent.KEYCODE_N -> { newDoc(); return true }
                     KeyEvent.KEYCODE_S -> { save(shift); return true }
                     KeyEvent.KEYCODE_W -> { closeActive(); return true }
@@ -157,8 +255,101 @@ class MainActivity : ComponentActivity() {
                 if (idx < docs.size) { active = idx }
                 return true
             }
+            if (focus == Focus.TREE) { treeKey(event); return true }
         }
+        if (focus == Focus.TREE) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun goFocus(f: Focus) {
+        focus = f
+        if (f == Focus.EDITOR) editor?.requestFocus()
+    }
+
+    private fun toggleSidebar() {
+        sidebar = !sidebar
+        if (!sidebar && focus == Focus.TREE) goFocus(Focus.EDITOR)
+    }
+
+    private fun focusTree() {
+        sidebar = true
+        if (workspace == null) folderLauncher.launch(null) else goFocus(Focus.TREE)
+    }
+
+    private fun openFolder(uri: Uri, remember: Boolean) {
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: SecurityException) {
+        }
+        val ws = Workspace(this, uri)
+        ws.loadRoot()
+        workspace = ws
+        sidebar = true
+        if (remember) {
+            prefs.edit().putString("tree", uri.toString()).apply()
+            goFocus(Focus.TREE)
+        }
+    }
+
+    private fun treeKey(event: KeyEvent) {
+        val ws = workspace ?: run { goFocus(Focus.EDITOR); return }
+        if (event.isCtrlPressed || event.isAltPressed) return
+        val i = ws.selected
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> ws.selected = (i + 1).coerceAtMost(ws.rows.size - 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> ws.selected = (i - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> ws.expand(i)
+            KeyEvent.KEYCODE_DPAD_LEFT -> {
+                val row = ws.rows.getOrNull(i)
+                if (row != null && row.entry.isDir && row.expanded) ws.collapse(i)
+                else ws.parentOf(i).let { if (it >= 0) ws.selected = it }
+            }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
+                val row = ws.rows.getOrNull(i) ?: return
+                if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR) }
+            }
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+        }
+    }
+
+    private fun openPalette() {
+        query = ""
+        paletteSel = 0
+        updateMatches()
+        focus = Focus.PALETTE
+    }
+
+    private fun updateMatches() {
+        val ws = workspace
+        matches = if (ws == null) emptyList() else ws.files
+            .mapNotNull { e -> Workspace.fuzzy(query, e)?.let { e to it } }
+            .sortedBy { it.second }.take(8).map { it.first }
+        paletteSel = paletteSel.coerceIn(0, (matches.size - 1).coerceAtLeast(0))
+    }
+
+    private fun paletteKey(event: KeyEvent) {
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+            KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                val e = matches.getOrNull(paletteSel)
+                goFocus(Focus.EDITOR)
+                if (e != null) openUri(e.uri)
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> paletteSel = (paletteSel + 1).coerceAtMost((matches.size - 1).coerceAtLeast(0))
+            KeyEvent.KEYCODE_DPAD_UP -> paletteSel = (paletteSel - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_N -> if (event.isCtrlPressed) paletteSel = (paletteSel + 1).coerceAtMost((matches.size - 1).coerceAtLeast(0)) else typeChar(event)
+            KeyEvent.KEYCODE_DEL -> { query = query.dropLast(1); updateMatches() }
+            else -> typeChar(event)
+        }
+    }
+
+    private fun typeChar(event: KeyEvent) {
+        if (event.isCtrlPressed || event.isAltPressed) return
+        val c = event.unicodeChar
+        if (c > 31 && c != 127) { query += c.toChar(); updateMatches() }
     }
 
     private fun newDoc() {

@@ -1,0 +1,133 @@
+package app.keyport.ide
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+class Entry(val uri: Uri, val docId: String, val name: String, val isDir: Boolean, val path: String)
+
+class TreeRow(val entry: Entry, val depth: Int) {
+    var expanded by mutableStateOf(false)
+}
+
+/** An opened folder (Storage Access Framework tree). Needs no storage permission. */
+class Workspace(private val context: Context, val treeUri: Uri) {
+    val rootDocId: String = DocumentsContract.getTreeDocumentId(treeUri)
+    val name: String = rootDocId.substringAfterLast(':').substringAfterLast('/').ifEmpty { "Folder" }
+    val rows = mutableStateListOf<TreeRow>()
+
+    /** Flat list of every file, for quick open. Filled by a background scan. */
+    @Volatile var files: List<Entry> = emptyList()
+    var scanning by mutableStateOf(true)
+    var selected by mutableStateOf(0)
+
+    private val skipDirs = setOf(".git", "node_modules", "build", "__pycache__", ".gradle", ".idea", ".venv", "venv")
+
+    fun list(parentDocId: String, parentPath: String): List<Entry> {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val out = ArrayList<Entry>()
+        try {
+            context.contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                ),
+                null, null, null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0)
+                    val n = c.getString(1) ?: continue
+                    val dir = c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR
+                    out.add(
+                        Entry(
+                            DocumentsContract.buildDocumentUriUsingTree(treeUri, id), id, n, dir,
+                            if (parentPath.isEmpty()) n else "$parentPath/$n",
+                        ),
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+    }
+
+    fun loadRoot() {
+        rows.clear()
+        list(rootDocId, "").forEach { rows.add(TreeRow(it, 0)) }
+        selected = 0
+        Thread { scan() }.start()
+    }
+
+    private fun scan() {
+        val found = ArrayList<Entry>()
+        val stack = ArrayDeque<Entry>()
+        stack.add(Entry(treeUri, rootDocId, name, true, ""))
+        while (stack.isNotEmpty() && found.size < 20000) {
+            val dir = stack.removeLast()
+            for (e in list(dir.docId, dir.path)) {
+                if (e.isDir) { if (e.name !in skipDirs) stack.add(e) } else found.add(e)
+            }
+        }
+        files = found
+        scanning = false
+    }
+
+    fun toggle(index: Int) {
+        val row = rows.getOrNull(index) ?: return
+        if (!row.entry.isDir) return
+        if (row.expanded) collapse(index) else expand(index)
+    }
+
+    fun expand(index: Int) {
+        val row = rows.getOrNull(index) ?: return
+        if (!row.entry.isDir || row.expanded) return
+        row.expanded = true
+        val kids = list(row.entry.docId, row.entry.path).map { TreeRow(it, row.depth + 1) }
+        rows.addAll(index + 1, kids)
+    }
+
+    fun collapse(index: Int) {
+        val row = rows.getOrNull(index) ?: return
+        if (!row.entry.isDir || !row.expanded) return
+        row.expanded = false
+        var end = index + 1
+        while (end < rows.size && rows[end].depth > row.depth) end++
+        repeat(end - index - 1) { rows.removeAt(index + 1) }
+    }
+
+    /** Index of the parent row of rows[index], or -1. */
+    fun parentOf(index: Int): Int {
+        val d = rows.getOrNull(index)?.depth ?: return -1
+        for (i in index - 1 downTo 0) if (rows[i].depth < d) return i
+        return -1
+    }
+
+    companion object {
+        /** Subsequence match; lower score is better. Null when not a match. */
+        fun fuzzy(query: String, e: Entry): Int? {
+            if (query.isEmpty()) return e.path.length
+            val q = query.lowercase()
+            val p = e.path.lowercase()
+            val nameStart = p.length - e.name.length
+            var qi = 0
+            var score = 0
+            var last = -1
+            for (i in p.indices) {
+                if (qi < q.length && p[i] == q[qi]) {
+                    if (last >= 0 && i != last + 1) score += 3
+                    if (i < nameStart) score += 1 else score -= 1
+                    last = i
+                    qi++
+                }
+            }
+            if (qi < q.length) return null
+            return score * 10 + p.length
+        }
+    }
+}
