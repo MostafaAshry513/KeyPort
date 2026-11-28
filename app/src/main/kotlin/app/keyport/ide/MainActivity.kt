@@ -849,11 +849,13 @@ class MainActivity : ComponentActivity() {
     private fun ensureLsp(): LspClient? = synchronized(lspLock) {
         lsp?.let { if (it.isRunning) return it }
         lspOpen.clear()
+        android.util.Log.i("KeyPort", "lsp: starting pylsp")
         val c = LspClient(LspServers.localSocketServer { port ->
             com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
         }, requestTimeoutMs = 15_000)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
-        if (!c.start()) return null
+        if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); return null }
+        android.util.Log.i("KeyPort", "lsp: ready")
         lsp = c
         c
     }
@@ -919,7 +921,7 @@ class MainActivity : ComponentActivity() {
         val d = docs.getOrNull(active) ?: return
         val base = d.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)
         d.enc = base.copy(lineEnding = e, mixedLineEndings = false)
-        if (!d.enc!!.binary) d.content.replace(0, d.content.length, EncodingTools.convertLineEnding(d.content.toString(), e))
+        if (!base.binary) d.content.replace(0, d.content.length, EncodingTools.convertLineEnding(d.content.toString(), e))
         d.dirty = true
         toast("Line endings: ${e.name} (applied on save)")
     }

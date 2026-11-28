@@ -30,8 +30,10 @@ object PythonRuntime {
                 val m = Python.getInstance().getModule("completer")
                 m.callAttr("warmup")
                 module = m
+                android.util.Log.i("KeyPort", "python: runtime ready")
             } catch (e: Throwable) {
                 failed = e.toString()
+                android.util.Log.e("KeyPort", "python: failed: ${e.javaClass.simpleName}")
             }
         }.start()
     }

@@ -240,6 +240,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         val hostPort = "$host:$port"
         busy = true
         print("Connecting to $user@$hostPort ...\r\n")
+        android.util.Log.i("KeyPort", "ssh: connecting")
         val cols = emu?.mColumns ?: 80
         val rows = emu?.mRows ?: 24
         Thread {
@@ -264,6 +265,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 ch.connect(10000)
                 channel = ch
                 vault.saveTarget("$user@$hostPort")
+                android.util.Log.i("KeyPort", "ssh: shell open")
                 ui.post { connected = true; busy = false; print("Connected.\r\n") }
                 val inp = ch.inputStream
                 val buf = ByteArray(8192)
@@ -281,6 +283,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             } catch (t: Throwable) {
                 ui.post {
                     val m = t.message ?: t.javaClass.simpleName
+                    android.util.Log.e("KeyPort", "ssh: failed: ${t.javaClass.simpleName}")
                     print("\u001b[31mFailed: $m\u001b[0m\r\n")
                     if (m.contains("changed", true)) print("\u001b[31mHOST KEY CHANGED for $hostPort. Refusing to connect. If you reinstalled the server, run: forget\u001b[0m\r\n")
                     if (m.contains("Auth", true)) print("Server rejected the key. Run 'key' and add it to authorized_keys.\r\n")

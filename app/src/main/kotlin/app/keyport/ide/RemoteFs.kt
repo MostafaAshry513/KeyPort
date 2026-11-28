@@ -32,6 +32,7 @@ class RemoteFs(private val vault: SshVault) {
         s.setConfig("StrictHostKeyChecking", "yes")
         s.setConfig("PreferredAuthentications", "publickey")
         s.setServerAliveInterval(20000)
+        android.util.Log.i("KeyPort", "sftp: connecting")
         session = s
         try {
             s.connect(15000)
