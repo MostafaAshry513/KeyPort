@@ -34,10 +34,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private val renderer = TerminalRenderer((14 * ctx.resources.displayMetrics.scaledDensity).toInt(), Typeface.MONOSPACE)
     private var emu: TerminalEmulator? = null
     private var top = 0
-    private var session: Session? = null
-    private var channel: ChannelShell? = null
-    private var connected = false
-    private var busy = false
+    @Volatile private var session: Session? = null
+    @Volatile private var channel: ChannelShell? = null
+    @Volatile private var connected = false
+    @Volatile private var busy = false
     private val line = StringBuilder()
     private val inbox = ArrayList<ByteArray>()
     private var inboxPosted = false
@@ -256,12 +256,13 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 s.setConfig("StrictHostKeyChecking", "yes")
                 s.setConfig("PreferredAuthentications", "publickey")
                 s.setServerAliveInterval(20000)
+                session = s
                 s.connect(15000)
                 val ch = s.openChannel("shell") as ChannelShell
                 ch.setPtyType("xterm-256color")
                 ch.setPtySize(cols, rows, 0, 0)
                 ch.connect(10000)
-                session = s; channel = ch
+                channel = ch
                 vault.saveTarget("$user@$hostPort")
                 ui.post { connected = true; busy = false; print("Connected.\r\n") }
                 val inp = ch.inputStream

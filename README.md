@@ -9,7 +9,7 @@ KeyPort is under active development. It is usable for editing, but expect rough 
 - **Native.** A real Android app on top of [Sora Editor](https://github.com/Rosemoe/sora-editor). No WebView, no browser-based editor.
 - **Keyboard-first.** Everything you do often has a shortcut, and shortcuts work from any focus. Quick open, command palette, find, tree navigation and the terminal can all be driven without touching the screen.
 - **Terminal, SSH and SFTP.** A built-in terminal connects to your server with key-based SSH. A remote file browser opens and saves files over SFTP. The SSH private key is encrypted with a key held in the Android Keystore.
-- **Python tools.** Context-aware completion with Jedi, diagnostics via pyflakes, and a local Python Language Server Protocol (LSP) server for hover documentation, embedded with Chaquopy.
+- **Python tools.** Python completion with Jedi, pyflakes diagnostics, and hover documentation from an embedded pylsp server, all packaged with Chaquopy.
 - **TextMate highlighting.** Python, Kotlin, Java, JavaScript, JSON, XML, HTML, CSS, Markdown, shell, C, C++, Go, Rust, TypeScript, YAML, TOML, SQL and Dockerfile, with four themes (darcula, ayu-dark, solarized_dark, quietlight).
 
 ## Screenshots
@@ -25,17 +25,17 @@ Screenshots are not added yet. Planned:
 
 Requirements: an Android 8.0 (API 26) or newer device with an arm64 processor (arm64-v8a only for now), and a hardware keyboard for the best experience.
 
-1. If Android reports a signature mismatch while updating, uninstall the older build first.
+1. If Android reports a signature mismatch during an update, uninstall the older build first.
 2. Open the [Releases page](https://github.com/MostafaAshry513/KeyPort/releases) on your phone.
 3. Download `KeyPort-debug.apk` from the latest release.
 4. Open the file. Android will ask you to allow installs from your browser or file manager. Allow it for this install.
 5. Launch KeyPort.
 
-These are debug-signed builds, not Play Store builds. Updates are installed manually. Builds signed with a different key cannot update in place, so uninstall the existing app before installing a newly signed build.
+These are debug-signed builds, not Play Store builds. Updates are manual. Builds signed by different keys cannot update in place, so uninstall the existing app before installing a newly signed build.
 
 ## Build from source
 
-Requirements: JDK 17, Python 3.12 on your `PATH` (Chaquopy needs it at build time), the Android SDK (platform 35), and Gradle 8.9 (the CI uses this version). A clean checkout signs with the standard Android debug key.
+Requirements: JDK 17, Python 3.12 on your `PATH` (Chaquopy needs it at build time), the Android SDK (platform 35), and Gradle 8.9 (the CI uses this version). Clean checkouts use the standard Android debug signing key.
 
 ```sh
 git clone https://github.com/MostafaAshry513/KeyPort.git
@@ -49,11 +49,11 @@ The first build downloads dependencies, including jedi through pip, so it needs 
 
 ## Using the terminal and SFTP
 
-1. Press Ctrl and the backtick key to show and focus the terminal. Press Ctrl+J to show or hide the panel.
+1. Press Ctrl and the backtick key to open the terminal.
 2. Run `key`. KeyPort generates an SSH key on first use, copies the public key and prints it.
 3. Add that public key to `~/.ssh/authorized_keys` on your server.
 4. Run `ssh user@host` (or `ssh user@host:port`). The server's host key is pinned on first connection. If it changes later, KeyPort refuses to connect until you run `forget`.
-5. Press `Ctrl+Shift+R` to browse and open files on the server over SFTP. The first SSH connection pins the server host key; changes are refused until you run `forget`.
+5. Press `Ctrl+Shift+R` to browse and open files on the server over SFTP.
 
 Only key-based login is supported. Password login is not.
 
@@ -89,7 +89,6 @@ The full list, including find/replace, tree and terminal keys, is in [docs/KEYMA
 | Ctrl+` | Focus terminal / return to editor |
 | Ctrl+J | Show / hide terminal panel |
 | Ctrl+Shift+R | Browse server files (SFTP) |
-| Ctrl+J | Show / hide terminal panel |
 | Alt+P / Alt+G | Quick-open / search remote files |
 | Ctrl+Shift+G | Git status in a remote repository |
 | Ctrl+Shift+M | Problems |
@@ -102,16 +101,16 @@ Done:
 
 - Tabs, file tree, quick open, find and replace, go to line
 - TextMate highlighting and themes
-- Python completion (jedi), pyflakes diagnostics and pylsp hover docs
+- Python completion (Jedi), pyflakes diagnostics and Python hover docs
 - Terminal with SSH, key-based login and handshake-time host key pinning
 - Remote files over SFTP
-- Command palette, find in files, remote quick-open/grep, server-side Git commands, snippets, Markdown preview, line editing commands, word wrap and zoom
-- Fuzzy matching and syntax grammars for C, C++, Go, Rust, TypeScript, YAML, TOML, SQL and Dockerfile
+- Command palette, find in files, remote quick-open/grep, remote Git commands, snippets, Markdown preview, line editing commands, word wrap and zoom
+- Fuzzy matching and additional syntax grammars for C, C++, Go, Rust, TypeScript, YAML, TOML, SQL and Dockerfile
 
 In progress or planned, in no firm order:
 
 - Broader LSP completion and diagnostics, go-to-definition and rename across languages
-- Inline diagnostic navigation
+- Diagnostic navigation
 - Release-signed builds
 - Automated tests
 

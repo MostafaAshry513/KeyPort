@@ -26,7 +26,8 @@ jobs:
         with:
           gradle-version: 8.9
 
-      # Optional stable signing key. Without the repository secret, Gradle uses the standard debug key.
+      # Stable signing key from a repository secret, so every CI build is signed alike
+      # and updates install over each other. Absent on forks and PRs: falls back to the local debug key.
       - name: Restore signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -36,6 +37,10 @@ jobs:
           fi
 
       - name: Build debug APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4

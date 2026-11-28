@@ -59,10 +59,10 @@ Each line command is a single undo step.
 | Ctrl+= / Ctrl+- | Zoom in / out |
 | Alt+Z | Toggle word wrap |
 | Ctrl+Alt+T | Cycle color theme (darcula, ayu-dark, solarized_dark, quietlight) |
-| Ctrl+` | Focus terminal / return to editor (panel remains open) |
+| Ctrl+` | Focus terminal / return to editor |
 | Ctrl+J | Show / hide terminal panel |
 | Ctrl+Shift+V | Markdown preview (Esc closes) |
-| Alt+H | Python hover documentation at cursor |
+| Alt+H | Python hover documentation |
 
 ## Find and replace
 
@@ -95,7 +95,7 @@ Open with `Ctrl+F` (find) or `Ctrl+H` (find and replace).
 | Enter | Run / open the selected item |
 | Esc | Cancel |
 
-The palette has modes for files (`Ctrl+P`), commands (`Ctrl+Shift+P`), local search (`Ctrl+Shift+F`), remote browsing (`Ctrl+Shift+R`), remote quick-open (`Alt+P`), remote grep (`Alt+G`), Git status (`Ctrl+Shift+G`) and diagnostics (`Ctrl+Shift+M`). Remote shortcuts require an SSH connection.
+The palette includes files (`Ctrl+P`), commands (`Ctrl+Shift+P`), local search (`Ctrl+Shift+F`), remote browse (`Ctrl+Shift+R`), remote quick-open (`Alt+P`), remote grep (`Alt+G`), Git status (`Ctrl+Shift+G`) and Problems (`Ctrl+Shift+M`). Remote actions need an SSH connection.
 
 ## Terminal
 

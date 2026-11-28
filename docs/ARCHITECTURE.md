@@ -42,20 +42,20 @@ Highlighting uses `language-textmate` with TextMate grammars bundled as assets: 
 [Chaquopy](https://chaquo.com/chaquopy/) embeds CPython 3.12 in the app and installs [jedi](https://github.com/davidhalter/jedi) at build time. `PythonRuntime` starts the interpreter on a background thread and warms jedi up. `PythonLanguage` wraps the TextMate language: on a completion request it calls `completer.complete(source, line, column, path)` and turns the result into Sora completion items. Until jedi is ready, or if it throws, completion falls back to Sora's plain word completion. Only `arm64-v8a` is built.
 
 ### Project tree (`Workspace.kt`)
-A folder is opened with the Storage Access Framework (`Ctrl+Shift+O`), so KeyPort needs no broad storage permission. `Workspace` lists documents through `DocumentsContract` and keeps a flattened list of visible rows for the tree. `FuzzySearch` ranks local and remote quick-open matches.
+A folder is opened with the Storage Access Framework (`Ctrl+Shift+O`), so KeyPort needs no broad storage permission. `Workspace` lists documents through `DocumentsContract`, keeps a flattened tree, scans files off the main thread and uses `FuzzySearch` for quick open.
 
 ### Terminal (`TerminalPane.kt`)
-The display is Termux's `terminal-view` and terminal emulator library (Apache-2.0). KeyPort does not run a local shell. `TerminalPane` provides a small line editor and built-in commands (`ssh`, `key`, `forget`, `help`) and bridges the keyboard to a JSch shell channel. Ctrl+backtick moves focus between editor and terminal; Ctrl+J shows or hides the terminal panel.
+The display is Termux's `terminal-view` and terminal emulator library (Apache-2.0). KeyPort does not run a local shell. `TerminalPane` provides a line editor and built-in commands (`ssh`, `key`, `forget`, `help`) and bridges the keyboard to a JSch shell channel. Ctrl+backtick moves focus between editor and terminal; Ctrl+J shows or hides the panel.
 
 ### SSH identity (`SshVault.kt`)
-Login is key-only. The RSA 3072 private key is encrypted with AES-GCM using a non-exportable key in the Android Keystore, and stored in app-private preferences. The same class stores the last target and the pinned host key fingerprint per `host:port`. `HostPin` validates the fingerprint during the SSH handshake (trust on first use; a changed key is refused until `forget` is run).
+Login is key-only. The RSA 3072 private key is encrypted with AES-GCM using a non-exportable key in the Android Keystore, and stored in app-private preferences. The same class stores the last target and pinned host fingerprints per `host:port`. `HostPin` validates keys during the handshake, trusting on first use and refusing changed keys until `forget`.
 
 ### SFTP and remote editing (`RemoteFs.kt`)
-`RemoteFs` opens an SFTP channel with jsch using the same key and pinned host key as the terminal. It supports list, read, write, create, rename, delete, mtime checks and path canonicalisation. `GitRemote` runs Git commands over the same SSH session. Reads over 2 MB are refused. All calls block and run off the main thread. Remote files open as normal tabs and save back over SFTP.
+`RemoteFs` opens an SFTP channel with JSch using the same key and pinned host key as the terminal. It supports list, read, write, create, rename, delete, mtime checks and path canonicalisation. `GitRemote` runs Git commands over the same SSH session. Reads over 2 MB are refused. All calls block and run off the main thread. Remote files open as normal tabs and save back over SFTP.
 
 ## Language tools and current gaps
 
-`LspClient` implements JSON-RPC framing, initialization, document synchronization, hover, completion parsing and diagnostics notifications. The app currently starts an embedded `pylsp` server locally for Python hover; remote server transport and broader completion wiring remain in progress. `Diagnostics` also runs pyflakes for Python, checks JSON syntax and basic bracket balance. Snippet expansion and Markdown preview are implemented in `SnippetEngine` and `MarkdownRenderer`/`MdView`.
+`LspClient` implements JSON-RPC framing, initialization, document synchronization, hover, completion parsing and diagnostics notifications. The app currently starts an embedded pylsp server for Python hover; broader LSP completion wiring remains in progress. `Diagnostics` runs pyflakes for Python, checks JSON syntax and simple bracket balance. Snippets and Markdown preview are implemented with `SnippetEngine` and `MarkdownRenderer`/`MdView`. Hot exit restores unsaved local and untitled tabs; remote buffers are not persisted.
 
 ## Build
 

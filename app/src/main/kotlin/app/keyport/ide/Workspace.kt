@@ -57,11 +57,16 @@ class Workspace(private val context: Context, val treeUri: Uri) {
         return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
     }
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
     fun loadRoot() {
         rows.clear()
-        list(rootDocId, "").forEach { rows.add(TreeRow(it, 0)) }
         selected = 0
-        Thread { scan() }.start()
+        Thread {
+            val top = list(rootDocId, "")
+            main.post { top.forEach { rows.add(TreeRow(it, 0)) } }
+            scan()
+        }.start()
     }
 
     private fun scan() {
@@ -88,8 +93,14 @@ class Workspace(private val context: Context, val treeUri: Uri) {
         val row = rows.getOrNull(index) ?: return
         if (!row.entry.isDir || row.expanded) return
         row.expanded = true
-        val kids = list(row.entry.docId, row.entry.path).map { TreeRow(it, row.depth + 1) }
-        rows.addAll(index + 1, kids)
+        Thread {
+            val kids = list(row.entry.docId, row.entry.path).map { TreeRow(it, row.depth + 1) }
+            main.post {
+                // The tree may have changed while loading: re-find the row.
+                val at = rows.indexOf(row)
+                if (at >= 0 && row.expanded && (at + 1 >= rows.size || rows[at + 1].depth <= row.depth)) rows.addAll(at + 1, kids)
+            }
+        }.start()
     }
 
     fun collapse(index: Int) {

@@ -13,10 +13,24 @@ android {
         applicationId = "app.keyport.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "0.11.0"
+        versionCode = 12
+        versionName = "0.12.0"
         ndk {
             abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    // CI restores a private keystore from the KEYSTORE_BASE64 secret into app/keyport-ci.jks.
+    // Without it (local builds, forks) the normal Android debug key is used.
+    val releaseKs = file("keyport-ci.jks")
+    signingConfigs {
+        if (releaseKs.exists()) {
+            getByName("debug") {
+                storeFile = releaseKs
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("KEY_ALIAS") ?: "keyport"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD") ?: "android"
+            }
         }
     }
 

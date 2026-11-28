@@ -279,7 +279,8 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun Sidebar(ws: Workspace?) {
-        Column(Modifier.width(220.dp).fillMaxSize().background(Color(0xFF2B2D30))) {
+        val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
+        Column(Modifier.width(sw.dp).fillMaxSize().background(Color(0xFF2B2D30))) {
             Text(
                 text = (ws?.name ?: "No folder") + if (focus == Focus.TREE) "  \u25C0" else "",
                 color = Color.White, fontSize = 12.sp, maxLines = 1,
@@ -333,6 +334,7 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun Palette() {
+        LaunchedEffect(workspace?.scanning) { if (palMode == PalMode.FILES) updateMatches() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.padding(top = 48.dp).width(420.dp).background(Color(0xFF2B2D30))) {
                 Text(
@@ -501,6 +503,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        editor?.release()
+        editor = null
         term?.shutdown()
         remoteFs.close()
         super.onDestroy()
@@ -1165,19 +1169,25 @@ class MainActivity : ComponentActivity() {
         if (doc.uri == null || saveAs) saveAsLauncher.launch(doc.name) else write(doc)
     }
 
-    private fun write(doc: Doc) {
+    private fun write(doc: Doc, sync: Boolean = false) {
         val uri = doc.uri ?: return
-        try {
-            contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(doc.content.toString()) }
-                ?: error("cannot open file for writing")
-            doc.dirty = false
-            doc.closeArmed = false
-            toast("Saved ${doc.name}")
-            // Extension may have changed (save as): re-apply language.
-            editor?.let { it.setEditorLanguage(Syntax.language(doc.scope)) }
-        } catch (e: Exception) {
-            toast("Save failed: ${e.message}")
+        val text = doc.content.toString()
+        val job = Runnable {
+            try {
+                contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(text) }
+                    ?: error("cannot open file for writing")
+                runOnUiThread {
+                    if (doc.content.toString() == text) doc.dirty = false
+                    doc.closeArmed = false
+                    toast("Saved ${doc.name}")
+                    // Extension may have changed (save as): re-apply language.
+                    if (docs.getOrNull(active) === doc) editor?.let { it.setEditorLanguage(Syntax.language(doc.scope)) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { toast("Save failed: ${e.message}") }
+            }
         }
+        if (sync) job.run() else Thread(job).start()
     }
 
     private fun restoreSession() {
@@ -1196,9 +1206,16 @@ class MainActivity : ComponentActivity() {
             // Untitled tabs saved on pause (hot exit)
             val hot = java.io.File(filesDir, "hot")
             val hotNames = prefs.getString("hotnames", null)?.split("\n") ?: emptyList()
-            hotNames.forEachIndexed { i, n ->
+            hotNames.forEachIndexed { i, line ->
                 val f = java.io.File(hot, "$i.txt")
-                if (f.exists() && n.isNotBlank()) loaded.add(Doc(null, n, f.readText()).also { it.dirty = true })
+                val u = line.substringBefore("\t")
+                val n = line.substringAfter("\t", "")
+                if (!f.exists() || n.isBlank()) return@forEachIndexed
+                if (u == "-") loaded.add(Doc(null, n, f.readText()).also { it.dirty = true })
+                else {
+                    val k = loaded.indexOfFirst { it.uri?.toString() == u }
+                    if (k >= 0) loaded[k] = Doc(loaded[k].uri, loaded[k].name, f.readText()).also { it.dirty = true }
+                }
             }
             runOnUiThread {
                 docs.addAll(0, loaded)
@@ -1211,14 +1228,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         run {
-            // Hot exit: keep unsaved untitled tabs across process death.
+            // Hot exit: keep unsaved tabs (untitled and edited files) across process death.
             val hot = java.io.File(filesDir, "hot").also { it.mkdirs() }
             hot.listFiles()?.forEach { it.delete() }
-            val u = docs.filter { it.uri == null && it.remote == null && it.content.length > 0 }
+            val u = docs.filter { it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty)) }
             u.forEachIndexed { i, d -> runCatching { java.io.File(hot, "$i.txt").writeText(d.content.toString()) } }
-            prefs.edit().putString("hotnames", u.joinToString("\n") { it.name }).apply()
+            prefs.edit().putString("hotnames", u.joinToString("\n") { (it.uri?.toString() ?: "-") + "\t" + it.name }).apply()
         }
-        if (autosave) docs.filter { it.dirty && it.uri != null }.forEach { write(it) }
+        if (autosave) docs.filter { it.dirty && it.uri != null }.forEach { write(it, sync = true) }
         super.onPause()
         prefs.edit()
             .putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n"))
