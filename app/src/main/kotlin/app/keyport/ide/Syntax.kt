@@ -1,0 +1,82 @@
+package app.keyport.ide
+
+import android.content.Context
+import io.github.rosemoe.sora.lang.EmptyLanguage
+import io.github.rosemoe.sora.lang.Language
+import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
+import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
+import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
+import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import org.eclipse.tm4e.core.registry.IThemeSource
+
+/** TextMate syntax highlighting and themes, loaded from assets/textmate. */
+object Syntax {
+    private var ready = false
+
+    val themes = listOf("darcula", "ayu-dark", "solarized_dark", "quietlight")
+    val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark")
+
+    private val extToScope = mapOf(
+        "py" to "source.python", "pyw" to "source.python",
+        "kt" to "source.kotlin", "kts" to "source.kotlin",
+        "java" to "source.java",
+        "js" to "source.js", "mjs" to "source.js", "cjs" to "source.js",
+        "json" to "source.json",
+        "xml" to "text.xml", "svg" to "text.xml",
+        "html" to "text.html.basic", "htm" to "text.html.basic",
+        "css" to "source.css",
+        "md" to "text.html.markdown", "markdown" to "text.html.markdown",
+        "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
+    )
+
+    fun init(context: Context, initialTheme: String) {
+        if (ready) return
+        val app = context.applicationContext
+        FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
+        val registry = ThemeRegistry.getInstance()
+        for (name in themes) {
+            val path = "textmate/$name.json"
+            val source = IThemeSource.fromInputStream(
+                FileProviderRegistry.getInstance().tryGetInputStream(path), path, null,
+            )
+            val model = ThemeModel(source, name)
+            model.isDark = name in darkThemes
+            registry.loadTheme(model)
+        }
+        registry.setTheme(initialTheme)
+        GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
+        ready = true
+    }
+
+    fun setTheme(name: String) {
+        ThemeRegistry.getInstance().setTheme(name)
+    }
+
+    fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+
+    fun scopeFor(fileName: String): String? {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        return extToScope[ext]
+    }
+
+    fun languageName(scope: String?): String = when (scope) {
+        "source.python" -> "Python"
+        "source.kotlin" -> "Kotlin"
+        "source.java" -> "Java"
+        "source.js" -> "JavaScript"
+        "source.json" -> "JSON"
+        "text.xml" -> "XML"
+        "text.html.basic" -> "HTML"
+        "source.css" -> "CSS"
+        "text.html.markdown" -> "Markdown"
+        "source.shell" -> "Shell"
+        else -> "Plain text"
+    }
+
+    fun language(scope: String?): Language =
+        if (scope == null) EmptyLanguage() else TextMateLanguage.create(scope, true)
+}

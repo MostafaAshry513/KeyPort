@@ -44,4 +44,5 @@ dependencies {
     // Sora Editor (LGPL-2.1), used as a library
     implementation(platform("io.github.rosemoe:editor-bom:0.24.4"))
     implementation("io.github.rosemoe:editor")
+    implementation("io.github.rosemoe:language-textmate")
 }

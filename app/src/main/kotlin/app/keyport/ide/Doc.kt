@@ -1,0 +1,35 @@
+package app.keyport.ide
+
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.rosemoe.sora.text.Content
+import io.github.rosemoe.sora.text.ContentListener
+
+/** One open file (tab). The Content object keeps its own undo history while the tab is in the background. */
+class Doc(uri: Uri?, name: String, text: String) {
+    var uri by mutableStateOf(uri)
+    var name by mutableStateOf(name)
+    var dirty by mutableStateOf(false)
+    val content = Content(text)
+
+    /** Set after a first Ctrl+W on a dirty tab; a second Ctrl+W then discards. */
+    var closeArmed = false
+
+    init {
+        content.addContentListener(object : ContentListener {
+            override fun beforeReplace(content: Content) {}
+            override fun afterInsert(
+                content: Content, startLine: Int, startColumn: Int,
+                endLine: Int, endColumn: Int, insertedContent: CharSequence,
+            ) { dirty = true; closeArmed = false }
+            override fun afterDelete(
+                content: Content, startLine: Int, startColumn: Int,
+                endLine: Int, endColumn: Int, deletedContent: CharSequence,
+            ) { dirty = true; closeArmed = false }
+        })
+    }
+
+    val scope: String? get() = Syntax.scopeFor(name)
+}
