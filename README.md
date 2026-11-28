@@ -100,6 +100,7 @@ The full list, including find/replace, tree and terminal keys, is in [docs/KEYMA
 | Alt+Shift+F | Format Python document |
 | Ctrl+, | Open settings.json |
 | Ctrl+Shift+\\ | Jump to matching bracket |
+| Encoding conversion | Use the Edit/File encoding commands in the command palette; current encoding and line ending appear in the status bar |
 
 ## Roadmap
 

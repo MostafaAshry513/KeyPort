@@ -41,6 +41,7 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Alt+Shift+F | Format Python document |
 | Ctrl+, | Open settings.json |
 | Ctrl+Shift+\\ | Jump to matching bracket |
+| Command palette | Edit line endings to LF/CRLF; reopen with UTF-8 or Windows-1252 |
 
 ## Editing
 

@@ -120,6 +120,10 @@ class MainActivity : ComponentActivity() {
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
         Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
+        Cmd("Edit: Line Endings -> LF", "") { setEol(LineEnding.LF) },
+        Cmd("Edit: Line Endings -> CRLF", "") { setEol(LineEnding.CRLF) },
+        Cmd("File: Reopen with Encoding UTF-8", "") { reopenAs("UTF-8") },
+        Cmd("File: Reopen with Encoding Windows-1252", "") { reopenAs("windows-1252") },
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
@@ -274,7 +278,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             Text(
-                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + "$themeName   $themeName   " +
+                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + (doc?.enc?.let { EncodingTools.label(it) + "   " } ?: "") + "$themeName   $themeName   " +
                                     "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
@@ -911,6 +915,32 @@ class MainActivity : ComponentActivity() {
         toast(if (r.warnings.isEmpty()) "Settings applied" else "Applied. " + r.warnings.first())
     }
 
+    private fun setEol(e: LineEnding) {
+        val d = docs.getOrNull(active) ?: return
+        val base = d.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)
+        d.enc = base.copy(lineEnding = e, mixedLineEndings = false)
+        if (!d.enc!!.binary) d.content.replace(0, d.content.length, EncodingTools.convertLineEnding(d.content.toString(), e))
+        d.dirty = true
+        toast("Line endings: ${e.name} (applied on save)")
+    }
+
+    private fun reopenAs(cs: String) {
+        val d = docs.getOrNull(active) ?: return
+        val uri = d.uri ?: run { toast("Only for saved files"); return }
+        if (d.dirty) { toast("Save or discard changes first"); return }
+        Thread {
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, 5_000_000) } ?: return@Thread
+                val dec = EncodingTools.decode(bytes, cs)
+                runOnUiThread {
+                    d.content.replace(0, d.content.length, dec.text)
+                    d.enc = dec.info
+                    d.dirty = false
+                }
+            } catch (e: Exception) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
     private fun jumpBracket() {
         val ed = editor ?: return
         val text = ed.text.toString()
@@ -1338,13 +1368,15 @@ class MainActivity : ComponentActivity() {
                 val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, 5_000_000) }
                 if (bytes == null) { runOnUiThread { toast("File is larger than 5 MB, not opened") }; return@Thread }
                 val name = displayName(uri)
-                val text = String(bytes, Charsets.UTF_8)
+                val dec = EncodingTools.decode(bytes)
+                if (dec.info.binary) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }
+                val text = dec.text
                 runOnUiThread {
                     if (docs.any { it.uri == uri }) return@runOnUiThread
                     // Replace an untouched empty untitled tab instead of stacking tabs.
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
-                    docs.add(Doc(uri, name, text))
+                    docs.add(Doc(uri, name, text).also { it.enc = dec.info })
                     active = docs.size - 1
                 }
             } catch (e: Exception) {
@@ -1381,9 +1413,11 @@ class MainActivity : ComponentActivity() {
     private fun write(doc: Doc, sync: Boolean = false) {
         val uri = doc.uri ?: return
         val text = doc.content.toString()
+        val info = doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)
         val job = Runnable {
             try {
-                contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { it.write(text) }
+                val bytes = EncodingTools.encode(text, info)
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
                     ?: error("cannot open file for writing")
                 runOnUiThread {
                     if (doc.content.toString() == text) doc.dirty = false
@@ -1408,7 +1442,8 @@ class MainActivity : ComponentActivity() {
                 val uri = Uri.parse(s)
                 try {
                     val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it, 5_000_000) } ?: continue
-                    loaded.add(Doc(uri, displayName(uri), String(bytes, Charsets.UTF_8)))
+                    val dec = EncodingTools.decode(bytes)
+                    if (!dec.info.binary) loaded.add(Doc(uri, displayName(uri), dec.text).also { it.enc = dec.info })
                 } catch (_: Exception) {
                 }
             }
@@ -1423,7 +1458,7 @@ class MainActivity : ComponentActivity() {
                 if (u == "-") loaded.add(Doc(null, n, f.readText()).also { it.dirty = true })
                 else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == u }
-                    if (k >= 0) loaded[k] = Doc(loaded[k].uri, loaded[k].name, f.readText()).also { it.dirty = true }
+                    if (k >= 0) loaded[k] = Doc(loaded[k].uri, loaded[k].name, f.readText()).also { it.dirty = true; it.enc = loaded[k].enc }
                 }
             }
             runOnUiThread {
