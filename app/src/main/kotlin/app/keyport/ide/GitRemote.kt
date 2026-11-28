@@ -1,0 +1,75 @@
+package app.keyport.ide
+
+/** One entry from `git status --porcelain`. [code] is the 2-char XY status, e.g. " M", "??", "A ". */
+data class GitChange(val path: String, val code: String) {
+    val isUntracked get() = code == "??"
+    val isStaged get() = code.length == 2 && code[0] != ' ' && code[0] != '?'
+    val isModified get() = code.length == 2 && (code[1] == 'M' || code[0] == 'M')
+    val isDeleted get() = code.contains('D')
+}
+
+data class GitCommit(val hash: String, val author: String, val date: String, val subject: String)
+
+/**
+ * Thin git wrapper. [exec] runs a full shell command line (provided by the
+ * owner, e.g. over SSH) and returns stdout. No SSH code here.
+ */
+class GitRemote(private val exec: (String) -> String) {
+
+    private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+    private fun git(dir: String, args: String) = exec("git -C ${q(dir)} $args 2>&1")
+
+    fun status(dir: String): List<GitChange> =
+        parseStatus(git(dir, "status --porcelain=v1 -z"))
+
+    fun diffFile(dir: String, path: String): String =
+        git(dir, "diff HEAD --no-color -U3 -- ${q(path)}")
+
+    fun commit(dir: String, msg: String): String =
+        git(dir, "commit -a -m ${q(msg)}")
+
+    fun log(dir: String, n: Int): List<GitCommit> =
+        parseLog(git(dir, "log -n ${n.coerceIn(1, 1000)} --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short"))
+
+    fun branch(dir: String): String {
+        val out = git(dir, "rev-parse --abbrev-ref HEAD").trim()
+        return out
+    }
+
+    companion object {
+        /** Parses NUL-separated porcelain v1 output (also tolerates newline-separated). */
+        fun parseStatus(raw: String): List<GitChange> {
+            if (raw.isEmpty()) return emptyList()
+            val out = ArrayList<GitChange>()
+            if (raw.contains('\u0000')) {
+                val parts = raw.split('\u0000')
+                var i = 0
+                while (i < parts.size) {
+                    val p = parts[i]
+                    if (p.length >= 4) {
+                        val code = p.substring(0, 2)
+                        out.add(GitChange(p.substring(3), code))
+                        if (code[0] == 'R' || code[0] == 'C') i++ // skip origin path
+                    }
+                    i++
+                }
+            } else {
+                for (l in raw.lines()) {
+                    if (l.length < 4) continue
+                    val code = l.substring(0, 2)
+                    var path = l.substring(3)
+                    if (" -> " in path) path = path.substringAfter(" -> ")
+                    if (path.length >= 2 && path.startsWith("\"") && path.endsWith("\"")) path = path.substring(1, path.length - 1)
+                    out.add(GitChange(path, code))
+                }
+            }
+            return out
+        }
+
+        fun parseLog(raw: String): List<GitCommit> =
+            raw.split('\u001e').mapNotNull {
+                val f = it.trim('\n', '\r').split('\u001f')
+                if (f.size >= 4 && f[0].isNotBlank()) GitCommit(f[0], f[1], f[2], f[3]) else null
+            }
+    }
+}

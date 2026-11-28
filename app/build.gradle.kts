@@ -43,6 +43,7 @@ chaquopy {
         version = "3.12"
         pip {
             install("jedi")
+            install("pyflakes")
         }
     }
 }

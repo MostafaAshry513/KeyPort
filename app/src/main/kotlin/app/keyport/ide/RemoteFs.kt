@@ -71,6 +71,35 @@ class RemoteFs(private val vault: SshVault) {
     }
 
     @Synchronized
+    fun mtime(path: String): Long = ensure().stat(path).mTime.toLong()
+
+    @Synchronized
+    fun mkdir(path: String) = ensure().mkdir(path)
+
+    @Synchronized
+    fun remove(path: String, isDir: Boolean) { val c = ensure(); if (isDir) c.rmdir(path) else c.rm(path) }
+
+    @Synchronized
+    fun rename(from: String, to: String) = ensure().rename(from, to)
+
+    @Synchronized
+    fun create(path: String) { ensure().put(ByteArray(0).inputStream(), path, ChannelSftp.OVERWRITE) }
+
+    /** Runs a shell command on the server (separate exec channel on the same session). */
+    fun exec(cmd: String): String {
+        ensure()
+        val s = session ?: error("not connected")
+        val ch = s.openChannel("exec") as com.jcraft.jsch.ChannelExec
+        ch.setCommand(cmd)
+        val input = ch.inputStream
+        ch.setErrStream(null)
+        ch.connect(10000)
+        val out = input.readBytes().toString(Charsets.UTF_8)
+        ch.disconnect()
+        return out
+    }
+
+    @Synchronized
     fun close() {
         runCatching { sftp?.disconnect(); session?.disconnect() }
         sftp = null; session = null

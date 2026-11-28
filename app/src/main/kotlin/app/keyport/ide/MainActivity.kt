@@ -68,7 +68,14 @@ class MainActivity : ComponentActivity() {
     private var paletteSel by mutableIntStateOf(0)
     private var matches by mutableStateOf<List<Entry>>(emptyList())
     private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
-    private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE }
+    private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS }
+    private var problems by mutableStateOf<List<Diag>>(emptyList())
+    private val git by lazy { GitRemote { remoteFs.exec(it) } }
+    private var gitRoot = ""
+    private var inputPrompt = ""
+    private var inputAction: (String) -> Unit = {}
+    private var remoteAll: List<String> = emptyList()
+    private var autosave by mutableStateOf(false)
     private val remoteFs by lazy { RemoteFs(vault) }
     private var remoteList: List<RemoteEntry> = emptyList()
     private var palMode by mutableStateOf(PalMode.FILES)
@@ -89,6 +96,17 @@ class MainActivity : ComponentActivity() {
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
+        Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
+        Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
+        Cmd("Remote: Disconnect SFTP", "") { remoteFs.close(); toast("SFTP closed") },
+        Cmd("File: Toggle Auto Save (on focus loss)", "") { autosave = !autosave; prefs.edit().putBoolean("autosave", autosave).apply(); toast("Auto save " + (if (autosave) "on" else "off")) },
+        Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
+        Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
+        Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
+        Cmd("Git: Pull", "") { gitRun("Pull") { remoteFs.exec("git -C '${remoteFs.cwd}' pull 2>&1") } },
+        Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C '${remoteFs.cwd}' push 2>&1") } },
+        Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
+        Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
@@ -147,10 +165,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        autosave = prefs.getBoolean("autosave", false)
         fontSize = prefs.getFloat("font", 14f)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
+        Thread {
+            // Wait for the interpreter, then hand it to the linter.
+            var n = 0
+            while (!com.chaquo.python.Python.isStarted() && n++ < 100) Thread.sleep(200)
+            if (com.chaquo.python.Python.isStarted()) Diagnostics.pythonRunner = Diagnostics.chaquopyRunner()
+        }.start()
         restoreSession()
         if (docs.isEmpty()) newDoc()
         prefs.getString("tree", null)?.let { runCatching { openFolder(Uri.parse(it), remember = false) } }
@@ -179,6 +204,7 @@ class MainActivity : ComponentActivity() {
                                         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
                                             cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"
                                         }
+                                        ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { scheduleLint() }
                                         editor = ed
                                     }
                                 },
@@ -188,6 +214,7 @@ class MainActivity : ComponentActivity() {
                                         ed.setText(doc.content)
                                         ed.setEditorLanguage(Syntax.language(doc.scope))
                                         if (focus == Focus.EDITOR) ed.requestFocus()
+                                        scheduleLint()
                                     }
                                 },
                             )
@@ -206,7 +233,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             Text(
-                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   $themeName   " +
+                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + "$themeName   $themeName   " +
                                     "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
@@ -281,7 +308,7 @@ class MainActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.padding(top = 48.dp).width(420.dp).background(Color(0xFF2B2D30))) {
                 Text(
-                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; else -> "" }) + query + "\u2588",
+                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588",
                     color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
                 )
@@ -290,7 +317,10 @@ class MainActivity : ComponentActivity() {
                     palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" else palInfo
                     palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
                     palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match"
-                    palMode == PalMode.REMOTE -> palInfo
+                    palMode == PalMode.GIT -> palInfo
+                    palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
+                    palMode == PalMode.REMOTE -> palInfo + "   Ctrl+N file  Ctrl+Shift+N folder  F2 rename  Del delete"
+                    palMode == PalMode.RFILES || palMode == PalMode.RGREP -> if (palInfo.isEmpty()) "Type, Enter to search" else palInfo
                     palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
                     else -> ""
                 }
@@ -364,6 +394,8 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_L -> if (focus == Focus.EDITOR) { editOp { EditOps.selectLine(it) }; return true }
                     KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_NUMPAD_ADD -> { zoom(2f); return true }
                     KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> { zoom(-2f); return true }
+                    KeyEvent.KEYCODE_M -> if (shift) { openPalette(PalMode.PROBLEMS); return true }
+                    KeyEvent.KEYCODE_G -> if (shift) { openPalette(PalMode.GIT); return true } else { gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
@@ -371,7 +403,6 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, false) }; return true }
                     KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, true) }; return true }
                     KeyEvent.KEYCODE_H -> { openFind(true); return true }
-                    KeyEvent.KEYCODE_G -> { gotoText = ""; focus = Focus.GOTO; return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
                     KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true }
                     KeyEvent.KEYCODE_N -> { newDoc(); return true }
@@ -383,6 +414,8 @@ class MainActivity : ComponentActivity() {
             if (alt && !ctrl && focus == Focus.EDITOR) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_Z -> { toggleWrap(); return true }
+                    KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
+                    KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
@@ -591,6 +624,18 @@ class MainActivity : ComponentActivity() {
         updateMatches()
         focus = Focus.PALETTE
         if (mode == PalMode.REMOTE) remoteCd(remoteFs.cwd.ifEmpty { null })
+        if (mode == PalMode.GIT) loadGit()
+        if (mode == PalMode.RFILES) {
+            palInfo = "Listing files..."
+            Thread {
+                try {
+                    if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                    val out = remoteFs.exec("find '${remoteFs.cwd}' -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' 2>/dev/null | head -8000")
+                    val l = out.lines().filter { it.isNotBlank() }
+                    runOnUiThread { remoteAll = l; palInfo = "${l.size} files under ${remoteFs.cwd}"; updateMatches() }
+                } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
+            }.start()
+        }
     }
 
     private fun updateMatches() {
@@ -612,6 +657,23 @@ class MainActivity : ComponentActivity() {
                 }.take(10).map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
             }
             PalMode.SEARCH -> {}
+            PalMode.PROBLEMS -> palRows = problems.map { d ->
+                PRow((if (d.severity == 1) "E " else "W ") + "${d.line + 1}:${d.col + 1}  ${d.message.take(80)}") {
+                    editor?.let { it.jumpToLine(d.line.coerceIn(0, it.text.lineCount - 1)) }
+                }
+            }
+            PalMode.GIT -> {}
+            PalMode.INPUT -> palRows = emptyList()
+            PalMode.RGREP -> {}
+            PalMode.RFILES -> {
+                val q = query.lowercase().replace(" ", "")
+                palRows = remoteAll.asSequence().filter { pth ->
+                    var i = 0
+                    val n = pth.lowercase()
+                    for (ch in n) if (i < q.length && ch == q[i]) i++
+                    i == q.length
+                }.sortedBy { it.length }.take(10).map { pth -> PRow(pth.removePrefix(remoteFs.cwd).trimStart('/')) { openRemote(pth) } }.toList()
+            }
             PalMode.REMOTE -> {
                 val q = query.lowercase()
                 val base = remoteFs.cwd
@@ -646,23 +708,159 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun openRemote(path: String) {
+    private fun openRemote(path: String, line: Int = 0) {
         val ex = docs.indexOfFirst { it.remote == path }
-        if (ex >= 0) { active = ex; return }
+        if (ex >= 0) { active = ex; if (line > 0) handler.postDelayed({ editor?.let { it.jumpToLine((line - 1).coerceIn(0, it.text.lineCount - 1)) } }, 200); return }
         toast("Downloading...")
         Thread {
             try {
                 val text = remoteFs.read(path)
+                val mt = runCatching { remoteFs.mtime(path) }.getOrDefault(0L)
                 runOnUiThread {
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
-                    docs.add(Doc(null, path.substringAfterLast('/'), text).also { it.remote = path })
+                    docs.add(Doc(null, path.substringAfterLast('/'), text).also { it.remote = path; it.remoteMtime = mt })
                     active = docs.size - 1
+                    if (line > 0) handler.postDelayed({ editor?.let { it.jumpToLine((line - 1).coerceIn(0, it.text.lineCount - 1)) } }, 300)
                 }
             } catch (e: Throwable) {
                 runOnUiThread { toast("Open failed: ${e.message}") }
             }
         }.start()
+    }
+
+    private fun scheduleLint() {
+        handler.removeCallbacks(lintTask)
+        handler.postDelayed(lintTask, 800)
+    }
+
+    private val lintTask = Runnable {
+        val ed = editor ?: return@Runnable
+        val doc = docs.getOrNull(active) ?: return@Runnable
+        val text = doc.content.toString()
+        val scope = doc.scope
+        Thread {
+            val res = try { Diagnostics.check(text, scope) } catch (_: Throwable) { emptyList() }
+            runOnUiThread {
+                if (docs.getOrNull(active) !== doc) return@runOnUiThread
+                problems = res
+                val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
+                val t = ed.text
+                for (d in res) {
+                    if (d.line >= t.lineCount) continue
+                    val line = t.getLineString(d.line)
+                    val col = d.col.coerceIn(0, line.length)
+                    var end = col
+                    while (end < line.length && (line[end].isLetterOrDigit() || line[end] == '_')) end++
+                    if (end == col) end = (col + 1).coerceAtMost(line.length)
+                    val a = t.getCharIndex(d.line, col)
+                    val b = t.getCharIndex(d.line, end)
+                    if (b > a) c.addDiagnostic(io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion(a, b,
+                        if (d.severity == 1) io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_ERROR else io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_WARNING))
+                }
+                ed.diagnostics = c
+            }
+        }.start()
+    }
+
+    private fun showText(title: String, text: String) {
+        docs.add(Doc(null, title, text))
+        active = docs.size - 1
+    }
+
+    private fun gitRun(title: String, f: () -> String) {
+        toast("$title...")
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val out = f().ifBlank { "(no output)" }
+                runOnUiThread { showText("git $title.txt", out) }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun loadGit() {
+        palInfo = "Reading git status..."
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                gitRoot = remoteFs.exec("git -C '${remoteFs.cwd}' rev-parse --show-toplevel 2>&1").trim()
+                if (!gitRoot.startsWith("/")) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
+                val br = git.branch(remoteFs.cwd)
+                val ch = git.status(remoteFs.cwd)
+                val rows = ch.map { c ->
+                    PRow("${c.code} ${c.path}") {
+                        gitRun("diff ${c.path.substringAfterLast('/')}") { git.diffFile(gitRoot, c.path) }
+                    }
+                }
+                runOnUiThread { palRows = rows; paletteSel = 0; palInfo = "branch $br, ${ch.size} changes  (Enter shows diff)" }
+            } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
+        }.start()
+    }
+
+    private fun runRemoteGrep() {
+        val q = query
+        if (q.isEmpty()) return
+        searchedQuery = q
+        palInfo = "Searching ${remoteFs.cwd} ..."
+        palRows = emptyList()
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val esc = q.replace("'", "'\\''")
+                val out = remoteFs.exec("grep -rIn -F -i --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' '${remoteFs.cwd}' 2>/dev/null | head -80")
+                val rows = out.lines().mapNotNull { l ->
+                    val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
+                    val f = m.groupValues[1]; val ln = m.groupValues[2].toInt()
+                    PRow("${f.removePrefix(remoteFs.cwd).trimStart('/')}:$ln  ${m.groupValues[3].trim().take(70)}") { openRemote(f, ln) }
+                }
+                runOnUiThread { if (searchedQuery == q) { palRows = rows; paletteSel = 0; palInfo = if (rows.isEmpty()) "No results" else "${rows.size} results" } }
+            } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
+        }.start()
+    }
+
+    private fun promptInput(label: String, preset: String = "", action: (String) -> Unit) {
+        inputPrompt = label
+        inputAction = action
+        palMode = PalMode.INPUT
+        query = preset
+        palRows = emptyList()
+        palInfo = ""
+        paletteSel = 0
+        focus = Focus.PALETTE
+    }
+
+    private fun remoteSelected(): Pair<String, Boolean>? {
+        val label = palRows.getOrNull(paletteSel)?.label ?: return null
+        if (label == "../") return null
+        val isDir = label.endsWith("/")
+        val base = remoteFs.cwd
+        return ((if (base.endsWith("/")) base else "$base/") + label.trimEnd('/')) to isDir
+    }
+
+    private fun remoteOp(done: String, f: () -> Unit) {
+        Thread {
+            try { f(); runOnUiThread { toast(done); openPalette(PalMode.REMOTE) } }
+            catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun remoteKey(event: KeyEvent): Boolean {
+        val base = remoteFs.cwd.let { if (it.endsWith("/")) it else "$it/" }
+        when {
+            event.isCtrlPressed && event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_N ->
+                promptInput("New folder") { n -> remoteOp("Folder created") { remoteFs.mkdir(base + n) } }
+            event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_N ->
+                promptInput("New file") { n -> remoteOp("File created") { remoteFs.create(base + n) } }
+            event.keyCode == KeyEvent.KEYCODE_F2 -> remoteSelected()?.let { (p, _) ->
+                promptInput("Rename to", p.substringAfterLast('/')) { n -> remoteOp("Renamed") { remoteFs.rename(p, base + n) } }
+            }
+            event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL -> remoteSelected()?.let { (p, d) ->
+                promptInput("Delete ${p.substringAfterLast('/')}? type y") { a -> if (a == "y") remoteOp("Deleted") { remoteFs.remove(p, d) } }
+            }
+            else -> return false
+        }
+        return true
     }
 
     private fun runSearch() {
@@ -709,11 +907,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun paletteKey(event: KeyEvent) {
+        if (palMode == PalMode.REMOTE && remoteKey(event)) return
         val last = (palRows.size - 1).coerceAtLeast(0)
         when (event.keyCode) {
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
             KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (palMode == PalMode.INPUT) { val a = inputAction; val q = query.trim(); goFocus(Focus.EDITOR); if (q.isNotEmpty()) a(q); return }
+                if (palMode == PalMode.RGREP && query != searchedQuery) { runRemoteGrep(); return }
                 if (palMode == PalMode.SEARCH && query != searchedQuery) { runSearch(); return }
                 val r = palRows.getOrNull(paletteSel)
                 if (r != null && r.stay) { r.run(); return }
@@ -797,8 +998,15 @@ class MainActivity : ComponentActivity() {
         if (rp != null && !saveAs) {
             Thread {
                 try {
+                    val cur = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
+                    if (doc.remoteMtime != 0L && cur != doc.remoteMtime && !doc.overwriteArmed) {
+                        doc.overwriteArmed = true
+                        runOnUiThread { toast("File changed on the server since you opened it. Ctrl+S again to overwrite.") }
+                        return@Thread
+                    }
                     remoteFs.write(rp, doc.content.toString())
-                    runOnUiThread { doc.dirty = false; doc.closeArmed = false; toast("Uploaded ${doc.name}") }
+                    val nm = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
+                    runOnUiThread { doc.dirty = false; doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; toast("Uploaded ${doc.name}") }
                 } catch (e: Throwable) {
                     runOnUiThread { toast("Upload failed: ${e.message}") }
                 }
@@ -837,6 +1045,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        if (autosave) docs.filter { it.dirty && it.uri != null }.forEach { write(it) }
         super.onPause()
         prefs.edit()
             .putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n"))
