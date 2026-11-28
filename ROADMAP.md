@@ -114,7 +114,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F21 | Emulator build (x86_64) and logcat hooks | 0.4 | v0.17 | - |
 | F22 | CI, release flow, license, docs | 1.7 | v0.11 | - |
 | R01a | Large file policy, light mode, capped preview, remote encoding | 0.9 | v0.18 | - |
-| R01b | Windowed viewer for files over 8 MB | 1.5 | - | - |
+| R01b | Windowed viewer for files over 8 MB | 1.5 | v0.19 | - |
 | R02 | LSP completion popup and signature help | 3.5 | - | - |
 | R03 | Local tree file operations, recent files and folders | 1.2 | - | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | - | - |
