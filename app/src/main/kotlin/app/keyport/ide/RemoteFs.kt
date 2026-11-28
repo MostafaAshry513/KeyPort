@@ -32,12 +32,19 @@ class RemoteFs(private val vault: SshVault) {
         s.setConfig("StrictHostKeyChecking", "yes")
         s.setConfig("PreferredAuthentications", "publickey")
         s.setServerAliveInterval(20000)
-        s.connect(15000)
-        val ch = s.openChannel("sftp") as ChannelSftp
-        ch.connect(10000)
-        session = s; sftp = ch
-        if (cwd.isEmpty()) cwd = ch.pwd()
-        return ch
+        session = s
+        try {
+            s.connect(15000)
+            val ch = s.openChannel("sftp") as ChannelSftp
+            ch.connect(10000)
+            sftp = ch
+            if (cwd.isEmpty()) cwd = ch.pwd()
+            return ch
+        } catch (e: Throwable) {
+            runCatching { s.disconnect() }
+            session = null; sftp = null
+            throw e
+        }
     }
 
     @Synchronized
