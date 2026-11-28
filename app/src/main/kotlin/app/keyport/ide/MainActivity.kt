@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
     private var workspace by mutableStateOf<Workspace?>(null)
     private var sidebar by mutableStateOf(false)
 
-    private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO }
+    private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO, TERMINAL }
     private var focus by mutableStateOf(Focus.EDITOR)
     private var query by mutableStateOf("")
     private var paletteSel by mutableIntStateOf(0)
@@ -78,6 +78,10 @@ class MainActivity : ComponentActivity() {
     private var findInfo by mutableStateOf("")
     private var gotoText by mutableStateOf("")
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private var termOpen by mutableStateOf(false)
+    private var term: TerminalPane? = null
+    private val vault by lazy { SshVault(this) }
 
     private val prefs by lazy { getSharedPreferences("keyport", Context.MODE_PRIVATE) }
 
@@ -142,6 +146,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                             )
+                            if (termOpen) {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxWidth().weight(0.9f),
+                                    factory = { ctx -> TerminalPane(ctx, vault).also { term = it } },
+                                )
+                            }
                             if (focus == Focus.FIND) FindBar()
                             if (focus == Focus.GOTO) {
                                 Text(
@@ -152,7 +162,7 @@ class MainActivity : ComponentActivity() {
                             }
                             Text(
                                 text = "${Syntax.languageName(doc?.scope)}   $cursorText   $themeName   " +
-                                    "Ctrl+P files  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+S save",
+                                    "Ctrl+P files  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
@@ -271,6 +281,14 @@ class MainActivity : ComponentActivity() {
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
+            if (event.action == KeyEvent.ACTION_DOWN) toggleTerminal()
+            return true
+        }
+        if (focus == Focus.TERMINAL) {
+            if (event.action == KeyEvent.ACTION_DOWN) term?.onKey(event)
+            return true
+        }
         if (focus == Focus.PALETTE) {
             if (event.action == KeyEvent.ACTION_DOWN) paletteKey(event)
             return true
@@ -319,6 +337,12 @@ class MainActivity : ComponentActivity() {
     private fun goFocus(f: Focus) {
         focus = f
         if (f == Focus.EDITOR) editor?.requestFocus()
+    }
+
+    private fun toggleTerminal() {
+        if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
+        termOpen = true
+        focus = Focus.TERMINAL
     }
 
     private fun toggleSidebar() {

@@ -1,0 +1,300 @@
+package app.keyport.ide
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
+import android.view.View
+import com.jcraft.jsch.ChannelShell
+import com.jcraft.jsch.JSch
+import com.jcraft.jsch.Session
+import com.termux.terminal.KeyHandler
+import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TerminalOutput
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalRenderer
+import java.util.concurrent.Executors
+
+/**
+ * Keyboard-first terminal. Before a connection it is a tiny local prompt:
+ *   ssh user@host[:port]   connect (remembers the target; plain "ssh" reuses it)
+ *   key                    show + copy the public key (generated on first use)
+ *   forget                 forget the pinned host key for the last target
+ *   help
+ * After connect every key goes to the remote shell.
+ */
+class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+    private val ui = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+    private val renderer = TerminalRenderer((14 * ctx.resources.displayMetrics.scaledDensity).toInt(), Typeface.MONOSPACE)
+    private var emu: TerminalEmulator? = null
+    private var top = 0
+    private var session: Session? = null
+    private var channel: ChannelShell? = null
+    private var connected = false
+    private var busy = false
+    private val line = StringBuilder()
+    private val pendingPrint = StringBuilder()
+
+    private val out = object : TerminalOutput() {
+        override fun write(data: ByteArray, offset: Int, count: Int) {
+            val b = data.copyOfRange(offset, offset + count)
+            io.execute { runCatching { channel?.outputStream?.apply { write(b); flush() } } }
+        }
+        override fun titleChanged(oldTitle: String?, newTitle: String?) {}
+        override fun onCopyTextToClipboard(text: String?) { copy(text ?: "") }
+        override fun onPasteTextFromClipboard() { paste() }
+        override fun onBell() {}
+        override fun onColorsChanged() { postInvalidate() }
+    }
+
+    private val client = object : TerminalSessionClient {
+        override fun onTextChanged(s: TerminalSession?) {}
+        override fun onTitleChanged(s: TerminalSession?) {}
+        override fun onSessionFinished(s: TerminalSession?) {}
+        override fun onCopyTextToClipboard(s: TerminalSession?, text: String?) { copy(text ?: "") }
+        override fun onPasteTextFromClipboard(s: TerminalSession?) { paste() }
+        override fun onBell(s: TerminalSession?) {}
+        override fun onColorsChanged(s: TerminalSession?) {}
+        override fun onTerminalCursorStateChange(state: Boolean) {}
+        override fun getTerminalCursorStyle(): Int? = null
+        override fun logError(tag: String?, message: String?) {}
+        override fun logWarn(tag: String?, message: String?) {}
+        override fun logInfo(tag: String?, message: String?) {}
+        override fun logDebug(tag: String?, message: String?) {}
+        override fun logVerbose(tag: String?, message: String?) {}
+        override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) {}
+        override fun logStackTrace(tag: String?, e: Exception?) {}
+    }
+
+    init { isFocusable = false }
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        val cols = (w / renderer.fontWidth).toInt().coerceAtLeast(10)
+        val rows = (h / renderer.fontLineSpacing).coerceAtLeast(3)
+        val e = emu
+        if (e == null) {
+            emu = TerminalEmulator(out, cols, rows, 2000, client)
+            print("KeyPort terminal. Type 'help'.\r\n")
+            prompt()
+        } else {
+            e.resize(cols, rows)
+            val ch = channel
+            if (connected && ch != null) io.execute { runCatching { ch.setPtySize(cols, rows, 0, 0) } }
+        }
+    }
+
+    override fun onDraw(c: Canvas) {
+        val e = emu ?: return
+        renderer.render(e, c, top, -1, -1, -1, -1)
+    }
+
+    private fun print(s: String) {
+        val e = emu ?: run { pendingPrint.append(s); return }
+        val b = s.toByteArray()
+        e.append(b, b.size)
+        top = 0
+        invalidate()
+    }
+
+    private fun prompt() = print("\u001b[32mkeyport\u001b[0m$ ")
+
+    private fun copy(t: String) {
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+            .setPrimaryClip(ClipData.newPlainText("KeyPort", t))
+    }
+
+    fun paste() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val t = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() ?: return
+        if (connected) emu?.paste(t) else { line.append(t.replace("\n", " ")); print(t.replace("\n", " ")) }
+    }
+
+    fun onKey(ev: KeyEvent): Boolean {
+        val e = emu ?: return true
+        val ctrl = ev.isCtrlPressed
+        val alt = ev.isAltPressed
+        val shift = ev.isShiftPressed
+        val kc = ev.keyCode
+        if (kc == KeyEvent.KEYCODE_SHIFT_LEFT || kc == KeyEvent.KEYCODE_SHIFT_RIGHT ||
+            kc == KeyEvent.KEYCODE_CTRL_LEFT || kc == KeyEvent.KEYCODE_CTRL_RIGHT ||
+            kc == KeyEvent.KEYCODE_ALT_LEFT || kc == KeyEvent.KEYCODE_ALT_RIGHT) return true
+        if (shift && kc == KeyEvent.KEYCODE_PAGE_UP) { scroll(-e.mRows / 2); return true }
+        if (shift && kc == KeyEvent.KEYCODE_PAGE_DOWN) { scroll(e.mRows / 2); return true }
+        if (ctrl && shift && kc == KeyEvent.KEYCODE_V) { paste(); return true }
+        if (ctrl && shift && kc == KeyEvent.KEYCODE_C) { copy(e.screen.transcriptText); return true }
+        if (!connected) return localKey(ev)
+        top = 0
+        var mod = 0
+        if (ctrl) mod = mod or KeyHandler.KEYMOD_CTRL
+        if (alt) mod = mod or KeyHandler.KEYMOD_ALT
+        if (shift) mod = mod or KeyHandler.KEYMOD_SHIFT
+        val code = KeyHandler.getCode(kc, mod, e.isCursorKeysApplicationMode, e.isKeypadApplicationMode)
+        if (code != null) { out.write(code); return true }
+        var u = ev.getUnicodeChar(ev.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv())
+        if (u == 0) return true
+        if (ctrl) {
+            u = when {
+                u in 'a'.code..'z'.code -> u - 'a'.code + 1
+                u in 'A'.code..'Z'.code -> u - 'A'.code + 1
+                u == '['.code -> 27
+                u == '\\'.code -> 28
+                u == ']'.code -> 29
+                u == ' '.code -> 0
+                else -> u
+            }
+        }
+        val s = String(Character.toChars(u))
+        out.write(if (alt) "\u001b$s" else s)
+        return true
+    }
+
+    private fun scroll(d: Int) {
+        val e = emu ?: return
+        top = (top + d).coerceIn(-e.screen.activeTranscriptRows, 0)
+        invalidate()
+    }
+
+    private fun localKey(ev: KeyEvent): Boolean {
+        if (busy) return true
+        when (ev.keyCode) {
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                val cmd = line.toString().trim(); line.setLength(0)
+                print("\r\n"); run(cmd)
+            }
+            KeyEvent.KEYCODE_DEL -> if (line.isNotEmpty()) { line.setLength(line.length - 1); print("\b \b") }
+            else -> {
+                if (ev.isCtrlPressed && ev.keyCode == KeyEvent.KEYCODE_U) {
+                    print("\b \b".repeat(line.length)); line.setLength(0); return true
+                }
+                if (ev.isCtrlPressed || ev.isAltPressed) return true
+                val u = ev.unicodeChar
+                if (u >= 32) { val s = String(Character.toChars(u)); line.append(s); print(s) }
+            }
+        }
+        return true
+    }
+
+    private fun run(cmd: String) {
+        val parts = cmd.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        when (parts.firstOrNull()) {
+            null -> prompt()
+            "help" -> { print(
+                "ssh user@host[:port]  connect (key login only)\r\n" +
+                "ssh                   reconnect to last target\r\n" +
+                "key                   show + copy public key\r\n" +
+                "forget                forget pinned host key of last target\r\n" +
+                "Ctrl+Shift+V paste, Ctrl+Shift+C copy screen, Shift+PgUp/PgDn scroll\r\n" +
+                "Ctrl+` returns to the editor\r\n"); prompt() }
+            "key" -> showKey()
+            "forget" -> {
+                vault.lastTarget()?.let { vault.forgetHostKey(it) }
+                print("Host key forgotten.\r\n"); prompt()
+            }
+            "ssh" -> {
+                val t = parts.getOrNull(1) ?: vault.lastTarget() ?: DEFAULT
+                connect(t)
+            }
+            else -> { print("Unknown command: ${parts[0]}. Type help.\r\n"); prompt() }
+        }
+    }
+
+    fun showKey() {
+        busy = true
+        print(if (vault.hasKey()) "" else "Generating RSA 3072 key (takes a few seconds)...\r\n")
+        Thread {
+            val pub = vault.publicKey() ?: vault.generate()
+            ui.post {
+                copy(pub)
+                print("Public key (copied). Append it to ~/.ssh/authorized_keys on the server:\r\n$pub\r\n")
+                busy = false; prompt()
+            }
+        }.start()
+    }
+
+    private fun connect(targetIn: String) {
+        // target: user@host[:port] ; bare host/IP uses DEFAULT user part if known
+        var target = targetIn
+        if (!target.contains("@")) {
+            val u = vault.lastTarget()?.substringBefore("@", "")
+            if (u.isNullOrEmpty()) {
+                print("Need a user: ssh user@${target}\r\n"); prompt(); return
+            }
+            target = "$u@$target"
+        }
+        val user = target.substringBefore("@")
+        val hp = target.substringAfter("@")
+        val host = hp.substringBefore(":")
+        val port = hp.substringAfter(":", "22").toIntOrNull() ?: 22
+        val hostPort = "$host:$port"
+        busy = true
+        print("Connecting to $user@$hostPort ...\r\n")
+        val cols = emu?.mColumns ?: 80
+        val rows = emu?.mRows ?: 24
+        Thread {
+            try {
+                if (!vault.hasKey()) {
+                    ui.post { print("No key yet, generating...\r\n") }
+                    vault.generate()
+                }
+                val priv = vault.privateKeyBytes()!!
+                val jsch = JSch()
+                jsch.addIdentity("keyport", priv, vault.publicKey()?.toByteArray(), null)
+                val s = jsch.getSession(user, host, port)
+                s.setConfig("StrictHostKeyChecking", "no")
+                s.setConfig("PreferredAuthentications", "publickey")
+                s.setServerAliveInterval(20000)
+                s.connect(15000)
+                val fp = s.hostKey.getFingerPrint(jsch)
+                val known = vault.hostKey(hostPort)
+                if (known == null) {
+                    vault.saveHostKey(hostPort, fp)
+                    ui.post { print("New host key pinned: $fp\r\n") }
+                } else if (known != fp) {
+                    s.disconnect()
+                    ui.post {
+                        print("\u001b[31mHOST KEY CHANGED for $hostPort! Not connecting.\r\nExpected $known\r\nGot      $fp\r\nIf you reinstalled the server, run: forget\r\n\u001b[0m")
+                        busy = false; prompt()
+                    }
+                    return@Thread
+                }
+                val ch = s.openChannel("shell") as ChannelShell
+                ch.setPtyType("xterm-256color")
+                ch.setPtySize(cols, rows, 0, 0)
+                ch.connect(10000)
+                session = s; channel = ch
+                vault.saveTarget("$user@$hostPort")
+                ui.post { connected = true; busy = false; print("Connected.\r\n") }
+                val inp = ch.inputStream
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = inp.read(buf)
+                    if (n < 0) break
+                    val chunk = buf.copyOf(n)
+                    ui.post { emu?.append(chunk, chunk.size); top = 0; invalidate() }
+                }
+            } catch (t: Throwable) {
+                ui.post {
+                    val m = t.message ?: t.javaClass.simpleName
+                    print("\u001b[31mFailed: $m\u001b[0m\r\n")
+                    if (m.contains("Auth", true)) print("Server rejected the key. Run 'key' and add it to authorized_keys.\r\n")
+                }
+            }
+            ui.post {
+                val was = connected
+                connected = false; busy = false
+                runCatching { channel?.disconnect(); session?.disconnect() }
+                channel = null; session = null
+                if (was) print("\r\n[connection closed]\r\n")
+                prompt()
+            }
+        }.start()
+    }
+
+    companion object { const val DEFAULT = "179.236.70.209" }
+}

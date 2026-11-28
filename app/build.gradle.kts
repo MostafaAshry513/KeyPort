@@ -58,4 +58,6 @@ dependencies {
     implementation(platform("io.github.rosemoe:editor-bom:0.24.4"))
     implementation("io.github.rosemoe:editor")
     implementation("io.github.rosemoe:language-textmate")
+    implementation("com.github.termux.termux-app:terminal-view:v0.118.1")
+    implementation("com.github.mwiede:jsch:2.28.8")
 }
