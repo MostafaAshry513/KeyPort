@@ -930,7 +930,7 @@ class MainActivity : ComponentActivity() {
                     color = if (inReplField) hi else lo, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
                 )
             }
-            Text(
+            if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 480) Text(
                 text = "Enter next  Shift+Enter prev  Alt+C case  Alt+R regex" +
                     (if (replMode) "  Tab field  Enter(repl) replace  Ctrl+Enter all" else "  Ctrl+H replace"),
                 color = lo, fontSize = 10.sp, maxLines = 1,
@@ -947,10 +947,10 @@ class MainActivity : ComponentActivity() {
         val maxH = (cfg.screenHeightDp - topPad - 8).coerceAtLeast(120)
         val palScroll = androidx.compose.foundation.rememberScrollState()
         var palViewH by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-        val rowPx = androidx.compose.ui.platform.LocalDensity.current.density * 29f
-        LaunchedEffect(paletteSel, palViewH) {
-            if (palViewH <= 0) return@LaunchedEffect
-            val target = ScrollMath.keepInView(paletteSel, rowPx.toInt(), palScroll.value, palViewH)
+        var palRowH by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        LaunchedEffect(paletteSel, palViewH, palRowH) {
+            if (palViewH <= 0 || palRowH <= 0) return@LaunchedEffect
+            val target = ScrollMath.keepInView(paletteSel, palRowH, palScroll.value, palViewH)
             if (target != palScroll.value) palScroll.scrollTo(target)
         }
         val palW = (if (screenW >= 600) 560 else 420).coerceAtMost((screenW - 16).coerceAtLeast(200))
@@ -981,6 +981,7 @@ class MainActivity : ComponentActivity() {
                             text = r.label, fontSize = 13.sp, maxLines = 1,
                             color = if (i == paletteSel) Color.White else Color(0xFFB0B3B8),
                             modifier = Modifier.fillMaxWidth()
+                                .onSizeChanged { if (i == 0) palRowH = it.height }
                                 .background(if (i == paletteSel) Color(0xFF2E436E) else Color.Transparent)
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                         )
