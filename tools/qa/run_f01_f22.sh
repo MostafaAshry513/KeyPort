@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort QA driver v4.6 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort QA driver v4.7 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -339,6 +339,17 @@ ctrl p; sleep 3; txt "p5"; sleep 2; shot 94-quickopen; texts s94 >/dev/null; QO=
 res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
 key esc; cshift f; sleep 2; txt "hello"; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
 res F09 "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" $([ "$FF" -gt 0 ] && echo 1 || echo 0) "f.py nodes: $FF"
+
+# ===== v4.7: R08 keymap + terminal Ctrl+K regression (26c) =====
+# Terminal Ctrl+K must reach the shell (readline kill-to-end), not start an editor chord
+fresh; ctrl j; sleep 2; markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; sleep 2
+txt "echoXYZ"; adb shell input keyevent 21 21 21; sleep 1; adb shell input keycombination $CTRL ${K[k]}; sleep 1; texts s96a >/dev/null; TW=$(grep -c 'waiting for the next key' $OUT/s96a.xml)
+txt "QQ"; key enter; sleep 3; shot 96-term-ctrlk; texts s96 >/dev/null; TQ=$(grep -c 'echoQQ' $OUT/s96.xml)
+res R08 "terminal: Ctrl+K reaches the shell (echoXYZ, Left x3, Ctrl+K, QQ => 'echoQQ' runs) and no chord toast" $([ "$TQ" -gt 0 ] && [ "$TW" = 0 ] && echo 1 || echo 0) "echoQQ nodes: $TQ; chord toast nodes: $TW"
+line "exit"; sleep 1
+# Ctrl+K Ctrl+S in the editor opens keybindings.json
+fresh; adb shell input tap 400 600; sleep 1; adb shell input keycombination $CTRL ${K[k]}; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 2; shot 97-keybindings
+KB=$(texts s97 | grep -c 'keybindings.json'); res R08 "Ctrl+K Ctrl+S opens the keybindings.json tab" $([ "$KB" -gt 0 ] && echo 1 || echo 0) "keybindings.json nodes: $KB"
 
 # Monkey stress (random touches and keys)
 fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions 1000 > "$OUT/monkey.txt" 2>&1
