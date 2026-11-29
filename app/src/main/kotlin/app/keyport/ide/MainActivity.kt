@@ -319,7 +319,7 @@ class MainActivity : ComponentActivity() {
             onDispose { }
         }
         AndroidView(
-            onRelease = { ed -> if (ed === ed2 && !splitActive()) ed2 = null },
+            onRelease = { ed -> if (ed === ed1) ed1 = null; if (ed === ed2) ed2 = null; ed.release() },
             modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 CodeEditor(ctx).also { ed ->
@@ -344,7 +344,7 @@ class MainActivity : ComponentActivity() {
                 else if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_DELETE) ss.onEdit(st, len, 0)
             }
         }
-                    if (primary) { val old = ed1; ed1 = ed; if (old != null && old !== ed) old.release() } else { val old = ed2; ed2 = ed; if (old != null && old !== ed) old.release() }
+                    if (primary) ed1 = ed else ed2 = ed
                 }
             },
             update = { ed ->
@@ -691,8 +691,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        ed1?.release(); ed1 = null
-        ed2?.release(); ed2 = null
+        ed1 = null
+        ed2 = null
         terms.forEach { it.shutdown() }
         remoteFs.close()
         super.onDestroy()
