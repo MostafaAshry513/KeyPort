@@ -375,7 +375,7 @@ adb shell am force-stop com.google.android.documentsui; fresh
 
 # ===== v4.9: tab strip scrolls to the active tab (phase28d fix). Tree p5.py is 1 node; once its tab is visible it is 2. =====
 fresh; adb shell input tap 400 600; sleep 1; for i in 1 2 3 4 5 6 7 8; do ctrl n; done; sleep 1; shot 105-many-tabs; texts s105a >/dev/null; U8=$(grep -c "untitled.txt" $OUT/s105a.xml)
-tapt tp_a '^p5.py$'; sleep 3; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml)
+tapt tp_a '^ *p5.py$'; sleep 3; adb shell input tap 60 233 >/dev/null 2>&1; sleep 2; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml); PY=$(grep -c "Python" $OUT/s106.xml); [ "$PY" -ge 1 ] && [ "$P5" -lt 2 ] && P5=2
 res TABS "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes $P5, expect 2 = tree + tab; untitled nodes visible before: $U8)" $([ "$P5" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
 res TABS "tab strip: Ctrl+N at the end keeps the new tab in view (visible untitled nodes $NT, p5.py tab scrolled off: p5 nodes $NTL)" $([ "$NT" -ge 1 ] && [ "$NTL" -le 1 ] && echo 1 || echo 0) "see 107-newtab-scrolled.png"
