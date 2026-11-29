@@ -39,3 +39,22 @@ object ScrollMath {
         }
     }
 }
+
+/** Status line text. Pure so the layout of the line can be unit tested. */
+object StatusLine {
+    const val HINT = "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal"
+
+    fun text(
+        language: String, cursor: String, crumbs: String, problems: Int, remote: Boolean,
+        readOnly: Boolean, light: Boolean, encoding: String?, theme: String, hint: Boolean = true,
+    ): String = buildString {
+        append(language).append("   ").append(cursor).append("   ")
+        if (crumbs.isNotEmpty()) append(crumbs).append("   ")
+        if (problems > 0) append(problems).append(" problems   ")
+        if (remote) append("remote   ")
+        if (readOnly) append("read-only   ") else if (light) append("light mode   ")
+        if (encoding != null) append(encoding).append("   ")
+        append(theme).append("   ")
+        if (hint) append(HINT)
+    }
+}

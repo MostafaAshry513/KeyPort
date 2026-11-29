@@ -1,0 +1,122 @@
+package app.keyport.ide
+
+import java.io.File
+
+/**
+ * Hot-exit store. Each unsaved tab is a file `<id>.txt` keyed by a stable per-tab id, plus one manifest
+ * (`manifest.tsv`) listing them. Every file and the manifest are written tmp + rename, so a kill mid-write
+ * leaves the previous good copy. A copy is removed only when its tab is no longer unsaved (saved or discarded),
+ * never because a file could not be reopened. Pure java.io: JVM-testable.
+ */
+object HotStore {
+    data class Entry(val id: String, val uri: String, val name: String, val text: String)
+
+    private const val MANIFEST = "manifest.tsv"
+
+    private fun atomicWrite(f: File, text: String) {
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(f)) { f.delete(); if (!tmp.renameTo(f)) throw java.io.IOException("rename failed: ${f.name}") }
+    }
+
+    private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ')
+
+    /** Writes [entries]; returns ids that could not be written (their old copy, if any, is kept). */
+    fun save(dir: File, entries: List<Entry>): List<String> {
+        dir.mkdirs()
+        val failed = ArrayList<String>()
+        val ok = ArrayList<Entry>()
+        for (e in entries) {
+            try { atomicWrite(File(dir, "${e.id}.txt"), e.text); ok.add(e) } catch (_: Exception) { failed.add(e.id) }
+        }
+        val keep = ok.map { it.id }.toMutableSet().also { s -> failed.forEach { s.add(it) } }
+        // A failed id keeps its previous manifest line, so the old copy still restores.
+        val old = readManifest(dir).filter { it.first in failed }
+        val lines = ok.map { "${it.id}\t${clean(it.uri)}\t${clean(it.name)}" } + old.map { "${it.first}\t${it.second}\t${it.third}" }
+        try { atomicWrite(File(dir, MANIFEST), lines.joinToString("\n")) } catch (_: Exception) { return entries.map { it.id } }
+        dir.listFiles()?.forEach { f ->
+            if (f.name.endsWith(".txt") && f.name.removeSuffix(".txt") !in keep) f.delete()
+            else if (f.name.endsWith(".tmp")) f.delete()
+        }
+        return failed
+    }
+
+    private fun readManifest(dir: File): List<Triple<String, String, String>> {
+        val m = File(dir, MANIFEST)
+        if (!m.exists()) return emptyList()
+        return m.readLines().mapNotNull { l ->
+            val p = l.split("\t")
+            if (p.size >= 3 && p[0].isNotBlank()) Triple(p[0], p[1], p.drop(2).joinToString(" ")) else null
+        }
+    }
+
+    /** All recoverable unsaved tabs. [legacyNames] is the old `hotnames` pref (position-indexed `<i>.txt`), read once for upgrades. */
+    fun load(dir: File, legacyNames: String? = null): List<Entry> {
+        val fromManifest = readManifest(dir).mapNotNull { (id, uri, name) ->
+            val f = File(dir, "$id.txt")
+            if (f.exists()) Entry(id, uri, name, f.readText()) else null
+        }
+        if (fromManifest.isNotEmpty() || File(dir, MANIFEST).exists()) return fromManifest
+        val legacy = legacyNames?.split("\n") ?: return emptyList()
+        return legacy.mapIndexedNotNull { i, line ->
+            val f = File(dir, "$i.txt")
+            val u = line.substringBefore("\t"); val n = line.substringAfter("\t", "")
+            if (f.exists() && n.isNotBlank()) Entry("legacy$i", u, n, f.readText()) else null
+        }
+    }
+}
+
+/** Save verification: after writing, the provider must hand back exactly the bytes we wrote. */
+object SaveVerify {
+    fun matches(written: ByteArray, readBack: ByteArray?): Boolean = readBack != null && readBack.contentEquals(written)
+}
+
+/**
+ * VIEW intents that arrive before session restore finished are held and opened after it, so restore cannot
+ * overwrite the opened tab or the active index. The intent is only consumed once it is handed out.
+ */
+class ViewIntentQueue {
+    private var restored = false
+    private var pending: String? = null
+
+    /** Returns the uri to open now, or null when it was queued (restore still running). */
+    fun offer(uri: String): String? { if (!restored) { pending = uri; return null }; return uri }
+
+    /** Called when restore is done: returns the queued uri (if any). */
+    fun onRestored(): String? { restored = true; return pending.also { pending = null } }
+}
+
+/** Upload to a temp sibling, then rename over the target: an interrupted upload never truncates the real file. */
+object AtomicUpload {
+    interface Ops {
+        fun put(path: String, bytes: ByteArray)
+        fun rename(from: String, to: String)
+        fun remove(path: String)
+        fun exists(path: String): Boolean
+    }
+
+    fun tmpName(path: String, salt: String) = "$path.kptmp.$salt"
+
+    fun write(ops: Ops, path: String, bytes: ByteArray, salt: String = System.nanoTime().toString(36)) {
+        val tmp = tmpName(path, salt)
+        try {
+            ops.put(tmp, bytes)
+        } catch (e: Exception) {
+            runCatching { ops.remove(tmp) }
+            throw e
+        }
+        try {
+            ops.rename(tmp, path)
+        } catch (e: Exception) {
+            // Classic SFTP rename refuses to replace an existing file: the new bytes are complete in tmp, so replacing is safe.
+            if (!ops.exists(path)) { runCatching { ops.remove(tmp) }; throw e }
+            ops.remove(path)
+            try { ops.rename(tmp, path) } catch (e2: Exception) { throw java.io.IOException("saved as $tmp but could not replace $path: ${e2.message}") }
+        }
+    }
+}
+
+/** Another app changed the file since we read it. Providers without a modified time report 0 and are never in conflict. */
+object ExternalChange {
+    fun conflict(recorded: Long, current: Long): Boolean = recorded > 0 && current > 0 && recorded != current
+}

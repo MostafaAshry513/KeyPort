@@ -231,6 +231,7 @@ Acceptance:
 ### F17 settings.json tab with live apply (0.7 points)
 Acceptance:
 - Ctrl+, opens it; editing fontSize/tabSize/theme/wordWrap/autosave and Ctrl+S applies at once and survives restart
+- Note (audit, 2026-11-29): `insertSpaces` and `autosaveDelayMs` are parsed and stored but have no effect yet. `autosave` is on/off only and saves when the app goes to background.
 - Invalid values are clamped with a message, never a crash
 
 ### F18 Bracket jump, outline for all languages (0.7 points)
@@ -360,3 +361,15 @@ Acceptance:
 ### R17 Final acceptance (2.0 points)
 Acceptance:
 - The user's daily-use checklist (edit, search, terminal, git, remote edit for one real project) is done on his phone by him and signed off
+
+## Known gaps (independent audit, 2026-11-29)
+These are facts about the code as of this commit. They do not change any Verified mark.
+- LSP: only hover, definition, references, rename, format and signature help use the LSP client. Completion is jedi (PythonCompletion) and diagnostics are pyflakes (lint.py). LspClient completion, diagnostics callback and incremental didChange are not called from anywhere.
+- Brackets: only the jump (Ctrl+Shift+\) is wired. BracketTools auto-close, surround, enter-between and enclosing are not reachable from the editor.
+- Settings: `insertSpaces` and `autosaveDelayMs` have no effect.
+- Hot exit does not cover remote (SFTP) tabs. Breakpoints and fold state are not persisted.
+- Keymap: default bindings with no handler were removed (saveAll, find.next/prev, zenMode, zoomReset, lsp.complete, lsp.quickFix). A test now fails if a default binding has no handler.
+- Input: palette, find bar and go-to bar are hand-drawn; soft-keyboard text goes through an invisible ImeBridge view (unit-tested, not yet device-verified). No text selection or paste inside them.
+- Touch: tabs and palette rows are not tappable.
+- VIEW intent: the manifest filter covers content:// with text/* and octet-stream only.
+- Tests: the screenshot tests generate images and do not compare them.

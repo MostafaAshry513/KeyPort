@@ -59,7 +59,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private val out = object : TerminalOutput() {
         override fun write(data: ByteArray, offset: Int, count: Int) {
             val b = data.copyOfRange(offset, offset + count)
-            io.execute { runCatching { channel?.outputStream?.apply { write(b); flush() } } }
+            if (!io.isShutdown) runCatching { io.execute { runCatching { channel?.outputStream?.apply { write(b); flush() } } } }
         }
         override fun titleChanged(oldTitle: String?, newTitle: String?) {}
         override fun onCopyTextToClipboard(text: String?) { copy(text ?: "") }
@@ -87,7 +87,40 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         override fun logStackTrace(tag: String?, e: Exception?) {}
     }
 
-    init { isFocusable = false }
+    init { isFocusable = true; isFocusableInTouchMode = true }
+
+    /** Text from the soft keyboard / IME: same path as hardware keys, so one pane owns all input. */
+    fun typeText(t: CharSequence) {
+        if (busy && !connected) return
+        for (ch in t.toString()) {
+            when (ch) {
+                '\n', '\r' -> onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                else -> {
+                    top = 0
+                    if (connected) out.write(ch.toString()) else { line.append(ch); print(ch.toString()) }
+                }
+            }
+        }
+        invalidate()
+    }
+
+    override fun onCheckIsTextEditor(): Boolean = true
+
+    override fun onCreateInputConnection(attrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection {
+        attrs.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        attrs.imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN or android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        return object : android.view.inputmethod.BaseInputConnection(this, false) {
+            private var composing = ""
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean { composing = ""; if (text != null) typeText(text); return true }
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean { composing = text?.toString() ?: ""; return true }
+            override fun finishComposingText(): Boolean { if (composing.isNotEmpty()) typeText(composing); composing = ""; return true }
+            override fun deleteSurroundingText(before: Int, after: Int): Boolean {
+                repeat(maxOf(before, 1)) { onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)) }
+                return true
+            }
+            override fun sendKeyEvent(event: KeyEvent): Boolean { if (event.action == KeyEvent.ACTION_DOWN) onKey(event); return true }
+        }
+    }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         val cols = (w / renderer.fontWidth).toInt().coerceAtLeast(10)
@@ -187,6 +220,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     val isConnected: Boolean get() = connected
+
+    /** Local-prompt line being typed (for tests). */
+    internal val pendingLine: String get() = line.toString()
 
     /** Type [cmd] and Enter into the connected shell. False when there is no SSH session. */
     fun sendCommand(cmd: String): Boolean {

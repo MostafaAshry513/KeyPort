@@ -20,6 +20,12 @@ class Doc(uri: Uri?, name: String, text: String) {
     /** Set after a first Ctrl+W on a dirty tab; a second Ctrl+W then discards. */
     var closeArmed = false
 
+    /** Provider modified time recorded when the file was read or last written (0 = unknown). */
+    var diskMtime: Long = 0
+
+    /** Stable id of this tab's hot-exit copy. */
+    var hotId: String = java.util.UUID.randomUUID().toString()
+
     /** Absolute path on the SSH server when this tab is a remote file. */
     var remote: String? = null
     var isSettings = false
