@@ -473,7 +473,7 @@ class MainActivity : ComponentActivity() {
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
                 // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
-                android.util.Log.w("KeyPort", "NUL inserted at ${ev.changeStart.index}, removing")
+                android.util.Log.w("KeyPort", "NUL inserted at ${ev.changeStart.index}-${ev.changeEnd.index} text=${ev.changedText.codePoints().toArray().joinToString(",")} cursor=${ed.cursor.left}-${ed.cursor.right}", Throwable("nul-origin"))
                 ed.post {
                     val t = ed.text
                     var i = t.length - 1
@@ -1676,9 +1676,11 @@ class MainActivity : ComponentActivity() {
             val b = t.indexer.getCharPosition(res.replacedEnd - body.length + (idx - res.replacedStart).coerceAtLeast(0))
             t.replace(a.line, a.column, b.line, b.column, body)
         } finally { applyingSnippet = false }
-        snippetSession = SnippetSession(res.stops)
+        val ns = SnippetSession(res.stops)
+        ns.next() // the first stop is selected right now, so the next Tab must go to the second one
+        snippetSession = ns
         selectRange(res.cursor, res.selectionEnd)
-        if (res.stops.size <= 1) snippetSession = null
+        if (res.stops.size <= 1 || ns.finished) snippetSession = null
         return true
     }
 
