@@ -13,8 +13,8 @@ android {
         applicationId = "app.keyport.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.27.1"
+        versionCode = 35
+        versionName = "0.28.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }

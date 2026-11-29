@@ -186,6 +186,26 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         return true
     }
 
+    val isConnected: Boolean get() = connected
+
+    /** Type [cmd] and Enter into the connected shell. False when there is no SSH session. */
+    fun sendCommand(cmd: String): Boolean {
+        if (!connected) return false
+        top = 0
+        out.write(cmd.replace("\r", "").replace("\n", " ") + "\r")
+        invalidate()
+        return true
+    }
+
+    /** Last [max] rows of screen + scrollback, oldest first. */
+    fun recentLines(max: Int): List<String> {
+        val e = emu ?: return emptyList()
+        val lo = -e.screen.activeTranscriptRows
+        val hi = e.mRows - 1
+        val start = maxOf(lo, hi - max + 1)
+        return (start..hi).map { rowText(it) }
+    }
+
     private fun enterCopyMode(search: Boolean) {
         val e = emu ?: return
         copyMode = true

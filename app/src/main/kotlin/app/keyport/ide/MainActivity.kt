@@ -158,6 +158,11 @@ class MainActivity : ComponentActivity() {
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
+        Cmd("Tasks: Run Task...", "") { showTasks() },
+        Cmd("Run: Run Current File (server terminal)", "F5") { runCurrentFile() },
+        Cmd("Run: Rerun Last Task", "Shift+F5") { rerunLast() },
+        Cmd("Tasks: Edit tasks.json", "") { openTasksFile() },
+        Cmd("Terminal: Go to Error Location in Output", "F8") { showTerminalErrors() },
         Cmd("Search: Replace in Files (folder)", "Ctrl+Shift+H") { startReplace(false) },
         Cmd("Remote: Replace in Files (server folder)", "") { startReplace(true) },
         Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
@@ -189,7 +194,7 @@ class MainActivity : ComponentActivity() {
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
-        "search.project" to { openPalette(PalMode.SEARCH) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
+        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { editor?.pasteText() },
         "edit.selectAll" to { editor?.selectAll() },
@@ -296,6 +301,110 @@ class MainActivity : ComponentActivity() {
         d.readOnly = true
         docs.add(d)
         active = docs.size - 1
+    }
+
+    // ---- Tasks and run (R10) ----
+    private val tasksFile by lazy { java.io.File(filesDir, "tasks.json") }
+    private var lastRun: Pair<String, String>? = null // command, cwd
+    private var lastRunCwd = ""
+
+    private fun runInTerminal(command: String, cwdAbs: String): Boolean {
+        val t = term
+        if (t == null || !t.isConnected) { toast("Connect the terminal first: Ctrl+` then ssh user@host"); return false }
+        lastRun = command to cwdAbs
+        lastRunCwd = cwdAbs
+        termOpen = true
+        focus = Focus.TERMINAL
+        t.sendCommand(Tasks.fullCommand(cwdAbs, command))
+        return true
+    }
+
+    private fun projectDir(): String = remoteFs.cwd.ifEmpty { "~" }
+
+    private fun runCurrentFile() {
+        val doc = docs.getOrNull(active) ?: return
+        val rp = doc.remote
+        if (rp != null) {
+            if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
+            val cmd = Tasks.runner(rp) ?: run { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
+            runInTerminal(cmd, rp.substringBeforeLast('/', "/").ifEmpty { "/" })
+            return
+        }
+        val dest = "/tmp/keyport-run/" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val cmd = Tasks.runner(dest) ?: run { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
+        val text = doc.content.toString()
+        toast("Copying to the server and running...")
+        Thread {
+            try {
+                remoteFs.exec("mkdir -p /tmp/keyport-run")
+                remoteFs.write(dest, text)
+                runOnUiThread { runInTerminal(cmd, "/tmp/keyport-run") }
+            } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
+        }.start()
+    }
+
+    private fun rerunLast() {
+        val l = lastRun ?: run { toast("Nothing to rerun yet"); return }
+        runInTerminal(l.first, l.second)
+    }
+
+    private fun loadTasks(onDone: (List<TaskDef>, List<String>) -> Unit) {
+        Thread {
+            val tasks = ArrayList<TaskDef>()
+            val issues = ArrayList<String>()
+            if (tasksFile.exists()) Tasks.parse(tasksFile.readText()).let { tasks.addAll(it.tasks); issues.addAll(it.issues.map { m -> "tasks.json $m" }) }
+            if (remoteFs.cwd.isNotEmpty()) {
+                try {
+                    val (raw, size) = remoteFs.readBytes(remoteFs.cwd.trimEnd('/') + "/.keyport/tasks.json")
+                    if (size in 1..200_000) Tasks.parse(String(raw)).let { tasks.addAll(0, it.tasks); issues.addAll(it.issues.map { m -> ".keyport/tasks.json $m" }) }
+                } catch (_: Throwable) { }
+            }
+            runOnUiThread { onDone(tasks, issues) }
+        }.start()
+    }
+
+    private fun showTasks() {
+        loadTasks { tasks, issues ->
+            val doc = docs.getOrNull(active)
+            val file = doc?.remote
+            val rows = ArrayList<PRow>()
+            rows.add(PRow("Run current file  (F5)") { runCurrentFile() })
+            if (lastRun != null) rows.add(PRow("Rerun last: ${lastRun!!.first.take(50)}  (Shift+F5)") { rerunLast() })
+            for (t in tasks) rows.add(PRow(t.label + "   " + t.command.take(40)) {
+                val cwd = Tasks.resolveCwd(projectDir(), t.cwd)
+                runInTerminal(Tasks.expand(t.command, file, cwd), cwd)
+            })
+            rows.add(PRow("Edit tasks.json") { openTasksFile() })
+            showList(rows, "Tasks (project: ${projectDir()})" + if (issues.isNotEmpty()) "  ! ${issues.first()}" else "")
+        }
+    }
+
+    private fun openTasksFile() {
+        docs.firstOrNull { it.isTasks }?.let { active = docs.indexOf(it); return }
+        val text = if (tasksFile.exists()) tasksFile.readText() else "[\n  {\"label\": \"Run tests\", \"command\": \"pytest -q\", \"cwd\": \".\"}\n]\n"
+        docs.add(Doc(null, "tasks.json", text).also { it.isTasks = true })
+        active = docs.size - 1
+    }
+
+    private fun saveTasks(doc: Doc) {
+        val raw = doc.content.toString()
+        val p = Tasks.parse(raw)
+        if (p.issues.any { it.startsWith("invalid JSON") || it.startsWith("tasks root") }) { toast("Tasks not saved: " + p.issues.first()); return }
+        tasksFile.writeText(raw)
+        doc.dirty = false
+        toast(if (p.issues.isEmpty()) "Saved ${p.tasks.size} tasks" else "Saved. ${p.issues.first()}")
+    }
+
+    /** F8: list file:line locations in the terminal output, newest first. */
+    private fun showTerminalErrors() {
+        val lines = term?.recentLines(600) ?: emptyList()
+        val locs = Tasks.errorLocations(lines)
+        if (locs.isEmpty()) { toast("No file:line locations in the terminal output"); return }
+        val base = lastRunCwd.ifEmpty { projectDir() }
+        showList(locs.map { l ->
+            val abs = Tasks.resolveErrPath(l.path, base)
+            PRow("${l.path}:${l.line}${if (l.col > 0) ":" + l.col else ""}  ${l.text.take(60)}") { openRemote(abs, l.line) }
+        }, "${locs.size} locations in terminal output (newest first)")
     }
 
     // Find / replace / go to line
@@ -708,6 +817,8 @@ class MainActivity : ComponentActivity() {
         run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
+            KeyEvent.KEYCODE_F5 -> { if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
+            KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
             KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
@@ -2209,6 +2320,7 @@ class MainActivity : ComponentActivity() {
         val doc = docs.getOrNull(active) ?: return
         if (doc.isSettings) { saveSettings(doc); return }
         if (doc.isKeys) { saveKeys(doc); return }
+        if (doc.isTasks) { saveTasks(doc); return }
         if (doc.readOnly) { toast("Read-only: ${doc.note ?: "large file"}"); return }
         val rp = doc.remote
         if (rp != null && !saveAs) {
