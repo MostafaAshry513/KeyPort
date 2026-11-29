@@ -84,8 +84,15 @@ dependencies {
 
     // Sora Editor (LGPL-2.1), used as a library
     implementation(platform("io.github.rosemoe:editor-bom:0.24.4"))
-    implementation("io.github.rosemoe:editor")
+    implementation(project(":sora-editor"))
     implementation("io.github.rosemoe:language-textmate")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.1")
     implementation("com.github.mwiede:jsch:2.28.8")
+}
+
+// language-textmate depends on the published editor artifact; use the vendored fork instead.
+configurations.all {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("io.github.rosemoe:editor")).using(project(":sora-editor"))
+    }
 }

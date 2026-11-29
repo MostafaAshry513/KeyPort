@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "KeyPort"
 include(":app")
+include(":sora-editor")
