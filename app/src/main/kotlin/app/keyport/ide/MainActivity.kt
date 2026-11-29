@@ -589,6 +589,8 @@ class MainActivity : ComponentActivity() {
 
     // Find / replace / go to line
     private var findText by mutableStateOf("")
+    /** True right after the find bar opens with a query: the next typed char or Backspace replaces it (like a selected field). */
+    private var findFresh = false
     private var replText by mutableStateOf("")
     private var replMode by mutableStateOf(false)
     private var inReplField by mutableStateOf(false)
@@ -1439,6 +1441,7 @@ class MainActivity : ComponentActivity() {
             if (sel.isNotEmpty() && !sel.contains('\n')) findText = sel
         }
         focus = Focus.FIND
+        findFresh = findText.isNotEmpty()
         runSearch(jump = true)
     }
 
@@ -1524,12 +1527,12 @@ class MainActivity : ComponentActivity() {
                 handler.postDelayed({ refreshInfo() }, 100)
             }
             KeyEvent.KEYCODE_DEL -> {
-                if (inReplField) replText = replText.dropLast(1) else { findText = findText.dropLast(1); runSearch(true) }
+                if (inReplField) replText = replText.dropLast(1) else { findText = if (findFresh) "" else findText.dropLast(1); findFresh = false; runSearch(true) }
             }
             else -> if (!alt) {
                 val c = event.unicodeChar
                 if (c > 31 && c != 127) {
-                    if (inReplField) replText += c.toChar() else { findText += c.toChar(); runSearch(true) }
+                    if (inReplField) replText += c.toChar() else { findText = (if (findFresh) "" else findText) + c.toChar(); findFresh = false; runSearch(true) }
                 }
             }
         }
