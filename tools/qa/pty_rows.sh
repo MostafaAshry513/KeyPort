@@ -45,6 +45,10 @@ fresh clear; ctrl j; sleep 3
 dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
 res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml"
 
+# PTY0b: the very first command after the terminal opens must run (no throwaway before it)
+rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
+F=$(rd pty0b.txt); res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/pty0b.txt"
+line "true"; sleep 1
 # PTY1: is it a tty at all
 rmf pty1.txt; line "tty > /sdcard/Download/pty1.txt"; sleep 2
 T=$(rd pty1.txt); res PTY1 "the local terminal is a tty ('${T:-nothing}')" $(echo "$T" | grep -q '/dev/' && echo 1 || echo 0) "/sdcard/Download/pty1.txt"
@@ -59,8 +63,8 @@ rmf pty3.txt; line 'echo $((20+22)) > /sdcard/Download/pty3.txt'; sleep 2
 A=$(rd pty3.txt); res GT5 "arithmetic and redirection: echo \$((20+22)) gives '${A:-nothing}' (expect 42)" $([ "$A" = 42 ] && echo 1 || echo 0) "/sdcard/Download/pty3.txt"
 
 # PTY4: ls and a pipeline (HF4)
-rmf pty4.txt; line 'ls / | wc -l > /sdcard/Download/pty4.txt'; sleep 3
-L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls / | wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty4.txt"
+rmf pty4.txt; line 'ls /system | wc -l > /sdcard/Download/pty4.txt'; sleep 3
+L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system | wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty4.txt"
 
 # PTY5: environment variables
 rmf pty5.txt; line 'echo $HOME > /sdcard/Download/pty5.txt'; sleep 2
