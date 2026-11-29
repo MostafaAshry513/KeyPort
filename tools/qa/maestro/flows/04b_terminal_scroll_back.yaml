@@ -4,6 +4,6 @@ tags:
   - touch
 ---
 - swipe:
-    start: "50%,58%"
-    end: "50%,90%"
+    start: "50%,56%"
+    end: "50%,42%"
     duration: 900

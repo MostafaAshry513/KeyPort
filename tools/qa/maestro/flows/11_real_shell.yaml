@@ -4,7 +4,10 @@ tags:
   - touch
 ---
 - tapOn:
-    point: "50%,85%"
+    point: "50%,50%"
+- waitForAnimationToEnd
+- inputText: 'true'
+- pressKey: enter
 - inputText: 'echo $((20+22)) > /sdcard/Download/m_arith.txt'
 - pressKey: enter
 - inputText: 'ls /sdcard/Download | wc -l > /sdcard/Download/m_ls.txt'
