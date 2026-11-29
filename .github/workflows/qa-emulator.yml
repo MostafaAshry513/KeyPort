@@ -1,7 +1,7 @@
 name: QA emulator regression
 
-# Runs the latest debug APK on a hardware-accelerated x86_64 emulator (free on public repos),
-# drives it with adb, and uploads screenshots + logcat. Manual or after the build workflow.
+# Runs the selected successful build debug APK on a hardware-accelerated x86_64 emulator (free on public repos),
+# drives it with adb, and uploads screenshots + logcat. Always manually pinned to a verified build.
 on:
   workflow_dispatch:
     inputs:
@@ -9,17 +9,12 @@ on:
         description: Android API level of the emulator image
         default: '34'
       build_run_id:
-        description: Successful Build debug APK workflow run ID to test (blank selects latest)
+        description: Required successful Build debug APK workflow run ID to test
         required: false
         default: ''
-  workflow_run:
-    workflows: ['Build debug APK']
-    types: [completed]
-    branches: [main]
 
 jobs:
   qa:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -31,16 +26,11 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            let runId = context.payload.workflow_run && context.payload.workflow_run.id;
-            if (!runId && context.eventName === 'workflow_dispatch' && context.payload.inputs.build_run_id) {
+            let runId = context.payload.inputs.build_run_id;
+            if (runId) {
               runId = Number(context.payload.inputs.build_run_id);
             }
-            if (!runId) {
-              const r = await github.rest.actions.listWorkflowRuns({
-                owner: context.repo.owner, repo: context.repo.repo,
-                workflow_id: 'build.yml', branch: 'main', status: 'success', per_page: 1 });
-              runId = r.data.workflow_runs[0].id;
-            }
+            if (!runId) throw new Error('build_run_id is required; QA must be pinned to a verified build');
             const arts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
             const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
