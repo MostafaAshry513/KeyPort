@@ -1249,8 +1249,6 @@ class MainActivity : ComponentActivity() {
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         } catch (_: SecurityException) {
-            // Read-only share: keep at least the read grant so the tab survives a restart.
-            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
         }
         recordRecent("recent_folders", uri)
         val ws = Workspace(this, uri)
@@ -2621,6 +2619,8 @@ class MainActivity : ComponentActivity() {
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         } catch (_: SecurityException) {
+            // Read-only share: keep at least the read grant so the tab survives a restart.
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
         }
         Thread {
             try {
@@ -2695,6 +2695,10 @@ class MainActivity : ComponentActivity() {
                     // Extension may have changed (save as): re-apply language.
                     if (docs.getOrNull(active) === doc) editor?.let { it.setEditorLanguage(Syntax.language(doc.scope)) }
                 }
+            } catch (e: java.io.FileNotFoundException) {
+                // Some providers refuse writes with EACCES surfaced as FileNotFoundException.
+                doc.noWrite = true
+                runOnUiThread { toast("Cannot write ${doc.name} (${e.message?.take(60)}). Use Save As (Ctrl+Shift+S)") }
             } catch (e: SecurityException) {
                 doc.noWrite = true
                 runOnUiThread { toast("No write access to ${doc.name} (shared read-only). Use Save As (Ctrl+Shift+S)") }
