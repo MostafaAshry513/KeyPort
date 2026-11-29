@@ -75,11 +75,16 @@ for f in view1.txt view2.txt view3.py ar.py ar.txt; do adb push /tmp/$f $D/$f >/
 # v2: shell (uid 2000) cannot grant externalstorage DocumentsProvider URIs, so am start never launched in run 46278341734. Use the MediaStore row id (shell can read it); fall back to the documents URI.
 cu() { local id; id=$(adb shell content query --uri content://media/external/file --projection _id --where "_data=\\'/sdcard/Documents/kpproj/$1\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
   if [ -n "$id" ]; then echo "content://media/external/file/$id"; else echo "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2F$1"; fi; }
-instances() { adb shell dumpsys activity activities | grep -cE "ActivityRecord\{[^}]*$PKG/\.MainActivity"; }
+# v4: one ActivityRecord prints on several dumpsys lines (run v3 counted 8); count distinct record ids
+instances() { adb shell dumpsys activity activities | grep -oE "ActivityRecord\{[0-9a-f]+ u0 $PKG/\.MainActivity" | sort -u | wc -l; }
 viewopen() { # file mime : explicit component, read grant (flag 1), content URI
   local u; u="$(cu $1)"; echo "VIEW uri for $1: $u" >> "$OUT/results.md"
   adb shell am start -a android.intent.action.VIEW -d "$u" -t "$2" --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/am-start-$1.raw" 2>&1; cat "$OUT/am-start-$1.raw" >> "$OUT/am-start.log"; grep -m2 -iE "denial|error|exception|Starting" "$OUT/am-start-$1.raw" >> "$OUT/results.md"
-  for i in $(seq 1 20); do sleep 1; texts vo >/dev/null; grep -q "$1" $OUT/vo.xml && break; done; sleep 1; }
+  sleep 1.5; shot "vo-early-$1"
+  for i in $(seq 1 20); do sleep 1; texts vo >/dev/null; grep -q "$1" $OUT/vo.xml && break; done; sleep 1
+  # v4 diagnostics: can the provider serve the URI at all, and what did the app log
+  adb shell content read --uri "$u" 2>&1 | head -c 80 | tr '\n' ' ' > "$OUT/provider-read-$1.txt"; echo "provider read $1: $(cat $OUT/provider-read-$1.txt)" >> "$OUT/results.md"
+  adb logcat -d -t 400 | grep -iE "KeyPort|app.keyport|Cannot read|Binary file|SecurityException|Permission Denial|FileNotFound" | tail -6 | cut -c1-240 >> "$OUT/view-diag.log"; echo "---- after $1" >> "$OUT/view-diag.log"; }
 
 # R15a-1a: the manifest resolves a VIEW intent for text to KeyPort (no -n)
 RES=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu view1.txt)" -t text/plain 2>&1 | grep -c "$PKG")
