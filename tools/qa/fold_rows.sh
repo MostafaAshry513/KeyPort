@@ -71,6 +71,8 @@ LN()      { ST | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 homek()   { adb shell input keyevent 122; sleep 0.5; }
+# the find bar keeps its last text and typing appends to it (run 30e: field showed "b = 2zz_hiddenitem"): clear it with Backspace before typing
+clrfind() { adb shell input keyevent $(printf "67 %.0s" $(seq 1 40)); sleep 0.5; }
 endk()    { adb shell input keyevent 123; sleep 0.5; }
 
 # fixture: method one is lines 4-7, method two lines 9-11; "item" occurs on 5, 10 and 14; "zz_hidden" only on 10
@@ -93,8 +95,8 @@ res FOLD1 "Down from above never enters the folded block (line 3 -> down x2 expe
 unfoldall; goto 6; foldk; N=$(LN); shot 211-fold2
 res FOLD2 "caret inside block + fold moves caret to fold start (expects Ln 4, got Ln $N)" $([ "$N" = 4 ] && echo 1 || echo 0) "see 211-fold2.png"
 # 3 typing at the end of the start line keeps the fold; replace-all inside hidden text opens it
-unfoldall; goto 4; foldk; endk; txt "#"; sleep 1; key esc; sleep 0.5; key down; N=$(LN); shot 212-fold3a
-res FOLD3 "type at end of fold start line keeps the fold (Down expects Ln 8, got Ln $N)" $([ "$N" = 8 ] && echo 1 || echo 0) "see 212-fold3a.png"
+unfoldall; goto 4; foldk; endk; txt "#"; sleep 2; key esc; sleep 1; key esc; sleep 0.5; goto 3; key down; key down; N=$(LN); shot 212-fold3a
+res FOLD3 "type at end of fold start line keeps the fold (goto 3, Down x2 expects Ln 8, got Ln $N)" $([ "$N" = 8 ] && echo 1 || echo 0) "see 212-fold3a.png"
 ctrl h; sleep 1; txt "b = 2"; sleep 1; key tab; txt "b = 9"; sleep 1; adb shell input keycombination $CTRL 66; sleep 2; key esc; sleep 1; goto 4; key down; N=$(LN); shot 213-fold3b
 res FOLD3 "Replace-all inside hidden text opens the fold (Down from line 4 expects Ln 5, got Ln $N)" $([ "$N" = 5 ] && echo 1 || echo 0) "see 213-fold3b.png"
 # 4 select-all + copy includes hidden lines
@@ -103,7 +105,7 @@ res FOLD4 "select-all + copy with a fold copies hidden lines (last Ln $N, baseli
 ctrl w; ctrl w; sleep 1; ctrl b; sleep 1; tapt tr_fold3 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
 # 5 search a word only in hidden text
 unfoldall; goto 9; foldk; adb shell input keyevent 122; sleep 0.5; adb shell input keycombination $CTRL 122; sleep 0.5
-ctrl f; sleep 1; txt "zz_hidden"; sleep 1; key enter; sleep 1; key esc; sleep 1; N=$(LN); shot 215-fold5
+ctrl f; sleep 1; clrfind; txt "zz_hidden"; sleep 3; shot 215a-fold5-find; key enter; sleep 1.5; shot 215b-fold5-enter; texts s215 >/dev/null; key esc; sleep 1; N=$(LN); shot 215-fold5
 res FOLD5 "search for text that is only hidden (unique word zz_hidden on line 10 inside fold 9-11) opens the fold (status expects Ln 10, got Ln $N)" $([ "$N" = 10 ] && echo 1 || echo 0) "see 215-fold5.png"
 # 6 go to a line inside a fold
 unfoldall; goto 9; foldk; goto 10; N=$(LN); shot 216-fold6
@@ -122,7 +124,7 @@ unfoldall; goto 9; foldk; goto 5; adb shell input keyevent 122; sleep 0.5
 adb shell input keycombination $CTRL 32; sleep 1; adb shell input keycombination $CTRL 32; sleep 1; adb shell input keycombination $CTRL 32; sleep 1
 txt "X"; sleep 1; shot 220-fold10
 key esc; sleep 0.5; adb shell input keycombination $CTRL 29; sleep 0.5; ctrl c; sleep 0.5; ctrl n; sleep 1; ctrl v; sleep 1
-ctrl f; sleep 1; txt "item"; sleep 2; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 1; ctrl w; ctrl w; sleep 1; ctrl b; sleep 1; tapt tr_fold10 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
+ctrl f; sleep 1; clrfind; txt "item"; sleep 3; key enter; sleep 1.5; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 1; ctrl w; ctrl w; sleep 1; ctrl b; sleep 1; tapt tr_fold10 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
 res FOLD10 "Ctrl+D x3 with a fold: hidden matches are skipped, no caret edits hidden text (after typing X over the carets, 'item' must still match exactly 2 times: lines 10 and 11; find shows '$FI', expects 1/2)" $([ "$FI" = "1/2" ] || [ "$FI" = "2/2" ] && echo 1 || echo 0) "220-fold10.png (carets at 5, 7, 14 only)"
 # 11 split view: folds are per pane
 unfoldall; goto 4; foldk; ctrl bsl; sleep 2; ctrl 2; sleep 1; goto 3; key down; key down; NR=$(LN); shot 221a-right-pane; ctrl 1; sleep 1; goto 3; key down; key down; NLf=$(LN); shot 221b-left-pane

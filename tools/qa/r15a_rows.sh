@@ -6,6 +6,8 @@ APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
+# v3: the shell uid cannot grant DocumentsProvider/MediaStore URIs (two runs of Permission Denial). Emulator images used in CI are userdebug: run am start as root. Must happen before logcat starts (adb root restarts adbd).
+adb root >/dev/null 2>&1; adb wait-for-device; sleep 3; echo "adb uid: $(adb shell id 2>&1 | head -1)" >> "$OUT/results.md"
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
@@ -76,7 +78,7 @@ cu() { local id; id=$(adb shell content query --uri content://media/external/fil
 instances() { adb shell dumpsys activity activities | grep -cE "ActivityRecord\{[^}]*$PKG/\.MainActivity"; }
 viewopen() { # file mime : explicit component, read grant (flag 1), content URI
   local u; u="$(cu $1)"; echo "VIEW uri for $1: $u" >> "$OUT/results.md"
-  adb shell am start -a android.intent.action.VIEW -d "$u" -t "$2" --grant-read-uri-permission -n $PKG/.MainActivity 2>&1 | tail -3 | tee -a "$OUT/am-start.log" >> "$OUT/results.md"
+  adb shell am start -a android.intent.action.VIEW -d "$u" -t "$2" --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/am-start-$1.raw" 2>&1; cat "$OUT/am-start-$1.raw" >> "$OUT/am-start.log"; grep -m2 -iE "denial|error|exception|Starting" "$OUT/am-start-$1.raw" >> "$OUT/results.md"
   for i in $(seq 1 20); do sleep 1; texts vo >/dev/null; grep -q "$1" $OUT/vo.xml && break; done; sleep 1; }
 
 # R15a-1a: the manifest resolves a VIEW intent for text to KeyPort (no -n)
