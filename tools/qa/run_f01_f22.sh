@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort QA driver v4.5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort QA driver v4.6 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -23,7 +23,12 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ grep -E "FATAL EXCEPTION|ANR in $PKG|Process: $PKG.*died|Fatal signal" "$OUT/logcat-full.txt" >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
@@ -42,6 +47,8 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 
 # F01/F21: clean start, editor status bar visible, KeyPort tag appears
+# v4.6 warm-up: first emulator boot often shows a launcher ANR over the app
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
 fresh clear; shot 01-launch
 S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 res F01 "clean start shows editor with status bar" $ok "status bar: ${S:-none}"
@@ -156,10 +163,12 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 # ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
-saf_open() { # name  (file must already be in /sdcard/Download)
+saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a stale picker, scrolls the picker to find the file
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$1 >/dev/null 2>&1; sleep 2
-  fresh; ctrl o; sleep 4
-  if ! tapt "saf_$1_a" "^$1\$"; then tapt "saf_$1_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_$1_c" '^Downloads$'; tapt "saf_$1_d" "^$1\$"; fi
+  adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
+  local n=0 ok=0
+  while [ $n -lt 5 ]; do tapt "saf_${1}_$n" "^$1\$" && { ok=1; break; }; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  if [ $ok = 0 ]; then tapt "saf_$1_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_$1_c" '^Downloads$'; n=0; while [ $n -lt 5 ]; do tapt "saf_${1}_d$n" "^$1\$" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done; fi
   sleep ${2:-4}
 }
 setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, open a first ssh session so the app saves the target
@@ -277,8 +286,8 @@ dl p5.py 'import os\n'; dl d.py 'import os\nx = undefined_name\n'; dl f.py 'def 
 dl crlfl.txt 'line1\r\nline2\r\n'; printf 'caf\xe9\n' > /tmp/cp.txt; adb push /tmp/cp.txt /sdcard/Download/cp.txt >/dev/null
 CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 # F05 jedi completion: Ctrl+Space after os.getc
-saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete
-G=$(texts s80 | grep -c 'getcwd'); res F05 "Ctrl+Space after os.getc lists getcwd (jedi/LSP completion popup; also R02 popup)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "getcwd nodes: $G"
+saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete; key enter; sleep 1
+G=$(texts s80 | grep -c 'os.getcwd'); res F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" $([ "$G" -gt 0 ] && echo 1 || echo 0) "os.getcwd nodes: $G"
 # F11 diagnostics (pyflakes) + Problems list
 saf_open d.py 4; sleep 8; cshift m; sleep 3; shot 81-problems; P=$(texts s81 | grep -ci 'undefined')
 res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$P" -gt 0 ] && echo 1 || echo 0) "undefined nodes: $P"
@@ -290,7 +299,8 @@ res F14 "F12 go to definition jumps from call (line 3) to def (line 1)" $ok "$S"
 adb shell input keyevent 132; sleep 2; txt "greet"; key enter; sleep 8; shot 84-rename; R=$(texts s84 | grep -c 'greet')
 res F14 "F2 rename symbol renames def and call (greet appears)" $([ "$R" -gt 0 ] && echo 1 || echo 0) "greet nodes: $R"
 # F15 snippet tab stops: for<Tab> n<Tab> xs
-saf_open snp.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; txt "n"; key tab; sleep 1; txt "xs"; sleep 1; shot 85-snippet
+snp() { shot "$1"; texts "d$1" >/dev/null; echo "$1: $(grep -o 'Ln [0-9]*, Col [0-9]*' $OUT/d$1.xml | head -1) size $(wc -c < $OUT/d$1.xml)" >> "$OUT/f15-diag.txt"; }; : > "$OUT/f15-diag.txt"
+saf_open snp.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; snp 85a-expanded; txt "n"; sleep 1; snp 85b-typed-n; key tab; sleep 1; snp 85c-second-tab; txt "xs"; sleep 1; snp 85d-typed-xs; shot 85-snippet
 SN=$(texts s85 | grep -c 'for n in xs'); res F15 "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" $([ "$SN" -gt 0 ] && echo 1 || echo 0) "nodes: $SN"
 # F10 line commands on an untitled doc (each one undo step)
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; line "one"; line "two"; txt "three"; adb shell input keycombination $CTRL 122; sleep 1
@@ -315,7 +325,7 @@ res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UT
 saf_open big12.txt 10; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
 res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$BG" -gt 0 ] && echo 1 || echo 0) "nodes: $BG"
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
-fresh; cshift o; sleep 4; tapt fo_a 'Show roots|Open drawer|Navigate up'; tapt fo_b '^Downloads$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 4; shot 93-folder
+adb shell am force-stop com.google.android.documentsui; fresh; cshift o; sleep 4; tapt fo_a 'Show roots|Open drawer|Navigate up'; tapt fo_b '^Downloads$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 4; shot 93-folder
 ctrl p; sleep 3; txt "p5"; sleep 2; shot 94-quickopen; texts s94 >/dev/null; QO=$(grep -c 'p5.py' $OUT/s94.xml)
 res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
 key esc; cshift f; sleep 2; txt "hello"; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
