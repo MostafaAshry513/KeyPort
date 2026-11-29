@@ -172,7 +172,10 @@ shot 10-arabic
 # ---------------------------------------------------------------- flow 11: the local terminal is a real shell
 fresh clear; ctrl j; sleep 3
 for f in m_arith.txt m_ls.txt m_bash.txt; do adb shell rm -f /sdcard/Download/$f; done
-adb shell input keycombination 113 68; sleep 1   # Ctrl+` focuses the terminal (touch focus is covered by MA02)
+# tap just under the terminal header, wherever the layout put it (keyboard up or down)
+adb shell uiautomator dump /sdcard/t11.xml >/dev/null 2>&1; adb pull /sdcard/t11.xml "$OUT/t11.xml" >/dev/null 2>&1
+HY=$(grep -o 'text="Terminal [0-9]/[0-9][^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/t11.xml" | head -1 | sed 's/.*\]\[[0-9]*,\([0-9]*\)\]"/\1/')
+adb shell input tap 360 $(( ${HY:-600} + 120 )); sleep 1
 rc=$(flow 11 11_real_shell.yaml); sleep 3
 AR2=$(adb shell cat /sdcard/Download/m_arith.txt 2>/dev/null | tr -d '\r')
 LS=$(adb shell cat /sdcard/Download/m_ls.txt 2>/dev/null | tr -d '\r ')
