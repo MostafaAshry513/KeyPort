@@ -61,9 +61,9 @@ object LspServers {
      *       Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
      *   })
      */
-    fun localSocketServer(connectTimeoutMs: Long = 30_000, launch: (port: Int) -> Unit): () -> LspTransport = {
+    fun localSocketServer(connectTimeoutMs: Long = 30_000, onError: (Throwable) -> Unit = {}, launch: (port: Int) -> Unit): () -> LspTransport = {
         val port = freePort()
-        Thread({ try { launch(port) } catch (_: Throwable) {} }, "lsp-server-$port").also { it.isDaemon = true }.start()
+        Thread({ try { launch(port) } catch (t: Throwable) { try { onError(t) } catch (_: Throwable) {} } }, "lsp-server-$port").also { it.isDaemon = true }.start()
         socket("127.0.0.1", port, connectTimeoutMs)
     }
 }

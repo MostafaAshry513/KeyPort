@@ -1279,11 +1279,14 @@ class MainActivity : ComponentActivity() {
         lsp?.let { if (it.isRunning) return it }
         lspOpen.clear()
         android.util.Log.i("KeyPort", "lsp: starting pylsp")
-        val c = LspClient(LspServers.localSocketServer { port ->
+        val c = LspClient(LspServers.localSocketServer(onError = { android.util.Log.e("KeyPort", "lsp: pylsp crashed", it) }) { port ->
+            synchronized(com.chaquo.python.Python::class.java) {
+                if (!com.chaquo.python.Python.isStarted()) com.chaquo.python.Python.start(com.chaquo.python.android.AndroidPlatform(applicationContext))
+            }
             com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
         }, requestTimeoutMs = 15_000)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
-        if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); return null }
+        if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
         android.util.Log.i("KeyPort", "lsp: ready")
         lsp = c
         c
