@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# KeyPort touch / IME / implicit-VIEW rows (audit #71). Needs a root AVD with hw.keyboard=no. Usage: qa_touch.sh app-debug.apk out-dir
+# Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
+# tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
+D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
+printf 'first file\n' > /tmp/ta.txt; printf 'second file\n' > /tmp/tb.txt
+for f in ta.txt tb.txt; do adb push /tmp/$f $D/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/$f >/dev/null 2>&1; done
+cu() { local id; id=$(adb shell content query --uri content://media/external/file --projection _id --where "_data=\\'$D/$1\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2); [ -n "$id" ] && echo "content://media/external/file/$id"; }
+# implicit VIEW: no -n component. The system must pick KeyPort itself.
+viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; }
+selected() { # $1 dump, $2 name: 1 if the tab node with this text is selected
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    if re.search(r' text="[^"]*'+re.escape(sys.argv[2]),n): print(1 if 'selected="true"' in n else 0); sys.exit()
+print(-1)
+PYX
+}
+resolves=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu ta.txt)" -t text/plain 2>&1 | grep -c $PKG)
+res TV0 "implicit VIEW text/plain content:// resolves to KeyPort ($resolves)" $([ "$resolves" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
+# TV1: cold VIEW with NO saved session
+adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
+S=$(selected tv1 ta.txt)
+res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (selected=$S; -1 = tab nodes expose no selected state, judge TV1.png)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
+# TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
+txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
+viewi tb.txt; sleep 7; texts tv2 >/dev/null; shot TV2
+S=$(selected tv2 tb.txt); N=$(grep -c 'tb.txt' "$OUT/tv2.xml")
+res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" $([ "$N" -ge 1 ] && [ "$S" = 1 ] && echo 1 || echo 0) "TV2.png"
+# TV3: VIEW immediately after launch (no sleep), warm and racing restoreSession
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt; sleep 7; texts tv3 >/dev/null; shot TV3
+S=$(selected tv3 ta.txt); N=$(grep -c 'ta.txt' "$OUT/tv3.xml")
+res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" $([ "$N" -ge 1 ] && [ "$S" = 1 ] && echo 1 || echo 0) "TV3.png"
+# TV4: VIEW of a file that cannot be read must toast, not silently do nothing
+adb shell am start -a android.intent.action.VIEW -d "content://media/external/file/99999999" -t text/plain --grant-read-uri-permission >/dev/null 2>&1; sleep 3; shot TV4
+resm TV4 "VIEW of an unreadable uri: toast expected, app stays alive" 1 "TV4.png (judge toast)"
+# touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
+fresh clear
+txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
+xy=$(tap_text th 'Terminal [0-9]/[0-9]') ; HX=${xy% *}; HY=${xy#* }
+res TT0 "terminal header found (xy=$xy)" $([ -n "$xy" ] && echo 1 || echo 0) "th.xml"
+adb shell input tap $HX $((HY-300)); sleep 1.5; texts tt1 >/dev/null; M1=$(grep -c '▶ Terminal' "$OUT/tt1.xml"); shot TT1
+res TT1 "tap in the editor moves focus to the editor (header marker count $M1, expect 0)" $([ "$M1" = 0 ] && echo 1 || echo 0) "TT1.png"
+adb shell input tap $HX $((HY+250)); sleep 1.5; texts tt2 >/dev/null; M2=$(grep -c '▶ Terminal' "$OUT/tt2.xml"); shot TT2
+res TT2 "tap in the terminal moves focus to the terminal (header marker count $M2, expect 1)" $([ "$M2" -ge 1 ] && echo 1 || echo 0) "TT2.png"
+adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "mServedView|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
+SV=$(grep -m1 mServedView "$OUT/ime-term.txt")
+res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
+adb shell input tap $HX $((HY-300)); sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 mServedView "$OUT/ime-ed.txt")
+res TT4 "after tapping the editor the IME is attached to the editor (${SV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
+IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed.txt")
+res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS)" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed.txt"
+# terminal switch keeps focus in the terminal (review finding on a1fa2467)
+adb shell input keycombination $CTRL $SHIFT 68; sleep 2; adb shell input keycombination $CTRL 92 2>/dev/null; sleep 0.5
+adb shell input keycombination $CTRL 93; sleep 1.5; texts tt6 >/dev/null; M6=$(grep -c '▶ Terminal' "$OUT/tt6.xml")
+res TT6 "new terminal then Ctrl+PgUp keeps focus marker on the terminal (marker count $M6, expect 1)" $([ "$M6" -ge 1 ] && echo 1 || echo 0) "tt6.xml"
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0
