@@ -23,7 +23,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     init {
         subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) clearExtras() }
-        subscribeAlways(ContentChangeEvent::class.java) { if (!busy) clearExtras() }
+        subscribeAlways(ContentChangeEvent::class.java) { foldableCache = null; if (!busy) clearExtras() }
     }
 
     val active get() = extras.isNotEmpty()
@@ -130,6 +130,38 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     /** Supplies foldable block ranges for gutter taps (set by MainActivity). */
     var foldableProvider: (() -> List<FoldRange>)? = null
+    private var foldableCache: List<FoldRange>? = null
+    private var foldableCacheDoc: Any? = null
+    private fun foldable(): List<FoldRange> {
+        if (foldableCacheDoc !== text) { foldableCache = null; foldableCacheDoc = text }
+        return foldableCache ?: (foldableProvider?.invoke() ?: emptyList()).also { foldableCache = it }
+    }
+    private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF8A9099.toInt(); style = Paint.Style.FILL }
+    private val arrowPath = android.graphics.Path()
+
+    private fun drawFoldArrows(canvas: Canvas) {
+        val fl = layout as? FoldingLayout ?: return
+        if (!isLineNumberEnabled) return
+        val rh = rowHeight.toFloat()
+        val first = (offsetY / rh).toInt().coerceAtLeast(0)
+        val last = ((offsetY + height) / rh).toInt() + 1
+        val starts = HashSet<Int>()
+        for (r in foldable()) starts.add(r.startLine)
+        for (r in fl.ranges) starts.add(r.startLine)
+        val s = rh * 0.16f
+        for (row in first..last) {
+            val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
+            if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
+            val cx = rh * 0.35f
+            val cy = row * rh - offsetY + rh / 2f
+            arrowPath.reset()
+            if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }
+            else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
+            arrowPath.close()
+            canvas.drawPath(arrowPath, arrowPaint)
+        }
+    }
+
     private val chipRects = ArrayList<Pair<RectF, Int>>()
     private var tapLine = -1
 
@@ -140,7 +172,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val row = ((e.y + offsetY) / rowHeight).toInt()
             val line = fl.lineOfRow(row)
             if (fl.isFoldedStart(line)) return line
-            if (foldableProvider?.invoke()?.any { it.startLine == line } == true) return line
+            if (foldable().any { it.startLine == line }) return line
         }
         return -1
     }
@@ -154,7 +186,10 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                     if (hitFold(e) == line) {
                         val fl = layout as FoldingLayout
                         if (fl.isFoldedStart(line)) fl.unfoldAt(line)
-                        else foldableProvider?.invoke()?.filter { it.startLine == line }?.maxByOrNull { it.endLine }?.let { fl.fold(it.startLine, it.endLine) }
+                        else foldable().filter { it.startLine == line }.maxByOrNull { it.endLine }?.let {
+                            if (fl.fold(it.startLine, it.endLine) && cursor.leftLine > it.startLine && cursor.leftLine <= it.endLine)
+                                setSelection(it.startLine, text.getColumnCount(it.startLine), false)
+                        }
                     }
                     return true
                 }
@@ -204,6 +239,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         drawFoldMarkers(canvas)
+        drawFoldArrows(canvas)
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text
