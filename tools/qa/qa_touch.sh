@@ -66,6 +66,7 @@ adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'first file\n' > /tmp/ta.txt; printf 'second file\n' > /tmp/tb.txt
 for f in ta.txt tb.txt; do adb push /tmp/$f $D/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/$f >/dev/null 2>&1; done
+adb shell cmd media_provider scan-volume external_primary >/dev/null 2>&1; sleep 6
 cu() { local id; id=$(adb shell content query --uri content://media/external/file --projection _id --where "_data=\\'$D/$1\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2); [ -n "$id" ] && echo "content://media/external/file/$id"; }
 # implicit VIEW: no -n component. The system must pick KeyPort itself.
 viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; }
@@ -139,7 +140,11 @@ xy=$(tap_text g4 'untitled'); adb shell input tap 300 $((${xy#* }+120)); sleep 2
 K1=$(adb shell dumpsys input_method | grep -c "mInputShown=true"); shot GT4-keyboard
 res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "GT4-keyboard.png"
 # GT5 terminal is a real shell (not a stub prompt): arithmetic and redirection must work
-adb shell rm -f /sdcard/Download/kp2.txt; adb shell input keycombination $CTRL 68; sleep 2
+adb shell input tap 300 400; sleep 1; texts gt5c0 >/dev/null; C0=$(grep -c '▶ Terminal' "$OUT/gt5c0.xml")
+adb shell input keycombination $CTRL 68; sleep 1.5; texts gt5c1 >/dev/null; C1=$(grep -c '▶ Terminal' "$OUT/gt5c1.xml"); shot GT5c-ctrl-backtick
+res GT5c "Ctrl+backtick moves focus to the terminal (marker before $C0, after $C1; expect 0 then 1)" $([ "$C0" = 0 ] && [ "$C1" -ge 1 ] && echo 1 || echo 0) "GT5c-ctrl-backtick.png"
+adb shell rm -f /sdcard/Download/kp2.txt
+xy=$(tap_text g5 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
 txt 'echo $((20+22)) > /sdcard/Download/kp2.txt'; key enter; sleep 2
 V=$(adb shell cat /sdcard/Download/kp2.txt 2>/dev/null | tr -d '\r')
 res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (expect 42)" $([ "$V" = 42 ] && echo 1 || echo 0) "file on /sdcard/Download/kp2.txt"
@@ -164,8 +169,8 @@ S2=$(status hf2); shot HF2-landscape
 res HF2 "rotate to landscape keeps text and the status bar ('$S2')" $(echo "$S2" | grep -q 'Col 6' && echo 1 || echo 0) "HF2-landscape.png"
 adb shell settings put system user_rotation 0; sleep 3; S3=$(status hf3)
 res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 1 || echo 0) "hf3.xml"
-adb shell input keycombination $CTRL 68; sleep 2
-adb shell rm -f /sdcard/Download/ls.txt; txt 'ls / > /sdcard/Download/ls.txt'; key enter; sleep 2
+xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
+adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /sdcard/Download > /sdcard/Download/ls.txt'; key enter; sleep 2
 L=$(adb shell wc -c < /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
 res HF4 "'ls' style shell command works in the terminal (output file bytes '${L:-0}')" $([ "${L:-0}" -gt 20 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
 txt "clear"; key enter; sleep 1.5; shot HF5-clear
