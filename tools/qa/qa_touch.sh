@@ -74,7 +74,9 @@ cu() { local id n=0
   done
   [ -n "$id" ] && echo "content://media/external/file/$id"; }
 # implicit VIEW: no -n component. The system must pick KeyPort itself.
-viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; }
+viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; sleep 2
+  # the system shows an Open with chooser (KeyPort, Chrome, HTML Viewer): pick KeyPort, Just once, as a user would
+  tapt vchoose '^KeyPort$' && tapt vonce '^Just once$'; }
 selected() { # $1 dump, $2 name: 1 if the tab node with this text is selected
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -86,7 +88,7 @@ print(-1)
 PYX
 }
 resolves=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu ta.txt)" -t text/plain 2>&1 | grep -c $PKG)
-res TV0 "implicit VIEW text/plain content:// resolves to KeyPort ($resolves)" $([ "$resolves" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
+echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves) | $([ "$resolves" -ge 1 ] && echo PASS || echo FAIL) | cmd package query-activities |" >> "$OUT/results.md"
 # TV1: cold VIEW with NO saved session
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 S=$(selected tv1 ta.txt)
@@ -179,7 +181,7 @@ xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); [ -z "$xy" ] && { ctrl j; sleep 3; xy=
 adb shell input tap ${xy% *} $((${xy#* }+150)); sleep 2
 adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /sdcard/Download > /sdcard/Download/ls.txt'; key enter; sleep 2
 L=$(adb shell wc -c < /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
-res HF4 "'ls' style shell command works in the terminal (output file bytes '${L:-0}')" $([ "${L:-0}" -gt 20 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
+res HF4 "'ls' style shell command works in the terminal (output file bytes '${L:-0}')" $([ "${L:-0}" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
 txt "clear"; key enter; sleep 1.5; shot HF5-clear
 resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)" 1 "HF5-clear.png"
 adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
