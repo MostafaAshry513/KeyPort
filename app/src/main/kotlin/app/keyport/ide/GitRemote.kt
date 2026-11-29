@@ -40,6 +40,7 @@ class GitRemote(private val exec: (String) -> String) {
     fun branches(dir: String): List<GitBranch> =
         GitParse.parseBranches(git(dir, "branch -a --format=%(HEAD)%x1f%(refname:short)"))
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
+    fun checkoutTrack(dir: String, remoteName: String) = git(dir, "checkout --track ${q(remoteName)}")
     fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
     fun stashPush(dir: String) = git(dir, "stash push -u")
     fun stashPop(dir: String) = git(dir, "stash pop")

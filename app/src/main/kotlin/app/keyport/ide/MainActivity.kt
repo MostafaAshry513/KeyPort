@@ -155,8 +155,8 @@ class MainActivity : ComponentActivity() {
         Cmd("View: Problems", "Ctrl+Shift+M") { openPalette(PalMode.PROBLEMS) },
         Cmd("Git: Status / Changes", "Ctrl+Shift+G") { openPalette(PalMode.GIT) },
         Cmd("Git: Commit All Tracked", "") { promptInput("Commit message") { m -> gitRun("Commit") { git.commit(remoteFs.cwd, m) } } },
-        Cmd("Git: Pull", "") { gitRun("Pull") { remoteFs.exec("git -C '${remoteFs.cwd}' pull 2>&1") } },
-        Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C '${remoteFs.cwd}' push 2>&1") } },
+        Cmd("Git: Pull", "") { gitRun("Pull") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} pull 2>&1") } },
+        Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
         Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
         Cmd("Git: Commit Staged", "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
@@ -286,6 +286,7 @@ class MainActivity : ComponentActivity() {
         val text = if (keysFile.exists()) keysFile.readText() else "[\n]\n"
         docs.add(Doc(null, "keybindings.json", text).also { it.isKeys = true })
         active = docs.size - 1
+        saveHot(false); persistOpen()
     }
 
     private fun saveKeys(doc: Doc) {
@@ -588,6 +589,7 @@ class MainActivity : ComponentActivity() {
         ed.typefaceText = Typeface.MONOSPACE
         ed.colorScheme = Syntax.colorScheme()
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
+            (ed.tag as? Doc)?.let { it.caretLine = ev.left.line; it.caretCol = ev.left.column }
             if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"; scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
@@ -622,10 +624,11 @@ class MainActivity : ComponentActivity() {
                 ed.tag = doc
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp()
+                val keepLine = doc.caretLine; val keepCol = doc.caretCol
                 ed.setText(doc.content)
-                runCatching { ed.setSelection(0, 0) }
+                runCatching { ed.setSelection(keepLine, keepCol) }.onFailure { runCatching { ed.setSelection(0, 0) } }
                 if (focused) {
-                    cursorText = "Ln 1, Col 1"
+                    cursorText = "Ln ${keepLine + 1}, Col ${keepCol + 1}"
                     ed.post { if (ed.tag === doc && ed === editor) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}" }
                 }
                 ed.isEditable = !doc.readOnly
@@ -1642,6 +1645,7 @@ class MainActivity : ComponentActivity() {
         val text = if (settingsFile.exists()) settingsFile.readText() else settingsFromPrefs().toJson()
         docs.add(Doc(null, "settings.json", text).also { it.isSettings = true })
         active = docs.size - 1
+        saveHot(false); persistOpen()
     }
 
     private fun saveSettings(doc: Doc) {
@@ -1894,14 +1898,18 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    private fun shq(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
     private fun gitBranches() {
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val bs = git.branches(remoteFs.cwd)
-                val rows = bs.map { b ->
+                val localNames = bs.filter { !it.remote }.map { it.name }.toSet()
+                val rows = bs.filter { !(it.remote && it.name.substringAfter('/') in localNames) }.map { b ->
                     PRow((if (b.current) "* " else "  ") + b.name) {
-                        gitRun("checkout ${b.name}") { git.checkout(remoteFs.cwd, b.name) }
+                        if (b.remote) gitRun("checkout ${b.name}") { git.checkoutTrack(remoteFs.cwd, b.name) }
+                        else gitRun("checkout ${b.name}") { git.checkout(remoteFs.cwd, b.name) }
                     }
                 }
                 runOnUiThread { if (rows.isEmpty()) toast("No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
@@ -1914,7 +1922,7 @@ class MainActivity : ComponentActivity() {
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.exec("git -C '${path.substringBeforeLast('/')}' rev-parse --show-toplevel 2>&1").trim()
+                val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
                 if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val hs = git.hunks(root, path)
                 val rows = hs.map { h ->
@@ -1931,7 +1939,7 @@ class MainActivity : ComponentActivity() {
         val line = (editor?.cursor?.leftLine ?: 0) + 1
         Thread {
             try {
-                val root = remoteFs.exec("git -C '${path.substringBeforeLast('/')}' rev-parse --show-toplevel 2>&1").trim()
+                val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
                 if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val b = git.blameLine(root, path, line)
                 runOnUiThread { toast(if (b == null) "No blame for line $line" else "${b.hash} ${b.author} ${b.date}: ${b.summary}") }
@@ -1939,12 +1947,12 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun loadGit() {
+    private fun loadGit(keepSel: Int = 0) {
         palInfo = "Reading git status..."
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                gitRoot = remoteFs.exec("git -C '${remoteFs.cwd}' rev-parse --show-toplevel 2>&1").trim()
+                gitRoot = remoteFs.exec("git -C ${shq(remoteFs.cwd)} rev-parse --show-toplevel 2>&1").trim()
                 if (!gitRoot.startsWith("/")) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
                 val br = git.branch(remoteFs.cwd)
                 val ch = git.status(remoteFs.cwd)
@@ -1954,11 +1962,12 @@ class MainActivity : ComponentActivity() {
                             try {
                                 if (c.isStaged && c.code[1] == ' ') git.unstage(gitRoot, c.path) else git.stage(gitRoot, c.path)
                             } catch (_: Throwable) {}
-                            runOnUiThread { loadGit() }
+                            val sel = paletteSel
+                            runOnUiThread { loadGit(sel) }
                         }.start()
                     }
                 }
-                runOnUiThread { palRows = rows; paletteSel = 0; palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages; Git: Diff Current File shows diff)" }
+                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages; Git: Diff Current File shows diff)" }
             } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
         }.start()
     }
@@ -2309,7 +2318,7 @@ class MainActivity : ComponentActivity() {
     private fun switchBy(delta: Int) {
         if (docs.size < 2) return
         active = (active + delta + docs.size) % docs.size
-        cursorText = "Ln 1, Col 1"
+        docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}" }
     }
 
     private fun cycleTheme() {
@@ -2491,7 +2500,10 @@ class MainActivity : ComponentActivity() {
                 val u = line.substringBefore("\t")
                 val n = line.substringAfter("\t", "")
                 if (!f.exists() || n.isBlank()) return@forEachIndexed
-                if (u == "-") loaded.add(Doc(null, n, f.readText()).also { it.dirty = true })
+                if (u == "-") loaded.add(Doc(null, n, f.readText()).also {
+                    it.dirty = true
+                    if (n == "settings.json") it.isSettings = true else if (n == "keybindings.json") it.isKeys = true
+                })
                 else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == u }
                     if (k >= 0) loaded[k] = Doc(loaded[k].uri, loaded[k].name, f.readText()).also { it.dirty = true; it.enc = loaded[k].enc }
@@ -2507,10 +2519,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private var hotSavedAt = 0
+    private var hotSig = ""
+
+    /** Open local URIs and the active index, so a kill (no onPause) still restores the tab set. */
+    private fun persistOpen() {
+        prefs.edit().putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n")).putInt("active", active).apply()
+    }
     private val hotLock = Any()
     private val hotTick = object : Runnable {
         override fun run() {
-            if (edits != hotSavedAt) saveHot(false)
+            val sig = docs.size.toString() + "|" + active + "|" + docs.joinToString("\n") { (it.uri?.toString() ?: "-") + "\t" + it.name }
+            if (edits != hotSavedAt || sig != hotSig) { hotSig = sig; saveHot(false); persistOpen() }
             handler.postDelayed(this, 5000)
         }
     }

@@ -23,6 +23,9 @@ class Doc(uri: Uri?, name: String, text: String) {
     /** Absolute path on the SSH server when this tab is a remote file. */
     var remote: String? = null
     var isSettings = false
+    /** Last caret (0-based), kept so a pane rebuild or tab switch restores it. */
+    var caretLine = 0
+    var caretCol = 0
     var isKeys = false
     var isTasks = false
     var enc: EncodingInfo? = null
