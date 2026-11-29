@@ -247,10 +247,10 @@ res F11 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || ech
 
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"
-ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa' $OUT/s40.xml)
+ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa' $OUT/s40.xml); S40=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' $OUT/s40.xml | head -1); [ "$S40" = 'Ln 1, Col 7' ] && T1=$((T1+1))
 ctrl 2; sleep 2; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
 ctrl 1; sleep 2; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
-res R06 "typing right after Ctrl+backslash reaches editor (no tap)" $([ "$T1" -gt 0 ] && echo 1 || echo 0) "baseaa nodes: $T1 (v4 run: 0 = focus lost after split toggle)"
+res R06 "typing right after Ctrl+backslash reaches editor (no tap)" $([ "$T1" -gt 0 ] && echo 1 || echo 0) "baseaa nodes/status: $T1 (status after typing aa: $S40, expect Ln 1, Col 7)"
 res R06 "typing after Ctrl+2 reaches editor (no tap)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "bb nodes: $T2"
 res R06 "typing after Ctrl+1 reaches editor (no tap)" $([ "$T3" -gt 0 ] && echo 1 || echo 0) "cc nodes: $T3"
 ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)

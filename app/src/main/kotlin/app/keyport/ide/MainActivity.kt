@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onSizeChanged
@@ -648,6 +649,7 @@ class MainActivity : ComponentActivity() {
                         color = if (row.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
                         fontSize = 13.sp, maxLines = 1,
                         modifier = Modifier.fillMaxWidth()
+                            .clickable { rt.selected = i; goFocus(Focus.TREE); activateRemoteTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
                     )
@@ -679,6 +681,7 @@ class MainActivity : ComponentActivity() {
                         color = if (row.entry.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
                         fontSize = 13.sp, maxLines = 1,
                         modifier = Modifier.fillMaxWidth()
+                            .clickable { ws.selected = i; goFocus(Focus.TREE); activateTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
                     )
@@ -1055,6 +1058,19 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Enter or tap on local tree row [i]: toggle a folder, open a file. */
+    private fun activateTree(i: Int) {
+        val ws = workspace ?: return
+        val row = ws.rows.getOrNull(i) ?: return
+        if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR) }
+    }
+
+    private fun activateRemoteTree(i: Int) {
+        val rt = remoteTree ?: return
+        val row = rt.rows.getOrNull(i) ?: return
+        if (row.isDir) { if (row.expanded) rt.collapse(i) else rt.expand(i) } else { openRemote(row.path); goFocus(Focus.EDITOR) }
+    }
+
     private fun treeKey(event: KeyEvent) {
         val ws = workspace ?: run { goFocus(Focus.EDITOR); return }
         if (event.isCtrlPressed || event.isAltPressed) return
@@ -1069,8 +1085,7 @@ class MainActivity : ComponentActivity() {
                 else ws.parentOf(i).let { if (it >= 0) ws.selected = it }
             }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
-                val row = ws.rows.getOrNull(i) ?: return
-                if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR) }
+                activateTree(i)
             }
             KeyEvent.KEYCODE_N -> treeNew(ws, i, event.isShiftPressed)
             KeyEvent.KEYCODE_F2 -> treeRename(ws, i)
@@ -1123,8 +1138,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_DPAD_LEFT ->
                 if (row != null && row.isDir && row.expanded) rt.collapse(i) else rt.parentOf(i).let { if (it >= 0) rt.selected = it }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
-                if (row == null) return
-                if (row.isDir) { if (row.expanded) rt.collapse(i) else rt.expand(i) } else { openRemote(row.path); goFocus(Focus.EDITOR) }
+                activateRemoteTree(i)
             }
             KeyEvent.KEYCODE_N -> {
                 val dir = rt.targetDir(i); val isDir = event.isShiftPressed
