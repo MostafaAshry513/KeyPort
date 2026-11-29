@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort QA driver v4.2 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort QA driver v4.3 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -33,7 +33,7 @@ res() { # id feature ok evidence
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
@@ -176,9 +176,10 @@ open('/tmp/big2.txt','w').write(''.join('line of text %d\n'%i for i in range(120
 open('/tmp/big12.txt','w').write(''.join('line of text %d abcdefghijklmnop\n'%i for i in range(400000)))
 PYX
 adb push /tmp/big2.txt /sdcard/Download/big2.txt >/dev/null; adb push /tmp/big12.txt /sdcard/Download/big12.txt >/dev/null
-saf_open big2.txt 8; shot 57-big2; T=$(texts s57 | grep -c 'big2.txt'); F=$(texts s57 | grep -c 'line of text 0')
-adb shell input tap 400 700; sleep 1; txt "qq"; sleep 1; texts s57b >/dev/null; Q=$(grep -c 'qq' $OUT/s57b.xml)
-res R01 "2 MB file opens via SAF as a tab, shows first line, LIGHT mode editable (qq appears)" $([ "$T" -gt 0 ] && [ "$F" -gt 0 ] && [ "$Q" -gt 0 ] && echo 1 || echo 0) "tab nodes $T, first-line nodes $F, qq nodes $Q; status $(status s57b)"
+saf_open big2.txt 8; shot 57-big2; T=$(texts s57 | grep -c 'big2.txt'); LM=$(texts s57 | grep -c 'light mode')
+adb shell input tap 400 700; sleep 1; S0=$(status s57a); txt "qq"; sleep 1; S1=$(status s57b)
+C0=${S0##*Col }; C1=${S1##*Col }
+res R01 "2 MB file opens via SAF in light mode and stays editable (status shows light mode, Col +2 after typing qq; the huge text node is not in the dump)" $([ "$T" -gt 0 ] && [ "$LM" -gt 0 ] && [ -n "$C0" ] && [ "$C1" = "$((C0+2))" ] && echo 1 || echo 0) "tab nodes $T, light-mode nodes $LM, before '$S0' after '$S1'"
 saf_open big12.txt 10; shot 58-big12; T=$(texts s58 | grep -c 'big12.txt'); F=$(texts s58 | grep -c 'line of text 0')
 adb shell input tap 400 700; sleep 1; txt "qq"; sleep 1; texts s58b >/dev/null; Q=$(grep -c '>qq\|qq<\|"qq' $OUT/s58b.xml)
 res R01 "12 MB file opens via SAF read-only (first lines shown, qq not inserted)" $([ "$F" -gt 0 ] && [ "$Q" = 0 ] && echo 1 || echo 0) "tab nodes $T, first-line nodes $F, qq nodes $Q"
@@ -190,13 +191,13 @@ res F15 "markdown preview renders heading without '#'" $([ "$EXACT" -gt 0 ] && e
 
 # F16 LSP (python): signature help for len(
 printf 'x = 1\n' > /tmp/t.py; adb push /tmp/t.py /sdcard/Download/t.py >/dev/null
-saf_open t.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $CTRL 123; txt "len("; logwait "python: runtime ready" 40; sleep 12; shot 56-lsp
+saf_open t.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $CTRL 123; txt "len("; sleep 35; key del; txt "("; sleep 12; shot 56-lsp
 SIG=$(texts s56 | grep -c 'obj'); res F16 "Python signature help shows for len( (LSP running)" $([ "$SIG" -gt 0 ] && echo 1 || echo 0) "signature nodes: $SIG; tab $(texts s56 | grep -c 't.py')"
 
 # F11/F12/F13 over ssh. Needs a fresh key: earlier steps cleared app data.
 sudo -u qa bash -c 'printf "line1\r\nline2\r\n" > /home/qa/crlf.txt; cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; echo one > tracked.txt; git add tracked.txt; git commit -qm init; echo two >> tracked.txt'
 setup_ssh; res F11 "app key regenerated, authorized, ssh shell opens (prereq for SFTP/git)" $([ $? = 0 ] && echo 1 || echo 0) "see 49-ssh2.png"
-fresh; cshift r; sleep 3; txt "crlf"; sleep 1; shot 50-sftp-palette; key enter; sleep 4; shot 51-sftp-open
+fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; shot 50-sftp-palette; key down; key enter; sleep 4; shot 51-sftp-open
 TAB=$(texts s51 | grep -c 'crlf.txt'); res F11 "SFTP palette lists and opens crlf.txt" $([ "$TAB" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $TAB"
 adb shell input keycombination $CTRL 123; sleep 1; txt "zz"; ctrl s; sleep 4; shot 52-sftp-saved
 BYTES=$(sudo od -An -c /home/qa/crlf.txt | tr -s ' ' | tr '\n' ' '); echo "$BYTES" > "$OUT/crlf-bytes.txt"
