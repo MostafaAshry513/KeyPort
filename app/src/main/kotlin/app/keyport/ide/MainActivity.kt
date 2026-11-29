@@ -918,8 +918,10 @@ class MainActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun Palette() {
         LaunchedEffect(workspace?.scanning) { if (palMode == PalMode.FILES) updateMatches() }
+        val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val palW = (if (screenW >= 600) 560 else 420).coerceAtMost((screenW - 16).coerceAtLeast(200))
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.padding(top = 48.dp).width(420.dp).background(Color(0xFF2B2D30))) {
+            Column(Modifier.padding(top = 48.dp).width(palW.dp).background(Color(0xFF2B2D30))) {
                 Text(
                     text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588",
                     color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
