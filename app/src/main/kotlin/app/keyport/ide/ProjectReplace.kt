@@ -43,14 +43,14 @@ object ProjectReplace {
     }
 
     /** Replacement text for one match. In regex mode $1 and ${name} expand; otherwise the text is literal. */
-    fun replacement(repl: String, o: SearchOpts): String = if (o.regex) repl else Regex.escapeReplacement(repl)
+    fun replacement(repl: String, o: SearchOpts): String = repl
 
     /** Returns the new text and number of replacements, or null when nothing matches. */
     fun replaceAll(text: String, re: Regex, repl: String, o: SearchOpts): Pair<String, Int>? {
         var n = 0
         val rep = replacement(repl, o)
         val out = try {
-            re.replace(text) { m -> n++; m.groups.let { _ -> expand(m, rep) } }
+            re.replace(text) { m -> n++; m.groups.let { _ -> expand(m, rep, o.regex) } }
         } catch (e: IndexOutOfBoundsException) {
             throw BadPattern("replacement uses a group that does not exist")
         } catch (e: IllegalArgumentException) {
@@ -60,13 +60,13 @@ object ProjectReplace {
     }
 
     /** Expand $n / ${name} / \$ in [rep] for match [m] (same rules as Java's replacement strings). */
-    private fun expand(m: MatchResult, rep: String): String {
+    private fun expand(m: MatchResult, rep: String, regex: Boolean = true): String {
         val sb = StringBuilder()
         var i = 0
         while (i < rep.length) {
             val c = rep[i]
             if (c == '\\' && i + 1 < rep.length) { val d = rep[i + 1]; sb.append(when (d) { 'n' -> '\n'; 't' -> '\t'; else -> d }); i += 2; continue }
-            if (c == '$' && i + 1 < rep.length) {
+            if (regex && c == '$' && i + 1 < rep.length) {
                 if (rep[i + 1] == '{') {
                     val e = rep.indexOf('}', i + 2)
                     if (e < 0) throw IllegalArgumentException("unterminated \${")
@@ -96,7 +96,7 @@ object ProjectReplace {
         return line to "${before.take(40)} -> ${after.take(40)}"
     }
 
-    private fun expand2(repl: String, o: SearchOpts, m: MatchResult): String = expand(m, replacement(repl, o))
+    private fun expand2(repl: String, o: SearchOpts, m: MatchResult): String = expand(m, replacement(repl, o), o.regex)
 
     /** Matching lines for the search palette: (1-based line, trimmed preview). */
     fun matchLines(text: String, re: Regex, limit: Int): List<Pair<Int, String>> {
@@ -119,29 +119,45 @@ object ProjectReplace {
 class ReplaceUndo(private val dir: File) {
     class Entry(val remote: Boolean, val src: String, val label: String, val old: ByteArray, val new: ByteArray)
 
-    fun save(entries: List<Entry>) {
-        dir.deleteRecursively()
-        if (entries.isEmpty()) return
-        dir.mkdirs()
-        val sb = StringBuilder()
-        entries.forEachIndexed { i, e ->
-            File(dir, "$i.old").writeBytes(e.old)
-            File(dir, "$i.new").writeBytes(e.new)
-            sb.append(if (e.remote) "R" else "L").append('\t').append(e.src.replace('\t', ' ')).append('\t').append(e.label.replace('\t', ' ')).append('\n')
-        }
-        File(dir, "manifest.tsv").writeText(sb.toString())
+    private val tmp = File(dir.parentFile, dir.name + ".tmp")
+    private var n = 0
+
+    /** Start a new snapshot in a side folder. The previous snapshot stays until [commit] with at least one write. */
+    fun begin() { tmp.deleteRecursively(); tmp.mkdirs(); n = 0 }
+
+    /** Persist [e] BEFORE its file is written, so a crash mid-apply still leaves an undo. */
+    fun append(e: Entry) {
+        File(tmp, "$n.old").writeBytes(e.old)
+        File(tmp, "$n.new").writeBytes(e.new)
+        File(tmp, "manifest.tsv").appendText((if (e.remote) "R" else "L") + "\t" + e.src.replace('\t', ' ') + "\t" + e.label.replace('\t', ' ') + "\n")
+        n++
     }
 
+    /** Keep the new snapshot when [wrote] > 0, otherwise drop it and keep the previous one. */
+    fun commit(wrote: Int) {
+        if (wrote <= 0) { tmp.deleteRecursively(); return }
+        dir.deleteRecursively()
+        if (!tmp.renameTo(dir)) { tmp.copyRecursively(dir, true); tmp.deleteRecursively() }
+    }
+
+    fun save(entries: List<Entry>) {
+        if (entries.isEmpty()) return
+        begin(); entries.forEach { append(it) }; commit(entries.size)
+    }
+
+    private fun cur(): File = if (File(tmp, "manifest.tsv").exists()) tmp else dir
+
     fun load(): List<Entry> {
-        val mf = File(dir, "manifest.tsv")
+        val d = cur()
+        val mf = File(d, "manifest.tsv")
         if (!mf.exists()) return emptyList()
         return mf.readLines().filter { it.isNotBlank() }.mapIndexedNotNull { i, line ->
             val p = line.split('\t')
-            val o = File(dir, "$i.old"); val n = File(dir, "$i.new")
+            val o = File(d, "$i.old"); val n = File(d, "$i.new")
             if (p.size < 3 || !o.exists() || !n.exists()) null else Entry(p[0] == "R", p[1], p[2], o.readBytes(), n.readBytes())
         }
     }
 
-    fun clear() { dir.deleteRecursively() }
-    fun exists() = File(dir, "manifest.tsv").exists()
+    fun clear() { dir.deleteRecursively(); tmp.deleteRecursively() }
+    fun exists() = File(cur(), "manifest.tsv").exists()
 }

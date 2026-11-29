@@ -1135,7 +1135,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun treePrompt(label: String, preset: String, action: (String) -> Unit) {
-        promptInput(label, preset, false, action)
+        promptInput(label, preset, false, false, action)
         focus = Focus.PALETTE
     }
 
@@ -1893,9 +1893,11 @@ class MainActivity : ComponentActivity() {
 
     private var inputAllowEmpty = false
     private var inputFlags = false
+    private var inputNoTrim = false
 
-    private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, action: (String) -> Unit) {
+    private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, noTrim: Boolean = false, action: (String) -> Unit) {
         inputAllowEmpty = allowEmpty
+        inputNoTrim = noTrim
         inputPrompt = label
         inputAction = action
         palMode = PalMode.INPUT
@@ -1984,9 +1986,9 @@ class MainActivity : ComponentActivity() {
         if (!remote && workspace == null) { toast("Open a folder first (Ctrl+Shift+O)"); return }
         planRemote = remote
         inputFlags = true
-        promptInput("Find in ${if (remote) "server folder" else "folder"}") { f ->
+        promptInput("Find in ${if (remote) "server folder" else "folder"}", noTrim = true) { f ->
             planFind = f
-            promptInput("Replace with (empty deletes, \\n newline, \$1 group in regex mode)", allowEmpty = true) { r ->
+            promptInput("Replace with (empty deletes, \\n newline, \\t tab, \$1 group in regex mode only)", allowEmpty = true) { r ->
                 planRepl = r
                 buildPlan()
             }
@@ -2065,6 +2067,7 @@ class MainActivity : ComponentActivity() {
         toast("Replacing in ${todo.size} files...")
         Thread {
             val done = ArrayList<ReplaceUndo.Entry>()
+            undoStore.begin()
             var skipped = 0
             val refresh = ArrayList<Pair<FileChange, ByteArray>>()
             for (c in todo) {
@@ -2078,11 +2081,13 @@ class MainActivity : ComponentActivity() {
                     if (c.remote) {
                         val cur = runCatching { remoteFs.mtime(c.src) }.getOrDefault(0L)
                         if (c.mtime != 0L && cur != c.mtime) { skipped++; continue }
+                        undoStore.append(ReplaceUndo.Entry(true, c.src, c.label, oldBytes, newBytes))
                         remoteFs.writeBytes(c.src, newBytes)
                     } else {
                         val uri = Uri.parse(c.src)
                         val current = contentResolver.openInputStream(uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
                         if (current == null || !current.contentEquals(oldBytes)) { skipped++; continue }
+                        undoStore.append(ReplaceUndo.Entry(false, c.src, c.label, oldBytes, newBytes))
                         val os = contentResolver.openOutputStream(uri, "wt")
                         if (os == null) { skipped++; continue }
                         os.use { it.write(newBytes) }
@@ -2091,7 +2096,7 @@ class MainActivity : ComponentActivity() {
                     refresh.add(c to newBytes)
                 } catch (e: Throwable) { skipped++ }
             }
-            undoStore.save(done)
+            undoStore.commit(done.size)
             runOnUiThread {
                 for ((c, _) in refresh) {
                     docs.firstOrNull { d -> !d.dirty && ((!c.remote && d.uri?.toString() == c.src) || (c.remote && d.remote == c.src)) }?.let { d ->
@@ -2173,7 +2178,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 if (palMode == PalMode.INPUT) {
                     val a = inputAction; val allow = inputAllowEmpty; val raw = query
-                    val q = if (allow) raw else raw.trim()
+                    val q = if (allow || inputNoTrim) raw else raw.trim()
                     goFocus(Focus.EDITOR); inputFlags = false
                     if (q.isNotEmpty() || allow) a(q)
                     return
