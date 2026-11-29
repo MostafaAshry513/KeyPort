@@ -10,3 +10,5 @@ captures/
 __pycache__/
 *.pyc
 app/*.jks
+
+.android/
