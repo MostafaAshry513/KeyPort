@@ -42,7 +42,15 @@ object Tasks {
         return cmd.replace("\${file}", f).replace("\${fileDir}", f.substringBeforeLast('/', "")).replace("\${fileBasename}", f.substringAfterLast('/')).replace("\${cwd}", cwd)
     }
 
-    fun fullCommand(cwdAbs: String, command: String) = "cd ${shellQuote(cwdAbs)} && $command"
+    fun cdTarget(dir: String): String = when {
+        dir == "~" -> "~"
+        dir.startsWith("~/") -> "\"\$HOME\"/" + shellQuote(dir.substring(2))
+        else -> shellQuote(dir)
+    }
+
+    fun fullCommand(cwdAbs: String, command: String) = "cd ${cdTarget(cwdAbs)} && $command"
+
+    private val tlds = setOf("com", "org", "net", "io", "dev", "edu", "gov", "co", "me", "app", "ai", "eg", "uk", "de", "ru", "cn")
 
     /** Command to run a file by extension, or null when unknown. [path] must already be absolute. */
     fun runner(path: String): String? {
@@ -84,6 +92,7 @@ object Tasks {
                 if (before.endsWith("//") || before.endsWith("@")) continue
                 val p = m.groupValues[1]
                 if (p.startsWith("http") || p.count { it == '.' } > 0 && !p.contains('/') && p.matches(Regex("""\d+\.\d+.*"""))) continue
+                if (!p.contains('/') && p.substringAfterLast('.').lowercase() in tlds && m.groupValues[3].isEmpty() && m.groupValues[2].toInt() > 31) continue
                 add(p, m.groupValues[2].toInt(), m.groupValues[3].toIntOrNull() ?: 0, line)
             }
         }
