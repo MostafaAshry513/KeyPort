@@ -11,7 +11,7 @@ tags:
 - pressKey: enter
 - inputText: 'echo $0 > /sdcard/Download/m_shell.txt'
 - pressKey: enter
-- inputText: 'command -v bash > /sdcard/Download/m_bash.txt 2>&1'
+- inputText: '(busybox 2>&1 | head -1; echo $0) > /sdcard/Download/m_bash.txt 2>&1'
 - pressKey: enter
 - takeScreenshot:
     path: g11-shell
