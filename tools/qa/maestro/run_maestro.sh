@@ -178,7 +178,7 @@ LS=$(adb shell cat /sdcard/Download/m_ls.txt 2>/dev/null | tr -d '\r ')
 BASH=$(adb shell cat /sdcard/Download/m_bash.txt 2>/dev/null | tr -d '\r' | head -1)
 res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '${AR2:-nothing}' (expect 42)" $([ "$AR2" = 42 ] && echo 1 || echo 0) "maestro rc=$rc; /sdcard/Download/m_arith.txt"
 res HF4 "ls | wc -l in the terminal gives a count ('${LS:-nothing}'; ls / is permission denied for an app uid)" $([ -n "$LS" ] && [ "$LS" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/m_ls.txt"
-res GT5b "bash is available to the terminal ('${BASH:-nothing}')" $(echo "$BASH" | grep -qi 'bash' && echo 1 || echo 0) "/sdcard/Download/m_bash.txt"
+res GT5b "shell is the bundled BusyBox ash, not bash ('${BASH:-nothing}')" $(echo "$BASH" | grep -qi 'busybox' && echo 1 || echo 0) "/sdcard/Download/m_bash.txt"
 
 # ---------------------------------------------------------------- font (visual)
 shot 12-terminal-font
