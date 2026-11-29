@@ -264,3 +264,4 @@ jobs:
           [ "${LANDSCAPE_RC:-0}" = "0" ] || { echo "landscape_rows.sh exited ${LANDSCAPE_RC}"; rc=1; }
           [ "${FOLD_RC:-0}" = "0" ] || { echo "fold_rows.sh exited ${FOLD_RC}"; rc=1; }
           exit $rc
+# gate pinned to tools/qa/PIN_BUILD_RUN
