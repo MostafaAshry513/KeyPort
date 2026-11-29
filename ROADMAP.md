@@ -288,8 +288,11 @@ Acceptance:
 
 ### R04 Remote folder in sidebar tree with create / rename / delete (1.9 points)
 Acceptance:
-- The sidebar can switch between local folder and server folder; expand, open, new, rename, delete work
-- Ctrl+P quick open works inside the server folder tree
+- Alt+E (or palette) shows the server folder (last browsed with Ctrl+Shift+R, else the home folder) in the sidebar; Alt+E again returns to the local tree
+- Up/Down, Right expand, Left collapse or go to parent, Enter opens a file in a tab or toggles a folder
+- n new file, Shift+N new folder, F2 rename (open tab follows), Delete delete (type y; folders must be empty), c copy path, r refresh keeping expanded folders
+- Failed operations show a message and leave the tree usable; Alt+P quick open still works
+- Renaming or deleting a local file also fixes the recent-files list
 
 ### R05 Multiple terminals, selection, search, auto reconnect (4.1 points)
 Acceptance:

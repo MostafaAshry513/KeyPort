@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
     private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
     private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<List<MdBlock>?>(null)
+    private var remoteTree by mutableStateOf<RemoteTree?>(null)
+    private var showRemoteTree by mutableStateOf(false)
     private var bigViewer by mutableStateOf<BigViewerState?>(null)
     private val previewScroll = androidx.compose.foundation.ScrollState(0)
     private var snippetSession: SnippetSession? = null
@@ -109,6 +111,7 @@ class MainActivity : ComponentActivity() {
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
         Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
+        Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E") { toggleRemoteTree() },
         Cmd("Go: Recent Folders", "") { showRecentFolders() },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
@@ -218,7 +221,7 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
-                        if (sidebar) Sidebar(ws)
+                        if (sidebar) { if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws) }
                         Column(Modifier.weight(1f)) {
                             TabBar()
                             val doc = docs.getOrNull(active)
@@ -305,6 +308,33 @@ class MainActivity : ComponentActivity() {
                     preview?.let { MdView.Preview(it, previewScroll) }
                     bigViewer?.let { BigViewer.Content(it) }
                     if (focus == Focus.PALETTE) Palette()
+                }
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun RemoteSidebar(rt: RemoteTree) {
+        val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
+        Column(Modifier.width(sw.dp).fillMaxSize().background(Color(0xFF2B2D30))) {
+            Text(
+                text = "SFTP " + rt.status + if (focus == Focus.TREE) "  \u25C0" else "",
+                color = Color(0xFF8FD18F), fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+            )
+            val state = rememberLazyListState()
+            LaunchedEffect(rt.selected) { if (rt.rows.isNotEmpty()) state.animateScrollToItem((rt.selected - 3).coerceAtLeast(0)) }
+            LazyColumn(state = state) {
+                itemsIndexed(rt.rows) { i, row ->
+                    val sel = i == rt.selected && focus == Focus.TREE
+                    Text(
+                        text = (if (row.isDir) (if (row.expanded) "\u25BE " else "\u25B8 ") else "   ") + row.name,
+                        color = if (row.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                        fontSize = 13.sp, maxLines = 1,
+                        modifier = Modifier.fillMaxWidth()
+                            .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
+                            .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
+                    )
                 }
             }
         }
@@ -519,6 +549,7 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_F -> if (shift) { lspFormat(); return true }
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
+                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
@@ -530,7 +561,7 @@ class MainActivity : ComponentActivity() {
                 if (idx < docs.size) { active = idx }
                 return true
             }
-            if (focus == Focus.TREE) { treeKey(event); return true }
+            if (focus == Focus.TREE) { if (showRemoteTree && remoteTree != null) remoteTreeKey(event) else treeKey(event); return true }
         }
         if (focus == Focus.TREE) return true
         return super.dispatchKeyEvent(event)
@@ -568,7 +599,7 @@ class MainActivity : ComponentActivity() {
 
     private fun focusTree() {
         sidebar = true
-        if (workspace == null) folderLauncher.launch(null) else goFocus(Focus.TREE)
+        if (workspace == null && !(showRemoteTree && remoteTree != null)) folderLauncher.launch(null) else goFocus(Focus.TREE)
     }
 
     private fun openFolder(uri: Uri, remember: Boolean) {
@@ -618,6 +649,79 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Alt+E: show the server folder (the folder last browsed with Ctrl+Shift+R, or the home folder) in the sidebar; again to go back to the local tree. */
+    private fun toggleRemoteTree() {
+        if (showRemoteTree) { showRemoteTree = false; if (focus == Focus.TREE && workspace == null) goFocus(Focus.EDITOR); return }
+        sidebar = true
+        toast("Connecting...")
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = remoteFs.cwd
+                runOnUiThread {
+                    val rt = RemoteTree(remoteFs, root)
+                    rt.load()
+                    remoteTree = rt
+                    showRemoteTree = true
+                    goFocus(Focus.TREE)
+                }
+            } catch (e: Throwable) { runOnUiThread { toast("Server tree failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun remoteTreeOp(rt: RemoteTree, done: String, f: () -> Unit) {
+        Thread {
+            try { f(); runOnUiThread { toast(done); rt.refresh() } }
+            catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun remoteTreeKey(event: KeyEvent) {
+        val rt = remoteTree ?: return
+        if (event.isCtrlPressed || event.isAltPressed) return
+        val i = rt.selected
+        val row = rt.rows.getOrNull(i)
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> rt.selected = (i + 1).coerceAtMost(rt.rows.size - 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> rt.selected = (i - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> rt.expand(i)
+            KeyEvent.KEYCODE_DPAD_LEFT ->
+                if (row != null && row.isDir && row.expanded) rt.collapse(i) else rt.parentOf(i).let { if (it >= 0) rt.selected = it }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
+                if (row == null) return
+                if (row.isDir) { if (row.expanded) rt.collapse(i) else rt.expand(i) } else { openRemote(row.path); goFocus(Focus.EDITOR) }
+            }
+            KeyEvent.KEYCODE_N -> {
+                val dir = rt.targetDir(i); val isDir = event.isShiftPressed
+                treePrompt(if (isDir) "New folder" else "New file", "") { n ->
+                    if (!validName(n)) { toast("Invalid name"); return@treePrompt }
+                    remoteTreeOp(rt, "Created $n") { if (isDir) remoteFs.mkdir("$dir/$n") else remoteFs.create("$dir/$n") }
+                }
+            }
+            KeyEvent.KEYCODE_F2 -> row?.let { r ->
+                treePrompt("Rename to", r.name) { n ->
+                    if (!validName(n)) { toast("Invalid name"); return@treePrompt }
+                    val to = r.path.substringBeforeLast('/') + "/" + n
+                    remoteTreeOp(rt, "Renamed") {
+                        remoteFs.rename(r.path, to)
+                        runOnUiThread { docs.filter { it.remote == r.path }.forEach { it.remote = to; it.name = n } }
+                    }
+                }
+            }
+            KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DEL -> row?.let { r ->
+                treePrompt("Delete ${r.name}${if (r.isDir) " (folder must be empty)" else ""}? type y", "") { a ->
+                    if (a == "y") remoteTreeOp(rt, "Deleted ${r.name}") { remoteFs.remove(r.path, r.isDir) } else toast("Cancelled")
+                }
+            }
+            KeyEvent.KEYCODE_C -> row?.let {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("path", it.path))
+                toast("Copied ${it.path}")
+            }
+            KeyEvent.KEYCODE_R -> { rt.refresh(); toast("Refreshing") }
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+        }
+    }
+
     private fun treePrompt(label: String, preset: String, action: (String) -> Unit) {
         promptInput(label, preset, action)
         focus = Focus.PALETTE
@@ -647,6 +751,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     if (u == null) toast("Rename failed") else {
                         docs.filter { it.uri == e.uri }.forEach { it.uri = u; it.name = n }
+                        pruneRecent(e.uri, u)
                         toast("Renamed to $n"); ws.refresh()
                     }
                 }
@@ -662,6 +767,7 @@ class MainActivity : ComponentActivity() {
                 val ok = ws.delete(e)
                 runOnUiThread {
                     if (!ok) toast("Delete failed") else {
+                        pruneRecent(e.uri, null)
                         val open = docs.count { it.uri == e.uri }
                         toast(if (open > 0) "Deleted. The open tab keeps its text; save as to keep it." else "Deleted ${e.name}")
                         ws.refresh()
@@ -1530,6 +1636,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun recentName(s: String) = android.net.Uri.decode(s.substringAfterLast("%2F").substringAfterLast('/').substringAfterLast(':'))
+
+    private fun pruneRecent(old: Uri, new: Uri?) {
+        val l = (prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
+        val i = l.indexOf(old.toString())
+        if (i < 0) return
+        if (new != null) l[i] = new.toString() else l.removeAt(i)
+        prefs.edit().putString("recent_files", l.joinToString("\n")).apply()
+    }
 
     private fun showRecentFiles() {
         val l = prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
