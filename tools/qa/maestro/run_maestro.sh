@@ -172,16 +172,6 @@ shot 10-arabic
 # ---------------------------------------------------------------- flow 11: the local terminal is a real shell
 fresh clear; ctrl j; sleep 3
 for f in m_arith.txt m_ls.txt m_bash.txt; do adb shell rm -f /sdcard/Download/$f; done
-# tap just under the terminal header, wherever the layout put it (keyboard up or down)
-adb exec-out uiautomator dump /dev/tty > "$OUT/t11.xml" 2>/dev/null
-HY=$(python3 - "$OUT/t11.xml" <<'PYEOF'
-import re,sys
-t=open(sys.argv[1],errors="ignore").read()
-m=re.search(r'text="Terminal \d/\d[^"]*"[^>]*bounds="\[\d+,\d+\]\[\d+,(\d+)\]"',t)
-print(m.group(1) if m else 900)
-PYEOF
-)
-adb shell input tap 360 $(( ${HY:-900} + 120 )); sleep 1
 rc=$(flow 11 11_real_shell.yaml); sleep 3
 AR2=$(adb shell cat /sdcard/Download/m_arith.txt 2>/dev/null | tr -d '\r')
 LS=$(adb shell cat /sdcard/Download/m_ls.txt 2>/dev/null | tr -d '\r ')

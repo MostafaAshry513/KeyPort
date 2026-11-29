@@ -3,6 +3,9 @@ name: "F06/GT5/HF4 local terminal is a real shell"
 tags:
   - touch
 ---
+- tapOn:
+    point: "50%,75%"
+- waitForAnimationToEnd
 - inputText: 'true'
 - pressKey: enter
 - inputText: 'echo $((20+22)) > /sdcard/Download/m_arith.txt'
