@@ -631,6 +631,20 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    /** Opens a file handed over by another app (Open with KeyPort). */
+    private fun handleViewIntent(i: Intent?) {
+        if (i == null || i.action != Intent.ACTION_VIEW) return
+        val u = i.data ?: return
+        i.action = null
+        openUri(u)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleViewIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         autosave = prefs.getBoolean("autosave", false)
@@ -758,7 +772,7 @@ class MainActivity : ComponentActivity() {
         ed.tabWidth = tabSize
         ed.props.stickyScroll = true
         ed.isHighlightCurrentLine = true
-        ed.isWordwrap = wrap
+        ed.setWordwrap(wrap, true, true)
         ed.typefaceText = Typeface.MONOSPACE
         ed.colorScheme = Syntax.colorScheme()
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
@@ -1527,7 +1541,7 @@ class MainActivity : ComponentActivity() {
 
     private fun toggleWrap() {
         wrap = !wrap
-        editor?.isWordwrap = wrap
+        editor?.setWordwrap(wrap, true, true)
         toast(if (wrap) "Word wrap on" else "Word wrap off")
     }
 
@@ -1807,7 +1821,7 @@ class MainActivity : ComponentActivity() {
         fontSize = s.fontSize; tabSize = s.tabSize; wrap = s.wordWrap
         autosave = s.autosave != AutosaveMode.OFF
         prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("autosave", autosave).apply()
-        editor?.let { it.setTextSize(fontSize); it.tabWidth = tabSize; it.isWordwrap = wrap }
+        editor?.let { it.setTextSize(fontSize); it.tabWidth = tabSize; it.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
             Syntax.setTheme(s.theme)
@@ -2719,6 +2733,7 @@ class MainActivity : ComponentActivity() {
                 if (docs.isEmpty()) newDoc() else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
                 active = act.coerceIn(0, (docs.size - 1).coerceAtLeast(0))
                 editor?.tag = null
+                handleViewIntent(intent)
             }
         }.start()
     }
