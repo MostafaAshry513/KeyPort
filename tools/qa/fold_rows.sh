@@ -135,6 +135,10 @@ res FOLD12 "second gutter tap unfolds it (Down x2 expects Ln 5, got Ln $NG2)" $(
 unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; adb shell input tap 420 373; sleep 1.5; shot 222d-marker-tap; goto 3; key down; key down; NM=$(LN)
 res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); marker x provisional, see 222c/222d" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
 
+# 12b gutter-tap fold with the caret INSIDE the block: caret must move to the fold start line (no caret in a hidden line)
+unfoldall; goto 6; adb shell input tap 15 373; sleep 1.5; NC=$(LN); shot 222e-gutter-fold-caret-inside
+res FOLD12 "gutter tap folds line 4 while the caret is on line 6: caret moves to the fold start (expects Ln 4, got Ln $NC); coordinates provisional" $([ "$NC" = 4 ] && echo 1 || echo 0) "222e-gutter-fold-caret-inside.png"
+
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
