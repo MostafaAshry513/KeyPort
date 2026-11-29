@@ -627,6 +627,7 @@ class MainActivity : ComponentActivity() {
                 doc.uri = uri
                 doc.name = displayName(uri)
                 doc.remote = null
+                doc.noWrite = false
                 write(doc)
             }
         }
@@ -1246,6 +1247,8 @@ class MainActivity : ComponentActivity() {
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         } catch (_: SecurityException) {
+            // Read-only share: keep at least the read grant so the tab survives a restart.
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
         }
         recordRecent("recent_folders", uri)
         val ws = Workspace(this, uri)
@@ -2675,6 +2678,7 @@ class MainActivity : ComponentActivity() {
 
     private fun write(doc: Doc, sync: Boolean = false) {
         val uri = doc.uri ?: return
+        if (doc.noWrite) { if (!sync) toast("No write access to ${doc.name}. Use Save As (Ctrl+Shift+S)"); return }
         val text = doc.content.toString()
         val info = doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)
         val job = Runnable {
@@ -2689,6 +2693,9 @@ class MainActivity : ComponentActivity() {
                     // Extension may have changed (save as): re-apply language.
                     if (docs.getOrNull(active) === doc) editor?.let { it.setEditorLanguage(Syntax.language(doc.scope)) }
                 }
+            } catch (e: SecurityException) {
+                doc.noWrite = true
+                runOnUiThread { toast("No write access to ${doc.name} (shared read-only). Use Save As (Ctrl+Shift+S)") }
             } catch (e: Exception) {
                 runOnUiThread { toast("Save failed: ${e.message}") }
             }
@@ -2784,7 +2791,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         handler.removeCallbacks(hotTick)
         saveHot(true)
-        if (autosave) docs.filter { it.dirty && it.uri != null }.forEach { write(it, sync = true) }
+        if (autosave) docs.filter { it.dirty && it.uri != null && !it.noWrite }.forEach { write(it, sync = true) }
         super.onPause()
         prefs.edit()
             .putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n"))

@@ -30,6 +30,7 @@
                 <data android:mimeType="application/xml" />
                 <data android:mimeType="application/x-sh" />
                 <data android:mimeType="application/x-python" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
     </application>

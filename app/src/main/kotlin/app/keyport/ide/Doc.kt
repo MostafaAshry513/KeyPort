@@ -33,6 +33,8 @@ class Doc(uri: Uri?, name: String, text: String) {
     var overwriteArmed = false
     var light = false
     var readOnly = false
+    /** Set when the provider refused a write (shared content:// grant). Save and autosave skip it; Save As still works. */
+    var noWrite = false
     var note: String? = null
     /** 0-based breakpoint lines for pdb (R14). In memory only; not shifted by edits. */
     /** Saved fold ranges [s0,e0,s1,e1,...], kept so folds survive tab switches and pane rebuilds. */
