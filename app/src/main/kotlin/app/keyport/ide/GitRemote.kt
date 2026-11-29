@@ -35,8 +35,10 @@ class GitRemote(private val exec: (String) -> String) {
     fun unstage(dir: String, path: String) = git(dir, "reset -q HEAD -- ${q(path)}")
     fun commitStaged(dir: String, msg: String) = git(dir, "commit -m ${q(msg)}")
     fun stagedDiff(dir: String, path: String) = git(dir, "diff --cached --no-color -U3 -- ${q(path)}")
-    fun discard(dir: String, path: String, untracked: Boolean) =
-        if (untracked) git(dir, "clean -f -- ${q(path)}") else git(dir, "checkout HEAD -- ${q(path)}")
+    /** [notInHead]: file is new (untracked, or staged but never committed): unstage it if needed, then delete it. */
+    fun discard(dir: String, path: String, notInHead: Boolean) =
+        if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
+        else git(dir, "checkout HEAD -- ${q(path)}")
     fun branches(dir: String): List<GitBranch> =
         GitParse.parseBranches(git(dir, "branch -a --format=%(HEAD)%x1f%(refname:short)"))
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")

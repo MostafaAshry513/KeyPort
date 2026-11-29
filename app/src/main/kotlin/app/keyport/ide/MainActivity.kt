@@ -67,16 +67,39 @@ class MainActivity : ComponentActivity() {
     private var crumbKey = ""
     private var crumbSyms: List<Symbol> = emptyList()
 
-    /** Breadcrumb for the caret line; outline is recomputed only when the doc or its edit count changed. */
+    private var crumbDoc: Doc? = null
+    private val crumbTask = Runnable {
+        val doc = docs.getOrNull(active)
+        if (doc == null || doc.content.length > 100_000) { crumbs = ""; return@Runnable }
+        crumbKey = System.identityHashCode(doc).toString() + ":" + edits
+        crumbDoc = doc
+        crumbSyms = runCatching { SymbolOutline.extract(doc.content.toString(), doc.name) }.getOrDefault(emptyList())
+        crumbs = Breadcrumb.label(crumbSyms, editor?.cursor?.leftLine ?: doc.caretLine)
+    }
+
+    /** Breadcrumb for [line]. Caret moves reuse the cached outline; after edits or a tab switch the outline is rebuilt 400 ms after the last change, and stale crumbs from another file are cleared at once. */
     private fun updateCrumbs(line: Int) {
-        val doc = docs.getOrNull(active) ?: return
-        if (doc.content.length > 300_000) { crumbs = ""; return }
+        val doc = docs.getOrNull(active) ?: run { crumbs = ""; return }
+        if (doc.content.length > 100_000) { crumbs = ""; return }
         val key = System.identityHashCode(doc).toString() + ":" + edits
-        if (key != crumbKey) {
-            crumbKey = key
-            crumbSyms = runCatching { SymbolOutline.extract(doc.content.toString(), doc.name) }.getOrDefault(emptyList())
-        }
-        crumbs = Breadcrumb.label(crumbSyms, line)
+        if (key == crumbKey && crumbDoc === doc) { crumbs = Breadcrumb.label(crumbSyms, line); return }
+        if (crumbDoc !== doc) crumbs = ""
+        handler.removeCallbacks(crumbTask)
+        handler.postDelayed(crumbTask, 400)
+    }
+
+    /** Selects the innermost block around the selection; running it again grows to the parent block. */
+    private fun selectBlock() {
+        val doc = docs.getOrNull(active) ?: return
+        val ed = editor ?: return
+        val lines = doc.content.toString().lines()
+        val a = ed.cursor.leftLine
+        val b = ed.cursor.rightLine
+        val ranges = FoldRanges.forFile(doc.name, lines).filter { it.startLine <= a && b <= it.endLine }
+        val r = ranges.filter { it.startLine < a || it.endLine > b || (ed.cursor.leftColumn > 0 || ed.cursor.rightColumn < lines[b].length) }
+            .maxByOrNull { it.startLine } ?: ranges.maxByOrNull { it.startLine }
+        if (r == null) { toast("No enclosing block"); return }
+        runCatching { ed.setSelectionRegion(r.startLine, 0, r.endLine, lines[r.endLine].length) }
     }
 
     private fun foldCurrent(): String {
@@ -189,6 +212,7 @@ class MainActivity : ComponentActivity() {
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
         Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
         Cmd("Go: Current Block Range", "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
+        Cmd("Go: Select Current Block (repeat for the parent block)", "") { selectBlock() },
         Cmd("Git: Stage All", "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
         Cmd("Git: Unstage All", "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
         Cmd("Git: Discard Changes In Current File...", "") { gitDiscard() },
@@ -259,7 +283,7 @@ class MainActivity : ComponentActivity() {
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
-        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.bracket" to { jumpBracket() },
+        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "markdown.preview" to { showPreview() },
@@ -658,6 +682,7 @@ class MainActivity : ComponentActivity() {
                 ed.setText(doc.content)
                 runCatching { ed.setSelection(keepLine, keepCol) }.onFailure { runCatching { ed.setSelection(0, 0) } }
                 if (focused) {
+                    updateCrumbs(keepLine)
                     cursorText = "Ln ${keepLine + 1}, Col ${keepCol + 1}"
                     ed.post { if (ed.tag === doc && ed === editor) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}" }
                 }
@@ -1955,9 +1980,10 @@ class MainActivity : ComponentActivity() {
                 try {
                     val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
                     if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
-                    val untracked = remoteFs.exec("git -C ${shq(root)} ls-files --error-unmatch ${shq(path)} 2>&1 >/dev/null; echo $?").trim().endsWith("1")
-                    val out = git.discard(root, path, untracked)
-                    runOnUiThread { toast(if (out.isBlank()) "Discarded. Close and reopen the tab to reload." else out.take(120)) }
+                    val rel = path.removePrefix(root).trimStart('/')
+                    val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
+                    val out = git.discard(root, path, !inHead)
+                    runOnUiThread { toast(if (out.isBlank()) (if (inHead) "Discarded. Close and reopen the tab to reload." else "New file removed (it was not in HEAD).") else out.take(120)) }
                 } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
             }.start()
         }
@@ -2370,12 +2396,13 @@ class MainActivity : ComponentActivity() {
         docs.add(Doc(null, "untitled.txt", ""))
         active = docs.size - 1
         cursorText = "Ln 1, Col 1"
+        crumbs = ""
     }
 
     private fun switchBy(delta: Int) {
         if (docs.size < 2) return
         active = (active + delta + docs.size) % docs.size
-        docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}" }
+        docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}"; updateCrumbs(it.caretLine) }
     }
 
     private fun cycleTheme() {
