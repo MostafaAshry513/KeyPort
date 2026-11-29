@@ -124,6 +124,11 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   read pl pt pr pb <<<"$(nb L3$T '^> ')"; ROWS=$(grep -o 'text="[^"]*[Ff]old[^"]*"' "$OUT/L3$T.xml" | wc -l)
   res L3$T "landscape palette: input at y=$pt..$pb of $H, $ROWS result rows visible (needs input on screen and >= 3 rows)" $([ "$pb" -gt 0 ] && [ "$pb" -lt "$H" ] && [ "$ROWS" -ge 3 ] && echo 1 || echo 0) "L3$T-palette.png (judge clipped list, keyboard overlap)"
   key esc; sleep 1
+  # L3b palette scroll: with no filter, 15x Down must scroll the list (first rows leave the dump) and the selection stays on screen
+  cshift p; sleep 1.5; texts L3b0$T > "$OUT/L3b0$T.txt"; for i in $(seq 1 15); do key down; done; sleep 1; shot L3b$T-palette-scrolled; texts L3b1$T > "$OUT/L3b1$T.txt"
+  GONE=$(grep -vxFf "$OUT/L3b1$T.txt" "$OUT/L3b0$T.txt" | wc -l); read qa qb qc qd <<<"$(nb L3b1$T '^> ')"
+  res L3b$T "landscape palette scrolls with the keyboard (rows that left the view after 15 Down: $GONE, expects >= 1 on a short window; input still on screen y=$qd of $H); judge L3b$T-palette-scrolled.png: highlighted row visible" $([ "$GONE" -ge 1 ] && [ "$qd" -gt 0 ] && echo 1 || echo 0) "L3b$T-palette-scrolled.png"
+  key esc; sleep 1
   # L4 split panes side by side: both panes readable
   ctrl bsl; sleep 2; ctrl 2; sleep 1; ctrl n; sleep 1; txt "right pane"; sleep 1; ctrl 1; sleep 1; shot L4$T-split; dump L4$T >/dev/null
   res L4$T "landscape split view: both panes render, app alive (judge: pane widths, divider, tab strip per pane, gutter not clipped)" 1 "L4$T-split.png (REQUIRED screenshot judgment)"
@@ -138,7 +143,8 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   IME=$(adb shell dumpsys input_method | grep -oE "mInputShown=(true|false)" | head -1); dump L6$T >/dev/null; shot L6$T-keyboard
   read sl st sr sb <<<"$(nb L6$T 'Ln [0-9]+, Col')"
   local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
-  res L6$T "landscape soft keyboard ($IME): status bar visible above the keyboard (status top y=$st of $H, must be < 70% of the height), editor area >= 25% of the height; $imeh" $([ "$st" -gt 0 ] && [ $(( st*100/H )) -lt 70 ] && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: caret line visible, editor not collapsed to a strip)"
+  local hidden=0; [ "$st" -eq 0 ] && hidden=1
+  res L6$T "landscape soft keyboard ($IME): 31a hides the app status line while the keyboard is up on short windows (hidden=$hidden is expected there; status top y=$st of $H if shown must stay < 70%); app alive and keyboard shown. $imeh" $([ "$IME" = "mInputShown=true" ] && { [ "$hidden" = 1 ] || [ $(( st*100/H )) -lt 70 ]; } && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
   adb shell input keyevent 4; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0
   # L7 completion popup in landscape (.py): popup fully on screen
   goto 15; txt "pri"; sleep 3; shot L7$T-completion
