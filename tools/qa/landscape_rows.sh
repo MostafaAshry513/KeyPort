@@ -99,9 +99,11 @@ PYX
 screenwh() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
-m=re.search(r'<node [^>]*bounds="\[0,0\]\[(\d+),(\d+)\]"',x); print(m.group(1),m.group(2)) if m else print("0 0")
+m=re.search(r'<node [^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x); print(m.group(3),m.group(4)) if m else print("0 0")
 PYX
 }
+# v2: Back leaves the app when no keyboard is up (baseline L6 sent the app to the launcher, so L7-L9 ran on the Google app); only press Back if the IME is shown, then force KeyPort back to the front
+backtofront() { adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2; }
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
 port() { adb shell settings put system user_rotation 0; sleep 3; }
 
@@ -135,8 +137,8 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   ctrl bsl; sleep 2
   # L5 fold chip in landscape: fold line 4, the chip tap must unfold it
   unfoldall; goto 4; foldk; sleep 1; shot L5$T-fold
-  NM=0; for X in 300 420 540 660 780 900 1100 1300; do adb shell input tap $X 373; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "landscape chip tap hit at x=$X" >> "$OUT/results.md"; break; }; done
-  res L5$T "landscape fold chip tap unfolds line 4 (Down x2 expects Ln 5, got Ln $NM; y=373 assumes portrait line pitch, check L5$T-fold.png if no hit)" $([ "$NM" = 5 ] && echo 1 || echo 0) "L5$T-fold.png"
+  NM=0; for P in 40 44 48 52; do Y=$(( tb + P*7/2 )); for X in 300 420 540 660 780 900; do adb shell input tap $X $Y; sleep 1.2; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "landscape chip tap hit at x=$X y=$Y (pitch $P)" >> "$OUT/results.md"; break 2; }; done; done
+  res L5$T "landscape fold chip tap unfolds line 4 (Down x2 expects Ln 5, got Ln $NM; taps scan y=tab bottom+3.5 rows for pitches 40-52 px; check L5$T-fold.png if no hit)" $([ "$NM" = 5 ] && echo 1 || echo 0) "L5$T-fold.png"
   # L6 soft keyboard in landscape: editor, caret line and status bar stay above the IME
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
   goto 14; endk; adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2; adb shell input keyevent 123; sleep 2
@@ -145,10 +147,11 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
   local hidden=0; [ "$st" -eq 0 ] && hidden=1
   res L6$T "landscape soft keyboard ($IME): 31a hides the app status line while the keyboard is up on short windows (hidden=$hidden is expected there; status top y=$st of $H if shown must stay < 70%); app alive and keyboard shown. $imeh" $([ "$IME" = "mInputShown=true" ] && { [ "$hidden" = 1 ] || [ $(( st*100/H )) -lt 70 ]; } && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
-  adb shell input keyevent 4; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0
+  [ "$IME" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 1; }; adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
   # L7 completion popup in landscape (.py): popup fully on screen
   goto 15; txt "pri"; sleep 3; shot L7$T-completion
-  res L7$T "landscape completion popup after typing 'pri' (alive; judge: popup inside the editor area, not under the keyboard/status bar, readable)" 1 "L7$T-completion.png (REQUIRED screenshot judgment)"
+  fg_wait $PKG >/dev/null && FG7=1 || FG7=0
+  res L7$T "landscape completion popup after typing 'pri' (KeyPort in the foreground=$FG7; judge: popup inside the editor area, not under the keyboard/status bar, readable)" $FG7 "L7$T-completion.png (REQUIRED screenshot judgment)"
   key esc; sleep 1; key esc; sleep 1
   # L8 file tree: tree width <= 45% of the width, editor still usable beside it
   ctrl b; sleep 1.5; dump L8$T >/dev/null; shot L8$T-tree
