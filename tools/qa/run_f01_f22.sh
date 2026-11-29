@@ -250,7 +250,8 @@ fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"
 ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa' $OUT/s40.xml); S40=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' $OUT/s40.xml | head -1); [ "$S40" = 'Ln 1, Col 7' ] && T1=$((T1+1))
 ctrl 2; sleep 2; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
 ctrl 1; sleep 2; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
-res R06 "typing right after Ctrl+backslash reaches editor (no tap)" $([ "$T1" -gt 0 ] && echo 1 || echo 0) "baseaa nodes/status: $T1 (status after typing aa: $S40, expect Ln 1, Col 7)"
+res R06 "typing right after Ctrl+backslash reaches editor (no tap)" $([ -n "$S40" ] && [ "$S40" != 'Ln 1, Col 5' ] && echo 1 || echo 0) "status after typing aa: $S40 (changed from Col 5 = typing reached an editor; see 40-notap.png)"
+res R06 "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40; v0.28.5 screenshot showed aabbccbase = caret jumps to column 1 on split (product)"
 res R06 "typing after Ctrl+2 reaches editor (no tap)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "bb nodes: $T2"
 res R06 "typing after Ctrl+1 reaches editor (no tap)" $([ "$T3" -gt 0 ] && echo 1 || echo 0) "cc nodes: $T3"
 ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)
@@ -375,8 +376,9 @@ adb shell am force-stop com.google.android.documentsui; fresh
 
 # ===== v4.9: tab strip scrolls to the active tab (phase28d fix). Tree p5.py is 1 node; once its tab is visible it is 2. =====
 fresh; adb shell input tap 400 600; sleep 1; for i in 1 2 3 4 5 6 7 8; do ctrl n; done; sleep 1; shot 105-many-tabs; texts s105a >/dev/null; U8=$(grep -c "untitled.txt" $OUT/s105a.xml)
-tapt tp_a '^ *p5.py$'; sleep 3; adb shell input tap 60 233 >/dev/null 2>&1; sleep 2; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml); PY=$(grep -c "Python" $OUT/s106.xml); [ "$PY" -ge 1 ] && [ "$P5" -lt 2 ] && P5=2
+tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml); PY=$(grep -c "Python" $OUT/s106.xml); [ "$PY" -ge 1 ] && [ "$P5" -lt 2 ] && P5=2
 res TABS "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes $P5, expect 2 = tree + tab; untitled nodes visible before: $U8)" $([ "$P5" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
+res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "$PY" -ge 1 ] || [ "$P5" -ge 2 ] && echo 1 || echo 0) "Python nodes $PY, p5.py nodes $P5; see 106-p5-tab.png (required)"
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
 res TABS "tab strip: Ctrl+N at the end keeps the new tab in view (visible untitled nodes $NT, p5.py tab scrolled off: p5 nodes $NTL)" $([ "$NT" -ge 1 ] && [ "$NTL" -le 1 ] && echo 1 || echo 0) "see 107-newtab-scrolled.png"
 

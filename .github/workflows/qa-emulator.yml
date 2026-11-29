@@ -74,7 +74,9 @@ jobs:
         if: always()
         with:
           name: qa-results
-          path: qa-out/
+          path: |
+            qa-out/
+            qa-out/results.md
           if-no-files-found: warn
 
       - name: Summary
