@@ -71,6 +71,7 @@ class Workspace(private val context: Context, val treeUri: Uri) {
 
     private fun scan() {
         val found = ArrayList<Entry>()
+        var published = 0
         val stack = ArrayDeque<Entry>()
         stack.add(Entry(treeUri, rootDocId, name, true, ""))
         while (stack.isNotEmpty() && found.size < 20000) {
@@ -78,6 +79,8 @@ class Workspace(private val context: Context, val treeUri: Uri) {
             for (e in list(dir.docId, dir.path)) {
                 if (e.isDir) { if (e.name !in skipDirs) stack.add(e) } else found.add(e)
             }
+            // Publish partial results so quick open works while a big folder is still scanning.
+            if (found.size - published >= 500) { files = ArrayList(found); published = found.size }
         }
         files = found
         scanning = false

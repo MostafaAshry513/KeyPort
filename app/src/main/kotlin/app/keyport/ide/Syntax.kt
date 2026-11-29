@@ -40,27 +40,35 @@ object Syntax {
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
+    private var appCtx: Context? = null
+    private val loadedThemes = HashSet<String>()
+
+    /** Parses one theme file the first time it is needed (cold start only loads the active theme). */
+    private fun loadTheme(name: String) {
+        if (!loadedThemes.add(name)) return
+        val path = "textmate/$name.json"
+        val source = IThemeSource.fromInputStream(
+            FileProviderRegistry.getInstance().tryGetInputStream(path), path, null,
+        )
+        val model = ThemeModel(source, name)
+        model.isDark = name in darkThemes
+        ThemeRegistry.getInstance().loadTheme(model)
+    }
+
     fun init(context: Context, initialTheme: String) {
         if (ready) return
         val app = context.applicationContext
+        appCtx = app
         FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
-        val registry = ThemeRegistry.getInstance()
-        for (name in themes) {
-            val path = "textmate/$name.json"
-            val source = IThemeSource.fromInputStream(
-                FileProviderRegistry.getInstance().tryGetInputStream(path), path, null,
-            )
-            val model = ThemeModel(source, name)
-            model.isDark = name in darkThemes
-            registry.loadTheme(model)
-        }
-        registry.setTheme(initialTheme)
+        loadTheme(if (initialTheme in themes) initialTheme else themes[0])
+        ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
         GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
         runCatching { GrammarRegistry.getInstance().loadGrammars("textmate/languages-extra.json") }
         ready = true
     }
 
     fun setTheme(name: String) {
+        loadTheme(name)
         ThemeRegistry.getInstance().setTheme(name)
     }
 
