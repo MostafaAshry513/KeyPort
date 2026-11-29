@@ -682,12 +682,20 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
+    /** After recomposition the focused pane may be a new view; give it focus once it exists. */
+    private fun refocusEditor() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.post { editor?.requestFocus() }
+        h.postDelayed({ if (focus == Focus.EDITOR) editor?.requestFocus() }, 150)
+    }
+
     private fun toggleSplit() {
-        if (splitActive()) { otherDoc = null; focusRight = false; goFocus(Focus.EDITOR); return }
+        if (splitActive()) { otherDoc = null; focusRight = false; goFocus(Focus.EDITOR); refocusEditor(); return }
         val d = docs.getOrNull(active) ?: return
         otherDoc = d
         focusRight = false
         goFocus(Focus.EDITOR)
+        refocusEditor()
     }
 
     /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */

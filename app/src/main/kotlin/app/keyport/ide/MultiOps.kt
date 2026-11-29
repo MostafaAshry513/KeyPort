@@ -48,11 +48,11 @@ object MultiOps {
 
     fun backspace(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
         if (it.empty) { if (it.start > 0) Sel(it.start - 1, it.start) else it } else it
-    }).filter { !it.empty }.map { Rep(it.start, it.end, "") }
+    }).map { Rep(it.start, it.end, "") }
 
     fun deleteForward(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
         if (it.empty) { if (it.end < text.length) Sel(it.start, it.start + 1) else it } else it
-    }).filter { !it.empty }.map { Rep(it.start, it.end, "") }
+    }).map { Rep(it.start, it.end, "") }
 
     fun lineStart(text: String, off: Int): Int {
         var i = off.coerceIn(0, text.length)
