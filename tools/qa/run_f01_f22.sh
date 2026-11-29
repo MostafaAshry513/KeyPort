@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort QA driver v4.7 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort QA driver v4.7b (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -339,17 +339,38 @@ ctrl p; sleep 3; txt "p5"; sleep 2; shot 94-quickopen; texts s94 >/dev/null; QO=
 res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
 key esc; cshift f; sleep 2; txt "hello"; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
 res F09 "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" $([ "$FF" -gt 0 ] && echo 1 || echo 0) "f.py nodes: $FF"
+# ===== v4.8: R09 replace in files (local folder from F03). Checks the file on disk via adb. =====
+F=/sdcard/Documents/kpproj/f.py; adb shell cat $F > "$OUT/f-before.txt"; HB=$(grep -c hello "$OUT/f-before.txt")
+key esc; sleep 1; cshift h; sleep 2; shot 101-repl-find; txt "hello"; key enter; sleep 2; txt "HOLA"; key enter; sleep 5; shot 102-repl-plan
+key enter; sleep 5; shot 103-repl-applied; adb shell cat $F > "$OUT/f-after.txt"; HA=$(grep -c HOLA "$OUT/f-after.txt"); HG=$(grep -c hello "$OUT/f-after.txt")
+res R09 "Ctrl+Shift+H hello->HOLA, APPLY writes the file on disk (before hello lines $HB; after HOLA $HA, hello $HG)" $([ "$HB" -gt 0 ] && [ "$HA" -gt 0 ] && [ "$HG" = 0 ] && echo 1 || echo 0) "see 102-repl-plan.png 103-repl-applied.png"
+cshift p; sleep 1; txt "Undo%sLast%sReplace"; sleep 1; key enter; sleep 4; shot 104-repl-undone; adb shell cat $F > "$OUT/f-undo.txt"; cmp -s "$OUT/f-before.txt" "$OUT/f-undo.txt" && UD=1 || UD=0
+res R09 "Undo Last Replace restores f.py byte-for-byte" $UD "cmp before vs undo"
 
 # ===== v4.7: R08 keymap + terminal Ctrl+K regression (26c) =====
 # Terminal Ctrl+K must reach the shell (readline kill-to-end), not start an editor chord
 fresh; ctrl j; sleep 2; markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; sleep 2
-txt "echoXYZ"; adb shell input keyevent 21 21 21; sleep 1; adb shell input keycombination $CTRL ${K[k]}; sleep 1; texts s96a >/dev/null; TW=$(grep -c 'waiting for the next key' $OUT/s96a.xml)
-txt "QQ"; key enter; sleep 3; shot 96-term-ctrlk; texts s96 >/dev/null; TQ=$(grep -c 'echoQQ' $OUT/s96.xml)
-res R08 "terminal: Ctrl+K reaches the shell (echoXYZ, Left x3, Ctrl+K, QQ => 'echoQQ' runs) and no chord toast" $([ "$TQ" -gt 0 ] && [ "$TW" = 0 ] && echo 1 || echo 0) "echoQQ nodes: $TQ; chord toast nodes: $TW"
+rm -f /tmp/kp_ctrlk_ /tmp/kp_ctrlk_XYZ; txt "touch /tmp/kp_ctrlk_XYZ"; adb shell input keyevent 21 21 21; sleep 1; adb shell input keycombination $CTRL ${K[k]}; sleep 1; texts s96a >/dev/null; TW=$(grep -c 'waiting for the next key' $OUT/s96a.xml)
+key enter; sleep 3; shot 96-term-ctrlk; TQ=0; [ -e /tmp/kp_ctrlk_ ] && [ ! -e /tmp/kp_ctrlk_XYZ ] && TQ=1
+res R08 "terminal: Ctrl+K reaches the shell (touch /tmp/kp_ctrlk_XYZ, Left x3, Ctrl+K, Enter => /tmp/kp_ctrlk_ created, XYZ file not) and no chord toast" $([ "$TQ" = 1 ] && [ "$TW" = 0 ] && echo 1 || echo 0) "kill-to-end file ok: $TQ; chord toast nodes: $TW"
 line "exit"; sleep 1
 # Ctrl+K Ctrl+S in the editor opens keybindings.json
 fresh; adb shell input tap 400 600; sleep 1; adb shell input keycombination $CTRL ${K[k]}; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 2; shot 97-keybindings
-KB=$(texts s97 | grep -c 'keybindings.json'); res R08 "Ctrl+K Ctrl+S opens the keybindings.json tab" $([ "$KB" -gt 0 ] && echo 1 || echo 0) "keybindings.json nodes: $KB"
+texts s97 >/dev/null; KB=$(grep -c "JSON   Ln" $OUT/s97.xml); KE=$(grep -c "text=\"\[&#10;\]" $OUT/s97.xml); res R08 "Ctrl+K Ctrl+S opens the keybindings.json tab (JSON mode, template [ ]; tab title is clipped off the strip so not asserted)" $([ "$KB" -gt 0 ] && [ "$KE" -gt 0 ] && echo 1 || echo 0) "JSON status nodes: $KB; template nodes: $KE"
+
+# ===== v4.7b: user keybindings.json (pushed with run-as into filesDir; loaded at first key after launch) =====
+printf '[{"key":"ctrl+alt+x","command":"file.new"},{"key":"ctrl+s","command":"-file.save"}]\n' > /tmp/kb.json
+adb push /tmp/kb.json /data/local/tmp/kb.json >/dev/null; adb shell "chmod 644 /data/local/tmp/kb.json; run-as $PKG sh -c 'cat /data/local/tmp/kb.json > files/keybindings.json'"
+KBN=$(adb shell run-as $PKG cat files/keybindings.json 2>/dev/null | grep -c 'ctrl+alt+x'); res R08 "keybindings.json placed in app files (precondition)" $([ "$KBN" -gt 0 ] && echo 1 || echo 0) "lines: $KBN"
+fresh; adb shell input tap 400 600; sleep 1; B=$(texts k0 | grep -c -i 'untitled'); adb shell input keycombination $CTRL $ALT ${K[x]}; sleep 2; shot 98-userbind; A=$(texts k1 | grep -c -i 'untitled')
+res R08 "user binding ctrl+alt+x -> file.new opens a new tab (untitled tabs $B -> $A)" $([ "$A" -gt "$B" ] && echo 1 || echo 0) "tabs $B -> $A"
+txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 99-removed-save; FOC=$(adb shell dumpsys window | grep -m1 mCurrentFocus)
+res R08 "'-file.save' removes the default: Ctrl+S does nothing (no save picker; app keeps focus): $FOC" $(echo "$FOC" | grep -q "$PKG" && echo 1 || echo 0) "$FOC"
+adb shell am force-stop com.google.android.documentsui
+adb shell run-as $PKG rm -f files/keybindings.json; adb shell rm -f /data/local/tmp/kb.json
+fresh; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 100-default-save; FOC2=$(adb shell dumpsys window | grep -m1 mCurrentFocus)
+res R08 "after removing keybindings.json Ctrl+S works again (save picker takes focus: $FOC2)" $(echo "$FOC2" | grep -qv "$PKG" && echo 1 || echo 0) "$FOC2"
+adb shell am force-stop com.google.android.documentsui; fresh
 
 # Monkey stress (random touches and keys)
 fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions 1000 > "$OUT/monkey.txt" 2>&1
