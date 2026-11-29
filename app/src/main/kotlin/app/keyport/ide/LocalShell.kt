@@ -29,12 +29,16 @@ object LocalShell {
      * "busybox" to [bb], plus one symlink per applet (ls, clear, vi, grep ...). Returns the path to run ("dir/busybox"), or null when it cannot run.
      */
     fun installApplets(bb: String, dir: java.io.File): String? = try {
-        dir.deleteRecursively(); dir.mkdirs()
         val link = java.io.File(dir, "busybox")
-        java.nio.file.Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(bb))
-        val p = ProcessBuilder(link.absolutePath, "--install", "-s", dir.absolutePath).redirectErrorStream(true).start()
-        p.inputStream.readBytes()
-        if (p.waitFor() == 0 && java.io.File(dir, "clear").exists()) link.absolutePath else null
+        // Already set up for this binary (the common case after the first start): reuse it, so opening a terminal stays fast.
+        val reuse = runCatching { java.nio.file.Files.readSymbolicLink(link.toPath()).toString() == bb }.getOrDefault(false) && java.io.File(dir, "clear").exists()
+        if (reuse) link.absolutePath else {
+            dir.deleteRecursively(); dir.mkdirs()
+            java.nio.file.Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(bb))
+            val p = ProcessBuilder(link.absolutePath, "--install", "-s", dir.absolutePath).redirectErrorStream(true).start()
+            p.inputStream.readBytes()
+            if (p.waitFor() == 0 && java.io.File(dir, "clear").exists()) link.absolutePath else null
+        }
     } catch (_: Throwable) { null }
 
     fun env(shell: String, home: String, rcPath: String, appletDir: String? = null): Array<String> {
@@ -82,4 +86,27 @@ object TermKeys {
         ctrl && shift && keyCode == android.view.KeyEvent.KEYCODE_W -> TermKey.CLOSE
         else -> null
     }
+}
+
+/**
+ * Input typed before the shell is ready (it has not printed its prompt yet, so it has not set up the terminal) is held and sent in
+ * order once it is. Writing earlier can lose or echo-split the first characters.
+ */
+class EarlyInput {
+    private val buf = StringBuilder()
+    var ready = false
+        private set
+
+    /** Text to write now, or null when it was queued. */
+    fun offer(s: String): String? { if (ready) return s; buf.append(s); return null }
+
+    /** The shell is ready: returns everything queued (possibly empty). Safe to call twice. */
+    fun markReady(): String { ready = true; return buf.toString().also { buf.setLength(0) } }
+
+    fun reset() { ready = false; buf.setLength(0) }
+}
+
+object PromptCheck {
+    /** True when the screen text ends in a prompt character, i.e. the shell is waiting for input. */
+    fun looksReady(screen: String): Boolean { val t = screen.trimEnd(); return t.isNotEmpty() && (t.endsWith("$") || t.endsWith("#") || t.endsWith("%") || t.endsWith(">")) }
 }

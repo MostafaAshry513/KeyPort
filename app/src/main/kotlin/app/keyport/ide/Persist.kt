@@ -81,6 +81,17 @@ object SaveVerify {
  * VIEW intents that arrive before session restore finished are held and opened after it, so restore cannot
  * overwrite the opened tab or the active index. The intent is only consumed once it is handed out.
  */
+/** Display names of recent files, keyed by uri. Content ids ("1000000020") are not names. */
+object RecentNames {
+    fun put(raw: String?, uri: String, name: String): String {
+        val m = LinkedHashMap<String, String>()
+        (raw ?: "").lines().forEach { l -> val i = l.indexOf('\t'); if (i > 0) m[l.substring(0, i)] = l.substring(i + 1) }
+        m.remove(uri); m[uri] = name.replace('\t', ' ').replace('\n', ' ')
+        return m.entries.toList().takeLast(60).joinToString("\n") { it.key + "\t" + it.value }
+    }
+    fun get(raw: String?, uri: String): String? = (raw ?: "").lines().firstOrNull { it.startsWith("$uri\t") }?.substring(uri.length + 1)?.takeIf { it.isNotBlank() }
+}
+
 class ViewIntentQueue {
     private var restored = false
     private var pending: String? = null
