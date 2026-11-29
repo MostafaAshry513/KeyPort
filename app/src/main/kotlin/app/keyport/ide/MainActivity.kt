@@ -108,6 +108,8 @@ class MainActivity : ComponentActivity() {
         Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
+        Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
+        Cmd("Go: Recent Folders", "") { showRecentFolders() },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
@@ -503,7 +505,7 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, true) }; return true }
                     KeyEvent.KEYCODE_H -> { openFind(true); return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
-                    KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true }
+                    KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true } else if (focus != Focus.PALETTE) { showRecentFiles(); return true }
                     KeyEvent.KEYCODE_N -> { newDoc(); return true }
                     KeyEvent.KEYCODE_S -> { save(shift); return true }
                     KeyEvent.KEYCODE_W -> { closeActive(); return true }
@@ -576,6 +578,7 @@ class MainActivity : ComponentActivity() {
             )
         } catch (_: SecurityException) {
         }
+        recordRecent("recent_folders", uri)
         val ws = Workspace(this, uri)
         ws.loadRoot()
         workspace = ws
@@ -603,7 +606,68 @@ class MainActivity : ComponentActivity() {
                 val row = ws.rows.getOrNull(i) ?: return
                 if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR) }
             }
+            KeyEvent.KEYCODE_N -> treeNew(ws, i, event.isShiftPressed)
+            KeyEvent.KEYCODE_F2 -> treeRename(ws, i)
+            KeyEvent.KEYCODE_FORWARD_DEL, KeyEvent.KEYCODE_DEL -> treeDelete(ws, i)
+            KeyEvent.KEYCODE_C -> ws.rows.getOrNull(i)?.let {
+                (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("path", it.entry.path))
+                toast("Copied ${it.entry.path}")
+            }
+            KeyEvent.KEYCODE_R -> { ws.refresh(); toast("Refreshing") }
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+        }
+    }
+
+    private fun treePrompt(label: String, preset: String, action: (String) -> Unit) {
+        promptInput(label, preset, action)
+        focus = Focus.PALETTE
+    }
+
+    private fun validName(n: String) = n.isNotBlank() && !n.contains('/') && n != "." && n != ".."
+
+    private fun treeNew(ws: Workspace, i: Int, dir: Boolean) {
+        val parent = ws.targetDirDocId(i)
+        treePrompt(if (dir) "New folder" else "New file", "") { n ->
+            if (!validName(n)) { toast("Invalid name"); return@treePrompt }
+            Thread {
+                val u = ws.create(parent, n, dir)
+                runOnUiThread {
+                    if (u == null) toast("Create failed") else { toast("Created $n"); ws.refresh(); if (!dir) openUri(u) }
+                }
+            }.start()
+        }
+    }
+
+    private fun treeRename(ws: Workspace, i: Int) {
+        val e = ws.rows.getOrNull(i)?.entry ?: return
+        treePrompt("Rename to", e.name) { n ->
+            if (!validName(n)) { toast("Invalid name"); return@treePrompt }
+            Thread {
+                val u = ws.rename(e, n)
+                runOnUiThread {
+                    if (u == null) toast("Rename failed") else {
+                        docs.filter { it.uri == e.uri }.forEach { it.uri = u; it.name = n }
+                        toast("Renamed to $n"); ws.refresh()
+                    }
+                }
+            }.start()
+        }
+    }
+
+    private fun treeDelete(ws: Workspace, i: Int) {
+        val e = ws.rows.getOrNull(i)?.entry ?: return
+        treePrompt("Delete ${e.name}${if (e.isDir) " and everything in it" else ""}? type y", "") { a ->
+            if (a != "y") { toast("Cancelled"); return@treePrompt }
+            Thread {
+                val ok = ws.delete(e)
+                runOnUiThread {
+                    if (!ok) toast("Delete failed") else {
+                        val open = docs.count { it.uri == e.uri }
+                        toast(if (open > 0) "Deleted. The open tab keeps its text; save as to keep it." else "Deleted ${e.name}")
+                        ws.refresh()
+                    }
+                }
+            }.start()
         }
     }
 
@@ -1459,7 +1523,28 @@ class MainActivity : ComponentActivity() {
         return out.toByteArray()
     }
 
+    private fun recordRecent(key: String, uri: Uri) {
+        val l = (prefs.getString(key, null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
+        l.remove(uri.toString()); l.add(0, uri.toString())
+        prefs.edit().putString(key, l.take(20).joinToString("\n")).apply()
+    }
+
+    private fun recentName(s: String) = android.net.Uri.decode(s.substringAfterLast("%2F").substringAfterLast('/').substringAfterLast(':'))
+
+    private fun showRecentFiles() {
+        val l = prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        if (l.isEmpty()) { toast("No recent files"); return }
+        showList(l.map { s -> PRow(recentName(s)) { openUri(Uri.parse(s)) } }, "Recent files")
+    }
+
+    private fun showRecentFolders() {
+        val l = prefs.getString("recent_folders", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        if (l.isEmpty()) { toast("No recent folders"); return }
+        showList(l.map { s -> PRow(recentName(s)) { openFolder(Uri.parse(s), remember = true) } }, "Recent folders")
+    }
+
     private fun openUri(uri: Uri) {
+        recordRecent("recent_files", uri)
         val existing = docs.indexOfFirst { it.uri == uri }
         if (existing >= 0) { active = existing; return }
         try {
@@ -1600,9 +1685,14 @@ class MainActivity : ComponentActivity() {
         val job = Runnable {
             synchronized(hotLock) {
                 val hot = java.io.File(filesDir, "hot").also { it.mkdirs() }
-                hot.listFiles()?.forEach { it.delete() }
-                items.forEachIndexed { i, p -> runCatching { java.io.File(hot, "$i.txt").writeText(p.second) } }
+                items.forEachIndexed { i, p ->
+                    runCatching {
+                        val tmp = java.io.File(hot, "$i.tmp"); tmp.writeText(p.second)
+                        if (!tmp.renameTo(java.io.File(hot, "$i.txt"))) { java.io.File(hot, "$i.txt").delete(); tmp.renameTo(java.io.File(hot, "$i.txt")) }
+                    }
+                }
                 prefs.edit().putString("hotnames", items.joinToString("\n") { it.first }).apply()
+                hot.listFiles()?.forEach { f -> val n = f.name.substringBefore('.').toIntOrNull(); if (n == null || n >= items.size) f.delete() }
             }
         }
         if (sync) job.run() else Thread(job).start()

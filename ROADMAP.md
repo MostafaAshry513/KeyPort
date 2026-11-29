@@ -115,7 +115,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F22 | CI, release flow, license, docs | 1.7 | v0.11 | - |
 | R01a | Large file policy, light mode, capped preview, remote encoding | 0.9 | v0.18 | - |
 | R01b | Windowed viewer for files over 8 MB | 1.5 | v0.19 | - |
-| R02 | LSP completion popup and signature help | 3.5 | v0.20 | - |
+| R02 | LSP completion popup and signature help | 3.5 | - | - |
 | R03 | Local tree file operations, recent files and folders | 1.2 | - | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | - | - |
 | R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | - | - |
@@ -281,8 +281,10 @@ Acceptance:
 
 ### R03 Local tree file operations, recent files and folders (1.2 points)
 Acceptance:
-- In the tree: new file, new folder, rename, delete (with confirm), copy path, all by keyboard
-- A recent files/folders list (palette) reopens the last 20; deleted files disappear from the tree and open tabs warn
+- In the tree (Ctrl+Shift+E to focus): n new file, Shift+N new folder, F2 rename, Delete delete (type y to confirm), c copy relative path, r refresh; all by keyboard, tree refreshes keeping expanded folders
+- Renaming a file that is open updates its tab; deleting an open file keeps the tab text and says so
+- Ctrl+E lists the last 20 files, "Go: Recent Folders" in the palette lists the last 20 folders; picking one opens it
+- Unsaved-tab hot copy is written to a temp file and renamed (no window where the copy is missing)
 
 ### R04 Remote folder in sidebar tree with create / rename / delete (1.9 points)
 Acceptance:

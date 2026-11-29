@@ -112,6 +112,52 @@ class Workspace(private val context: Context, val treeUri: Uri) {
         repeat(end - index - 1) { rows.removeAt(index + 1) }
     }
 
+    private fun parentUriOf(e: Entry, parentDocId: String) = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId)
+
+    /** Directory docId that new items go into for the selected row (the dir itself, its parent for a file, root when none). */
+    fun targetDirDocId(index: Int): String {
+        val row = rows.getOrNull(index) ?: return rootDocId
+        if (row.entry.isDir) return row.entry.docId
+        val p = parentOf(index)
+        return if (p >= 0) rows[p].entry.docId else rootDocId
+    }
+
+    /** Creates a file or folder; returns the new uri or null. Call off the main thread. */
+    fun create(parentDocId: String, name: String, dir: Boolean): Uri? = try {
+        DocumentsContract.createDocument(context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId),
+            if (dir) DocumentsContract.Document.MIME_TYPE_DIR else "application/octet-stream", name)
+    } catch (_: Exception) { null }
+
+    fun rename(e: Entry, newName: String): Uri? = try {
+        DocumentsContract.renameDocument(context.contentResolver, e.uri, newName)
+    } catch (_: Exception) { null }
+
+    fun delete(e: Entry): Boolean = try {
+        DocumentsContract.deleteDocument(context.contentResolver, e.uri)
+    } catch (_: Exception) { false }
+
+    /** Reload the tree keeping expanded folders open (re-lists each expanded dir). */
+    fun refresh() {
+        val open = rows.filter { it.expanded }.map { it.entry.docId }.toSet()
+        val sel = rows.getOrNull(selected)?.entry?.docId
+        Thread {
+            val out = ArrayList<TreeRow>()
+            fun walk(docId: String, path: String, depth: Int) {
+                for (e in list(docId, path)) {
+                    val r = TreeRow(e, depth)
+                    out.add(r)
+                    if (e.isDir && e.docId in open) { r.expanded = true; walk(e.docId, e.path, depth + 1) }
+                }
+            }
+            walk(rootDocId, "", 0)
+            main.post {
+                rows.clear(); rows.addAll(out)
+                selected = out.indexOfFirst { it.entry.docId == sel }.let { if (it >= 0) it else selected.coerceIn(0, maxOf(0, out.size - 1)) }
+            }
+            scan()
+        }.start()
+    }
+
     /** Index of the parent row of rows[index], or -1. */
     fun parentOf(index: Int): Int {
         val d = rows.getOrNull(index)?.depth ?: return -1
