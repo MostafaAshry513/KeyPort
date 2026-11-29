@@ -132,6 +132,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     var foldableProvider: (() -> List<FoldRange>)? = null
     /** True for the left/only pane, false for the right pane of a split. Folds are kept per pane. */
     var primaryPane = true
+    /** X inside the gutter slot between the line numbers and the divider; [k] 0..1 runs left to right. The slot is [dividerMarginLeft] wide. */
+    private fun gutterX(k: Float) = measureTextRegionOffset() - dividerMarginRight - dividerWidth - dividerMarginLeft + dividerMarginLeft * k
+
+    private fun reserveGutterSlot() { if (rowHeight > 0) setDividerMargin(rowHeight * 1.0f, dividerMarginRight) }
+
+    override fun setTextSize(textSize: Float) { super.setTextSize(textSize); reserveGutterSlot() }
+
     var breakpointProvider: (() -> Set<Int>)? = null
     private val bpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
 
@@ -145,7 +152,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val row = fl?.rowOfLine(line) ?: line
             val cy = row * rh - offsetY + rh / 2f
             if (cy < -rh || cy > height + rh) continue
-            canvas.drawCircle(rh * 0.85f, cy, rh * 0.2f, bpPaint)
+            canvas.drawCircle(gutterX(0.75f), cy, rh * 0.17f, bpPaint)
         }
     }
 
@@ -171,7 +178,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         for (row in first..last) {
             val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
             if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
-            val cx = rh * 0.35f
+            val cx = gutterX(0.28f)
             val cy = row * rh - offsetY + rh / 2f
             arrowPath.reset()
             if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }

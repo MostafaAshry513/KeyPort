@@ -7,6 +7,12 @@ plugins {
 
 android {
     namespace = "app.keyport.ide"
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.systemProperty("roborazzi.test.record", "true"); it.systemProperty("robolectric.graphicsMode", "NATIVE") }
+        }
+    }
     compileSdk = 35
 
     defaultConfig {
@@ -90,6 +96,10 @@ dependencies {
     implementation("com.github.mwiede:jsch:2.28.8")
 
     testImplementation("junit:junit:4.13.2")
+    // JVM screenshot tests (no emulator): see docs/DEV_LOOP.md
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.0")
 }
 
 // language-textmate depends on the published editor artifact; use the vendored fork instead.
