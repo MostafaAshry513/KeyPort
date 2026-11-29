@@ -96,9 +96,9 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F03 | File tree, quick open (fuzzy) | 1.9 | v0.3 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F04 | Find / replace / go to line | 1.4 | v0.4 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F05 | Python completion (jedi) | 3.5 | v0.5 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F06 | Terminal + SSH key login, pinned host key | 5.9 | v0.6 | v0.6, QA 2026-11-29 run 46213827487 |
+| F06 | Terminal + SSH key login, pinned host key | 5.9 | v0.6 | - |
 | F07 | SFTP browse / edit / save remote files | 2.3 | v0.8 | - |
-| F08 | Command palette | 0.7 | v0.7 | v0.7, QA 2026-11-29 run 46213827487 |
+| F08 | Command palette | 0.7 | v0.7 | - |
 | F09 | Find in files (local) and grep on server | 1.4 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F10 | Line commands, Ctrl+D, wrap, zoom | 1.4 | v0.9 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
@@ -107,7 +107,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F14 | Python LSP: hover, definition, references, rename, outline, format | 5.9 | v0.14 | - |
 | F15 | Snippets with tab stops | 1.4 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F16 | Markdown preview | 1.1 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F17 | settings.json tab with live apply | 0.7 | v0.15 | v0.15, QA 2026-11-29 run 46213827487 |
+| F17 | settings.json tab with live apply | 0.7 | v0.15 | - |
 | F18 | Bracket jump, outline for all languages | 0.7 | v0.15 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F19 | Encoding and CRLF safety | 1.5 | v0.16 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F20 | Hot exit, session restore, autosave | 0.9 | v0.12 | - |
