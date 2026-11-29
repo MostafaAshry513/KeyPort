@@ -19,7 +19,9 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
     private var starts = IntArray(0)
     private var ends = IntArray(0)
 
-    init { (editor.tag as? Doc)?.let { if (it.folds.isNotEmpty()) restore(it.folds) } }
+    private fun paneIsPrimary() = (editor as? KpEditor)?.primaryPane ?: true
+
+    init { (editor.tag as? Doc)?.let { val f = it.foldsFor(paneIsPrimary()).copyOf(); if (f.isNotEmpty()) restore(f) } }
 
     // ---------------------------------------------------------------- fold state (all 0-based lines)
 
@@ -92,13 +94,14 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
         var i = 0
         while (i + 1 < snap.size) { if (snap[i + 1] < text.lineCount) fold(snap[i], snap[i + 1]); i += 2 }
         onChange = keepCb
+        (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snapshot())
         editor.postInvalidate()
     }
 
     private fun changed() {
         editor.postInvalidate()
         val snap = snapshot()
-        (editor.tag as? Doc)?.folds = snap
+        (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
         onChange?.invoke(snap)
     }
 

@@ -495,21 +495,31 @@ class MainActivity : ComponentActivity() {
             sb.append(' ').append(Tasks.shellQuote(dest))
             return sb.toString()
         }
-        if (rp != null) { runInTerminal(cmd(), cwd); toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit"); return }
+        if (rp != null) { debugRun(cmd(), cwd); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
         Thread {
             try {
                 remoteFs.exec("mkdir -p /tmp/keyport-run")
                 remoteFs.write(dest, text)
-                runOnUiThread { runInTerminal(cmd(), cwd); toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit") }
+                runOnUiThread { debugRun(cmd(), cwd) }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
         }.start()
     }
 
+    private var debugTerm: TerminalPane? = null
+
+    private fun debugRun(cmd: String, cwd: String) {
+        if (runInTerminal(cmd, cwd)) {
+            debugTerm = term
+            toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit")
+        }
+    }
+
+    /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
     private fun pdbKey(c: String) {
-        val t = term
-        if (t == null || !t.isConnected) { toast("Connect the terminal first"); return }
+        val t = debugTerm
+        if (t == null || !t.isConnected || !terms.contains(t)) { toast("Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
     }
 
@@ -732,10 +742,11 @@ class MainActivity : ComponentActivity() {
             modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
+        ed.primaryPane = primary
         FoldingLayout.install(ed)
             ed.foldableProvider = { paneRanges(ed) }
             ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
-            (ed.layout as? FoldingLayout)?.onChange = { snap -> (ed.tag as? Doc)?.folds = snap }
+            (ed.layout as? FoldingLayout)?.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }
         ed.isFocusableInTouchMode = true
         ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
@@ -787,8 +798,9 @@ class MainActivity : ComponentActivity() {
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp()
                 val keepLine = doc.caretLine; val keepCol = doc.caretCol
+                val savedFolds = doc.foldsFor(primary).copyOf()
                 ed.setText(doc.content)
-                (ed.layout as? FoldingLayout)?.let { fl -> fl.onChange = { snap -> (ed.tag as? Doc)?.folds = snap }; fl.restore(doc.folds) }
+                (ed.layout as? FoldingLayout)?.let { fl -> fl.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }; fl.restore(savedFolds) }
                 runCatching { ed.setSelection(keepLine, keepCol) }.onFailure { runCatching { ed.setSelection(0, 0) } }
                 if (focused) {
                     updateCrumbs(keepLine)

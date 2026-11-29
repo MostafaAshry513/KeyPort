@@ -130,6 +130,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     /** Supplies foldable block ranges for gutter taps (set by MainActivity). */
     var foldableProvider: (() -> List<FoldRange>)? = null
+    /** True for the left/only pane, false for the right pane of a split. Folds are kept per pane. */
+    var primaryPane = true
     var breakpointProvider: (() -> Set<Int>)? = null
     private val bpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
 
