@@ -615,7 +615,11 @@ class MainActivity : ComponentActivity() {
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp()
                 ed.setText(doc.content)
-                if (focused) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}"
+                runCatching { ed.setSelection(0, 0) }
+                if (focused) {
+                    cursorText = "Ln 1, Col 1"
+                    ed.post { if (ed.tag === doc && ed === editor) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}" }
+                }
                 ed.isEditable = !doc.readOnly
                 ed.setEditorLanguage(Syntax.language(doc.scope))
                 if (focus == Focus.EDITOR && focused) ed.requestFocus()
@@ -2228,11 +2232,13 @@ class MainActivity : ComponentActivity() {
     private fun newDoc() {
         docs.add(Doc(null, "untitled.txt", ""))
         active = docs.size - 1
+        cursorText = "Ln 1, Col 1"
     }
 
     private fun switchBy(delta: Int) {
         if (docs.size < 2) return
         active = (active + delta + docs.size) % docs.size
+        cursorText = "Ln 1, Col 1"
     }
 
     private fun cycleTheme() {
