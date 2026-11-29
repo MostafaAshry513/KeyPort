@@ -95,13 +95,13 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F02 | Syntax highlighting, 4 themes | 1.9 | v0.2 | - |
 | F03 | File tree, quick open (fuzzy) | 1.9 | v0.3 | - |
 | F04 | Find / replace / go to line | 1.4 | v0.4 | v0.4, QA 2026-11-29 run 46213827487 |
-| F05 | Python completion (jedi) | 3.5 | v0.5 | - |
+| F05 | Python completion (jedi) | 3.5 | v0.5 | v0.5, QA 2026-11-29 run 46233293950 |
 | F06 | Terminal + SSH key login, pinned host key | 5.9 | v0.6 | v0.6, QA 2026-11-29 run 46213827487 |
 | F07 | SFTP browse / edit / save remote files | 2.3 | v0.8 | - |
 | F08 | Command palette | 0.7 | v0.7 | v0.7, QA 2026-11-29 run 46213827487 |
 | F09 | Find in files (local) and grep on server | 1.4 | v0.10 | - |
 | F10 | Line commands, Ctrl+D, wrap, zoom | 1.4 | v0.9 | - |
-| F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10 | - |
+| F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10 | v0.10, QA 2026-11-29 run 46233293950 |
 | F12 | Git on the VPS: status, diff, commit, pull, push, log | 1.2 | v0.10 | - |
 | F13 | Extra language grammars | 0.7 | v0.10 | - |
 | F14 | Python LSP: hover, definition, references, rename, outline, format | 5.9 | v0.14 | - |
