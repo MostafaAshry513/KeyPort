@@ -338,7 +338,7 @@ class MainActivity : ComponentActivity() {
         ed.typefaceText = Typeface.MONOSPACE
         ed.colorScheme = Syntax.colorScheme()
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
-            if (ed === editor) cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"
+            if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"; scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             scheduleLint()
@@ -1235,25 +1235,34 @@ class MainActivity : ComponentActivity() {
 
     /** Python signature help: shows the function signature in a bar while the cursor is inside call parentheses. */
     private fun scheduleSignature() {
-        val doc = docs.getOrNull(active) ?: return
-        val ed = editor ?: return
-        if (doc.scope != "source.python") { if (sigText.isNotEmpty()) sigText = ""; return }
-        val line = ed.cursor.leftLine
-        val col = ed.cursor.leftColumn
-        val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { return }
-        val ctx = callContext(lineText, col)
+        val doc0 = docs.getOrNull(active) ?: return
+        if (doc0.scope != "source.python") { if (sigText.isNotEmpty()) sigText = ""; return }
         val seq = ++sigSeq
-        if (ctx == null) { if (sigText.isNotEmpty()) sigText = ""; return }
-        val text = doc.content.toString()
-        val uri = lspUri(doc)
-        val (parenCol, commas) = ctx
+        // Evaluate the caret when the timer fires, so auto-closed brackets and fast typing settle first.
         handler.postDelayed({
             if (seq != sigSeq) return@postDelayed
+            val doc = docs.getOrNull(active) ?: return@postDelayed
+            val ed = editor ?: return@postDelayed
+            val line = ed.cursor.leftLine
+            val col = ed.cursor.leftColumn
+            val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { return@postDelayed }
+            val ctx = callContext(lineText, col)
+            android.util.Log.i("KeyPort", "sig: line=$line col=$col ctx=$ctx")
+            if (ctx == null) { if (sigText.isNotEmpty()) sigText = ""; return@postDelayed }
+            val text = doc.content.toString()
+            val uri = lspUri(doc)
+            val (parenCol, commas) = ctx
             Thread {
                 try {
-                    val c = ensureLsp() ?: return@Thread
+                    val c = ensureLsp()
+                    if (c == null) { android.util.Log.w("KeyPort", "sig: no lsp"); return@Thread }
                     lspSync(c, uri, text)
-                    val h = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 4_000).signatureHelp(uri, line, parenCol + 1) }
+                    var h: SignatureHelp? = null
+                    for (attempt in 0..1) {
+                        h = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 15_000).signatureHelp(uri, line, parenCol + 1) }
+                        if (h != null || seq != sigSeq) break
+                    }
+                    android.util.Log.i("KeyPort", "sig: result sigs=${h?.signatures?.size}")
                     runOnUiThread {
                         if (seq != sigSeq) return@runOnUiThread
                         val sig = h?.signatures?.getOrNull(h.activeSignature.coerceAtLeast(0))
@@ -1263,7 +1272,7 @@ class MainActivity : ComponentActivity() {
                             sig.label + if (p != null) "   > $p" else ""
                         }
                     }
-                } catch (_: Throwable) { }
+                } catch (t: Throwable) { android.util.Log.e("KeyPort", "sig: failed", t) }
             }.start()
         }, 250)
     }
