@@ -615,6 +615,7 @@ class MainActivity : ComponentActivity() {
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp()
                 ed.setText(doc.content)
+                if (focused) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}"
                 ed.isEditable = !doc.readOnly
                 ed.setEditorLanguage(Syntax.language(doc.scope))
                 if (focus == Focus.EDITOR && focused) ed.requestFocus()
