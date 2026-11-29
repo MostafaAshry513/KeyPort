@@ -15,6 +15,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -742,8 +745,22 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun TabBar() {
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        val xs = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+        val ws = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+        var viewW by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+        val x = xs[active]; val w = ws[active]
+        androidx.compose.runtime.LaunchedEffect(active, docs.size, x, w, viewW) {
+            if (x == null || w == null || viewW == 0) return@LaunchedEffect
+            val left = scroll.value
+            val right = left + viewW
+            when {
+                x < left -> scroll.animateScrollTo(x)
+                x + w > right -> scroll.animateScrollTo(x + w - viewW)
+            }
+        }
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(rememberScrollState()),
+            Modifier.fillMaxWidth().onSizeChanged { viewW = it.width }.background(Color(0xFF2B2D30)).horizontalScroll(scroll),
         ) {
             docs.forEachIndexed { i, d ->
                 val isActive = i == active
@@ -753,6 +770,7 @@ class MainActivity : ComponentActivity() {
                     fontSize = 13.sp,
                     maxLines = 1,
                     modifier = Modifier
+                        .onGloballyPositioned { c -> xs[i] = c.positionInParent().x.toInt(); ws[i] = c.size.width }
                         .background(if (isActive) Color(0xFF1E1F22) else Color(0xFF2B2D30))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
