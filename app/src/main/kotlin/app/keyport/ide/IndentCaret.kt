@@ -1,0 +1,40 @@
+package app.keyport.ide
+
+import io.github.rosemoe.sora.widget.CodeEditor
+
+/**
+ * Ctrl+] / Ctrl+[ : indent or outdent the lines and keep the caret (or selection) on the same text.
+ * The caret column moves with its line by the width that was added or removed, so it never depends on how the editor
+ * shifts a caret that sits exactly where text is inserted (a caret at column 0 would otherwise stay at column 0).
+ */
+object IndentCaret {
+    /** Columns added (indent) or removed (outdent, as a negative number) on a line with text [s]. */
+    fun delta(s: String, out: Boolean): Int =
+        if (!out) (if (s.isNotEmpty()) 4 else 0)
+        else { val n = s.takeWhile { it == ' ' }.length.coerceAtMost(4); if (n > 0) -n else if (s.startsWith("\t")) -1 else 0 }
+
+    fun apply(ed: CodeEditor, out: Boolean) {
+        val c = ed.cursor
+        val l1 = c.leftLine; val c1 = c.leftColumn; val l2 = c.rightLine; val c2 = c.rightColumn
+        val sel = c.isSelected
+        val t = ed.text
+        val a = minOf(l1, l2)
+        var b = maxOf(l1, l2)
+        if (b > a && sel && (if (l2 >= l1) c2 else c1) == 0) b--
+        val d = (a..b).associateWith { delta(t.getLineString(it), out) }
+        EditOps.indent(ed, out)
+        fun col(line: Int, old: Int): Int = (old + (d[line] ?: 0)).coerceAtLeast(0).coerceAtMost(t.getColumnCount(line))
+        val n1 = col(l1, c1); val n2 = col(l2, c2)
+        if (sel) ed.setSelectionRegion(l1, n1, l2, n2, false) else ed.setSelection(l1, n1)
+    }
+}
+
+/** Layout rules for short and landscape windows with the keyboard up. */
+object Squeeze {
+    /** Hide the terminal panel and the status line so the editor keeps the room. */
+    fun squeezed(imeShown: Boolean, terminalFocus: Boolean, heightDp: Int, widthDp: Int): Boolean =
+        imeShown && !terminalFocus && (heightDp < 480 || widthDp > heightDp)
+
+    /** Use the one-row find bar. */
+    fun compactFind(imeShown: Boolean, heightDp: Int, widthDp: Int): Boolean = heightDp < 480 || (imeShown && widthDp > heightDp)
+}
