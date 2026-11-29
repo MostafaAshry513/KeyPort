@@ -42,6 +42,11 @@ class GitRemote(private val exec: (String) -> String) {
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
     fun checkoutTrack(dir: String, remoteName: String) = git(dir, "checkout --track ${q(remoteName)}")
     fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
+    fun stageAll(dir: String) = git(dir, "add -A")
+    fun unstageAll(dir: String) = git(dir, "reset -q")
+    fun show(dir: String, hash: String) = git(dir, "show --stat --no-color -p ${q(hash)}")
+    fun checkoutCommit(dir: String, hash: String) = git(dir, "checkout ${q(hash)}")
+    fun stashList(dir: String) = git(dir, "stash list")
     fun stashPush(dir: String) = git(dir, "stash push -u")
     fun stashPop(dir: String) = git(dir, "stash pop")
     fun hunks(dir: String, path: String): List<GitHunk> =

@@ -164,6 +164,11 @@ class MainActivity : ComponentActivity() {
         Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
         Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
+        Cmd("Git: Stage All", "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
+        Cmd("Git: Unstage All", "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
+        Cmd("Git: Discard Changes In Current File...", "") { gitDiscard() },
+        Cmd("Git: Browse Log (Enter shows commit)", "") { gitLogList() },
+        Cmd("Git: Stash List", "") { gitRun("Stash list") { git.stashList(remoteFs.cwd) } },
         Cmd("Git: Changed Lines In File", "") { gitHunks() },
         Cmd("Git: Blame Current Line", "") { gitBlame() },
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
@@ -1913,6 +1918,33 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 runOnUiThread { if (rows.isEmpty()) toast("No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun gitDiscard() {
+        val path = docs.getOrNull(active)?.remote ?: run { toast("Open a server file first"); return }
+        promptInput("Type yes to discard ALL uncommitted changes in ${path.substringAfterLast('/')}") { ans ->
+            if (!ans.trim().equals("yes", ignoreCase = true)) { toast("Cancelled"); return@promptInput }
+            Thread {
+                try {
+                    val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
+                    if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                    val untracked = remoteFs.exec("git -C ${shq(root)} ls-files --error-unmatch ${shq(path)} 2>&1 >/dev/null; echo $?").trim().endsWith("1")
+                    val out = git.discard(root, path, untracked)
+                    runOnUiThread { toast(if (out.isBlank()) "Discarded. Close and reopen the tab to reload." else out.take(120)) }
+                } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+            }.start()
+        }
+    }
+
+    private fun gitLogList() {
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val cs = git.log(remoteFs.cwd, 60)
+                val rows = cs.map { c -> PRow("${c.hash.take(8)} ${c.date} ${c.author}: ${c.subject}") { gitRun("show ${c.hash.take(8)}") { git.show(remoteFs.cwd, c.hash) } } }
+                runOnUiThread { if (rows.isEmpty()) toast("No commits (not a git repo?)") else showList(rows, "${rows.size} commits (Enter shows the commit)") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
     }
