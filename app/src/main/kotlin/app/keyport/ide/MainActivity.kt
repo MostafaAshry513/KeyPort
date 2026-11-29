@@ -159,6 +159,13 @@ class MainActivity : ComponentActivity() {
         Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C '${remoteFs.cwd}' push 2>&1") } },
         Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
+        Cmd("Git: Commit Staged", "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
+        Cmd("Git: Switch Branch...", "") { gitBranches() },
+        Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
+        Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
+        Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
+        Cmd("Git: Changed Lines In File", "") { gitHunks() },
+        Cmd("Git: Blame Current Line", "") { gitBlame() },
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
@@ -1887,6 +1894,51 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
+    private fun gitBranches() {
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val bs = git.branches(remoteFs.cwd)
+                val rows = bs.map { b ->
+                    PRow((if (b.current) "* " else "  ") + b.name) {
+                        gitRun("checkout ${b.name}") { git.checkout(remoteFs.cwd, b.name) }
+                    }
+                }
+                runOnUiThread { if (rows.isEmpty()) toast("No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun gitHunks() {
+        val path = docs.getOrNull(active)?.remote ?: run { toast("Open a server file first"); return }
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = remoteFs.exec("git -C '${path.substringBeforeLast('/')}' rev-parse --show-toplevel 2>&1").trim()
+                if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                val hs = git.hunks(root, path)
+                val rows = hs.map { h ->
+                    val tag = when (h.kind) { 'a' -> "added ${h.newCount}"; 'd' -> "deleted ${h.oldCount}"; else -> "changed ${h.newCount}" }
+                    PRow("line ${h.newStart}: $tag") { openRemote(path, h.newStart) }
+                }
+                runOnUiThread { if (rows.isEmpty()) toast("No changes vs HEAD") else showList(rows, "${rows.size} changed hunks (Enter jumps)") }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
+    private fun gitBlame() {
+        val path = docs.getOrNull(active)?.remote ?: run { toast("Open a server file first"); return }
+        val line = (editor?.cursor?.leftLine ?: 0) + 1
+        Thread {
+            try {
+                val root = remoteFs.exec("git -C '${path.substringBeforeLast('/')}' rev-parse --show-toplevel 2>&1").trim()
+                if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                val b = git.blameLine(root, path, line)
+                runOnUiThread { toast(if (b == null) "No blame for line $line" else "${b.hash} ${b.author} ${b.date}: ${b.summary}") }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
     private fun loadGit() {
         palInfo = "Reading git status..."
         Thread {
@@ -1897,11 +1949,16 @@ class MainActivity : ComponentActivity() {
                 val br = git.branch(remoteFs.cwd)
                 val ch = git.status(remoteFs.cwd)
                 val rows = ch.map { c ->
-                    PRow("${c.code} ${c.path}") {
-                        gitRun("diff ${c.path.substringAfterLast('/')}") { git.diffFile(gitRoot, c.path) }
+                    PRow("${c.code} ${c.path}", true) {
+                        Thread {
+                            try {
+                                if (c.isStaged && c.code[1] == ' ') git.unstage(gitRoot, c.path) else git.stage(gitRoot, c.path)
+                            } catch (_: Throwable) {}
+                            runOnUiThread { loadGit() }
+                        }.start()
                     }
                 }
-                runOnUiThread { palRows = rows; paletteSel = 0; palInfo = "branch $br, ${ch.size} changes  (Enter shows diff)" }
+                runOnUiThread { palRows = rows; paletteSel = 0; palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages; Git: Diff Current File shows diff)" }
             } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
         }.start()
     }

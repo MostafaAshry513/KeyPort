@@ -31,6 +31,23 @@ class GitRemote(private val exec: (String) -> String) {
     fun log(dir: String, n: Int): List<GitCommit> =
         parseLog(git(dir, "log -n ${n.coerceIn(1, 1000)} --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short"))
 
+    fun stage(dir: String, path: String) = git(dir, "add -- ${q(path)}")
+    fun unstage(dir: String, path: String) = git(dir, "reset -q HEAD -- ${q(path)}")
+    fun commitStaged(dir: String, msg: String) = git(dir, "commit -m ${q(msg)}")
+    fun stagedDiff(dir: String, path: String) = git(dir, "diff --cached --no-color -U3 -- ${q(path)}")
+    fun discard(dir: String, path: String, untracked: Boolean) =
+        if (untracked) git(dir, "clean -f -- ${q(path)}") else git(dir, "checkout HEAD -- ${q(path)}")
+    fun branches(dir: String): List<GitBranch> =
+        GitParse.parseBranches(git(dir, "branch -a --format=%(HEAD)%x1f%(refname:short)"))
+    fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
+    fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
+    fun stashPush(dir: String) = git(dir, "stash push -u")
+    fun stashPop(dir: String) = git(dir, "stash pop")
+    fun hunks(dir: String, path: String): List<GitHunk> =
+        GitParse.parseHunks(git(dir, "diff HEAD --no-color -U0 -- ${q(path)}"))
+    fun blameLine(dir: String, path: String, line: Int): GitBlame? =
+        GitParse.parseBlame(git(dir, "blame --porcelain -L $line,$line -- ${q(path)}"))
+
     fun branch(dir: String): String {
         val out = git(dir, "rev-parse --abbrev-ref HEAD").trim()
         return out
