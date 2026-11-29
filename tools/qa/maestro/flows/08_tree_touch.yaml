@@ -7,7 +7,7 @@ tags:
 - takeScreenshot:
     path: g08-tree
 - tapOn:
-    text: "p5.py"
+    text: ".*p5\\.py.*"
     retryTapIfNoChange: true
 - takeScreenshot:
     path: g08-tree-opened
