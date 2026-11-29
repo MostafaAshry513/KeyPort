@@ -203,6 +203,40 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         return -1
     }
 
+    /**
+     * While the terminal owns focus but the keyboard is still attached to this editor (the first characters after a tap on the terminal,
+     * while the keyboard animates), text and keys are handed to the terminal instead of being typed here.
+     */
+    var redirectText: ((CharSequence) -> Boolean)? = null
+    var redirectKey: ((android.view.KeyEvent) -> Boolean)? = null
+
+    override fun onCreateInputConnection(attrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+        val base = super.onCreateInputConnection(attrs) ?: return null
+        return object : android.view.inputmethod.InputConnectionWrapper(base, true) {
+            private var held = ""
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                if (text != null && redirectText?.invoke(text) == true) { held = ""; return true }
+                return super.commitText(text, newCursorPosition)
+            }
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                if (redirectText != null && redirectKey != null && text != null && redirectActive()) { held = text.toString(); return true }
+                return super.setComposingText(text, newCursorPosition)
+            }
+            override fun finishComposingText(): Boolean {
+                if (held.isNotEmpty()) { val h = held; held = ""; if (redirectText?.invoke(h) == true) return true }
+                return super.finishComposingText()
+            }
+            override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
+                if (redirectKey?.invoke(event) == true) return true
+                return super.sendKeyEvent(event)
+            }
+        }
+    }
+
+    /** Set by the host: true while the terminal owns focus. */
+    var terminalOwnsFocus: () -> Boolean = { false }
+    private fun redirectActive() = terminalOwnsFocus()
+
     /** Any touch: the host makes this pane the focus owner. */
     var onTouched: (() -> Unit)? = null
 

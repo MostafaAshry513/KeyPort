@@ -40,8 +40,44 @@ object ScrollMath {
     }
 }
 
+/** First match at or after the caret (VS Code behaviour when the find bar opens): "1/2" when the caret is at the first of two. */
+object FindIndex {
+    class R(val start: Int, val end: Int, val index: Int, val count: Int)
+
+    fun firstAtOrAfter(text: String, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int): R? {
+        if (query.isEmpty()) return null
+        val opts = if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet()
+        val re = try { if (regex) Regex(query, opts) else Regex(Regex.escape(query), opts) } catch (_: Exception) { return null }
+        val all = re.findAll(text).filter { it.range.last >= it.range.first }.toList()
+        if (all.isEmpty()) return null
+        val i = all.indexOfFirst { it.range.first >= caret }.let { if (it < 0) 0 else it }
+        return R(all[i].range.first, all[i].range.last + 1, i, all.size)
+    }
+}
+
+/** Runs [step] now and again after each delay until it returns true. [post] schedules a runnable after a delay in ms. */
+object Retry {
+    fun until(post: (Long, Runnable) -> Unit, delays: List<Long>, step: () -> Boolean) {
+        if (step()) return
+        fun go(i: Int) {
+            if (i >= delays.size) return
+            post(delays[i] - (if (i > 0) delays[i - 1] else 0L), Runnable { if (!step()) go(i + 1) })
+        }
+        go(0)
+    }
+}
+
 /** Status line text. Pure so the layout of the line can be unit tested. */
 object StatusLine {
+    /** Short windows: only what fits and matters, never blank. */
+    fun compact(language: String, cursor: String, problems: Int, remote: Boolean, readOnly: Boolean, encoding: String?): String = buildString {
+        append(language.ifEmpty { "Plain text" }).append("  ").append(cursor.ifEmpty { "Ln 1, Col 1" })
+        if (problems > 0) append("  ").append(problems).append(" problems")
+        if (remote) append("  remote")
+        if (readOnly) append("  read-only")
+        if (encoding != null) append("  ").append(encoding)
+    }
+
     const val HINT = "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal"
 
     fun text(

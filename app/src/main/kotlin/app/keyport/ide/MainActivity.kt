@@ -705,7 +705,7 @@ class MainActivity : ComponentActivity() {
                         val ws = workspace
                         if (sidebar) { if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws) }
                         Column(Modifier.weight(1f)) {
-                            TabBar()
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) TabBar()
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
@@ -779,7 +779,8 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             if (!squeezed) Text(
-                                text = StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
+                                text = if (shortH) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
+                                else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
@@ -808,6 +809,9 @@ class MainActivity : ComponentActivity() {
                 KpEditor(ctx).also { ed ->
         ed.primaryPane = primary
         ed.onTouched = { if (focus == Focus.TERMINAL) focus = Focus.EDITOR }
+        ed.terminalOwnsFocus = { focus == Focus.TERMINAL && term != null }
+        ed.redirectText = { t -> if (focus == Focus.TERMINAL) term?.let { it.typeText(t); true } ?: false else false }
+        ed.redirectKey = { ev -> if (focus == Focus.TERMINAL && ev.action == KeyEvent.ACTION_DOWN) term?.let { it.onKey(ev); true } ?: false else false }
         FoldingLayout.install(ed)
             ed.foldableProvider = { paneRanges(ed) }
             ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
@@ -943,26 +947,8 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun FindBar() {
-        val hi = Color.White
-        val lo = Color(0xFF9DA0A8)
-        Column(Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp)) {
-            Text(
-                text = "Find: $findText" + (if (!inReplField) "\u2588" else "") + "   $findInfo   " +
-                    (if (caseSens) "[Aa]" else "[aa]") + (if (useRegex) " [.*]" else " [  ]"),
-                color = if (!inReplField) hi else lo, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
-            )
-            if (replMode) {
-                Text(
-                    text = "Repl: $replText" + (if (inReplField) "\u2588" else ""),
-                    color = if (inReplField) hi else lo, fontSize = 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
-                )
-            }
-            if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 480) Text(
-                text = "Enter next  Shift+Enter prev  Alt+C case  Alt+R regex" +
-                    (if (replMode) "  Tab field  Enter(repl) replace  Ctrl+Enter all" else "  Ctrl+H replace"),
-                color = lo, fontSize = 10.sp, maxLines = 1,
-            )
-        }
+        FindBarView(findText, !inReplField, findInfo, caseSens, useRegex, if (replMode) replText else null,
+            androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480)
     }
 
     @androidx.compose.runtime.Composable
@@ -1181,8 +1167,15 @@ class MainActivity : ComponentActivity() {
     /** Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. */
     private fun syncTerminalFocus() {
         val h = android.os.Handler(android.os.Looper.getMainLooper())
-        val go = { if (focus == Focus.TERMINAL) term?.let { t -> if (!t.hasFocus()) t.requestFocus() else getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t) } }
-        h.post { go() }; h.postDelayed({ go() }, 150)
+        // The pane may not be attached yet (panel just opened, recomposition pending): retry until it really holds focus.
+        Retry.until({ d, r -> h.postDelayed(r, d) }, listOf(50L, 150L, 400L, 900L, 1800L)) {
+            if (focus != Focus.TERMINAL) true
+            else term?.let { t ->
+                if (!t.isAttachedToWindow) false
+                else if (!t.hasFocus()) { t.requestFocus(); false }
+                else { getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t); true }
+            } ?: false
+        }
     }
 
     /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
@@ -1498,10 +1491,21 @@ class MainActivity : ComponentActivity() {
         }
         handler.postDelayed({
             if (focus != Focus.FIND) return@postDelayed
+            if (jump && openJump(ed)) return@postDelayed
             if (jump) runCatching { ed.searcher.gotoNext() }
             refreshInfo()
         }, 150)
     }
+
+    /** Select the first match at or after the caret, so a fresh search reads 1/n. False when it could not (Sora's own jump is used). */
+    private fun openJump(ed: CodeEditor): Boolean = runCatching {
+        val r = FindIndex.firstAtOrAfter(ed.text.toString(), findText, useRegex, !caseSens, ed.cursor.left) ?: return false
+        if (ed.searcher.matchedPositionCount != r.count) return false
+        val p1 = ed.text.indexer.getCharPosition(r.start); val p2 = ed.text.indexer.getCharPosition(r.end)
+        ed.setSelectionRegion(p1.line, p1.column, p2.line, p2.column, true)
+        findInfo = "${r.index + 1}/${r.count}"
+        true
+    }.getOrDefault(false)
 
     private fun refreshInfo() {
         val ed = editor ?: return
