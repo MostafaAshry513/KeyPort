@@ -39,6 +39,7 @@ jobs:
           script: |
             const fs = require('fs');
             let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId && fs.existsSync('tools/qa/PIN_BUILD_RUN')) runId = Number(fs.readFileSync('tools/qa/PIN_BUILD_RUN','utf8').trim());
             if (!runId) {
               const recent = await github.rest.actions.listWorkflowRuns({
                 owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
@@ -171,6 +172,7 @@ jobs:
           script: |
             const fs = require('fs');
             let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId && fs.existsSync('tools/qa/PIN_BUILD_RUN')) runId = Number(fs.readFileSync('tools/qa/PIN_BUILD_RUN','utf8').trim());
             if (!runId) {
               const recent = await github.rest.actions.listWorkflowRuns({
                 owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
