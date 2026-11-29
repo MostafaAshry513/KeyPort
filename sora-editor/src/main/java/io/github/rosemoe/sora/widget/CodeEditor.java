@@ -1700,6 +1700,22 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
         return single * count + lineNumberMarginLeft;
     }
 
+    /** KeyPort: lets the app supply its own non-wordwrap layout (see KEYPORT_CHANGES.md). */
+    public interface LayoutFactory {
+        io.github.rosemoe.sora.widget.layout.Layout create(CodeEditor editor, io.github.rosemoe.sora.text.Content text);
+    }
+
+    private LayoutFactory layoutFactory;
+
+    public void setLayoutFactory(LayoutFactory factory) {
+        this.layoutFactory = factory;
+        if (layout != null) {
+            layout.destroyLayout();
+            layout = null;
+        }
+        createLayout();
+    }
+
     protected void createLayout() {
         createLayout(true);
     }
@@ -1724,6 +1740,8 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
         if (wordwrap) {
             renderer.setCachedLineNumberWidth((int) measureLineNumber());
             layout = new WordwrapLayout(this, text, antiWordBreaking, wordwrapRtlDisplaySupport, null, false);
+        } else if (layoutFactory != null) {
+            layout = layoutFactory.create(this, text);
         } else {
             layout = new LineBreakLayout(this, text);
         }

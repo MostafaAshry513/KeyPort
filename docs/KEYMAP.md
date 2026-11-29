@@ -56,6 +56,8 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Alt+Up / Alt+Down | Move line(s) up / down |
 | Shift+Alt+Up / Shift+Alt+Down | Duplicate line(s) |
 | Ctrl+] / Ctrl+[ | Indent / outdent |
+| Ctrl+Shift+[ | Fold the innermost block around the caret (needs word wrap off) |
+| Ctrl+Shift+] | Unfold the fold on the caret line |
 
 Each line command is a single undo step.
 

@@ -106,14 +106,62 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
         val str = text.toString()
         val needle = str.substring(c.left, c.right)
-        val n = MultiOps.nextOccurrence(str, all(), needle) ?: return
+        // Skip matches inside folded (hidden) lines: no caret may land in a hidden line.
+        val fl = layout as? FoldingLayout
+        val skipped = ArrayList<Sel>()
+        var n: Sel? = null
+        var tries = 0
+        while (tries++ < 200) {
+            val cand = MultiOps.nextOccurrence(str, all() + skipped, needle) ?: break
+            if (fl != null && fl.isHidden(text.indexer.getCharPosition(cand.start).line)) { skipped.add(cand); continue }
+            n = cand
+            break
+        }
+        if (n == null) return
         guarded { extras = extras + primary(); setPrimary(n) }
         ensureSelectionVisible()
         postInvalidate()
     }
 
+    private val foldPaint = Paint().apply { color = 0xFF3574F0.toInt(); style = Paint.Style.FILL }
+    private val foldText = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER }
+
+    /** Draws a "... N lines" chip after each folded line. */
+    private fun drawFoldMarkers(canvas: Canvas) {
+        val fl = layout as? FoldingLayout ?: return
+        val rs = fl.ranges
+        if (rs.isEmpty()) return
+        val rh = rowHeight.toFloat()
+        foldText.textSize = rh * 0.55f
+        for (r in rs) {
+            try {
+                if (r.startLine >= text.lineCount) continue
+                val row = fl.rowOfLine(r.startLine)
+                val top = getRowTop(row) - offsetY.toFloat()
+                if (top + rh < 0 || top > height) continue
+                val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
+                val label = "... ${r.endLine - r.startLine}"
+                val w = foldText.measureText(label) + rh * 0.6f
+                canvas.drawRoundRect(x, top + rh * 0.15f, x + w, top + rh * 0.85f, rh * 0.2f, rh * 0.2f, foldPaint)
+                canvas.drawText(label, x + w / 2f, top + rh * 0.62f, foldText)
+            } catch (_: Exception) { }
+        }
+    }
+
+    /** Jumps, searches and goto-line open the fold that hides their target. */
+    override fun setSelection(line: Int, column: Int, makeItVisible: Boolean, cause: Int) {
+        if (makeItVisible) (layout as? FoldingLayout)?.reveal(line)
+        super.setSelection(line, column, makeItVisible, cause)
+    }
+
+    override fun setSelectionRegion(lineLeft: Int, columnLeft: Int, lineRight: Int, columnRight: Int, makeRightVisible: Boolean, cause: Int) {
+        if (makeRightVisible) (layout as? FoldingLayout)?.reveal(lineLeft)
+        super.setSelectionRegion(lineLeft, columnLeft, lineRight, columnRight, makeRightVisible, cause)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        drawFoldMarkers(canvas)
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text

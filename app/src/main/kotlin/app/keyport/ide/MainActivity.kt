@@ -88,6 +88,50 @@ class MainActivity : ComponentActivity() {
         handler.postDelayed(crumbTask, 400)
     }
 
+    private fun foldLayout(): FoldingLayout? {
+        val l = editor?.layout as? FoldingLayout
+        if (l == null) toast("Turn off word wrap (Alt+Z) to fold")
+        return l
+    }
+
+    private fun docRanges(): List<FoldRange> {
+        val doc = docs.getOrNull(active) ?: return emptyList()
+        return FoldRanges.forFile(doc.name, doc.content.toString().lines())
+    }
+
+    /** Ctrl+Shift+[ : fold the innermost block around the caret that is not folded yet. */
+    private fun foldHere() {
+        val ed = editor ?: return
+        val l = foldLayout() ?: return
+        val line = ed.cursor.leftLine
+        val r = docRanges().filter { it.startLine <= line && line <= it.endLine && !l.isFoldedStart(it.startLine) }
+            .maxByOrNull { it.startLine }
+        if (r == null) { toast("No block to fold here"); return }
+        if (!l.fold(r.startLine, r.endLine)) { toast("Already folded"); return }
+        if (line > r.startLine) ed.setSelection(r.startLine, ed.text.getColumnCount(r.startLine), false)
+    }
+
+    /** Ctrl+Shift+] : unfold the fold on the caret line. */
+    private fun unfoldHere() {
+        val ed = editor ?: return
+        val l = foldLayout() ?: return
+        if (!l.unfoldAt(ed.cursor.leftLine)) toast("Nothing folded on this line")
+    }
+
+    private fun foldAllBlocks() {
+        val ed = editor ?: return
+        val l = foldLayout() ?: return
+        val rs = docRanges()
+        val top = rs.filter { r -> rs.none { o -> o !== r && o.startLine <= r.startLine && r.endLine <= o.endLine && (o.startLine != r.startLine || o.endLine != r.endLine) } }
+        var n = 0
+        for (r in top) if (l.fold(r.startLine, r.endLine)) n++
+        val cl = ed.cursor.leftLine
+        if (l.isHidden(cl)) { val r = l.ranges.first { cl > it.startLine && cl <= it.endLine }; ed.setSelection(r.startLine, ed.text.getColumnCount(r.startLine), false) }
+        toast("Folded $n blocks")
+    }
+
+    private fun unfoldAllBlocks() { foldLayout()?.unfoldAll() }
+
     /** Selects the innermost block around the selection; running it again grows to the parent block. */
     private fun selectBlock() {
         val doc = docs.getOrNull(active) ?: return
@@ -212,6 +256,10 @@ class MainActivity : ComponentActivity() {
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
         Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
         Cmd("Go: Current Block Range", "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
+        Cmd("Fold: Fold Block At Caret", "Ctrl+Shift+[") { foldHere() },
+        Cmd("Fold: Unfold Block At Caret", "Ctrl+Shift+]") { unfoldHere() },
+        Cmd("Fold: Fold All Blocks", "") { foldAllBlocks() },
+        Cmd("Fold: Unfold All", "") { unfoldAllBlocks() },
         Cmd("Go: Select Current Block (repeat for the parent block)", "") { selectBlock() },
         Cmd("Git: Stage All", "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
         Cmd("Git: Unstage All", "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
@@ -628,6 +676,7 @@ class MainActivity : ComponentActivity() {
             modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
+        FoldingLayout.install(ed)
         ed.isFocusableInTouchMode = true
         ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
@@ -987,8 +1036,8 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
-                    KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, false) }; return true }
-                    KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, true) }; return true }
+                    KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { EditOps.indent(it, false) }; return true }
+                    KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { EditOps.indent(it, true) }; return true }
                     KeyEvent.KEYCODE_H -> { if (shift) startReplace(false) else openFind(true); return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
                     KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true } else if (focus != Focus.PALETTE) { showRecentFiles(); return true }
