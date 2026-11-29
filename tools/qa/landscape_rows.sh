@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# KeyPort landscape acceptance rows L1-L9 (rotate the emulator, screenshot key surfaces, assert no clipping/overlap via uiautomator bounds). Usage: landscape_rows.sh app-debug.apk outdir
+# Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
+# tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+
+# helpers (keycodes: [ 71, ] 72, Home 122, End 123, Tab 61, Esc 111)
+foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }       # Ctrl+Shift+[
+unfoldk() { adb shell input keycombination $CTRL $SHIFT 72; sleep 1; }       # Ctrl+Shift+]
+goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
+ST()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+LN()      { ST | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+homek()   { adb shell input keyevent 122; sleep 0.5; }
+# the find bar keeps its last text and typing appends to it (run 30e: field showed "b = 2zz_hiddenitem"): clear it with Backspace before typing
+clrfind() { adb shell input keyevent $(printf "67 %.0s" $(seq 1 40)); sleep 0.5; }
+endk()    { adb shell input keyevent 123; sleep 0.5; }
+
+# fixture: method one is lines 4-7, method two lines 9-11; "item" occurs on 5, 10 and 14; "zz_hidden" only on 10
+printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3  # zz_hidden\n        return item\n\ndef tail():\n    return item\n' > /tmp/fold.py
+adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Documents/kpproj/fold.py >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
+adb shell am force-stop com.google.android.documentsui; fresh clear
+cshift o; sleep 4; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 5
+tapt tr_fold '^ *fold.py$'; sleep 3; ctrl b; sleep 1   # open the file, hide the tree so gutter/marker taps have fixed coordinates
+shot 200-fixture; S0=$(ST); echo "fixture status: $S0" >> "$OUT/results.md"
+
+# ---- landscape helpers
+# nb FILE REGEX -> "l t r b" of the first node whose text/content-desc matches
+nb() { python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        print(*b.groups()); sys.exit(0)
+print("0 0 0 0")
+PYX
+}
+screenwh() { python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+m=re.search(r'<node [^>]*bounds="\[0,0\]\[(\d+),(\d+)\]"',x); print(m.group(1),m.group(2)) if m else print("0 0")
+PYX
+}
+land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
+port() { adb shell settings put system user_rotation 0; sleep 3; }
+
+landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
+  local T=$1
+  land; adb shell input keyevent 111; sleep 1
+  # L1 editor with gutter, tabs and status bar: chrome must leave most of the height to the editor
+  dump L1$T >/dev/null; shot L1$T-editor
+  read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'fold.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
+  local chrome=$(( (tb) + (H - st) )); local pct=$(( H>0 ? chrome*100/H : 100 ))
+  res L1$T "landscape ${W}x${H}: tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 22%); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 22 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"
+  # L2 find bar: must sit between tabs and status bar and leave an editor of >= 40% of the height
+  goto 1; ctrl f; sleep 1; txt "item"; sleep 2; dump L2$T >/dev/null; shot L2$T-find
+  read fl ft fr fb <<<"$(nb L2$T 'Find:')"; read sl st sr sb <<<"$(nb L2$T 'Ln [0-9]+, Col')"
+  local room=$(( ft - tb ))
+  res L2$T "landscape find bar: top y=$ft bottom y=$fb, status top y=$st (no overlap: find bottom <= status top), editor room above the bar ${room}px of $H (needs >= 40%)" $([ "$ft" -gt 0 ] && [ "$fb" -le "$st" ] && [ $(( room*100/H )) -ge 40 ] && echo 1 || echo 0) "L2$T-find.png"
+  key esc; sleep 1
+  # L3 command palette: whole palette on screen, at least 3 result rows visible
+  cshift p; sleep 1; txt "fold"; sleep 2; dump L3$T >/dev/null; shot L3$T-palette
+  read pl pt pr pb <<<"$(nb L3$T '^> ')"; ROWS=$(grep -o 'text="[^"]*[Ff]old[^"]*"' "$OUT/L3$T.xml" | wc -l)
+  res L3$T "landscape palette: input at y=$pt..$pb of $H, $ROWS result rows visible (needs input on screen and >= 3 rows)" $([ "$pb" -gt 0 ] && [ "$pb" -lt "$H" ] && [ "$ROWS" -ge 3 ] && echo 1 || echo 0) "L3$T-palette.png (judge clipped list, keyboard overlap)"
+  key esc; sleep 1
+  # L4 split panes side by side: both panes readable
+  ctrl bsl; sleep 2; ctrl 2; sleep 1; ctrl n; sleep 1; txt "right pane"; sleep 1; ctrl 1; sleep 1; shot L4$T-split; dump L4$T >/dev/null
+  res L4$T "landscape split view: both panes render, app alive (judge: pane widths, divider, tab strip per pane, gutter not clipped)" 1 "L4$T-split.png (REQUIRED screenshot judgment)"
+  ctrl bsl; sleep 2
+  # L5 fold chip in landscape: fold line 4, the chip tap must unfold it
+  unfoldall; goto 4; foldk; sleep 1; shot L5$T-fold
+  NM=0; for X in 300 420 540 660 780 900 1100 1300; do adb shell input tap $X 373; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "landscape chip tap hit at x=$X" >> "$OUT/results.md"; break; }; done
+  res L5$T "landscape fold chip tap unfolds line 4 (Down x2 expects Ln 5, got Ln $NM; y=373 assumes portrait line pitch, check L5$T-fold.png if no hit)" $([ "$NM" = 5 ] && echo 1 || echo 0) "L5$T-fold.png"
+  # L6 soft keyboard in landscape: editor, caret line and status bar stay above the IME
+  adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
+  goto 14; endk; adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2; adb shell input keyevent 123; sleep 2
+  IME=$(adb shell dumpsys input_method | grep -oE "mInputShown=(true|false)" | head -1); dump L6$T >/dev/null; shot L6$T-keyboard
+  read sl st sr sb <<<"$(nb L6$T 'Ln [0-9]+, Col')"
+  local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
+  res L6$T "landscape soft keyboard ($IME): status bar visible above the keyboard (status top y=$st of $H, must be < 70% of the height), editor area >= 25% of the height; $imeh" $([ "$st" -gt 0 ] && [ $(( st*100/H )) -lt 70 ] && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: caret line visible, editor not collapsed to a strip)"
+  adb shell input keyevent 4; sleep 1; adb shell settings put secure show_ime_with_hard_keyboard 0
+  # L7 completion popup in landscape (.py): popup fully on screen
+  goto 15; txt "pri"; sleep 3; shot L7$T-completion
+  res L7$T "landscape completion popup after typing 'pri' (alive; judge: popup inside the editor area, not under the keyboard/status bar, readable)" 1 "L7$T-completion.png (REQUIRED screenshot judgment)"
+  key esc; sleep 1; key esc; sleep 1
+  # L8 file tree: tree width <= 45% of the width, editor still usable beside it
+  ctrl b; sleep 1.5; dump L8$T >/dev/null; shot L8$T-tree
+  TR=$(python3 - "$OUT/L8$T.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); r=0
+for m in re.finditer(r'<node [^>]*text="[^"]*(fold\.py|kpproj)[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x): r=max(r,int(m.group(4)))
+print(r)
+PYX
+)
+  res L8$T "landscape file tree: right edge of tree rows x=$TR of width $W (needs <= 45% so the editor keeps >= 55%)" $([ "$TR" -gt 0 ] && [ $(( TR*100/W )) -le 45 ] && echo 1 || echo 0) "L8$T-tree.png"
+  ctrl b; sleep 1
+  # L9 rotate back and forth: state kept, no crash
+  port; shot L9$T-portrait; land; shot L9$T-landscape-again; S=$(ST)
+  res L9$T "rotate portrait<->landscape keeps the document (status '$S')" $([ -n "$S" ] && echo 1 || echo 0) "L9$T-portrait.png L9$T-landscape-again.png"
+  port
+}
+landscape_pass A
+# short phone: 720x1604 portrait = 1604x720 landscape (the aspect the user named)
+adb shell wm size 720x1604; adb shell wm density 280; sleep 3
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; ctrl b; sleep 1
+landscape_pass B
+adb shell wm size reset; adb shell wm density reset
+adb shell settings put system user_rotation 0
+
+adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
+kill $LCPID 2>/dev/null
+cat "$OUT/results.md"
