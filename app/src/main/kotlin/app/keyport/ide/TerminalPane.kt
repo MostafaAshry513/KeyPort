@@ -66,10 +66,25 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         return true
     }
 
+    private val early = EarlyInput()
+    private val readyCheck = Runnable { markShellReady() }
+
+    private fun writeShell(sh: TerminalSession, s: String) { val b = s.toByteArray(); sh.write(b, 0, b.size) }
+
+    private fun markShellReady() {
+        ui.removeCallbacks(readyCheck)
+        if (early.ready) return
+        val q = early.markReady()
+        val sh = shell
+        if (sh != null && q.isNotEmpty()) writeShell(sh, q)
+    }
+
     private fun sendRaw(s: String) {
         val sh = shell
-        if (sh != null) { val b = s.toByteArray(); sh.write(b, 0, b.size) } else out.write(s)
+        if (sh != null) { val now = early.offer(s) ?: return; writeShell(sh, now) } else out.write(s)
     }
+
+    internal val shellReady: Boolean get() = early.ready
 
     private fun startShell(cols: Int, rows: Int): Boolean {
         return try {
@@ -84,7 +99,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             val s = TerminalSession(sh, home, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
             s.updateSize(cols, rows)
             val e = s.emulator ?: return false
+            early.reset()
             shell = s; emu = e; title = LocalShell.title(sh)
+            ui.postDelayed(readyCheck, 2500)   // fallback when the prompt is never recognised
             true
         } catch (_: Throwable) { false }
     }
@@ -139,7 +156,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     private val client = object : TerminalSessionClient {
-        override fun onTextChanged(s: TerminalSession?) { postInvalidate() }
+        override fun onTextChanged(s: TerminalSession?) {
+            postInvalidate()
+            if (!early.ready && s != null && s === shell) ui.post { if (!early.ready && PromptCheck.looksReady(s.emulator?.screen?.transcriptText ?: "")) markShellReady() }
+        }
         override fun onTitleChanged(s: TerminalSession?) {}
         override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell() } }
         override fun onCopyTextToClipboard(s: TerminalSession?, text: String?) { copy(text ?: "") }
@@ -247,7 +267,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     fun paste() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val t = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() ?: return
-        if (connected || shell != null) emu?.paste(t) else { line.append(t.replace("\n", " ")); print(t.replace("\n", " ")) }
+        if (shell != null) sendRaw(t.replace("\r\n", "\r").replace('\n', '\r')) else if (connected) emu?.paste(t) else { line.append(t.replace("\n", " ")); print(t.replace("\n", " ")) }
     }
 
     fun onKey(ev: KeyEvent): Boolean {

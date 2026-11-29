@@ -1130,8 +1130,8 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
-                    KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false) }; return true }
-                    KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { IndentCaret.apply(it, true) }; return true }
+                    KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false); syncCaretStatus(it) }; return true }
+                    KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { IndentCaret.apply(it, true); syncCaretStatus(it) }; return true }
                     KeyEvent.KEYCODE_H -> { if (shift) startReplace(false) else openFind(true); return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
                     KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true } else if (focus != Focus.PALETTE) { showRecentFiles(); return true }
@@ -1591,6 +1591,13 @@ class MainActivity : ComponentActivity() {
         wrap = !wrap
         editor?.setWordwrap(wrap, true, true)
         toast(if (wrap) "Word wrap on" else "Word wrap off")
+    }
+
+    /** The status line follows the caret itself after an indent, so a late selection event or a stale saved caret cannot leave an old column. */
+    private fun syncCaretStatus(ed: CodeEditor) {
+        val l = ed.cursor.leftLine; val c = ed.cursor.leftColumn
+        cursorText = "Ln ${l + 1}, Col ${c + 1}"
+        docs.getOrNull(active)?.takeIf { ed.tag === it }?.let { it.caretLine = l; it.caretCol = c }
     }
 
     private fun editOp(f: (CodeEditor) -> Unit) {
@@ -2674,7 +2681,8 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString(key, l.take(20).joinToString("\n")).apply()
     }
 
-    private fun recentName(s: String) = android.net.Uri.decode(s.substringAfterLast("%2F").substringAfterLast('/').substringAfterLast(':'))
+    private fun recentName(s: String): String = RecentNames.get(prefs.getString("recent_names", null), s)
+        ?: android.net.Uri.decode(s.substringAfterLast("%2F").substringAfterLast('/').substringAfterLast(':'))
 
     private fun pruneRecent(old: Uri, new: Uri?) {
         val l = (prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()).toMutableList()
@@ -2700,9 +2708,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openUri(uri: Uri) {
-        recordRecent("recent_files", uri)
         val existing = docs.indexOfFirst { it.uri == uri }
-        if (existing >= 0) { active = existing; return }
+        if (existing >= 0) { recordRecent("recent_files", uri); active = existing; return }
         try {
             contentResolver.takePersistableUriPermission(
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
@@ -2730,9 +2737,13 @@ class MainActivity : ComponentActivity() {
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
                     docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr); it.diskMtime = diskMtimeOf(uri) })
+                    recordRecent("recent_files", uri)
+                    prefs.edit().putString("recent_names", RecentNames.put(prefs.getString("recent_names", null), uri.toString(), name)).apply()
                     active = docs.size - 1
                     pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                 }
+            } catch (e: SecurityException) {
+                runOnUiThread { toast("No permission to read this file (the sender did not grant access)") }
             } catch (e: Exception) {
                 runOnUiThread { toast("Open failed: ${e.message}") }
             }
