@@ -1,0 +1,137 @@
+package app.keyport.ide
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import io.github.rosemoe.sora.event.ContentChangeEvent
+import io.github.rosemoe.sora.event.SelectionChangeEvent
+import io.github.rosemoe.sora.widget.CodeEditor
+
+/**
+ * CodeEditor with extra carets. Sora's own cursor is the primary caret; [extras] holds the others.
+ * Edits are replayed on all carets as one batch (one undo step). Any change that did not come from
+ * here (tap, undo, other command) drops the extra carets.
+ */
+class KpEditor(ctx: Context) : CodeEditor(ctx) {
+    var extras: List<Sel> = emptyList()
+        private set
+    private var busy = false
+    private val caretPaint = Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
+    private val selPaint = Paint().apply { color = 0x553574F0; style = Paint.Style.FILL }
+
+    init {
+        subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) clearExtras() }
+        subscribeAlways(ContentChangeEvent::class.java) { if (!busy) clearExtras() }
+    }
+
+    val active get() = extras.isNotEmpty()
+
+    fun clearExtras() {
+        if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
+    }
+
+    private fun primary(): Sel {
+        val c = cursor
+        return Sel(c.left, c.right)
+    }
+
+    private fun all(): List<Sel> = MultiOps.normalize(extras + primary())
+
+    private inline fun guarded(f: () -> Unit) {
+        busy = true
+        try { f() } finally { busy = false }
+    }
+
+    private fun setPrimary(s: Sel) {
+        val a = text.indexer.getCharPosition(s.anchor)
+        val h = text.indexer.getCharPosition(s.head)
+        setSelectionRegion(a.line, a.column, h.line, h.column)
+    }
+
+    /** Apply replacements to all carets; the former primary stays primary. */
+    private fun applyReps(make: (String, List<Sel>) -> List<Rep>) {
+        val content = text
+        val str = content.toString()
+        val sels = all()
+        val prim = primary()
+        val pIdx = sels.indexOfFirst { it.start <= prim.start && prim.end <= it.end }.coerceAtLeast(0)
+        val reps = make(str, sels)
+        if (reps.isEmpty()) return
+        val (_, carets) = MultiOps.apply(str, reps)
+        guarded {
+            content.beginBatchEdit()
+            try {
+                for (r in reps.asReversed()) content.replace(r.start, r.end, r.text)
+            } finally { content.endBatchEdit() }
+            val newSels = carets.map { Sel(it, it) }
+            val pi = pIdx.coerceAtMost(newSels.size - 1)
+            setPrimary(newSels[pi])
+            extras = newSels.filterIndexed { i, _ -> i != pi }
+            ensureSelectionVisible()
+        }
+        postInvalidate()
+    }
+
+    fun type(s: String) = applyReps { _, sels -> MultiOps.typed(sels, s) }
+    fun backspace() = applyReps { t, sels -> MultiOps.backspace(t, sels) }
+    fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
+    fun newline() = applyReps { t, sels -> MultiOps.newline(t, sels) }
+    fun paste(clip: String) = applyReps { _, sels -> MultiOps.paste(sels, clip) }
+
+    fun move(key: Char, extend: Boolean) {
+        val str = text.toString()
+        val sels = MultiOps.move(str, all(), key, extend)
+        val prim = primary()
+        val moved = MultiOps.move(str, listOf(prim), key, extend).first()
+        guarded {
+            setPrimary(moved)
+            extras = sels.filter { !(it.start == moved.start && it.end == moved.end) }
+            ensureSelectionVisible()
+        }
+        postInvalidate()
+    }
+
+    fun addCaretLine(down: Boolean) {
+        val n = MultiOps.addLine(text.toString(), all(), down) ?: return
+        guarded { extras = extras + primary(); setPrimary(n) }
+        postInvalidate()
+    }
+
+    /** Ctrl+D: first press selects the word, later presses add the next occurrence as a new cursor. */
+    fun addNextOccurrence() {
+        val c = cursor
+        if (!c.isSelected) {
+            selectWord(c.leftLine, c.leftColumn)
+            return
+        }
+        val str = text.toString()
+        val needle = str.substring(c.left, c.right)
+        val n = MultiOps.nextOccurrence(str, all(), needle) ?: return
+        guarded { extras = extras + primary(); setPrimary(n) }
+        ensureSelectionVisible()
+        postInvalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (extras.isEmpty()) return
+        val rh = rowHeight.toFloat()
+        val content = text
+        for (s in extras) {
+            try {
+                if (!s.empty) {
+                    val a = content.indexer.getCharPosition(s.start)
+                    val b = content.indexer.getCharPosition(s.end)
+                    if (a.line == b.line) {
+                        val y = getCharOffsetY(a.line, a.column)
+                        canvas.drawRect(getCharOffsetX(a.line, a.column), y - rh, getCharOffsetX(b.line, b.column), y, selPaint)
+                    }
+                }
+                val h = content.indexer.getCharPosition(s.head)
+                val x = getCharOffsetX(h.line, h.column)
+                val y = getCharOffsetY(h.line, h.column)
+                canvas.drawRect(x, y - rh, x + 3f, y, caretPaint)
+            } catch (_: Exception) { }
+        }
+    }
+}

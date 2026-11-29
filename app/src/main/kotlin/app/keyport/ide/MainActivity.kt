@@ -322,7 +322,7 @@ class MainActivity : ComponentActivity() {
             onRelease = { ed -> if (ed === ed1) ed1 = null; if (ed === ed2) ed2 = null; ed.release() },
             modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
-                CodeEditor(ctx).also { ed ->
+                KpEditor(ctx).also { ed ->
         ed.setTextSize(fontSize)
         ed.tabWidth = tabSize
         ed.props.stickyScroll = true
@@ -500,6 +500,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun multiKey(event: KeyEvent): Boolean {
+        val ed = editor as? KpEditor ?: return false
+        val ctrl = event.isCtrlPressed
+        val alt = event.isAltPressed
+        val shift = event.isShiftPressed
+        val k = event.keyCode
+        if (ctrl && alt && !shift && (k == KeyEvent.KEYCODE_DPAD_DOWN || k == KeyEvent.KEYCODE_DPAD_UP)) {
+            ed.addCaretLine(k == KeyEvent.KEYCODE_DPAD_DOWN); return true
+        }
+        if (ctrl && !alt && !shift && k == KeyEvent.KEYCODE_D) { ed.addNextOccurrence(); return true }
+        if (!ed.active) return false
+        if (k == KeyEvent.KEYCODE_ESCAPE) { ed.clearExtras(); return true }
+        if (ctrl && !alt && k == KeyEvent.KEYCODE_V && !shift) {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+            if (t.isNotEmpty()) ed.paste(t)
+            return true
+        }
+        if (ctrl || alt || event.isMetaPressed) return false
+        when (k) {
+            KeyEvent.KEYCODE_DEL -> { ed.backspace(); return true }
+            KeyEvent.KEYCODE_FORWARD_DEL -> { ed.deleteForward(); return true }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { ed.newline(); return true }
+            KeyEvent.KEYCODE_TAB -> { ed.type(" ".repeat(tabSize)); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { ed.move('L', shift); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { ed.move('R', shift); return true }
+            KeyEvent.KEYCODE_MOVE_HOME -> { ed.move('H', shift); return true }
+            KeyEvent.KEYCODE_MOVE_END -> { ed.move('E', shift); return true }
+        }
+        val u = event.unicodeChar
+        if (u >= 32 && u != 127) { ed.type(String(Character.toChars(u))); return true }
+        return false
+    }
+
     // Keyboard-first: shortcuts are handled before any view sees the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         bigViewer?.let { v ->
@@ -524,6 +558,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
             KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
         }
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
             !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) snippetSession = null

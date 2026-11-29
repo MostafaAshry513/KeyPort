@@ -1,0 +1,129 @@
+package app.keyport.ide
+
+/** A selection range in char offsets. [anchor] is where it started, [head] is the caret. */
+data class Sel(val anchor: Int, val head: Int) {
+    val start get() = minOf(anchor, head)
+    val end get() = maxOf(anchor, head)
+    val empty get() = anchor == head
+}
+
+/** One text replacement: [start, end) becomes [text]. */
+data class Rep(val start: Int, val end: Int, val text: String)
+
+/** Pure multi-cursor logic on plain strings. No Android types, so it can be unit tested on the JVM. */
+object MultiOps {
+    /** Sort by start and merge overlapping or touching-empty ranges. Returns merged list. */
+    fun normalize(sels: List<Sel>): List<Sel> {
+        val s = sels.sortedWith(compareBy({ it.start }, { it.end }))
+        val out = ArrayList<Sel>()
+        for (x in s) {
+            val last = out.lastOrNull()
+            if (last != null && (x.start < last.end || (x.start == last.start && x.end == last.end) ||
+                    (x.empty && x.start == last.end) || (last.empty && last.start == x.start))) {
+                if (x.end > last.end) out[out.size - 1] = Sel(last.start, x.end)
+            } else out.add(x)
+        }
+        return out
+    }
+
+    /**
+     * Turn [reps] (sorted ascending, non overlapping) into the resulting text and the caret
+     * offset after each replacement (in the new text).
+     */
+    fun apply(text: String, reps: List<Rep>): Pair<String, List<Int>> {
+        val sb = StringBuilder()
+        val carets = ArrayList<Int>()
+        var pos = 0
+        for (r in reps) {
+            sb.append(text, pos, r.start)
+            sb.append(r.text)
+            carets.add(sb.length)
+            pos = r.end
+        }
+        sb.append(text, pos, text.length)
+        return sb.toString() to carets
+    }
+
+    fun typed(sels: List<Sel>, s: String): List<Rep> = sels.map { Rep(it.start, it.end, s) }
+
+    fun backspace(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (it.empty) { if (it.start > 0) Sel(it.start - 1, it.start) else it } else it
+    }).filter { !it.empty }.map { Rep(it.start, it.end, "") }
+
+    fun deleteForward(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
+        if (it.empty) { if (it.end < text.length) Sel(it.start, it.start + 1) else it } else it
+    }).filter { !it.empty }.map { Rep(it.start, it.end, "") }
+
+    fun lineStart(text: String, off: Int): Int {
+        var i = off.coerceIn(0, text.length)
+        while (i > 0 && text[i - 1] != '\n') i--
+        return i
+    }
+
+    fun lineEnd(text: String, off: Int): Int {
+        var i = off.coerceIn(0, text.length)
+        while (i < text.length && text[i] != '\n') i++
+        return i
+    }
+
+    /** Newline plus the leading whitespace of the caret's line. */
+    fun newline(text: String, sels: List<Sel>): List<Rep> = sels.map {
+        val ls = lineStart(text, it.start)
+        var k = ls
+        while (k < text.length && (text[k] == ' ' || text[k] == '\t') && k < it.start) k++
+        Rep(it.start, it.end, "\n" + text.substring(ls, k))
+    }
+
+    /** Paste: when the clipboard has exactly one line per cursor, give each cursor one line. */
+    fun paste(sels: List<Sel>, clip: String): List<Rep> {
+        val lines = clip.removeSuffix("\n").split("\n")
+        return if (lines.size == sels.size && sels.size > 1) sels.mapIndexed { i, s -> Rep(s.start, s.end, lines[i]) }
+        else sels.map { Rep(it.start, it.end, clip) }
+    }
+
+    fun move(text: String, sels: List<Sel>, key: Char, extend: Boolean): List<Sel> = normalize(sels.map { s ->
+        val nh = when (key) {
+            'L' -> if (!extend && !s.empty) s.start else (s.head - 1).coerceAtLeast(0)
+            'R' -> if (!extend && !s.empty) s.end else (s.head + 1).coerceAtMost(text.length)
+            'H' -> lineStart(text, s.head)
+            else -> lineEnd(text, s.head)
+        }
+        if (extend) Sel(s.anchor, nh) else Sel(nh, nh)
+    })
+
+    /** Caret one line down/up from the extreme existing caret, same column (clamped). Null if none. */
+    fun addLine(text: String, sels: List<Sel>, down: Boolean): Sel? {
+        val ref = if (down) sels.maxByOrNull { it.head } else sels.minByOrNull { it.head }
+        ref ?: return null
+        val ls = lineStart(text, ref.head)
+        val col = ref.head - ls
+        val target: Int
+        if (down) {
+            val le = lineEnd(text, ref.head)
+            if (le >= text.length) return null
+            val ns = le + 1
+            target = ns + minOf(col, lineEnd(text, ns) - ns)
+        } else {
+            if (ls == 0) return null
+            val ps = lineStart(text, ls - 1)
+            target = ps + minOf(col, (ls - 1) - ps)
+        }
+        if (sels.any { it.start <= target && target <= it.end }) return null
+        return Sel(target, target)
+    }
+
+    /** Next occurrence of [needle] after the last selection, wrapping, skipping ones already selected. */
+    fun nextOccurrence(text: String, sels: List<Sel>, needle: String): Sel? {
+        if (needle.isEmpty()) return null
+        val from = sels.maxOf { it.end }
+        var i = text.indexOf(needle, from)
+        if (i < 0) i = text.indexOf(needle)
+        var guard = 0
+        while (i >= 0 && guard++ < sels.size + 2) {
+            val c = i
+            if (sels.none { it.start == c && it.end == c + needle.length }) return Sel(c, c + needle.length)
+            i = text.indexOf(needle, c + 1)
+        }
+        return null
+    }
+}
