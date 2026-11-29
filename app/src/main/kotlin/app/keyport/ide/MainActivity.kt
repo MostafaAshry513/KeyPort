@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -699,8 +700,11 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 val bg = Color(0xFF1E1F22)
                 val shortH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
-                val squeezed = shortH && imeShown && focus != Focus.TERMINAL
-                Box(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
+                val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+                val squeezed = Squeeze.squeezed(imeShown, focus == Focus.TERMINAL, cfg.screenHeightDp, cfg.screenWidthDp)
+                // Landscape hides the status bar; padding for it would leave an empty strip at the top.
+                val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
+                Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
                         if (sidebar) { if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws) }
@@ -952,7 +956,7 @@ class MainActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun FindBar() {
         FindBarView(findText, !inReplField, findInfo, caseSens, useRegex, if (replMode) replText else null,
-            androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480)
+            androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) })
     }
 
     @androidx.compose.runtime.Composable
@@ -1126,8 +1130,8 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
-                    KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { EditOps.indent(it, false) }; return true }
-                    KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { EditOps.indent(it, true) }; return true }
+                    KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false) }; return true }
+                    KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { IndentCaret.apply(it, true) }; return true }
                     KeyEvent.KEYCODE_H -> { if (shift) startReplace(false) else openFind(true); return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
                     KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true } else if (focus != Focus.PALETTE) { showRecentFiles(); return true }
