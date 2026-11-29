@@ -159,6 +159,10 @@ for m in re.finditer(r'<node [^>]*>',x):
 sys.exit(1)
 PYX
 }
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 # ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
@@ -366,12 +370,12 @@ KBN=$(adb shell run-as $PKG cat files/keybindings.json 2>/dev/null | grep -c 'ct
 fresh; adb shell input tap 400 600; sleep 1; txt "OLDX"; sleep 1; B=$(texts k0 | grep -c "OLDX"); adb shell input keycombination $CTRL $ALT ${K[x]}; sleep 2; shot 98-userbind; A=$(texts k1 | grep -c "OLDX"); NC=$(grep -c "Ln 1, Col 1" $OUT/k1.xml)
 res R08 "user binding ctrl+alt+x -> file.new: a new empty tab becomes active (OLDX editor text nodes $B -> $A; tab strip is clipped so tab count is not asserted)" $([ "$B" -gt 0 ] && [ "$A" = 0 ] && echo 1 || echo 0) "see 98-userbind.png"
 res F01 "new tab status line resets to Ln 1, Col 1 (was stale Col 5 from the previous tab in v0.28.1): $(grep -o 'Ln [0-9]*, Col [0-9]*' $OUT/k1.xml)" $([ "$NC" -gt 0 ] && echo 1 || echo 0) "see 98-userbind.png"
-txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 99-removed-save; FOC=$(adb shell dumpsys window | grep -m1 mCurrentFocus)
-res R08 "'-file.save' removes the default: Ctrl+S does nothing (no save picker; app keeps focus): $FOC" $(echo "$FOC" | grep -q "$PKG" && echo 1 || echo 0) "$FOC"
+txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 99-removed-save; FOC=$(fg_wait "$PKG"); FOCRC=$?
+res R08 "'-file.save' removes the default: Ctrl+S does nothing (no save picker; app keeps focus): $FOC" $([ "$FOCRC" = 0 ] && ! echo "$FOC" | grep -q documentsui && echo 1 || echo 0) "$FOC"
 adb shell am force-stop com.google.android.documentsui
 adb shell run-as $PKG rm -f files/keybindings.json; adb shell rm -f /data/local/tmp/kb.json
-fresh; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 100-default-save; FOC2=$(adb shell dumpsys window | grep -m1 mCurrentFocus)
-res R08 "after removing keybindings.json Ctrl+S works again (save picker takes focus: $FOC2)" $(echo "$FOC2" | grep -qv "$PKG" && echo 1 || echo 0) "$FOC2"
+fresh; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 100-default-save; FOC2=$(fg_wait documentsui); FOC2RC=$?
+res R08 "after removing keybindings.json Ctrl+S works again (save picker takes focus: $FOC2)" $([ "$FOC2RC" = 0 ] && echo 1 || echo 0) "$FOC2"
 adb shell am force-stop com.google.android.documentsui; fresh
 
 # ===== v4.9: tab strip scrolls to the active tab (phase28d fix). Tree p5.py is 1 node; once its tab is visible it is 2. =====
