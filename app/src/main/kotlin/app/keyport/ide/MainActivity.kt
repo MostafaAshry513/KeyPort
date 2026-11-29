@@ -158,6 +158,9 @@ class MainActivity : ComponentActivity() {
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
+        Cmd("Search: Replace in Files (folder)", "Ctrl+Shift+H") { startReplace(false) },
+        Cmd("Remote: Replace in Files (server folder)", "") { startReplace(true) },
+        Cmd("Search: Undo Last Replace in Files", "") { undoReplace() },
         Cmd("Edit: Toggle Line Comment", "Ctrl+/") { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) } },
         Cmd("Edit: Duplicate Line", "Shift+Alt+Down") { editOp { EditOps.duplicate(it) } },
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
@@ -186,7 +189,7 @@ class MainActivity : ComponentActivity() {
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
-        "search.project" to { openPalette(PalMode.SEARCH) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
+        "search.project" to { openPalette(PalMode.SEARCH) }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { editor?.pasteText() },
         "edit.selectAll" to { editor?.selectAll() },
@@ -221,9 +224,11 @@ class MainActivity : ComponentActivity() {
         val km = Keymap.load(json)
         keymap = km
         val dispatchable = km.bindings.filter { (it.user || it.seq.chords.size > 1) && !it.command.startsWith("-") && it.command in cmdIds }
+            .map { if (!it.user && it.whenCtx == null) it.copy(whenCtx = "notTerminal") else it }
         keyUser = KeymapDispatcher(Keymap(dispatchable)) {
             buildSet {
                 when (focus) { Focus.EDITOR -> add("editorFocus"); Focus.TERMINAL -> add("terminalFocus"); Focus.TREE -> add("treeFocus"); Focus.PALETTE -> add("paletteOpen"); else -> {} }
+                if (focus != Focus.TERMINAL) add("notTerminal")
                 if (splitActive()) add("splitActive")
             }
         }
@@ -601,13 +606,14 @@ class MainActivity : ComponentActivity() {
                 )
                 val ws = workspace
                 val hint = when {
-                    palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" else palInfo
+                    palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" + flagsLabel() else palInfo
                     palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
                     palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match"
                     palMode == PalMode.GIT -> palInfo
                     palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
                     palMode == PalMode.REMOTE -> palInfo + "   Ctrl+N file  Ctrl+Shift+N folder  F2 rename  Del delete"
-                    palMode == PalMode.RFILES || palMode == PalMode.RGREP -> if (palInfo.isEmpty()) "Type, Enter to search" else palInfo
+                    palMode == PalMode.RFILES || palMode == PalMode.RGREP -> if (palInfo.isEmpty()) "Type, Enter to search" + (if (palMode == PalMode.RGREP) flagsLabel() else "") else palInfo
+                    palMode == PalMode.INPUT && inputFlags -> flagsLabel().trim()
                     palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
                     else -> ""
                 }
@@ -699,11 +705,11 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
+        run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
             KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
         }
-        run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
             !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
@@ -781,7 +787,7 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, false) }; return true }
                     KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, true) }; return true }
-                    KeyEvent.KEYCODE_H -> { openFind(true); return true }
+                    KeyEvent.KEYCODE_H -> { if (shift) startReplace(false) else openFind(true); return true }
                     KeyEvent.KEYCODE_B -> { toggleSidebar(); return true }
                     KeyEvent.KEYCODE_E -> if (shift) { focusTree(); return true } else if (focus != Focus.PALETTE) { showRecentFiles(); return true }
                     KeyEvent.KEYCODE_N -> { newDoc(); return true }
@@ -1018,7 +1024,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun treePrompt(label: String, preset: String, action: (String) -> Unit) {
-        promptInput(label, preset, action)
+        promptInput(label, preset, false, action)
         focus = Focus.PALETTE
     }
 
@@ -1753,6 +1759,7 @@ class MainActivity : ComponentActivity() {
     private fun runRemoteGrep() {
         val q = query
         if (q.isEmpty()) return
+        try { ProjectReplace.compile(q, searchOpts()) } catch (e: ProjectReplace.BadPattern) { palInfo = "Bad pattern: ${e.message}"; return }
         searchedQuery = q
         palInfo = "Searching ${remoteFs.cwd} ..."
         palRows = emptyList()
@@ -1760,7 +1767,7 @@ class MainActivity : ComponentActivity() {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val esc = q.replace("'", "'\\''")
-                val out = remoteFs.exec("grep -rIn -F -i --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' '${remoteFs.cwd}' 2>/dev/null | head -80")
+                val out = remoteFs.exec("grep -rIn ${if (useRegex) "-P" else "-F"} ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' '${remoteFs.cwd}' 2>/dev/null | head -80")
                 val rows = out.lines().mapNotNull { l ->
                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
                     val f = m.groupValues[1]; val ln = m.groupValues[2].toInt()
@@ -1771,7 +1778,11 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun promptInput(label: String, preset: String = "", action: (String) -> Unit) {
+    private var inputAllowEmpty = false
+    private var inputFlags = false
+
+    private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, action: (String) -> Unit) {
+        inputAllowEmpty = allowEmpty
         inputPrompt = label
         inputAction = action
         palMode = PalMode.INPUT
@@ -1815,10 +1826,14 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
+    private fun searchOpts() = SearchOpts(useRegex, caseSens)
+    private fun flagsLabel() = (if (caseSens) " [Aa]" else " [aa]") + (if (useRegex) " [.*]" else "") + "  Alt+C case, Alt+R regex"
+
     private fun runSearch() {
         val ws = workspace ?: run { palInfo = "No folder open"; return }
         val q = query
         if (q.isEmpty()) return
+        val re = try { ProjectReplace.compile(q, searchOpts()) } catch (e: ProjectReplace.BadPattern) { palInfo = "Bad pattern: ${e.message}"; return }
         searchedQuery = q
         palInfo = "Searching..."
         palRows = emptyList()
@@ -1828,15 +1843,10 @@ class MainActivity : ComponentActivity() {
             for (e in files) {
                 if (hits.size >= 60) break
                 try {
-                    val text = contentResolver.openInputStream(e.uri)?.use { readLimited(it, 1_000_000) } ?: continue
+                    val text = contentResolver.openInputStream(e.uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) } ?: continue
                     if (text.take(2000).any { it == 0.toByte() }) continue
-                    val lines = String(text).split("\n")
-                    for ((i, l) in lines.withIndex()) {
-                        if (l.contains(q, ignoreCase = true)) {
-                            val ln = i + 1
-                            hits.add(PRow("${e.path}:$ln  ${l.trim().take(80)}") { openAt(e.uri, ln) })
-                            if (hits.size >= 60) break
-                        }
+                    for ((ln, prev) in ProjectReplace.matchLines(String(text), re, 60 - hits.size)) {
+                        hits.add(PRow("${e.path}:$ln  $prev") { openAt(e.uri, ln) })
                     }
                 } catch (_: Exception) {
                 }
@@ -1845,8 +1855,189 @@ class MainActivity : ComponentActivity() {
                 if (searchedQuery == q) {
                     palRows = hits
                     paletteSel = 0
-                    palInfo = if (hits.isEmpty()) "No results in ${files.size} files" else "${hits.size} results"
+                    palInfo = (if (hits.isEmpty()) "No results in ${files.size} files" else "${hits.size} results") + flagsLabel()
                 }
+            }
+        }.start()
+    }
+
+    // ---- Replace in files (R09) ----
+    private val undoStore by lazy { ReplaceUndo(java.io.File(filesDir, "replace-undo")) }
+    private var planFind = ""
+    private var planRepl = ""
+    private var planRemote = false
+
+    private fun startReplace(remote: Boolean) {
+        if (!remote && workspace == null) { toast("Open a folder first (Ctrl+Shift+O)"); return }
+        planRemote = remote
+        inputFlags = true
+        promptInput("Find in ${if (remote) "server folder" else "folder"}") { f ->
+            planFind = f
+            promptInput("Replace with (empty deletes, \\n newline, \$1 group in regex mode)", allowEmpty = true) { r ->
+                planRepl = r
+                buildPlan()
+            }
+        }
+    }
+
+    private fun buildPlan() {
+        val o = searchOpts()
+        val re = try { ProjectReplace.compile(planFind, o) } catch (e: ProjectReplace.BadPattern) { toast("Bad pattern: ${e.message}"); return }
+        val remote = planRemote
+        val find = planFind; val repl = planRepl
+        toast("Searching files...")
+        Thread {
+            val changes = ArrayList<FileChange>()
+            var skipped = 0
+            try {
+                if (!remote) {
+                    for (e in workspace?.files ?: emptyList()) {
+                        if (changes.size >= 300) break
+                        val raw = try { contentResolver.openInputStream(e.uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) } } catch (_: Exception) { null }
+                        if (raw == null) { skipped++; continue }
+                        val dec = EncodingTools.decode(raw)
+                        if (dec.info.binary || raw.take(2000).any { it == 0.toByte() } && dec.info.charset == "ISO-8859-1") { skipped++; continue }
+                        val r = ProjectReplace.replaceAll(dec.text, re, repl, o) ?: continue
+                        val (ln, smp) = ProjectReplace.sampleOf(dec.text, re, repl, o)
+                        changes.add(FileChange(false, e.uri.toString(), e.path, dec.text, r.first, r.second, dec.info, 0L, ln, smp))
+                    }
+                } else {
+                    if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                    val esc = find.replace("'", "'\\''")
+                    val mode = if (o.regex) "-P" else "-F"
+                    val ci = if (o.caseSensitive) "" else "-i"
+                    val out = remoteFs.exec("grep -rIl $mode $ci --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -- '$esc' '${remoteFs.cwd}' 2>/dev/null | head -300")
+                    for (path in out.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
+                        val (raw, size) = try { remoteFs.readBytes(path) } catch (_: Exception) { skipped++; continue }
+                        if (size > ProjectReplace.MAX_FILE_BYTES) { skipped++; continue }
+                        val dec = EncodingTools.decode(raw)
+                        if (dec.info.binary) { skipped++; continue }
+                        val r = ProjectReplace.replaceAll(dec.text, re, repl, o) ?: continue
+                        val (ln, smp) = ProjectReplace.sampleOf(dec.text, re, repl, o)
+                        val mt = runCatching { remoteFs.mtime(path) }.getOrDefault(0L)
+                        changes.add(FileChange(true, path, path.removePrefix(remoteFs.cwd).trimStart('/'), dec.text, r.first, r.second, dec.info, mt, ln, smp))
+                    }
+                }
+            } catch (e: ProjectReplace.BadPattern) {
+                runOnUiThread { toast("Bad pattern: ${e.message}") }; return@Thread
+            } catch (e: Throwable) {
+                runOnUiThread { toast("Search failed: ${e.message}") }; return@Thread
+            }
+            runOnUiThread {
+                if (changes.isEmpty()) { toast("No matches" + if (skipped > 0) " ($skipped files skipped: binary, huge or unreadable)" else ""); return@runOnUiThread }
+                showPlan(changes, 0, skipped)
+            }
+        }.start()
+    }
+
+    private fun showPlan(changes: List<FileChange>, sel: Int, skipped: Int) {
+        val inc = changes.filter { it.included }
+        val rows = ArrayList<PRow>()
+        rows.add(PRow("APPLY: ${inc.sumOf { it.count }} replacements in ${inc.size} files   (Enter)") { applyPlan(changes) })
+        for (c in changes) {
+            rows.add(PRow((if (c.included) "[x] " else "[ ] ") + "${c.label} (${c.count})  L${c.firstLine}: ${c.sample}", stay = true) {
+                c.included = !c.included
+                showPlan(changes, changes.indexOf(c) + 1, skipped)
+            })
+        }
+        showList(rows, "Preview: Enter on a file toggles it, Enter on APPLY writes. Esc cancels." + if (skipped > 0) "  $skipped skipped" else "")
+        paletteSel = sel.coerceIn(0, rows.size - 1)
+        updateMatches()
+        paletteSel = sel.coerceIn(0, rows.size - 1)
+    }
+
+    private fun applyPlan(changes: List<FileChange>) {
+        val todo = changes.filter { it.included }
+        if (todo.isEmpty()) { toast("Nothing selected"); return }
+        toast("Replacing in ${todo.size} files...")
+        Thread {
+            val done = ArrayList<ReplaceUndo.Entry>()
+            var skipped = 0
+            val refresh = ArrayList<Pair<FileChange, ByteArray>>()
+            for (c in todo) {
+                try {
+                    val dirtyOpen = runOnUiThreadResult {
+                        docs.any { d -> d.dirty && ((!c.remote && d.uri?.toString() == c.src) || (c.remote && d.remote == c.src)) }
+                    }
+                    if (dirtyOpen) { skipped++; continue }
+                    val oldBytes = EncodingTools.encode(c.old, c.info)
+                    val newBytes = EncodingTools.encode(c.new, c.info)
+                    if (c.remote) {
+                        val cur = runCatching { remoteFs.mtime(c.src) }.getOrDefault(0L)
+                        if (c.mtime != 0L && cur != c.mtime) { skipped++; continue }
+                        remoteFs.writeBytes(c.src, newBytes)
+                    } else {
+                        val uri = Uri.parse(c.src)
+                        val current = contentResolver.openInputStream(uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
+                        if (current == null || !current.contentEquals(oldBytes)) { skipped++; continue }
+                        val os = contentResolver.openOutputStream(uri, "wt")
+                        if (os == null) { skipped++; continue }
+                        os.use { it.write(newBytes) }
+                    }
+                    done.add(ReplaceUndo.Entry(c.remote, c.src, c.label, oldBytes, newBytes))
+                    refresh.add(c to newBytes)
+                } catch (e: Throwable) { skipped++ }
+            }
+            undoStore.save(done)
+            runOnUiThread {
+                for ((c, _) in refresh) {
+                    docs.firstOrNull { d -> !d.dirty && ((!c.remote && d.uri?.toString() == c.src) || (c.remote && d.remote == c.src)) }?.let { d ->
+                        d.content.replace(0, d.content.length, c.new)
+                        d.dirty = false
+                        if (c.remote) d.remoteMtime = runCatching { remoteFs.mtime(c.src) }.getOrDefault(0L)
+                    }
+                }
+                toast("Replaced ${done.sumOf { e -> todo.firstOrNull { it.src == e.src }?.count ?: 0 }} in ${done.size} files" + (if (skipped > 0) ", $skipped skipped (changed meanwhile or unsaved tab)" else "") + ". Undo: palette 'Undo Last Replace'")
+            }
+        }.start()
+    }
+
+    private fun <T> runOnUiThreadResult(f: () -> T): T {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var r: T? = null
+        runOnUiThread { r = f(); latch.countDown() }
+        latch.await()
+        @Suppress("UNCHECKED_CAST")
+        return r as T
+    }
+
+    private fun undoReplace() {
+        if (!undoStore.exists()) { toast("Nothing to undo"); return }
+        toast("Undoing last replace...")
+        Thread {
+            var ok = 0; var skipped = 0
+            val back = ArrayList<Pair<ReplaceUndo.Entry, String>>()
+            for (e in undoStore.load()) {
+                try {
+                    val dirtyOpen = runOnUiThreadResult {
+                        docs.any { d -> d.dirty && ((!e.remote && d.uri?.toString() == e.src) || (e.remote && d.remote == e.src)) }
+                    }
+                    if (dirtyOpen) { skipped++; continue }
+                    if (e.remote) {
+                        val (cur, _) = remoteFs.readBytes(e.src)
+                        if (!cur.contentEquals(e.new)) { skipped++; continue }
+                        remoteFs.writeBytes(e.src, e.old)
+                    } else {
+                        val uri = Uri.parse(e.src)
+                        val cur = contentResolver.openInputStream(uri)?.use { readLimited(it, ProjectReplace.MAX_FILE_BYTES) }
+                        if (cur == null || !cur.contentEquals(e.new)) { skipped++; continue }
+                        val os = contentResolver.openOutputStream(uri, "wt")
+                        if (os == null) { skipped++; continue }
+                        os.use { it.write(e.old) }
+                    }
+                    ok++
+                    back.add(e to EncodingTools.decode(e.old).text)
+                } catch (t: Throwable) { skipped++ }
+            }
+            if (skipped == 0) undoStore.clear()
+            runOnUiThread {
+                for ((e, text) in back) {
+                    docs.firstOrNull { d -> !d.dirty && ((!e.remote && d.uri?.toString() == e.src) || (e.remote && d.remote == e.src)) }?.let { d ->
+                        d.content.replace(0, d.content.length, text); d.dirty = false
+                        if (e.remote) d.remoteMtime = runCatching { remoteFs.mtime(e.src) }.getOrDefault(0L)
+                    }
+                }
+                toast("Restored $ok files" + if (skipped > 0) ", $skipped skipped (edited since the replace)" else "")
             }
         }.start()
     }
@@ -1864,8 +2055,16 @@ class MainActivity : ComponentActivity() {
         when (event.keyCode) {
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
             KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
+            KeyEvent.KEYCODE_C -> if (event.isAltPressed && searchFlagsApply()) { caseSens = !caseSens; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
+            KeyEvent.KEYCODE_R -> if (event.isAltPressed && searchFlagsApply()) { useRegex = !useRegex; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                if (palMode == PalMode.INPUT) { val a = inputAction; val q = query.trim(); goFocus(Focus.EDITOR); if (q.isNotEmpty()) a(q); return }
+                if (palMode == PalMode.INPUT) {
+                    val a = inputAction; val allow = inputAllowEmpty; val raw = query
+                    val q = if (allow) raw else raw.trim()
+                    goFocus(Focus.EDITOR); inputFlags = false
+                    if (q.isNotEmpty() || allow) a(q)
+                    return
+                }
                 if (palMode == PalMode.RGREP && query != searchedQuery) { runRemoteGrep(); return }
                 if (palMode == PalMode.SEARCH && query != searchedQuery) { runSearch(); return }
                 val r = palRows.getOrNull(paletteSel)
@@ -1880,6 +2079,8 @@ class MainActivity : ComponentActivity() {
             else -> typeChar(event)
         }
     }
+
+    private fun searchFlagsApply() = palMode == PalMode.SEARCH || palMode == PalMode.RGREP || (palMode == PalMode.INPUT && inputFlags)
 
     private fun typeChar(event: KeyEvent) {
         if (event.isCtrlPressed || event.isAltPressed) return
