@@ -139,6 +139,15 @@ res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 exp
 unfoldall; goto 6; adb shell input tap 15 373; sleep 1.5; NC=$(LN); shot 222e-gutter-fold-caret-inside
 res FOLD12 "gutter tap folds line 4 while the caret is on line 6: caret moves to the fold start (expects Ln 4, got Ln $NC); coordinates provisional" $([ "$NC" = 4 ] && echo 1 || echo 0) "222e-gutter-fold-caret-inside.png"
 
+# 13 (2e3b19e) folds survive a tab switch: fold line 4, open a new tab, Ctrl+Tab back (switchBy -> rebind), Down x2 from line 3 expects Ln 8
+unfoldall; goto 4; foldk; ctrl n; sleep 1; ctrl tab; sleep 2; goto 3; key down; key down; N13=$(LN); shot 223-fold-tabswitch
+res FOLD13 "fold survives a tab switch and back (Down x2 from line 3 expects Ln 8, got Ln $N13)" $([ "$N13" = 8 ] && echo 1 || echo 0) "223-fold-tabswitch.png"
+ctrl tab; sleep 1; ctrl w; sleep 1
+# 14 (2e3b19e) split with a different document in the active pane: fold ranges come from that pane's own document
+unfoldall; ctrl bsl; sleep 2; ctrl 1; sleep 1; ctrl n; sleep 1; ctrl 2; sleep 1; goto 4; foldk; goto 3; key down; key down; N14=$(LN); shot 224-fold-split-otherdoc
+res FOLD14 "split: right pane shows fold.py while the left tab is another file; Ctrl+Shift+[ in the right pane folds fold.py's block (Down x2 from line 3 expects Ln 8, got Ln $N14; 'No block to fold here' toast = ranges from the wrong doc)" $([ "$N14" = 8 ] && echo 1 || echo 0) "224-fold-split-otherdoc.png"
+ctrl bsl; sleep 2
+
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
