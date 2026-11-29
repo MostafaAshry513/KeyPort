@@ -88,6 +88,8 @@ dependencies {
     implementation("io.github.rosemoe:language-textmate")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.1")
     implementation("com.github.mwiede:jsch:2.28.8")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 // language-textmate depends on the published editor artifact; use the vendored fork instead.

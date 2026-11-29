@@ -36,6 +36,9 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > app/keyport-ci.jks
           fi
 
+      - name: Run JVM unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace
+
       - name: Build debug APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

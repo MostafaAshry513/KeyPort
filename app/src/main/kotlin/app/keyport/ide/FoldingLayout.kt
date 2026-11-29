@@ -16,84 +16,36 @@ import io.github.rosemoe.sora.widget.layout.RowIterator
  * The only hook into Sora is CodeEditor.setLayoutFactory (see sora-editor/KEYPORT_CHANGES.md).
  */
 class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor, text) {
-    private var starts = IntArray(0)
-    private var ends = IntArray(0)
+    private val st = FoldState()
+    private var starts: IntArray get() = st.starts; set(v) { st.starts = v }
+    private var ends: IntArray get() = st.ends; set(v) { st.ends = v }
 
     private fun paneIsPrimary() = (editor as? KpEditor)?.primaryPane ?: true
 
     init { (editor.tag as? Doc)?.let { val f = it.foldsFor(paneIsPrimary()).copyOf(); if (f.isNotEmpty()) restore(f) } }
 
-    // ---------------------------------------------------------------- fold state (all 0-based lines)
+    // ---------------------------------------------------------------- fold state (all 0-based lines), see FoldState
 
-    val ranges: List<FoldRange> get() = starts.indices.map { FoldRange(starts[it], ends[it]) }
-    val hiddenTotal: Int get() { var n = 0; for (i in starts.indices) n += ends[i] - starts[i]; return n }
+    val ranges: List<FoldRange> get() = st.ranges
+    val hiddenTotal: Int get() = st.hiddenTotal
+    fun isHidden(line: Int) = st.isHidden(line)
+    fun isFoldedStart(line: Int) = st.isFoldedStart(line)
+    fun rowOfLine(line: Int): Int = st.rowOfLine(line)
+    fun lineOfRow(row: Int): Int = st.lineOfRow(row, text.lineCount)
 
-    fun isHidden(line: Int): Boolean { for (i in starts.indices) if (line > starts[i] && line <= ends[i]) return true; return false }
-    fun isFoldedStart(line: Int) = starts.any { it == line }
-
-    /** Visible row that shows [line] (a hidden line maps to its fold start). */
-    fun rowOfLine(line: Int): Int {
-        var l = line
-        for (i in starts.indices) if (l > starts[i] && l <= ends[i]) { l = starts[i]; break }
-        var hidden = 0
-        for (i in starts.indices) if (ends[i] < l) hidden += ends[i] - starts[i]
-        return l - hidden
-    }
-
-    fun lineOfRow(row: Int): Int {
-        var line = row.coerceAtLeast(0)
-        for (i in starts.indices) { if (line > starts[i]) line += ends[i] - starts[i] else break }
-        return line.coerceIn(0, (text.lineCount - 1).coerceAtLeast(0))
-    }
-
-    /** Folds [start, end] (end > start). Overlapping folds: the new one replaces folds it contains and is ignored if inside an existing fold. */
-    fun fold(start: Int, end: Int): Boolean {
-        val last = text.lineCount - 1
-        val s = start.coerceIn(0, last); val e = end.coerceIn(0, last)
-        if (e <= s) return false
-        if (starts.indices.any { s >= starts[it] && e <= ends[it] }) return false
-        val keep = starts.indices.filter { !(starts[it] >= s && ends[it] <= e) }
-        val ns = ArrayList<Int>(); val ne = ArrayList<Int>()
-        for (i in keep) { ns.add(starts[i]); ne.add(ends[i]) }
-        ns.add(s); ne.add(e)
-        val order = ns.indices.sortedBy { ns[it] }
-        starts = IntArray(order.size) { ns[order[it]] }
-        ends = IntArray(order.size) { ne[order[it]] }
-        changed()
-        return true
-    }
-
-    /** Unfolds the fold whose start is [line] or that hides [line]. Returns true if something opened. */
-    fun unfoldAt(line: Int): Boolean {
-        val i = starts.indices.firstOrNull { line >= starts[it] && line <= ends[it] } ?: return false
-        removeAt(i)
-        changed()
-        return true
-    }
-
-    fun unfoldAll() { if (starts.isNotEmpty()) { starts = IntArray(0); ends = IntArray(0); changed() } }
-
-    /** Opens whatever hides [line]; true if the layout changed. */
-    fun reveal(line: Int): Boolean { var any = false; while (isHidden(line) && unfoldAt(line)) any = true; return any }
-
-    private fun removeAt(i: Int) {
-        starts = starts.filterIndexed { k, _ -> k != i }.toIntArray()
-        ends = ends.filterIndexed { k, _ -> k != i }.toIntArray()
-    }
+    fun fold(start: Int, end: Int): Boolean { if (!st.fold(start, end, text.lineCount)) return false; changed(); return true }
+    fun unfoldAt(line: Int): Boolean { if (!st.unfoldAt(line)) return false; changed(); return true }
+    fun unfoldAll() { if (st.unfoldAll()) changed() }
+    fun reveal(line: Int): Boolean { val r = st.reveal(line); if (r) changed(); return r }
 
     /** Called after every fold change so the owner can save [snapshot] per document. */
     var onChange: ((IntArray) -> Unit)? = null
 
-    /** Folds as [start0, end0, start1, end1, ...]. */
-    fun snapshot(): IntArray { val a = IntArray(starts.size * 2); for (i in starts.indices) { a[2 * i] = starts[i]; a[2 * i + 1] = ends[i] }; return a }
+    fun snapshot(): IntArray = st.snapshot()
 
     /** Re-applies a saved snapshot (no onChange call). Invalid ranges are dropped. */
     fun restore(snap: IntArray) {
-        starts = IntArray(0); ends = IntArray(0)
-        val keepCb = onChange; onChange = null
-        var i = 0
-        while (i + 1 < snap.size) { if (snap[i + 1] < text.lineCount) fold(snap[i], snap[i + 1]); i += 2 }
-        onChange = keepCb
+        st.restore(snap, text.lineCount)
         (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snapshot())
         editor.postInvalidate()
     }
@@ -109,37 +61,12 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
 
     override fun afterInsert(content: Content, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int, insertedContent: CharSequence) {
         super.afterInsert(content, startLine, startColumn, endLine, endColumn, insertedContent)
-        val delta = endLine - startLine
-        if (starts.isEmpty()) return
-        if (delta == 0) {
-            // edit inside a hidden line (replace-all, undo, rename, format): open that fold. Fold start line stays.
-            if (isHidden(startLine)) { var j = 0; while (j < starts.size) { if (startLine > starts[j] && startLine <= ends[j]) removeAt(j) else j++ }; changed() }
-            return
-        }
-        var i = 0
-        while (i < starts.size) {
-            if (startLine < starts[i]) { starts[i] += delta; ends[i] += delta; i++ }
-            else if (startLine <= ends[i]) removeAt(i)   // newline inside or at the start line of a fold: open it
-            else i++
-        }
-        changed()
+        if (st.onInsert(startLine, endLine)) changed()
     }
 
     override fun afterDelete(content: Content, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int, deletedContent: CharSequence) {
         super.afterDelete(content, startLine, startColumn, endLine, endColumn, deletedContent)
-        val delta = endLine - startLine
-        if (starts.isEmpty()) return
-        if (delta == 0) {
-            if (isHidden(startLine)) { var j = 0; while (j < starts.size) { if (startLine > starts[j] && startLine <= ends[j]) removeAt(j) else j++ }; changed() }
-            return
-        }
-        var i = 0
-        while (i < starts.size) {
-            if (endLine < starts[i]) { starts[i] -= delta; ends[i] -= delta; i++ }
-            else if (startLine > ends[i]) i++
-            else removeAt(i)
-        }
-        changed()
+        if (st.onDelete(startLine, endLine)) changed()
     }
 
     override fun reuse(text: Content) {

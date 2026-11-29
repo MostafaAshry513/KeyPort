@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -488,13 +491,7 @@ class MainActivity : ComponentActivity() {
         val dest = rp ?: ("/tmp/keyport-run/" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
         val cwd = if (rp != null) rp.substringBeforeLast('/', "/").ifEmpty { "/" } else "/tmp/keyport-run"
         val bps = doc.breakpoints.toList()
-        fun cmd(): String {
-            val sb = StringBuilder("python3 -m pdb")
-            for (l in bps) sb.append(" -c ").append(Tasks.shellQuote("b $dest:${l + 1}"))
-            if (bps.isNotEmpty()) sb.append(" -c continue")
-            sb.append(' ').append(Tasks.shellQuote(dest))
-            return sb.toString()
-        }
+        fun cmd(): String = Pdb.command(dest, bps)
         if (rp != null) { debugRun(cmd(), cwd); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
@@ -591,6 +588,23 @@ class MainActivity : ComponentActivity() {
     private var findText by mutableStateOf("")
     /** True right after the find bar opens with a query: the next typed char or Backspace replaces it (like a selected field). */
     private var findFresh = false
+    private fun findField() = FindField().also { it.text = findText; it.fresh = findFresh }
+    private fun findApply(f: FindField) { findText = f.text; findFresh = f.fresh }
+    /** Soft keyboard visible (landscape layout hides the terminal and status line while it is). */
+    private var imeShown by mutableStateOf(false)
+
+    /** Landscape: hide the status bar for the extra height; portrait: show it. */
+    private fun applyOrientationBars() {
+        val c = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+        c.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) c.hide(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+        else c.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyOrientationBars()
+    }
     private var replText by mutableStateOf("")
     private var replMode by mutableStateOf(false)
     private var inReplField by mutableStateOf(false)
@@ -662,13 +676,20 @@ class MainActivity : ComponentActivity() {
             while (!com.chaquo.python.Python.isStarted() && n++ < 100) Thread.sleep(200)
             if (com.chaquo.python.Python.isStarted()) Diagnostics.pythonRunner = Diagnostics.chaquopyRunner()
         }.start()
+        applyOrientationBars()
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
+            imeShown = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+            androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
+        }
         restoreSession()
         prefs.getString("tree", null)?.let { runCatching { openFolder(Uri.parse(it), remember = false) } }
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 val bg = Color(0xFF1E1F22)
-                Box(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
+                val shortH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
+                val squeezed = shortH && imeShown && focus != Focus.TERMINAL
+                Box(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
                         if (sidebar) { if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws) }
@@ -693,7 +714,7 @@ class MainActivity : ComponentActivity() {
                                     EditorPane(Modifier.weight(1f).fillMaxWidth(), false, rightDoc, fr)
                                 }
                             }
-                            if (termOpen) {
+                            if (termOpen && !squeezed) {
                                 if (terms.isEmpty()) terms.add(TerminalPane(this@MainActivity, vault))
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
                                 Text(
@@ -703,7 +724,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
-                                        modifier = Modifier.fillMaxWidth().weight(0.9f),
+                                        modifier = Modifier.fillMaxWidth().weight(if (shortH) 0.65f else 0.9f),
                                         factory = { cur },
                                     )
                                 }
@@ -730,13 +751,13 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
                                 )
                             }
-                            Text(
+                            if (!squeezed) Text(
                                 text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (crumbs.isEmpty()) "" else "$crumbs   ") + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + (if (doc?.readOnly == true) "read-only   " else if (doc?.light == true) "light mode   " else "") + (doc?.enc?.let { EncodingTools.label(it) + "   " } ?: "") + "$themeName   $themeName   " +
                                     "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    .padding(horizontal = 8.dp, vertical = if (shortH) 2.dp else 4.dp),
                                 maxLines = 1,
                             )
                         }
@@ -920,10 +941,21 @@ class MainActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun Palette() {
         LaunchedEffect(workspace?.scanning) { if (palMode == PalMode.FILES) updateMatches() }
-        val screenW = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+        val screenW = cfg.screenWidthDp
+        val topPad = if (cfg.screenHeightDp < 480) 6 else 48
+        val maxH = (cfg.screenHeightDp - topPad - 8).coerceAtLeast(120)
+        val palScroll = androidx.compose.foundation.rememberScrollState()
+        var palViewH by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        val rowPx = androidx.compose.ui.platform.LocalDensity.current.density * 29f
+        LaunchedEffect(paletteSel, palViewH) {
+            if (palViewH <= 0) return@LaunchedEffect
+            val target = ScrollMath.keepInView(paletteSel, rowPx.toInt(), palScroll.value, palViewH)
+            if (target != palScroll.value) palScroll.scrollTo(target)
+        }
         val palW = (if (screenW >= 600) 560 else 420).coerceAtMost((screenW - 16).coerceAtLeast(200))
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.padding(top = 48.dp).width(palW.dp).background(Color(0xFF2B2D30))) {
+            Column(Modifier.padding(top = topPad.dp).width(palW.dp).heightIn(max = maxH.dp).background(Color(0xFF2B2D30))) {
                 Text(
                     text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588",
                     color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
@@ -943,14 +975,16 @@ class MainActivity : ComponentActivity() {
                     else -> ""
                 }
                 if (hint.isNotEmpty()) Text(hint, color = Color(0xFF9DA0A8), fontSize = 13.sp, modifier = Modifier.padding(10.dp))
-                palRows.forEachIndexed { i, r ->
-                    Text(
-                        text = r.label, fontSize = 13.sp, maxLines = 1,
-                        color = if (i == paletteSel) Color.White else Color(0xFFB0B3B8),
-                        modifier = Modifier.fillMaxWidth()
-                            .background(if (i == paletteSel) Color(0xFF2E436E) else Color.Transparent)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
+                Column(Modifier.weight(1f, fill = false).onSizeChanged { palViewH = it.height }.verticalScroll(palScroll)) {
+                    palRows.forEachIndexed { i, r ->
+                        Text(
+                            text = r.label, fontSize = 13.sp, maxLines = 1,
+                            color = if (i == paletteSel) Color.White else Color(0xFFB0B3B8),
+                            modifier = Modifier.fillMaxWidth()
+                                .background(if (i == paletteSel) Color(0xFF2E436E) else Color.Transparent)
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
                 }
             }
         }
@@ -985,7 +1019,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier
                         .onGloballyPositioned { c -> xs[i] = c.positionInParent().x.toInt(); ws[i] = c.size.width }
                         .background(if (isActive) Color(0xFF1E1F22) else Color(0xFF2B2D30))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480) 4.dp else 8.dp),
                 )
             }
         }
@@ -1436,12 +1470,8 @@ class MainActivity : ComponentActivity() {
         replMode = replace
         inReplField = false
         val c = ed.cursor
-        if (c.isSelected) {
-            val sel = ed.text.substring(c.left, c.right)
-            if (sel.isNotEmpty() && !sel.contains('\n')) findText = sel
-        }
+        findApply(findField().also { it.open(if (c.isSelected) ed.text.substring(c.left, c.right) else null) })
         focus = Focus.FIND
-        findFresh = findText.isNotEmpty()
         runSearch(jump = true)
     }
 
@@ -1527,12 +1557,12 @@ class MainActivity : ComponentActivity() {
                 handler.postDelayed({ refreshInfo() }, 100)
             }
             KeyEvent.KEYCODE_DEL -> {
-                if (inReplField) replText = replText.dropLast(1) else { findText = if (findFresh) "" else findText.dropLast(1); findFresh = false; runSearch(true) }
+                if (inReplField) replText = replText.dropLast(1) else { findApply(findField().also { it.backspace() }); runSearch(true) }
             }
             else -> if (!alt) {
                 val c = event.unicodeChar
                 if (c > 31 && c != 127) {
-                    if (inReplField) replText += c.toChar() else { findText = (if (findFresh) "" else findText) + c.toChar(); findFresh = false; runSearch(true) }
+                    if (inReplField) replText += c.toChar() else { findApply(findField().also { it.type(c.toChar()) }); runSearch(true) }
                 }
             }
         }
