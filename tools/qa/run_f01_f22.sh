@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort QA driver v3 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort QA driver v4 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -154,6 +154,82 @@ done
 # F11/F12 SFTP and CRLF: connect with the app key (set up above), open remote file via palette
 fresh; ctrl j; sleep 2; line "ssh qa@10.0.2.2"; logwait "KeyPort : ssh: shell open" 30; ok=$?; ok=$((1-ok)); line "exit"; sleep 1
 res F11 "ssh reachable before SFTP steps (needs authorized_keys from earlier step)" $ok "see logcat"
+
+# ===== v4 additions =====
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+
+# R06 no-tap typing: lowercase typing right after Ctrl+\ and after Ctrl+2 / Ctrl+1 with no tap
+fresh clear; adb shell input tap 400 600; sleep 2; txt "base"
+ctrl bsl; sleep 3; txt "aa"; sleep 1; T1=$(texts s40 | grep -c 'baseaa')
+ctrl 2; sleep 2; txt "bb"; sleep 1; T2=$(texts s41 | grep -c 'bb')
+ctrl 1; sleep 2; txt "cc"; sleep 1; T3=$(texts s42 | grep -c 'cc'); shot 40-notap
+res R06 "typing right after Ctrl+backslash reaches editor (no tap)" $([ "$T1" -gt 0 ] && echo 1 || echo 0) "nodes with baseaa: $T1"
+res R06 "typing after Ctrl+2 reaches editor (no tap)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "nodes with bb: $T2"
+res R06 "typing after Ctrl+1 reaches editor (no tap)" $([ "$T3" -gt 0 ] && echo 1 || echo 0) "nodes with cc: $T3; text: $(texts s42 | grep -m1 base)"
+ctrl bsl; sleep 1
+
+# F11 SFTP browse + open + edit + save keeps CRLF bytes on the server
+sudo -u qa bash -c 'printf "line1\r\nline2\r\n" > /home/qa/crlf.txt'
+fresh; ctrl j; sleep 2; line "ssh qa@10.0.2.2"; logwait "KeyPort : ssh: shell open" 30; line "exit"; sleep 1
+cshift r; sleep 3; txt "crlf"; sleep 1; shot 50-sftp-palette; key enter; sleep 4; shot 51-sftp-open
+TAB=$(texts s51 | grep -c 'crlf.txt'); res F11 "SFTP palette lists and opens crlf.txt" $([ "$TAB" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $TAB"
+ctrl j; sleep 1; ctrl j; sleep 1
+adb shell input tap 400 700; sleep 1; ctrl n; ctrl w; sleep 1
+adb shell input keycombination $CTRL 123; sleep 1; txt "zz"; ctrl s; sleep 4; shot 52-sftp-saved
+BYTES=$(sudo od -An -c /home/qa/crlf.txt | tr -s ' ' | tr '\n' ' ')
+echo "$BYTES" > "$OUT/crlf-bytes.txt"
+BARE=$(sudo python3 -c "d=open('/home/qa/crlf.txt','rb').read(); print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'))")
+res F12 "SFTP save preserves CRLF (bare LF count, CRLF count: $BARE)" $([ "${BARE% *}" = "0" ] && [ "${BARE#* }" -ge 2 ] && echo 1 || echo 0) "bytes: ${BYTES:0:120}"
+res F11 "SFTP edit saved to server (contains zz)" $(sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "bytes above"
+fresh; adb shell input keycombination $ALT ${K[e]}; sleep 4; shot 53-remote-tree; N=$(texts s53 | grep -c 'crlf.txt')
+res F11 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $N"
+
+# F13 git over ssh (repo = /home/qa)
+sudo -u qa bash -c 'cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; echo one > tracked.txt; git add tracked.txt; git commit -qm init; echo two >> tracked.txt'
+fresh; cshift g; sleep 5; shot 54-git; G=$(texts s54 | grep -c 'tracked.txt')
+res F13 "Ctrl+Shift+G lists changed file tracked.txt (remote git)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "tracked.txt nodes: $G"
+key esc
+
+# F15 markdown preview
+printf '# Title Heading\n\n- item one\n- item two\n\n**bold** text\n' > /tmp/t.md; adb push /tmp/t.md /sdcard/Download/t.md >/dev/null
+fresh; adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/t.md" -t text/markdown -n $PKG/.MainActivity >/dev/null 2>&1; sleep 6
+cshift v; sleep 3; shot 55-md; EXACT=$(texts s55 | grep -c '^Title Heading$'); RAW=$(texts s55 | grep -c '# Title Heading')
+res F15 "markdown preview renders heading without '#'" $([ "$EXACT" -gt 0 ] && echo 1 || echo 0) "exact heading nodes $EXACT, raw '# ' nodes $RAW"
+
+# F16 LSP (python): signature help appears when typing a call
+printf 'x = 1\n' > /tmp/t.py; adb push /tmp/t.py /sdcard/Download/t.py >/dev/null
+fresh; adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/t.py" -t text/x-python -n $PKG/.MainActivity >/dev/null 2>&1; sleep 6
+adb shell input tap 400 700; sleep 1; adb shell input keycombination $CTRL 123; txt "len("; logwait "python: runtime ready" 40; sleep 12; shot 56-lsp
+SIG=$(texts s56 | grep -c 'obj'); res F16 "Python signature help shows for len( (LSP running)" $([ "$SIG" -gt 0 ] && echo 1 || echo 0) "signature nodes: $SIG; $(texts s56 | grep -m1 'len(' | cut -c1-100)"
+adb logcat -d | grep -i "lsp" | tail -3 > "$OUT/lsp-log.txt"
+
+# R01 content: 2 MB file opens in light mode (editable), 12 MB opens read-only
+fresh; adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/big2.txt" -t text/plain -n $PKG/.MainActivity >/dev/null 2>&1; sleep 8
+adb shell input tap 400 700; sleep 1; txt "qq"; sleep 1; shot 57-big2; Q=$(texts s57 | grep -c 'qq')
+res R01 "2 MB file: LIGHT mode is editable (typed qq appears)" $([ "$Q" -gt 0 ] && echo 1 || echo 0) "qq nodes: $Q; status: $(status s57)"
+fresh; adb shell am start -a android.intent.action.VIEW -d "file:///sdcard/Download/big12.txt" -t text/plain -n $PKG/.MainActivity >/dev/null 2>&1; sleep 8
+adb shell input tap 400 700; sleep 1; txt "qq"; sleep 1; shot 58-big12; Q2=$(texts s58 | grep -c 'qq'); FIRST=$(texts s58 | grep -c 'line of text 0')
+res R01 "12 MB file: first lines shown, read-only (typed qq does not appear)" $([ "$Q2" = 0 ] && [ "$FIRST" -gt 0 ] && echo 1 || echo 0) "qq nodes: $Q2; first-line nodes: $FIRST"
+
+# F10 SAF picker (best effort): Ctrl+O, pick saf_test.txt from Downloads
+printf 'saf hello\n' > /tmp/saf_test.txt; adb push /tmp/saf_test.txt /sdcard/Download/saf_test.txt >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/saf_test.txt >/dev/null 2>&1
+fresh; ctrl o; sleep 4; shot 59-saf-picker
+if ! tapt s59a 'saf_test.txt'; then tapt s59b 'Show roots|Open drawer|Navigate up' ; tapt s59c '^Downloads$'; tapt s59d 'saf_test.txt'; fi
+sleep 3; shot 60-saf-opened; SF=$(texts s60 | grep -c 'saf hello\|saf_test.txt')
+res F10 "SAF Ctrl+O picker opens saf_test.txt" $([ "$SF" -gt 0 ] && echo 1 || echo 0) "nodes: $SF (best effort UI automation; see 59-saf-picker.png)"
 
 # Monkey stress (random touches and keys)
 fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions 1000 > "$OUT/monkey.txt" 2>&1
