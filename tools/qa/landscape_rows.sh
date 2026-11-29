@@ -202,7 +202,7 @@ PYX
   res L8$T "landscape file tree: right edge of tree rows x=$TR of width $W (needs <= 45% so the editor keeps >= 55%)" $([ "$TR" -gt 0 ] && [ $(( TR*100/W )) -le 45 ] && echo 1 || echo 0) "L8$T-tree.png"
   ctrl b; sleep 1
   # L9 rotate back and forth: state kept, no crash
-  port; shot L9$T-portrait; land; shot L9$T-landscape-again; S=$(ST)
+  port; shot L9$T-portrait; land; shot L9$T-landscape-again; port; sleep 1; S=$(ST)
   res L9$T "rotate portrait<->landscape keeps the document (status '$S')" $([ -n "$S" ] && echo 1 || echo 0) "L9$T-portrait.png L9$T-landscape-again.png"
   port
 }
