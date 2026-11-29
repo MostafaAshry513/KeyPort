@@ -63,6 +63,30 @@ class MainActivity : ComponentActivity() {
     private val docs = mutableStateListOf<Doc>()
     private var active by mutableIntStateOf(0)
     private var cursorText by mutableStateOf("Ln 1, Col 1")
+    private var crumbs by mutableStateOf("")
+    private var crumbKey = ""
+    private var crumbSyms: List<Symbol> = emptyList()
+
+    /** Breadcrumb for the caret line; outline is recomputed only when the doc or its edit count changed. */
+    private fun updateCrumbs(line: Int) {
+        val doc = docs.getOrNull(active) ?: return
+        if (doc.content.length > 300_000) { crumbs = ""; return }
+        val key = System.identityHashCode(doc).toString() + ":" + edits
+        if (key != crumbKey) {
+            crumbKey = key
+            crumbSyms = runCatching { SymbolOutline.extract(doc.content.toString(), doc.name) }.getOrDefault(emptyList())
+        }
+        crumbs = Breadcrumb.label(crumbSyms, line)
+    }
+
+    private fun foldCurrent(): String {
+        val doc = docs.getOrNull(active) ?: return ""
+        val line = editor?.cursor?.leftLine ?: 0
+        val lines = doc.content.toString().lines()
+        val r = FoldRanges.forFile(doc.name, lines).filter { it.startLine <= line && line <= it.endLine }.maxByOrNull { it.startLine }
+        return if (r == null) "" else "${r.startLine + 1}-${r.endLine + 1}"
+    }
+
     private var themeName by mutableStateOf("darcula")
     private var ed1: CodeEditor? = null
     private var ed2: CodeEditor? = null
@@ -164,6 +188,7 @@ class MainActivity : ComponentActivity() {
         Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
         Cmd("Git: Stash Changes", "") { gitRun("Stash") { git.stashPush(remoteFs.cwd) } },
         Cmd("Git: Stash Pop", "") { gitRun("Stash pop") { git.stashPop(remoteFs.cwd) } },
+        Cmd("Go: Current Block Range", "") { val r = foldCurrent(); toast(if (r.isEmpty()) "No enclosing block" else "Block lines $r") },
         Cmd("Git: Stage All", "") { gitRun("Stage all") { git.stageAll(remoteFs.cwd) } },
         Cmd("Git: Unstage All", "") { gitRun("Unstage all") { git.unstageAll(remoteFs.cwd) } },
         Cmd("Git: Discard Changes In Current File...", "") { gitDiscard() },
@@ -551,7 +576,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             Text(
-                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + (if (doc?.readOnly == true) "read-only   " else if (doc?.light == true) "light mode   " else "") + (doc?.enc?.let { EncodingTools.label(it) + "   " } ?: "") + "$themeName   $themeName   " +
+                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (crumbs.isEmpty()) "" else "$crumbs   ") + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + (if (doc?.readOnly == true) "read-only   " else if (doc?.light == true) "light mode   " else "") + (doc?.enc?.let { EncodingTools.label(it) + "   " } ?: "") + "$themeName   $themeName   " +
                                     "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
@@ -595,7 +620,7 @@ class MainActivity : ComponentActivity() {
         ed.colorScheme = Syntax.colorScheme()
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
             (ed.tag as? Doc)?.let { it.caretLine = ev.left.line; it.caretCol = ev.left.column }
-            if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"; scheduleSignature() }
+            if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"; updateCrumbs(ev.left.line); scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
