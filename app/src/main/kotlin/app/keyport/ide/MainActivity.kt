@@ -343,7 +343,7 @@ class MainActivity : ComponentActivity() {
                 else if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_DELETE) ss.onEdit(st, len, 0)
             }
         }
-                    if (primary) ed1 = ed else ed2 = ed
+                    if (primary) { val old = ed1; ed1 = ed; if (old != null && old !== ed) old.release() } else { val old = ed2; ed2 = ed; if (old != null && old !== ed) old.release() }
                 }
             },
             update = { ed ->
