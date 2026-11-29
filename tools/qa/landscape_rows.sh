@@ -36,6 +36,10 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -104,6 +108,36 @@ PYX
 }
 # v2: Back leaves the app when no keyboard is up (baseline L6 sent the app to the launcher, so L7-L9 ran on the Google app); only press Back if the IME is shown, then force KeyPort back to the front
 backtofront() { adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2; }
+
+# v3: find the blue fold chip (0xFF3574F0) in a screenshot with the stdlib only; prints "x y" of its centre, or "0 0"
+chipxy() { adb exec-out screencap -p > "$OUT/chip.png"; python3 - "$OUT/chip.png" <<'PYX'
+import sys,zlib,struct
+d=open(sys.argv[1],'rb').read(); pos=8; idat=b''; w=h=0
+while pos<len(d):
+    ln,=struct.unpack('>I',d[pos:pos+4]); t=d[pos+4:pos+8]; b=d[pos+8:pos+8+ln]
+    if t==b'IHDR': w,h,bd,ct=struct.unpack('>IIBB',b[:10])
+    if t==b'IDAT': idat+=b
+    pos+=12+ln
+raw=zlib.decompress(idat); bpp=4 if ct==6 else 3; stride=w*bpp; prev=bytearray(stride); xs=[];ys=[]
+for y in range(h):
+    f=raw[y*(stride+1)]; line=bytearray(raw[y*(stride+1)+1:(y+1)*(stride+1)])
+    if f==1:
+        for i in range(bpp,stride): line[i]=(line[i]+line[i-bpp])&255
+    elif f==2:
+        for i in range(stride): line[i]=(line[i]+prev[i])&255
+    elif f==3:
+        for i in range(stride): line[i]=(line[i]+(((line[i-bpp] if i>=bpp else 0)+prev[i])>>1))&255
+    elif f==4:
+        for i in range(stride):
+            a=line[i-bpp] if i>=bpp else 0; b2=prev[i]; c=prev[i-bpp] if i>=bpp else 0; p=a+b2-c; pa=abs(p-a); pb=abs(p-b2); pc=abs(p-c)
+            line[i]=(line[i]+(a if pa<=pb and pa<=pc else (b2 if pb<=pc else c)))&255
+    prev=line
+    for x in range(int(w*0.08),w):
+        o=x*bpp
+        if abs(line[o]-0x35)<6 and abs(line[o+1]-0x74)<6 and abs(line[o+2]-0xF0)<6: xs.append(x); ys.append(y)
+print((min(xs)+max(xs))//2,(min(ys)+max(ys))//2) if xs else print("0 0")
+PYX
+}
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
 port() { adb shell settings put system user_rotation 0; sleep 3; }
 
@@ -123,22 +157,23 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   key esc; sleep 1
   # L3 command palette: whole palette on screen, at least 3 result rows visible
   cshift p; sleep 1; txt "fold"; sleep 2; dump L3$T >/dev/null; shot L3$T-palette
-  read pl pt pr pb <<<"$(nb L3$T '^> ')"; ROWS=$(grep -o 'text="[^"]*[Ff]old[^"]*"' "$OUT/L3$T.xml" | wc -l)
+  read pl pt pr pb <<<"$(nb L3$T '^(&gt;|>) ')"; ROWS=$(grep -o 'text="[^"]*[Ff]old[^"]*"' "$OUT/L3$T.xml" | wc -l)
   res L3$T "landscape palette: input at y=$pt..$pb of $H, $ROWS result rows visible (needs input on screen and >= 3 rows)" $([ "$pb" -gt 0 ] && [ "$pb" -lt "$H" ] && [ "$ROWS" -ge 3 ] && echo 1 || echo 0) "L3$T-palette.png (judge clipped list, keyboard overlap)"
   key esc; sleep 1
   # L3b palette scroll: with no filter, 15x Down must scroll the list (first rows leave the dump) and the selection stays on screen
   cshift p; sleep 1.5; texts L3b0$T > "$OUT/L3b0$T.txt"; for i in $(seq 1 15); do key down; done; sleep 1; shot L3b$T-palette-scrolled; texts L3b1$T > "$OUT/L3b1$T.txt"
-  GONE=$(grep -vxFf "$OUT/L3b1$T.txt" "$OUT/L3b0$T.txt" | wc -l); read qa qb qc qd <<<"$(nb L3b1$T '^> ')"
+  GONE=$(grep -vxFf "$OUT/L3b1$T.txt" "$OUT/L3b0$T.txt" | wc -l); read qa qb qc qd <<<"$(nb L3b1$T '^(&gt;|>) ')"
   res L3b$T "landscape palette scrolls with the keyboard (rows that left the view after 15 Down: $GONE, expects >= 1 on a short window; input still on screen y=$qd of $H); judge L3b$T-palette-scrolled.png: highlighted row visible" $([ "$GONE" -ge 1 ] && [ "$qd" -gt 0 ] && echo 1 || echo 0) "L3b$T-palette-scrolled.png"
   key esc; sleep 1
   # L4 split panes side by side: both panes readable
   ctrl bsl; sleep 2; ctrl 2; sleep 1; ctrl n; sleep 1; txt "right pane"; sleep 1; ctrl 1; sleep 1; shot L4$T-split; dump L4$T >/dev/null
-  res L4$T "landscape split view: both panes render, app alive (judge: pane widths, divider, tab strip per pane, gutter not clipped)" 1 "L4$T-split.png (REQUIRED screenshot judgment)"
+  resm L4$T "landscape split view: both panes render, app alive (judge: pane widths, divider, tab strip per pane, gutter not clipped)" 1 "L4$T-split.png (REQUIRED screenshot judgment)"
   ctrl bsl; sleep 2
   # L5 fold chip in landscape: fold line 4, the chip tap must unfold it
   unfoldall; goto 4; foldk; sleep 1; shot L5$T-fold
-  NM=0; for P in 40 44 48 52; do Y=$(( tb + P*7/2 )); for X in 300 420 540 660 780 900; do adb shell input tap $X $Y; sleep 1.2; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "landscape chip tap hit at x=$X y=$Y (pitch $P)" >> "$OUT/results.md"; break 2; }; done; done
-  res L5$T "landscape fold chip tap unfolds line 4 (Down x2 expects Ln 5, got Ln $NM; taps scan y=tab bottom+3.5 rows for pitches 40-52 px; check L5$T-fold.png if no hit)" $([ "$NM" = 5 ] && echo 1 || echo 0) "L5$T-fold.png"
+  read CX CY <<<"$(chipxy)"; NM=0
+  if [ "$CX" -gt 0 ]; then adb shell input tap $CX $CY; sleep 1.5; goto 3; key down; key down; NM=$(LN); echo "landscape chip found at x=$CX y=$CY" >> "$OUT/results.md"; else echo "landscape chip NOT found in the screenshot" >> "$OUT/results.md"; fi
+  res L5$T "landscape fold chip tap unfolds line 4 (Down x2 expects Ln 5, got Ln $NM; the chip is located by its colour in the screenshot (no coordinate guess); check L5$T-fold.png if no hit)" $([ "$NM" = 5 ] && echo 1 || echo 0) "L5$T-fold.png"
   # L6 soft keyboard in landscape: editor, caret line and status bar stay above the IME
   adb shell settings put secure show_ime_with_hard_keyboard 1; sleep 1
   goto 14; endk; adb shell input tap $(( W/2 )) $(( H/3 )); sleep 2; adb shell input keyevent 123; sleep 2
@@ -146,7 +181,9 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   read sl st sr sb <<<"$(nb L6$T 'Ln [0-9]+, Col')"
   local imeh=$(adb shell dumpsys window | grep -iE "InputMethod.*frame|mImeInsets|ime.*Rect" | head -3 | tr '\n' ' ')
   local hidden=0; [ "$st" -eq 0 ] && hidden=1
+  if [ "$IME" != "mInputShown=true" ]; then echo "| L6$T | landscape soft keyboard: NOT RUN, the AVD shows no soft keyboard (hardware keyboard attached; set hw.keyboard=no in the AVD config.ini) ($IME) | SKIP | L6$T-keyboard.png |" >> "$OUT/results.md"; echo "L6$T SKIP"; else
   res L6$T "landscape soft keyboard ($IME): 31a hides the app status line while the keyboard is up on short windows (hidden=$hidden is expected there; status top y=$st of $H if shown must stay < 70%); app alive and keyboard shown. $imeh" $([ "$IME" = "mInputShown=true" ] && { [ "$hidden" = 1 ] || [ $(( st*100/H )) -lt 70 ]; } && echo 1 || echo 0) "L6$T-keyboard.png (JUDGE: editor area still usable, caret line visible above the keyboard, no strip-only editor)"
+  fi
   [ "$IME" = "mInputShown=true" ] && { adb shell input keyevent 4; sleep 1; }; adb shell settings put secure show_ime_with_hard_keyboard 0; backtofront
   # L7 completion popup in landscape (.py): popup fully on screen
   goto 15; txt "pri"; sleep 3; shot L7$T-completion
@@ -180,3 +217,5 @@ adb shell settings put system user_rotation 0
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0
