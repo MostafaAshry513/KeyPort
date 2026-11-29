@@ -75,15 +75,16 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         return try {
             val home = context.filesDir.absolutePath
             java.io.File(home, "tmp").mkdirs()
-            val rc = java.io.File(home, "shrc").also { it.writeText(LocalShell.rc()) }
+            val rc = java.io.File(home, "shrc")
             val bb = java.io.File(context.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
             var sh = LocalShell.pickShell({ java.io.File(it).canExecute() }, bb)
             val applets = java.io.File(home, "bin")
             if (LocalShell.isBusybox(sh)) sh = LocalShell.installApplets(sh, applets) ?: LocalShell.SYSTEM_SH
+            rc.writeText(LocalShell.rc(LocalShell.isBusybox(sh)))
             val s = TerminalSession(sh, home, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
             s.updateSize(cols, rows)
             val e = s.emulator ?: return false
-            shell = s; emu = e; title = "shell"
+            shell = s; emu = e; title = LocalShell.title(sh)
             true
         } catch (_: Throwable) { false }
     }
