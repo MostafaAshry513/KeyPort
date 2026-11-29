@@ -8,6 +8,10 @@ on:
       api_level:
         description: Android API level of the emulator image
         default: '34'
+      build_run_id:
+        description: Successful Build debug APK workflow run ID to test (blank selects latest)
+        required: false
+        default: ''
   workflow_run:
     workflows: ['Build debug APK']
     types: [completed]
@@ -28,6 +32,9 @@ jobs:
           script: |
             const fs = require('fs');
             let runId = context.payload.workflow_run && context.payload.workflow_run.id;
+            if (!runId && context.eventName === 'workflow_dispatch' && context.payload.inputs.build_run_id) {
+              runId = Number(context.payload.inputs.build_run_id);
+            }
             if (!runId) {
               const r = await github.rest.actions.listWorkflowRuns({
                 owner: context.repo.owner, repo: context.repo.repo,
