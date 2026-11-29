@@ -8,6 +8,9 @@ import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.text.ContentListener
 
 /** One open file (tab). The Content object keeps its own undo history while the tab is in the background. */
+/** Global edit counter: lets the activity know unsaved text changed since the last hot copy. */
+@Volatile var edits: Int = 0
+
 class Doc(uri: Uri?, name: String, text: String) {
     var uri by mutableStateOf(uri)
     var name by mutableStateOf(name)
@@ -33,11 +36,11 @@ class Doc(uri: Uri?, name: String, text: String) {
             override fun afterInsert(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, insertedContent: CharSequence,
-            ) { dirty = true; closeArmed = false }
+            ) { dirty = true; closeArmed = false; edits++ }
             override fun afterDelete(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, deletedContent: CharSequence,
-            ) { dirty = true; closeArmed = false }
+            ) { dirty = true; closeArmed = false; edits++ }
         })
     }
 

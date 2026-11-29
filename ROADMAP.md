@@ -272,10 +272,12 @@ Acceptance:
 - Works for local files (SAF) and server files (downloaded to cache); opening a second big file replaces the cache copy
 
 ### R02 LSP completion popup and signature help (3.5 points)
+Note: the editor already shows a jedi-backed completion popup (F05) with Up/Down/Enter handled by the editor widget. R02 completes it.
 Acceptance:
-- Ctrl+Space and auto-trigger show a popup from pylsp; Up/Down/Enter/Tab accept, Esc closes
-- Signature help shows while typing arguments
-- Popup never steals keys when closed; works together with snippets and jedi (no duplicate popups)
+- Ctrl+Space opens the completion popup on demand in any language (word completion) and in Python (jedi); Up/Down/Enter accept, Esc closes
+- Inside call parentheses in a Python file a signature bar shows the function signature and the current argument within 1 s of a pause; it clears when the call closes, on Esc, or in a non-Python tab
+- Popup and signature bar never block typing, never fire in strings or comments incorrectly enough to crash, and coexist with snippets (Tab) and the hover bar
+- No key is swallowed when the popup is closed
 
 ### R03 Local tree file operations, recent files and folders (1.2 points)
 Acceptance:

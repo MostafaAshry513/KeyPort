@@ -78,6 +78,8 @@ class MainActivity : ComponentActivity() {
     private var problems by mutableStateOf<List<Diag>>(emptyList())
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
     private var hoverText by mutableStateOf("")
+    private var sigText by mutableStateOf("")
+    private var sigSeq = 0
     @Volatile private var lsp: LspClient? = null
     @Volatile private var lspWarming = false
     private var gitRoot = ""
@@ -234,6 +236,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
                                             scheduleLint()
+                                            scheduleSignature()
                                             val ss = snippetSession
                                             if (ss != null && !applyingSnippet) {
                                                 val st = ev.changeStart.index
@@ -270,6 +273,13 @@ class MainActivity : ComponentActivity() {
                                     text = "Go to line: $gotoText\u2588   (Enter go, Esc cancel)",
                                     color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                                )
+                            }
+                            if (sigText.isNotEmpty()) {
+                                Text(
+                                    text = sigText,
+                                    color = Color(0xFFE8BF6A), fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 2,
+                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
                             if (hoverText.isNotEmpty()) {
@@ -437,6 +447,11 @@ class MainActivity : ComponentActivity() {
             !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) snippetSession = null
         if (hoverText.isNotEmpty() && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { hoverText = ""; return true }
+        if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_SPACE && event.isCtrlPressed) {
+            editor?.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java)?.requireCompletion()
+            return true
+        }
+        if (sigText.isNotEmpty() && focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { sigText = ""; sigSeq++ }
         if (event.keyCode == KeyEvent.KEYCODE_J && event.isCtrlPressed && focus != Focus.PALETTE) {
             if (event.action == KeyEvent.ACTION_DOWN) togglePanel()
             return true
@@ -866,6 +881,64 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { hoverText = "Hover failed: ${e.message}" }
             }
         }.start()
+    }
+
+    /** Index of the argument the cursor is in for the innermost unclosed '(' on this line, or null when not inside a call. */
+    private fun callContext(lineText: String, col: Int): Pair<Int, Int>? {
+        val s = lineText.substring(0, minOf(col, lineText.length))
+        val stack = ArrayList<IntArray>() // [parenIndex, commas]
+        var quote = 0.toChar()
+        var i = 0
+        while (i < s.length) {
+            val ch = s[i]
+            if (quote != 0.toChar()) { if (ch == '\\') i++ else if (ch == quote) quote = 0.toChar() }
+            else when (ch) {
+                '"', '\'' -> quote = ch
+                '#' -> return stack.lastOrNull()?.let { it[0] to it[1] }
+                '(', '[', '{' -> stack.add(intArrayOf(i, 0, if (ch == '(') 1 else 0))
+                ')', ']', '}' -> if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
+                ',' -> stack.lastOrNull()?.let { it[1]++ }
+            }
+            i++
+        }
+        val top = stack.lastOrNull { it[2] == 1 } ?: return null
+        if (stack.last() !== top) return null
+        return top[0] to top[1]
+    }
+
+    /** Python signature help: shows the function signature in a bar while the cursor is inside call parentheses. */
+    private fun scheduleSignature() {
+        val doc = docs.getOrNull(active) ?: return
+        val ed = editor ?: return
+        if (doc.scope != "source.python") { if (sigText.isNotEmpty()) sigText = ""; return }
+        val line = ed.cursor.leftLine
+        val col = ed.cursor.leftColumn
+        val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { return }
+        val ctx = callContext(lineText, col)
+        val seq = ++sigSeq
+        if (ctx == null) { if (sigText.isNotEmpty()) sigText = ""; return }
+        val text = doc.content.toString()
+        val uri = lspUri(doc)
+        val (parenCol, commas) = ctx
+        handler.postDelayed({
+            if (seq != sigSeq) return@postDelayed
+            Thread {
+                try {
+                    val c = ensureLsp() ?: return@Thread
+                    lspSync(c, uri, text)
+                    val h = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 4_000).signatureHelp(uri, line, parenCol + 1) }
+                    runOnUiThread {
+                        if (seq != sigSeq) return@runOnUiThread
+                        val sig = h?.signatures?.getOrNull(h.activeSignature.coerceAtLeast(0))
+                        sigText = if (sig == null) "" else {
+                            val ap = if (h.activeParameter >= 0) h.activeParameter else commas
+                            val p = sig.params.getOrNull(ap)?.label
+                            sig.label + if (p != null) "   > $p" else ""
+                        }
+                    }
+                } catch (_: Throwable) { }
+            }.start()
+        }, 250)
     }
 
     private fun lspUri(doc: Doc) = "file:///keyport/" + (doc.remote ?: doc.name).trimStart('/').replace(" ", "_")
@@ -1510,15 +1583,40 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    override fun onPause() {
-        run {
-            // Hot exit: keep unsaved tabs (untitled and edited files) across process death.
-            val hot = java.io.File(filesDir, "hot").also { it.mkdirs() }
-            hot.listFiles()?.forEach { it.delete() }
-            val u = docs.filter { it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty)) }
-            u.forEachIndexed { i, d -> runCatching { java.io.File(hot, "$i.txt").writeText(d.content.toString()) } }
-            prefs.edit().putString("hotnames", u.joinToString("\n") { (it.uri?.toString() ?: "-") + "\t" + it.name }).apply()
+    private var hotSavedAt = 0
+    private val hotLock = Any()
+    private val hotTick = object : Runnable {
+        override fun run() {
+            if (edits != hotSavedAt) saveHot(false)
+            handler.postDelayed(this, 5000)
         }
+    }
+
+    /** Hot exit: keep unsaved tabs (untitled and edited files) across process death. Also runs every 5 s while edits happen. */
+    private fun saveHot(sync: Boolean) {
+        hotSavedAt = edits
+        val u = docs.filter { it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty)) }
+        val items = u.map { (it.uri?.toString() ?: "-") + "\t" + it.name to it.content.toString() }
+        val job = Runnable {
+            synchronized(hotLock) {
+                val hot = java.io.File(filesDir, "hot").also { it.mkdirs() }
+                hot.listFiles()?.forEach { it.delete() }
+                items.forEachIndexed { i, p -> runCatching { java.io.File(hot, "$i.txt").writeText(p.second) } }
+                prefs.edit().putString("hotnames", items.joinToString("\n") { it.first }).apply()
+            }
+        }
+        if (sync) job.run() else Thread(job).start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.removeCallbacks(hotTick)
+        handler.postDelayed(hotTick, 5000)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(hotTick)
+        saveHot(true)
         if (autosave) docs.filter { it.dirty && it.uri != null }.forEach { write(it, sync = true) }
         super.onPause()
         prefs.edit()
