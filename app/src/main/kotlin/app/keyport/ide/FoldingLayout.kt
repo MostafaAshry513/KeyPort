@@ -19,6 +19,8 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
     private var starts = IntArray(0)
     private var ends = IntArray(0)
 
+    init { (editor.tag as? Doc)?.let { if (it.folds.isNotEmpty()) restore(it.folds) } }
+
     // ---------------------------------------------------------------- fold state (all 0-based lines)
 
     val ranges: List<FoldRange> get() = starts.indices.map { FoldRange(starts[it], ends[it]) }
@@ -77,7 +79,28 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
         ends = ends.filterIndexed { k, _ -> k != i }.toIntArray()
     }
 
-    private fun changed() { editor.postInvalidate() }
+    /** Called after every fold change so the owner can save [snapshot] per document. */
+    var onChange: ((IntArray) -> Unit)? = null
+
+    /** Folds as [start0, end0, start1, end1, ...]. */
+    fun snapshot(): IntArray { val a = IntArray(starts.size * 2); for (i in starts.indices) { a[2 * i] = starts[i]; a[2 * i + 1] = ends[i] }; return a }
+
+    /** Re-applies a saved snapshot (no onChange call). Invalid ranges are dropped. */
+    fun restore(snap: IntArray) {
+        starts = IntArray(0); ends = IntArray(0)
+        val keepCb = onChange; onChange = null
+        var i = 0
+        while (i + 1 < snap.size) { if (snap[i + 1] < text.lineCount) fold(snap[i], snap[i + 1]); i += 2 }
+        onChange = keepCb
+        editor.postInvalidate()
+    }
+
+    private fun changed() {
+        editor.postInvalidate()
+        val snap = snapshot()
+        (editor.tag as? Doc)?.folds = snap
+        onChange?.invoke(snap)
+    }
 
     // ---------------------------------------------------------------- text edits keep folds consistent
 

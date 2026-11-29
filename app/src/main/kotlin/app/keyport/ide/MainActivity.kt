@@ -94,9 +94,13 @@ class MainActivity : ComponentActivity() {
         return l
     }
 
-    private fun docRanges(): List<FoldRange> {
-        val doc = docs.getOrNull(active) ?: return emptyList()
-        return FoldRanges.forFile(doc.name, doc.content.toString().lines())
+    private fun docRanges(): List<FoldRange> = paneRanges(editor as? CodeEditor)
+
+    /** Foldable blocks of the document shown in [ed] (not docs[active], which can be the other pane). */
+    private fun paneRanges(ed: CodeEditor?): List<FoldRange> {
+        val doc = (ed?.tag as? Doc) ?: docs.getOrNull(active) ?: return emptyList()
+        val text = if (ed != null && ed.tag === doc) ed.text.toString() else doc.content.toString()
+        return FoldRanges.forFile(doc.name, text.lines())
     }
 
     /** Ctrl+Shift+[ : fold the innermost block around the caret that is not folded yet. */
@@ -729,8 +733,9 @@ class MainActivity : ComponentActivity() {
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
         FoldingLayout.install(ed)
-            ed.foldableProvider = { docRanges() }
-            ed.breakpointProvider = { docs.getOrNull(active)?.breakpoints ?: emptySet() }
+            ed.foldableProvider = { paneRanges(ed) }
+            ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
+            (ed.layout as? FoldingLayout)?.onChange = { snap -> (ed.tag as? Doc)?.folds = snap }
         ed.isFocusableInTouchMode = true
         ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
@@ -783,6 +788,7 @@ class MainActivity : ComponentActivity() {
                 if (doc.scope == "source.python") warmLsp()
                 val keepLine = doc.caretLine; val keepCol = doc.caretCol
                 ed.setText(doc.content)
+                (ed.layout as? FoldingLayout)?.let { fl -> fl.onChange = { snap -> (ed.tag as? Doc)?.folds = snap }; fl.restore(doc.folds) }
                 runCatching { ed.setSelection(keepLine, keepCol) }.onFailure { runCatching { ed.setSelection(0, 0) } }
                 if (focused) {
                     updateCrumbs(keepLine)

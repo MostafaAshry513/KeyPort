@@ -35,6 +35,8 @@ class Doc(uri: Uri?, name: String, text: String) {
     var readOnly = false
     var note: String? = null
     /** 0-based breakpoint lines for pdb (R14). In memory only; not shifted by edits. */
+    /** Saved fold ranges [s0,e0,s1,e1,...], kept so folds survive tab switches and pane rebuilds. */
+    var folds = IntArray(0)
     val breakpoints = java.util.TreeSet<Int>()
 
     init {
