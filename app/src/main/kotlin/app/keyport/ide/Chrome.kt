@@ -1,6 +1,10 @@
 package app.keyport.ide
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
@@ -116,6 +120,41 @@ fun PaletteView(header: String, hint: String, labels: List<String>, selected: In
                     }
                 }
             }
+        }
+    }
+}
+
+/** File tab strip. Each tab is tappable; the active tab is scrolled into view. */
+@Composable
+fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Boolean, onSelect: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    val xs = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    val ws = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    var viewW by remember { mutableIntStateOf(0) }
+    val x = xs[active]; val w = ws[active]
+    LaunchedEffect(active, names.size, x, w, viewW) {
+        if (x == null || w == null || viewW == 0) return@LaunchedEffect
+        val left = scroll.value
+        val right = left + viewW
+        when {
+            x < left -> scroll.animateScrollTo(x)
+            x + w > right -> scroll.animateScrollTo(x + w - viewW)
+        }
+    }
+    Row(Modifier.fillMaxWidth().onSizeChanged { viewW = it.width }.background(Color(0xFF2B2D30)).horizontalScroll(scroll)) {
+        names.forEachIndexed { i, n ->
+            val isActive = i == active
+            Text(
+                text = (if (dirty.getOrNull(i) == true) "\u25CF " else "") + n,
+                color = if (isActive) Color.White else Color(0xFF9DA0A8),
+                fontSize = 13.sp,
+                maxLines = 1,
+                modifier = Modifier
+                    .onGloballyPositioned { c -> xs[i] = c.positionInParent().x.toInt(); ws[i] = c.size.width }
+                    .background(if (isActive) Color(0xFF1E1F22) else Color(0xFF2B2D30))
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 8.dp),
+            )
         }
     }
 }

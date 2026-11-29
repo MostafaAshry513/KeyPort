@@ -238,6 +238,10 @@ class MainActivity : ComponentActivity() {
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
+        Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
+        Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
+        Cmd("Terminal: Close", "Ctrl+Shift+W") { closeTerminal() },
+        Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
@@ -983,37 +987,18 @@ class MainActivity : ComponentActivity() {
 
     @androidx.compose.runtime.Composable
     private fun TabBar() {
-        val scroll = androidx.compose.foundation.rememberScrollState()
-        val xs = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
-        val ws = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
-        var viewW by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
-        val x = xs[active]; val w = ws[active]
-        androidx.compose.runtime.LaunchedEffect(active, docs.size, x, w, viewW) {
-            if (x == null || w == null || viewW == 0) return@LaunchedEffect
-            val left = scroll.value
-            val right = left + viewW
-            when {
-                x < left -> scroll.animateScrollTo(x)
-                x + w > right -> scroll.animateScrollTo(x + w - viewW)
-            }
+        val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
+        TabStrip(docs.map { it.name }, docs.map { it.dirty }, active, compact) { i -> selectTab(i) }
+    }
+
+    /** Tap on a file tab: same as switching with the keyboard, and the editor takes focus. */
+    private fun selectTab(i: Int) {
+        if (i !in docs.indices) return
+        if (i != active) {
+            active = i
+            docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}"; updateCrumbs(it.caretLine) }
         }
-        Row(
-            Modifier.fillMaxWidth().onSizeChanged { viewW = it.width }.background(Color(0xFF2B2D30)).horizontalScroll(scroll),
-        ) {
-            docs.forEachIndexed { i, d ->
-                val isActive = i == active
-                Text(
-                    text = (if (d.dirty) "\u25CF " else "") + d.name,
-                    color = if (isActive) Color.White else Color(0xFF9DA0A8),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .onGloballyPositioned { c -> xs[i] = c.positionInParent().x.toInt(); ws[i] = c.size.width }
-                        .background(if (isActive) Color(0xFF1E1F22) else Color(0xFF2B2D30))
-                        .padding(horizontal = 12.dp, vertical = if (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480) 4.dp else 8.dp),
-                )
-            }
-        }
+        goFocus(Focus.EDITOR)
     }
 
     private fun multiKey(event: KeyEvent): Boolean {
@@ -1095,18 +1080,16 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) newTerminal()
             return true
         }
-        if (focus == Focus.TERMINAL && event.isCtrlPressed && !event.isShiftPressed &&
-            (event.keyCode == KeyEvent.KEYCODE_PAGE_UP || event.keyCode == KeyEvent.KEYCODE_PAGE_DOWN)) {
-            if (event.action == KeyEvent.ACTION_DOWN && terms.size > 1) {
-                val d = if (event.keyCode == KeyEvent.KEYCODE_PAGE_DOWN) 1 else -1
-                termIdx = (termIdx + d + terms.size) % terms.size
-                goFocus(Focus.TERMINAL)
+        if (focus == Focus.TERMINAL) {
+            val tk = TermKeys.classify(event.keyCode, event.isCtrlPressed, event.isShiftPressed)
+            if (tk != null) {
+                if (event.action == KeyEvent.ACTION_DOWN) when (tk) {
+                    TermKey.NEXT -> switchTerminal(1)
+                    TermKey.PREV -> switchTerminal(-1)
+                    TermKey.CLOSE -> closeTerminal()
+                }
+                return true
             }
-            return true
-        }
-        if (focus == Focus.TERMINAL && event.isCtrlPressed && event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_W) {
-            if (event.action == KeyEvent.ACTION_DOWN) closeTerminal()
-            return true
         }
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
             if (event.action == KeyEvent.ACTION_DOWN) toggleTerminal()
@@ -1243,6 +1226,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
+        p.onNotice = { toast(it) }
         p.onTapped = {
             if (focus == Focus.EDITOR || focus == Focus.TERMINAL) {
                 focus = Focus.TERMINAL
@@ -1255,6 +1239,12 @@ class MainActivity : ComponentActivity() {
         terms.add(newPane())
         termIdx = terms.size - 1
         termOpen = true
+        goFocus(Focus.TERMINAL)
+    }
+
+    private fun switchTerminal(d: Int) {
+        if (terms.size < 2) { toast("Only one terminal. Ctrl+Shift+\u0060 opens another"); return }
+        termIdx = (termIdx + d + terms.size) % terms.size
         goFocus(Focus.TERMINAL)
     }
 
@@ -2837,13 +2827,14 @@ class MainActivity : ComponentActivity() {
                 if (e.uri == "-") {
                     loaded.add(Doc(null, e.name, e.text).also {
                         it.hotId = e.id; it.dirty = true
+                        HotStore.eolDecode(prefs.getString("hoteol", null))[e.id]?.let { le -> it.enc = EncodingInfo("UTF-8", false, le, false, false, true) }
                         if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
                     if (k >= 0) loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = loaded[k].enc; it.diskMtime = loaded[k].diskMtime }
                     else {
-                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true })
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; HotStore.eolDecode(prefs.getString("hoteol", null))[e.id]?.let { le -> it.enc = EncodingInfo("UTF-8", false, le, false, false, true) } })
                         unavailable.add(e.name)
                     }
                 }
@@ -2881,10 +2872,11 @@ class MainActivity : ComponentActivity() {
         hotSavedAt = edits
         val u = docs.filter { it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty)) }
         val items = u.map { HotStore.Entry(it.hotId, it.uri?.toString() ?: "-", it.name, it.content.toString()) }
+        val eols = HotStore.eolEncode(u.mapNotNull { d -> d.enc?.let { d.hotId to it.lineEnding } }.toMap())
         val job = Runnable {
             synchronized(hotLock) {
                 HotStore.save(java.io.File(filesDir, "hot"), items)
-                prefs.edit().remove("hotnames").apply()
+                prefs.edit().remove("hotnames").putString("hoteol", eols).apply()
             }
         }
         if (sync) job.run() else Thread(job).start()

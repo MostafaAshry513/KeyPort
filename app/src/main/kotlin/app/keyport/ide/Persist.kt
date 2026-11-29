@@ -9,6 +9,12 @@ import java.io.File
  * never because a file could not be reopened. Pure java.io: JVM-testable.
  */
 object HotStore {
+    /** Line endings of hot-exit tabs (the copy itself is LF text): "id=CRLF" per line, so a restored tab saves with the original endings. */
+    fun eolEncode(m: Map<String, LineEnding>): String = m.filter { it.value != LineEnding.LF }.entries.joinToString("\n") { "${it.key}=${it.value.name}" }
+    fun eolDecode(s: String?): Map<String, LineEnding> = (s ?: "").lines().mapNotNull { l ->
+        val i = l.lastIndexOf('='); if (i <= 0) null else runCatching { l.substring(0, i) to LineEnding.valueOf(l.substring(i + 1)) }.getOrNull()
+    }.toMap()
+
     data class Entry(val id: String, val uri: String, val name: String, val text: String)
 
     private const val MANIFEST = "manifest.tsv"
