@@ -74,7 +74,7 @@ homek()   { adb shell input keyevent 122; sleep 0.5; }
 endk()    { adb shell input keyevent 123; sleep 0.5; }
 
 # fixture: method one is lines 4-7, method two lines 9-11; "item" occurs on 5, 10 and 14; "zz_hidden" only on 10
-printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3\n        return item\n\ndef tail():\n    return item\n' > /tmp/fold.py
+printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3  # zz_hidden\n        return item\n\ndef tail():\n    return item\n' > /tmp/fold.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Documents/kpproj/fold.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
@@ -93,7 +93,7 @@ res FOLD1 "Down from above never enters the folded block (line 3 -> down x2 expe
 unfoldall; goto 6; foldk; N=$(LN); shot 211-fold2
 res FOLD2 "caret inside block + fold moves caret to fold start (expects Ln 4, got Ln $N)" $([ "$N" = 4 ] && echo 1 || echo 0) "see 211-fold2.png"
 # 3 typing at the end of the start line keeps the fold; replace-all inside hidden text opens it
-unfoldall; goto 4; foldk; endk; txt "#"; sleep 1; key down; N=$(LN); shot 212-fold3a
+unfoldall; goto 4; foldk; endk; txt "#"; sleep 1; key esc; sleep 0.5; key down; N=$(LN); shot 212-fold3a
 res FOLD3 "type at end of fold start line keeps the fold (Down expects Ln 8, got Ln $N)" $([ "$N" = 8 ] && echo 1 || echo 0) "see 212-fold3a.png"
 ctrl h; sleep 1; txt "b = 2"; sleep 1; key tab; txt "b = 9"; sleep 1; adb shell input keycombination $CTRL 66; sleep 2; key esc; sleep 1; goto 4; key down; N=$(LN); shot 213-fold3b
 res FOLD3 "Replace-all inside hidden text opens the fold (Down from line 4 expects Ln 5, got Ln $N)" $([ "$N" = 5 ] && echo 1 || echo 0) "see 213-fold3b.png"
@@ -103,8 +103,8 @@ res FOLD4 "select-all + copy with a fold copies hidden lines (last Ln $N, baseli
 ctrl w; ctrl w; sleep 1; ctrl b; sleep 1; tapt tr_fold3 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
 # 5 search a word only in hidden text
 unfoldall; goto 9; foldk; adb shell input keyevent 122; sleep 0.5; adb shell input keycombination $CTRL 122; sleep 0.5
-ctrl f; sleep 1; txt "return item"; sleep 1; key enter; sleep 1; key esc; sleep 1; N=$(LN); shot 215-fold5
-res FOLD5 "search for text that is only hidden (line 11 'return item' inside fold 9-11) opens the fold (status expects Ln 11, got Ln $N)" $([ "$N" = 11 ] || [ "$N" = 14 ] && echo 1 || echo 0) "first match may be line 7 (not hidden); see 215-fold5.png; accept 11 or 14 only when the match walked into the fold"
+ctrl f; sleep 1; txt "zz_hidden"; sleep 1; key enter; sleep 1; key esc; sleep 1; N=$(LN); shot 215-fold5
+res FOLD5 "search for text that is only hidden (unique word zz_hidden on line 10 inside fold 9-11) opens the fold (status expects Ln 10, got Ln $N)" $([ "$N" = 10 ] && echo 1 || echo 0) "see 215-fold5.png"
 # 6 go to a line inside a fold
 unfoldall; goto 9; foldk; goto 10; N=$(LN); shot 216-fold6
 res FOLD6 "go to line 10 inside a folded block opens it (status expects Ln 10, got Ln $N)" $([ "$N" = 10 ] && echo 1 || echo 0) "see 216-fold6.png"
@@ -121,7 +121,8 @@ res FOLD9 "undo/redo across a fold: no crash, status sane (after undo $U, after 
 unfoldall; goto 9; foldk; goto 5; adb shell input keyevent 122; sleep 0.5
 adb shell input keycombination $CTRL 32; sleep 1; adb shell input keycombination $CTRL 32; sleep 1; adb shell input keycombination $CTRL 32; sleep 1
 txt "X"; sleep 1; shot 220-fold10
-ctrl f; sleep 1; txt "item"; sleep 2; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+/[0-9]+|no matches' $OUT/s220.xml | head -1); key esc; sleep 1
+key esc; sleep 0.5; adb shell input keycombination $CTRL 29; sleep 0.5; ctrl c; sleep 0.5; ctrl n; sleep 1; ctrl v; sleep 1
+ctrl f; sleep 1; txt "item"; sleep 2; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 1; ctrl w; ctrl w; sleep 1; ctrl b; sleep 1; tapt tr_fold10 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
 res FOLD10 "Ctrl+D x3 with a fold: hidden matches are skipped, no caret edits hidden text (after typing X over the carets, 'item' must still match exactly 2 times: lines 10 and 11; find shows '$FI', expects 1/2)" $([ "$FI" = "1/2" ] || [ "$FI" = "2/2" ] && echo 1 || echo 0) "220-fold10.png (carets at 5, 7, 14 only)"
 # 11 split view: folds are per pane
 unfoldall; goto 4; foldk; ctrl bsl; sleep 2; ctrl 2; sleep 1; goto 3; key down; key down; NR=$(LN); shot 221a-right-pane; ctrl 1; sleep 1; goto 3; key down; key down; NLf=$(LN); shot 221b-left-pane
@@ -132,8 +133,8 @@ unfoldall; goto 1; sleep 1; adb shell input tap 15 373; sleep 1.5; shot 222a-gut
 res FOLD12 "tap on the gutter arrow of line 4 folds it (Down x2 from line 3 expects Ln 8, got Ln $NG); coordinates provisional, check 222a-gutter-tap.png" $([ "$NG" = 8 ] && echo 1 || echo 0) "222a-gutter-tap.png"
 adb shell input tap 15 373; sleep 1.5; shot 222b-gutter-tap-again; goto 3; key down; key down; NG2=$(LN)
 res FOLD12 "second gutter tap unfolds it (Down x2 expects Ln 5, got Ln $NG2)" $([ "$NG2" = 5 ] && echo 1 || echo 0) "222b-gutter-tap-again.png"
-unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; adb shell input tap 420 373; sleep 1.5; shot 222d-marker-tap; goto 3; key down; key down; NM=$(LN)
-res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); marker x provisional, see 222c/222d" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
+unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; NM=0; for X in 300 420 540 660 780; do adb shell input tap $X 373; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
+res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); scans x=300..780 on the folded line; hit x logged" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
 
 # 12b gutter-tap fold with the caret INSIDE the block: caret must move to the fold start line (no caret in a hidden line)
 unfoldall; goto 6; adb shell input tap 15 373; sleep 1.5; NC=$(LN); shot 222e-gutter-fold-caret-inside
