@@ -323,6 +323,13 @@ class MainActivity : ComponentActivity() {
             modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
+        ed.isFocusableInTouchMode = true
+        ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                v.post { if (focus == Focus.EDITOR && v === editor && !v.hasFocus()) v.requestFocus() }
+            }
+            override fun onViewDetachedFromWindow(v: android.view.View) {}
+        })
         ed.setTextSize(fontSize)
         ed.tabWidth = tabSize
         ed.props.stickyScroll = true
@@ -348,6 +355,7 @@ class MainActivity : ComponentActivity() {
                 }
             },
             update = { ed ->
+            if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
                 if (focused) snippetSession = null
@@ -1107,7 +1115,7 @@ class MainActivity : ComponentActivity() {
                 val q = query.lowercase()
                 val base = remoteFs.cwd
                 val up = PRow("../", true) { remoteCd(parentOf(base)) }
-                palRows = listOf(up) + remoteList.filter { q.isEmpty() || it.name.lowercase().contains(q) }.take(30).map { e ->
+                palRows = (if (q.isEmpty()) listOf(up) else emptyList()) + remoteList.filter { q.isEmpty() || it.name.lowercase().contains(q) }.take(30).map { e ->
                     val full = (if (base.endsWith("/")) base else "$base/") + e.name
                     if (e.isDir) PRow(e.name + "/", true) { remoteCd(full) } else PRow(e.name) { openRemote(full) }
                 }
