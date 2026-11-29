@@ -240,9 +240,17 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** Any touch: the host makes this pane the focus owner. */
     var onTouched: (() -> Unit)? = null
 
+    /** A plain tap (finger up near where it went down, short press): the host makes sure the soft keyboard is showing. */
+    var onTapped: (() -> Unit)? = null
+    private var downX = 0f; private var downY = 0f; private var downT = 0L
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         // Any touch (including the fold gutter, which returns early below) makes this pane the focus owner.
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke() }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke(); downX = e.x; downY = e.y; downT = e.eventTime }
+        if (e.actionMasked == MotionEvent.ACTION_UP) {
+            val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+            if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()
+        }
         if (layout is FoldingLayout) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); if (tapLine >= 0) return true }

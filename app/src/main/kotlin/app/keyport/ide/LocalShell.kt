@@ -50,7 +50,10 @@ object LocalShell {
         when { shell == TERMUX_BASH -> arrayOf("bash", "--rcfile", rcPath); isBusybox(shell) -> arrayOf("busybox", "ash"); else -> arrayOf("sh") }
 
     /** Startup file: a short prompt that matches the toy prompt colours, and a few aliases. */
-    fun rc(): String = "PS1='keyport\$ '\nalias ll='ls -l'\nalias la='ls -la'\n"
+    fun rc(busybox: Boolean = false): String = "PS1='keyport\$ '\nalias ll='ls -l'\nalias la='ls -la'\n" +
+        (if (busybox) "echo \"KeyPort shell: BusyBox ash, tty \$(tty)\"\n" else "")
+
+    fun title(shell: String) = when { shell == TERMUX_BASH -> "shell (bash)"; isBusybox(shell) -> "shell (ash)"; else -> "shell (sh)" }
 }
 
 /** Touch-drag to terminal rows: keeps the sub-row remainder so slow drags still scroll. */

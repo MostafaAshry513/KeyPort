@@ -809,6 +809,10 @@ class MainActivity : ComponentActivity() {
                 KpEditor(ctx).also { ed ->
         ed.primaryPane = primary
         ed.onTouched = { if (focus == Focus.TERMINAL) focus = Focus.EDITOR }
+        ed.onTapped = {
+            if (focus == Focus.EDITOR && !(ed.tag as? Doc)?.readOnly.let { it == true })
+                getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0) } }
+        }
         ed.terminalOwnsFocus = { focus == Focus.TERMINAL && term != null }
         ed.redirectText = { t -> if (focus == Focus.TERMINAL) term?.let { it.typeText(t); true } ?: false else false }
         ed.redirectKey = { ev -> if (focus == Focus.TERMINAL && ev.action == KeyEvent.ACTION_DOWN) term?.let { it.onKey(ev); true } ?: false else false }
