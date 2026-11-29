@@ -55,7 +55,7 @@ object SymbolOutline {
             "go" -> "go"; "rs" -> "rust"
             "c", "h", "cc", "cpp", "cxx", "hpp", "hh", "hxx" -> "c"
             "sh", "bash", "zsh" -> "shell"; "sql" -> "sql"
-            "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
+            "py", "pyi", "pyw" -> "python"; "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
             else -> null
         }
     }
@@ -65,6 +65,7 @@ object SymbolOutline {
         val lines = text.split('\n')
         return when (lang) {
             "markdown" -> markdown(lines)
+            "python" -> python(lines, maxSymbols)
             "yaml" -> topKeys(lines, "^([A-Za-z0-9_.\"'-]+)\\s*:", "key")
             "toml" -> toml(lines)
             else -> generic(lines, when (lang) {
@@ -94,6 +95,35 @@ object SymbolOutline {
                 out.add(Symbol(name.trim(), r.kind, i, minOf(indent / 4, 6)))
                 break
             }
+            if (out.size >= max) break
+        }
+        return out
+    }
+
+    private val pyDef = Regex("^(\\s*)(?:async\\s+)?(def|class)\\s+([A-Za-z_][A-Za-z0-9_]*)")
+
+    /** Python: class/def with nesting by indentation (level = number of enclosing class/def). Skips triple-quoted strings. */
+    private fun python(lines: List<String>, max: Int): List<Symbol> {
+        val out = ArrayList<Symbol>()
+        val stack = ArrayList<Int>() // indents of enclosing defs
+        var quote: String? = null
+        val q3 = arrayOf("\"\"\"", "'''")
+        for ((i, raw) in lines.withIndex()) {
+            val l = raw.trimEnd('\r')
+            val open = quote
+            if (open != null) { if (l.contains(open)) quote = null; continue }
+            val t = l.trimStart()
+            for (q in q3) {
+                val a = t.indexOf(q)
+                if (a >= 0 && t.indexOf(q, a + 3) < 0 && (a == 0 || t.contains("= " + q) || t.contains("(" + q))) { quote = q; break }
+            }
+            if (quote != null) continue
+            if (t.isEmpty() || t.startsWith("#")) continue
+            val m = pyDef.find(l) ?: continue
+            val ind = m.groupValues[1].replace("\t", "    ").length
+            while (stack.isNotEmpty() && stack[stack.size - 1] >= ind) stack.removeAt(stack.size - 1)
+            out.add(Symbol(m.groupValues[3], if (m.groupValues[2] == "class") "class" else if (stack.isEmpty()) "def" else "method", i, stack.size))
+            stack.add(ind)
             if (out.size >= max) break
         }
         return out
