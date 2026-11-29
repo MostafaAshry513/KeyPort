@@ -362,8 +362,8 @@ texts s97 >/dev/null; KB=$(grep -c "JSON   Ln" $OUT/s97.xml); KE=$(grep -c "text
 printf '[{"key":"ctrl+alt+x","command":"file.new"},{"key":"ctrl+s","command":"-file.save"}]\n' > /tmp/kb.json
 adb push /tmp/kb.json /data/local/tmp/kb.json >/dev/null; adb shell "chmod 644 /data/local/tmp/kb.json; run-as $PKG sh -c 'cat /data/local/tmp/kb.json > files/keybindings.json'"
 KBN=$(adb shell run-as $PKG cat files/keybindings.json 2>/dev/null | grep -c 'ctrl+alt+x'); res R08 "keybindings.json placed in app files (precondition)" $([ "$KBN" -gt 0 ] && echo 1 || echo 0) "lines: $KBN"
-fresh; adb shell input tap 400 600; sleep 1; B=$(texts k0 | grep -c -i 'untitled'); adb shell input keycombination $CTRL $ALT ${K[x]}; sleep 2; shot 98-userbind; A=$(texts k1 | grep -c -i 'untitled')
-res R08 "user binding ctrl+alt+x -> file.new opens a new tab (untitled tabs $B -> $A)" $([ "$A" -gt "$B" ] && echo 1 || echo 0) "tabs $B -> $A"
+fresh; adb shell input tap 400 600; sleep 1; txt "OLDX"; sleep 1; B=$(texts k0 | grep -c "OLDX"); adb shell input keycombination $CTRL $ALT ${K[x]}; sleep 2; shot 98-userbind; A=$(texts k1 | grep -c "OLDX"); NC=$(grep -c "Ln 1, Col 1" $OUT/k1.xml)
+res R08 "user binding ctrl+alt+x -> file.new: a new empty tab becomes active (OLDX editor text nodes $B -> $A, status Ln 1 Col 1: $NC; tab strip is clipped so tab count is not asserted)" $([ "$B" -gt 0 ] && [ "$A" = 0 ] && [ "$NC" -gt 0 ] && echo 1 || echo 0) "see 98-userbind.png"
 txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 99-removed-save; FOC=$(adb shell dumpsys window | grep -m1 mCurrentFocus)
 res R08 "'-file.save' removes the default: Ctrl+S does nothing (no save picker; app keeps focus): $FOC" $(echo "$FOC" | grep -q "$PKG" && echo 1 || echo 0) "$FOC"
 adb shell am force-stop com.google.android.documentsui
