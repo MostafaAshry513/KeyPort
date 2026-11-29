@@ -120,3 +120,8 @@ object AtomicUpload {
 object ExternalChange {
     fun conflict(recorded: Long, current: Long): Boolean = recorded > 0 && current > 0 && recorded != current
 }
+
+/** Async results computed from a text snapshot are applied only if the document still holds that exact text. */
+object Fresh {
+    fun <T> ifUnchanged(snapshot: String, current: String, apply: () -> T): T? = if (snapshot == current) apply() else null
+}

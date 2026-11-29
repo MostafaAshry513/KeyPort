@@ -1998,24 +1998,30 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
-        val edits = kotlinx.coroutines.runBlocking { f.format(uri) }
+        val edits = kotlinx.coroutines.runBlocking { f.format(uri, tabSize.coerceIn(1, 8), true) }
         runOnUiThread {
             if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
-            val out = LspFeatures.applyEdits(text, edits)
-            if (out != text) { doc.content.replace(0, doc.content.length, out); toast("Formatted") }
+            val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
+                val out = LspFeatures.applyEdits(text, edits)
+                if (out != text) { doc.content.replace(0, doc.content.length, out); toast("Formatted") }
+            }
+            if (applied == null) toast("Not formatted: the file changed while formatting. Run it again")
         }
     }
 
     private fun lspRename() {
         promptInput("Rename to") { n ->
-            lspPython { _, f, uri, l, c, _, doc ->
+            lspPython { _, f, uri, l, c, snap, doc ->
                 val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
                 val ed = we?.changes?.get(uri)
                 runOnUiThread {
                     if (ed.isNullOrEmpty()) { toast("Rename not possible here"); return@runOnUiThread }
-                    val out = LspFeatures.applyEdits(doc.content.toString(), ed)
-                    doc.content.replace(0, doc.content.length, out)
-                    toast("Renamed (${ed.size} edits)")
+                    val applied = Fresh.ifUnchanged(snap, doc.content.toString()) {
+                        val out = LspFeatures.applyEdits(snap, ed)
+                        doc.content.replace(0, doc.content.length, out)
+                        toast("Renamed (${ed.size} edits)")
+                    }
+                    if (applied == null) toast("Rename not applied: the file changed meanwhile. Run it again")
                 }
             }
         }
