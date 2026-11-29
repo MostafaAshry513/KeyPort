@@ -373,3 +373,4 @@ These are facts about the code as of this commit. They do not change any Verifie
 - Touch: tabs and palette rows are not tappable.
 - VIEW intent: the manifest filter covers content:// with text/* and octet-stream only.
 - Tests: the screenshot tests generate images and do not compare them.
+- Terminal: the local tab starts a real PTY shell (Termux terminal-emulator JNI, /system/bin/sh or Termux bash when this app may run it). If the PTY cannot start it falls back to the old toy prompt. Not verified on a device yet (the JVM has no libtermux). SSH to the server: palette > "Terminal: SSH connect" (or the toy prompt when the shell is not available).

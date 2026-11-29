@@ -238,6 +238,8 @@ class MainActivity : ComponentActivity() {
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
         Cmd("Python: Go to Definition", "F12") { lspDefinition() },
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
+        Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
+        Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
@@ -440,7 +442,7 @@ class MainActivity : ComponentActivity() {
 
     private fun runInTerminal(command: String, cwdAbs: String): Boolean {
         val t = term
-        if (t == null || !t.isConnected) { toast("Connect the terminal first: Ctrl+` then ssh user@host"); return false }
+        if (t == null || !(t.isConnected || t.hasShell)) { toast("Terminal not ready. For the server: palette > Terminal: SSH connect"); return false }
         lastRun = command to cwdAbs
         lastRunCwd = cwdAbs
         termOpen = true
@@ -724,7 +726,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             if (termOpen && !squeezed) {
-                                if (terms.isEmpty()) terms.add(TerminalPane(this@MainActivity, vault))
+                                if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
                                 Text(
                                     text = (if (focus == Focus.TERMINAL) "\u25B6 " else "") + "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}   (Ctrl+` focus, Ctrl+Shift+` new, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close)",
@@ -801,6 +803,7 @@ class MainActivity : ComponentActivity() {
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
         ed.primaryPane = primary
+        ed.onTouched = { if (focus == Focus.TERMINAL) focus = Focus.EDITOR }
         FoldingLayout.install(ed)
             ed.foldableProvider = { paneRanges(ed) }
             ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
@@ -817,7 +820,7 @@ class MainActivity : ComponentActivity() {
         ed.props.stickyScroll = true
         ed.isHighlightCurrentLine = true
         ed.setWordwrap(wrap, true, true)
-        ed.typefaceText = Typeface.MONOSPACE
+        ed.typefaceText = Fonts.mono(this@MainActivity)
         ed.colorScheme = Syntax.colorScheme()
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
             (ed.tag as? Doc)?.let { it.caretLine = ev.left.line; it.caretCol = ev.left.column }
@@ -1239,8 +1242,17 @@ class MainActivity : ComponentActivity() {
         editor?.requestFocus()
     }
 
+    private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
+        p.onTapped = {
+            if (focus == Focus.EDITOR || focus == Focus.TERMINAL) {
+                focus = Focus.TERMINAL
+                getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> p.post { imm.showSoftInput(p, 0) } }
+            }
+        }
+    }
+
     private fun newTerminal() {
-        terms.add(TerminalPane(this, vault))
+        terms.add(newPane())
         termIdx = terms.size - 1
         termOpen = true
         goFocus(Focus.TERMINAL)

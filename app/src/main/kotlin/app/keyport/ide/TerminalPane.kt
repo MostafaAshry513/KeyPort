@@ -31,8 +31,74 @@ import java.util.concurrent.Executors
 class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private val ui = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
-    private val renderer = TerminalRenderer((14 * ctx.resources.displayMetrics.scaledDensity).toInt(), Typeface.MONOSPACE)
+    private val renderer = TerminalRenderer((14 * ctx.resources.displayMetrics.scaledDensity).toInt(), Fonts.mono(ctx))
     private var emu: TerminalEmulator? = null
+    /** Real PTY shell for the local tab (null: toy prompt, or ssh). */
+    private var shell: TerminalSession? = null
+    /** Called on any touch so the host moves app focus to this pane and shows the keyboard. */
+    var onTapped: (() -> Unit)? = null
+    private val touchScroll by lazy { TouchScroll(renderer.fontLineSpacing.toFloat().coerceAtLeast(1f)) }
+    internal val scrollTop: Int get() = top
+    private val gestures by lazy {
+        android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: android.view.MotionEvent) = true
+            override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+                val rows = (-vy / (touchScroll.lineHeightPx * 8f)).toInt()
+                if (rows != 0) scroll(rows)
+                return true
+            }
+            override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, dx: Float, dy: Float): Boolean {
+                val r = touchScroll.rows(dy)
+                // Finger moving down (negative dy) reveals older lines; the shell's alternate screen (vim, less) has no scrollback.
+                if (r != 0) scroll(r)
+                return true
+            }
+        })
+    }
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            touchScroll.reset()
+            if (!hasFocus()) requestFocus()
+            onTapped?.invoke()
+        }
+        gestures.onTouchEvent(e)
+        return true
+    }
+
+    private fun sendRaw(s: String) {
+        val sh = shell
+        if (sh != null) { val b = s.toByteArray(); sh.write(b, 0, b.size) } else out.write(s)
+    }
+
+    private fun startShell(cols: Int, rows: Int): Boolean {
+        return try {
+            val home = context.filesDir.absolutePath
+            java.io.File(home, "tmp").mkdirs()
+            val rc = java.io.File(home, "shrc").also { it.writeText(LocalShell.rc()) }
+            val sh = LocalShell.pickShell { java.io.File(it).canExecute() }
+            val s = TerminalSession(sh, home, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath), 2000, client)
+            s.updateSize(cols, rows)
+            val e = s.emulator ?: return false
+            shell = s; emu = e; title = "shell"
+            true
+        } catch (_: Throwable) { false }
+    }
+
+    /** Drop the PTY shell and go back to the toy prompt (needed before ssh, which draws into the toy emulator). */
+    fun leaveShell() {
+        val s = shell ?: return
+        shell = null
+        runCatching { s.finishIfRunning() }
+        val e = emu
+        emu = TerminalEmulator(out, e?.mColumns ?: 80, e?.mRows ?: 24, 2000, client)
+        title = "local"
+        prompt()
+    }
+
+    /** SSH from the palette or a shortcut: works from the real shell tab too. */
+    fun sshConnect(target: String) { ui.post { leaveShell(); connect(target) } }
+    val hasShell: Boolean get() = shell != null
     private var top = 0
     @Volatile private var session: Session? = null
     @Volatile private var channel: ChannelShell? = null
@@ -69,9 +135,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     private val client = object : TerminalSessionClient {
-        override fun onTextChanged(s: TerminalSession?) {}
+        override fun onTextChanged(s: TerminalSession?) { postInvalidate() }
         override fun onTitleChanged(s: TerminalSession?) {}
-        override fun onSessionFinished(s: TerminalSession?) {}
+        override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell() } }
         override fun onCopyTextToClipboard(s: TerminalSession?, text: String?) { copy(text ?: "") }
         override fun onPasteTextFromClipboard(s: TerminalSession?) { paste() }
         override fun onBell(s: TerminalSession?) {}
@@ -91,13 +157,13 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** Text from the soft keyboard / IME: same path as hardware keys, so one pane owns all input. */
     fun typeText(t: CharSequence) {
-        if (busy && !connected) return
+        if (busy && !connected && shell == null) return
         for (ch in t.toString()) {
             when (ch) {
                 '\n', '\r' -> onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
                 else -> {
                     top = 0
-                    if (connected) out.write(ch.toString()) else { line.append(ch); print(ch.toString()) }
+                    if (connected || shell != null) sendRaw(ch.toString()) else { line.append(ch); print(ch.toString()) }
                 }
             }
         }
@@ -127,11 +193,13 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         val rows = (h / renderer.fontLineSpacing).coerceAtLeast(3)
         val e = emu
         if (e == null) {
-            emu = TerminalEmulator(out, cols, rows, 2000, client)
-            print("KeyPort terminal. Type 'help'.\r\n")
-            prompt()
+            if (!startShell(cols, rows)) {
+                emu = TerminalEmulator(out, cols, rows, 2000, client)
+                print("KeyPort terminal. Type 'help'.\r\n")
+                prompt()
+            }
         } else {
-            e.resize(cols, rows)
+            shell?.updateSize(cols, rows) ?: e.resize(cols, rows)
             val ch = channel
             if (connected && ch != null) io.execute { runCatching { ch.setPtySize(cols, rows, 0, 0) } }
         }
@@ -175,7 +243,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     fun paste() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val t = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() ?: return
-        if (connected) emu?.paste(t) else { line.append(t.replace("\n", " ")); print(t.replace("\n", " ")) }
+        if (connected || shell != null) emu?.paste(t) else { line.append(t.replace("\n", " ")); print(t.replace("\n", " ")) }
     }
 
     fun onKey(ev: KeyEvent): Boolean {
@@ -193,14 +261,14 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         if (shift && kc == KeyEvent.KEYCODE_PAGE_DOWN) { scroll(e.mRows / 2); return true }
         if (ctrl && shift && kc == KeyEvent.KEYCODE_V) { paste(); return true }
         if (ctrl && shift && kc == KeyEvent.KEYCODE_C) { copy(e.screen.transcriptText); return true }
-        if (!connected) return localKey(ev)
+        if (!connected && shell == null) return localKey(ev)
         top = 0
         var mod = 0
         if (ctrl) mod = mod or KeyHandler.KEYMOD_CTRL
         if (alt) mod = mod or KeyHandler.KEYMOD_ALT
         if (shift) mod = mod or KeyHandler.KEYMOD_SHIFT
         val code = KeyHandler.getCode(kc, mod, e.isCursorKeysApplicationMode, e.isKeypadApplicationMode)
-        if (code != null) { out.write(code); return true }
+        if (code != null) { sendRaw(code); return true }
         var u = ev.getUnicodeChar(ev.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_ALT_MASK).inv())
         if (u == 0) return true
         if (ctrl) {
@@ -215,7 +283,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             }
         }
         val s = String(Character.toChars(u))
-        out.write(if (alt) "\u001b$s" else s)
+        sendRaw(if (alt) "\u001b$s" else s)
         return true
     }
 
@@ -226,9 +294,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** Type [cmd] and Enter into the connected shell. False when there is no SSH session. */
     fun sendCommand(cmd: String): Boolean {
-        if (!connected) return false
+        if (!connected && shell == null) return false
         top = 0
-        out.write(cmd.replace("\r", "").replace("\n", " ") + "\r")
+        sendRaw(cmd.replace("\r", "").replace("\n", " ") + "\r")
         invalidate()
         return true
     }
@@ -493,6 +561,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** Closes the SSH session. Called from Activity.onDestroy. */
     fun shutdown() {
+        runCatching { shell?.finishIfRunning() }
         runCatching { channel?.disconnect(); session?.disconnect() }
         channel = null; session = null; connected = false
         io.shutdownNow()

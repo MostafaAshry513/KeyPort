@@ -10,3 +10,4 @@
 - mwiede JSch fork (BSD-3-Clause style, plus JZlib BSD): https://github.com/mwiede/jsch
 - Chaquopy (MIT), the embedded Python runtime: https://chaquo.com/chaquopy/
 - jedi and parso (MIT) for Python completion; pyflakes (MIT) for Python diagnostics.
+- JetBrains Mono Regular (SIL Open Font License 1.1): bundled in app/src/main/assets/fonts/ with its OFL.txt, used for the editor and terminal. https://github.com/JetBrains/JetBrainsMono

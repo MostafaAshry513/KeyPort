@@ -163,3 +163,67 @@ class ImeBridgeTest {
         assertTrue(b.onCheckIsTextEditor()); assertTrue(b.isFocusable)
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class FocusTouchTest {
+    private fun build(): Triple<KpEditor, TerminalPane, Activity> {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act); ed.setText("x = 1"); ed.setTextSize(14f)
+        val tp = TerminalPane(act, SshVault(act))
+        val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(ed, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 600))
+        col.addView(tp, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 700))
+        act.setContentView(col)
+        col.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1300, View.MeasureSpec.EXACTLY))
+        col.layout(0, 0, 1080, 1300)
+        return Triple(ed, tp, act)
+    }
+
+    private fun down(v: View, x: Float = 5f, y: Float = 5f) {
+        val t = android.os.SystemClock.uptimeMillis()
+        v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
+    }
+
+    @Test fun tapOnTerminalTakesFocusAndNotifiesHostThenTapOnEditorTakesItBack() {
+        val (ed, tp, _) = build()
+        var tappedTerm = 0; var touchedEd = 0
+        tp.onTapped = { tappedTerm++ }; ed.onTouched = { touchedEd++ }
+        ed.requestFocus()
+        down(tp)
+        assertTrue("terminal focused by touch", tp.hasFocus()); assertEquals(1, tappedTerm)
+        down(ed)
+        assertTrue("editor focused by touch", ed.hasFocus()); assertEquals(1, touchedEd)
+        down(tp)
+        assertTrue("and the terminal again", tp.hasFocus()); assertEquals(2, tappedTerm)
+    }
+
+    @Test fun tapOnTerminalNotifiesHostEvenWhenItAlreadyHasAndroidFocus() {
+        val (_, tp, _) = build()
+        var n = 0; tp.onTapped = { n++ }
+        tp.requestFocus(); down(tp); down(tp)
+        assertEquals(2, n)
+    }
+
+    @Test fun draggingTheTerminalScrollsScrollbackBothWays() {
+        val (_, tp, _) = build()
+        tp.requestFocus()
+        val ic = tp.onCreateInputConnection(EditorInfo())
+        repeat(6) { ic.commitText("help", 1); ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)) }
+        assertEquals(0, tp.scrollTop)
+        fun drag(y0: Float, y1: Float) {
+            val t0 = android.os.SystemClock.uptimeMillis()
+            fun ev(a: Int, y: Float, dt: Long) = android.view.MotionEvent.obtain(t0, t0 + dt, a, 50f, y, 0)
+            tp.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_DOWN, y0, 0))
+            val steps = 8
+            for (i in 1..steps) tp.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_MOVE, y0 + (y1 - y0) * i / steps, 40L * i))
+            tp.dispatchTouchEvent(ev(android.view.MotionEvent.ACTION_UP, y1, 400))
+        }
+        drag(100f, 500f) // finger down: older lines
+        val up = tp.scrollTop
+        assertTrue("scrolled into history: $up", up < 0)
+        drag(500f, 100f) // finger up: back toward the prompt
+        assertTrue("scrolled back: ${tp.scrollTop}", tp.scrollTop > up)
+    }
+}
