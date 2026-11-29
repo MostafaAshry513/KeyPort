@@ -70,10 +70,14 @@ AR='مرحبا بالعالم هذا تعليق طويل جدا لاختبار �
 printf '# %s %s %s\nname = "%s"\nprint(name)  # %s\n' "$AR" "$AR" "$AR" "$AR" "$AR" > /tmp/ar.py
 printf 'plain line one\n%s\nplain line three\n' "$AR $AR" > /tmp/ar.txt
 for f in view1.txt view2.txt view3.py ar.py ar.txt; do adb push /tmp/$f $D/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/$f >/dev/null 2>&1; done
-cu() { echo "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2F$1"; }
+# v2: shell (uid 2000) cannot grant externalstorage DocumentsProvider URIs, so am start never launched in run 46278341734. Use the MediaStore row id (shell can read it); fall back to the documents URI.
+cu() { local id; id=$(adb shell content query --uri content://media/external/file --projection _id --where "_data=\\'/sdcard/Documents/kpproj/$1\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+  if [ -n "$id" ]; then echo "content://media/external/file/$id"; else echo "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2F$1"; fi; }
 instances() { adb shell dumpsys activity activities | grep -cE "ActivityRecord\{[^}]*$PKG/\.MainActivity"; }
 viewopen() { # file mime : explicit component, read grant (flag 1), content URI
-  adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t "$2" -f 1 -n $PKG/.MainActivity 2>&1 | tail -2; sleep 4; }
+  local u; u="$(cu $1)"; echo "VIEW uri for $1: $u" >> "$OUT/results.md"
+  adb shell am start -a android.intent.action.VIEW -d "$u" -t "$2" --grant-read-uri-permission -n $PKG/.MainActivity 2>&1 | tail -3 | tee -a "$OUT/am-start.log" >> "$OUT/results.md"
+  for i in $(seq 1 20); do sleep 1; texts vo >/dev/null; grep -q "$1" $OUT/vo.xml && break; done; sleep 1; }
 
 # R15a-1a: the manifest resolves a VIEW intent for text to KeyPort (no -n)
 RES=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu view1.txt)" -t text/plain 2>&1 | grep -c "$PKG")
@@ -99,7 +103,7 @@ viewopen view3.py text/x-python; texts v4 >/dev/null; shot 303-view-py
 PYS=$(grep -c 'Python' $OUT/v4.xml)
 res R15a "VIEW view3.py shows Python status (nodes $PYS)" $([ "$PYS" -ge 1 ] && echo 1 || echo 0) "303-view-py.png"
 # R15a-1f: file:// URI (older senders); report only, Android 14 may refuse without the storage grant
-adb shell am start -a android.intent.action.VIEW -d "file://$D/view2.txt" -t text/plain -n $PKG/.MainActivity >/dev/null 2>&1; sleep 4; shot 304-view-file-uri; alive && echo "| R15a | file:// VIEW did not crash the app | PASS | 304-view-file-uri.png |" >> "$OUT/results.md" || echo "| R15a | file:// VIEW did not crash the app | FAIL | app died |" >> "$OUT/results.md"
+adb shell am start -a android.intent.action.VIEW -d "file://$D/view2.txt" -t text/plain -n $PKG/.MainActivity >> "$OUT/am-start.log" 2>&1; sleep 1.5; shot 304a-view-file-uri-early; sleep 3; shot 304-view-file-uri; alive && echo "| R15a | file:// VIEW did not crash the app | PASS | 304-view-file-uri.png |" >> "$OUT/results.md" || echo "| R15a | file:// VIEW did not crash the app | FAIL | app died |" >> "$OUT/results.md"
 res R15a "back from VIEW works: Ctrl+W closes extra tabs without exiting" $(adb shell pidof $PKG >/dev/null && echo 1 || echo 0) "app alive"
 
 # R15a-2: Arabic text, wrap on/off, RTL rows (screenshot-judged). Opened through the same VIEW path.
