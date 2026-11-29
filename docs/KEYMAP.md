@@ -37,6 +37,10 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Ctrl+Shift+M | Problems |
 | F12 / Shift+F12 | Python definition / references |
 | F2 | Rename Python symbol |
+| F9 | Toggle breakpoint on the caret line (Python, red dot in the gutter) |
+| Ctrl+F5 | Run current Python file under pdb in the server terminal (breakpoints applied, then continue) |
+| F10 / F11 / Shift+F11 | pdb next / step into / return |
+| F6 / Shift+F6 | pdb continue / quit |
 | Alt+O | Symbol outline |
 | Alt+Shift+F | Format Python document |
 | Ctrl+, | Open settings.json |

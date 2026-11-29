@@ -130,6 +130,23 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     /** Supplies foldable block ranges for gutter taps (set by MainActivity). */
     var foldableProvider: (() -> List<FoldRange>)? = null
+    var breakpointProvider: (() -> Set<Int>)? = null
+    private val bpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
+
+    private fun drawBreakpoints(canvas: Canvas) {
+        val bps = breakpointProvider?.invoke() ?: return
+        if (bps.isEmpty() || !isLineNumberEnabled) return
+        val rh = rowHeight.toFloat()
+        val fl = layout as? FoldingLayout
+        for (line in bps) {
+            if (line >= text.lineCount) continue
+            val row = fl?.rowOfLine(line) ?: line
+            val cy = row * rh - offsetY + rh / 2f
+            if (cy < -rh || cy > height + rh) continue
+            canvas.drawCircle(rh * 0.85f, cy, rh * 0.2f, bpPaint)
+        }
+    }
+
     private var foldableCache: List<FoldRange>? = null
     private var foldableCacheDoc: Any? = null
     private fun foldable(): List<FoldRange> {
@@ -240,6 +257,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         super.onDraw(canvas)
         drawFoldMarkers(canvas)
         drawFoldArrows(canvas)
+        drawBreakpoints(canvas)
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text

@@ -273,6 +273,14 @@ class MainActivity : ComponentActivity() {
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
         Cmd("Tasks: Run Task...", "") { showTasks() },
         Cmd("Run: Run Current File (server terminal)", "F5") { runCurrentFile() },
+        Cmd("Debug: Toggle Breakpoint", "F9") { toggleBreakpoint() },
+        Cmd("Debug: Run Current File Under pdb", "Ctrl+F5") { debugCurrentFile() },
+        Cmd("Debug: Next (n)", "F10") { pdbKey("n") },
+        Cmd("Debug: Step Into (s)", "F11") { pdbKey("s") },
+        Cmd("Debug: Step Out (return)", "Shift+F11") { pdbKey("r") },
+        Cmd("Debug: Continue (c)", "F6") { pdbKey("c") },
+        Cmd("Debug: Stop (q)", "Shift+F6") { pdbKey("q") },
+        Cmd("Debug: Clear All Breakpoints", "") { docs.getOrNull(active)?.breakpoints?.clear(); editor?.postInvalidate() },
         Cmd("Run: Rerun Last Task", "Shift+F5") { rerunLast() },
         Cmd("Tasks: Edit tasks.json", "") { openTasksFile() },
         Cmd("Terminal: Go to Error Location in Output", "F8") { showTerminalErrors() },
@@ -307,7 +315,7 @@ class MainActivity : ComponentActivity() {
         "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
         "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
-        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
+        "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
         "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { editor?.pasteText() },
         "edit.selectAll" to { editor?.selectAll() },
@@ -455,6 +463,50 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { runInTerminal(cmd, "/tmp/keyport-run") }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
         }.start()
+    }
+
+    // ---- Debug basics (R14): pdb in the server terminal ----
+    private fun toggleBreakpoint() {
+        val doc = docs.getOrNull(active) ?: return
+        val ed = editor ?: return
+        if (!doc.name.endsWith(".py")) { toast("Breakpoints work on Python files"); return }
+        val line = ed.cursor.leftLine
+        if (!doc.breakpoints.remove(line)) doc.breakpoints.add(line)
+        ed.postInvalidate()
+        toast(if (line in doc.breakpoints) "Breakpoint on line ${line + 1}" else "Breakpoint removed")
+    }
+
+    private fun debugCurrentFile() {
+        val doc = docs.getOrNull(active) ?: return
+        if (!doc.name.endsWith(".py")) { toast("Debug runs Python files (pdb)"); return }
+        val rp = doc.remote
+        if (rp != null && doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
+        val dest = rp ?: ("/tmp/keyport-run/" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+        val cwd = if (rp != null) rp.substringBeforeLast('/', "/").ifEmpty { "/" } else "/tmp/keyport-run"
+        val bps = doc.breakpoints.toList()
+        fun cmd(): String {
+            val sb = StringBuilder("python3 -m pdb")
+            for (l in bps) sb.append(" -c ").append(Tasks.shellQuote("b $dest:${l + 1}"))
+            if (bps.isNotEmpty()) sb.append(" -c continue")
+            sb.append(' ').append(Tasks.shellQuote(dest))
+            return sb.toString()
+        }
+        if (rp != null) { runInTerminal(cmd(), cwd); toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit"); return }
+        val text = doc.content.toString()
+        toast("Copying to the server and starting pdb...")
+        Thread {
+            try {
+                remoteFs.exec("mkdir -p /tmp/keyport-run")
+                remoteFs.write(dest, text)
+                runOnUiThread { runInTerminal(cmd(), cwd); toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit") }
+            } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
+        }.start()
+    }
+
+    private fun pdbKey(c: String) {
+        val t = term
+        if (t == null || !t.isConnected) { toast("Connect the terminal first"); return }
+        t.sendCommand(c)
     }
 
     private fun rerunLast() {
@@ -678,6 +730,7 @@ class MainActivity : ComponentActivity() {
                 KpEditor(ctx).also { ed ->
         FoldingLayout.install(ed)
             ed.foldableProvider = { docRanges() }
+            ed.breakpointProvider = { docs.getOrNull(active)?.breakpoints ?: emptySet() }
         ed.isFocusableInTouchMode = true
         ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {

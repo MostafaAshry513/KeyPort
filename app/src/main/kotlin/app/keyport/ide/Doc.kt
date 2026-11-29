@@ -34,6 +34,8 @@ class Doc(uri: Uri?, name: String, text: String) {
     var light = false
     var readOnly = false
     var note: String? = null
+    /** 0-based breakpoint lines for pdb (R14). In memory only; not shifted by edits. */
+    val breakpoints = java.util.TreeSet<Int>()
 
     init {
         content.addContentListener(object : ContentListener {
