@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -443,7 +444,7 @@ class MainActivity : ComponentActivity() {
         lastRun = command to cwdAbs
         lastRunCwd = cwdAbs
         termOpen = true
-        focus = Focus.TERMINAL
+        goFocus(Focus.TERMINAL)
         t.sendCommand(Tasks.fullCommand(cwdAbs, command))
         return true
     }
@@ -649,11 +650,13 @@ class MainActivity : ComponentActivity() {
         }
 
     /** Opens a file handed over by another app (Open with KeyPort). */
+    private val viewQueue = ViewIntentQueue()
     private fun handleViewIntent(i: Intent?) {
-        if (i == null || i.action != Intent.ACTION_VIEW) return
+        if (i == null || (i.action != Intent.ACTION_VIEW && i.action != Intent.ACTION_EDIT)) return
         val u = i.data ?: return
         i.action = null
-        openUri(u)
+        // Held until session restore finished, so restore cannot override the opened tab.
+        viewQueue.offer(u.toString())?.let { openUri(Uri.parse(it)) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -664,6 +667,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // One focus owner: Android view focus follows `focus`, and tapping a pane moves `focus` to it.
+        FocusSync.install(window.decorView, { focus == Focus.EDITOR || focus == Focus.TERMINAL }) { t -> focus = if (t) Focus.TERMINAL else Focus.EDITOR }
         autosave = prefs.getBoolean("autosave", false)
         tabSize = prefs.getInt("tab", 4)
         fontSize = prefs.getFloat("font", 14f)
@@ -702,7 +707,11 @@ class MainActivity : ComponentActivity() {
                             val rightDoc = if (fr) doc else otherDoc
                             val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
                             if (!splitOn) {
-                                EditorPane(Modifier.weight(1f).fillMaxWidth(), true, doc, false)
+                                Box(Modifier.weight(1f).fillMaxWidth()) {
+                                    EditorPane(Modifier.fillMaxSize(), true, doc, false)
+                                    if (doc != null && Welcome.shouldShow(doc.uri == null, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
+                                        WelcomePanel(recentNames(), Modifier.fillMaxSize())
+                                }
                             } else if (wide) {
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
                                     EditorPane(Modifier.weight(1f).fillMaxHeight(), true, leftDoc, !fr)
@@ -718,17 +727,29 @@ class MainActivity : ComponentActivity() {
                                 if (terms.isEmpty()) terms.add(TerminalPane(this@MainActivity, vault))
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
                                 Text(
-                                    text = "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}   (Ctrl+Shift+` new, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close)",
-                                    color = Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                    text = (if (focus == Focus.TERMINAL) "\u25B6 " else "") + "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}   (Ctrl+` focus, Ctrl+Shift+` new, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close)",
+                                    color = if (focus == Focus.TERMINAL) Color.White else Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.fillMaxWidth().background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
-                                        modifier = Modifier.fillMaxWidth().weight(if (shortH) 0.65f else 0.9f),
+                                        modifier = Modifier.fillMaxWidth().weight(if (shortH) 0.65f else 0.9f)
+                                            .border(1.dp, if (focus == Focus.TERMINAL) Color(0xFF3574F0) else Color.Transparent),
                                         factory = { cur },
                                     )
                                 }
                             }
+                            androidx.compose.runtime.key("imebridge") {
+                                AndroidView(modifier = androidx.compose.ui.Modifier.size(1.dp), factory = { ctx ->
+                                    ImeBridge(ctx).also { b ->
+                                        b.onText = { t -> imeText(t) }
+                                        b.onDelete = { imeKey(KeyEvent.KEYCODE_DEL) }
+                                        b.onEnter = { imeKey(KeyEvent.KEYCODE_ENTER) }
+                                        imeBridge = b
+                                    }
+                                })
+                            }
+                            androidx.compose.runtime.LaunchedEffect(focus) { syncImeFocus() }
                             if (focus == Focus.FIND) FindBar()
                             if (focus == Focus.GOTO) {
                                 Text(
@@ -752,8 +773,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             if (!squeezed) Text(
-                                text = "${Syntax.languageName(doc?.scope)}   $cursorText   " + (if (crumbs.isEmpty()) "" else "$crumbs   ") + (if (problems.isEmpty()) "" else "${problems.size} problems   ") + (doc?.remote?.let { "remote   " } ?: "") + (if (doc?.readOnly == true) "read-only   " else if (doc?.light == true) "light mode   " else "") + (doc?.enc?.let { EncodingTools.label(it) + "   " } ?: "") + "$themeName   $themeName   " +
-                                    "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal",
+                                text = StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
@@ -777,7 +797,7 @@ class MainActivity : ComponentActivity() {
         }
         AndroidView(
             onRelease = { ed -> if (ed === ed1) ed1 = null; if (ed === ed2) ed2 = null; ed.release() },
-            modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
+            modifier = modifier.border(1.dp, if (focused && focus != Focus.TERMINAL && (splitActive() || termOpen)) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
         ed.primaryPane = primary
@@ -941,54 +961,21 @@ class MainActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun Palette() {
         LaunchedEffect(workspace?.scanning) { if (palMode == PalMode.FILES) updateMatches() }
-        val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-        val screenW = cfg.screenWidthDp
-        val topPad = if (cfg.screenHeightDp < 480) 6 else 48
-        val maxH = (cfg.screenHeightDp - topPad - 8).coerceAtLeast(120)
-        val palScroll = androidx.compose.foundation.rememberScrollState()
-        var palViewH by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-        var palRowH by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-        LaunchedEffect(paletteSel, palViewH, palRowH) {
-            if (palViewH <= 0 || palRowH <= 0) return@LaunchedEffect
-            val target = ScrollMath.keepInView(paletteSel, palRowH, palScroll.value, palViewH)
-            if (target != palScroll.value) palScroll.scrollTo(target)
+        val ws = workspace
+        val hint = when {
+            palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" + flagsLabel() else palInfo
+            palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
+            palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match"
+            palMode == PalMode.GIT -> palInfo
+            palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
+            palMode == PalMode.REMOTE -> palInfo + "   Ctrl+N file  Ctrl+Shift+N folder  F2 rename  Del delete"
+            palMode == PalMode.RFILES || palMode == PalMode.RGREP -> if (palInfo.isEmpty()) "Type, Enter to search" + (if (palMode == PalMode.RGREP) flagsLabel() else "") else palInfo
+            palMode == PalMode.INPUT && inputFlags -> flagsLabel().trim()
+            palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
+            else -> ""
         }
-        val palW = (if (screenW >= 600) 560 else 420).coerceAtMost((screenW - 16).coerceAtLeast(200))
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.padding(top = topPad.dp).width(palW.dp).heightIn(max = maxH.dp).background(Color(0xFF2B2D30))) {
-                Text(
-                    text = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588",
-                    color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp,
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
-                )
-                val ws = workspace
-                val hint = when {
-                    palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" + flagsLabel() else palInfo
-                    palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
-                    palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match"
-                    palMode == PalMode.GIT -> palInfo
-                    palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
-                    palMode == PalMode.REMOTE -> palInfo + "   Ctrl+N file  Ctrl+Shift+N folder  F2 rename  Del delete"
-                    palMode == PalMode.RFILES || palMode == PalMode.RGREP -> if (palInfo.isEmpty()) "Type, Enter to search" + (if (palMode == PalMode.RGREP) flagsLabel() else "") else palInfo
-                    palMode == PalMode.INPUT && inputFlags -> flagsLabel().trim()
-                    palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
-                    else -> ""
-                }
-                if (hint.isNotEmpty()) Text(hint, color = Color(0xFF9DA0A8), fontSize = 13.sp, modifier = Modifier.padding(10.dp))
-                Column(Modifier.weight(1f, fill = false).onSizeChanged { palViewH = it.height }.verticalScroll(palScroll)) {
-                    palRows.forEachIndexed { i, r ->
-                        Text(
-                            text = r.label, fontSize = 13.sp, maxLines = 1,
-                            color = if (i == paletteSel) Color.White else Color(0xFFB0B3B8),
-                            modifier = Modifier.fillMaxWidth()
-                                .onSizeChanged { if (i == 0) palRowH = it.height }
-                                .background(if (i == paletteSel) Color(0xFF2E436E) else Color.Transparent)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-            }
-        }
+        val header = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588"
+        PaletteView(header, hint, palRows.map { it.label }, paletteSel)
     }
 
     @androidx.compose.runtime.Composable
@@ -1110,6 +1097,7 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN && terms.size > 1) {
                 val d = if (event.keyCode == KeyEvent.KEYCODE_PAGE_DOWN) 1 else -1
                 termIdx = (termIdx + d + terms.size) % terms.size
+                goFocus(Focus.TERMINAL)
             }
             return true
         }
@@ -1201,13 +1189,21 @@ class MainActivity : ComponentActivity() {
     private fun goFocus(f: Focus) {
         focus = f
         if (f == Focus.EDITOR) editor?.requestFocus()
+        if (f == Focus.TERMINAL) syncTerminalFocus()
+    }
+
+    /** Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. */
+    private fun syncTerminalFocus() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        val go = { if (focus == Focus.TERMINAL) term?.let { t -> if (!t.hasFocus()) t.requestFocus() else getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t) } }
+        h.post { go() }; h.postDelayed({ go() }, 150)
     }
 
     /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
     private fun toggleTerminal() {
         if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
         termOpen = true
-        focus = Focus.TERMINAL
+        goFocus(Focus.TERMINAL)
     }
 
     /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
@@ -1247,7 +1243,7 @@ class MainActivity : ComponentActivity() {
         terms.add(TerminalPane(this, vault))
         termIdx = terms.size - 1
         termOpen = true
-        focus = Focus.TERMINAL
+        goFocus(Focus.TERMINAL)
     }
 
     private fun closeTerminal() {
@@ -1255,11 +1251,12 @@ class MainActivity : ComponentActivity() {
         val t = terms.removeAt(termIdx)
         t.shutdown()
         termIdx = termIdx.coerceIn(0, terms.size - 1)
+        if (focus == Focus.TERMINAL) goFocus(Focus.TERMINAL)
     }
 
     private fun togglePanel() {
         if (termOpen) { termOpen = false; if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR) }
-        else { termOpen = true; focus = Focus.TERMINAL }
+        else { termOpen = true; goFocus(Focus.TERMINAL) }
     }
 
     override fun onDestroy() {
@@ -1602,7 +1599,7 @@ class MainActivity : ComponentActivity() {
             Thread {
                 try {
                     if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                    val out = remoteFs.exec("find '${remoteFs.cwd}' -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' 2>/dev/null | head -8000")
+                    val out = remoteFs.exec("find ${shq(remoteFs.cwd)} -type f -not -path '*/.git/*' -not -path '*/node_modules/*' -not -path '*/__pycache__/*' 2>/dev/null | head -8000")
                     val l = out.lines().filter { it.isNotBlank() }
                     runOnUiThread { remoteAll = l; palInfo = "${l.size} files under ${remoteFs.cwd}"; updateMatches() }
                 } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
@@ -2238,7 +2235,7 @@ class MainActivity : ComponentActivity() {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val esc = q.replace("'", "'\\''")
-                val out = remoteFs.exec("grep -rIn ${if (useRegex) "-P" else "-F"} ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' '${remoteFs.cwd}' 2>/dev/null | head -80")
+                val out = remoteFs.exec("grep -rIn ${if (useRegex) "-P" else "-F"} ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
                 val rows = out.lines().mapNotNull { l ->
                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
                     val f = m.groupValues[1]; val ln = m.groupValues[2].toInt()
@@ -2379,7 +2376,7 @@ class MainActivity : ComponentActivity() {
                     val esc = find.replace("'", "'\\''")
                     val mode = if (o.regex) "-P" else "-F"
                     val ci = if (o.caseSensitive) "" else "-i"
-                    val out = remoteFs.exec("grep -rIl $mode $ci --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -- '$esc' '${remoteFs.cwd}' 2>/dev/null | head -300")
+                    val out = remoteFs.exec("grep -rIl $mode $ci --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -300")
                     for (path in out.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
                         val (raw, size) = try { remoteFs.readBytes(path) } catch (_: Exception) { skipped++; continue }
                         if (size > ProjectReplace.MAX_FILE_BYTES) { skipped++; continue }
@@ -2558,6 +2555,41 @@ class MainActivity : ComponentActivity() {
 
     private fun searchFlagsApply() = palMode == PalMode.SEARCH || palMode == PalMode.RGREP || (palMode == PalMode.INPUT && inputFlags)
 
+    private var imeBridge: ImeBridge? = null
+
+    private fun imeKey(code: Int) {
+        val ev = KeyEvent(KeyEvent.ACTION_DOWN, code)
+        when (focus) {
+            Focus.PALETTE -> paletteKey(ev)
+            Focus.FIND, Focus.GOTO -> barKey(ev)
+            else -> {}
+        }
+    }
+
+    /** Text from the soft keyboard / IME for whichever bar is open. */
+    private fun imeText(t: String) {
+        when (focus) {
+            Focus.PALETTE -> { query += t; updateMatches() }
+            Focus.GOTO -> gotoText += gotoDigits(t)
+            Focus.FIND -> if (inReplField) replText += t else { findApply(findField().also { f -> t.forEach { f.type(it) } }); runSearch(true) }
+            else -> {}
+        }
+    }
+
+    /** The bridge owns Android focus (and the IME) while the palette, find bar or go-to bar is open. */
+    private fun syncImeFocus() {
+        val b = imeBridge ?: return
+        val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        if (focus == Focus.PALETTE || focus == Focus.FIND || focus == Focus.GOTO) {
+            b.numeric = focus == Focus.GOTO
+            b.requestFocus()
+            imm?.restartInput(b)
+            b.post { imm?.showSoftInput(b, 0) }
+        } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
+            if (focus == Focus.EDITOR) editor?.requestFocus() else term?.requestFocus()
+        }
+    }
+
     private fun typeChar(event: KeyEvent) {
         if (event.isCtrlPressed || event.isAltPressed) return
         val c = event.unicodeChar
@@ -2632,6 +2664,9 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString("recent_files", l.joinToString("\n")).apply()
     }
 
+    private fun recentNames(): List<String> =
+        (prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()).take(6).map { recentName(it) }
+
     private fun showRecentFiles() {
         val l = prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         if (l.isEmpty()) { toast("No recent files"); return }
@@ -2674,7 +2709,7 @@ class MainActivity : ComponentActivity() {
                     // Replace an untouched empty untitled tab instead of stacking tabs.
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
-                    docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr) })
+                    docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr); it.diskMtime = diskMtimeOf(uri) })
                     active = docs.size - 1
                     pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                 }
@@ -2700,7 +2735,9 @@ class MainActivity : ComponentActivity() {
                         runOnUiThread { toast("File changed on the server since you opened it. Ctrl+S again to overwrite.") }
                         return@Thread
                     }
-                    remoteFs.writeBytes(rp, EncodingTools.encode(doc.content.toString(), doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)))
+                    val (rbytes, rinfo) = EncodingTools.encodeOrUtf8(doc.content.toString(), doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true))
+                    if (doc.enc != null && rinfo !== doc.enc) doc.enc = rinfo
+                    remoteFs.writeBytes(rp, rbytes)
                     val nm = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
                     runOnUiThread { doc.dirty = false; doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; toast("Uploaded ${doc.name}") }
                 } catch (e: Throwable) {
@@ -2712,20 +2749,38 @@ class MainActivity : ComponentActivity() {
         if (doc.uri == null || saveAs) saveAsLauncher.launch(doc.name) else write(doc)
     }
 
-    private fun write(doc: Doc, sync: Boolean = false) {
+    private fun diskMtimeOf(uri: Uri): Long = runCatching {
+        contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else 0L
+        } ?: 0L
+    }.getOrDefault(0L)
+
+    private fun write(doc: Doc, sync: Boolean = false, auto: Boolean = false) {
         val uri = doc.uri ?: return
         if (doc.noWrite) { if (!sync) toast("No write access to ${doc.name}. Use Save As (Ctrl+Shift+S)"); return }
         val text = doc.content.toString()
         val info = doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)
+        if (ExternalChange.conflict(doc.diskMtime, diskMtimeOf(uri)) && !doc.overwriteArmed) {
+            if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") }
+            return
+        }
+        // The write truncates the target first: make sure a recoverable copy of the text is on disk before it starts.
+        saveHot(true)
         val job = Runnable {
             try {
-                val bytes = EncodingTools.encode(text, info)
+                val (bytes, usedInfo) = EncodingTools.encodeOrUtf8(text, info)
+                val converted = usedInfo !== info
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
                     ?: error("cannot open file for writing")
+                val back = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                if (back != null && !SaveVerify.matches(bytes, back)) error("verify failed: file on disk differs after write; your text is kept in the tab")
                 runOnUiThread {
                     if (doc.content.toString() == text) doc.dirty = false
                     doc.closeArmed = false
-                    toast("Saved ${doc.name}")
+                    doc.overwriteArmed = false
+                    doc.diskMtime = diskMtimeOf(uri)
+                    if (converted) { doc.enc = usedInfo; toast("Saved ${doc.name} as UTF-8: ${info.charset} cannot hold some characters") }
+                    else toast("Saved ${doc.name}")
                     // Extension may have changed (save as): re-apply language.
                     if (docs.getOrNull(active) === doc) editor?.let { it.setEditorLanguage(Syntax.language(doc.scope)) }
                 }
@@ -2754,32 +2809,34 @@ class MainActivity : ComponentActivity() {
                     val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) } ?: continue
                     val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                     val prepared = LargeOpen.prepare(bytes, size) ?: continue
-                    loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared) })
+                    loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri) })
                 } catch (_: Exception) {
                 }
             }
-            // Untitled tabs saved on pause (hot exit)
-            val hot = java.io.File(filesDir, "hot")
-            val hotNames = prefs.getString("hotnames", null)?.split("\n") ?: emptyList()
-            hotNames.forEachIndexed { i, line ->
-                val f = java.io.File(hot, "$i.txt")
-                val u = line.substringBefore("\t")
-                val n = line.substringAfter("\t", "")
-                if (!f.exists() || n.isBlank()) return@forEachIndexed
-                if (u == "-") loaded.add(Doc(null, n, f.readText()).also {
-                    it.dirty = true
-                    if (n == "settings.json") it.isSettings = true else if (n == "keybindings.json") it.isKeys = true
-                })
-                else {
-                    val k = loaded.indexOfFirst { it.uri?.toString() == u }
-                    if (k >= 0) loaded[k] = Doc(loaded[k].uri, loaded[k].name, f.readText()).also { it.dirty = true; it.enc = loaded[k].enc }
+            // Unsaved tabs (hot exit). A tab whose file can no longer be opened still comes back, with its text.
+            val unavailable = ArrayList<String>()
+            for (e in HotStore.load(java.io.File(filesDir, "hot"), prefs.getString("hotnames", null))) {
+                if (e.uri == "-") {
+                    loaded.add(Doc(null, e.name, e.text).also {
+                        it.hotId = e.id; it.dirty = true
+                        if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
+                    })
+                } else {
+                    val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
+                    if (k >= 0) loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = loaded[k].enc; it.diskMtime = loaded[k].diskMtime }
+                    else {
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true })
+                        unavailable.add(e.name)
+                    }
                 }
             }
+            if (unavailable.isNotEmpty()) runOnUiThread { toast("Recovered unsaved text of ${unavailable.joinToString()} (original file unavailable: use Save As)") }
             runOnUiThread {
                 docs.addAll(0, loaded)
                 if (docs.isEmpty()) newDoc() else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
                 active = act.coerceIn(0, (docs.size - 1).coerceAtLeast(0))
                 editor?.tag = null
+                viewQueue.onRestored()?.let { openUri(Uri.parse(it)) }
                 handleViewIntent(intent)
             }
         }.start()
@@ -2805,18 +2862,11 @@ class MainActivity : ComponentActivity() {
     private fun saveHot(sync: Boolean) {
         hotSavedAt = edits
         val u = docs.filter { it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty)) }
-        val items = u.map { (it.uri?.toString() ?: "-") + "\t" + it.name to it.content.toString() }
+        val items = u.map { HotStore.Entry(it.hotId, it.uri?.toString() ?: "-", it.name, it.content.toString()) }
         val job = Runnable {
             synchronized(hotLock) {
-                val hot = java.io.File(filesDir, "hot").also { it.mkdirs() }
-                items.forEachIndexed { i, p ->
-                    runCatching {
-                        val tmp = java.io.File(hot, "$i.tmp"); tmp.writeText(p.second)
-                        if (!tmp.renameTo(java.io.File(hot, "$i.txt"))) { java.io.File(hot, "$i.txt").delete(); tmp.renameTo(java.io.File(hot, "$i.txt")) }
-                    }
-                }
-                prefs.edit().putString("hotnames", items.joinToString("\n") { it.first }).apply()
-                hot.listFiles()?.forEach { f -> val n = f.name.substringBefore('.').toIntOrNull(); if (n == null || n >= items.size) f.delete() }
+                HotStore.save(java.io.File(filesDir, "hot"), items)
+                prefs.edit().remove("hotnames").apply()
             }
         }
         if (sync) job.run() else Thread(job).start()
@@ -2831,7 +2881,8 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         handler.removeCallbacks(hotTick)
         saveHot(true)
-        if (autosave) docs.filter { it.dirty && it.uri != null && !it.noWrite }.forEach { write(it, sync = true) }
+        // Never write on the main thread here (slow providers cause ANR). The hot copy above already protects the text.
+        if (autosave) docs.filter { it.dirty && it.uri != null && !it.noWrite }.forEach { write(it, sync = false, auto = true) }
         super.onPause()
         prefs.edit()
             .putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n"))

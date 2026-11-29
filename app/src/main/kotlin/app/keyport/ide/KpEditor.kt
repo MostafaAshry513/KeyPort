@@ -204,6 +204,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        // Any touch (including the fold gutter, which returns early below) makes this pane the focus owner.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && !hasFocus()) requestFocus()
         if (layout is FoldingLayout) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); if (tapLine >= 0) return true }

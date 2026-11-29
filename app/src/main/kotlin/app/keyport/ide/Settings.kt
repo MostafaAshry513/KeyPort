@@ -332,23 +332,22 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
     companion object {
         /** Command ids use "area.action". UI owner maps them to real actions. */
         val DEFAULTS: List<Binding> = listOf(
-            "ctrl+s" to "file.save", "ctrl+shift+s" to "file.saveAll", "ctrl+n" to "file.new",
+            "ctrl+s" to "file.save",  "ctrl+shift+s" to "file.saveAs", "ctrl+n" to "file.new",
             "ctrl+o" to "file.open", "ctrl+w" to "tab.close", "ctrl+tab" to "tab.next",
             "ctrl+shift+tab" to "tab.prev", "ctrl+p" to "palette.files",
             "ctrl+shift+p" to "palette.commands", "ctrl+f" to "find.open", "ctrl+h" to "find.replace",
-            "ctrl+shift+f" to "search.project", "f3" to "find.next", "shift+f3" to "find.prev",
-            "ctrl+g" to "goto.line", "ctrl+z" to "edit.undo", "ctrl+shift+z" to "edit.redo",
+            "ctrl+shift+f" to "search.project", "ctrl+g" to "goto.line", "ctrl+z" to "edit.undo", "ctrl+shift+z" to "edit.redo",
             "ctrl+y" to "edit.redo", "ctrl+x" to "edit.cut", "ctrl+c" to "edit.copy", "ctrl+v" to "edit.paste",
             "ctrl+a" to "edit.selectAll", "ctrl+d" to "edit.selectNext", "ctrl+l" to "edit.selectLine",
             "ctrl+/" to "edit.toggleComment", "ctrl+shift+k" to "edit.deleteLine",
             "ctrl+shift+d" to "edit.duplicateLine", "alt+up" to "edit.moveLineUp",
             "alt+down" to "edit.moveLineDown", "tab" to "edit.indent", "shift+tab" to "edit.outdent",
             "ctrl+b" to "view.toggleSidebar", "ctrl+`" to "view.toggleTerminal",
-            "ctrl+k z" to "view.zenMode", "alt+z" to "view.toggleWrap", "ctrl+plus" to "view.zoomIn",
-            "ctrl+-" to "view.zoomOut", "ctrl+0" to "view.zoomReset", "ctrl+k ctrl+t" to "view.cycleTheme",
+            "alt+z" to "view.toggleWrap", "ctrl+plus" to "view.zoomIn",
+            "ctrl+-" to "view.zoomOut", "ctrl+k ctrl+t" to "view.cycleTheme",
             "ctrl+k ctrl+s" to "settings.keybindings", "ctrl+," to "settings.open",
             "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
-            "ctrl+space" to "lsp.complete", "ctrl+." to "lsp.quickFix", "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
+            "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
             "f10" to "debug.next", "f11" to "debug.step", "shift+f11" to "debug.return", "f6" to "debug.continue", "shift+f6" to "debug.quit",
             "ctrl+shift+g" to "git.status"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
