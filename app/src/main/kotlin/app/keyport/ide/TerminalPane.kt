@@ -241,7 +241,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         if (st != null) {
             when (kc) {
                 KeyEvent.KEYCODE_ESCAPE -> searchTyping = null
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { searchTyping = null; lastSearch = st.toString(); ax = -1; ay = -1; search(lastSearch, -1) }
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { searchTyping = null; lastSearch = st.toString(); ax = -1; ay = -1; search(lastSearch, 1) }
                 KeyEvent.KEYCODE_DEL -> if (st.isNotEmpty()) st.setLength(st.length - 1)
                 else -> { val u = ev.unicodeChar; if (u >= 32 && !ev.isCtrlPressed) st.append(String(Character.toChars(u))) }
             }

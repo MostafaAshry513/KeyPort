@@ -12,6 +12,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -58,7 +60,12 @@ class MainActivity : ComponentActivity() {
     private var active by mutableIntStateOf(0)
     private var cursorText by mutableStateOf("Ln 1, Col 1")
     private var themeName by mutableStateOf("darcula")
-    private var editor: CodeEditor? = null
+    private var ed1: CodeEditor? = null
+    private var ed2: CodeEditor? = null
+    private var otherDoc by mutableStateOf<Doc?>(null)
+    private var focusRight by mutableStateOf(false)
+    private fun splitActive() = otherDoc.let { it != null && docs.contains(it) }
+    private val editor: CodeEditor? get() = if (focusRight && splitActive() && ed2 != null) ed2 else ed1
     private var workspace by mutableStateOf<Workspace?>(null)
     private var sidebar by mutableStateOf(false)
 
@@ -113,6 +120,9 @@ class MainActivity : ComponentActivity() {
         Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
         Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E") { toggleRemoteTree() },
         Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
+        Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
+        Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
+        Cmd("View: Focus Right Pane", "Ctrl+2") { focusPane(true) },
         Cmd("Terminal: Close Terminal", "Ctrl+Shift+W") { closeTerminal() },
         Cmd("Go: Recent Folders", "") { showRecentFolders() },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
@@ -229,47 +239,24 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.weight(1f)) {
                             TabBar()
                             val doc = docs.getOrNull(active)
-                            AndroidView(
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                factory = { ctx ->
-                                    CodeEditor(ctx).also { ed ->
-                                        ed.setTextSize(fontSize)
-                                        ed.tabWidth = tabSize
-                                        ed.props.stickyScroll = true
-                                        ed.isHighlightCurrentLine = true
-                                        ed.isWordwrap = wrap
-                                        ed.typefaceText = Typeface.MONOSPACE
-                                        ed.colorScheme = Syntax.colorScheme()
-                                        ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
-                                            cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"
-                                        }
-                                        ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
-                                            scheduleLint()
-                                            scheduleSignature()
-                                            val ss = snippetSession
-                                            if (ss != null && !applyingSnippet) {
-                                                val st = ev.changeStart.index
-                                                val len = ev.changeEnd.index - st
-                                                if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT) ss.onEdit(st, 0, len)
-                                                else if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_DELETE) ss.onEdit(st, len, 0)
-                                            }
-                                        }
-                                        editor = ed
-                                    }
-                                },
-                                update = { ed ->
-                                    if (doc != null && ed.tag !== doc) {
-                                        ed.tag = doc
-                                        snippetSession = null
-                                        if (doc.scope == "source.python") warmLsp()
-                                        ed.setText(doc.content)
-                                        ed.isEditable = !doc.readOnly
-                                        ed.setEditorLanguage(Syntax.language(doc.scope))
-                                        if (focus == Focus.EDITOR) ed.requestFocus()
-                                        scheduleLint()
-                                    }
-                                },
-                            )
+                            val splitOn = splitActive()
+                            val fr = focusRight && splitOn
+                            val leftDoc = if (fr) otherDoc else doc
+                            val rightDoc = if (fr) doc else otherDoc
+                            val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                            if (!splitOn) {
+                                EditorPane(Modifier.weight(1f).fillMaxWidth(), true, doc, false)
+                            } else if (wide) {
+                                Row(Modifier.weight(1f).fillMaxWidth()) {
+                                    EditorPane(Modifier.weight(1f).fillMaxHeight(), true, leftDoc, !fr)
+                                    EditorPane(Modifier.weight(1f).fillMaxHeight(), false, rightDoc, fr)
+                                }
+                            } else {
+                                Column(Modifier.weight(1f).fillMaxWidth()) {
+                                    EditorPane(Modifier.weight(1f).fillMaxWidth(), true, leftDoc, !fr)
+                                    EditorPane(Modifier.weight(1f).fillMaxWidth(), false, rightDoc, fr)
+                                }
+                            }
                             if (termOpen) {
                                 if (terms.isEmpty()) terms.add(TerminalPane(this@MainActivity, vault))
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
@@ -324,6 +311,54 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun EditorPane(modifier: Modifier, primary: Boolean, doc: Doc?, focused: Boolean) {
+        androidx.compose.runtime.DisposableEffect(primary) {
+            onDispose { if (!primary) { ed2?.release(); ed2 = null } }
+        }
+        AndroidView(
+            modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
+            factory = { ctx ->
+                CodeEditor(ctx).also { ed ->
+        ed.setTextSize(fontSize)
+        ed.tabWidth = tabSize
+        ed.props.stickyScroll = true
+        ed.isHighlightCurrentLine = true
+        ed.isWordwrap = wrap
+        ed.typefaceText = Typeface.MONOSPACE
+        ed.colorScheme = Syntax.colorScheme()
+        ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
+            if (ed === editor) cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"
+        }
+        ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
+            scheduleLint()
+            scheduleSignature()
+            val ss = if (ed === editor) snippetSession else null
+            if (ss != null && !applyingSnippet) {
+                val st = ev.changeStart.index
+                val len = ev.changeEnd.index - st
+                if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT) ss.onEdit(st, 0, len)
+                else if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_DELETE) ss.onEdit(st, len, 0)
+            }
+        }
+                    if (primary) ed1 = ed else ed2 = ed
+                }
+            },
+            update = { ed ->
+            if (doc != null && ed.tag !== doc) {
+                ed.tag = doc
+                if (focused) snippetSession = null
+                if (doc.scope == "source.python") warmLsp()
+                ed.setText(doc.content)
+                ed.isEditable = !doc.readOnly
+                ed.setEditorLanguage(Syntax.language(doc.scope))
+                if (focus == Focus.EDITOR && focused) ed.requestFocus()
+                scheduleLint()
+            }
+            },
+        )
     }
 
     @androidx.compose.runtime.Composable
@@ -557,7 +592,9 @@ class MainActivity : ComponentActivity() {
                     KeyEvent.KEYCODE_R -> if (shift && focus == Focus.EDITOR) { openPalette(PalMode.REMOTE); return true }
                     KeyEvent.KEYCODE_F -> { if (shift) openPalette(PalMode.SEARCH) else openFind(false); return true }
                     KeyEvent.KEYCODE_COMMA -> if (focus == Focus.EDITOR) { openSettings(); return true }
-                    KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { jumpBracket(); return true }
+                    KeyEvent.KEYCODE_BACKSLASH -> if (shift && focus == Focus.EDITOR) { jumpBracket(); return true } else if (!shift) { toggleSplit(); return true }
+                    KeyEvent.KEYCODE_1 -> if (!alt) { focusPane(false); return true }
+                    KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { editOp { EditOps.indent(it, false) }; return true }
@@ -608,6 +645,31 @@ class MainActivity : ComponentActivity() {
         focus = Focus.TERMINAL
     }
 
+    /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
+    private fun toggleSplit() {
+        if (splitActive()) { otherDoc = null; focusRight = false; goFocus(Focus.EDITOR); return }
+        val d = docs.getOrNull(active) ?: return
+        otherDoc = d
+        focusRight = false
+        goFocus(Focus.EDITOR)
+    }
+
+    /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */
+    private fun focusPane(right: Boolean) {
+        if (!splitActive()) { toast("No split. Ctrl+\\ splits the editor"); return }
+        if ((focusRight && splitActive()) == right) { goFocus(Focus.EDITOR); return }
+        val cur = docs.getOrNull(active)
+        val o = otherDoc ?: return
+        val idx = docs.indexOf(o)
+        if (idx < 0 || cur == null) return
+        active = idx
+        otherDoc = cur
+        focusRight = right
+        snippetSession = null
+        goFocus(Focus.EDITOR)
+        editor?.requestFocus()
+    }
+
     private fun newTerminal() {
         terms.add(TerminalPane(this, vault))
         termIdx = terms.size - 1
@@ -628,8 +690,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        editor?.release()
-        editor = null
+        ed1?.release(); ed1 = null
+        ed2?.release(); ed2 = null
         terms.forEach { it.shutdown() }
         remoteFs.close()
         super.onDestroy()
@@ -747,7 +809,7 @@ class MainActivity : ComponentActivity() {
                     val to = r.path.substringBeforeLast('/') + "/" + n
                     remoteTreeOp(rt, "Renamed") {
                         remoteFs.rename(r.path, to)
-                        runOnUiThread { docs.filter { it.remote == r.path }.forEach { it.remote = to; it.name = n } }
+                        runOnUiThread { docs.forEach { d -> val rp = d.remote; if (rp == r.path) { d.remote = to; d.name = n } else if (rp != null && rp.startsWith(r.path + "/")) d.remote = to + rp.removePrefix(r.path) } }
                     }
                 }
             }

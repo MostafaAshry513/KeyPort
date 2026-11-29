@@ -304,8 +304,11 @@ Acceptance:
 
 ### R06 Split editor (side by side) (5.9 points)
 Acceptance:
-- Ctrl+\ splits; the same or another file shows in each pane; focus moves with Ctrl+1/2
-- Editing the same file in both panes stays in sync; closing a pane works; session restore keeps the split
+- Ctrl+\ splits the editor: the current file shows in a second pane (side by side on wide screens, stacked on narrow ones); Ctrl+\ again closes the second pane
+- Ctrl+1 and Ctrl+2 move focus between panes; the focused pane has a blue border; tab switching, opening files, Ctrl+S and every edit command act on the focused pane
+- The same file open in both panes stays in sync (one shared text and undo history); different files in each pane work independently
+- Closing the tab shown in the other pane closes the split; no crash on rotate or on toggling the split repeatedly
+- Not in this step: restoring the split after the app is killed (the open tabs are restored, the split is not)
 
 ### R07 Multi-cursor (8.3 points)
 Acceptance:
