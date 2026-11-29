@@ -1,0 +1,17 @@
+appId: app.keyport.ide
+name: "F06/GT5/HF4 the local terminal is a real shell (arithmetic, ls, bash)"
+tags:
+  - touch
+  - terminal
+  - shell
+---
+- tapOn:
+    point: "50%,85%"
+- inputText: 'echo $((20+22)) > /sdcard/Download/m_arith.txt'
+- pressKey: enter
+- inputText: 'ls / > /sdcard/Download/m_ls.txt'
+- pressKey: enter
+- inputText: 'bash --version > /sdcard/Download/m_bash.txt'
+- pressKey: enter
+- takeScreenshot:
+    path: g11-shell

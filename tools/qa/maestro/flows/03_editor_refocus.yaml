@@ -1,0 +1,13 @@
+appId: app.keyport.ide
+name: "F06/TT1 tap the editor to take focus back from the terminal"
+tags:
+  - touch
+  - focus
+---
+- tapOn:
+    point: "50%,30%"
+- takeScreenshot:
+    path: g03-editor-tapped
+- inputText: "back"
+- takeScreenshot:
+    path: g03-editor-typed

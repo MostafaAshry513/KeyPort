@@ -1,0 +1,13 @@
+appId: app.keyport.ide
+name: "F03/R03 tapping a file tree row opens the file"
+tags:
+  - touch
+  - tree
+---
+- takeScreenshot:
+    path: g08-tree
+- tapOn:
+    text: "p5.py"
+    retryTapIfNoChange: true
+- takeScreenshot:
+    path: g08-tree-opened
