@@ -13,8 +13,8 @@ android {
         applicationId = "app.keyport.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.25.3"
+        versionCode = 30
+        versionName = "0.25.4"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
@@ -62,8 +62,8 @@ chaquopy {
             // ujson has no Android wheel: install pylsp without deps and list them (pylsp falls back to stdlib json).
             options("--no-deps")
             install("parso")
-            install("importlib_metadata")
-            install("zipp")
+            install("importlib_metadata==8.5.0")
+            install("zipp==3.21.0")
             install("typing_extensions")
             install("pluggy")
             install("python-lsp-jsonrpc")
