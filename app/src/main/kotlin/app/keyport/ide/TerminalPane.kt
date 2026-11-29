@@ -76,8 +76,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             val home = context.filesDir.absolutePath
             java.io.File(home, "tmp").mkdirs()
             val rc = java.io.File(home, "shrc").also { it.writeText(LocalShell.rc()) }
-            val sh = LocalShell.pickShell { java.io.File(it).canExecute() }
-            val s = TerminalSession(sh, home, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath), 2000, client)
+            val bb = java.io.File(context.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
+            var sh = LocalShell.pickShell({ java.io.File(it).canExecute() }, bb)
+            val applets = java.io.File(home, "bin")
+            if (LocalShell.isBusybox(sh)) sh = LocalShell.installApplets(sh, applets) ?: LocalShell.SYSTEM_SH
+            val s = TerminalSession(sh, home, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
             s.updateSize(cols, rows)
             val e = s.emulator ?: return false
             shell = s; emu = e; title = "shell"
@@ -256,7 +259,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             kc == KeyEvent.KEYCODE_CTRL_LEFT || kc == KeyEvent.KEYCODE_CTRL_RIGHT ||
             kc == KeyEvent.KEYCODE_ALT_LEFT || kc == KeyEvent.KEYCODE_ALT_RIGHT) return true
         if (copyMode) return copyKey(ev)
-        if (ctrl && shift && (kc == KeyEvent.KEYCODE_SPACE || kc == KeyEvent.KEYCODE_F)) { enterCopyMode(kc == KeyEvent.KEYCODE_F); return true }
+        // Ctrl+Shift+Space is the Android input-method switch on many keyboards, so Ctrl+Shift+M (mark) also enters copy mode.
+        if (ctrl && shift && (kc == KeyEvent.KEYCODE_SPACE || kc == KeyEvent.KEYCODE_F || kc == KeyEvent.KEYCODE_M)) { enterCopyMode(kc == KeyEvent.KEYCODE_F); return true }
         if (shift && kc == KeyEvent.KEYCODE_PAGE_UP) { scroll(-e.mRows / 2); return true }
         if (shift && kc == KeyEvent.KEYCODE_PAGE_DOWN) { scroll(e.mRows / 2); return true }
         if (ctrl && shift && kc == KeyEvent.KEYCODE_V) { paste(); return true }
@@ -309,6 +313,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         val start = maxOf(lo, hi - max + 1)
         return (start..hi).map { rowText(it) }
     }
+
+    fun startCopyMode() = enterCopyMode(false)
+    internal val inCopyMode: Boolean get() = copyMode
+    var onNotice: ((String) -> Unit)? = null
 
     private fun enterCopyMode(search: Boolean) {
         val e = emu ?: return
@@ -404,7 +412,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         return true
     }
 
-    private fun hintFlash(s: String) { android.util.Log.i("KeyPort", "term: $s") }
+    private fun hintFlash(s: String) { android.util.Log.i("KeyPort", "term: $s"); onNotice?.invoke(s) }
 
     private fun scroll(d: Int) {
         val e = emu ?: return

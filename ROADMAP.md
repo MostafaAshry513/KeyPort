@@ -374,3 +374,6 @@ These are facts about the code as of this commit. They do not change any Verifie
 - VIEW intent: the manifest filter covers content:// with text/* and octet-stream only.
 - Tests: the screenshot tests generate images and do not compare them.
 - Terminal: the local tab starts a real PTY shell (Termux terminal-emulator JNI, /system/bin/sh or Termux bash when this app may run it). If the PTY cannot start it falls back to the old toy prompt. Not verified on a device yet (the JVM has no libtermux). SSH to the server: palette > "Terminal: SSH connect" (or the toy prompt when the shell is not available).
+- Local shell (s7): Termux bash when this app can run it (normally blocked), else the bundled BusyBox ash (libbusybox.so from the native lib dir, applet symlinks in filesDir/bin), else /system/bin/sh. It is ash, not bash. A real bash for Android is not bundled. Applets and shell work were run on a Linux host with the x86_64 binary, not yet on a phone.
+- Terminal copy mode: Ctrl+Shift+M (Ctrl+Shift+Space can be taken by the keyboard's input-method switch) or palette "Terminal: Copy mode"; a toast confirms the copy. Long-press select is still not implemented.
+- Split editor opens the same document in both panes (shared text), so typing shows in both on purpose.

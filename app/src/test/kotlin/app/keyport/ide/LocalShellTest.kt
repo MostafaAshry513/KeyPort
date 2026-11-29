@@ -6,8 +6,8 @@ import org.junit.Test
 
 class LocalShellTest {
     @Test fun usesTermuxBashOnlyWhenExecutable() {
-        assertEquals(LocalShell.TERMUX_BASH, LocalShell.pickShell { it == LocalShell.TERMUX_BASH })
-        assertEquals(LocalShell.SYSTEM_SH, LocalShell.pickShell { false })
+        assertEquals(LocalShell.TERMUX_BASH, LocalShell.pickShell({ it == LocalShell.TERMUX_BASH }))
+        assertEquals(LocalShell.SYSTEM_SH, LocalShell.pickShell({ false }))
     }
 
     @Test fun envHasTermHomePathAndRc() {

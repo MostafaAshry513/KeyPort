@@ -5,6 +5,7 @@
 
     <application
         android:allowBackup="false"
+        android:extractNativeLibs="true"
         android:label="KeyPort"
         android:theme="@android:style/Theme.Material.NoActionBar">
 

@@ -15,11 +15,31 @@ object LocalShell {
     const val SYSTEM_SH = "/system/bin/sh"
 
     /** Termux bash when this app may run it, else the device shell. */
-    fun pickShell(canExec: (String) -> Boolean): String = if (canExec(TERMUX_BASH)) TERMUX_BASH else SYSTEM_SH
+    fun pickShell(canExec: (String) -> Boolean, busybox: String? = null): String = when {
+        canExec(TERMUX_BASH) -> TERMUX_BASH
+        busybox != null && canExec(busybox) -> busybox
+        else -> SYSTEM_SH
+    }
 
-    fun env(shell: String, home: String, rcPath: String): Array<String> {
+    /** The bundled busybox is shipped as a native library so Android lets the app execute it. */
+    fun isBusybox(shell: String) = shell.endsWith("/libbusybox.so") || shell.endsWith("/busybox")
+
+    /**
+     * BusyBox picks the applet from argv[0], and a file called libbusybox.so is not an applet name. So [dir] gets a symlink named
+     * "busybox" to [bb], plus one symlink per applet (ls, clear, vi, grep ...). Returns the path to run ("dir/busybox"), or null when it cannot run.
+     */
+    fun installApplets(bb: String, dir: java.io.File): String? = try {
+        dir.deleteRecursively(); dir.mkdirs()
+        val link = java.io.File(dir, "busybox")
+        java.nio.file.Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(bb))
+        val p = ProcessBuilder(link.absolutePath, "--install", "-s", dir.absolutePath).redirectErrorStream(true).start()
+        p.inputStream.readBytes()
+        if (p.waitFor() == 0 && java.io.File(dir, "clear").exists()) link.absolutePath else null
+    } catch (_: Throwable) { null }
+
+    fun env(shell: String, home: String, rcPath: String, appletDir: String? = null): Array<String> {
         val termuxBin = "/data/data/com.termux/files/usr/bin"
-        val path = (if (shell == TERMUX_BASH) "$termuxBin:" else "") + "/system/bin:/system/xbin:/vendor/bin"
+        val path = (if (shell == TERMUX_BASH) "$termuxBin:" else "") + (if (isBusybox(shell) && appletDir != null) "$appletDir:" else "") + "/system/bin:/system/xbin:/vendor/bin"
         return arrayOf(
             "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
             "HOME=$home", "TMPDIR=$home/tmp", "PATH=$path", "ENV=$rcPath", "SHELL=$shell",
@@ -27,7 +47,7 @@ object LocalShell {
     }
 
     fun args(shell: String, rcPath: String): Array<String> =
-        if (shell == TERMUX_BASH) arrayOf("bash", "--rcfile", rcPath) else arrayOf("sh")
+        when { shell == TERMUX_BASH -> arrayOf("bash", "--rcfile", rcPath); isBusybox(shell) -> arrayOf("busybox", "ash"); else -> arrayOf("sh") }
 
     /** Startup file: a short prompt that matches the toy prompt colours, and a few aliases. */
     fun rc(): String = "PS1='keyport\$ '\nalias ll='ls -l'\nalias la='ls -la'\n"
@@ -47,4 +67,16 @@ class TouchScroll(private val lineHeight: Float) {
     }
 
     fun reset() { acc = 0f }
+}
+
+enum class TermKey { NEXT, PREV, CLOSE }
+
+/** Terminal-panel shortcuts that the host handles (not the shell). Pure so the mapping is unit-tested. */
+object TermKeys {
+    fun classify(keyCode: Int, ctrl: Boolean, shift: Boolean): TermKey? = when {
+        ctrl && !shift && keyCode == android.view.KeyEvent.KEYCODE_PAGE_DOWN -> TermKey.NEXT
+        ctrl && !shift && keyCode == android.view.KeyEvent.KEYCODE_PAGE_UP -> TermKey.PREV
+        ctrl && shift && keyCode == android.view.KeyEvent.KEYCODE_W -> TermKey.CLOSE
+        else -> null
+    }
 }
