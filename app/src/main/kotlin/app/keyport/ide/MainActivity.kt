@@ -138,6 +138,10 @@ class MainActivity : ComponentActivity() {
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
+        Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
+        Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
+        Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
+        Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
         Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
         Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
         Cmd("Edit: Line Endings -> LF", "") { setEol(LineEnding.LF) },
@@ -159,7 +163,7 @@ class MainActivity : ComponentActivity() {
         Cmd("Edit: Delete Line", "Ctrl+Shift+K") { editOp { EditOps.deleteLines(it) } },
         Cmd("Edit: Move Line Up", "Alt+Up") { editOp { EditOps.moveLines(it, -1) } },
         Cmd("Edit: Move Line Down", "Alt+Down") { editOp { EditOps.moveLines(it, 1) } },
-        Cmd("Edit: Select Next Occurrence", "Ctrl+D") { editOp { EditOps.selectNext(it) } },
+        Cmd("Edit: Select Next Occurrence", "Ctrl+D") { (editor as? KpEditor)?.addNextOccurrence() },
         Cmd("Edit: Select Line", "Ctrl+L") { editOp { EditOps.selectLine(it) } },
         Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
         Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
@@ -167,6 +171,127 @@ class MainActivity : ComponentActivity() {
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
     ) }
+
+    // ---- Keymap (R08): user keybindings.json layered over the built-in shortcuts ----
+    private val keysFile by lazy { java.io.File(filesDir, "keybindings.json") }
+    private var keymap: Keymap = Keymap(Keymap.DEFAULTS)
+    private var keyUser: KeymapDispatcher? = null
+    private var keyRemoved: Set<KeyChord> = emptySet()
+    private var keyPendingToast = 0L
+
+    private val cmdIds: Map<String, () -> Unit> by lazy { mapOf(
+        "file.save" to { save(false) }, "file.saveAs" to { save(true) }, "file.new" to { newDoc() },
+        "file.open" to { openLauncher.launch(arrayOf("*/*")) }, "file.openFolder" to { folderLauncher.launch(null) },
+        "tab.close" to { closeActive() }, "tab.next" to { switchBy(1) }, "tab.prev" to { switchBy(-1) },
+        "palette.files" to { openPalette(PalMode.FILES) }, "palette.commands" to { openPalette(PalMode.COMMANDS) },
+        "palette.recent" to { showRecentFiles() }, "palette.problems" to { openPalette(PalMode.PROBLEMS) },
+        "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
+        "search.project" to { openPalette(PalMode.SEARCH) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
+        "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
+        "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { editor?.pasteText() },
+        "edit.selectAll" to { editor?.selectAll() },
+        "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
+        "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
+        "edit.addCursorBelow" to { (editor as? KpEditor)?.addCaretLine(true) },
+        "edit.addCursorAbove" to { (editor as? KpEditor)?.addCaretLine(false) },
+        "edit.clearCursors" to { (editor as? KpEditor)?.clearExtras() },
+        "edit.selectLine" to { editOp { EditOps.selectLine(it) } },
+        "edit.toggleComment" to { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) } },
+        "edit.deleteLine" to { editOp { EditOps.deleteLines(it) } },
+        "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
+        "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
+        "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
+        "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } },
+        "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
+        "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
+        "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.cycleTheme" to { cycleTheme() },
+        "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
+        "settings.open" to { openSettings() }, "settings.keybindings" to { openKeybindings() },
+        "settings.defaultKeybindings" to { showKeyList() },
+        "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
+        "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
+        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.bracket" to { jumpBracket() },
+        "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
+        "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
+        "markdown.preview" to { showPreview() },
+    ) }
+
+    private fun reloadKeymap() {
+        val json = if (keysFile.exists()) keysFile.readText() else null
+        val km = Keymap.load(json)
+        keymap = km
+        val dispatchable = km.bindings.filter { (it.user || it.seq.chords.size > 1) && !it.command.startsWith("-") && it.command in cmdIds }
+        keyUser = KeymapDispatcher(Keymap(dispatchable)) {
+            buildSet {
+                when (focus) { Focus.EDITOR -> add("editorFocus"); Focus.TERMINAL -> add("terminalFocus"); Focus.TREE -> add("treeFocus"); Focus.PALETTE -> add("paletteOpen"); else -> {} }
+                if (splitActive()) add("splitActive")
+            }
+        }
+        keyRemoved = Keymap.DEFAULTS.filter { d -> km.bindings.none { it.seq == d.seq } && d.seq.chords.size == 1 }.map { it.seq.chords[0] }.toSet()
+    }
+
+    /** Returns true when the key was consumed by the keymap layer. [passThrough] is set when a removed default must reach the view unhandled. */
+    private fun keymapKey(event: KeyEvent, out: BooleanArray): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) return false
+        if (keyUser == null) reloadKeymap()
+        val d = keyUser ?: return false
+        val inp = KeyBridge.input(event) ?: return false
+        if (!d.isPending && !(inp.ctrl || inp.alt || inp.meta || inp.key.startsWith("f") && inp.key.length > 1)) return false
+        if (focus == Focus.PALETTE && d.isPending.not() && !inp.ctrl && !inp.alt) return false
+        when (val r = d.dispatch(inp)) {
+            is DispatchResult.Command -> {
+                keyPendingToast = 0
+                runCmdId(r.id)
+                return true
+            }
+            is DispatchResult.Pending -> { toast("(" + r.chords.joinToString(" ") + ") waiting for the next key"); return true }
+            is DispatchResult.Cancelled -> { toast(r.chords.joinToString(" ") + " is not a command"); return true }
+            DispatchResult.None -> {
+                if (inp.toChord() in keyRemoved) { out[0] = true; return true }
+                return false
+            }
+        }
+    }
+
+    private fun runCmdId(id: String) {
+        val f = cmdIds[id]
+        if (f != null) { f(); return }
+        val c = commands.firstOrNull { it.name.equals(id, ignoreCase = true) }
+        if (c != null) c.run() else toast("Unknown command: $id")
+    }
+
+    private fun openKeybindings() {
+        docs.firstOrNull { it.isKeys }?.let { active = docs.indexOf(it); return }
+        val text = if (keysFile.exists()) keysFile.readText() else "[\n]\n"
+        docs.add(Doc(null, "keybindings.json", text).also { it.isKeys = true })
+        active = docs.size - 1
+    }
+
+    private fun saveKeys(doc: Doc) {
+        val raw = doc.content.toString()
+        val km = Keymap.load(raw)
+        val fatal = km.issues.firstOrNull { it.index < 0 }
+        if (fatal != null) { toast("Keybindings not saved: " + fatal.message); return }
+        keysFile.writeText(raw)
+        reloadKeymap()
+        doc.dirty = false
+        val unknown = km.bindings.firstOrNull { it.user && it.command !in cmdIds && commands.none { c -> c.name.equals(it.command, true) } }
+        val msg = km.issues.firstOrNull()?.let { "entry ${it.index + 1}: ${it.message}" }
+            ?: unknown?.let { "unknown command ${it.command}" }
+            ?: km.conflicts.firstOrNull { it.a.user || it.b.user }?.let { "conflict: ${it.a.seq} and ${it.b.seq}" }
+        toast(if (msg == null) "Keybindings applied" else "Applied. $msg")
+    }
+
+    private fun showKeyList() {
+        val sb = StringBuilder("// Command ids you can use in keybindings.json (read only)\n// {\"key\": \"ctrl+alt+x\", \"command\": \"edit.addCursorBelow\"}\n// \"-id\" as the command removes a default. \"when\": editorFocus | terminalFocus | treeFocus | paletteOpen | splitActive\n\n")
+        val keyOf = Keymap.DEFAULTS.associate { it.command to it.seq.toString() }
+        for (id in cmdIds.keys.sorted()) sb.append(id.padEnd(30)).append(keyOf[id] ?: "").append('\n')
+        sb.append("\n// Palette commands can also be bound by their exact name, e.g. \"File: Save\".\n")
+        val d = Doc(null, "keybindings-reference", sb.toString())
+        d.readOnly = true
+        docs.add(d)
+        active = docs.size - 1
+    }
 
     // Find / replace / go to line
     private var findText by mutableStateOf("")
@@ -341,6 +466,18 @@ class MainActivity : ComponentActivity() {
             if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"; scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
+            if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
+                // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
+                android.util.Log.w("KeyPort", "NUL inserted at ${ev.changeStart.index}, removing")
+                ed.post {
+                    val t = ed.text
+                    var i = t.length - 1
+                    val lo = (ev.changeStart.index - 2).coerceAtLeast(0)
+                    val hi = (ev.changeEnd.index + 2).coerceAtMost(t.length)
+                    i = hi - 1
+                    while (i >= lo) { if (t[i] == '\u0000') t.delete(i, i + 1); i-- }
+                }
+            }
             scheduleLint()
             scheduleSignature()
             val ss = if (ed === editor) snippetSession else null
@@ -566,6 +703,7 @@ class MainActivity : ComponentActivity() {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
             KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
         }
+        run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && multiKey(event)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_TAB &&
             !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
@@ -1867,6 +2005,7 @@ class MainActivity : ComponentActivity() {
     private fun save(saveAs: Boolean) {
         val doc = docs.getOrNull(active) ?: return
         if (doc.isSettings) { saveSettings(doc); return }
+        if (doc.isKeys) { saveKeys(doc); return }
         if (doc.readOnly) { toast("Read-only: ${doc.note ?: "large file"}"); return }
         val rp = doc.remote
         if (rp != null && !saveAs) {

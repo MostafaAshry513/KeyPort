@@ -13,8 +13,8 @@ android {
         applicationId = "app.keyport.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 31
-        versionName = "0.25.5"
+        versionCode = 32
+        versionName = "0.26.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
@@ -68,9 +68,9 @@ chaquopy {
             install("pluggy")
             install("python-lsp-jsonrpc")
             install("docstring-to-markdown")
+            install("pycodestyle")
+            install("autopep8")
             install("python-lsp-server")
-            install("python-lsp-black")
-            install("black")
         }
     }
 }

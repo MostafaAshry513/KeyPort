@@ -23,6 +23,7 @@ class Doc(uri: Uri?, name: String, text: String) {
     /** Absolute path on the SSH server when this tab is a remote file. */
     var remote: String? = null
     var isSettings = false
+    var isKeys = false
     var enc: EncodingInfo? = null
     var remoteMtime: Long = 0
     var overwriteArmed = false
