@@ -67,7 +67,12 @@ D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'first file\n' > /tmp/ta.txt; printf 'second file\n' > /tmp/tb.txt
 for f in ta.txt tb.txt; do adb push /tmp/$f $D/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/$f >/dev/null 2>&1; done
 adb shell cmd media_provider scan-volume external_primary >/dev/null 2>&1; sleep 6
-cu() { local id; id=$(adb shell content query --uri content://media/external/file --projection _id --where "_data=\\'$D/$1\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2); [ -n "$id" ] && echo "content://media/external/file/$id"; }
+cu() { local id n=0
+  while [ $n -lt 8 ] && [ -z "$id" ]; do
+    id=$(adb shell "content query --uri content://media/external/file --projection _id:_data --where \"_display_name='$1'\"" 2>/dev/null | grep "kpproj" | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
+    [ -z "$id" ] && { adb shell cmd media_provider scan-volume external_primary >/dev/null 2>&1; sleep 3; n=$((n+1)); }
+  done
+  [ -n "$id" ] && echo "content://media/external/file/$id"; }
 # implicit VIEW: no -n component. The system must pick KeyPort itself.
 viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; }
 selected() { # $1 dump, $2 name: 1 if the tab node with this text is selected
@@ -106,7 +111,8 @@ xy=$(tap_text th 'Terminal [0-9]/[0-9]') ; HX=${xy% *}; HY=${xy#* }
 res TT0 "terminal header found (xy=$xy)" $([ -n "$xy" ] && echo 1 || echo 0) "th.xml"
 adb shell input tap $HX $((HY-300)); sleep 1.5; texts tt1 >/dev/null; M1=$(grep -c '▶ Terminal' "$OUT/tt1.xml"); shot TT1
 res TT1 "tap in the editor moves focus to the editor (header marker count $M1, expect 0)" $([ "$M1" = 0 ] && echo 1 || echo 0) "TT1.png"
-adb shell input tap $HX $((HY+250)); sleep 1.5; texts tt2 >/dev/null; M2=$(grep -c '▶ Terminal' "$OUT/tt2.xml"); shot TT2
+xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # the keyboard moved the layout after TT1
+adb shell input tap $HX $((HY+150)); sleep 1.5; texts tt2 >/dev/null; M2=$(grep -c '▶ Terminal' "$OUT/tt2.xml"); shot TT2
 res TT2 "tap in the terminal moves focus to the terminal (header marker count $M2, expect 1)" $([ "$M2" -ge 1 ] && echo 1 || echo 0) "TT2.png"
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "mServedView|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 mServedView "$OUT/ime-term.txt")
@@ -169,7 +175,8 @@ S2=$(status hf2); shot HF2-landscape
 res HF2 "rotate to landscape keeps text and the status bar ('$S2')" $(echo "$S2" | grep -q 'Col 6' && echo 1 || echo 0) "HF2-landscape.png"
 adb shell settings put system user_rotation 0; sleep 3; S3=$(status hf3)
 res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 1 || echo 0) "hf3.xml"
-xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
+xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); [ -z "$xy" ] && { ctrl j; sleep 3; xy=$(tap_text h4b 'Terminal [0-9]/[0-9]'); }
+adb shell input tap ${xy% *} $((${xy#* }+150)); sleep 2
 adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /sdcard/Download > /sdcard/Download/ls.txt'; key enter; sleep 2
 L=$(adb shell wc -c < /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
 res HF4 "'ls' style shell command works in the terminal (output file bytes '${L:-0}')" $([ "${L:-0}" -gt 20 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
