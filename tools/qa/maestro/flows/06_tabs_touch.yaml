@@ -7,7 +7,7 @@ tags:
 - takeScreenshot:
     path: g06-before
 - tapOn:
-    text: "untitled.txt"
+    text: ".*untitled\\.txt.*"
     retryTapIfNoChange: true
 - takeScreenshot:
     path: g06-after-tap

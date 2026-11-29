@@ -13,6 +13,7 @@ on:
       - '.github/workflows/qa-gate.yml'
       - 'tools/qa/qa_features.sh'
       - 'tools/qa/qa_touch.sh'
+      - 'tools/qa/pty_rows.sh'
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -120,6 +121,7 @@ jobs:
             mkdir -p gate-out
             bash tools/qa/qa_features.sh apk/app-debug.apk gate-out/features; echo "FEATURES_RC=$?" >> "$GITHUB_ENV"
             bash tools/qa/qa_touch.sh apk/app-debug.apk gate-out/touch; echo "TOUCH_RC=$?" >> "$GITHUB_ENV"
+            bash tools/qa/pty_rows.sh apk/app-debug.apk gate-out/pty; echo "PTY_RC=$?" >> "$GITHUB_ENV"
             if [ -f tools/qa/e2e_flows.sh ]; then
               bash tools/qa/e2e_flows.sh apk/app-debug.apk gate-out/e2e; echo "E2E_RC=$?" >> "$GITHUB_ENV"
             else
@@ -139,19 +141,21 @@ jobs:
         run: |
           { echo '## KeyPort QA gate - features, touch, e2e'; echo
             echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
-            echo "features rc=${{ env.FEATURES_RC }}  touch rc=${{ env.TOUCH_RC }}  e2e rc=${{ env.E2E_RC }}"; echo
-            cat gate-out/features/results.md 2>/dev/null; cat gate-out/touch/results.md 2>/dev/null; cat gate-out/e2e/results.md 2>/dev/null
+            echo "features rc=${{ env.FEATURES_RC }}  touch rc=${{ env.TOUCH_RC }}  pty rc=${{ env.PTY_RC }}  e2e rc=${{ env.E2E_RC }}"; echo
+            cat gate-out/features/results.md 2>/dev/null; cat gate-out/touch/results.md 2>/dev/null
+            cat gate-out/pty/results.md 2>/dev/null; cat gate-out/e2e/results.md 2>/dev/null
             cat gate-out/e2e-skip.txt 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail on any FAIL row
         if: always()
         run: |
           rc=0
-          for d in features touch e2e; do
+          for d in features touch pty e2e; do
             if grep -q '| FAIL |' "gate-out/$d/results.md" 2>/dev/null; then echo "FAIL rows in $d:"; grep '| FAIL |' "gate-out/$d/results.md"; rc=1; fi
           done
           [ "${FEATURES_RC:-0}" = "0" ] || { echo "qa_features.sh exited ${FEATURES_RC}"; rc=1; }
           [ "${TOUCH_RC:-0}" = "0" ] || { echo "qa_touch.sh exited ${TOUCH_RC}"; rc=1; }
+          [ "${PTY_RC:-0}" = "0" ] || { echo "pty_rows.sh exited ${PTY_RC}"; rc=1; }
           exit $rc
 
   layouts:

@@ -7,7 +7,7 @@ tags:
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: ".*Ctrl\\+Shift\\+O to open a folder.*"
+    visible: ".*Start typing, or:.*"
     timeout: 90000
 - takeScreenshot:
     path: g01-welcome

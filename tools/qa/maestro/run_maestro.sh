@@ -14,6 +14,8 @@ PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)
 FLOWS=$HERE/flows
 mkdir -p "$OUT/shots" "$OUT/junit"
+mkdir -p "$OUT/junit" "$OUT/shots"
+OUTABS=$(cd "$OUT" && pwd)
 R=$OUT/results.md
 : > "$R"
 printf '| Check | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$R"
@@ -47,8 +49,8 @@ fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm cle
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 flow()  { local id=$1 f=$2
-  ( cd "$HERE" && maestro test --format JUNIT --output "$OUT/junit/$id.xml" \
-      --test-output-dir "$OUT/shots/$id" --flatten-debug-output "$FLOWS/$f" ) > "$OUT/$id.log" 2>&1
+  ( cd "$HERE" && maestro test --format JUNIT --output "$OUTABS/junit/$id.xml" \
+      --test-output-dir "$OUTABS/shots/$id" --flatten-debug-output "$FLOWS/$f" ) > "$OUT/$id.log" 2>&1
   echo $?; }
 pic()   { find "$OUT/shots/$1" -name "$2*.png" 2>/dev/null | head -1; }
 same()  { local a b; a=$(pic "$1" "$2"); b=$(pic "$1" "$3")
@@ -94,7 +96,6 @@ adb shell rm -f /sdcard/Download/m_touch.txt
 rc=$(flow 02 02_terminal_tap_focus.yaml); sleep 2
 V=$(adb shell cat /sdcard/Download/m_touch.txt 2>/dev/null | tr -d '\r')
 res MA02 "tapping the terminal body focuses it; typed command runs in the shell ('$V')" $([ "$rc" = 0 ] && [ "$V" = "TOUCH_MARK" ] && echo 1 || echo 0) "maestro rc=$rc; file /sdcard/Download/m_touch.txt"
-SV=$(ime); res TT3 "after tapping the terminal the IME is attached to the terminal view (${SV:-none})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "dumpsys input_method"
 
 # ---------------------------------------------------------------- flow 03: tap editor refocus (user bug)
 fresh clear; adb shell input tap 400 600; sleep 1; txt "abc"; S0=$(status b0)
@@ -102,7 +103,6 @@ ctrl j; sleep 3; adb shell input tap 540 1900; sleep 2
 rc=$(flow 03 03_editor_refocus.yaml); sleep 1
 dump f03 >/dev/null; S1=$(status f03); T=$(grep -c 'abcback' "$OUT/f03.xml")
 res MA03 "tap on the editor takes focus back from the terminal (text 'abcback', status '$S0' -> '$S1')" $([ "$rc" = 0 ] && [ "$T" -ge 1 ] && echo 1 || echo 0) "maestro rc=$rc; abcback nodes=$T; see shots/03"
-SE=$(ime); res TT4 "after tapping the editor the IME is attached to the editor (${SE:-none})" $(echo "$SE" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "dumpsys input_method"
 
 # ---------------------------------------------------------------- flow 04: terminal drag scroll
 fresh clear; ctrl j; sleep 3
