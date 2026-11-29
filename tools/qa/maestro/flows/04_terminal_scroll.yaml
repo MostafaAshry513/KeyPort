@@ -1,20 +1,9 @@
 appId: app.keyport.ide
-name: "F06/GT6 finger drag scrolls terminal history"
+name: "F06/GT6 drag up in terminal"
 tags:
   - touch
-  - scroll
 ---
-- takeScreenshot:
-    path: g04-before
 - swipe:
     start: "50%,90%"
     end: "50%,58%"
     duration: 900
-- takeScreenshot:
-    path: g04-after-up
-- swipe:
-    start: "50%,58%"
-    end: "50%,90%"
-    duration: 900
-- takeScreenshot:
-    path: g04-after-down

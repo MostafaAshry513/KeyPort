@@ -107,12 +107,11 @@ res MA03 "tap on the editor takes focus back from the terminal (text 'abcback', 
 # ---------------------------------------------------------------- flow 04: terminal drag scroll
 fresh clear; ctrl j; sleep 3
 for i in $(seq 1 40); do txt "echo line$i"; key enter; done; sleep 1
-T0=$(sha)
-rc=$(flow 04 04_terminal_scroll.yaml); sleep 1
-T1=$(sha)
-UP=$(differs 04 g04-before g04-after-up); DN=$(differs 04 g04-after-up g04-after-down)
-res MA04 "finger drag scrolls terminal history up and back (screens differ: up=$UP down=$DN)" $([ "$rc" = 0 ] && [ "$UP" = 1 ] && echo 1 || echo 0) "maestro rc=$rc; adb hashes $T0 -> $T1; see shots/04"
-res MA04b "drag back down returns to the bottom (screenshot changed again)" $([ "$rc" = 0 ] && [ "$DN" = 1 ] && echo 1 || echo 0) "see shots/04 g04-after-down"
+shot 04-h0; r1=$(flow 04 04_terminal_scroll.yaml); sleep 1; shot 04-h1
+r2=$(flow 04b 04b_terminal_scroll_back.yaml); sleep 1; shot 04-h2
+h0=$(sha1sum "$OUT/04-h0.png"|cut -c1-12); h1=$(sha1sum "$OUT/04-h1.png"|cut -c1-12); h2=$(sha1sum "$OUT/04-h2.png"|cut -c1-12)
+res MA04 "drag up scrolls terminal history ($h0 -> $h1)" $([ "$r1" = 0 ] && [ "$h0" != "$h1" ] && echo 1 || echo 0) "04-h0.png 04-h1.png"
+res MA04b "drag down moves history again ($h1 -> $h2)" $([ "$r2" = 0 ] && [ "$h1" != "$h2" ] && echo 1 || echo 0) "04-h1.png 04-h2.png"
 
 # ---------------------------------------------------------------- flow 05: editor drag scroll
 python3 -c "open('/tmp/long.txt','w').write(''.join('long line number %d\n'%i for i in range(1,301)))"
@@ -124,8 +123,8 @@ ctrl o; sleep 4
 n=0; while [ $n -lt 5 ]; do tapt "saf_$n" '^long.txt$' && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
 sleep 5; shot 05-editor-open; texts e5 >/dev/null
 OPENED=$(grep -c 'long.txt' "$OUT/e5.xml")
-rc=$(flow 05 05_editor_scroll.yaml); sleep 1
-UP=$(differs 05 g05-before g05-after-up)
+shot 05-h0; rc=$(flow 05 05_editor_scroll.yaml); sleep 1; shot 05-h1
+UP=$([ "$(sha1sum "$OUT/05-h0.png"|cut -c1-12)" != "$(sha1sum "$OUT/05-h1.png"|cut -c1-12)" ] && echo 1 || echo 0)
 res MA05 "finger drag scrolls a 300-line document opened through SAF (opened=$OPENED, screens differ=$UP)" $([ "$rc" = 0 ] && [ "$OPENED" -ge 1 ] && [ "$UP" = 1 ] && echo 1 || echo 0) "maestro rc=$rc; see shots/05"
 
 # ---------------------------------------------------------------- flow 06: tab switching by touch
@@ -175,10 +174,10 @@ fresh clear; ctrl j; sleep 3
 for f in m_arith.txt m_ls.txt m_bash.txt; do adb shell rm -f /sdcard/Download/$f; done
 rc=$(flow 11 11_real_shell.yaml); sleep 3
 AR2=$(adb shell cat /sdcard/Download/m_arith.txt 2>/dev/null | tr -d '\r')
-LS=$(adb shell wc -c < /sdcard/Download/m_ls.txt 2>/dev/null | tr -d '\r ')
+LS=$(adb shell cat /sdcard/Download/m_ls.txt 2>/dev/null | tr -d '\r ')
 BASH=$(adb shell cat /sdcard/Download/m_bash.txt 2>/dev/null | tr -d '\r' | head -1)
 res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '${AR2:-nothing}' (expect 42)" $([ "$AR2" = 42 ] && echo 1 || echo 0) "maestro rc=$rc; /sdcard/Download/m_arith.txt"
-res HF4 "'ls /' in the terminal writes output (bytes '${LS:-0}')" $([ "${LS:-0}" -gt 20 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/m_ls.txt"
+res HF4 "ls | wc -l in the terminal gives a count ('${LS:-nothing}'; ls / is permission denied for an app uid)" $([ -n "$LS" ] && [ "$LS" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/m_ls.txt"
 res GT5b "bash is available to the terminal ('${BASH:-nothing}')" $(echo "$BASH" | grep -qi 'bash' && echo 1 || echo 0) "/sdcard/Download/m_bash.txt"
 
 # ---------------------------------------------------------------- font (visual)
