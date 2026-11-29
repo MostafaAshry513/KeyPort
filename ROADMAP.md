@@ -91,7 +91,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 
 | ID | Step | Weight | Built | Verified |
 |---|---|---|---|---|
-| F01 | Native editor, tabs, open/save via SAF | 3.5 | v0.1 | - |
+| F01 | Native editor, tabs, open/save via SAF | 3.5 | v0.1 | v0.28.4, QA 2026-11-29 run 46250973478 |
 | F02 | Syntax highlighting, 4 themes | 1.9 | v0.2 | - |
 | F03 | File tree, quick open (fuzzy) | 1.9 | v0.3 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F04 | Find / replace / go to line | 1.4 | v0.4 | v0.28.1, QA 2026-11-29 run 46239739273 |
