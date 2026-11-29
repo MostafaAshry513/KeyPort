@@ -296,9 +296,11 @@ Acceptance:
 
 ### R05 Multiple terminals, selection, search, auto reconnect (4.1 points)
 Acceptance:
-- Ctrl+Shift+` opens a second terminal; switching keeps both alive
-- Keyboard text selection and copy in the terminal; Ctrl+F searches scrollback
-- A dropped SSH connection offers one-key reconnect
+- Ctrl+Shift+` opens a second (third, ...) terminal; Ctrl+PgUp/PgDn switch; Ctrl+Shift+W closes; each keeps its own SSH session and scrollback; a header shows "n/total" and the connected target
+- Ctrl+Shift+Space enters copy mode: arrows/hjkl move, Space or v starts a selection, Enter or y copies to the clipboard, Esc exits; the selection is highlighted
+- Ctrl+Shift+F (or "/" in copy mode) searches the scrollback case-insensitively; n and N go to next and previous match; no match shows a message
+- After an SSH connection drops, the terminal says so and Enter reconnects to the same target; typing 'ssh' still works
+- Normal typing, Ctrl+C, Shift+PgUp/PgDn scroll, Ctrl+Shift+V paste still work in every terminal
 
 ### R06 Split editor (side by side) (5.9 points)
 Acceptance:

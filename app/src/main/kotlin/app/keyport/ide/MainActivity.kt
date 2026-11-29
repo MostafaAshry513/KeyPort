@@ -112,6 +112,8 @@ class MainActivity : ComponentActivity() {
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
         Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
         Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E") { toggleRemoteTree() },
+        Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
+        Cmd("Terminal: Close Terminal", "Ctrl+Shift+W") { closeTerminal() },
         Cmd("Go: Recent Folders", "") { showRecentFolders() },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
         Cmd("Remote: Browse Server Files (SFTP)", "Ctrl+Shift+R") { openPalette(PalMode.REMOTE) },
@@ -172,7 +174,9 @@ class MainActivity : ComponentActivity() {
     private var tabSize = 4
     private var wrap = false
     private var termOpen by mutableStateOf(false)
-    private var term: TerminalPane? = null
+    private val terms = androidx.compose.runtime.mutableStateListOf<TerminalPane>()
+    private var termIdx by mutableStateOf(0)
+    private val term: TerminalPane? get() = terms.getOrNull(termIdx)
     private val vault by lazy { SshVault(this) }
 
     private val prefs by lazy { getSharedPreferences("keyport", Context.MODE_PRIVATE) }
@@ -267,10 +271,19 @@ class MainActivity : ComponentActivity() {
                                 },
                             )
                             if (termOpen) {
-                                AndroidView(
-                                    modifier = Modifier.fillMaxWidth().weight(0.9f),
-                                    factory = { ctx -> term ?: TerminalPane(ctx, vault).also { term = it } },
+                                if (terms.isEmpty()) terms.add(TerminalPane(this@MainActivity, vault))
+                                val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
+                                Text(
+                                    text = "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}   (Ctrl+Shift+` new, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close)",
+                                    color = Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
+                                androidx.compose.runtime.key(cur) {
+                                    AndroidView(
+                                        modifier = Modifier.fillMaxWidth().weight(0.9f),
+                                        factory = { cur },
+                                    )
+                                }
                             }
                             if (focus == Focus.FIND) FindBar()
                             if (focus == Focus.GOTO) {
@@ -488,6 +501,22 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) togglePanel()
             return true
         }
+        if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed && event.isShiftPressed) {
+            if (event.action == KeyEvent.ACTION_DOWN) newTerminal()
+            return true
+        }
+        if (focus == Focus.TERMINAL && event.isCtrlPressed && !event.isShiftPressed &&
+            (event.keyCode == KeyEvent.KEYCODE_PAGE_UP || event.keyCode == KeyEvent.KEYCODE_PAGE_DOWN)) {
+            if (event.action == KeyEvent.ACTION_DOWN && terms.size > 1) {
+                val d = if (event.keyCode == KeyEvent.KEYCODE_PAGE_DOWN) 1 else -1
+                termIdx = (termIdx + d + terms.size) % terms.size
+            }
+            return true
+        }
+        if (focus == Focus.TERMINAL && event.isCtrlPressed && event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_W) {
+            if (event.action == KeyEvent.ACTION_DOWN) closeTerminal()
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed) {
             if (event.action == KeyEvent.ACTION_DOWN) toggleTerminal()
             return true
@@ -579,6 +608,20 @@ class MainActivity : ComponentActivity() {
         focus = Focus.TERMINAL
     }
 
+    private fun newTerminal() {
+        terms.add(TerminalPane(this, vault))
+        termIdx = terms.size - 1
+        termOpen = true
+        focus = Focus.TERMINAL
+    }
+
+    private fun closeTerminal() {
+        if (terms.size <= 1) { toast("Last terminal: Ctrl+J hides the panel"); return }
+        val t = terms.removeAt(termIdx)
+        t.shutdown()
+        termIdx = termIdx.coerceIn(0, terms.size - 1)
+    }
+
     private fun togglePanel() {
         if (termOpen) { termOpen = false; if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR) }
         else { termOpen = true; focus = Focus.TERMINAL }
@@ -587,7 +630,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         editor?.release()
         editor = null
-        term?.shutdown()
+        terms.forEach { it.shutdown() }
         remoteFs.close()
         super.onDestroy()
     }

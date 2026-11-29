@@ -43,6 +43,19 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private var inboxPosted = false
     private val pendingPrint = StringBuilder()
 
+    // Copy mode (keyboard selection) and scrollback search
+    private var copyMode = false
+    private var cx = 0
+    private var cy = 0
+    private var ax = -1
+    private var ay = -1
+    private var searchTyping: StringBuilder? = null
+    private var lastSearch = ""
+    private var hint = ""
+    private val hintPaint = android.graphics.Paint().apply { color = 0xFFE8BF6A.toInt(); textSize = 13f * ctx.resources.displayMetrics.scaledDensity; isAntiAlias = true; typeface = Typeface.MONOSPACE }
+    private var reconnectTarget: String? = null
+    @Volatile var title: String = "local"
+
     private val out = object : TerminalOutput() {
         override fun write(data: ByteArray, offset: Int, count: Int) {
             val b = data.copyOfRange(offset, offset + count)
@@ -93,7 +106,22 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         val e = emu ?: return
-        renderer.render(e, c, top, -1, -1, -1, -1)
+        if (copyMode) {
+            val sy1: Int; val sy2: Int; val sx1: Int; val sx2: Int
+            if (ay >= 0 || ax >= 0) {
+                val startFirst = ay < cy || (ay == cy && ax <= cx)
+                sx1 = if (startFirst) ax else cx; sy1 = if (startFirst) ay else cy
+                sx2 = if (startFirst) cx else ax; sy2 = if (startFirst) cy else ay
+            } else { sx1 = cx; sx2 = cx; sy1 = cy; sy2 = cy }
+            renderer.render(e, c, top, sy1, sy2, sx1, sx2)
+        } else renderer.render(e, c, top, -1, -1, -1, -1)
+        val msg = searchTyping?.let { "Search: $it\u2588  (Enter find, Esc cancel)" } ?: if (copyMode) hint else ""
+        if (msg.isNotEmpty()) {
+            val y = height - 6f
+            val p = android.graphics.Paint().apply { color = 0xCC000000.toInt() }
+            c.drawRect(0f, y - hintPaint.textSize - 4f, width.toFloat(), height.toFloat(), p)
+            c.drawText(msg, 6f, y, hintPaint)
+        }
     }
 
     private fun print(s: String) {
@@ -126,6 +154,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         if (kc == KeyEvent.KEYCODE_SHIFT_LEFT || kc == KeyEvent.KEYCODE_SHIFT_RIGHT ||
             kc == KeyEvent.KEYCODE_CTRL_LEFT || kc == KeyEvent.KEYCODE_CTRL_RIGHT ||
             kc == KeyEvent.KEYCODE_ALT_LEFT || kc == KeyEvent.KEYCODE_ALT_RIGHT) return true
+        if (copyMode) return copyKey(ev)
+        if (ctrl && shift && (kc == KeyEvent.KEYCODE_SPACE || kc == KeyEvent.KEYCODE_F)) { enterCopyMode(kc == KeyEvent.KEYCODE_F); return true }
         if (shift && kc == KeyEvent.KEYCODE_PAGE_UP) { scroll(-e.mRows / 2); return true }
         if (shift && kc == KeyEvent.KEYCODE_PAGE_DOWN) { scroll(e.mRows / 2); return true }
         if (ctrl && shift && kc == KeyEvent.KEYCODE_V) { paste(); return true }
@@ -156,6 +186,102 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         return true
     }
 
+    private fun enterCopyMode(search: Boolean) {
+        val e = emu ?: return
+        copyMode = true
+        cx = e.cursorCol.coerceAtLeast(0); cy = e.cursorRow.coerceAtLeast(0)
+        ax = -1; ay = -1
+        hint = "COPY: arrows move, Space/v select, Enter/y copy, / search, n/N next/prev, g/G top/end, Esc exit"
+        if (search) searchTyping = StringBuilder()
+        ensureVisible(); invalidate()
+    }
+
+    private fun exitCopyMode() { copyMode = false; searchTyping = null; ax = -1; ay = -1; top = 0; invalidate() }
+
+    private fun ensureVisible() {
+        val e = emu ?: return
+        if (cy < top) top = cy
+        if (cy > top + e.mRows - 1) top = cy - e.mRows + 1
+    }
+
+    private fun rowText(y: Int): String {
+        val e = emu ?: return ""
+        return try { e.screen.getSelectedText(0, y, e.mColumns, y) ?: "" } catch (_: Throwable) { "" }
+    }
+
+    /** Find [q] (case-insensitive) starting after the cursor in direction [dir] (+1 / -1), wrapping once. */
+    private fun search(q: String, dir: Int) {
+        val e = emu ?: return
+        if (q.isEmpty()) return
+        val lo = -e.screen.activeTranscriptRows
+        val hi = e.mRows - 1
+        val total = hi - lo + 1
+        var y = cy
+        var startX = if (dir > 0) cx + 1 else cx - 1
+        for (n in 0..total) {
+            val s = rowText(y)
+            val idx = if (dir > 0) s.indexOf(q, startX.coerceAtLeast(0), ignoreCase = true)
+                      else (if (startX < 0) -1 else s.lastIndexOf(q, startX, ignoreCase = true))
+            if (idx >= 0) {
+                cy = y; cx = idx; ax = idx + q.length - 1; ay = y
+                ensureVisible(); hint = "match line ${y - lo + 1}   n next  N prev  Esc exit"; invalidate(); return
+            }
+            y += dir
+            if (y > hi) y = lo
+            if (y < lo) y = hi
+            startX = if (dir > 0) 0 else Int.MAX_VALUE / 2
+        }
+        hint = "no match for \"$q\""; invalidate()
+    }
+
+    private fun copyKey(ev: KeyEvent): Boolean {
+        val e = emu ?: return true
+        val kc = ev.keyCode
+        val st = searchTyping
+        if (st != null) {
+            when (kc) {
+                KeyEvent.KEYCODE_ESCAPE -> searchTyping = null
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { searchTyping = null; lastSearch = st.toString(); ax = -1; ay = -1; search(lastSearch, -1) }
+                KeyEvent.KEYCODE_DEL -> if (st.isNotEmpty()) st.setLength(st.length - 1)
+                else -> { val u = ev.unicodeChar; if (u >= 32 && !ev.isCtrlPressed) st.append(String(Character.toChars(u))) }
+            }
+            invalidate(); return true
+        }
+        val lo = -e.screen.activeTranscriptRows
+        val hi = e.mRows - 1
+        when (kc) {
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> { exitCopyMode(); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_H -> cx = (cx - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_L -> cx = (cx + 1).coerceAtMost(e.mColumns - 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> cy = (cy - 1).coerceAtLeast(lo)
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> cy = (cy + 1).coerceAtMost(hi)
+            KeyEvent.KEYCODE_PAGE_UP -> cy = (cy - e.mRows / 2).coerceAtLeast(lo)
+            KeyEvent.KEYCODE_PAGE_DOWN -> cy = (cy + e.mRows / 2).coerceAtMost(hi)
+            KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_0 -> cx = 0
+            KeyEvent.KEYCODE_MOVE_END -> cx = e.mColumns - 1
+            KeyEvent.KEYCODE_G -> { if (ev.isShiftPressed) cy = hi else cy = lo }
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_V -> { if (ax >= 0 || ay >= 0) { ax = -1; ay = -1 } else { ax = cx; ay = cy } }
+            KeyEvent.KEYCODE_SLASH -> searchTyping = StringBuilder()
+            KeyEvent.KEYCODE_N -> if (lastSearch.isNotEmpty()) search(lastSearch, if (ev.isShiftPressed) -1 else 1)
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_Y -> {
+                val (x1, y1, x2, y2) = if (ay >= 0 || ax >= 0) {
+                    val first = ay < cy || (ay == cy && ax <= cx)
+                    if (first) listOf(ax, ay, cx, cy) else listOf(cx, cy, ax, ay)
+                } else listOf(0, cy, e.mColumns, cy)
+                val txt = try { e.screen.getSelectedText(x1, y1, x2, y2) ?: "" } catch (_: Throwable) { "" }
+                copy(txt.trimEnd())
+                exitCopyMode()
+                print("")
+                hintFlash("copied ${txt.trim().length} chars")
+                return true
+            }
+        }
+        ensureVisible(); invalidate()
+        return true
+    }
+
+    private fun hintFlash(s: String) { android.util.Log.i("KeyPort", "term: $s") }
+
     private fun scroll(d: Int) {
         val e = emu ?: return
         top = (top + d).coerceIn(-e.screen.activeTranscriptRows, 0)
@@ -167,7 +293,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         when (ev.keyCode) {
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 val cmd = line.toString().trim(); line.setLength(0)
-                print("\r\n"); run(cmd)
+                print("\r\n")
+                val rt = reconnectTarget
+                if (cmd.isEmpty() && rt != null) { reconnectTarget = null; connect(rt); return true }
+                run(cmd)
             }
             KeyEvent.KEYCODE_DEL -> if (line.isNotEmpty()) { line.setLength(line.length - 1); print("\b \b") }
             else -> {
@@ -192,6 +321,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 "key                   show + copy public key\r\n" +
                 "forget                forget pinned host key of last target\r\n" +
                 "Ctrl+Shift+V paste, Ctrl+Shift+C copy screen, Shift+PgUp/PgDn scroll\r\n" +
+                "Ctrl+Shift+Space select/copy mode, Ctrl+Shift+F search scrollback\r\n" +
+                "Ctrl+Shift+` new terminal, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close\r\n" +
                 "Ctrl+` returns to the editor\r\n"); prompt() }
             "key" -> showKey()
             "forget" -> {
@@ -266,7 +397,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 channel = ch
                 vault.saveTarget("$user@$hostPort")
                 android.util.Log.i("KeyPort", "ssh: shell open")
-                ui.post { connected = true; busy = false; print("Connected.\r\n") }
+                ui.post { connected = true; busy = false; title = "$user@$hostPort"; print("Connected.\r\n") }
                 val inp = ch.inputStream
                 val buf = ByteArray(8192)
                 while (true) {
@@ -291,10 +422,14 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             }
             ui.post {
                 val was = connected
-                connected = false; busy = false
+                connected = false; busy = false; title = "local"
                 runCatching { channel?.disconnect(); session?.disconnect() }
                 channel = null; session = null
-                if (was) print("\r\n[connection closed]\r\n")
+                if (was) {
+                    reconnectTarget = vault.lastTarget()
+                    print("\r\n[connection closed]\r\n")
+                    if (reconnectTarget != null) print("Press Enter to reconnect to $reconnectTarget\r\n")
+                }
                 prompt()
             }
         }.start()
