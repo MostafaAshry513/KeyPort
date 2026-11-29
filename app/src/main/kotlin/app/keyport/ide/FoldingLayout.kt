@@ -84,8 +84,10 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
     override fun afterInsert(content: Content, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int, insertedContent: CharSequence) {
         super.afterInsert(content, startLine, startColumn, endLine, endColumn, insertedContent)
         val delta = endLine - startLine
-        if (starts.isEmpty() || (delta == 0)) {
-            // same-line typing on a hidden line cannot happen; on a fold start line the fold stays
+        if (starts.isEmpty()) return
+        if (delta == 0) {
+            // edit inside a hidden line (replace-all, undo, rename, format): open that fold. Fold start line stays.
+            if (isHidden(startLine)) { var j = 0; while (j < starts.size) { if (startLine > starts[j] && startLine <= ends[j]) removeAt(j) else j++ }; changed() }
             return
         }
         var i = 0
@@ -100,7 +102,11 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
     override fun afterDelete(content: Content, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int, deletedContent: CharSequence) {
         super.afterDelete(content, startLine, startColumn, endLine, endColumn, deletedContent)
         val delta = endLine - startLine
-        if (starts.isEmpty() || delta == 0) return
+        if (starts.isEmpty()) return
+        if (delta == 0) {
+            if (isHidden(startLine)) { var j = 0; while (j < starts.size) { if (startLine > starts[j] && startLine <= ends[j]) removeAt(j) else j++ }; changed() }
+            return
+        }
         var i = 0
         while (i < starts.size) {
             if (endLine < starts[i]) { starts[i] -= delta; ends[i] -= delta; i++ }

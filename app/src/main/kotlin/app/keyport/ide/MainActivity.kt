@@ -677,6 +677,7 @@ class MainActivity : ComponentActivity() {
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
         FoldingLayout.install(ed)
+            ed.foldableProvider = { docRanges() }
         ed.isFocusableInTouchMode = true
         ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {

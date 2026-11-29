@@ -3,6 +3,8 @@ package app.keyport.ide
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
+import android.view.MotionEvent
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -126,12 +128,51 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val foldPaint = Paint().apply { color = 0xFF3574F0.toInt(); style = Paint.Style.FILL }
     private val foldText = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER }
 
+    /** Supplies foldable block ranges for gutter taps (set by MainActivity). */
+    var foldableProvider: (() -> List<FoldRange>)? = null
+    private val chipRects = ArrayList<Pair<RectF, Int>>()
+    private var tapLine = -1
+
+    private fun hitFold(e: MotionEvent): Int {
+        val fl = layout as? FoldingLayout ?: return -1
+        for ((r, line) in chipRects) if (r.contains(e.x, e.y)) return line
+        if (isLineNumberEnabled && e.x < measureTextRegionOffset()) {
+            val row = ((e.y + offsetY) / rowHeight).toInt()
+            val line = fl.lineOfRow(row)
+            if (fl.isFoldedStart(line)) return line
+            if (foldableProvider?.invoke()?.any { it.startLine == line } == true) return line
+        }
+        return -1
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (layout is FoldingLayout) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); if (tapLine >= 0) return true }
+                MotionEvent.ACTION_UP -> if (tapLine >= 0) {
+                    val line = tapLine; tapLine = -1
+                    if (hitFold(e) == line) {
+                        val fl = layout as FoldingLayout
+                        if (fl.isFoldedStart(line)) fl.unfoldAt(line)
+                        else foldableProvider?.invoke()?.filter { it.startLine == line }?.maxByOrNull { it.endLine }?.let { fl.fold(it.startLine, it.endLine) }
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> if (tapLine >= 0) { tapLine = -1; return true }
+                else -> if (tapLine >= 0) return true
+            }
+        }
+        return super.onTouchEvent(e)
+    }
+
     /** Draws a "... N lines" chip after each folded line. */
     private fun drawFoldMarkers(canvas: Canvas) {
+        chipRects.clear()
         val fl = layout as? FoldingLayout ?: return
         val rs = fl.ranges
         if (rs.isEmpty()) return
         val rh = rowHeight.toFloat()
+        chipRects.clear()
         foldText.textSize = rh * 0.55f
         for (r in rs) {
             try {
@@ -142,6 +183,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
                 val label = "... ${r.endLine - r.startLine}"
                 val w = foldText.measureText(label) + rh * 0.6f
+                chipRects.add(Pair(RectF(x, top, x + w, top + rh), r.startLine))
                 canvas.drawRoundRect(x, top + rh * 0.15f, x + w, top + rh * 0.85f, rh * 0.2f, rh * 0.2f, foldPaint)
                 canvas.drawText(label, x + w / 2f, top + rh * 0.62f, foldText)
             } catch (_: Exception) { }
