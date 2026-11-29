@@ -94,11 +94,11 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F01 | Native editor, tabs, open/save via SAF | 3.5 | v0.1 | - |
 | F02 | Syntax highlighting, 4 themes | 1.9 | v0.2 | - |
 | F03 | File tree, quick open (fuzzy) | 1.9 | v0.3 | - |
-| F04 | Find / replace / go to line | 1.4 | v0.4 | - |
+| F04 | Find / replace / go to line | 1.4 | v0.4 | v0.4, QA 2026-11-29 run 46213827487 |
 | F05 | Python completion (jedi) | 3.5 | v0.5 | - |
-| F06 | Terminal + SSH key login, pinned host key | 5.9 | v0.6 | - |
+| F06 | Terminal + SSH key login, pinned host key | 5.9 | v0.6 | v0.6, QA 2026-11-29 run 46213827487 |
 | F07 | SFTP browse / edit / save remote files | 2.3 | v0.8 | - |
-| F08 | Command palette | 0.7 | v0.7 | - |
+| F08 | Command palette | 0.7 | v0.7 | v0.7, QA 2026-11-29 run 46213827487 |
 | F09 | Find in files (local) and grep on server | 1.4 | v0.10 | - |
 | F10 | Line commands, Ctrl+D, wrap, zoom | 1.4 | v0.9 | - |
 | F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10 | - |
@@ -107,19 +107,19 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F14 | Python LSP: hover, definition, references, rename, outline, format | 5.9 | v0.14 | - |
 | F15 | Snippets with tab stops | 1.4 | v0.11 | - |
 | F16 | Markdown preview | 1.1 | v0.11 | - |
-| F17 | settings.json tab with live apply | 0.7 | v0.15 | - |
+| F17 | settings.json tab with live apply | 0.7 | v0.15 | v0.15, QA 2026-11-29 run 46213827487 |
 | F18 | Bracket jump, outline for all languages | 0.7 | v0.15 | - |
 | F19 | Encoding and CRLF safety | 1.5 | v0.16 | - |
-| F20 | Hot exit, session restore, autosave | 0.9 | v0.12 | - |
-| F21 | Emulator build (x86_64) and logcat hooks | 0.4 | v0.17 | - |
+| F20 | Hot exit, session restore, autosave | 0.9 | v0.12 | v0.12, QA 2026-11-29 run 46213827487 |
+| F21 | Emulator build (x86_64) and logcat hooks | 0.4 | v0.17 | v0.17, QA 2026-11-29 run 46213827487 |
 | F22 | CI, release flow, license, docs | 1.7 | v0.11 | - |
 | R01a | Large file policy, light mode, capped preview, remote encoding | 0.9 | v0.18 | - |
 | R01b | Windowed viewer for files over 8 MB | 1.5 | v0.19 | - |
 | R02 | LSP completion popup and signature help | 3.5 | v0.20 | - |
 | R03 | Local tree file operations, recent files and folders | 1.2 | v0.21 | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | v0.22 | - |
-| R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | - |
-| R06 | Split editor (side by side) | 5.9 | v0.24 | - |
+| R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | v0.23, QA 2026-11-29 run 46213827487 |
+| R06 | Split editor (side by side) | 5.9 | v0.24 | v0.24, QA 2026-11-29 run 46213827487 |
 | R07 | Multi-cursor | 8.3 | - | - |
 | R08 | Keymap dispatcher and user keybindings.json | 3.5 | - | - |
 | R09 | Replace in files, regex search | 1.4 | - | - |
