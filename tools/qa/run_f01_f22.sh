@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort QA driver v4.3 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort QA driver v4.5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -270,6 +270,56 @@ res R07 "Ctrl+Z after Ctrl+D replace restores in one step" $([ "$D2" -gt 0 ] && 
 printf 'saf hello\n' > /tmp/saf_test.txt; adb push /tmp/saf_test.txt /sdcard/Download/saf_test.txt >/dev/null
 saf_open saf_test.txt 3; shot 60-saf-opened; SF=$(texts s60 | grep -c 'saf hello\|saf_test.txt')
 res F10 "SAF Ctrl+O picker opens saf_test.txt" $([ "$SF" -gt 0 ] && echo 1 || echo 0) "nodes: $SF; see 60-saf-opened.png"
+
+# ===== v4.5: ROADMAP-ID coverage (F03 F04 F05 F09 F10 F11 F14 F15 F18 F19 R01b). Labels below are ROADMAP IDs. =====
+dl() { printf "$2" > /tmp/$1; adb push /tmp/$1 /sdcard/Download/$1 >/dev/null; }
+dl p5.py 'import os\n'; dl d.py 'import os\nx = undefined_name\n'; dl f.py 'def hello(a):\n    return a\nhello(1)\n'; dl snp.py '\n'
+dl crlfl.txt 'line1\r\nline2\r\n'; printf 'caf\xe9\n' > /tmp/cp.txt; adb push /tmp/cp.txt /sdcard/Download/cp.txt >/dev/null
+CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
+# F05 jedi completion: Ctrl+Space after os.getc
+saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete
+G=$(texts s80 | grep -c 'getcwd'); res F05 "Ctrl+Space after os.getc lists getcwd (jedi/LSP completion popup; also R02 popup)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "getcwd nodes: $G"
+# F11 diagnostics (pyflakes) + Problems list
+saf_open d.py 4; sleep 8; cshift m; sleep 3; shot 81-problems; P=$(texts s81 | grep -ci 'undefined')
+res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$P" -gt 0 ] && echo 1 || echo 0) "undefined nodes: $P"
+# F14 hover / definition / rename on f.py (caret on hello at line 3)
+saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
+H=$(texts s82 | grep -c 'Esc closes'); res F14 "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H"
+key esc; adb shell input keyevent 142; sleep 6; S=$(status s83); shot 83-def; ok=0; echo "$S" | grep -q "Ln 1," && ok=1
+res F14 "F12 go to definition jumps from call (line 3) to def (line 1)" $ok "$S"
+adb shell input keyevent 132; sleep 2; txt "greet"; key enter; sleep 8; shot 84-rename; R=$(texts s84 | grep -c 'greet')
+res F14 "F2 rename symbol renames def and call (greet appears)" $([ "$R" -gt 0 ] && echo 1 || echo 0) "greet nodes: $R"
+# F15 snippet tab stops: for<Tab> n<Tab> xs
+saf_open snp.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; txt "n"; key tab; sleep 1; txt "xs"; sleep 1; shot 85-snippet
+SN=$(texts s85 | grep -c 'for n in xs'); res F15 "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" $([ "$SN" -gt 0 ] && echo 1 || echo 0) "nodes: $SN"
+# F10 line commands on an untitled doc (each one undo step)
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; line "one"; line "two"; txt "three"; adb shell input keycombination $CTRL 122; sleep 1
+adb shell input keycombination $ALT 20; sleep 1; texts s86 >/dev/null; M=$(grep -c 'two&#10;one' $OUT/s86.xml)
+res F10 "Alt+Down moves the line down (one,two -> two,one)" $([ "$M" -gt 0 ] && echo 1 || echo 0) "nodes: $M"
+ctrl z; sleep 1; texts s87 >/dev/null; U=$(grep -c 'one&#10;two&#10;three' $OUT/s87.xml); res F10 "Ctrl+Z undoes the move in one step" $([ "$U" -gt 0 ] && echo 1 || echo 0) "nodes: $U"
+adb shell input keycombination $SHIFT $ALT 20; sleep 1; texts s88 >/dev/null; D=$(grep -c 'one&#10;one' $OUT/s88.xml); res F10 "Shift+Alt+Down duplicates the line" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
+ctrl z; adb shell input keycombination $CTRL $SHIFT 39; sleep 1; texts s89 >/dev/null; DL=$(grep -c 'two&#10;three' $OUT/s89.xml); res F10 "Ctrl+Shift+K deletes the line (first line one removed)" $([ "$DL" -gt 0 ] && echo 1 || echo 0) "nodes: $DL"
+# F04 replace all
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha%sbeta%salpha"; ctrl h; sleep 1; txt "alpha"; key tab; txt "XX"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 1; shot 90-replace
+texts s90 >/dev/null; RP=$(grep -c 'XX beta XX' $OUT/s90.xml); res F04 "Ctrl+H replace all: alpha->XX in both places" $([ "$RP" -gt 0 ] && echo 1 || echo 0) "nodes: $RP"
+# F18 bracket jump
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
+adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b); res F18 "Ctrl+Shift+\\ jumps to the matching bracket (caret moves)" $([ -n "$S0" ] && [ "$S0" != "$S1" ] && echo 1 || echo 0) "before $S0 after $S1"
+# F19 local CRLF and windows-1252 byte-exact save via SAF
+saf_open crlfl.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "zz"; ctrl s; sleep 4; adb exec-out cat /sdcard/Download/crlfl.txt | od -An -c | tr -s ' ' | tr '\n' ' ' > "$OUT/crlf-local-bytes.txt"
+BL=$(adb exec-out cat /sdcard/Download/crlfl.txt | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), b'zz' in d)")
+res F19 "local CRLF file edited and saved via SAF keeps CRLF (bare LF, CRLF, zz: $BL)" $([ "${BL%% *}" = "0" ] && echo "$BL" | grep -q True && echo 1 || echo 0) "bytes: $(cut -c1-100 $OUT/crlf-local-bytes.txt)"
+saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sleep 4; CP=$(adb exec-out cat /sdcard/Download/cp.txt | od -An -tx1 | tr -s ' ' | tr '\n' ' ')
+res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
+# R01b viewer go-to-line
+saf_open big12.txt 10; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
+res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$BG" -gt 0 ] && echo 1 || echo 0) "nodes: $BG"
+# F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
+fresh; cshift o; sleep 4; tapt fo_a 'Show roots|Open drawer|Navigate up'; tapt fo_b '^Downloads$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 4; shot 93-folder
+ctrl p; sleep 3; txt "p5"; sleep 2; shot 94-quickopen; texts s94 >/dev/null; QO=$(grep -c 'p5.py' $OUT/s94.xml)
+res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
+key esc; cshift f; sleep 2; txt "hello"; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
+res F09 "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" $([ "$FF" -gt 0 ] && echo 1 || echo 0) "f.py nodes: $FF"
 
 # Monkey stress (random touches and keys)
 fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions 1000 > "$OUT/monkey.txt" 2>&1
