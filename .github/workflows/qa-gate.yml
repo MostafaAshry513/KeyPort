@@ -7,6 +7,12 @@ name: KeyPort QA gate
 #   e2e_flows.sh   - end-to-end user stories (runs when the file is in the repo)
 # On a second emulator: landscape_rows.sh and fold_rows.sh.
 on:
+  push:
+    branches: [kp-qa]
+    paths:
+      - '.github/workflows/qa-gate.yml'
+      - 'tools/qa/qa_features.sh'
+      - 'tools/qa/qa_touch.sh'
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -31,7 +37,12 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs.build_run_id);
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId) {
+              const recent = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              runId = recent.data.workflow_runs[0]?.id;
+            }
             if (!runId) throw new Error('build_run_id is required');
             const build = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
@@ -155,7 +166,12 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs.build_run_id);
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId) {
+              const recent = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              runId = recent.data.workflow_runs[0]?.id;
+            }
             if (!runId) throw new Error('build_run_id is required');
             const build = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
