@@ -1,0 +1,14 @@
+appId: app.keyport.ide
+name: "F06/GT7 tap the terminal body, then type a command"
+tags:
+  - touch
+  - terminal
+---
+- tapOn:
+    point: "50%,85%"
+- takeScreenshot:
+    path: g02-term-tapped
+- inputText: "echo TOUCH_MARK > /sdcard/Download/m_touch.txt"
+- pressKey: enter
+- takeScreenshot:
+    path: g02-term-typed

@@ -1,0 +1,108 @@
+name: KeyPort touch and IME gate
+
+# The touch/IME gate (tools/qa/qa_touch.sh): GT1-GT8 basic phone touch behaviour, HF0-HF6
+# first-launch human flow, TT0-TT6 terminal tap focus, TV0-TV4 implicit VIEW.
+# Needs a phone-like AVD: hw.keyboard=no so the soft keyboard really shows.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build debug APK workflow run ID to test
+        required: true
+        type: string
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+        type: string
+
+jobs:
+  touch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-nokb-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Phone profile (no hardware keyboard) so the soft IME shows
+        run: |
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            [ -f "$f" ] || continue
+            if grep -q '^hw.keyboard' "$f"; then sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$f"; else echo 'hw.keyboard=no' >> "$f"; fi
+            echo "$f:"; grep -E '^hw.keyboard' "$f"
+          done
+
+      - name: Run the touch and IME gate
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/qa_touch.sh apk/app-debug.apk touch-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: touch-results
+          path: touch-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort touch and IME gate'; echo
+            echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
+            cat touch-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"

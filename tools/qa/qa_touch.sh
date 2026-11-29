@@ -117,6 +117,60 @@ res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInp
 adb shell input keycombination $CTRL $SHIFT 68; sleep 2; adb shell input keycombination $CTRL 92 2>/dev/null; sleep 0.5
 adb shell input keycombination $CTRL 93; sleep 1.5; texts tt6 >/dev/null; M6=$(grep -c '▶ Terminal' "$OUT/tt6.xml")
 res TT6 "new terminal then Ctrl+PgUp keeps focus marker on the terminal (marker count $M6, expect 1)" $([ "$M6" -ge 1 ] && echo 1 || echo 0) "tt6.xml"
+# ===== GATE: basic touch behaviour on a phone (user report on s4). Every APK sent to the user must pass these. =====
+fresh clear
+adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize.txt" | tail -1); SW=${WH%x*}; SH=${WH#*x}
+for i in 1 2 3 4 5 6; do line "row $i text"; done
+xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
+adb shell input tap 300 $((TY+70)); sleep 1; S1=$(status g1)
+res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
+# GT2 editor drag scroll: open a long file, swipe, the screen must change
+seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt $D/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/long.txt >/dev/null 2>&1
+viewi long.txt; sleep 5; H0=$(sha); adb shell input swipe $((SW/2)) $((SH/2)) $((SW/2)) $((SH/5)) 300; sleep 1; H1=$(sha); shot GT2-scrolled
+res GT2 "finger drag scrolls the editor (screen hash $H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "GT2-scrolled.png"
+# GT3 tab switching by touch
+fresh clear; txt "tab one"; ctrl n; txt "tab two"; sleep 1
+xy=$(tap_text g3 'untitled'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 1; }
+texts g3b >/dev/null; shot GT3
+resm GT3 "tapping the first tab switches to it (judge GT3.png: first tab selected)" 1 "GT3.png"
+# GT4 soft keyboard opens on editor tap and stays for terminal tap
+xy=$(tap_text g4 'untitled'); adb shell input tap 300 $((${xy#* }+120)); sleep 2
+K1=$(adb shell dumpsys input_method | grep -c "mInputShown=true"); shot GT4-keyboard
+res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "GT4-keyboard.png"
+# GT5 terminal is a real shell (not a stub prompt): arithmetic and redirection must work
+adb shell rm -f /sdcard/Download/kp2.txt; adb shell input keycombination $CTRL 68; sleep 2
+txt 'echo $((20+22)) > /sdcard/Download/kp2.txt'; key enter; sleep 2
+V=$(adb shell cat /sdcard/Download/kp2.txt 2>/dev/null | tr -d '\r')
+res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (expect 42)" $([ "$V" = 42 ] && echo 1 || echo 0) "file on /sdcard/Download/kp2.txt"
+# GT6 terminal drag scroll: fill the terminal, then swipe down inside it; the screen must change
+for i in $(seq 1 60); do txt "echo line$i"; key enter; done; sleep 1
+xy=$(tap_text g6 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }
+T0=$(sha); adb shell input swipe $HX $((HY+120)) $HX $((HY+500)) 300; sleep 1; T1=$(sha); shot GT6-term-scrolled
+res GT6 "finger drag scrolls terminal history (hash $T0 -> $T1)" $([ "$T0" != "$T1" ] && echo 1 || echo 0) "GT6-term-scrolled.png"
+# GT7 tap in the terminal gives it focus and the keyboard
+adb shell input tap $HX $((HY+200)); sleep 1.5; texts g7 >/dev/null
+res GT7 "tapping the terminal focuses it (header marker)" $(grep -q '▶ Terminal' "$OUT/g7.xml" && echo 1 || echo 0) "g7.xml"
+shot GT8-font
+resm GT8 "terminal font and size readable (judge GT8-font.png: monospace, same scale as editor, no clipped glyphs)" 1 "GT8-font.png"
+# ===== GATE: first-launch human flow =====
+fresh clear
+shot HF0-first-launch; texts hf0 >/dev/null
+res HF0 "first launch shows the welcome shortcuts (Ctrl+P text present)" $(grep -q 'Ctrl+P' "$OUT/hf0.xml" && echo 1 || echo 0) "HF0-first-launch.png"
+txt "hello"; S=$(status hf1)
+res HF1 "typing on first launch reaches the editor (status '$S')" $(echo "$S" | grep -q 'Col 6' && echo 1 || echo 0) "hf1.xml"
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
+S2=$(status hf2); shot HF2-landscape
+res HF2 "rotate to landscape keeps text and the status bar ('$S2')" $(echo "$S2" | grep -q 'Col 6' && echo 1 || echo 0) "HF2-landscape.png"
+adb shell settings put system user_rotation 0; sleep 3; S3=$(status hf3)
+res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 1 || echo 0) "hf3.xml"
+adb shell input keycombination $CTRL 68; sleep 2
+adb shell rm -f /sdcard/Download/ls.txt; txt 'ls / > /sdcard/Download/ls.txt'; key enter; sleep 2
+L=$(adb shell wc -c < /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
+res HF4 "'ls' style shell command works in the terminal (output file bytes '${L:-0}')" $([ "${L:-0}" -gt 20 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
+txt "clear"; key enter; sleep 1.5; shot HF5-clear
+resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)" 1 "HF5-clear.png"
+adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
+res HF6 "Ctrl+P opens the palette after the terminal was used (input row present)" $(grep -qE 'text="(&gt;|>|)[^"]*"' "$OUT/hf6.xml" && grep -q 'EditText\|text="[^"]*"' "$OUT/hf6.xml" && echo 1 || echo 0) "HF6-palette.png (weak, judge image)"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
 exit 0
