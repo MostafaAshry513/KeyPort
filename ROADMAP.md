@@ -1,7 +1,7 @@
 # KeyPort roadmap
 
 Goal: a keyboard-first native Android editor that is close to VS Code for daily work on a VPS, driven from a phone with a Bluetooth keyboard.
-The whole project is worth 100 points. Every step has a weight and written acceptance criteria.
+The whole project is worth 100 points. Every step has a weight and written acceptance criteria. The v0.28.3 QA run (46247751206) separately verified the 28d active-tab scroll path for Ctrl+N; the tree-open tab-scroll path remains unverified pending a corrected QA interaction.
 
 ## What "close to VS Code" means here
 
@@ -121,7 +121,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | R06 | Split editor (side by side) | 5.9 | v0.24 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | R07 | Multi-cursor | 8.3 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R08 | Keymap dispatcher and user keybindings.json | 3.5 | v0.26 | v0.28.1, QA 2026-11-29 run 46242639519 |
+| R08 | Keymap dispatcher and user keybindings.json | 3.5 | v0.26 | v0.28.3, QA 2026-11-29 run 46247751206 |
 | R09 | Replace in files, regex search | 1.4 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
 | R10 | Tasks and run configs | 1.9 | v0.28 | - |
 | R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.1 | - | - |
