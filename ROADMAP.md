@@ -119,7 +119,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R03 | Local tree file operations, recent files and folders | 1.2 | v0.21 | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | v0.22 | - |
 | R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | - |
-| R06 | Split editor (side by side) | 5.9 | - | - |
+| R06 | Split editor (side by side) | 5.9 | v0.24 | - |
 | R07 | Multi-cursor | 8.3 | - | - |
 | R08 | Keymap dispatcher and user keybindings.json | 3.5 | - | - |
 | R09 | Replace in files, regex search | 1.4 | - | - |
