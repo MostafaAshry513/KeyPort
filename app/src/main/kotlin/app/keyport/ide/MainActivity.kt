@@ -316,9 +316,10 @@ class MainActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun EditorPane(modifier: Modifier, primary: Boolean, doc: Doc?, focused: Boolean) {
         androidx.compose.runtime.DisposableEffect(primary) {
-            onDispose { if (!primary) { ed2?.release(); ed2 = null } }
+            onDispose { }
         }
         AndroidView(
+            onRelease = { ed -> if (ed === ed2 && !splitActive()) ed2 = null },
             modifier = modifier.border(1.dp, if (focused && splitActive()) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 CodeEditor(ctx).also { ed ->
