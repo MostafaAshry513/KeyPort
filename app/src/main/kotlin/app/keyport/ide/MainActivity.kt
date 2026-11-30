@@ -1523,7 +1523,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun toggleLinkPairing() {
         if (linkHost.running) { linkHost.stop(); return }
         showList(listOf(
-            PRow("Terminal only (shared live terminal)" + if (linkAccessDefault != "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_TERMINAL) },
+            PRow("Terminal view only (shell can still reach all project files)" + if (linkAccessDefault != "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_TERMINAL) },
             PRow("Full access (project + files)" + if (linkAccessDefault == "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_FULL) },
         ), "New devices join with which access?")
     }
