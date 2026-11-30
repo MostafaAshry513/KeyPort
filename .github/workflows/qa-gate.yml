@@ -123,11 +123,7 @@ jobs:
             bash tools/qa/qa_features.sh apk/app-debug.apk gate-out/features; echo "FEATURES_RC=$?" >> "$GITHUB_ENV"
             bash tools/qa/qa_touch.sh apk/app-debug.apk gate-out/touch; echo "TOUCH_RC=$?" >> "$GITHUB_ENV"
             bash tools/qa/pty_rows.sh apk/app-debug.apk gate-out/pty; echo "PTY_RC=$?" >> "$GITHUB_ENV"
-            if [ -f tools/qa/e2e_flows.sh ]; then
-              bash tools/qa/e2e_flows.sh apk/app-debug.apk gate-out/e2e; echo "E2E_RC=$?" >> "$GITHUB_ENV"
-            else
-              echo "e2e_flows.sh is not in the repo yet (no e2e suite ran)" > gate-out/e2e-skip.txt; echo "E2E_RC=skip" >> "$GITHUB_ENV"
-            fi
+            if [ -f tools/qa/e2e_flows.sh ]; then bash tools/qa/e2e_flows.sh apk/app-debug.apk gate-out/e2e; echo "E2E_RC=$?" >> "$GITHUB_ENV"; else echo "e2e_flows.sh is not in the repo yet (no e2e suite ran)" > gate-out/e2e-skip.txt; echo "E2E_RC=skip" >> "$GITHUB_ENV"; fi
             exit 0
 
       - uses: actions/upload-artifact@v4
@@ -145,7 +141,7 @@ jobs:
             echo "features rc=${{ env.FEATURES_RC }}  touch rc=${{ env.TOUCH_RC }}  pty rc=${{ env.PTY_RC }}  e2e rc=${{ env.E2E_RC }}"; echo
             cat gate-out/features/results.md 2>/dev/null; cat gate-out/touch/results.md 2>/dev/null
             cat gate-out/pty/results.md 2>/dev/null; cat gate-out/e2e/results.md 2>/dev/null
-            cat gate-out/e2e-skip.txt 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+            cat gate-out/e2e-skip.txt 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail on any FAIL row
         if: always()
