@@ -295,6 +295,24 @@ shot QP-folder-query
 texts qpfq >/dev/null
 adb shell input keyevent 111; sleep 1
 res QP1 "Ctrl+P with a folder open shows matching project files for a typed query" $(grep -q 'text="qa_touch' "$OUT/qpfq.xml" && echo 1 || echo 0) "QP-folder-query.png"
+# ===== AB: VS Code-style activity bar and side panels =====
+fresh clear; sleep 1
+adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
+texts ab1 >/dev/null; shot AB-bar
+res AB1 "Ctrl+B opens the sidebar with the activity bar (Files, Search, Git, Run, Devices, Settings)" $(grep -q 'text="Files"' "$OUT/ab1.xml" && grep -q 'text="Search"' "$OUT/ab1.xml" && grep -q 'text="Git"' "$OUT/ab1.xml" && grep -q 'text="Run"' "$OUT/ab1.xml" && grep -q 'text="Devices"' "$OUT/ab1.xml" && echo 1 || echo 0) "AB-bar.png"
+tapt abdev '^Devices$'; sleep 1
+texts ab2 >/dev/null; shot AB-devices
+res AB2 "Devices panel shows the room controls (Pair devices row)" $(grep -q 'text="Pair devices (room code)..."' "$OUT/ab2.xml" && echo 1 || echo 0) "AB-devices.png"
+tapt abgit '^Git$'; sleep 1; shot AB-git
+tapt abrun '^Run$'; sleep 1; shot AB-run
+texts ab3 >/dev/null
+res AB3 "Run panel lists run actions (Run current file F5)" $(grep -q 'text="Run current file"' "$OUT/ab3.xml" && echo 1 || echo 0) "AB-run.png, AB-git.png"
+adb shell input keycombination $CTRL 30; sleep 1   # Ctrl+B hides
+texts ab4 >/dev/null
+res AB4 "Ctrl+B again hides the sidebar and activity bar" $(grep -q 'text="Devices"' "$OUT/ab4.xml" && echo 0 || echo 1) "-"
+adb shell input keycombination $CTRL $SHIFT 33; sleep 1.5   # Ctrl+Shift+E
+texts ab5 >/dev/null
+res AB5 "Ctrl+Shift+E opens the Explorer panel from the keyboard" $(grep -q 'text="Files"' "$OUT/ab5.xml" && echo 1 || echo 0) "ab5.xml"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
