@@ -774,13 +774,15 @@ class MainActivity : ComponentActivity() {
                         val ws = workspace
                         if (sidebar) { if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws) }
                         Column(Modifier.weight(1f)) {
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); TabBar() }
+                            val showTerm = termOpen && !squeezed
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); if (!showTerm) TabBar() }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
                             val leftDoc = if (fr) otherDoc else doc
                             val rightDoc = if (fr) doc else otherDoc
                             val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                            if (!showTerm) {
                             if (!splitOn) {
                                 Box(Modifier.weight(1f).fillMaxWidth()) {
                                     EditorPane(Modifier.fillMaxSize(), true, doc, false)
@@ -798,7 +800,8 @@ class MainActivity : ComponentActivity() {
                                     EditorPane(Modifier.weight(1f).fillMaxWidth(), false, rightDoc, fr)
                                 }
                             }
-                            if (termOpen && !squeezed) {
+                            }
+                            if (showTerm) {
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
                                 Row(
@@ -819,7 +822,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
-                                        modifier = Modifier.fillMaxWidth().weight(if (shortH) 0.65f else 0.9f)
+                                        modifier = Modifier.fillMaxWidth().weight(1f)
                                             .border(1.dp, if (focus == Focus.TERMINAL) Color(0xFF3574F0) else Color.Transparent),
                                         factory = { cur },
                                     )
