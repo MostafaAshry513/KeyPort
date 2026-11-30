@@ -98,6 +98,16 @@ line "exit"; sleep 3; shot PTY9-exit; texts t9 >/dev/null; dump t9b >/dev/null
 res PTY9 "exit closes the shell and the app stays alive" $(alive && echo 1 || echo 0) "PTY9-exit.png (judge: session closed, reconnect prompt)"
 resm PTY10 "terminal text is monospace and readable after the shell work (judge PTY9-exit.png)" 1 "PTY9-exit.png"
 
+# PTY11: Ctrl+Shift+W closes the (last) terminal and hides the panel; Ctrl+J reopens a fresh shell
+fresh clear; ctrl j; sleep 3
+dump t11a >/dev/null; H0=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11a.xml" | head -1)
+adb shell input keycombination $CTRL $SHIFT ${K[w]}; sleep 2; shot PTY11-closed
+dump t11b >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11b.xml" | head -1)
+res PTY11 "Ctrl+Shift+W closes the last terminal and hides the panel (header before '${H0:-none}', after '${H1:-none}')" $([ -n "$H0" ] && [ -z "$H1" ] && echo 1 || echo 0) "PTY11-closed.png"
+ctrl j; sleep 3; dump t11c >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11c.xml" | head -1)
+rmf pty11.txt; txt "echo pty11ok > /sdcard/Download/pty11.txt"; key enter; sleep 2; R11=$(rd pty11.txt)
+res PTY11 "Ctrl+J after closing reopens a fresh shell that runs commands (header '${H2:-none}', file says '${R11:-nothing}')" $([ -n "$H2" ] && [ "$R11" = pty11ok ] && echo 1 || echo 0) "t11c.xml /sdcard/Download/pty11.txt"; rmf pty11.txt
+
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
