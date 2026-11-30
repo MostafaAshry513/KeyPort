@@ -71,6 +71,19 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     private fun writeShell(sh: TerminalSession, s: String) { val b = s.toByteArray(); sh.write(b, 0, b.size) }
 
+    private var holdUntil = 0L
+    private var firstTouch = true
+    private fun holdInput(ms: Long) {
+        if (shell == null) return
+        early.hold(); holdUntil = android.os.SystemClock.uptimeMillis() + ms
+        ui.removeCallbacks(readyCheck); ui.postDelayed(readyCheck, ms)
+    }
+
+    override fun onFocusChanged(gain: Boolean, dir: Int, prev: android.graphics.Rect?) {
+        super.onFocusChanged(gain, dir, prev)
+        if (gain) firstTouch = true
+    }
+
     private fun markShellReady() {
         ui.removeCallbacks(readyCheck)
         if (early.ready) return
@@ -81,7 +94,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     private fun sendRaw(s: String) {
         val sh = shell
-        if (sh != null) { val now = early.offer(s) ?: return; writeShell(sh, now) } else out.write(s)
+        if (sh != null) {
+            // The soft keyboard resizes the PTY right after the first key: wait for that to settle before typing into the shell.
+            if (firstTouch) { firstTouch = false; if (early.ready) holdInput(450) }
+            val now = early.offer(s) ?: return
+            writeShell(sh, now)
+        } else out.write(s)
     }
 
     internal val shellReady: Boolean get() = early.ready
@@ -158,7 +176,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private val client = object : TerminalSessionClient {
         override fun onTextChanged(s: TerminalSession?) {
             postInvalidate()
-            if (!early.ready && s != null && s === shell) ui.post { if (!early.ready && PromptCheck.looksReady(s.emulator?.screen?.transcriptText ?: "")) markShellReady() }
+            if (!early.ready && s != null && s === shell) ui.post { if (!early.ready && android.os.SystemClock.uptimeMillis() >= holdUntil && PromptCheck.looksReady(s.emulator?.screen?.transcriptText ?: "")) markShellReady() }
         }
         override fun onTitleChanged(s: TerminalSession?) {}
         override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell() } }
@@ -223,6 +241,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 prompt()
             }
         } else {
+            if (shell != null && (ow != w || oh != h)) { firstTouch = false; holdInput(450) }
             shell?.updateSize(cols, rows) ?: e.resize(cols, rows)
             val ch = channel
             if (connected && ch != null) io.execute { runCatching { ch.setPtySize(cols, rows, 0, 0) } }

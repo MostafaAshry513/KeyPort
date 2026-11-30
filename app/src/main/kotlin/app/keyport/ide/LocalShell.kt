@@ -104,6 +104,9 @@ class EarlyInput {
     fun markReady(): String { ready = true; return buf.toString().also { buf.setLength(0) } }
 
     fun reset() { ready = false; buf.setLength(0) }
+
+    /** Hold input again (the PTY is being resized: the shell redraws its prompt and would swallow or split what arrives now). */
+    fun hold() { ready = false }
 }
 
 object PromptCheck {
