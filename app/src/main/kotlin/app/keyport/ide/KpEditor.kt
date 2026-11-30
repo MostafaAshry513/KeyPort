@@ -157,6 +157,12 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     private var foldableCache: List<FoldRange>? = null
+    /** The keyboard or a bar changed the editor height: keep the caret line on screen (landscape with the keyboard leaves few rows). */
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        if (h < oh && hasFocus()) post { runCatching { ensureSelectionVisible() } }
+    }
+
     private var foldableCacheDoc: Any? = null
     private fun foldable(): List<FoldRange> {
         if (foldableCacheDoc !== text) { foldableCache = null; foldableCacheDoc = text }

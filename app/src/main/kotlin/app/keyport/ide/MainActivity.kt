@@ -782,13 +782,13 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
                                 )
                             }
-                            if (!squeezed) Text(
-                                text = if (shortH) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
+                            Text(
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
                                 else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
-                                    .padding(horizontal = 8.dp, vertical = if (shortH) 2.dp else 4.dp),
+                                    .padding(horizontal = 8.dp, vertical = if (shortH || squeezed) 1.dp else 4.dp),
                                 maxLines = 1,
                             )
                         }
