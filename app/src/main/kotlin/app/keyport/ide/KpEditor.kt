@@ -263,6 +263,12 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     var onTapped: (() -> Unit)? = null
     private var downX = 0f; private var downY = 0f; private var downT = 0L
 
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
+            android.util.Log.i("KeyPort", "ed-key code=$keyCode hasFocus=$hasFocus line=${cursor.leftLine}")
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
         // Any touch (including the fold gutter, which returns early below) makes this pane the focus owner.
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke(); downX = e.x; downY = e.y; downT = e.eventTime }
