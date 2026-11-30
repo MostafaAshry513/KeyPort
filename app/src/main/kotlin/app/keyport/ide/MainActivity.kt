@@ -1645,7 +1645,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun linkSelfTest() {
         Thread {
             try {
-                if (!linkHost.running) linkHost.start(LinkProtocol.ACCESS_TERMINAL)
+                runCatching { linkHost.stop() }
+                Thread.sleep(300)
+                linkHost.start(LinkProtocol.ACCESS_TERMINAL)
                 Thread.sleep(600)
                 val addr = "127.0.0.1"  // the room always listens on loopback too
                 data class Pipe(val sock: java.net.Socket, val sec: LinkCrypto.Secure?, val rawR: java.io.DataInputStream, val rawW: java.io.DataOutputStream, val helloType: Int, val helloPayload: ByteArray)
