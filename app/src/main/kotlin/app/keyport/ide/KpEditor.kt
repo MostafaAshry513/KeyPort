@@ -186,8 +186,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val fl = layout as? FoldingLayout ?: return
         if (!isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
-        val first = (offsetY / rh).toInt().coerceAtLeast(0)
-        val last = ((offsetY + height) / rh).toInt() + 1
+        val first = (drawOffY / rh).toInt().coerceAtLeast(0)
+        val last = ((drawOffY + height) / rh).toInt() + 1
         val starts = HashSet<Int>()
         for (r in foldable()) starts.add(r.startLine)
         for (r in fl.ranges) starts.add(r.startLine)
@@ -196,7 +196,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
             if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh - offsetY + rh / 2f
+            val cy = row * rh - drawOffY + rh / 2f
             arrowPath.reset()
             if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }
             else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
@@ -206,6 +206,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     private var lastFoldLog = 0L
+    private var drawOffY = 0
     private val chipRects = ArrayList<Pair<RectF, Int>>()
     private var tapLine = -1
 
@@ -305,14 +306,14 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             runCatching {
                 val r0 = rs[0]
                 val row0 = fl.rowOfLine(r0.startLine)
-                android.util.Log.w("KeyPort", "fold-draw offY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
+                android.util.Log.w("KeyPort", "fold-draw preY=$drawOffY postY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
             }
         }
         for (r in rs) {
             try {
                 if (r.startLine >= text.lineCount) continue
                 val row = fl.rowOfLine(r.startLine)
-                val top = getRowTop(row) - offsetY.toFloat()
+                val top = getRowTop(row) - drawOffY.toFloat()
                 if (top + rh < 0 || top > height) continue
                 val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
                 val label = "... ${r.endLine - r.startLine}"
@@ -336,7 +337,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        val preY = offsetY
         super.onDraw(canvas)
+        drawOffY = preY
         drawFoldMarkers(canvas)
         drawFoldArrows(canvas)
         drawBreakpoints(canvas)
