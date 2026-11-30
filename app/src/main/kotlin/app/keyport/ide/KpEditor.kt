@@ -305,8 +305,10 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             lastFoldLog = System.currentTimeMillis()
             runCatching {
                 val r0 = rs[0]
+                val fm = android.graphics.Matrix(canvas.matrix)
+                val fv = FloatArray(9); fm.getValues(fv)
                 val row0 = fl.rowOfLine(r0.startLine)
-                android.util.Log.w("KeyPort", "fold-draw preY=$drawOffY postY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
+                android.util.Log.w("KeyPort", "fold-draw preY=$drawOffY postY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} chY0=${getCharOffsetY(r0.startLine, 0)} ty=${fv[5]} scrY=${scrollY} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
             }
         }
         for (r in rs) {
