@@ -1386,20 +1386,34 @@ class MainActivity : ComponentActivity() {
         private fun badPath(path: String) = path.startsWith("/") || path.split('/').any { it == ".." }
         private fun remote(): Boolean = remoteFs.cwd.isNotEmpty()
 
+        /** Walk the open SAF folder segment by segment; null when any segment is missing. */
+        private fun walk(path: String): Entry? {
+            val ws = workspace ?: return null
+            var docId = android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri)
+            var parentPath = ""
+            var found: Entry? = null
+            for (seg in path.split('/')) {
+                val e = ws.list(docId, parentPath).firstOrNull { it.name == seg } ?: return null
+                found = e; docId = e.docId; parentPath = e.path
+            }
+            return found
+        }
+
         override fun list(path: String): String {
             if (badPath(path)) return "!bad path"
             val ws = workspace
             return when {
-                ws != null -> {
-                    var dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(this@MainActivity, ws.treeUri)
-                        ?: return "!cannot open project"
-                    if (path.isNotEmpty()) for (seg in path.split('/')) {
-                        dir = dir?.findFile(seg)?.takeIf { it.isDirectory } ?: return "!no such folder: $path"
+                ws != null -> runCatching {
+                    val (docId, parentPath) = if (path.isEmpty())
+                        android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri) to ""
+                    else {
+                        val e = walk(path) ?: return "!no such folder: $path"
+                        if (!e.isDir) return "!not a folder: $path"
+                        e.docId to e.path
                     }
-                    val kids = dir?.listFiles() ?: return "!cannot list $path"
-                    kids.sortedWith(compareBy({ !it.isDirectory }, { it.name ?: "" }))
-                        .joinToString("\n") { (if (it.isDirectory) "d\t" else "f\t") + (it.name ?: "?") }
-                }
+                    ws.list(docId, parentPath).sortedWith(compareBy({ !it.isDir }, { it.name }))
+                        .joinToString("\n") { (if (it.isDir) "d\t" else "f\t") + it.name }
+                }.getOrElse { "!error: ${it.javaClass.simpleName}" }
                 remote() -> runCatching {
                     val base = if (path.isEmpty()) remoteFs.cwd else remoteFs.cwd.trimEnd('/') + "/" + path
                     remoteFs.list(base).sortedWith(compareBy({ !it.isDir }, { it.name }))
@@ -1411,15 +1425,12 @@ class MainActivity : ComponentActivity() {
 
         override fun read(path: String): String {
             if (badPath(path) || path.isEmpty()) return "!bad path"
-            val ws = workspace
             return when {
-                ws != null -> {
-                    var node = androidx.documentfile.provider.DocumentFile.fromTreeUri(this@MainActivity, ws.treeUri)
-                    val segs = path.split('/')
-                    for (seg in segs) node = node?.findFile(seg) ?: return "!no such file: $path"
-                    if (node == null || !node.isFile) return "!not a file: $path"
+                workspace != null -> {
+                    val e = walk(path) ?: return "!no such file: $path"
+                    if (e.isDir) return "!not a file: $path"
                     runCatching {
-                        contentResolver.openInputStream(node!!.uri)?.use { inp ->
+                        contentResolver.openInputStream(e.uri)?.use { inp ->
                             val bytes = inp.readBytes()
                             if (bytes.size > 400_000) return "!file too large for the link (${bytes.size} bytes)"
                             String(bytes, Charsets.UTF_8)
@@ -1437,13 +1448,17 @@ class MainActivity : ComponentActivity() {
             return when {
                 ws != null -> {
                     val segs = path.split('/')
-                    var dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(this@MainActivity, ws.treeUri)
-                        ?: return "!cannot open project"
-                    for (seg in segs.dropLast(1)) dir = dir?.findFile(seg)?.takeIf { it.isDirectory } ?: return "!no such folder in $path"
-                    var f = dir?.findFile(segs.last())
-                    if (f == null) f = dir?.createFile("application/octet-stream", segs.last()) ?: return "!cannot create $path"
+                    val parentPath = segs.dropLast(1).joinToString("/")
+                    val uri = runCatching {
+                        walk(path)?.takeIf { !it.isDir }?.uri ?: run {
+                            val parent = if (parentPath.isEmpty())
+                                android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri)
+                            else (walk(parentPath)?.takeIf { it.isDir } ?: return "!no such folder in $path").docId
+                            ws.create(parent, segs.last(), false) ?: return "!cannot create $path"
+                        }
+                    }.getOrElse { return "!error: ${it.javaClass.simpleName}" }
                     runCatching {
-                        contentResolver.openOutputStream(f!!.uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) } ?: return "!cannot write $path"
+                        contentResolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) } ?: return "!cannot write $path"
                         "ok"
                     }.getOrElse { "!error: ${it.javaClass.simpleName}" }
                 }
@@ -1451,164 +1466,6 @@ class MainActivity : ComponentActivity() {
                 else -> "!no project is open on the host"
             }
         }
-    }
-
-    /** Loopback self-test for the QA gate. Three checks, one log line each: pairing, shared project, multi-device access. */
-    private fun linkSelfTest() {
-        Thread {
-            try {
-                if (!linkHost.running) linkHost.start(LinkProtocol.ACCESS_TERMINAL)
-                Thread.sleep(600)
-                val code = linkHost.code
-                val wrong = if (code == "000000") "000001" else "000000"
-
-                fun dial(c: String): Triple<java.net.Socket, java.io.DataOutputStream, java.io.DataInputStream> {
-                    val sk = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
-                    val w = LinkProtocol.writer(sk.getOutputStream())
-                    val r = LinkProtocol.reader(sk.getInputStream())
-                    LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(c))
-                    return Triple(sk, w, r)
-                }
-
-                // LINK1: wrong code rejected, right code links, a screen frame streams
-                val bad = dial(wrong)
-                val (t1, _) = LinkProtocol.readFrame(bad.third)
-                bad.first.close()
-                val c1 = dial(code)
-                val (t2, okPayload) = LinkProtocol.readFrame(c1.third)
-                val (level1, _) = LinkProtocol.decodeHelloOk(okPayload)
-                var gotScreen = false
-                var deadline = android.os.SystemClock.uptimeMillis() + 4000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !gotScreen) {
-                    val (tt, _) = LinkProtocol.readFrame(c1.third)
-                    if (tt == LinkProtocol.T_SCREEN) gotScreen = true
-                }
-                val link1 = t1 == LinkProtocol.T_HELLO_FAIL && t2 == LinkProtocol.T_HELLO_OK && gotScreen
-                android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED t1=$t1 t2=$t2 screen=$gotScreen"))
-
-                // LINK2: the linked device drives the host's own session in the host's project directory
-                LinkProtocol.writeFrame(c1.second, LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
-                var marker = false
-                var cwdSeen = ""
-                deadline = android.os.SystemClock.uptimeMillis() + 6000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !(marker && cwdSeen.isNotEmpty())) {
-                    val (tt, payload) = LinkProtocol.readFrame(c1.third)
-                    if (tt == LinkProtocol.T_SCREEN) {
-                        val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
-                        if (text.contains("LINKOK7")) marker = true
-                        val pwdLine = text.lines().lastOrNull { it.startsWith("/") && !it.contains("LINKOK7") }?.trim() ?: ""
-                        if (pwdLine.startsWith("/")) cwdSeen = pwdLine
-                    }
-                }
-                val wantCwd = term?.linkCwd() ?: ""
-                val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || cwdSeen.startsWith(wantCwd))
-                android.util.Log.i("KeyPort", "link-share " + (if (marker && cwdOk) "ok" else "FAILED marker=$marker cwd=$cwdSeen want=$wantCwd") + " cwd=" + cwdSeen)
-
-                // LINK3: a second device joins the room; terminal-only is refused project files, promoted to full it reads them
-                val c2 = dial(code)
-                val (t2b, _) = LinkProtocol.readFrame(c2.third)
-                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
-                var denied = false
-                var fullRead = false
-                deadline = android.os.SystemClock.uptimeMillis() + 5000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !denied) {
-                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
-                    if (tt == LinkProtocol.T_READ_RES) denied = LinkProtocol.decodePathBody(payload).second.startsWith("!")
-                }
-                val devId = linkHost.devices().map { it.first }.maxOrNull() ?: -1
-                linkHost.setAccess(devId, LinkProtocol.ACCESS_FULL)
-                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
-                deadline = android.os.SystemClock.uptimeMillis() + 5000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !fullRead) {
-                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
-                    if (tt == LinkProtocol.T_READ_RES) fullRead = !LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
-                }
-                val multi = t2b == LinkProtocol.T_HELLO_OK && denied && fullRead && linkHost.linkedCount >= 2
-                linkHost.kick(devId)
-                android.util.Log.i("KeyPort", "link-multi " + (if (multi) "ok" else "FAILED hello=$t2b denied=$denied fullRead=$fullRead count=${linkHost.linkedCount}"))
-                c1.first.close(); c2.first.close()
-                linkHost.stop()
-            } catch (e: Throwable) {
-                android.util.Log.e("KeyPort", "link-selftest FAILED: ${e.message}")
-                runCatching { linkHost.stop() }
-            }
-        }.start()
-    }
-
-    /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */
-    private fun focusNextPart(dir: Int) {
-        val parts = buildList {
-            if (sidebar) add(Focus.TREE)
-            add(Focus.EDITOR)
-            if (termOpen) add(Focus.TERMINAL)
-        }
-        val i = parts.indexOf(focus).let { if (it < 0) parts.indexOf(Focus.EDITOR) else it }
-        goFocus(parts[(i + dir + parts.size) % parts.size])
-    }
-
-    private fun goFocus(f: Focus) {
-        focus = f
-        if (f == Focus.EDITOR) {
-            editor?.requestFocus()
-            // A chord that opened another mode may have hidden the modifier release from the editor;
-            // clear any stuck meta state so plain arrows keep moving the caret.
-            editor?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
-        }
-        if (f == Focus.TERMINAL) syncTerminalFocus()
-    }
-
-    /** Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. */
-    private fun syncTerminalFocus() {
-        val h = android.os.Handler(android.os.Looper.getMainLooper())
-        // The pane may not be attached yet (panel just opened, recomposition pending): retry until it really holds focus.
-        Retry.until({ d, r -> h.postDelayed(r, d) }, listOf(50L, 150L, 400L, 900L, 1800L)) {
-            if (focus != Focus.TERMINAL) true
-            else term?.let { t ->
-                if (!t.isAttachedToWindow) false
-                else if (!t.hasFocus()) { t.requestFocus(); false }
-                else { getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t); true }
-            } ?: false
-        }
-    }
-
-    /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
-    private fun toggleTerminal() {
-        if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
-        termOpen = true
-        goFocus(Focus.TERMINAL)
-    }
-
-    /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
-    /** After recomposition the focused pane may be a new view; give it focus once it exists. */
-    private fun refocusEditor() {
-        val h = android.os.Handler(android.os.Looper.getMainLooper())
-        h.post { editor?.requestFocus() }
-        h.postDelayed({ if (focus == Focus.EDITOR) editor?.requestFocus() }, 150)
-    }
-
-    private fun toggleSplit() {
-        if (splitActive()) { otherDoc = null; focusRight = false; goFocus(Focus.EDITOR); refocusEditor(); return }
-        val d = docs.getOrNull(active) ?: return
-        otherDoc = d
-        focusRight = false
-        goFocus(Focus.EDITOR)
-        refocusEditor()
-    }
-
-    /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */
-    private fun focusPane(right: Boolean) {
-        if (!splitActive()) { toast("No split. Ctrl+\\ splits the editor"); return }
-        if ((focusRight && splitActive()) == right) { goFocus(Focus.EDITOR); return }
-        val cur = docs.getOrNull(active)
-        val o = otherDoc ?: return
-        val idx = docs.indexOf(o)
-        if (idx < 0 || cur == null) return
-        active = idx
-        otherDoc = cur
-        focusRight = right
-        snippetSession = null
-        goFocus(Focus.EDITOR)
-        editor?.requestFocus()
     }
 
     /** The open local project's real path, when it lives on primary/shared storage (SAF tree URI decode). */
