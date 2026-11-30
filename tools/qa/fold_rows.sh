@@ -143,10 +143,14 @@ shot 221z-fixture-reset
 unfoldall; goto 1; sleep 1
 # line 4 centre y from the CodeEditor view top in the accessibility tree (line pitch 48px, first line centre = top+21); fixed y values broke when the tab strip height changed
 dump gy >/dev/null; ETOP=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/gy.xml" | head -1 | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); GY4=$(( ${ETOP:-168} + 21 + 3*48 )); echo "fold12 editor top=$ETOP line4 y=$GY4" >> "$OUT/results.md"
-adb shell input tap 55 $GY4; sleep 1.5; shot 222a-gutter-tap; echo "fold12 tap log: $(grep -a 'fold-gutter' "$OUT/logcat-full.txt" | tail -2 | cut -c20- | tr '\n' '|')" >> "$OUT/results.md"; goto 3; G0=$(LN); key down; G1=$(LN); key down; NG=$(LN); echo "fold12 steps after tap: goto3=$G0 down1=$G1 down2=$NG" >> "$OUT/results.md"
-res FOLD12 "tap on the gutter arrow of line 4 folds it (Down x2 from line 3 expects Ln 8, got Ln $NG); coordinates provisional, check 222a-gutter-tap.png" $([ "$NG" = 8 ] && echo 1 || echo 0) "222a-gutter-tap.png"
-adb shell input tap 55 $GY4; sleep 1.5; shot 222b-gutter-tap-again; goto 3; key down; key down; NG2=$(LN)
-res FOLD12 "second gutter tap unfolds it (Down x2 expects Ln 5, got Ln $NG2)" $([ "$NG2" = 5 ] && echo 1 || echo 0) "222b-gutter-tap-again.png"
+tapfolds() { grep -a 'fold-changed' "$OUT/logcat-full.txt" | grep -a 'onTouchEvent' | wc -l; }   # fold changes made by a touch (the app logs every fold change with its origin)
+T0=$(tapfolds); adb shell input tap 55 $GY4; sleep 1.5; shot 222a-gutter-tap; T1=$(tapfolds)
+res FOLD12 "tap on the gutter arrow of line 4 folds it (the app logged $((T1-T0)) touch-made fold change, expect 1; the fold is visible in 222a-gutter-tap.png)" $([ $((T1-T0)) = 1 ] && grep -a 'fold-changed folds=1 by=fold:[0-9]* < onTouchEvent' "$OUT/logcat-full.txt" | tail -1 | grep -q . && echo 1 || echo 0) "222a-gutter-tap.png"
+adb shell input tap 55 $GY4; sleep 1.5; shot 222b-gutter-tap-again; T2=$(tapfolds)
+res FOLD12 "second gutter tap unfolds it (touch-made fold changes since the first tap: $((T2-T1)), expect 1, and the last one leaves 0 folds)" $([ $((T2-T1)) = 1 ] && grep -a 'fold-changed' "$OUT/logcat-full.txt" | grep -a 'onTouchEvent' | tail -1 | grep -q 'folds=0' && echo 1 || echo 0) "222b-gutter-tap-again.png"
+# keys must keep working after a gutter tap: fold by tap, then Down x2 from line 3 skips the folded block
+adb shell input tap 55 $GY4; sleep 1.5; goto 3; G0=$(LN); key down; G1=$(LN); key down; NG=$(LN); echo "fold12 steps after a tap fold: goto3=$G0 down1=$G1 down2=$NG" >> "$OUT/results.md"
+res FOLD12 "after a gutter-tap fold, Down x2 from line 3 expects Ln 8, got Ln $NG (goto $G0, down1 $G1)" $([ "$NG" = 8 ] && echo 1 || echo 0) "fold12 steps line in results.md"
 unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; NM=0; for X in 300 420 540 660 780; do adb shell input tap $X $GY4; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
 res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); scans x=300..780 on the folded line; hit x logged" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
 
