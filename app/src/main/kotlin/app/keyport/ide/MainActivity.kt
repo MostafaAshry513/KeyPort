@@ -19,6 +19,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -653,7 +654,7 @@ class MainActivity : ComponentActivity() {
     private fun MenuBar() {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)
-                .onGloballyPositioned { menuBarBottom = it.boundsInRoot().bottom.toInt() },
+                .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (g in menuGroups) {
@@ -661,7 +662,7 @@ class MainActivity : ComponentActivity() {
                     text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
                     modifier = Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
                         .clickable { openMenu = if (openMenu == g) null else g }.padding(horizontal = 8.dp, vertical = 4.dp)
-                        .onGloballyPositioned { menuX[g] = it.boundsInRoot().left.toInt() },
+                        .onGloballyPositioned { menuX[g] = it.positionInRoot().x.toInt() },
                 )
             }
         }
