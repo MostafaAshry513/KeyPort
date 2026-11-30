@@ -649,7 +649,7 @@ class MainActivity : ComponentActivity() {
     private val menuX = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     private var menuBarBottom by mutableStateOf(0)
 
-    @Composable
+    @androidx.compose.runtime.Composable
     private fun MenuBar() {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)
@@ -668,7 +668,7 @@ class MainActivity : ComponentActivity() {
     }
 
     // The dropdown is an in-window overlay (not a Popup) so touch QA and accessibility see it in the same hierarchy.
-    @Composable
+    @androidx.compose.runtime.Composable
     private fun MenuDropdown() {
         val g = openMenu ?: return
         Box(Modifier.fillMaxSize()) {
