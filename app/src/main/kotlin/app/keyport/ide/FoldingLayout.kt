@@ -51,6 +51,7 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
     }
 
     private fun changed() {
+        android.util.Log.i("KeyPort", "fold-changed folds=${st.ranges.size} by=${Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { it.methodName + ":" + it.lineNumber }}")
         editor.postInvalidate()
         val snap = snapshot()
         (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
