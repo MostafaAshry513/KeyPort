@@ -160,7 +160,18 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** The keyboard or a bar changed the editor height: keep the caret line on screen (landscape with the keyboard leaves few rows). */
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
-        if (h < oh && hasFocus()) post { runCatching { ensureSelectionVisible() } }
+        if (h < oh && hasFocus()) post { runCatching { ensureSelectionVisible() }; redrawSettled() }
+        else if (h != oh) redrawSettled()
+    }
+
+    /**
+     * After a resize or an automatic scroll the cached text rows can lag the scroll offset for a frame, while the fold arrows and chips
+     * are drawn from the live offset (seen in landscape with the keyboard: overlays one row above the text). Redraw once things settle.
+     */
+    private fun redrawSettled() {
+        postInvalidateOnAnimation()
+        postDelayed({ invalidate() }, 80)
+        postDelayed({ invalidate() }, 250)
     }
 
     private var foldableCacheDoc: Any? = null
