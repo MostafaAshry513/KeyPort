@@ -174,13 +174,25 @@ class MainActivity : ComponentActivity() {
     private val editor: CodeEditor? get() = if (focusRight && splitActive() && ed2 != null) ed2 else ed1
     private var workspace by mutableStateOf<Workspace?>(null)
     private var sidebar by mutableStateOf(false)
+    private var sidePanel by mutableStateOf(SidePanel.EXPLORER)
+    private var linkTick by mutableStateOf(0)
+    private var gitTick by mutableStateOf(0)
+
+    /** Activity bar: switch the side panel (and open the sidebar when hidden). */
+    private fun showSidePanel(p: SidePanel) {
+        sidePanel = p
+        sidebar = true
+        if (p == SidePanel.EXPLORER) goFocus(Focus.TREE)
+    }
 
     private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO, TERMINAL }
     private var focus by mutableStateOf(Focus.EDITOR)
     private var query by mutableStateOf("")
     private var paletteSel by mutableIntStateOf(0)
     private var matches by mutableStateOf<List<Entry>>(emptyList())
-    private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
+    private enum class SidePanel { EXPLORER, SEARCH, GIT, RUN, DEVICES }
+
+private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
     private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
     private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<List<MdBlock>?>(null)
@@ -219,6 +231,11 @@ class MainActivity : ComponentActivity() {
         Cmd("File: New File", "Ctrl+N") { newDoc() },
         Cmd("File: Close Tab", "Ctrl+W") { closeActive() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
+        Cmd("View: Explorer Panel", "Ctrl+Shift+E") { showSidePanel(SidePanel.EXPLORER) },
+        Cmd("View: Search Panel", "") { showSidePanel(SidePanel.SEARCH) },
+        Cmd("View: Git Panel", "") { showSidePanel(SidePanel.GIT) },
+        Cmd("View: Run Panel", "") { showSidePanel(SidePanel.RUN) },
+        Cmd("View: Devices Panel", "") { showSidePanel(SidePanel.DEVICES) },
         Cmd("View: Focus Terminal / Editor", "Ctrl+`") { toggleTerminal() },
         Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
@@ -355,6 +372,9 @@ class MainActivity : ComponentActivity() {
         "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
         "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } },
         "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
+        "view.explorerPanel" to { showSidePanel(SidePanel.EXPLORER) }, "view.searchPanel" to { showSidePanel(SidePanel.SEARCH) },
+        "view.gitPanel" to { showSidePanel(SidePanel.GIT) }, "view.runPanel" to { showSidePanel(SidePanel.RUN) },
+        "view.devicesPanel" to { showSidePanel(SidePanel.DEVICES) },
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
         "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
@@ -858,7 +878,16 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
-                        if (sidebar) { if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws) }
+                        if (sidebar) {
+                            ActivityBar()
+                            when (sidePanel) {
+                                SidePanel.EXPLORER -> if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws)
+                                SidePanel.SEARCH -> SearchPanel()
+                                SidePanel.GIT -> GitPanel()
+                                SidePanel.RUN -> RunPanel()
+                                SidePanel.DEVICES -> DevicesPanel()
+                            }
+                        }
                         Column(Modifier.weight(1f)) {
                             val showTerm = termOpen && !squeezed
                             if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); if (!showTerm) TabBar() }
@@ -1089,6 +1118,137 @@ class MainActivity : ComponentActivity() {
     }
 
     @androidx.compose.runtime.Composable
+    private fun panelW() = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f).dp
+
+    /** VS Code-style activity bar: the icon strip on the far left that picks the side panel. */
+    @androidx.compose.runtime.Composable
+    private fun ActivityBar() {
+        Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629))) {
+            val items = listOf(
+                Triple("Files", SidePanel.EXPLORER, "Explorer"),
+                Triple("Search", SidePanel.SEARCH, "Search"),
+                Triple("Git", SidePanel.GIT, "Git"),
+                Triple("Run", SidePanel.RUN, "Run"),
+                Triple("Devices", SidePanel.DEVICES, "Devices"),
+            )
+            for ((label, p, desc) in items) {
+                Text(label, color = if (sidePanel == p) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable { showSidePanel(p) }
+                        .background(if (sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
+                        .padding(vertical = 11.dp))
+            }
+            Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 11.dp))
+            Text("Hide", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable { toggleSidebar() }.padding(vertical = 11.dp))
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun PanelShell(title: String, body: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+        Column(Modifier.width(panelW()).fillMaxHeight().background(Color(0xFF2B2D30))) {
+            Text(title, color = Color.White, fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp))
+            body()
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun PanelRow(label: String, info: String = "", onTap: () -> Unit) {
+        Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
+            modifier = Modifier.fillMaxWidth().clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
+        if (info.isNotEmpty()) Text(info, color = Color(0xFF9DA0A8), fontSize = 10.sp, maxLines = 1,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp))
+    }
+
+    /** Search panel: the project-search actions in one place (the search itself runs in the palette, as before). */
+    @androidx.compose.runtime.Composable
+    private fun SearchPanel() {
+        PanelShell("Search") {
+            PanelRow("Find in files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) }
+            PanelRow("Replace in files", "") { startReplace(false) }
+            PanelRow("Search the server (grep)", "Alt+G") { openPalette(PalMode.RGREP) }
+        }
+    }
+
+    /** Git panel: changes in the server repo, tap to stage/unstage, commit staged. */
+    @androidx.compose.runtime.Composable
+    private fun GitPanel() {
+        PanelShell("Git") {
+            val tick = gitTick
+            var changes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GitChange>?>(null) }
+            var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            androidx.compose.runtime.LaunchedEffect(tick) {
+                if (remoteFs.cwd.isEmpty()) { err = "Open a server folder (SFTP) to use Git here"; changes = null; return@LaunchedEffect }
+                err = ""
+                changes = runCatching {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { git.status(remoteFs.cwd) }
+                }.getOrElse { err = "not a git repo (${it.javaClass.simpleName})"; null }
+            }
+            PanelRow("Refresh") { gitTick++ }
+            if (err.isNotEmpty()) Text(err, color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+            val list = changes
+            if (err.isEmpty() && list != null) {
+                if (list.isEmpty()) Text("Clean working tree", color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                PanelRow("Commit staged...", "") {
+                    promptInput("Commit message") { msg ->
+                        Thread({ runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }; runOnUiThread { gitTick++ } }, "git-commit").start()
+                    }
+                }
+                LazyColumn {
+                    items(list.size) { i ->
+                        val c = list[i]
+                        PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
+                            if (c.isStaged) "staged - tap to unstage" else "tap to stage") {
+                            Thread({
+                                runCatching { if (c.isStaged) git.unstage(remoteFs.cwd, c.path) else git.stage(remoteFs.cwd, c.path) }
+                                runOnUiThread { gitTick++ }
+                            }, "git-stage").start()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Run panel: run the current file and the project's tasks. */
+    @androidx.compose.runtime.Composable
+    private fun RunPanel() {
+        PanelShell("Run") {
+            PanelRow("Run current file", "F5") { runCurrentFile() }
+            PanelRow("Re-run last command", "") { rerunLast() }
+            PanelRow("Edit tasks.json", "") { openTasksFile() }
+            val tasks = androidx.compose.runtime.remember { runCatching { Tasks.parse(tasksFile.readText()).tasks }.getOrDefault(emptyList()) }
+            for (t in tasks) PanelRow(t.label, t.command) { runInTerminal(t.command, Tasks.resolveCwd(projectDir(), t.cwd)) }
+        }
+    }
+
+    /** Devices panel: the phone-link room - code, linked devices, per-device access, kick. */
+    @androidx.compose.runtime.Composable
+    private fun DevicesPanel() {
+        PanelShell("Devices") {
+            val tick = linkTick
+            PanelRow(if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
+            if (linkHost.running) {
+                Text("Room code: ${linkHost.code}", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
+                Text("New devices: " + if (linkHost.roomAccess == LinkProtocol.ACCESS_FULL) "full access" else "terminal-only",
+                    color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                val devs = linkHost.devices()
+                if (devs.isEmpty()) Text("No devices linked yet", color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                for ((id, name, level) in devs) {
+                    PanelRow("$name - " + if (level == LinkProtocol.ACCESS_FULL) "full access" else "terminal-only", "tap to switch access") {
+                        linkHost.setAccess(id, if (level == LinkProtocol.ACCESS_FULL) LinkProtocol.ACCESS_TERMINAL else LinkProtocol.ACCESS_FULL); linkTick++
+                    }
+                    PanelRow("Kick $name", "") { linkHost.kick(id); linkTick++ }
+                }
+            }
+        }
+    }
+
     private fun Sidebar(ws: Workspace?) {
         val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
         Column(Modifier.width(sw.dp).fillMaxSize().background(Color(0xFF2B2D30))) {
