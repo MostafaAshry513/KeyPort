@@ -238,6 +238,8 @@ class MainActivity : ComponentActivity() {
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
         Cmd("Remote: Disconnect SFTP", "") { remoteFs.close(); toast("SFTP closed") },
+        Cmd("Remote: Pair Second Screen (terminal phone)", "") { toggleLinkPairing() },
+        Cmd("Remote: Link Self-Test", "") { linkSelfTest() },
         Cmd("File: Toggle Auto Save (on focus loss)", "") { autosave = !autosave; prefs.edit().putBoolean("autosave", autosave).apply(); toast("Auto save " + (if (autosave) "on" else "off")) },
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
         Cmd("Markdown: Preview", "Ctrl+Shift+V") { showPreview() },
@@ -1331,6 +1333,49 @@ class MainActivity : ComponentActivity() {
         }
         if (focus == Focus.TREE) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Host half of the two-phone link: shows the pairing code in the hover bar and streams the active terminal. */
+    private val linkHost by lazy { LinkHost(this, { term }) { msg -> hoverText = msg } }
+
+    private fun toggleLinkPairing() {
+        if (linkHost.running) linkHost.stop() else linkHost.start()
+    }
+
+    /** Loopback self-test for the QA gate: wrong code must be rejected, right code must link and receive a screen frame. */
+    private fun linkSelfTest() {
+        Thread {
+            try {
+                if (!linkHost.running) linkHost.start()
+                Thread.sleep(500)
+                val code = linkHost.code
+                val wrong = if (code == "000000") "000001" else "000000"
+                val bad = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
+                val bw = LinkProtocol.writer(bad.getOutputStream())
+                val br = LinkProtocol.reader(bad.getInputStream())
+                LinkProtocol.writeFrame(bw, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(wrong))
+                val (t1, _) = LinkProtocol.readFrame(br)
+                bad.close()
+                val good = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
+                val gw = LinkProtocol.writer(good.getOutputStream())
+                val gr = LinkProtocol.reader(good.getInputStream())
+                LinkProtocol.writeFrame(gw, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(code))
+                val (t2, _) = LinkProtocol.readFrame(gr)
+                var t3 = -1
+                val deadline = android.os.SystemClock.uptimeMillis() + 4000
+                while (android.os.SystemClock.uptimeMillis() < deadline) {
+                    val (tt, _) = LinkProtocol.readFrame(gr)
+                    if (tt == LinkProtocol.T_SCREEN) { t3 = tt; break }
+                }
+                good.close()
+                val passed = t1 == LinkProtocol.T_HELLO_FAIL && t2 == LinkProtocol.T_HELLO_OK && t3 == LinkProtocol.T_SCREEN
+                android.util.Log.i("KeyPort", "link-selftest " + (if (passed) "ok" else "FAILED t1=$t1 t2=$t2 t3=$t3"))
+                linkHost.stop()
+            } catch (e: Throwable) {
+                android.util.Log.e("KeyPort", "link-selftest FAILED: ${e.message}")
+                runCatching { linkHost.stop() }
+            }
+        }.start()
     }
 
     /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */

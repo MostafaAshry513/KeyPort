@@ -607,6 +607,30 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         }.start()
     }
 
+    /** Bytes from the paired terminal phone: into the shell (or the ssh channel) exactly like typed keys. */
+    fun linkInput(b: ByteArray) {
+        val t = String(b, Charsets.UTF_8)
+        val sh = shell
+        if (sh != null) { val now = early.offer(t); if (now != null) writeShell(sh, now) }
+        else out.write(t)
+    }
+
+    /** While a second screen is attached it owns the PTY size (it is the one showing the terminal). */
+    fun linkResize(cols: Int, rows: Int) {
+        runCatching { shell?.updateSize(cols, rows) }
+    }
+
+    /** A snapshot of the visible screen for the paired phone (text + cursor; colors in a later version). */
+    fun linkScreen(): LinkProtocol.Screen {
+        val e = emu
+        val rows = e?.mRows ?: 24
+        val cols = e?.mColumns ?: 80
+        val lines = (0 until rows).map { y -> try { e!!.screen.getSelectedText(0, y, cols, y) ?: "" } catch (_: Throwable) { "" } }
+        val cc = runCatching { e!!.cursorCol }.getOrDefault(0)
+        val cr = runCatching { e!!.cursorRow }.getOrDefault(0)
+        return LinkProtocol.Screen(cols, rows, cc, cr, title, lines)
+    }
+
     /** Closes the SSH session. Called from Activity.onDestroy. */
     fun shutdown() {
         runCatching { shell?.finishIfRunning() }
