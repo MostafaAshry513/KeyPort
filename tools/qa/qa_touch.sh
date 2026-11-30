@@ -79,14 +79,16 @@ for f in ta.txt tb.txt; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb 
 viewi() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "files-$1"
   tapt "vf-$1" "^$1\$" || tapt "vf2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 3
   { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
-selected() { # $1 dump, $2 name: 1 if the tab node with this text is selected
+selected() { # $1 dump, $2 name: 1 if the tab with this name exists and the editor shows that file's content (tab nodes carry no selected state)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0)
-    if re.search(r' text="[^"]*'+re.escape(sys.argv[2]),n): print(1 if 'selected="true"' in n else 0); sys.exit()
-print(-1)
+x=open(sys.argv[1],errors='ignore').read(); name=sys.argv[2]
+body={'ta.txt':'first file','tb.txt':'second file'}.get(name)
+tab=re.search(r' text="[^"]*'+re.escape(name)+'"',x) is not None
+ed=re.search(r'class="io.github.rosemoe.sora.widget.CodeEditor"',x) is not None
+m=re.search(r'<node [^>]* text="([^"]*)"[^>]*class="io.github.rosemoe.sora.widget.CodeEditor"',x)
+txt=m.group(1) if m else ''
+print(1 if tab and body and body in txt else 0)
 PYX
 }
 resolves=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu ta.txt)" -t text/plain 2>&1 | grep -c $PKG)
@@ -94,7 +96,7 @@ echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves
 # TV1: cold VIEW with NO saved session
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
-res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (selected=$S; -1 = tab nodes expose no selected state, judge TV1.png)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
+res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
 # TV5: the tab is named ta.txt and Recents shows the same name (close the tab, read the welcome screen)
 texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w; sleep 2; texts tv5 >/dev/null; shot TV5-recents
 RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml")
@@ -199,7 +201,7 @@ res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 
 xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); [ -z "$xy" ] && { ctrl j; sleep 3; xy=$(tap_text h4b 'Terminal [0-9]/[0-9]'); }
 adb shell input tap ${xy% *} $((${xy#* }+150)); sleep 2
 adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /system > /sdcard/Download/ls.txt'; key enter; sleep 2
-L=$(adb shell wc -c < /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
+L=$(adb shell "wc -c < /sdcard/Download/ls.txt" 2>/dev/null | tr -d '\r ')
 LB=$(adb shell grep -c '^bin$' /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
 res HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0}); the shared Download dir is not used because an app without storage permission sees none of its files" $([ "${L:-0}" -gt 0 ] 2>/dev/null && [ "${LB:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
 txt "clear"; key enter; sleep 1.5; shot HF5-clear
