@@ -29,6 +29,16 @@ object LinkProtocol {
     const val T_PING = 7        // either direction, keepalive; answer with T_PONG
     const val T_PONG = 8
     const val T_BYE = 9         // either direction: clean disconnect
+    const val T_LIST = 10       // client -> host: list a project directory; payload: path (utf8, "" = root)
+    const val T_LIST_RES = 11   // host -> client: "path\n" + one "d<tab>name" / "f<tab>name" per line, or "!error"
+    const val T_READ = 12       // client -> host: read a project file; payload: path
+    const val T_READ_RES = 13   // host -> client: "path\ncontent" or "path\n!error"
+    const val T_WRITE = 14      // client -> host: write a project file; payload: "path\ncontent"
+    const val T_WRITE_RES = 15  // host -> client: "path\nok" or "path\n!error"
+
+    /** Access levels a host grants a joining device at pairing; the host can change them per device later. */
+    const val ACCESS_TERMINAL = "terminal"  // terminal screen only (default)
+    const val ACCESS_FULL = "full"          // the whole project: editor + files + terminal
 
     /** One terminal screen mirrored from the host to the terminal phone. v1 is text + cursor, colors come later. */
     data class Screen(val cols: Int, val rows: Int, val cursorCol: Int, val cursorRow: Int, val title: String, val lines: List<String>) {
@@ -69,6 +79,22 @@ object LinkProtocol {
 
     fun encodeText(s: String) = s.toByteArray(Charsets.UTF_8)
     fun decodeText(b: ByteArray) = String(b, Charsets.UTF_8)
+
+    /** HELLO_OK payload: the access level the host granted this device, then the host name. */
+    fun encodeHelloOk(level: String, hostName: String) = encodeText(level + "\n" + hostName)
+    fun decodeHelloOk(b: ByteArray): Pair<String, String> {
+        val t = decodeText(b)
+        val i = t.indexOf('\n')
+        return if (i < 0) ACCESS_TERMINAL to t else t.substring(0, i) to t.substring(i + 1)
+    }
+
+    /** "path\nbody" payload used by the file frames. */
+    fun encodePathBody(path: String, body: String) = encodeText(path + "\n" + body)
+    fun decodePathBody(b: ByteArray): Pair<String, String> {
+        val t = decodeText(b)
+        val i = t.indexOf('\n')
+        return if (i < 0) t to "" else t.substring(0, i) to t.substring(i + 1)
+    }
 
     fun encodeResize(cols: Int, rows: Int): ByteArray =
         byteArrayOf((cols shr 8).toByte(), cols.toByte(), (rows shr 8).toByte(), rows.toByte())

@@ -137,6 +137,7 @@ data class Settings(
     val theme: String = "darcula",
     val wordWrap: Boolean = false,
     val autosave: AutosaveMode = AutosaveMode.OFF,
+    val linkAccess: String = "terminal",
     val autosaveDelayMs: Int = 1000
 ) {
     companion object {
@@ -154,7 +155,8 @@ data class Settings(
         fontSize = fontSize.coerceIn(FONT_MIN, FONT_MAX).let { if (it.isNaN()) 14f else it },
         tabSize = tabSize.coerceIn(TAB_MIN, TAB_MAX),
         theme = if (theme.isBlank()) "dark" else theme,
-        autosaveDelayMs = autosaveDelayMs.coerceIn(DELAY_MIN, DELAY_MAX)
+        autosaveDelayMs = autosaveDelayMs.coerceIn(DELAY_MIN, DELAY_MAX),
+        linkAccess = if (linkAccess == "full") "full" else "terminal"
     )
 
     fun toJson(): String = buildString {
@@ -165,7 +167,8 @@ data class Settings(
         append("  \"theme\": ").append(MiniJson.quote(theme)).append(",\n")
         append("  \"wordWrap\": $wordWrap,\n")
         append("  \"autosave\": ").append(MiniJson.quote(autosave.id)).append(",\n")
-        append("  \"autosaveDelayMs\": $autosaveDelayMs\n")
+        append("  \"autosaveDelayMs\": $autosaveDelayMs,\n")
+        append("  \"linkAccess\": ").append(MiniJson.quote(linkAccess)).append("\n")
         append("}\n")
     }
 }
@@ -193,6 +196,7 @@ object SettingsCodec {
                     if (m != null) s = s.copy(autosave = m) else w.add("autosave: expected off|afterDelay|onFocusChange")
                 }
                 "autosaveDelayMs" -> if (v is Number) s = s.copy(autosaveDelayMs = v.toInt()) else w.add("autosaveDelayMs: expected number")
+                "linkAccess" -> if (v is String) s = s.copy(linkAccess = v) else w.add("linkAccess: expected string")
                 else -> w.add("unknown setting '$k'")
             }
         }

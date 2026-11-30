@@ -238,7 +238,8 @@ class MainActivity : ComponentActivity() {
         Cmd("Remote: Quick Open File", "Alt+P") { openPalette(PalMode.RFILES) },
         Cmd("Remote: Search in Files (grep)", "Alt+G") { openPalette(PalMode.RGREP) },
         Cmd("Remote: Disconnect SFTP", "") { remoteFs.close(); toast("SFTP closed") },
-        Cmd("Remote: Pair Second Screen (terminal phone)", "") { toggleLinkPairing() },
+        Cmd("Remote: Pair Devices (room code)", "") { toggleLinkPairing() },
+        Cmd("Remote: Linked Devices (view / access / kick)", "") { showLinkedDevices() },
         Cmd("Remote: Link Self-Test", "") { linkSelfTest() },
         Cmd("File: Toggle Auto Save (on focus loss)", "") { autosave = !autosave; prefs.edit().putBoolean("autosave", autosave).apply(); toast("Auto save " + (if (autosave) "on" else "off")) },
         Cmd("Python: Hover Docs at Cursor (pylsp)", "Alt+H") { hoverAtCursor() },
@@ -745,6 +746,14 @@ class MainActivity : ComponentActivity() {
                 SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
+                SettingsSection("Second-phone link")
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    Text("New device access", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
+                    for (opt in listOf("terminal" to "Terminal only", "full" to "Full access")) {
+                        Text(opt.second, color = if (linkAccessDefault == opt.first) Color.White else Color(0xFF9DA0A8), fontSize = 12.sp,
+                            modifier = Modifier.padding(end = 6.dp).background(if (linkAccessDefault == opt.first) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(linkAccess = opt.first) } }.padding(horizontal = 8.dp, vertical = 3.dp))
+                    }
+                }
                 SettingsSection("Appearance")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                     Text("Theme", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
@@ -821,6 +830,7 @@ class MainActivity : ComponentActivity() {
         fontSize = prefs.getFloat("font", 14f)
         wrap = prefs.getBoolean("wrap", false)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
+        linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
         Thread {
@@ -1335,41 +1345,188 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    /** Host half of the two-phone link: shows the pairing code in the hover bar and streams the active terminal. */
-    private val linkHost by lazy { LinkHost(this, { term }) { msg -> hoverText = msg } }
+    /** Host half of the phone link: a room with a 6-digit code; several devices, each with its own access level. */
+    private val linkHost by lazy { LinkHost(this, { ensureLinkPane() }, linkProjectIO) { msg -> hoverText = msg } }
+    private var linkAccessDefault by mutableStateOf("terminal")
 
-    private fun toggleLinkPairing() {
-        if (linkHost.running) linkHost.stop() else linkHost.start()
+    /** The linked phone shares the host's own terminal session - never a separate one - so open one when none exists. */
+    private fun ensureLinkPane(): TerminalPane? {
+        if (term == null) { terms.add(newPane()); termIdx = 0 }
+        termOpen = true
+        return term
     }
 
-    /** Loopback self-test for the QA gate: wrong code must be rejected, right code must link and receive a screen frame. */
+    /** Opening the room asks which access joining devices get; the default comes from Settings. */
+    private fun toggleLinkPairing() {
+        if (linkHost.running) { linkHost.stop(); return }
+        showList(listOf(
+            PRow("Terminal only" + if (linkAccessDefault != "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_TERMINAL) },
+            PRow("Full access (project + files)" + if (linkAccessDefault == "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_FULL) },
+        ), "New devices join with which access?")
+    }
+
+    /** The room's device list: view each linked device, change its access, or kick it. */
+    private fun showLinkedDevices() {
+        if (!linkHost.running) { toast("No room is open - pair devices first"); return }
+        val devs = linkHost.devices()
+        if (devs.isEmpty()) { toast("No devices linked. Room code: ${linkHost.code}"); return }
+        showList(devs.map { (id, name, level) ->
+            PRow("$name - " + (if (level == LinkProtocol.ACCESS_FULL) "full access" else "terminal-only")) {
+                showList(listOf(
+                    PRow("Make terminal-only") { linkHost.setAccess(id, LinkProtocol.ACCESS_TERMINAL); showLinkedDevices() },
+                    PRow("Make full access (project + files)") { linkHost.setAccess(id, LinkProtocol.ACCESS_FULL); showLinkedDevices() },
+                    PRow("Kick from the room") { linkHost.kick(id); toast("Device kicked") },
+                ), name)
+            }
+        }, "Linked devices (room ${linkHost.code})")
+    }
+
+    /** Project files for fully-trusted linked devices: the open local folder, or the server folder over SFTP. */
+    private val linkProjectIO = object : LinkHost.ProjectIO {
+        private fun badPath(path: String) = path.startsWith("/") || path.split('/').any { it == ".." }
+        private fun remote(): Boolean = remoteFs.cwd.isNotEmpty()
+
+        override fun list(path: String): String {
+            if (badPath(path)) return "!bad path"
+            val ws = workspace
+            return when {
+                ws != null -> {
+                    var dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(this@MainActivity, ws.treeUri)
+                        ?: return "!cannot open project"
+                    if (path.isNotEmpty()) for (seg in path.split('/')) {
+                        dir = dir?.findFile(seg)?.takeIf { it.isDirectory } ?: return "!no such folder: $path"
+                    }
+                    val kids = dir?.listFiles() ?: return "!cannot list $path"
+                    kids.sortedWith(compareBy({ !it.isDirectory }, { it.name ?: "" }))
+                        .joinToString("\n") { (if (it.isDirectory) "d\t" else "f\t") + (it.name ?: "?") }
+                }
+                remote() -> runCatching {
+                    val base = if (path.isEmpty()) remoteFs.cwd else remoteFs.cwd.trimEnd('/') + "/" + path
+                    remoteFs.list(base).sortedWith(compareBy({ !it.isDir }, { it.name }))
+                        .joinToString("\n") { (if (it.isDir) "d\t" else "f\t") + it.name }
+                }.getOrElse { "!error: ${it.javaClass.simpleName}" }
+                else -> "!no project is open on the host"
+            }
+        }
+
+        override fun read(path: String): String {
+            if (badPath(path) || path.isEmpty()) return "!bad path"
+            val ws = workspace
+            return when {
+                ws != null -> {
+                    var node = androidx.documentfile.provider.DocumentFile.fromTreeUri(this@MainActivity, ws.treeUri)
+                    val segs = path.split('/')
+                    for (seg in segs) node = node?.findFile(seg) ?: return "!no such file: $path"
+                    if (node == null || !node.isFile) return "!not a file: $path"
+                    runCatching {
+                        contentResolver.openInputStream(node!!.uri)?.use { inp ->
+                            val bytes = inp.readBytes()
+                            if (bytes.size > 400_000) return "!file too large for the link (${bytes.size} bytes)"
+                            String(bytes, Charsets.UTF_8)
+                        } ?: "!cannot read $path"
+                    }.getOrElse { "!error: ${it.javaClass.simpleName}" }
+                }
+                remote() -> runCatching { remoteFs.read(remoteFs.cwd.trimEnd('/') + "/" + path) }.getOrElse { "!error: ${it.javaClass.simpleName}" }
+                else -> "!no project is open on the host"
+            }
+        }
+
+        override fun write(path: String, content: String): String {
+            if (badPath(path) || path.isEmpty()) return "!bad path"
+            val ws = workspace
+            return when {
+                ws != null -> {
+                    val segs = path.split('/')
+                    var dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(this@MainActivity, ws.treeUri)
+                        ?: return "!cannot open project"
+                    for (seg in segs.dropLast(1)) dir = dir?.findFile(seg)?.takeIf { it.isDirectory } ?: return "!no such folder in $path"
+                    var f = dir?.findFile(segs.last())
+                    if (f == null) f = dir?.createFile("application/octet-stream", segs.last()) ?: return "!cannot create $path"
+                    runCatching {
+                        contentResolver.openOutputStream(f!!.uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) } ?: return "!cannot write $path"
+                        "ok"
+                    }.getOrElse { "!error: ${it.javaClass.simpleName}" }
+                }
+                remote() -> runCatching { remoteFs.write(remoteFs.cwd.trimEnd('/') + "/" + path, content); "ok" }.getOrElse { "!error: ${it.javaClass.simpleName}" }
+                else -> "!no project is open on the host"
+            }
+        }
+    }
+
+    /** Loopback self-test for the QA gate. Three checks, one log line each: pairing, shared project, multi-device access. */
     private fun linkSelfTest() {
         Thread {
             try {
-                if (!linkHost.running) linkHost.start()
-                Thread.sleep(500)
+                if (!linkHost.running) linkHost.start(LinkProtocol.ACCESS_TERMINAL)
+                Thread.sleep(600)
                 val code = linkHost.code
                 val wrong = if (code == "000000") "000001" else "000000"
-                val bad = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
-                val bw = LinkProtocol.writer(bad.getOutputStream())
-                val br = LinkProtocol.reader(bad.getInputStream())
-                LinkProtocol.writeFrame(bw, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(wrong))
-                val (t1, _) = LinkProtocol.readFrame(br)
-                bad.close()
-                val good = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
-                val gw = LinkProtocol.writer(good.getOutputStream())
-                val gr = LinkProtocol.reader(good.getInputStream())
-                LinkProtocol.writeFrame(gw, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(code))
-                val (t2, _) = LinkProtocol.readFrame(gr)
-                var t3 = -1
-                val deadline = android.os.SystemClock.uptimeMillis() + 4000
-                while (android.os.SystemClock.uptimeMillis() < deadline) {
-                    val (tt, _) = LinkProtocol.readFrame(gr)
-                    if (tt == LinkProtocol.T_SCREEN) { t3 = tt; break }
+
+                fun dial(c: String): Triple<java.net.Socket, java.io.DataOutputStream, java.io.DataInputStream> {
+                    val sk = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
+                    val w = LinkProtocol.writer(sk.getOutputStream())
+                    val r = LinkProtocol.reader(sk.getInputStream())
+                    LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(c))
+                    return Triple(sk, w, r)
                 }
-                good.close()
-                val passed = t1 == LinkProtocol.T_HELLO_FAIL && t2 == LinkProtocol.T_HELLO_OK && t3 == LinkProtocol.T_SCREEN
-                android.util.Log.i("KeyPort", "link-selftest " + (if (passed) "ok" else "FAILED t1=$t1 t2=$t2 t3=$t3"))
+
+                // LINK1: wrong code rejected, right code links, a screen frame streams
+                val bad = dial(wrong)
+                val (t1, _) = LinkProtocol.readFrame(bad.third)
+                bad.first.close()
+                val c1 = dial(code)
+                val (t2, okPayload) = LinkProtocol.readFrame(c1.third)
+                val (level1, _) = LinkProtocol.decodeHelloOk(okPayload)
+                var gotScreen = false
+                var deadline = android.os.SystemClock.uptimeMillis() + 4000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !gotScreen) {
+                    val (tt, _) = LinkProtocol.readFrame(c1.third)
+                    if (tt == LinkProtocol.T_SCREEN) gotScreen = true
+                }
+                val link1 = t1 == LinkProtocol.T_HELLO_FAIL && t2 == LinkProtocol.T_HELLO_OK && gotScreen
+                android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED t1=$t1 t2=$t2 screen=$gotScreen"))
+
+                // LINK2: the linked device drives the host's own session in the host's project directory
+                LinkProtocol.writeFrame(c1.second, LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
+                var marker = false
+                var cwdSeen = ""
+                deadline = android.os.SystemClock.uptimeMillis() + 6000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !(marker && cwdSeen.isNotEmpty())) {
+                    val (tt, payload) = LinkProtocol.readFrame(c1.third)
+                    if (tt == LinkProtocol.T_SCREEN) {
+                        val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
+                        if (text.contains("LINKOK7")) marker = true
+                        val pwdLine = text.lines().lastOrNull { it.startsWith("/") && !it.contains("LINKOK7") }?.trim() ?: ""
+                        if (pwdLine.startsWith("/")) cwdSeen = pwdLine
+                    }
+                }
+                val wantCwd = term?.linkCwd() ?: ""
+                val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || cwdSeen.startsWith(wantCwd))
+                android.util.Log.i("KeyPort", "link-share " + (if (marker && cwdOk) "ok" else "FAILED marker=$marker cwd=$cwdSeen want=$wantCwd") + " cwd=" + cwdSeen)
+
+                // LINK3: a second device joins the room; terminal-only is refused project files, promoted to full it reads them
+                val c2 = dial(code)
+                val (t2b, _) = LinkProtocol.readFrame(c2.third)
+                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
+                var denied = false
+                var fullRead = false
+                deadline = android.os.SystemClock.uptimeMillis() + 5000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !denied) {
+                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
+                    if (tt == LinkProtocol.T_READ_RES) denied = LinkProtocol.decodePathBody(payload).second.startsWith("!")
+                }
+                val devId = linkHost.devices().map { it.first }.maxOrNull() ?: -1
+                linkHost.setAccess(devId, LinkProtocol.ACCESS_FULL)
+                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
+                deadline = android.os.SystemClock.uptimeMillis() + 5000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !fullRead) {
+                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
+                    if (tt == LinkProtocol.T_READ_RES) fullRead = !LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
+                }
+                val multi = t2b == LinkProtocol.T_HELLO_OK && denied && fullRead && linkHost.linkedCount >= 2
+                linkHost.kick(devId)
+                android.util.Log.i("KeyPort", "link-multi " + (if (multi) "ok" else "FAILED hello=$t2b denied=$denied fullRead=$fullRead count=${linkHost.linkedCount}"))
+                c1.first.close(); c2.first.close()
                 linkHost.stop()
             } catch (e: Throwable) {
                 android.util.Log.e("KeyPort", "link-selftest FAILED: ${e.message}")
@@ -1454,7 +1611,20 @@ class MainActivity : ComponentActivity() {
         editor?.requestFocus()
     }
 
+    /** The open local project's real path, when it lives on primary/shared storage (SAF tree URI decode). */
+    private fun projectFsPath(): String? {
+        val ws = workspace ?: return null
+        val docId = runCatching { android.provider.DocumentsContract.getTreeDocumentId(ws.treeUri) }.getOrNull() ?: return null
+        val i = docId.indexOf(':')
+        if (i < 0) return null
+        val base = when (docId.substring(0, i)) { "primary" -> "/storage/emulated/0"; "home" -> "/storage/emulated/0/Documents"; else -> return null }
+        val rel = docId.substring(i + 1)
+        val path = if (rel.isEmpty()) base else base + "/" + android.net.Uri.decode(rel)
+        return path.takeIf { java.io.File(it).isDirectory }
+    }
+
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
+        p.projectPathProvider = { projectFsPath() }
         p.onNotice = { toast(it) }
         p.onTapped = {
             if (focus == Focus.EDITOR || focus == Focus.TERMINAL) {
@@ -2102,6 +2272,7 @@ class MainActivity : ComponentActivity() {
     private fun settingsFromPrefs(): Settings = Settings(
         fontSize = fontSize, tabSize = tabSize, theme = themeName, wordWrap = wrap,
         autosave = if (autosave) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF,
+        linkAccess = linkAccessDefault,
     )
 
     /** Apply a settings change from the GUI: update live state, prefs and settings.json. */
@@ -2116,7 +2287,8 @@ class MainActivity : ComponentActivity() {
     private fun applySettings(s: Settings) {
         fontSize = s.fontSize; tabSize = s.tabSize; wrap = s.wordWrap
         autosave = s.autosave != AutosaveMode.OFF
-        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("autosave", autosave).putBoolean("wrap", wrap).apply()
+        linkAccessDefault = s.linkAccess
+        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         editor?.let { it.setTextSize(fontSize); it.tabWidth = tabSize; it.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
