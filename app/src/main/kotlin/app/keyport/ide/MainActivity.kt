@@ -627,6 +627,58 @@ class MainActivity : ComponentActivity() {
     private var tabSize = 4
     private var wrap = false
     private var termOpen by mutableStateOf(false)
+    private var openMenu by mutableStateOf<String?>(null)
+
+    /** Top menu groups: every palette command (and so every shortcut) gets an on-screen entry in a logical place. */
+    private val menuGroups = listOf("File", "Edit", "Search", "View", "Go", "Code", "Run", "Terminal", "Git", "Remote")
+    private fun menuGroupOf(name: String): String = when (name.substringBefore(":")) {
+        "File", "Preferences" -> "File"
+        "Edit" -> "Edit"
+        "Search" -> "Search"
+        "View" -> "View"
+        "Go" -> "Go"
+        "Python", "Markdown", "Fold" -> "Code"
+        "Run", "Debug", "Tasks" -> "Run"
+        "Terminal" -> "Terminal"
+        "Git" -> "Git"
+        "Remote" -> "Remote"
+        else -> "File"
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun MenuBar() {
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (g in menuGroups) {
+                Box {
+                    Text(
+                        text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
+                        modifier = Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
+                            .clickable { openMenu = if (openMenu == g) null else g }.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                    if (openMenu == g) {
+                        androidx.compose.ui.window.Popup(alignment = Alignment.TopStart, onDismissRequest = { openMenu = null }) {
+                            Column(
+                                Modifier.width(280.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
+                            ) {
+                                for (c in commands.filter { menuGroupOf(it.name) == g }) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
+                                        if (c.keys.isNotEmpty()) Text(c.keys, color = Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     private val terms = androidx.compose.runtime.mutableStateListOf<TerminalPane>()
     private var termIdx by mutableStateOf(0)
     private val term: TerminalPane? get() = terms.getOrNull(termIdx)
@@ -710,7 +762,7 @@ class MainActivity : ComponentActivity() {
                         val ws = workspace
                         if (sidebar) { if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws) }
                         Column(Modifier.weight(1f)) {
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) TabBar()
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); TabBar() }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
@@ -737,11 +789,22 @@ class MainActivity : ComponentActivity() {
                             if (termOpen && !squeezed) {
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
-                                Text(
-                                    text = (if (focus == Focus.TERMINAL) "\u25B6 " else "") + "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}   (Ctrl+` focus, Ctrl+Shift+` new, Ctrl+PgUp/PgDn switch, Ctrl+Shift+W close)",
-                                    color = if (focus == Focus.TERMINAL) Color.White else Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.fillMaxWidth().background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
+                                Row(
+                                    Modifier.fillMaxWidth().background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = (if (focus == Focus.TERMINAL) "\u25B6 " else "") + "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}",
+                                        color = if (focus == Focus.TERMINAL) Color.White else Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text("+", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
+                                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { newTerminal() }.padding(horizontal = 8.dp, vertical = 1.dp))
+                                    Text("\u2302", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 4.dp).background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { togglePanel() }.padding(horizontal = 8.dp, vertical = 1.dp))
+                                    Text("\u00D7", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
+                                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { closeTerminal() }.padding(horizontal = 8.dp, vertical = 1.dp))
+                                }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
                                         modifier = Modifier.fillMaxWidth().weight(if (shortH) 0.65f else 0.9f)
@@ -783,7 +846,6 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
                                 )
                             }
-                            if (!squeezed) TouchBar()
                             Text(
                                 text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
                                 else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
@@ -951,51 +1013,6 @@ class MainActivity : ComponentActivity() {
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
                     )
                 }
-            }
-        }
-    }
-
-    /** One-tap buttons for the shortcuts, so every feature can be tried and tested by touch without a hardware keyboard. */
-    @androidx.compose.runtime.Composable
-    private fun TouchBar() {
-        val acts: List<Pair<String, () -> Unit>> = listOf(
-            "Esc" to { hoverText = ""; sigText = ""; goFocus(Focus.EDITOR) },
-            "Palette" to { openPalette(PalMode.COMMANDS) },
-            "Files" to { openPalette(PalMode.FILES) },
-            "Find" to { openFind(false) },
-            "Replace" to { openFind(true) },
-            "Goto" to { gotoText = ""; focus = Focus.GOTO },
-            "Save" to { save(false) },
-            "New" to { newDoc() },
-            "Close" to { closeActive() },
-            "Undo" to { editor?.undo() },
-            "Redo" to { editor?.redo() },
-            "Fold" to { foldHere() },
-            "Unfold" to { unfoldHere() },
-            "FoldAll" to { foldAllBlocks() },
-            "UnfoldAll" to { unfoldAllBlocks() },
-            "Sidebar" to { toggleSidebar() },
-            "Split" to { toggleSplit() },
-            "Term" to { toggleTerminal() },
-            "NewTerm" to { newTerminal() },
-            "Problems" to { openPalette(PalMode.PROBLEMS) },
-            "Outline" to { outline() },
-            "Cursor+" to { (editor as? KpEditor)?.addCaretLine(true) },
-            "Run" to { runCurrentFile() },
-            "Break" to { toggleBreakpoint() },
-            "Theme" to { cycleTheme() },
-            "Open" to { openLauncher.launch(arrayOf("*/*")) },
-            "Folder" to { folderLauncher.launch(null) },
-        )
-        Row(
-            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
-        ) {
-            for ((label, run) in acts) {
-                Text(
-                    text = label, color = Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 2.dp).background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                        .clickable { run() }.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
             }
         }
     }
