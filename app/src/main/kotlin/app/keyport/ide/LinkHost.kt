@@ -93,7 +93,8 @@ class LinkHost(
         val lan = ifaces.filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
             .flatMap { it.inetAddresses.toList() }
             .filter { it is Inet4Address && it.isSiteLocalAddress }
-        return listOf(InetAddress.getLoopbackAddress()) + lan
+        val v4 = runCatching { InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)) }.getOrNull()
+        return (listOfNotNull(InetAddress.getLoopbackAddress(), v4)).distinctBy { it.hostAddress } + lan
     }
 
     private fun bindOne(a: InetAddress): ServerSocket? {
