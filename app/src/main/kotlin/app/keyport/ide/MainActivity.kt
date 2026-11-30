@@ -661,6 +661,7 @@ class MainActivity : ComponentActivity() {
     private fun handleViewIntent(i: Intent?) {
         if (i == null || (i.action != Intent.ACTION_VIEW && i.action != Intent.ACTION_EDIT)) return
         val u = i.data ?: return
+        android.util.Log.i("KeyPort", "view-intent data=$u flags=0x${Integer.toHexString(i.flags)} readGrant=${checkCallingOrSelfUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED}")
         i.action = null
         // Held until session restore finished, so restore cannot override the opened tab.
         viewQueue.offer(u.toString())?.let { openUri(Uri.parse(it)) }
