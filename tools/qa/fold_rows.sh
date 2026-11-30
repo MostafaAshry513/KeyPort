@@ -140,15 +140,15 @@ cshift o; sleep 4; tapt fo_a2 '^Documents$'; tapt fo_b2 '^kpproj$'; tapt fo_c2 '
 tapt tr_fold2 '^ *fold.py$'; sleep 3; ctrl b; sleep 1
 shot 221z-fixture-reset
 # 12 tap gutter arrow / fold marker (coordinates are provisional: device is ~1080 wide, line 1 at y~252, line pitch ~40, gutter x~15, tree hidden)
-unfoldall; goto 1; sleep 1; adb shell input tap 55 334; sleep 1.5; shot 222a-gutter-tap; adb shell input tap 500 190; sleep 1; goto 3; key down; key down; NG=$(LN)
+unfoldall; goto 1; sleep 1; adb shell input tap 55 399; sleep 1.5; shot 222a-gutter-tap; adb shell input tap 500 190; sleep 1; goto 3; key down; key down; NG=$(LN)
 res FOLD12 "tap on the gutter arrow of line 4 folds it (Down x2 from line 3 expects Ln 8, got Ln $NG); coordinates provisional, check 222a-gutter-tap.png" $([ "$NG" = 8 ] && echo 1 || echo 0) "222a-gutter-tap.png"
-adb shell input tap 55 334; sleep 1.5; shot 222b-gutter-tap-again; adb shell input tap 500 190; sleep 1; goto 3; key down; key down; NG2=$(LN)
+adb shell input tap 55 399; sleep 1.5; shot 222b-gutter-tap-again; adb shell input tap 500 190; sleep 1; goto 3; key down; key down; NG2=$(LN)
 res FOLD12 "second gutter tap unfolds it (Down x2 expects Ln 5, got Ln $NG2)" $([ "$NG2" = 5 ] && echo 1 || echo 0) "222b-gutter-tap-again.png"
-unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; NM=0; for X in 300 420 540 660 780; do adb shell input tap $X 334; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
+unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; NM=0; for X in 300 420 540 660 780; do adb shell input tap $X 399; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
 res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); scans x=300..780 on the folded line; hit x logged" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
 
 # 12b gutter-tap fold with the caret INSIDE the block: caret must move to the fold start line (no caret in a hidden line)
-unfoldall; goto 6; adb shell input tap 55 334; sleep 1.5; NC=$(LN); shot 222e-gutter-fold-caret-inside
+unfoldall; goto 6; adb shell input tap 55 399; sleep 1.5; NC=$(LN); shot 222e-gutter-fold-caret-inside
 res FOLD12 "gutter tap folds line 4 while the caret is on line 6: caret moves to the fold start (expects Ln 4, got Ln $NC); coordinates provisional" $([ "$NC" = 4 ] && echo 1 || echo 0) "222e-gutter-fold-caret-inside.png"
 
 # 13 (2e3b19e) folds survive a tab switch: fold line 4, open a new tab, Ctrl+Tab back (switchBy -> rebind), Down x2 from line 3 expects Ln 8
