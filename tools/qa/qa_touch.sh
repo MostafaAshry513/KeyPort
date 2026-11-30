@@ -208,6 +208,30 @@ txt "clear"; key enter; sleep 1.5; shot HF5-clear
 resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)" 1 "HF5-clear.png"
 adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
 res HF6 "Ctrl+P opens the palette after the terminal was used (input row present)" $(grep -qE 'text="(&gt;|>|)[^"]*"' "$OUT/hf6.xml" && grep -q 'EditText\|text="[^"]*"' "$OUT/hf6.xml" && echo 1 || echo 0) "HF6-palette.png (weak, judge image)"
+# ===== MB: on-screen menu bar (every shortcut needs a touch option in a proper place) =====
+fresh clear; sleep 1
+dump mb1 >/dev/null
+M1=0; for m in File Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1.xml" && M1=$((M1+1)); done
+res MB1 "top menu bar shows all menu groups (found $M1/10)" $([ "$M1" = 10 ] && echo 1 || echo 0) "mb1.xml"
+# MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
+tapt mb2a '^File$'; sleep 1; shot MB2-file-menu
+texts mb2b >/dev/null
+SV=$(grep -c 'text="Save"' "$OUT/mb2b.xml"); SC=$(grep -c 'text="Ctrl+S"' "$OUT/mb2b.xml")
+T0=$(grep -c 'text="untitled' "$OUT/mb2b.xml")
+tapt mb2c '^New File$'; sleep 1.5
+texts mb2d >/dev/null; T1=$(grep -c 'text="untitled' "$OUT/mb2d.xml")
+res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "MB2-file-menu.png"
+# MB3: terminal controls on the terminal pane header: + new, x close, panel hides when none left
+tapt mb3a '^Terminal$'; sleep 1; tapt mb3b '^New Terminal$'; sleep 3
+texts mb3c >/dev/null; H0=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3c.xml" | head -1)
+xy=$(tap_text mb3d '^\+$'); [ -n "$xy" ] && adb shell input tap $xy; sleep 2
+texts mb3e >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3e.xml" | head -1)
+res MB3 "Terminal menu > New Terminal opens the panel ('${H0:-none}') and the header + adds one ('${H1:-none}')" $([ "$H0" = "Terminal 1/1" ] && [ "$H1" = "Terminal 2/2" ] && echo 1 || echo 0) "mb3e.xml"
+xy=$(tap_text mb3f '^\u00D7$') && adb shell input tap $xy; sleep 2
+texts mb3g >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3g.xml" | head -1)
+xy=$(tap_text mb3h '^\u00D7$') && adb shell input tap $xy; sleep 2
+texts mb3i >/dev/null; H3=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3i.xml" | head -1); shot MB3-closed
+res MB3 "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}')" $([ "$H2" = "Terminal 1/1" ] && [ -z "$H3" ] && echo 1 || echo 0) "MB3-closed.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
 exit 0
