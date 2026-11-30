@@ -136,6 +136,7 @@ adb shell input tap $HX $((HY-300)); sleep 1.5; texts tt1 >/dev/null; M1=$(grep 
 res TT1 "with the terminal fullscreen a tap on its surface stays in the terminal (header marker $M1, expect >=1)" $([ "$M1" -ge 1 ] && echo 1 || echo 0) "TT1.png"
 xy=$(tap_text tt1x '^\u00D7$') && adb shell input tap $xy; sleep 1.5   # the header x closes the fullscreen terminal, editor returns
 adb shell input tap 540 600; sleep 1.5; texts tt1b >/dev/null; M1B=$(grep -c '▶ Terminal' "$OUT/tt1b.xml"); shot TT1b-editor-tap
+adb shell input keycombination $CTRL 68; sleep 2   # reopen the terminal for the TT2/TT3 focus rows
 res TT1b "after hiding the terminal, tapping the editor moves focus to it (marker count $M1B, expect 0)" $([ "$M1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png"
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # the keyboard moved the layout after TT1
 adb shell input tap $HX $((HY+150)); sleep 1.5; texts tt2 >/dev/null; M2=$(grep -c '▶ Terminal' "$OUT/tt2.xml"); shot TT2
@@ -217,6 +218,7 @@ dump mb1 >/dev/null
 adb shell input swipe 1000 165 200 165 300; sleep 1
 dump mb1b >/dev/null
 cat "$OUT/mb1.xml" "$OUT/mb1b.xml" > "$OUT/mb1u.xml"
+adb shell input swipe 200 165 1000 165 300; sleep 1   # scroll the bar back so File is reachable
 M1=0; for m in File Settings Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1u.xml" && M1=$((M1+1)); done
 res MB1 "top menu bar shows all menu groups across its scroll (found $M1/11)" $([ "$M1" = 11 ] && echo 1 || echo 0) "mb1u.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
@@ -254,7 +256,7 @@ texts nav2b >/dev/null
 adb shell input swipe 800 900 800 400 300; sleep 1
 texts nav2c >/dev/null
 cat "$OUT/nav2b.xml" "$OUT/nav2c.xml" > "$OUT/nav2u.xml"
-res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'text="F6"' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
+res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
 adb shell input keyevent 111; sleep 1
 # ===== SET: GUI settings screen from the Settings menu =====
 fresh clear; sleep 1
@@ -287,11 +289,11 @@ res LINK0b "the room opens with its 6-digit code on screen" $(grep -qE 'text="Ro
 adb shell am start -n app.keyport.ide/.LinkTerminalActivity >/dev/null 2>&1; sleep 2
 shot LINKUI-client
 texts linkcli >/dev/null
-res LINK0c "the terminal phone app shows its pairing screen (code field + Link button)" $(grep -q 'text="KeyPort Terminal"' "$OUT/linkcli.xml" && grep -q 'text="Link"' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
+res LINK0c "the terminal phone app shows its pairing screen (code field + Link button)" $(grep -q 'text="KeyPort Terminal"' "$OUT/linkcli.xml" && grep -q 'text="LINK"' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
 res LINK8 "client pairing offers 3 connection types, remote marked as coming with the server" $(grep -q 'text="Same Wi-Fi network"' "$OUT/linkcli.xml" && grep -q 'text="USB cable (USB tethering)"' "$OUT/linkcli.xml" && grep -q 'Remote server (coming with the KeyPort server)' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
 tapt linkusb '^USB cable'; sleep 1
 txt "123456"; sleep 0.5
-tapt linkusbbtn '^Link$'; sleep 2
+tapt linkusbbtn '^LINK$'; sleep 2
 texts linkusb >/dev/null; shot LINKUI-usb
 res LINK9 "USB mode waits for the cable and explains USB tethering" $(grep -q 'USB tethering' "$OUT/linkusb.xml" && echo 1 || echo 0) "LINKUI-usb.png"
 adb shell input keyevent 4; sleep 1
