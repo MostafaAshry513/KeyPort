@@ -76,7 +76,7 @@ cu() { local id n=0
 # implicit VIEW: no -n component. The system must pick KeyPort itself.
 viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; sleep 2; { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1
   # the system shows an Open with chooser (KeyPort, Chrome, HTML Viewer): pick KeyPort, Just once, as a user would
-  tapt vchoose '^KeyPort$' && tapt vonce '^Just once$'; }
+  tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; }
 selected() { # $1 dump, $2 name: 1 if the tab node with this text is selected
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -112,7 +112,7 @@ adb shell am start -a android.intent.action.VIEW -d "content://media/external/fi
 resm TV4 "VIEW of an unreadable uri: toast expected, app stays alive" 1 "TV4.png (judge toast)"
 # TV1d/TV5d/TV3d: a REAL granting source. The system Files app (DocumentsUI) opens the file with KeyPort (user flow: Files > Download > tap file > Open with KeyPort, Just once)
 adb push /tmp/ta.txt /sdcard/Download/tadl.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/tadl.txt >/dev/null 2>&1; sleep 2
-viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt vchoose '^KeyPort$' && tapt vonce '^Just once$'; sleep 5
+viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 5
   { echo "--- viewdoc $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml")
