@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -645,40 +646,50 @@ class MainActivity : ComponentActivity() {
         else -> "File"
     }
 
-    @androidx.compose.runtime.Composable
+    private val menuX = androidx.compose.runtime.mutableStateMapOf<String, Int>()
+    private var menuBarBottom by mutableStateOf(0)
+
+    @Composable
     private fun MenuBar() {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)
+                .onGloballyPositioned { menuBarBottom = it.boundsInRoot().bottom.toInt() },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (g in menuGroups) {
-                Box {
-                    Text(
-                        text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
-                        modifier = Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
-                            .clickable { openMenu = if (openMenu == g) null else g }.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                    if (openMenu == g) {
-                        androidx.compose.ui.window.Popup(alignment = Alignment.TopStart, onDismissRequest = { openMenu = null }) {
-                            Column(
-                                Modifier.width(280.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
-                            ) {
-                                for (c in commands.filter { menuGroupOf(it.name) == g }) {
-                                    Row(
-                                        Modifier.fillMaxWidth().clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
-                                        if (c.keys.isNotEmpty()) Text(c.keys, color = Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
+                Text(
+                    text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
+                    modifier = Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
+                        .clickable { openMenu = if (openMenu == g) null else g }.padding(horizontal = 8.dp, vertical = 4.dp)
+                        .onGloballyPositioned { menuX[g] = it.boundsInRoot().left.toInt() },
+                )
+            }
+        }
+    }
+
+    // The dropdown is an in-window overlay (not a Popup) so touch QA and accessibility see it in the same hierarchy.
+    @Composable
+    private fun MenuDropdown() {
+        val g = openMenu ?: return
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { openMenu = null })
+            Column(
+                Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset(menuX[g] ?: 0, menuBarBottom) }
+                    .width(280.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
+            ) {
+                for (c in commands.filter { menuGroupOf(it.name) == g }) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
+                        if (c.keys.isNotEmpty()) Text(c.keys, color = Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }
         }
     }
+
     private val terms = androidx.compose.runtime.mutableStateListOf<TerminalPane>()
     private var termIdx by mutableStateOf(0)
     private val term: TerminalPane? get() = terms.getOrNull(termIdx)
@@ -859,6 +870,7 @@ class MainActivity : ComponentActivity() {
                     }
                     preview?.let { MdView.Preview(it, previewScroll) }
                     bigViewer?.let { BigViewer.Content(it) }
+                    if (openMenu != null) MenuDropdown()
                     if (focus == Focus.PALETTE) Palette()
                 }
             }
