@@ -272,10 +272,12 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
         if (layout is FoldingLayout) {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); if (tapLine >= 0) return true }
+                MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); android.util.Log.i("KeyPort", "fold-gutter down x=${e.x.toInt()} y=${e.y.toInt()} hit=$tapLine"); if (tapLine >= 0) return true }
                 MotionEvent.ACTION_UP -> if (tapLine >= 0) {
                     val line = tapLine; tapLine = -1
-                    if (hitFold(e) == line) {
+                    val upHit = hitFold(e)
+                    android.util.Log.i("KeyPort", "fold-gutter up line=$line upHit=$upHit folded=${(layout as FoldingLayout).isFoldedStart(line)}")
+                    if (upHit == line) {
                         val fl = layout as FoldingLayout
                         if (fl.isFoldedStart(line)) fl.unfoldAt(line)
                         else foldable().filter { it.startLine == line }.maxByOrNull { it.endLine }?.let {
