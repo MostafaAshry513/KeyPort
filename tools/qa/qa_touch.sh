@@ -211,8 +211,8 @@ res HF6 "Ctrl+P opens the palette after the terminal was used (input row present
 # ===== MB: on-screen menu bar (every shortcut needs a touch option in a proper place) =====
 fresh clear; sleep 1
 dump mb1 >/dev/null
-M1=0; for m in File Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1.xml" && M1=$((M1+1)); done
-res MB1 "top menu bar shows all menu groups (found $M1/10)" $([ "$M1" = 10 ] && echo 1 || echo 0) "mb1.xml"
+M1=0; for m in File Settings Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1.xml" && M1=$((M1+1)); done
+res MB1 "top menu bar shows all menu groups (found $M1/11)" $([ "$M1" = 11 ] && echo 1 || echo 0) "mb1.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
 tapt mb2a '^File$'; sleep 1; shot MB2-file-menu
 texts mb2b >/dev/null
@@ -232,6 +232,34 @@ texts mb3g >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3g.xml" | hea
 xy=$(tap_text mb3h '^\u00D7$') && adb shell input tap $xy; sleep 2
 texts mb3i >/dev/null; H3=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3i.xml" | head -1); shot MB3-closed
 res MB3 "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}')" $([ "$H2" = "Terminal 1/1" ] && [ -z "$H3" ] && echo 1 || echo 0) "MB3-closed.png"
+
+# ===== NAV: keyboard focus cycles through every part, each part also on-screen (F6) =====
+fresh clear; sleep 1
+adb shell input keycombination $CTRL 68; sleep 2
+texts nav1a >/dev/null; P0=$(grep -c '▶' "$OUT/nav1a.xml")
+adb shell input keyevent 136; sleep 1
+texts nav1b >/dev/null; P1=$(grep -c '▶' "$OUT/nav1b.xml")
+adb shell input keyevent 136; sleep 1; texts nav1c >/dev/null; P2=$(grep -c '▶' "$OUT/nav1c.xml")
+P3=0; if [ "$P2" = 0 ]; then adb shell input keyevent 136; sleep 1; texts nav1d >/dev/null; P3=$(grep -c '▶' "$OUT/nav1d.xml"); fi
+res NAV1 "F6 moves focus out of the terminal (marker $P0 -> $P1) and cycles back to it within 3 presses ($P2/$P3)" $([ "$P0" -ge 1 ] && [ "$P1" = 0 ] && { [ "$P2" -ge 1 ] || [ "$P3" -ge 1 ]; } && echo 1 || echo 0) "nav1b.xml"
+fresh clear; sleep 1
+tapt nav2a '^View$'; sleep 1
+texts nav2b >/dev/null
+res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2b.xml" && grep -q 'text="F6"' "$OUT/nav2b.xml" && echo 1 || echo 0) "nav2b.xml"
+adb shell input keyevent 111; sleep 1
+# ===== SET: GUI settings screen from the Settings menu =====
+fresh clear; sleep 1
+tapt set1a '^Settings$'; sleep 1
+tapt set1b '^Open Settings$'; sleep 1.5
+texts set1c >/dev/null
+res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Theme"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
+tapt set1d '^quietlight$'; sleep 1.5
+texts set1e >/dev/null; TH=$(grep -c 'Ln [0-9]*, Col [0-9]*[^"]*quietlight' "$OUT/set1e.xml")
+res SET2 "tapping a theme in the picker applies it (status bar shows quietlight)" $([ "$TH" -ge 1 ] && echo 1 || echo 0) "set1e.xml"
+JS=$(adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | grep -c quietlight)
+res SET3 "the theme change persists to settings.json on disk (matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "-"
+tapt set1f '^darcula$'; sleep 1
+tapt set1g '^×$'; sleep 1
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
 exit 0
