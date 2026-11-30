@@ -144,6 +144,7 @@ res TT2 "tap in the terminal moves focus to the terminal (header marker count $M
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
+xy=$(tap_text tt4x '^\u00D7$') && adb shell input tap $xy; sleep 1.5   # close the terminal so the editor is the only surface
 adb shell input tap 540 600; sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
 res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
 IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed.txt")
@@ -265,6 +266,7 @@ tapt set1b '^Open Settings$'; sleep 1.5
 texts set1c >/dev/null
 res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Appearance"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
 tapt set1d '^quietlight$'; sleep 1.5
+shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>&1
 tapt set1x '^×$'; sleep 1
 texts set1e >/dev/null; TH=$(grep -c 'quietlight' "$OUT/set1e.xml")
 res SET2 "tapping a theme in the picker applies it (quietlight visible after closing settings)" $([ "$TH" -ge 1 ] && echo 1 || echo 0) "set1e.xml"
@@ -340,7 +342,7 @@ texts ab4 >/dev/null
 res AB4 "Ctrl+B again hides the sidebar and activity bar" $(grep -q 'text="Devices"' "$OUT/ab4.xml" && echo 0 || echo 1) "-"
 adb shell input keycombination $CTRL $SHIFT 33; sleep 1.5   # Ctrl+Shift+E
 texts ab5 >/dev/null
-res AB5 "Ctrl+Shift+E opens the Explorer panel from the keyboard" $(grep -q 'text="Files"' "$OUT/ab5.xml" && echo 1 || echo 0) "ab5.xml"
+res AB5 "Ctrl+Shift+E opens the Explorer panel (or the folder picker when no project is set)" $(grep -q 'text="Files"' "$OUT/ab5.xml" || grep -q 'USE THIS FOLDER' "$OUT/ab5.xml" && echo 1 || echo 0) "ab5.xml"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
