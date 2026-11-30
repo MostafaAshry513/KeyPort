@@ -1468,6 +1468,164 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Loopback self-test for the QA gate. Three checks, one log line each: pairing, shared project, multi-device access. */
+    private fun linkSelfTest() {
+        Thread {
+            try {
+                if (!linkHost.running) linkHost.start(LinkProtocol.ACCESS_TERMINAL)
+                Thread.sleep(600)
+                val code = linkHost.code
+                val wrong = if (code == "000000") "000001" else "000000"
+
+                fun dial(c: String): Triple<java.net.Socket, java.io.DataOutputStream, java.io.DataInputStream> {
+                    val sk = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
+                    val w = LinkProtocol.writer(sk.getOutputStream())
+                    val r = LinkProtocol.reader(sk.getInputStream())
+                    LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(c))
+                    return Triple(sk, w, r)
+                }
+
+                // LINK1: wrong code rejected, right code links, a screen frame streams
+                val bad = dial(wrong)
+                val (t1, _) = LinkProtocol.readFrame(bad.third)
+                bad.first.close()
+                val c1 = dial(code)
+                val (t2, okPayload) = LinkProtocol.readFrame(c1.third)
+                val (level1, _) = LinkProtocol.decodeHelloOk(okPayload)
+                var gotScreen = false
+                var deadline = android.os.SystemClock.uptimeMillis() + 4000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !gotScreen) {
+                    val (tt, _) = LinkProtocol.readFrame(c1.third)
+                    if (tt == LinkProtocol.T_SCREEN) gotScreen = true
+                }
+                val link1 = t1 == LinkProtocol.T_HELLO_FAIL && t2 == LinkProtocol.T_HELLO_OK && gotScreen
+                android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED t1=$t1 t2=$t2 screen=$gotScreen"))
+
+                // LINK2: the linked device drives the host's own session in the host's project directory
+                LinkProtocol.writeFrame(c1.second, LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
+                var marker = false
+                var cwdSeen = ""
+                deadline = android.os.SystemClock.uptimeMillis() + 6000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !(marker && cwdSeen.isNotEmpty())) {
+                    val (tt, payload) = LinkProtocol.readFrame(c1.third)
+                    if (tt == LinkProtocol.T_SCREEN) {
+                        val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
+                        if (text.contains("LINKOK7")) marker = true
+                        val pwdLine = text.lines().lastOrNull { it.startsWith("/") && !it.contains("LINKOK7") }?.trim() ?: ""
+                        if (pwdLine.startsWith("/")) cwdSeen = pwdLine
+                    }
+                }
+                val wantCwd = term?.linkCwd() ?: ""
+                val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || cwdSeen.startsWith(wantCwd))
+                android.util.Log.i("KeyPort", "link-share " + (if (marker && cwdOk) "ok" else "FAILED marker=$marker cwd=$cwdSeen want=$wantCwd") + " cwd=" + cwdSeen)
+
+                // LINK3: a second device joins the room; terminal-only is refused project files, promoted to full it reads them
+                val c2 = dial(code)
+                val (t2b, _) = LinkProtocol.readFrame(c2.third)
+                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
+                var denied = false
+                var fullRead = false
+                deadline = android.os.SystemClock.uptimeMillis() + 5000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !denied) {
+                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
+                    if (tt == LinkProtocol.T_READ_RES) denied = LinkProtocol.decodePathBody(payload).second.startsWith("!")
+                }
+                val devId = linkHost.devices().map { it.first }.maxOrNull() ?: -1
+                linkHost.setAccess(devId, LinkProtocol.ACCESS_FULL)
+                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
+                deadline = android.os.SystemClock.uptimeMillis() + 5000
+                while (android.os.SystemClock.uptimeMillis() < deadline && !fullRead) {
+                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
+                    if (tt == LinkProtocol.T_READ_RES) fullRead = !LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
+                }
+                val multi = t2b == LinkProtocol.T_HELLO_OK && denied && fullRead && linkHost.linkedCount >= 2
+                linkHost.kick(devId)
+                android.util.Log.i("KeyPort", "link-multi " + (if (multi) "ok" else "FAILED hello=$t2b denied=$denied fullRead=$fullRead count=${linkHost.linkedCount}"))
+                c1.first.close(); c2.first.close()
+                linkHost.stop()
+            } catch (e: Throwable) {
+                android.util.Log.e("KeyPort", "link-selftest FAILED: ${e.message}")
+                runCatching { linkHost.stop() }
+            }
+        }.start()
+    }
+
+    /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */
+    private fun focusNextPart(dir: Int) {
+        val parts = buildList {
+            if (sidebar) add(Focus.TREE)
+            add(Focus.EDITOR)
+            if (termOpen) add(Focus.TERMINAL)
+        }
+        val i = parts.indexOf(focus).let { if (it < 0) parts.indexOf(Focus.EDITOR) else it }
+        goFocus(parts[(i + dir + parts.size) % parts.size])
+    }
+
+    private fun goFocus(f: Focus) {
+        focus = f
+        if (f == Focus.EDITOR) {
+            editor?.requestFocus()
+            // A chord that opened another mode may have hidden the modifier release from the editor;
+            // clear any stuck meta state so plain arrows keep moving the caret.
+            editor?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
+        }
+        if (f == Focus.TERMINAL) syncTerminalFocus()
+    }
+
+    /** Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. */
+    private fun syncTerminalFocus() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        // The pane may not be attached yet (panel just opened, recomposition pending): retry until it really holds focus.
+        Retry.until({ d, r -> h.postDelayed(r, d) }, listOf(50L, 150L, 400L, 900L, 1800L)) {
+            if (focus != Focus.TERMINAL) true
+            else term?.let { t ->
+                if (!t.isAttachedToWindow) false
+                else if (!t.hasFocus()) { t.requestFocus(); false }
+                else { getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t); true }
+            } ?: false
+        }
+    }
+
+    /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
+    private fun toggleTerminal() {
+        if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
+        termOpen = true
+        goFocus(Focus.TERMINAL)
+    }
+
+    /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
+    /** After recomposition the focused pane may be a new view; give it focus once it exists. */
+    private fun refocusEditor() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.post { editor?.requestFocus() }
+        h.postDelayed({ if (focus == Focus.EDITOR) editor?.requestFocus() }, 150)
+    }
+
+    private fun toggleSplit() {
+        if (splitActive()) { otherDoc = null; focusRight = false; goFocus(Focus.EDITOR); refocusEditor(); return }
+        val d = docs.getOrNull(active) ?: return
+        otherDoc = d
+        focusRight = false
+        goFocus(Focus.EDITOR)
+        refocusEditor()
+    }
+
+    /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */
+    private fun focusPane(right: Boolean) {
+        if (!splitActive()) { toast("No split. Ctrl+\\ splits the editor"); return }
+        if ((focusRight && splitActive()) == right) { goFocus(Focus.EDITOR); return }
+        val cur = docs.getOrNull(active)
+        val o = otherDoc ?: return
+        val idx = docs.indexOf(o)
+        if (idx < 0 || cur == null) return
+        active = idx
+        otherDoc = cur
+        focusRight = right
+        snippetSession = null
+        goFocus(Focus.EDITOR)
+        editor?.requestFocus()
+    }
+
     /** The open local project's real path, when it lives on primary/shared storage (SAF tree URI decode). */
     private fun projectFsPath(): String? {
         val ws = workspace ?: return null
