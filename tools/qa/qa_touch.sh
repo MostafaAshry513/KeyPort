@@ -280,7 +280,7 @@ key enter; sleep 1.5
 shot LINKUI-access
 texts linkacc >/dev/null
 res LINK0 "pairing asks which access joining devices get, labeled honestly (terminal view only / full access)" $(grep -q 'text="Terminal view only (shell can still reach all project files)' "$OUT/linkacc.xml" && grep -q 'text="Full access' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
-key enter; sleep 2   # palette rows are keyboard-selected; first row (terminal view only) is highlighted
+tapt linkpick '^Terminal view only'; sleep 2   # palette rows are touch-selectable
 shot LINKUI-room
 texts linkroom >/dev/null
 res LINK0b "the room opens with its 6-digit code on screen" $(grep -qE 'text="Room code: [0-9]{6}' "$OUT/linkroom.xml" && echo 1 || echo 0) "LINKUI-room.png"
