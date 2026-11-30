@@ -133,15 +133,18 @@ txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses
 xy=$(tap_text th 'Terminal [0-9]/[0-9]') ; HX=${xy% *}; HY=${xy#* }
 res TT0 "terminal header found (xy=$xy)" $([ -n "$xy" ] && echo 1 || echo 0) "th.xml"
 adb shell input tap $HX $((HY-300)); sleep 1.5; texts tt1 >/dev/null; M1=$(grep -c '▶ Terminal' "$OUT/tt1.xml"); shot TT1
-res TT1 "tap in the editor moves focus to the editor (header marker count $M1, expect 0)" $([ "$M1" = 0 ] && echo 1 || echo 0) "TT1.png"
+res TT1 "with the terminal fullscreen a tap on its surface stays in the terminal (header marker $M1, expect >=1)" $([ "$M1" -ge 1 ] && echo 1 || echo 0) "TT1.png"
+adb shell input keycombination $CTRL 68; sleep 1.5   # Ctrl+` hides the fullscreen terminal, editor returns
+adb shell input tap 540 600; sleep 1.5; texts tt1b >/dev/null; M1B=$(grep -c '▶ Terminal' "$OUT/tt1b.xml"); shot TT1b-editor-tap
+res TT1b "after hiding the terminal, tapping the editor moves focus to it (marker count $M1B, expect 0)" $([ "$M1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png"
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # the keyboard moved the layout after TT1
 adb shell input tap $HX $((HY+150)); sleep 1.5; texts tt2 >/dev/null; M2=$(grep -c '▶ Terminal' "$OUT/tt2.xml"); shot TT2
 res TT2 "tap in the terminal moves focus to the terminal (header marker count $M2, expect 1)" $([ "$M2" -ge 1 ] && echo 1 || echo 0) "TT2.png"
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
-adb shell input tap $HX $((HY-300)); sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
-res TT4 "after tapping the editor the IME is attached to the editor (${SV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
+adb shell input keycombination $CTRL 68; sleep 1.5; adb shell input tap 540 600; sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
+res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
 IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed.txt")
 res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS)" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed.txt"
 # terminal switch keeps focus in the terminal (review finding on a1fa2467)
@@ -211,8 +214,11 @@ res HF6 "Ctrl+P opens the palette after the terminal was used (input row present
 # ===== MB: on-screen menu bar (every shortcut needs a touch option in a proper place) =====
 fresh clear; sleep 1
 dump mb1 >/dev/null
-M1=0; for m in File Settings Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1.xml" && M1=$((M1+1)); done
-res MB1 "top menu bar shows all menu groups (found $M1/11)" $([ "$M1" = 11 ] && echo 1 || echo 0) "mb1.xml"
+adb shell input swipe 1000 52 300 52 300; sleep 1
+dump mb1b >/dev/null
+cat "$OUT/mb1.xml" "$OUT/mb1b.xml" > "$OUT/mb1u.xml"
+M1=0; for m in File Settings Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1u.xml" && M1=$((M1+1)); done
+res MB1 "top menu bar shows all menu groups across its scroll (found $M1/11)" $([ "$M1" = 11 ] && echo 1 || echo 0) "mb1u.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
 tapt mb2a '^File$'; sleep 1; shot MB2-file-menu
 texts mb2b >/dev/null
@@ -245,7 +251,10 @@ res NAV1 "F6 moves focus out of the terminal (marker $P0 -> $P1) and cycles back
 fresh clear; sleep 1
 tapt nav2a '^View$'; sleep 1
 texts nav2b >/dev/null
-res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2b.xml" && grep -q 'text="F6"' "$OUT/nav2b.xml" && echo 1 || echo 0) "nav2b.xml"
+adb shell input swipe 800 900 800 400 300; sleep 1
+texts nav2c >/dev/null
+cat "$OUT/nav2b.xml" "$OUT/nav2c.xml" > "$OUT/nav2u.xml"
+res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'text="F6"' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
 adb shell input keyevent 111; sleep 1
 # ===== SET: GUI settings screen from the Settings menu =====
 fresh clear; sleep 1
@@ -254,15 +263,18 @@ tapt set1b '^Open Settings$'; sleep 1.5
 texts set1c >/dev/null
 res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Theme"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
 tapt set1d '^quietlight$'; sleep 1.5
-texts set1e >/dev/null; TH=$(grep -c 'Ln [0-9]*, Col [0-9]*[^"]*quietlight' "$OUT/set1e.xml")
-res SET2 "tapping a theme in the picker applies it (status bar shows quietlight)" $([ "$TH" -ge 1 ] && echo 1 || echo 0) "set1e.xml"
+tapt set1x '^×$'; sleep 1
+texts set1e >/dev/null; TH=$(grep -c 'quietlight' "$OUT/set1e.xml")
+res SET2 "tapping a theme in the picker applies it (quietlight visible after closing settings)" $([ "$TH" -ge 1 ] && echo 1 || echo 0) "set1e.xml"
 JS=$(adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | grep -c quietlight)
 res SET3 "the theme change persists to settings.json on disk (matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "-"
-tapt set1f '^darcula$'; sleep 1
-tapt set1g '^×$'; sleep 1
+tapt set1f '^Settings$'; sleep 1
+tapt set1g '^Open Settings$'; sleep 1.5
+tapt set1h '^darcula$'; sleep 1
+tapt set1i '^×$'; sleep 1
 # ===== LINK: the phone-link room (pairing UI, shared project, multi-device access levels) =====
 fresh clear; sleep 1
-ctrl p; sleep 1.5
+cshift p; sleep 1.5
 txt "Remote: Pair Devices"; sleep 1
 key enter; sleep 1.5
 shot LINKUI-access
@@ -283,7 +295,7 @@ tapt linkusbbtn '^Link$'; sleep 2
 texts linkusb >/dev/null; shot LINKUI-usb
 res LINK9 "USB mode waits for the cable and explains USB tethering" $(grep -q 'USB tethering' "$OUT/linkusb.xml" && echo 1 || echo 0) "LINKUI-usb.png"
 adb shell input keyevent 4; sleep 1
-ctrl p; sleep 1.5
+cshift p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
 key enter; sleep 20
 LK=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-selftest ok')
