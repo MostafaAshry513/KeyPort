@@ -134,7 +134,7 @@ xy=$(tap_text th 'Terminal [0-9]/[0-9]') ; HX=${xy% *}; HY=${xy#* }
 res TT0 "terminal header found (xy=$xy)" $([ -n "$xy" ] && echo 1 || echo 0) "th.xml"
 adb shell input tap $HX $((HY-300)); sleep 1.5; texts tt1 >/dev/null; M1=$(grep -c '▶ Terminal' "$OUT/tt1.xml"); shot TT1
 res TT1 "with the terminal fullscreen a tap on its surface stays in the terminal (header marker $M1, expect >=1)" $([ "$M1" -ge 1 ] && echo 1 || echo 0) "TT1.png"
-adb shell input keycombination $CTRL 68; sleep 1.5   # Ctrl+` hides the fullscreen terminal, editor returns
+xy=$(tap_text tt1x '^\u00D7$') && adb shell input tap $xy; sleep 1.5   # the header x closes the fullscreen terminal, editor returns
 adb shell input tap 540 600; sleep 1.5; texts tt1b >/dev/null; M1B=$(grep -c '▶ Terminal' "$OUT/tt1b.xml"); shot TT1b-editor-tap
 res TT1b "after hiding the terminal, tapping the editor moves focus to it (marker count $M1B, expect 0)" $([ "$M1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png"
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # the keyboard moved the layout after TT1
@@ -143,7 +143,7 @@ res TT2 "tap in the terminal moves focus to the terminal (header marker count $M
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
-adb shell input keycombination $CTRL 68; sleep 1.5; adb shell input tap 540 600; sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
+adb shell input tap 540 600; sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
 res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
 IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed.txt")
 res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS)" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed.txt"
@@ -214,7 +214,7 @@ res HF6 "Ctrl+P opens the palette after the terminal was used (input row present
 # ===== MB: on-screen menu bar (every shortcut needs a touch option in a proper place) =====
 fresh clear; sleep 1
 dump mb1 >/dev/null
-adb shell input swipe 1000 52 300 52 300; sleep 1
+adb shell input swipe 1000 165 200 165 300; sleep 1
 dump mb1b >/dev/null
 cat "$OUT/mb1.xml" "$OUT/mb1b.xml" > "$OUT/mb1u.xml"
 M1=0; for m in File Settings Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1u.xml" && M1=$((M1+1)); done
@@ -261,7 +261,7 @@ fresh clear; sleep 1
 tapt set1a '^Settings$'; sleep 1
 tapt set1b '^Open Settings$'; sleep 1.5
 texts set1c >/dev/null
-res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Theme"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
+res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Appearance"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
 tapt set1d '^quietlight$'; sleep 1.5
 tapt set1x '^×$'; sleep 1
 texts set1e >/dev/null; TH=$(grep -c 'quietlight' "$OUT/set1e.xml")
@@ -280,7 +280,7 @@ key enter; sleep 1.5
 shot LINKUI-access
 texts linkacc >/dev/null
 res LINK0 "pairing asks which access joining devices get, labeled honestly (terminal view only / full access)" $(grep -q 'text="Terminal view only (shell can still reach all project files)' "$OUT/linkacc.xml" && grep -q 'text="Full access' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
-tapt linkpick '^Terminal view only'; sleep 2
+key enter; sleep 2   # palette rows are keyboard-selected; first row (terminal view only) is highlighted
 shot LINKUI-room
 texts linkroom >/dev/null
 res LINK0b "the room opens with its 6-digit code on screen" $(grep -qE 'text="Room code: [0-9]{6}' "$OUT/linkroom.xml" && echo 1 || echo 0) "LINKUI-room.png"
