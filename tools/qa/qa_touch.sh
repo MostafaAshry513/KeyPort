@@ -73,10 +73,12 @@ cu() { local id n=0
     [ -z "$id" ] && { adb shell cmd media_provider scan-volume external_primary >/dev/null 2>&1; sleep 3; n=$((n+1)); }
   done
   [ -n "$id" ] && echo "content://media/external/file/$id"; }
-# implicit VIEW: no -n component. The system must pick KeyPort itself.
-viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; sleep 2; { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1
-  # the system shows an Open with chooser (KeyPort, Chrome, HTML Viewer): pick KeyPort, Just once, as a user would
-  tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; }
+# implicit VIEW through a real granting source: the system Files app (DocumentsUI) opens the file with KeyPort, as a user does
+# (Files > Download > tap file > Open with KeyPort, Just once). A shell `am start -d content://media/...` does not hand KeyPort a read grant, so it is not used for opens.
+for f in ta.txt tb.txt; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
+viewi() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "files-$1"
+  tapt "vf-$1" "^$1\$" || tapt "vf2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 3
+  { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 selected() { # $1 dump, $2 name: 1 if the tab node with this text is selected
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -133,10 +135,10 @@ res TT1 "tap in the editor moves focus to the editor (header marker count $M1, e
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # the keyboard moved the layout after TT1
 adb shell input tap $HX $((HY+150)); sleep 1.5; texts tt2 >/dev/null; M2=$(grep -c '▶ Terminal' "$OUT/tt2.xml"); shot TT2
 res TT2 "tap in the terminal moves focus to the terminal (header marker count $M2, expect 1)" $([ "$M2" -ge 1 ] && echo 1 || echo 0) "TT2.png"
-adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "mServedView|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
-SV=$(grep -m1 mServedView "$OUT/ime-term.txt")
+adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
+SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
-adb shell input tap $HX $((HY-300)); sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 mServedView "$OUT/ime-ed.txt")
+adb shell input tap $HX $((HY-300)); sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
 res TT4 "after tapping the editor the IME is attached to the editor (${SV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
 IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed.txt")
 res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS)" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed.txt"
@@ -152,7 +154,7 @@ xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
 adb shell input tap 300 $((TY+70)); sleep 1; S1=$(status g1)
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
-seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt $D/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/long.txt >/dev/null 2>&1
+seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
 viewi long.txt; sleep 5; H0=$(sha); adb shell input swipe $((SW/2)) $((SH/2)) $((SW/2)) $((SH/5)) 300; sleep 1; H1=$(sha); shot GT2-scrolled
 res GT2 "finger drag scrolls the editor (screen hash $H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "GT2-scrolled.png"
 # GT3 tab switching by touch
@@ -196,9 +198,10 @@ adb shell settings put system user_rotation 0; sleep 3; S3=$(status hf3)
 res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 1 || echo 0) "hf3.xml"
 xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); [ -z "$xy" ] && { ctrl j; sleep 3; xy=$(tap_text h4b 'Terminal [0-9]/[0-9]'); }
 adb shell input tap ${xy% *} $((${xy#* }+150)); sleep 2
-adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /sdcard/Download > /sdcard/Download/ls.txt'; key enter; sleep 2
+adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /system > /sdcard/Download/ls.txt'; key enter; sleep 2
 L=$(adb shell wc -c < /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
-res HF4 "'ls' style shell command works in the terminal (output file bytes '${L:-0}')" $([ "${L:-0}" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
+LB=$(adb shell grep -c '^bin$' /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
+res HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0}); the shared Download dir is not used because an app without storage permission sees none of its files" $([ "${L:-0}" -gt 0 ] 2>/dev/null && [ "${LB:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
 txt "clear"; key enter; sleep 1.5; shot HF5-clear
 resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)" 1 "HF5-clear.png"
 adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
