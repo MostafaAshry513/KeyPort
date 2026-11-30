@@ -74,7 +74,7 @@ cu() { local id n=0
   done
   [ -n "$id" ] && echo "content://media/external/file/$id"; }
 # implicit VIEW: no -n component. The system must pick KeyPort itself.
-viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; sleep 2
+viewi() { adb shell am start -a android.intent.action.VIEW -d "$(cu $1)" -t text/plain --grant-read-uri-permission 2>&1 | tee -a "$OUT/am-start.log" | tail -2; sleep 2; { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1
   # the system shows an Open with chooser (KeyPort, Chrome, HTML Viewer): pick KeyPort, Just once, as a user would
   tapt vchoose '^KeyPort$' && tapt vonce '^Just once$'; }
 selected() { # $1 dump, $2 name: 1 if the tab node with this text is selected
@@ -110,6 +110,19 @@ res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selec
 # TV4: VIEW of a file that cannot be read must toast, not silently do nothing
 adb shell am start -a android.intent.action.VIEW -d "content://media/external/file/99999999" -t text/plain --grant-read-uri-permission >/dev/null 2>&1; sleep 3; shot TV4
 resm TV4 "VIEW of an unreadable uri: toast expected, app stays alive" 1 "TV4.png (judge toast)"
+# TV1d/TV5d/TV3d: a REAL granting source. The system Files app (DocumentsUI) opens the file with KeyPort (user flow: Files > Download > tap file > Open with KeyPort, Just once)
+adb push /tmp/ta.txt /sdcard/Download/tadl.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/tadl.txt >/dev/null 2>&1; sleep 2
+viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt vchoose '^KeyPort$' && tapt vonce '^Just once$'; sleep 5
+  { echo "--- viewdoc $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
+adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
+N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml")
+res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "TV1d.png TV1d-files.png keyport-logcat.txt"
+ctrl w; sleep 2; texts tv5d >/dev/null; shot TV5d-recents
+RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml")
+res TV5d "Files-app VIEW: Recents shows tadl.txt (nodes $RN) not a numeric id (nodes $RB, expect 0)" $([ "$RN" -ge 1 ] && [ "$RB" = 0 ] && echo 1 || echo 0) "TV5d-recents.png"
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
+N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
+res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
 # touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
 fresh clear
 txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
