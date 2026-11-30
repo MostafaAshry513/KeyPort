@@ -48,6 +48,10 @@ res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] &
 # PTY0a: type "echo hi" + Enter at once after opening; one clean line expected (judge PTY0a.png)
 fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a
 resm PTY0a "echo hi + Enter typed right after opening gives one clean 'hi' line (judge PTY0a.png)" 1 "PTY0a.png"
+# PTY0a-hw: same with no soft keyboard (hardware keyboard mode, no IME resize) to test the IME-resize theory
+adb shell settings put secure show_ime_with_hard_keyboard 0; fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a-hw
+resm PTY0a-hw "echo hi typed with no IME shown (no resize): clean line? compare PTY0a.png (judge PTY0a-hw.png)" 1 "PTY0a-hw.png"
+adb shell settings put secure show_ime_with_hard_keyboard 1
 fresh clear; ctrl j; sleep 3
 # PTY0b: the very first command after the terminal opens must run (no throwaway before it)
 rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
