@@ -35,6 +35,8 @@ object LinkProtocol {
     const val T_READ_RES = 13   // host -> client: "path\ncontent" or "path\n!error"
     const val T_WRITE = 14      // client -> host: write a project file; payload: "path\ncontent"
     const val T_WRITE_RES = 15  // host -> client: "path\nok" or "path\n!error"
+    const val T_AUTH = 16       // both directions, plaintext: HMAC proof of session key + pairing code
+    const val T_SEC = 17        // both directions: AES-GCM frame; everything after the handshake
 
     /** Access levels a host grants a joining device at pairing; the host can change them per device later. */
     const val ACCESS_TERMINAL = "terminal"  // terminal screen only (default)
@@ -74,18 +76,26 @@ object LinkProtocol {
 
     // ---- payloads (pure) ----
 
-    fun encodeHello(code: String) = code.toByteArray(Charsets.UTF_8)
-    fun decodeHello(b: ByteArray) = String(b, Charsets.UTF_8).trim()
+    /** HELLO payload: the pairing code, then the client's ephemeral public key for the ECDH handshake. */
+    fun encodeHello(code: String, clientPub: String) = encodeText(code + "\n" + clientPub)
+    fun decodeHello(b: ByteArray): Pair<String, String> {
+        val t = decodeText(b)
+        val i = t.indexOf('\n')
+        return if (i < 0) t.trim() to "" else t.substring(0, i).trim() to t.substring(i + 1).trim()
+    }
 
     fun encodeText(s: String) = s.toByteArray(Charsets.UTF_8)
     fun decodeText(b: ByteArray) = String(b, Charsets.UTF_8)
 
-    /** HELLO_OK payload: the access level the host granted this device, then the host name. */
-    fun encodeHelloOk(level: String, hostName: String) = encodeText(level + "\n" + hostName)
-    fun decodeHelloOk(b: ByteArray): Pair<String, String> {
+    /** HELLO_OK payload: the granted access level, the host name, then the host's ephemeral public key. */
+    fun encodeHelloOk(level: String, hostName: String, hostPub: String) = encodeText(level + "\n" + hostName + "\n" + hostPub)
+    fun decodeHelloOk(b: ByteArray): Triple<String, String, String> {
         val t = decodeText(b)
         val i = t.indexOf('\n')
-        return if (i < 0) ACCESS_TERMINAL to t else t.substring(0, i) to t.substring(i + 1)
+        if (i < 0) return Triple(ACCESS_TERMINAL, t, "")
+        val j = t.indexOf('\n', i + 1)
+        if (j < 0) return Triple(t.substring(0, i), t.substring(i + 1), "")
+        return Triple(t.substring(0, i), t.substring(i + 1, j), t.substring(j + 1))
     }
 
     /** "path\nbody" payload used by the file frames. */

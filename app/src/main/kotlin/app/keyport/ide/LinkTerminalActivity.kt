@@ -31,7 +31,7 @@ import java.util.concurrent.Executors
 class LinkTerminalActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private val send = Executors.newSingleThreadExecutor()
-    @Volatile private var out: DataOutputStream? = null
+    @Volatile private var secure: LinkCrypto.Secure? = null
     @Volatile private var socket: Socket? = null
     @Volatile private var running = true
     @Volatile private var linked = false
@@ -127,15 +127,27 @@ class LinkTerminalActivity : Activity() {
                 val s = Socket(host, port)
                 val w = LinkProtocol.writer(s.getOutputStream())
                 val r = LinkProtocol.reader(s.getInputStream())
-                LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(code))
+                // Ephemeral ECDH handshake; the HMAC proof binds the pairing code into the session key.
+                val kp = LinkCrypto.newKeyPair()
+                val myPub = LinkCrypto.pubB64(kp)
+                LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(code, myPub))
                 val (t, payload) = LinkProtocol.readFrame(r)
                 when (t) {
                     LinkProtocol.T_HELLO_OK -> {
-                        socket = s; out = w; linked = true
-                        val (level, name) = LinkProtocol.decodeHelloOk(payload)
+                        val (level, name, hostPub) = LinkProtocol.decodeHelloOk(payload)
+                        val key = LinkCrypto.sessionKey(kp, hostPub)
+                        LinkProtocol.writeFrame(w, LinkProtocol.T_AUTH, LinkCrypto.confirm(key, "client", code, myPub, hostPub))
+                        val (at, authPayload) = LinkProtocol.readFrame(r)
+                        val expect = LinkCrypto.confirm(key, "host", code, myPub, hostPub)
+                        if (at != LinkProtocol.T_AUTH || !authPayload.contentEquals(expect)) {
+                            s.close()
+                            status("The editor phone failed verification - not linking")
+                            return@Thread
+                        }
+                        socket = s; secure = LinkCrypto.Secure(w, r, key); linked = true
                         access = level
                         ui.post { showTerminal(name) }
-                        readLoop(s, r)
+                        readLoop(s)
                     }
                     else -> {
                         s.close()
@@ -154,16 +166,17 @@ class LinkTerminalActivity : Activity() {
         ui.postDelayed({ if (running && !linked && code.length == 6) { status("Reconnecting..."); discover() } }, 2000)
     }
 
-    private fun readLoop(s: Socket, r: java.io.DataInputStream) {
+    private fun readLoop(s: Socket) {
+        val sec = secure ?: return
         try {
             while (running) {
-                val (t, payload) = LinkProtocol.readFrame(r)
+                val (t, payload) = sec.readFrame()
                 when (t) {
                     LinkProtocol.T_SCREEN -> {
                         val scr = LinkProtocol.decodeScreen(payload)
                         ui.post { termView?.setScreen(scr) }
                     }
-                    LinkProtocol.T_PING -> out?.let { o -> send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_PONG, ByteArray(0)) } } }
+                    LinkProtocol.T_PING -> send.execute { runCatching { sec.writeFrame(LinkProtocol.T_PONG, ByteArray(0)) } }
                     LinkProtocol.T_LIST_RES, LinkProtocol.T_READ_RES, LinkProtocol.T_WRITE_RES -> {
                         val (path, body) = LinkProtocol.decodePathBody(payload)
                         val h = filesHandler
@@ -176,7 +189,7 @@ class LinkTerminalActivity : Activity() {
         } catch (_: Throwable) { }
         linked = false
         runCatching { s.close() }
-        socket = null; out = null
+        socket = null; secure = null
         ui.post {
             if (running) {
                 showPairing("Link lost. Reconnecting with the same code...")
@@ -189,8 +202,8 @@ class LinkTerminalActivity : Activity() {
 
     private fun showTerminal(hostName: String) {
         val v = LinkTermView(this) { b ->
-            val o = out ?: return@LinkTermView
-            send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_KEY, b) } }
+            val o = secure ?: return@LinkTermView
+            send.execute { runCatching { o.writeFrame(LinkProtocol.T_KEY, b) } }
         }
         termView = v
         if (access == LinkProtocol.ACCESS_FULL) { showFullShell(v, hostName); return }
@@ -200,8 +213,8 @@ class LinkTerminalActivity : Activity() {
         v.post {
             cols = (v.width / v.charW).toInt().coerceIn(20, 400)
             rows = (v.height / v.lineH).toInt().coerceIn(6, 200)
-            val o = out ?: return@post
-            send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_RESIZE, LinkProtocol.encodeResize(cols, rows)) } }
+            val o = secure ?: return@post
+            send.execute { runCatching { o.writeFrame(LinkProtocol.T_RESIZE, LinkProtocol.encodeResize(cols, rows)) } }
         }
         android.widget.Toast.makeText(this, "Linked to $hostName (" + (if (access == LinkProtocol.ACCESS_FULL) "full access" else "terminal only") + ")", android.widget.Toast.LENGTH_SHORT).show()
     }
@@ -267,14 +280,14 @@ class LinkTerminalActivity : Activity() {
         fun open(p: String) {
             path = p
             pathLabel.text = "/" + p
-            val o = out ?: return
-            send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_LIST, LinkProtocol.encodeText(p)) } }
+            val o = secure ?: return
+            send.execute { runCatching { o.writeFrame(LinkProtocol.T_LIST, LinkProtocol.encodeText(p)) } }
         }
 
         private fun readFile(p: String) {
             pathLabel.text = "/$p (loading...)"
-            val o = out ?: return
-            send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_READ, LinkProtocol.encodeText(p)) } }
+            val o = secure ?: return
+            send.execute { runCatching { o.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText(p)) } }
         }
 
         private fun showEditor(p: String, content: String) {
@@ -285,9 +298,9 @@ class LinkTerminalActivity : Activity() {
             val save = Button(this@LinkTerminalActivity).apply {
                 text = "Save"
                 setOnClickListener {
-                    val o = out ?: return@setOnClickListener
+                    val o = secure ?: return@setOnClickListener
                     val body = ed.text.toString()
-                    send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_WRITE, LinkProtocol.encodePathBody(p, body)) } }
+                    send.execute { runCatching { o.writeFrame(LinkProtocol.T_WRITE, LinkProtocol.encodePathBody(p, body)) } }
                 }
             }
             val wrap = LinearLayout(this@LinkTerminalActivity).apply {
@@ -303,7 +316,7 @@ class LinkTerminalActivity : Activity() {
     override fun onDestroy() {
         running = false
         stopDiscovery()
-        out?.let { o -> send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_BYE, ByteArray(0)) } } }
+        secure?.let { o -> send.execute { runCatching { o.writeFrame(LinkProtocol.T_BYE, ByteArray(0)) } } }
         runCatching { socket?.close() }
         send.shutdown()
         runCatching { multicastLock?.let { if (it.isHeld) it.release() } }

@@ -6,7 +6,9 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
 import java.io.DataInputStream
-import java.io.DataOutputStream
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -15,10 +17,16 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Host half of the phone link, always the editor phone: it holds the project, files, storage and the
- * terminal PTY. It opens a room: a service named keyport-<6-digit code> over NSD. Several devices can
- * join the room with the code; each gets the room's access level (terminal-only by default, or the full
- * project) and the host can view them, change a device's access or kick it at any time. Access is
- * enforced here on the host: file frames from a terminal-only device are refused.
+ * terminal PTY. It opens a room: a service named keyport-<6-digit code> over NSD on the local Wi-Fi
+ * only (never the internet). Several devices can join with the code; each gets the room's access level
+ * (terminal-only by default, or the full project) and the host can view them, change a device's access
+ * (applies immediately) or kick it (which also rotates the code so the kicked device cannot rejoin).
+ * The code expires 10 minutes after the room opens and repeated wrong codes lock new joins for a
+ * minute. Every frame after pairing is AES-GCM encrypted with an ephemeral ECDH session key proven
+ * against the code.
+ *
+ * Note: terminal-only is a shared live terminal, not a sandbox - the shell runs on the host and can
+ * read the host's project. Only the access level for the file frames is enforced here.
  */
 class LinkHost(
     private val ctx: Context,
@@ -33,7 +41,7 @@ class LinkHost(
         fun write(path: String, content: String): String  // "ok" or "!error"
     }
 
-    class Client(val id: Int, val sock: Socket, val out: DataOutputStream, @Volatile var level: String, @Volatile var name: String)
+    class Client(val id: Int, val sock: Socket, @Volatile var secure: LinkCrypto.Secure?, @Volatile var level: String, @Volatile var name: String)
 
     @Volatile var code = LinkProtocol.newCode()
         private set
@@ -41,12 +49,18 @@ class LinkHost(
         private set
     /** Access level new devices join with; the host picks it when opening the room. */
     @Volatile var roomAccess: String = LinkProtocol.ACCESS_TERMINAL
+    /** The local Wi-Fi address the room listens on (never a public/internet interface). */
+    @Volatile var bindAddr: InetAddress? = null
+        private set
     val linkedCount: Int get() = clients.size
     private val clients = ConcurrentHashMap<Int, Client>()
     private val nextId = AtomicInteger(1)
     @Volatile private var server: ServerSocket? = null
     private var registration: NsdManager.RegistrationListener? = null
     private var lastSent: LinkProtocol.Screen? = null
+    private var openedAt = 0L
+    private var fails = 0
+    private var lockedUntil = 0L
     private val send = Executors.newSingleThreadExecutor()
     private val fileIo = Executors.newCachedThreadPool()
     private val ui = Handler(Looper.getMainLooper())
@@ -55,26 +69,44 @@ class LinkHost(
     fun devices(): List<Triple<Int, String, String>> =
         clients.values.sortedBy { it.id }.map { Triple(it.id, it.name, it.level) }
 
+    /** Access changes apply immediately: every file frame re-checks the device's level. */
     fun setAccess(id: Int, level: String) {
         clients[id]?.let { it.level = level; say() }
     }
 
+    /** Kicking also rotates the room code, so a kicked device cannot come back with the old code. */
     fun kick(id: Int) {
         clients.remove(id)?.let { c ->
-            send.execute { runCatching { LinkProtocol.writeFrame(c.out, LinkProtocol.T_BYE, ByteArray(0)) } }
+            send.execute { runCatching { c.secure?.writeFrame(LinkProtocol.T_BYE, ByteArray(0)) } }
             runCatching { c.sock.close() }
+            code = LinkProtocol.newCode()
+            server?.let { advertise(it.localPort) }
             say()
         }
+    }
+
+    /** The room's own Wi-Fi address, or null when there is no usable local network (no internet pairing). */
+    private fun wifiAddress(): InetAddress? {
+        val ifaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
+        val addrs = ifaces.filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+            .flatMap { it.inetAddresses.toList() }
+            .filter { it is Inet4Address && !it.isLoopbackAddress }
+        return addrs.firstOrNull { it.isSiteLocalAddress }
     }
 
     fun start(access: String = roomAccess) {
         if (running) { say(); return }
         roomAccess = access
+        val addr = wifiAddress()
+        if (addr == null) { ui.post { onState("No local Wi-Fi network - the room never opens to the internet") }; return }
+        bindAddr = addr
         running = true
         code = LinkProtocol.newCode()
+        openedAt = android.os.SystemClock.uptimeMillis()
+        fails = 0; lockedUntil = 0
         Thread({
             try {
-                val srv = ServerSocket(LinkProtocol.DEFAULT_PORT)
+                val srv = ServerSocket(LinkProtocol.DEFAULT_PORT, 50, addr)
                 server = srv
                 advertise(srv.localPort)
                 say()
@@ -94,37 +126,58 @@ class LinkHost(
         ui.post { onState(msg) }
     }
 
+    private fun fail(s: Socket, w: java.io.DataOutputStream, reason: String) {
+        runCatching { LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO_FAIL, LinkProtocol.encodeText(reason)) }
+        runCatching { s.close() }
+    }
+
     private fun onClient(s: Socket) {
         Thread({
+            val w = LinkProtocol.writer(s.getOutputStream())
             try {
                 val r = LinkProtocol.reader(s.getInputStream())
                 val (t, payload) = LinkProtocol.readFrame(r)
-                val w = LinkProtocol.writer(s.getOutputStream())
-                val claimed = if (t == LinkProtocol.T_HELLO) LinkProtocol.decodeHello(payload) else ""
+                val now = android.os.SystemClock.uptimeMillis()
+                val (claimed, clientPub) = if (t == LinkProtocol.T_HELLO) LinkProtocol.decodeHello(payload) else "" to ""
                 when {
-                    t != LinkProtocol.T_HELLO -> {
-                        LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO_FAIL, LinkProtocol.encodeText("pairing code expected")); s.close()
-                    }
+                    t != LinkProtocol.T_HELLO -> fail(s, w, "pairing code expected")
+                    now < lockedUntil -> fail(s, w, "too many attempts - try again in a minute")
+                    now - openedAt > 10 * 60 * 1000 -> fail(s, w, "room code expired - ask the host to reopen the room")
                     claimed != code -> {
-                        LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO_FAIL, LinkProtocol.encodeText("wrong code")); s.close()
+                        fails++
+                        if (fails >= 5) { fails = 0; lockedUntil = now + 60_000 }
+                        fail(s, w, "wrong code")
                     }
+                    clientPub.isEmpty() -> fail(s, w, "handshake incomplete")
                     else -> {
-                        val c = Client(nextId.getAndIncrement(), s, w, roomAccess, "device ${nextId.get() - 1}")
+                        // Ephemeral ECDH; the HMAC then binds the pairing code into the session key.
+                        val kp = LinkCrypto.newKeyPair()
+                        val hostPub = LinkCrypto.pubB64(kp)
+                        val key = LinkCrypto.sessionKey(kp, clientPub)
+                        val c = Client(nextId.getAndIncrement(), s, null, roomAccess, "device ${nextId.get() - 1}")
+                        LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO_OK, LinkProtocol.encodeHelloOk(c.level, android.os.Build.MODEL ?: "editor phone", hostPub))
+                        s.soTimeout = 5000
+                        val (at, authPayload) = LinkProtocol.readFrame(r)
+                        val expect = LinkCrypto.confirm(key, "client", code, clientPub, hostPub)
+                        if (at != LinkProtocol.T_AUTH || !authPayload.contentEquals(expect)) { runCatching { s.close() }; return@Thread }
+                        LinkProtocol.writeFrame(w, LinkProtocol.T_AUTH, LinkCrypto.confirm(key, "host", code, clientPub, hostPub))
+                        s.soTimeout = 0
+                        c.secure = LinkCrypto.Secure(w, r, key)
                         clients[c.id] = c
                         lastSent = null
-                        LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO_OK, LinkProtocol.encodeHelloOk(c.level, android.os.Build.MODEL ?: "editor phone"))
                         say()
-                        readLoop(c, r)
+                        readLoop(c)
                     }
                 }
             } catch (_: Throwable) { runCatching { s.close() } }
         }, "link-host-client").start()
     }
 
-    private fun readLoop(c: Client, r: DataInputStream) {
+    private fun readLoop(c: Client) {
+        val sec = c.secure ?: return
         try {
             while (running) {
-                val (t, payload) = LinkProtocol.readFrame(r)
+                val (t, payload) = sec.readFrame()
                 when (t) {
                     LinkProtocol.T_KEY -> ui.post { pane()?.linkInput(payload) }
                     LinkProtocol.T_RESIZE -> {
@@ -137,7 +190,7 @@ class LinkHost(
                         val (path, body) = LinkProtocol.decodePathBody(payload)
                         fileOp(c, LinkProtocol.T_WRITE_RES, LinkProtocol.encodeText(path)) { p -> io.write(p, body) }
                     }
-                    LinkProtocol.T_PING -> send.execute { runCatching { LinkProtocol.writeFrame(c.out, LinkProtocol.T_PONG, ByteArray(0)) } }
+                    LinkProtocol.T_PING -> send.execute { runCatching { sec.writeFrame(LinkProtocol.T_PONG, ByteArray(0)) } }
                     LinkProtocol.T_BYE -> { dropClient(c); return }
                     else -> { }
                 }
@@ -146,14 +199,15 @@ class LinkHost(
         dropClient(c)
     }
 
-    /** File frames are full-access only, enforced here on the host; work runs off the socket thread. */
+    /** File frames are full-access only, enforced here on the host on every request; work runs off the socket thread. */
     private fun fileOp(c: Client, resType: Int, payload: ByteArray, op: (String) -> String) {
         val path = LinkProtocol.decodePathBody(payload).first
         fileIo.execute {
             val body = if (c.level != LinkProtocol.ACCESS_FULL) "!this device is terminal-only"
                 else runCatching { op(path) }.getOrElse { "!error: ${it.javaClass.simpleName}" }
+            val sec = c.secure ?: return@execute
             send.execute {
-                runCatching { LinkProtocol.writeFrame(c.out, resType, LinkProtocol.encodePathBody(path, body)) }
+                runCatching { sec.writeFrame(resType, LinkProtocol.encodePathBody(path, body)) }
                     .onFailure { dropClient(c) }
             }
         }
@@ -179,7 +233,8 @@ class LinkHost(
                     lastSent = scr
                     val frame = LinkProtocol.encodeScreen(scr)
                     for (c in clients.values) {
-                        send.execute { runCatching { LinkProtocol.writeFrame(c.out, LinkProtocol.T_SCREEN, frame) }.onFailure { dropClient(c) } }
+                        val sec = c.secure ?: continue
+                        send.execute { runCatching { sec.writeFrame(LinkProtocol.T_SCREEN, frame) }.onFailure { dropClient(c) } }
                     }
                 }
             }
@@ -189,6 +244,8 @@ class LinkHost(
 
     private fun advertise(port: Int) {
         val nm = ctx.getSystemService(Context.NSD_SERVICE) as? NsdManager ?: return
+        registration?.let { runCatching { nm.unregisterService(it) } }
+        registration = null
         val info = NsdServiceInfo().apply {
             serviceName = "keyport-$code"
             serviceType = LinkProtocol.SERVICE_TYPE
@@ -207,7 +264,7 @@ class LinkHost(
     fun stop() {
         running = false
         for (c in clients.values.toList()) {
-            send.execute { runCatching { LinkProtocol.writeFrame(c.out, LinkProtocol.T_BYE, ByteArray(0)) } }
+            c.secure?.let { sec -> send.execute { runCatching { sec.writeFrame(LinkProtocol.T_BYE, ByteArray(0)) } } }
             runCatching { c.sock.close() }
         }
         clients.clear()

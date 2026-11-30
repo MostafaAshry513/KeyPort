@@ -1521,7 +1521,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun toggleLinkPairing() {
         if (linkHost.running) { linkHost.stop(); return }
         showList(listOf(
-            PRow("Terminal only" + if (linkAccessDefault != "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_TERMINAL) },
+            PRow("Terminal only (shared live terminal)" + if (linkAccessDefault != "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_TERMINAL) },
             PRow("Full access (project + files)" + if (linkAccessDefault == "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_FULL) },
         ), "New devices join with which access?")
     }
@@ -1629,46 +1629,63 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
     }
 
-    /** Loopback self-test for the QA gate. Three checks, one log line each: pairing, shared project, multi-device access. */
+    /**
+     * Loopback self-test for the QA gate, one log line per check:
+     * link-selftest (pairing + encrypted screen stream), link-share (the linked device drives the host's
+     * own session in the host's project directory), link-multi (two devices; access changes apply live),
+     * link-crypto (a bad HMAC proof is rejected), link-revoke (a kicked device cannot rejoin on the old
+     * code) and link-lockout (five wrong codes lock new joins for a minute).
+     */
     private fun linkSelfTest() {
         Thread {
             try {
                 if (!linkHost.running) linkHost.start(LinkProtocol.ACCESS_TERMINAL)
                 Thread.sleep(600)
-                val code = linkHost.code
-                val wrong = if (code == "000000") "000001" else "000000"
+                val addr = linkHost.bindAddr?.hostAddress ?: "127.0.0.1"
+                data class Pipe(val sock: java.net.Socket, val sec: LinkCrypto.Secure?, val rawR: java.io.DataInputStream, val rawW: java.io.DataOutputStream, val helloType: Int, val helloPayload: ByteArray)
 
-                fun dial(c: String): Triple<java.net.Socket, java.io.DataOutputStream, java.io.DataInputStream> {
-                    val sk = java.net.Socket("127.0.0.1", LinkProtocol.DEFAULT_PORT)
+                fun dial(c: String, goodAuth: Boolean = true): Pipe {
+                    val sk = java.net.Socket(addr, LinkProtocol.DEFAULT_PORT)
                     val w = LinkProtocol.writer(sk.getOutputStream())
                     val r = LinkProtocol.reader(sk.getInputStream())
-                    LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(c))
-                    return Triple(sk, w, r)
+                    val kp = LinkCrypto.newKeyPair()
+                    val myPub = LinkCrypto.pubB64(kp)
+                    LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(c, myPub))
+                    val (t, payload) = LinkProtocol.readFrame(r)
+                    if (t != LinkProtocol.T_HELLO_OK) return Pipe(sk, null, r, w, t, payload)
+                    val (_, _, hostPub) = LinkProtocol.decodeHelloOk(payload)
+                    val key = LinkCrypto.sessionKey(kp, hostPub)
+                    val proof = LinkCrypto.confirm(key, "client", c, myPub, hostPub)
+                    if (!goodAuth) proof[0] = (proof[0] + 1).toByte()
+                    LinkProtocol.writeFrame(w, LinkProtocol.T_AUTH, proof)
+                    if (!goodAuth) return Pipe(sk, null, r, w, t, payload)
+                    val (at, ap) = LinkProtocol.readFrame(r)
+                    if (at != LinkProtocol.T_AUTH || !ap.contentEquals(LinkCrypto.confirm(key, "host", c, myPub, hostPub)))
+                        return Pipe(sk, null, r, w, -1, payload)
+                    return Pipe(sk, LinkCrypto.Secure(w, r, key), r, w, t, payload)
                 }
 
-                // LINK1: wrong code rejected, right code links, a screen frame streams
-                val bad = dial(wrong)
-                val (t1, _) = LinkProtocol.readFrame(bad.third)
-                bad.first.close()
+                // LINK1: wrong code rejected, right code links, an encrypted screen frame streams
+                var code = linkHost.code
+                val wrong = if (code == "000000") "000001" else "000000"
+                val bad = dial(wrong); bad.sock.close()
                 val c1 = dial(code)
-                val (t2, okPayload) = LinkProtocol.readFrame(c1.third)
-                val (level1, _) = LinkProtocol.decodeHelloOk(okPayload)
                 var gotScreen = false
                 var deadline = android.os.SystemClock.uptimeMillis() + 4000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !gotScreen) {
-                    val (tt, _) = LinkProtocol.readFrame(c1.third)
+                while (android.os.SystemClock.uptimeMillis() < deadline && !gotScreen && c1.sec != null) {
+                    val (tt, _) = c1.sec.readFrame()
                     if (tt == LinkProtocol.T_SCREEN) gotScreen = true
                 }
-                val link1 = t1 == LinkProtocol.T_HELLO_FAIL && t2 == LinkProtocol.T_HELLO_OK && gotScreen
-                android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED t1=$t1 t2=$t2 screen=$gotScreen"))
+                val link1 = bad.helloType == LinkProtocol.T_HELLO_FAIL && c1.sec != null && gotScreen
+                android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED bad=${bad.helloType} sec=${c1.sec != null} screen=$gotScreen"))
 
                 // LINK2: the linked device drives the host's own session in the host's project directory
-                LinkProtocol.writeFrame(c1.second, LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
+                c1.sec?.writeFrame(LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
                 var marker = false
                 var cwdSeen = ""
                 deadline = android.os.SystemClock.uptimeMillis() + 6000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !(marker && cwdSeen.isNotEmpty())) {
-                    val (tt, payload) = LinkProtocol.readFrame(c1.third)
+                while (android.os.SystemClock.uptimeMillis() < deadline && !(marker && cwdSeen.isNotEmpty()) && c1.sec != null) {
+                    val (tt, payload) = c1.sec.readFrame()
                     if (tt == LinkProtocol.T_SCREEN) {
                         val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
                         if (text.contains("LINKOK7")) marker = true
@@ -1680,111 +1697,71 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || cwdSeen.startsWith(wantCwd))
                 android.util.Log.i("KeyPort", "link-share " + (if (marker && cwdOk) "ok" else "FAILED marker=$marker cwd=$cwdSeen want=$wantCwd") + " cwd=" + cwdSeen)
 
-                // LINK3: a second device joins the room; terminal-only is refused project files, promoted to full it reads them
+                // LINK3: a second device; terminal-only refused files, promoted reads them, demoted refused again (live access)
                 val c2 = dial(code)
-                val (t2b, _) = LinkProtocol.readFrame(c2.third)
-                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
-                var denied = false
-                var fullRead = false
-                deadline = android.os.SystemClock.uptimeMillis() + 5000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !denied) {
-                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
-                    if (tt == LinkProtocol.T_READ_RES) denied = LinkProtocol.decodePathBody(payload).second.startsWith("!")
+                var denied = false; var fullRead = false; var demoted = false
+                if (c2.sec != null) {
+                    c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
+                    deadline = android.os.SystemClock.uptimeMillis() + 5000
+                    while (android.os.SystemClock.uptimeMillis() < deadline && !denied) {
+                        val (tt, payload) = c2.sec.readFrame()
+                        if (tt == LinkProtocol.T_READ_RES) denied = LinkProtocol.decodePathBody(payload).second.startsWith("!")
+                    }
+                    val devId = linkHost.devices().map { it.first }.maxOrNull() ?: -1
+                    linkHost.setAccess(devId, LinkProtocol.ACCESS_FULL)
+                    c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
+                    deadline = android.os.SystemClock.uptimeMillis() + 5000
+                    while (android.os.SystemClock.uptimeMillis() < deadline && !fullRead) {
+                        val (tt, payload) = c2.sec.readFrame()
+                        if (tt == LinkProtocol.T_READ_RES) fullRead = !LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
+                    }
+                    linkHost.setAccess(devId, LinkProtocol.ACCESS_TERMINAL)
+                    c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
+                    deadline = android.os.SystemClock.uptimeMillis() + 5000
+                    while (android.os.SystemClock.uptimeMillis() < deadline && !demoted) {
+                        val (tt, payload) = c2.sec.readFrame()
+                        if (tt == LinkProtocol.T_READ_RES) demoted = LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
+                    }
+                    val multi = denied && fullRead && demoted && linkHost.linkedCount >= 2
+                    android.util.Log.i("KeyPort", "link-multi " + (if (multi) "ok" else "FAILED denied=$denied full=$fullRead demoted=$demoted count=${linkHost.linkedCount}"))
+
+                    // LINK5: kicking rotates the code - the kicked device cannot rejoin on the old one
+                    linkHost.kick(devId)
+                    Thread.sleep(300)
+                    val kicked = dial(code)
+                    val revoke = kicked.sec == null
+                    kicked.sock.close()
+                    android.util.Log.i("KeyPort", "link-revoke " + (if (revoke) "ok" else "FAILED: kicked device rejoined"))
+                    code = linkHost.code
+                    c2.sock.close()
+                } else {
+                    android.util.Log.e("KeyPort", "link-multi FAILED: second device could not link")
+                    android.util.Log.e("KeyPort", "link-revoke FAILED: skipped")
                 }
-                val devId = linkHost.devices().map { it.first }.maxOrNull() ?: -1
-                linkHost.setAccess(devId, LinkProtocol.ACCESS_FULL)
-                LinkProtocol.writeFrame(c2.second, LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
-                deadline = android.os.SystemClock.uptimeMillis() + 5000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !fullRead) {
-                    val (tt, payload) = LinkProtocol.readFrame(c2.third)
-                    if (tt == LinkProtocol.T_READ_RES) fullRead = !LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
-                }
-                val multi = t2b == LinkProtocol.T_HELLO_OK && denied && fullRead && linkHost.linkedCount >= 2
-                linkHost.kick(devId)
-                android.util.Log.i("KeyPort", "link-multi " + (if (multi) "ok" else "FAILED hello=$t2b denied=$denied fullRead=$fullRead count=${linkHost.linkedCount}"))
-                c1.first.close(); c2.first.close()
+
+                // LINK4: a client whose HMAC proof is wrong never gets a session
+                val tampered = dial(code, goodAuth = false)
+                var cryptoRejected = false
+                tampered.sock.soTimeout = 3000
+                try { LinkProtocol.readFrame(tampered.rawR) } catch (e: Throwable) { cryptoRejected = true }
+                if (!cryptoRejected) cryptoRejected = tampered.sock.isClosed
+                tampered.sock.close()
+                android.util.Log.i("KeyPort", "link-crypto " + (if (cryptoRejected) "ok" else "FAILED: bad HMAC accepted"))
+                c1.sock.close()
+
+                // LINK6: five wrong codes lock new joins for a minute, even with the right code
+                repeat(5) { dial(if (linkHost.code == "000000") "000001" else "000000").sock.close() }
+                Thread.sleep(300)
+                val locked = dial(linkHost.code)
+                val lockout = locked.helloType == LinkProtocol.T_HELLO_FAIL
+                locked.sock.close()
+                android.util.Log.i("KeyPort", "link-lockout " + (if (lockout) "ok" else "FAILED: joins still open after 5 wrong codes"))
                 linkHost.stop()
             } catch (e: Throwable) {
                 android.util.Log.e("KeyPort", "link-selftest FAILED: ${e.message}")
                 runCatching { linkHost.stop() }
             }
         }.start()
-    }
-
-    /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */
-    private fun focusNextPart(dir: Int) {
-        val parts = buildList {
-            if (sidebar) add(Focus.TREE)
-            add(Focus.EDITOR)
-            if (termOpen) add(Focus.TERMINAL)
-        }
-        val i = parts.indexOf(focus).let { if (it < 0) parts.indexOf(Focus.EDITOR) else it }
-        goFocus(parts[(i + dir + parts.size) % parts.size])
-    }
-
-    private fun goFocus(f: Focus) {
-        focus = f
-        if (f == Focus.EDITOR) {
-            editor?.requestFocus()
-            // A chord that opened another mode may have hidden the modifier release from the editor;
-            // clear any stuck meta state so plain arrows keep moving the caret.
-            editor?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
-        }
-        if (f == Focus.TERMINAL) syncTerminalFocus()
-    }
-
-    /** Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. */
-    private fun syncTerminalFocus() {
-        val h = android.os.Handler(android.os.Looper.getMainLooper())
-        // The pane may not be attached yet (panel just opened, recomposition pending): retry until it really holds focus.
-        Retry.until({ d, r -> h.postDelayed(r, d) }, listOf(50L, 150L, 400L, 900L, 1800L)) {
-            if (focus != Focus.TERMINAL) true
-            else term?.let { t ->
-                if (!t.isAttachedToWindow) false
-                else if (!t.hasFocus()) { t.requestFocus(); false }
-                else { getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t); true }
-            } ?: false
-        }
-    }
-
-    /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
-    private fun toggleTerminal() {
-        if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
-        termOpen = true
-        goFocus(Focus.TERMINAL)
-    }
-
-    /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
-    /** After recomposition the focused pane may be a new view; give it focus once it exists. */
-    private fun refocusEditor() {
-        val h = android.os.Handler(android.os.Looper.getMainLooper())
-        h.post { editor?.requestFocus() }
-        h.postDelayed({ if (focus == Focus.EDITOR) editor?.requestFocus() }, 150)
-    }
-
-    private fun toggleSplit() {
-        if (splitActive()) { otherDoc = null; focusRight = false; goFocus(Focus.EDITOR); refocusEditor(); return }
-        val d = docs.getOrNull(active) ?: return
-        otherDoc = d
-        focusRight = false
-        goFocus(Focus.EDITOR)
-        refocusEditor()
-    }
-
-    /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */
-    private fun focusPane(right: Boolean) {
-        if (!splitActive()) { toast("No split. Ctrl+\\ splits the editor"); return }
-        if ((focusRight && splitActive()) == right) { goFocus(Focus.EDITOR); return }
-        val cur = docs.getOrNull(active)
-        val o = otherDoc ?: return
-        val idx = docs.indexOf(o)
-        if (idx < 0 || cur == null) return
-        active = idx
-        otherDoc = cur
-        focusRight = right
-        snippetSession = null
-        goFocus(Focus.EDITOR)
-        editor?.requestFocus()
     }
 
     /** The open local project's real path, when it lives on primary/shared storage (SAF tree URI decode). */
