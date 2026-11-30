@@ -96,6 +96,22 @@ class LinkHost(
         return listOf(InetAddress.getLoopbackAddress()) + lan
     }
 
+    private fun bindOne(a: InetAddress): ServerSocket? {
+        repeat(4) { n ->
+            try {
+                val s = ServerSocket()
+                s.reuseAddress = true
+                s.bind(java.net.InetSocketAddress(a, LinkProtocol.DEFAULT_PORT), 50)
+                android.util.Log.i("KeyPort", "link-bind ok " + a.hostAddress)
+                return s
+            } catch (e: Throwable) {
+                android.util.Log.w("KeyPort", "link-bind FAILED " + a.hostAddress + " try " + n + ": " + e.message)
+                try { Thread.sleep(150) } catch (_: InterruptedException) { }
+            }
+        }
+        return null
+    }
+
     fun start(access: String = roomAccess) {
         if (running) { say(); return }
         roomAccess = access
@@ -105,7 +121,8 @@ class LinkHost(
         code = LinkProtocol.newCode()
         openedAt = android.os.SystemClock.uptimeMillis()
         fails = 0; lockedUntil = 0
-        val sockets = addrs.mapNotNull { a -> runCatching { ServerSocket(LinkProtocol.DEFAULT_PORT, 50, a) }.getOrNull() }
+        val sockets = addrs.mapNotNull { a -> bindOne(a) }
+        if (sockets.none { it.inetAddress.isLoopbackAddress }) android.util.Log.w("KeyPort", "link-bind: no loopback listener")
         if (sockets.isEmpty()) { running = false; ui.post { onState("Could not open the room on this network") }; return }
         servers = sockets
         advertise(sockets.first().localPort)
