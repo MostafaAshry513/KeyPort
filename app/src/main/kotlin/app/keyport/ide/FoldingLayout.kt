@@ -126,9 +126,8 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
 
     override fun getDownPosition(line: Int, column: Int): Long {
         val row = rowOfLine(line)
-        if (row + 1 >= getRowCount()) { android.util.Log.i("KeyPort", "fold-mv down line=$line col=$column row=$row rows=${getRowCount()} hidden=$hiddenTotal -> same line end"); return IntPair.pack(line, text.getColumnCount(line)) }
+        if (row + 1 >= getRowCount()) return IntPair.pack(line, text.getColumnCount(line))
         val nl = lineOfRow(row + 1)
-        android.util.Log.i("KeyPort", "fold-mv down line=$line col=$column row=$row rows=${getRowCount()} hidden=$hiddenTotal -> line=$nl col=${minOf(column, text.getColumnCount(nl))}")
         return IntPair.pack(nl, minOf(column, text.getColumnCount(nl)))
     }
 
