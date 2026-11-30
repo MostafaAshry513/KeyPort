@@ -1764,6 +1764,82 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }.start()
     }
 
+    /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */
+    private fun focusNextPart(dir: Int) {
+        val parts = buildList {
+            if (sidebar) add(Focus.TREE)
+            add(Focus.EDITOR)
+            if (termOpen) add(Focus.TERMINAL)
+        }
+        val i = parts.indexOf(focus).let { if (it < 0) parts.indexOf(Focus.EDITOR) else it }
+        goFocus(parts[(i + dir + parts.size) % parts.size])
+    }
+
+    private fun goFocus(f: Focus) {
+        focus = f
+        if (f == Focus.EDITOR) {
+            editor?.requestFocus()
+            // A chord that opened another mode may have hidden the modifier release from the editor;
+            // clear any stuck meta state so plain arrows keep moving the caret.
+            editor?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
+        }
+        if (f == Focus.TERMINAL) syncTerminalFocus()
+    }
+
+    /** Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. */
+    private fun syncTerminalFocus() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        // The pane may not be attached yet (panel just opened, recomposition pending): retry until it really holds focus.
+        Retry.until({ d, r -> h.postDelayed(r, d) }, listOf(50L, 150L, 400L, 900L, 1800L)) {
+            if (focus != Focus.TERMINAL) true
+            else term?.let { t ->
+                if (!t.isAttachedToWindow) false
+                else if (!t.hasFocus()) { t.requestFocus(); false }
+                else { getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t); true }
+            } ?: false
+        }
+    }
+
+    /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
+    private fun toggleTerminal() {
+        if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
+        termOpen = true
+        goFocus(Focus.TERMINAL)
+    }
+
+    /** Ctrl+\: show the current file in a second pane (same text, edits stay in sync); again closes the second pane. */
+    /** After recomposition the focused pane may be a new view; give it focus once it exists. */
+    private fun refocusEditor() {
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.post { editor?.requestFocus() }
+        h.postDelayed({ if (focus == Focus.EDITOR) editor?.requestFocus() }, 150)
+    }
+
+    private fun toggleSplit() {
+        if (splitActive()) { otherDoc = null; focusRight = false; goFocus(Focus.EDITOR); refocusEditor(); return }
+        val d = docs.getOrNull(active) ?: return
+        otherDoc = d
+        focusRight = false
+        goFocus(Focus.EDITOR)
+        refocusEditor()
+    }
+
+    /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */
+    private fun focusPane(right: Boolean) {
+        if (!splitActive()) { toast("No split. Ctrl+\\ splits the editor"); return }
+        if ((focusRight && splitActive()) == right) { goFocus(Focus.EDITOR); return }
+        val cur = docs.getOrNull(active)
+        val o = otherDoc ?: return
+        val idx = docs.indexOf(o)
+        if (idx < 0 || cur == null) return
+        active = idx
+        otherDoc = cur
+        focusRight = right
+        snippetSession = null
+        goFocus(Focus.EDITOR)
+        editor?.requestFocus()
+    }
+
     /** The open local project's real path, when it lives on primary/shared storage (SAF tree URI decode). */
     private fun projectFsPath(): String? {
         val ws = workspace ?: return null
