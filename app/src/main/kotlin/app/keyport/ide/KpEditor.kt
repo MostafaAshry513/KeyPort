@@ -150,8 +150,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         for (line in bps) {
             if (line >= text.lineCount) continue
             val row = fl?.rowOfLine(line) ?: line
-            val cy = row * rh - offsetY + rh / 2f
-            if (cy < -rh || cy > height + rh) continue
+            val cy = row * rh + rh / 2f
+            if (cy < offsetY - rh || cy > offsetY + height + rh) continue
             canvas.drawCircle(gutterX(0.75f), cy, rh * 0.17f, bpPaint)
         }
     }
@@ -196,7 +196,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
             if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh - drawOffY + rh / 2f
+            val cy = row * rh + rh / 2f
             arrowPath.reset()
             if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }
             else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
@@ -212,7 +212,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     private fun hitFold(e: MotionEvent): Int {
         val fl = layout as? FoldingLayout ?: return -1
-        for ((r, line) in chipRects) if (r.contains(e.x, e.y)) return line
+        for ((r, line) in chipRects) if (r.contains(e.x, e.y + offsetY)) return line
         if (isLineNumberEnabled && e.x < measureTextRegionOffset()) {
             val row = ((e.y + offsetY) / rowHeight).toInt()
             val line = fl.lineOfRow(row)
@@ -315,8 +315,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             try {
                 if (r.startLine >= text.lineCount) continue
                 val row = fl.rowOfLine(r.startLine)
-                val top = getRowTop(row) - drawOffY.toFloat()
-                if (top + rh < 0 || top > height) continue
+                val top = getRowTop(row).toFloat()
+                if (top + rh < drawOffY || top > drawOffY + height) continue
                 val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
                 val label = "... ${r.endLine - r.startLine}"
                 val w = foldText.measureText(label) + rh * 0.6f
@@ -354,13 +354,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                     val a = content.indexer.getCharPosition(s.start)
                     val b = content.indexer.getCharPosition(s.end)
                     if (a.line == b.line) {
-                        val y = getCharOffsetY(a.line, a.column)
-                        canvas.drawRect(getCharOffsetX(a.line, a.column), y - rh, getCharOffsetX(b.line, b.column), y, selPaint)
+                        val y = getCharOffsetY(a.line, a.column) + offsetY
+                        canvas.drawRect(getCharOffsetX(a.line, a.column) + offsetX, y - rh, getCharOffsetX(b.line, b.column) + offsetX, y, selPaint)
                     }
                 }
                 val h = content.indexer.getCharPosition(s.head)
-                val x = getCharOffsetX(h.line, h.column)
-                val y = getCharOffsetY(h.line, h.column)
+                val x = getCharOffsetX(h.line, h.column) + offsetX
+                val y = getCharOffsetY(h.line, h.column) + offsetY
                 canvas.drawRect(x, y - rh, x + 3f, y, caretPaint)
             } catch (_: Exception) { }
         }
