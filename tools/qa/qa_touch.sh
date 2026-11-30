@@ -260,6 +260,15 @@ JS=$(adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | 
 res SET3 "the theme change persists to settings.json on disk (matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "-"
 tapt set1f '^darcula$'; sleep 1
 tapt set1g '^×$'; sleep 1
+# ===== LINK: two-phone pairing self-test (loopback: wrong code rejected, right code links + streams a screen frame) =====
+fresh clear; sleep 1
+ctrl p; sleep 1.5
+txt "Remote: Link Self-Test"; sleep 1
+key enter; sleep 9
+LK=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-selftest ok')
+{ echo "--- link selftest"; adb logcat -d -s KeyPort:I 2>/dev/null | grep -i 'link'; } >> "$OUT/keyport-logcat.txt" 2>&1
+res LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" $([ "$LK" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
 exit 0
