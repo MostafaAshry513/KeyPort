@@ -287,6 +287,14 @@ LK3=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-multi ok')
 res LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" $([ "$LK" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 res LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" $([ "$LK2" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 res LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" $([ "$LK3" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+LK4=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-multi ok')
+LK5=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-crypto ok')
+LK6=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-revoke ok')
+LK7=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-lockout ok')
+res LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" $([ "$LK4" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+res LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" $([ "$LK5" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+res LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" $([ "$LK6" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+res LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" $([ "$LK7" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 # ===== QP: quick open with a folder open and a query typed (screenshot for review) =====
 fresh; sleep 2
 ctrl p; sleep 1.5
