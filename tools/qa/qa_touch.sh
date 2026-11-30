@@ -293,6 +293,7 @@ shot LINKUI-client
 texts linkcli >/dev/null
 res LINK0c "the terminal phone app shows its pairing screen (code field + Link button)" $(grep -q 'text="KeyPort Terminal"' "$OUT/linkcli.xml" && grep -q 'text="LINK"' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
 res LINK8 "client pairing offers 3 connection types, remote marked as coming with the server" $(grep -q 'text="Same Wi-Fi network"' "$OUT/linkcli.xml" && grep -q 'text="USB cable (USB tethering)"' "$OUT/linkcli.xml" && grep -q 'Remote server (coming with the KeyPort server)' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
+adb shell am start -n app.keyport.ide/.LinkTerminalActivity >/dev/null 2>&1; sleep 2   # make sure the client screen is in front
 tapt linkusb '^USB cable'; sleep 1
 txt "123456"; sleep 0.5
 tapt linkusbbtn '^LINK$'; sleep 2
