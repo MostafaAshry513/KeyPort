@@ -65,15 +65,17 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
 pal() { cshift p; sleep 1.2; txt "$1"; sleep 0.8; key enter; sleep 1.5; }          # run a command through the command palette
 ln()  { status "$1" | sed -E 's/Ln ([0-9]+).*/\1/'; }
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
+edready() { # cold-start race: retry until the editor really accepts a char, then reset to an empty doc
+  local i; for i in $(seq 1 12); do txt "a"; [ "$(col edr)" = 2 ] && { ctrl a; adb shell input keyevent 67; sleep 0.5; return 0; }; sleep 1; done; return 1; }
 three() { fresh clear; line "aaa"; line "bbb"; txt "ccc"; }   # 3 lines, caret at Ln 3 Col 4
 # --- editing ---
 three; adb shell input keycombination $SHIFT $ALT 20; sleep 1; ctrl end; sleep 1
 res EF01 "Duplicate line (Shift+Alt+Down): 3 lines -> 4 (Ctrl+End Ln $(ln e1))" $([ "$(ln e1)" = 4 ] && echo 1 || echo 0) "e1.xml"
 three; cshift k; ctrl end; sleep 1
 res EF02 "Delete line (Ctrl+Shift+K): 3 lines -> 2" $([ "$(ln e2)" = 2 ] && echo 1 || echo 0) "e2.xml"
-fresh clear; txt "a"; ctrl rb; sleep 1; C=$(col e3)
+fresh clear; edready; txt "a"; ctrl rb; sleep 1; C=$(col e3)
 res EF03 "Indent (Ctrl+]) moves the caret by the tab size (Col $C, expect 6)" $([ "$C" = 6 ] && echo 1 || echo 0) "e3.xml"
-fresh clear; txt "abc"; adb shell input keyevent 122; sleep 1; CS="$(col e3b0)"; for i in 1 2 3 4 5; do ctrl rb; sleep 1; CS="$CS $(col e3b$i)"; done
+fresh clear; edready; txt "abc"; adb shell input keyevent 122; sleep 1; CS="$(col e3b0)"; for i in 1 2 3 4 5; do ctrl rb; sleep 1; CS="$CS $(col e3b$i)"; done
 res EF03b "Ctrl+] x5 with the caret starting at Col 1 on a non-empty line (Cols: $CS, expect 1 5 9 13 17 21: starts at Col 1 on the line "abc", each Ctrl+] adds 4)" $([ "$CS" = "1 5 9 13 17 21" ] && echo 1 || echo 0) "e3b1.xml..e3b5.xml"
 three; ctrl g; txt 2; key enter; sleep 1
 res EF04 "Go to line (Ctrl+G 2) lands on Ln $(ln e4)" $([ "$(ln e4)" = 2 ] && echo 1 || echo 0) "e4.xml"
