@@ -139,8 +139,8 @@ jobs:
           { echo '## KeyPort QA gate - features, touch, e2e'; echo
             echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
             echo "features rc=${{ env.FEATURES_RC }}  touch rc=${{ env.TOUCH_RC }}  pty rc=${{ env.PTY_RC }}  e2e rc=${{ env.E2E_RC }}"; echo
-            cat gate-out/features/results.md 2>/dev/null; cat gate-out/touch/results.md 2>/dev/null
-            cat gate-out/pty/results.md 2>/dev/null; cat gate-out/e2e/results.md 2>/dev/null
+            cat gate-out/features/results.md 2>/dev/null || true; cat gate-out/touch/results.md 2>/dev/null || true
+            cat gate-out/pty/results.md 2>/dev/null || true; cat gate-out/e2e/results.md 2>/dev/null || true
             cat gate-out/e2e-skip.txt 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail on any FAIL row
@@ -248,7 +248,7 @@ jobs:
           { echo '## KeyPort QA gate - landscape and fold'; echo
             echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
             echo "landscape rc=${{ env.LANDSCAPE_RC }}  fold rc=${{ env.FOLD_RC }}"; echo
-            cat gate-out/landscape/results.md 2>/dev/null; cat gate-out/fold/results.md 2>/dev/null; } >> "$GITHUB_STEP_SUMMARY"
+            cat gate-out/landscape/results.md 2>/dev/null || true; cat gate-out/fold/results.md 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Fail on any FAIL row
         if: always()
