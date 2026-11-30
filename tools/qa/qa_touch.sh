@@ -276,6 +276,12 @@ adb shell am start -n app.keyport.ide/.LinkTerminalActivity >/dev/null 2>&1; sle
 shot LINKUI-client
 texts linkcli >/dev/null
 res LINK0c "the terminal phone app shows its pairing screen (code field + Link button)" $(grep -q 'text="KeyPort Terminal"' "$OUT/linkcli.xml" && grep -q 'text="Link"' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
+res LINK8 "client pairing offers 3 connection types, remote marked as coming with the server" $(grep -q 'text="Same Wi-Fi network"' "$OUT/linkcli.xml" && grep -q 'text="USB cable (USB tethering)"' "$OUT/linkcli.xml" && grep -q 'Remote server (coming with the KeyPort server)' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
+tapt linkusb '^USB cable'; sleep 1
+txt "123456"; sleep 0.5
+tapt linkusbbtn '^Link$'; sleep 2
+texts linkusb >/dev/null; shot LINKUI-usb
+res LINK9 "USB mode waits for the cable and explains USB tethering" $(grep -q 'USB tethering' "$OUT/linkusb.xml" && echo 1 || echo 0) "LINKUI-usb.png"
 adb shell input keyevent 4; sleep 1
 ctrl p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
