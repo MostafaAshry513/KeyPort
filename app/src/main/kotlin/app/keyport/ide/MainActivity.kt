@@ -1312,11 +1312,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun closeTerminal() {
-        if (terms.size <= 1) { toast("Last terminal: Ctrl+J hides the panel"); return }
-        val t = terms.removeAt(termIdx)
+        val t = terms.getOrNull(termIdx) ?: return
+        terms.removeAt(termIdx)
         t.shutdown()
-        termIdx = termIdx.coerceIn(0, terms.size - 1)
-        if (focus == Focus.TERMINAL) goFocus(Focus.TERMINAL)
+        termIdx = termIdx.coerceIn(0, (terms.size - 1).coerceAtLeast(0))
+        if (terms.isEmpty()) {
+            // No terminals left: close the panel too. A fresh shell starts the next time it opens.
+            termOpen = false
+            if (focus == Focus.TERMINAL) goFocus(Focus.EDITOR)
+        } else if (focus == Focus.TERMINAL) goFocus(Focus.TERMINAL)
     }
 
     private fun togglePanel() {
