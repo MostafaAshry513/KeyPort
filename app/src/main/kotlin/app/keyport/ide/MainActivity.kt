@@ -1117,6 +1117,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
     }
 
+    @androidx.compose.runtime.Composable
     private fun panelW() = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f).dp
 
     /** VS Code-style activity bar: the icon strip on the far left that picks the side panel. */
