@@ -45,6 +45,10 @@ fresh clear; ctrl j; sleep 3
 dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
 res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml"
 
+# PTY0a: type "echo hi" + Enter at once after opening; one clean line expected (judge PTY0a.png)
+fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a
+resm PTY0a "echo hi + Enter typed right after opening gives one clean 'hi' line (judge PTY0a.png)" 1 "PTY0a.png"
+fresh clear; ctrl j; sleep 3
 # PTY0b: the very first command after the terminal opens must run (no throwaway before it)
 rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
 F=$(rd pty0b.txt); res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/pty0b.txt"
