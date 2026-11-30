@@ -260,14 +260,41 @@ JS=$(adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | 
 res SET3 "the theme change persists to settings.json on disk (matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "-"
 tapt set1f '^darcula$'; sleep 1
 tapt set1g '^×$'; sleep 1
-# ===== LINK: two-phone pairing self-test (loopback: wrong code rejected, right code links + streams a screen frame) =====
+# ===== LINK: the phone-link room (pairing UI, shared project, multi-device access levels) =====
 fresh clear; sleep 1
 ctrl p; sleep 1.5
+txt "Remote: Pair Devices"; sleep 1
+key enter; sleep 1.5
+shot LINKUI-access
+texts linkacc >/dev/null
+res LINK0 "pairing asks which access joining devices get (Terminal only / Full access)" $(grep -q 'text="Terminal only' "$OUT/linkacc.xml" && grep -q 'text="Full access' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
+tapt linkpick '^Terminal only'; sleep 2
+shot LINKUI-room
+texts linkroom >/dev/null
+res LINK0b "the room opens with its 6-digit code on screen" $(grep -qE 'text="Room code: [0-9]{6}' "$OUT/linkroom.xml" && echo 1 || echo 0) "LINKUI-room.png"
+adb shell am start -n app.keyport.ide/.LinkTerminalActivity >/dev/null 2>&1; sleep 2
+shot LINKUI-client
+texts linkcli >/dev/null
+res LINK0c "the terminal phone app shows its pairing screen (code field + Link button)" $(grep -q 'text="KeyPort Terminal"' "$OUT/linkcli.xml" && grep -q 'text="Link"' "$OUT/linkcli.xml" && echo 1 || echo 0) "LINKUI-client.png"
+adb shell input keyevent 4; sleep 1
+ctrl p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
-key enter; sleep 9
+key enter; sleep 20
 LK=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-selftest ok')
+LK2=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-share ok')
+LK3=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-multi ok')
 { echo "--- link selftest"; adb logcat -d -s KeyPort:I 2>/dev/null | grep -i 'link'; } >> "$OUT/keyport-logcat.txt" 2>&1
 res LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" $([ "$LK" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+res LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" $([ "$LK2" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+res LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" $([ "$LK3" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+# ===== QP: quick open with a folder open and a query typed (screenshot for review) =====
+fresh; sleep 2
+ctrl p; sleep 1.5
+txt "qa_touch"; sleep 1.5
+shot QP-folder-query
+texts qpfq >/dev/null
+adb shell input keyevent 111; sleep 1
+res QP1 "Ctrl+P with a folder open shows matching project files for a typed query" $(grep -q 'text="qa_touch' "$OUT/qpfq.xml" && echo 1 || echo 0) "QP-folder-query.png"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
