@@ -1078,6 +1078,14 @@ class MainActivity : ComponentActivity() {
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Modifier keys always go to the focused view. If a chord opens another mode (Ctrl+Shift+P
+        // opens the palette) the release would otherwise be swallowed by that mode's branch, leaving
+        // the editor's meta-key state stuck, and plain arrow keys would extend instead of moving.
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT,
+            KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT,
+            KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> return super.dispatchKeyEvent(event)
+        }
         if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || event.keyCode == KeyEvent.KEYCODE_DPAD_UP)
             android.util.Log.i("KeyPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
         bigViewer?.let { v ->
@@ -1217,7 +1225,12 @@ class MainActivity : ComponentActivity() {
 
     private fun goFocus(f: Focus) {
         focus = f
-        if (f == Focus.EDITOR) editor?.requestFocus()
+        if (f == Focus.EDITOR) {
+            editor?.requestFocus()
+            // A chord that opened another mode may have hidden the modifier release from the editor;
+            // clear any stuck meta state so plain arrows keep moving the caret.
+            editor?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
+        }
         if (f == Focus.TERMINAL) syncTerminalFocus()
     }
 

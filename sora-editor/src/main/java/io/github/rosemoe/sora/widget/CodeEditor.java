@@ -3482,7 +3482,6 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
             }
         }
         CharPosition sel = movement.getPositionAfterMovement(this, pos);
-        android.util.Log.i("KeyPort", "mvsel " + movement + " from=" + pos.line + "," + pos.column + " to=" + sel.line + "," + sel.column);
         if (movement == SelectionMovement.PAGE_UP) {
             touchHandler.scrollBy(0f, -getHeight(), true);
         } else if (movement == SelectionMovement.PAGE_DOWN) {
