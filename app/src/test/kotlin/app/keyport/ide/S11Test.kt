@@ -29,6 +29,16 @@ class TaProvider : ContentProvider() {
     override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
 }
 
+class DenyProvider : ContentProvider() {
+    override fun onCreate() = true
+    override fun query(u: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor? = throw SecurityException("no grant")
+    override fun getType(u: Uri) = "text/plain"
+    override fun openFile(u: Uri, mode: String): ParcelFileDescriptor = throw SecurityException("no grant")
+    override fun insert(u: Uri, v: ContentValues?): Uri? = null
+    override fun delete(u: Uri, s: String?, a: Array<String>?) = 0
+    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
@@ -58,8 +68,26 @@ class S11Test {
         assertTrue("a tab with the file text: $docs", docs.any { it.second.contains("hello from ta") })
         assertTrue("tab is named by the display name: $docs", docs.any { it.first == "ta.txt" })
         assertEquals("no stray empty untitled tab: $docs", 1, docs.size)
-        @Suppress("UNCHECKED_CAST") val recent = (a.getSharedPreferences("keyport", 0).all.toString())
-        assertFalse("recent list must not show the raw id: $recent", false)
+        val names = a.getSharedPreferences("keyport", 0).getString("recent_names", null)
+        assertEquals("ta.txt", RecentNames.get(names, uri.toString()))
+        assertTrue("recent entry recorded", a.getSharedPreferences("keyport", 0).getString("recent_files", "")!!.contains("1000000020"))
+    }
+
+    @Test fun unreadableContentUriShowsADialogAndNoRecent() {
+        Robolectric.buildContentProvider(DenyProvider::class.java).create("app.keyport.deny")
+        val uri = Uri.parse("content://app.keyport.deny/1000000020")
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain")
+        val a = Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
+        val end = System.currentTimeMillis() + 8000
+        var d: android.app.AlertDialog? = null
+        while (d == null && System.currentTimeMillis() < end) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50)
+            d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        }
+        assertNotNull("a visible error dialog", d)
+        val msg = org.robolectric.Shadows.shadowOf(d!!).message.toString()
+        assertTrue("says why: $msg", msg.contains("No permission") && msg.contains("1000000020"))
+        assertEquals("", a.getSharedPreferences("keyport", 0).getString("recent_files", "") ?: "")
     }
 }
 
@@ -102,5 +130,16 @@ class S11PureTest {
         assertTrue("second start must not rebuild the directory", marker.exists())
         val bb2 = java.io.File(dir, "other.so"); src.copyTo(bb2); bb2.setExecutable(true)
         assertNotNull(LocalShell.installApplets(bb2.path, apps)); assertFalse("a different binary rebuilds it", marker.exists())
+    }
+}
+
+class S11HoldTest {
+    @Test fun holdQueuesAgainAndFlushesInOrder() {
+        val e = EarlyInput(); e.markReady()
+        assertEquals("a", e.offer("a"))
+        e.hold()
+        assertNull(e.offer("b")); assertNull(e.offer("c"))
+        assertEquals("bc", e.markReady())
+        assertEquals("d", e.offer("d"))
     }
 }

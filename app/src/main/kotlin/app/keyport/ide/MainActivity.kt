@@ -2721,7 +2721,7 @@ class MainActivity : ComponentActivity() {
         Thread {
             try {
                 val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) }
-                if (bytes == null) { runOnUiThread { toast("Cannot read file") }; return@Thread }
+                if (bytes == null) { runOnUiThread { openFailed("The file provider returned no data.", uri, IllegalStateException("null stream")) }; return@Thread }
                 val name = displayName(uri)
                 if (bytes.size > LargeFileStrategy.LIGHT_MAX_BYTES) {
                     showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") }
@@ -2743,11 +2743,21 @@ class MainActivity : ComponentActivity() {
                     pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
                 }
             } catch (e: SecurityException) {
-                runOnUiThread { toast("No permission to read this file (the sender did not grant access)") }
+                android.util.Log.w("KeyPort", "open $uri: no read permission", e)
+                runOnUiThread { openFailed("No permission to read this file. The app that sent it did not grant read access.", uri, e) }
             } catch (e: Exception) {
-                runOnUiThread { toast("Open failed: ${e.message}") }
+                android.util.Log.w("KeyPort", "open $uri failed", e)
+                runOnUiThread { openFailed("Open failed: ${e.message ?: e.javaClass.simpleName}", uri, e) }
             }
         }.start()
+    }
+
+    /** A failed open stays on screen until dismissed (a toast is easy to miss) and says which file and why. */
+    private fun openFailed(msg: String, uri: Uri, e: Throwable) {
+        runCatching {
+            android.app.AlertDialog.Builder(this).setTitle("Cannot open file")
+                .setMessage("$msg\n\n${uri}\n(${e.javaClass.simpleName})").setPositiveButton("OK", null).show()
+        }.onFailure { toast(msg) }
     }
 
     private fun save(saveAs: Boolean) {
