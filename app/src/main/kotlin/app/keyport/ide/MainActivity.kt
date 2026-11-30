@@ -229,6 +229,8 @@ class MainActivity : ComponentActivity() {
         Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
         Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
         Cmd("View: Focus Right Pane", "Ctrl+2") { focusPane(true) },
+        Cmd("View: Focus Next Part", "F6") { focusNextPart(1) },
+        Cmd("View: Focus Previous Part", "Shift+F6") { focusNextPart(-1) },
         Cmd("Terminal: Close Terminal", "Ctrl+Shift+W") { closeTerminal() },
         Cmd("Go: Recent Folders", "") { showRecentFolders() },
         Cmd("Go: Go to Line", "Ctrl+G") { gotoText = ""; focus = Focus.GOTO },
@@ -249,6 +251,7 @@ class MainActivity : ComponentActivity() {
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
+        Cmd("Settings: Open Settings", "") { showSettingsUi = true },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
         Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
@@ -352,7 +355,7 @@ class MainActivity : ComponentActivity() {
         "view.togglePanel" to { togglePanel() }, "view.toggleWrap" to { toggleWrap() },
         "view.zoomIn" to { zoom(2f) }, "view.zoomOut" to { zoom(-2f) }, "view.cycleTheme" to { cycleTheme() },
         "view.split" to { toggleSplit() }, "view.focusLeft" to { focusPane(false) }, "view.focusRight" to { focusPane(true) },
-        "settings.open" to { openSettings() }, "settings.keybindings" to { openKeybindings() },
+        "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() },
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
@@ -624,15 +627,16 @@ class MainActivity : ComponentActivity() {
     private var gotoText by mutableStateOf("")
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
-    private var fontSize = 14f
+    private var fontSize by mutableStateOf(14f)
     private val settingsFile by lazy { java.io.File(filesDir, "settings.json") }
-    private var tabSize = 4
-    private var wrap = false
+    private var tabSize by mutableIntStateOf(4)
+    private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
     private var openMenu by mutableStateOf<String?>(null)
+    private var showSettingsUi by mutableStateOf(false)
 
     /** Top menu groups: every palette command (and so every shortcut) gets an on-screen entry in a logical place. */
-    private val menuGroups = listOf("File", "Edit", "Search", "View", "Go", "Code", "Run", "Terminal", "Git", "Remote")
+    private val menuGroups = listOf("File", "Edit", "Search", "View", "Go", "Code", "Run", "Terminal", "Git", "Remote", "Settings")
     private fun menuGroupOf(name: String): String = when (name.substringBefore(":")) {
         "File", "Preferences" -> "File"
         "Edit" -> "Edit"
@@ -644,6 +648,7 @@ class MainActivity : ComponentActivity() {
         "Terminal" -> "Terminal"
         "Git" -> "Git"
         "Remote" -> "Remote"
+        "Settings" -> "Settings"
         else -> "File"
     }
 
@@ -686,6 +691,74 @@ class MainActivity : ComponentActivity() {
                         Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
                         if (c.keys.isNotEmpty()) Text(c.keys, color = Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1)
                     }
+                }
+            }
+        }
+    }
+
+    // ----- GUI settings screen (menu: Settings > Open Settings) -----
+
+    @androidx.compose.runtime.Composable
+    private fun SettingsSection(title: String) {
+        Text(title, color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun SettingsStepper(label: String, value: String, onStep: (Int) -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("\u2212", color = Color(0xFFDFE1E5), fontSize = 14.sp,
+                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(-1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            Text(value, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
+            Text("+", color = Color(0xFFDFE1E5), fontSize = 14.sp,
+                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun SettingsToggle(label: String, on: Boolean, onTap: () -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { onTap() }, verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(if (on) "ON" else "OFF", color = if (on) Color(0xFF6A8759) else Color(0xFF9DA0A8), fontSize = 12.sp,
+                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 3.dp))
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun SettingsScreen() {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().background(Color(0x88000000)).clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSettingsUi = false })
+            Column(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().heightIn(max = 500.dp)
+                    .background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Settings", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text("\u00D7", color = Color(0xFFDFE1E5), fontSize = 16.sp,
+                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { showSettingsUi = false }.padding(horizontal = 10.dp, vertical = 1.dp))
+                }
+                SettingsSection("Editor")
+                SettingsStepper("Font size", "${fontSize.toInt()}") { d -> changeSettings { it.copy(fontSize = it.fontSize + d) } }
+                SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
+                SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
+                SettingsSection("Files")
+                SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
+                SettingsSection("Appearance")
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Theme", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
+                    for (t in Syntax.themes) {
+                        Text(t, color = if (t == themeName) Color.White else Color(0xFF9DA0A8), fontSize = 12.sp,
+                            modifier = Modifier.padding(end = 6.dp).background(if (t == themeName) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(theme = t) } }.padding(horizontal = 8.dp, vertical = 3.dp))
+                    }
+                }
+                SettingsSection("Shortcuts")
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { showSettingsUi = false; openKeybindings() }, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Keyboard shortcuts (keybindings.json)", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("Ctrl+K Ctrl+S", color = Color(0xFF9DA0A8), fontSize = 11.sp)
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { showSettingsUi = false; openSettings() }, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Edit settings.json directly", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("Ctrl+,", color = Color(0xFF9DA0A8), fontSize = 11.sp)
                 }
             }
         }
@@ -744,6 +817,7 @@ class MainActivity : ComponentActivity() {
         autosave = prefs.getBoolean("autosave", false)
         tabSize = prefs.getInt("tab", 4)
         fontSize = prefs.getFloat("font", 14f)
+        wrap = prefs.getBoolean("wrap", false)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
@@ -875,6 +949,7 @@ class MainActivity : ComponentActivity() {
                     preview?.let { MdView.Preview(it, previewScroll) }
                     bigViewer?.let { BigViewer.Content(it) }
                     if (openMenu != null) MenuDropdown()
+                    if (showSettingsUi) SettingsScreen()
                     if (focus == Focus.PALETTE) Palette()
                 }
             }
@@ -1140,6 +1215,7 @@ class MainActivity : ComponentActivity() {
             return true
         }
         run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
             KeyEvent.KEYCODE_F5 -> { if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
@@ -1151,6 +1227,7 @@ class MainActivity : ComponentActivity() {
             !event.isCtrlPressed && !event.isAltPressed && snippetTab(event.isShiftPressed)) return true
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) snippetSession = null
         if (hoverText.isNotEmpty() && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { hoverText = ""; return true }
+        if (showSettingsUi && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { showSettingsUi = false; return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_SPACE && event.isCtrlPressed) {
             editor?.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java)?.requireCompletion()
             return true
@@ -1254,6 +1331,17 @@ class MainActivity : ComponentActivity() {
         }
         if (focus == Focus.TREE) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */
+    private fun focusNextPart(dir: Int) {
+        val parts = buildList {
+            if (sidebar) add(Focus.TREE)
+            add(Focus.EDITOR)
+            if (termOpen) add(Focus.TERMINAL)
+        }
+        val i = parts.indexOf(focus).let { if (it < 0) parts.indexOf(Focus.EDITOR) else it }
+        goFocus(parts[(i + dir + parts.size) % parts.size])
     }
 
     private fun goFocus(f: Focus) {
@@ -1971,10 +2059,19 @@ class MainActivity : ComponentActivity() {
         autosave = if (autosave) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF,
     )
 
+    /** Apply a settings change from the GUI: update live state, prefs and settings.json. */
+    private fun changeSettings(f: (Settings) -> Settings) {
+        val base = runCatching {
+            SettingsCodec.parse(if (settingsFile.exists()) settingsFile.readText() else "", settingsFromPrefs()).settings
+        }.getOrElse { settingsFromPrefs() }
+        applySettings(f(base).sanitized())
+        runCatching { settingsFile.writeText(settingsFromPrefs().toJson()) }
+    }
+
     private fun applySettings(s: Settings) {
         fontSize = s.fontSize; tabSize = s.tabSize; wrap = s.wordWrap
         autosave = s.autosave != AutosaveMode.OFF
-        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("autosave", autosave).apply()
+        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("autosave", autosave).putBoolean("wrap", wrap).apply()
         editor?.let { it.setTextSize(fontSize); it.tabWidth = tabSize; it.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
