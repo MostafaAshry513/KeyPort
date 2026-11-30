@@ -636,7 +636,7 @@ class MainActivity : ComponentActivity() {
     private var showSettingsUi by mutableStateOf(false)
 
     /** Top menu groups: every palette command (and so every shortcut) gets an on-screen entry in a logical place. */
-    private val menuGroups = listOf("File", "Edit", "Search", "View", "Go", "Code", "Run", "Terminal", "Git", "Remote", "Settings")
+    private val menuGroups = listOf("File", "Settings", "Edit", "Search", "View", "Go", "Code", "Run", "Terminal", "Git", "Remote")
     private fun menuGroupOf(name: String): String = when (name.substringBefore(":")) {
         "File", "Preferences" -> "File"
         "Edit" -> "Edit"
