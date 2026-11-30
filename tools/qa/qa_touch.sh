@@ -93,6 +93,10 @@ echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 S=$(selected tv1 ta.txt)
 res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (selected=$S; -1 = tab nodes expose no selected state, judge TV1.png)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
+# TV5: the tab is named ta.txt and Recents shows the same name (close the tab, read the welcome screen)
+texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w; sleep 2; texts tv5 >/dev/null; shot TV5-recents
+RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml")
+res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and Recents shows ta.txt (nodes $RN, numeric id nodes $RB, expect 0)" $([ "$TN" -ge 1 ] && [ "$RN" -ge 1 ] && [ "$RB" = 0 ] && echo 1 || echo 0) "TV5-recents.png"
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
