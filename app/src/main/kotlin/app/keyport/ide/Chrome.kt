@@ -87,7 +87,7 @@ fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier) {
  * Rows scroll and the selected row is kept in view using the measured row height.
  */
 @Composable
-fun PaletteView(header: String, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier) {
+fun PaletteView(header: String, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val topPad = if (maxHeight < 480.dp) 4.dp else 48.dp
         val maxH = (maxHeight - topPad - 4.dp).coerceAtLeast(80.dp)
@@ -113,6 +113,7 @@ fun PaletteView(header: String, hint: String, labels: List<String>, selected: In
                             l, fontSize = 13.sp, maxLines = 1,
                             color = if (i == selected) Color.White else Color(0xFFB0B3B8),
                             modifier = Modifier.fillMaxWidth()
+                                .clickable { onRowTap(i) }
                                 .onSizeChanged { if (i == 0) rowH = it.height }
                                 .background(if (i == selected) Color(0xFF2E436E) else Color.Transparent)
                                 .padding(horizontal = 10.dp, vertical = 5.dp),

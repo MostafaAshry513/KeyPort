@@ -236,7 +236,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("View: Git Panel", "") { showSidePanel(SidePanel.GIT) },
         Cmd("View: Run Panel", "") { showSidePanel(SidePanel.RUN) },
         Cmd("View: Devices Panel", "") { showSidePanel(SidePanel.DEVICES) },
-        Cmd("View: Focus Terminal / Editor", "Ctrl+`") { toggleTerminal() },
+        Cmd("View: Toggle Terminal", "Ctrl+`") { toggleTerminal() },
         Cmd("View: Show / Hide Terminal Panel", "Ctrl+J") { togglePanel() },
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
@@ -1306,7 +1306,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             else -> ""
         }
         val header = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588"
-        PaletteView(header, hint, palRows.map { it.label }, paletteSel)
+        PaletteView(header, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
+            paletteSel = i
+            val r = palRows.getOrNull(i)
+            if (r != null && r.stay) r.run() else { goFocus(Focus.EDITOR); r?.run?.invoke() }
+        })
     }
 
     @androidx.compose.runtime.Composable
@@ -1804,7 +1808,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
     private fun toggleTerminal() {
-        if (focus == Focus.TERMINAL) { goFocus(Focus.EDITOR); return }
+        if (focus == Focus.TERMINAL) { termOpen = false; goFocus(Focus.EDITOR); return }
         termOpen = true
         goFocus(Focus.TERMINAL)
     }
