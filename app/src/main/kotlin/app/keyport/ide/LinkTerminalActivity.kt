@@ -38,6 +38,8 @@ class LinkTerminalActivity : Activity() {
     private var discovery: NsdManager.DiscoveryListener? = null
     private var termView: LinkTermView? = null
     private var statusView: TextView? = null
+    private var access = LinkProtocol.ACCESS_TERMINAL
+    private var filesHandler: ((Int, String, String) -> Unit)? = null
     private var code = ""
     private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var cols = 80
@@ -130,7 +132,8 @@ class LinkTerminalActivity : Activity() {
                 when (t) {
                     LinkProtocol.T_HELLO_OK -> {
                         socket = s; out = w; linked = true
-                        val name = LinkProtocol.decodeText(payload)
+                        val (level, name) = LinkProtocol.decodeHelloOk(payload)
+                        access = level
                         ui.post { showTerminal(name) }
                         readLoop(s, r)
                     }
@@ -161,6 +164,11 @@ class LinkTerminalActivity : Activity() {
                         ui.post { termView?.setScreen(scr) }
                     }
                     LinkProtocol.T_PING -> out?.let { o -> send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_PONG, ByteArray(0)) } } }
+                    LinkProtocol.T_LIST_RES, LinkProtocol.T_READ_RES, LinkProtocol.T_WRITE_RES -> {
+                        val (path, body) = LinkProtocol.decodePathBody(payload)
+                        val h = filesHandler
+                        if (h != null) ui.post { h(t, path, body) }
+                    }
                     LinkProtocol.T_BYE -> throw java.io.EOFException("host said bye")
                     else -> { }
                 }
@@ -185,6 +193,7 @@ class LinkTerminalActivity : Activity() {
             send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_KEY, b) } }
         }
         termView = v
+        if (access == LinkProtocol.ACCESS_FULL) { showFullShell(v, hostName); return }
         setContentView(v)
         v.isFocusable = true; v.isFocusableInTouchMode = true
         v.requestFocus()
@@ -194,7 +203,101 @@ class LinkTerminalActivity : Activity() {
             val o = out ?: return@post
             send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_RESIZE, LinkProtocol.encodeResize(cols, rows)) } }
         }
-        android.widget.Toast.makeText(this, "Linked to $hostName", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, "Linked to $hostName (" + (if (access == LinkProtocol.ACCESS_FULL) "full access" else "terminal only") + ")", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------------- full-access mode: the shared project on this phone ----------------
+
+    /** Full access: a top bar switches between the host's terminal and the shared project's files. */
+    private fun showFullShell(termV: View, hostName: String) {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1E1F22.toInt()) }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(0xFF252629.toInt()) }
+        val filesBtn = Button(this).apply { text = "Files" }
+        val termBtn = Button(this).apply { text = "Terminal" }
+        bar.addView(termBtn); bar.addView(filesBtn)
+        val body = android.widget.FrameLayout(this)
+        root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        val filesView = LinkFilesView(filesBtn)
+        termBtn.setOnClickListener { body.removeAllViews(); body.addView(termV); termV.requestFocus() }
+        filesBtn.setOnClickListener { body.removeAllViews(); body.addView(filesView.root); filesView.open("") }
+        body.addView(termV)
+        setContentView(root)
+        termV.post { termV.requestFocus() }
+        android.widget.Toast.makeText(this, "Linked to $hostName (full access)", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    /** Project files browser/editor for full-access devices. */
+    private inner class LinkFilesView(back: View) {
+        val root = LinearLayout(this@LinkTerminalActivity).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1E1F22.toInt()) }
+        private val pathLabel = TextView(this@LinkTerminalActivity).apply { textSize = 12f; setTextColor(0xFF9DA0A8.toInt()); setPadding(16, 8, 16, 4) }
+        private val list = android.widget.ListView(this@LinkTerminalActivity)
+        private var path = ""
+        private var entries = listOf<Pair<Boolean, String>>()  // isDir, name
+
+        init {
+            val head = LinearLayout(this@LinkTerminalActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            val up = Button(this@LinkTerminalActivity).apply { text = ".."; setOnClickListener { open(path.substringBeforeLast('/', "")) } }
+            head.addView(up)
+            root.addView(head, LinearLayout.LayoutParams(-1, -2))
+            root.addView(pathLabel, LinearLayout.LayoutParams(-1, -2))
+            root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+            list.setOnItemClickListener { _, _, i, _ ->
+                val (isDir, name) = entries.getOrNull(i) ?: return@setOnItemClickListener
+                val sub = if (path.isEmpty()) name else "$path/$name"
+                if (isDir) open(sub) else readFile(sub)
+            }
+            filesHandler = { t, p, body ->
+                if (t == LinkProtocol.T_LIST_RES && p == path) {
+                    if (body.startsWith("!")) pathLabel.text = body
+                    else {
+                        entries = body.lines().filter { it.length > 2 }.map { (it[0] == 'd') to it.substring(2) }
+                        list.adapter = android.widget.ArrayAdapter(this@LinkTerminalActivity, android.R.layout.simple_list_item_1,
+                            entries.map { (d, n) -> if (d) "\u25B8 $n/" else n })
+                    }
+                } else if (t == LinkProtocol.T_READ_RES) {
+                    val (fp, content) = p to body
+                    if (content.startsWith("!")) pathLabel.text = content else showEditor(fp, content)
+                } else if (t == LinkProtocol.T_WRITE_RES) {
+                    android.widget.Toast.makeText(this@LinkTerminalActivity, if (body == "ok") "Saved $p" else body, android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        fun open(p: String) {
+            path = p
+            pathLabel.text = "/" + p
+            val o = out ?: return
+            send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_LIST, LinkProtocol.encodeText(p)) } }
+        }
+
+        private fun readFile(p: String) {
+            pathLabel.text = "/$p (loading...)"
+            val o = out ?: return
+            send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_READ, LinkProtocol.encodeText(p)) } }
+        }
+
+        private fun showEditor(p: String, content: String) {
+            val ed = EditText(this@LinkTerminalActivity).apply {
+                setText(content); typeface = Fonts.mono(this@LinkTerminalActivity); textSize = 13f
+                setTextColor(0xFFDFE1E5.toInt()); setBackgroundColor(0xFF1E1F22.toInt()); gravity = android.view.Gravity.TOP
+            }
+            val save = Button(this@LinkTerminalActivity).apply {
+                text = "Save"
+                setOnClickListener {
+                    val o = out ?: return@setOnClickListener
+                    val body = ed.text.toString()
+                    send.execute { runCatching { LinkProtocol.writeFrame(o, LinkProtocol.T_WRITE, LinkProtocol.encodePathBody(p, body)) } }
+                }
+            }
+            val wrap = LinearLayout(this@LinkTerminalActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(save, LinearLayout.LayoutParams(-2, -2))
+                addView(android.widget.ScrollView(this@LinkTerminalActivity).apply { addView(ed) }, LinearLayout.LayoutParams(-1, 0, 1f))
+            }
+            root.removeAllViews()
+            root.addView(wrap, LinearLayout.LayoutParams(-1, -1))
+        }
     }
 
     override fun onDestroy() {

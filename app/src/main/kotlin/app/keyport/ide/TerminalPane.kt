@@ -33,6 +33,13 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private val io = Executors.newSingleThreadExecutor()
     private val renderer = TerminalRenderer((14 * ctx.resources.displayMetrics.scaledDensity).toInt(), Fonts.mono(ctx))
     private var emu: TerminalEmulator? = null
+
+    /** Set by the activity: the open project's real filesystem path, so shells start in the project. */
+    var projectPathProvider: (() -> String?)? = null
+    private var startedCwd = ""
+
+    /** The directory the running shell started in (the shared project's directory when one is open). */
+    fun linkCwd(): String = startedCwd
     /** Real PTY shell for the local tab (null: toy prompt, or ssh). */
     private var shell: TerminalSession? = null
     /** Called on any touch so the host moves app focus to this pane and shows the keyboard. */
@@ -107,6 +114,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private fun startShell(cols: Int, rows: Int): Boolean {
         return try {
             val home = context.filesDir.absolutePath
+            val cwd = projectPathProvider?.invoke()?.takeIf { java.io.File(it).isDirectory } ?: home
+            startedCwd = cwd
             java.io.File(home, "tmp").mkdirs()
             val rc = java.io.File(home, "shrc")
             val bb = java.io.File(context.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
@@ -114,7 +123,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             val applets = java.io.File(home, "bin")
             if (LocalShell.isBusybox(sh)) sh = LocalShell.installApplets(sh, applets) ?: LocalShell.SYSTEM_SH
             rc.writeText(LocalShell.rc(LocalShell.isBusybox(sh)))
-            val s = TerminalSession(sh, home, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
+            val s = TerminalSession(sh, cwd, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
             s.updateSize(cols, rows)
             val e = s.emulator ?: return false
             early.reset()
