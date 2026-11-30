@@ -265,7 +265,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
         if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
-            android.util.Log.i("KeyPort", "ed-key code=$keyCode hasFocus=$hasFocus line=${cursor.leftLine}")
+            android.util.Log.i("KeyPort", "ed-key code=$keyCode hasFocus=${hasFocus()} line=${cursor.leftLine}")
         return super.onKeyDown(keyCode, event)
     }
 
