@@ -267,8 +267,8 @@ txt "Remote: Pair Devices"; sleep 1
 key enter; sleep 1.5
 shot LINKUI-access
 texts linkacc >/dev/null
-res LINK0 "pairing asks which access joining devices get (Terminal only / Full access)" $(grep -q 'text="Terminal only' "$OUT/linkacc.xml" && grep -q 'text="Full access' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
-tapt linkpick '^Terminal only'; sleep 2
+res LINK0 "pairing asks which access joining devices get, labeled honestly (terminal view only / full access)" $(grep -q 'text="Terminal view only (shell can still reach all project files)' "$OUT/linkacc.xml" && grep -q 'text="Full access' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
+tapt linkpick '^Terminal view only'; sleep 2
 shot LINKUI-room
 texts linkroom >/dev/null
 res LINK0b "the room opens with its 6-digit code on screen" $(grep -qE 'text="Room code: [0-9]{6}' "$OUT/linkroom.xml" && echo 1 || echo 0) "LINKUI-room.png"
