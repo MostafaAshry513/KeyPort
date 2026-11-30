@@ -782,6 +782,7 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
                                 )
                             }
+                            if (!squeezed) TouchBar()
                             Text(
                                 text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
                                 else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
@@ -949,6 +950,51 @@ class MainActivity : ComponentActivity() {
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
                     )
                 }
+            }
+        }
+    }
+
+    /** One-tap buttons for the shortcuts, so every feature can be tried and tested by touch without a hardware keyboard. */
+    @androidx.compose.runtime.Composable
+    private fun TouchBar() {
+        val acts: List<Pair<String, () -> Unit>> = listOf(
+            "Esc" to { hoverText = ""; sigText = ""; goFocus(Focus.EDITOR) },
+            "Palette" to { openPalette(PalMode.COMMANDS) },
+            "Files" to { openPalette(PalMode.FILES) },
+            "Find" to { openFind(false) },
+            "Replace" to { openFind(true) },
+            "Goto" to { gotoText = ""; focus = Focus.GOTO },
+            "Save" to { save(false) },
+            "New" to { newDoc() },
+            "Close" to { closeActive() },
+            "Undo" to { editor?.undo() },
+            "Redo" to { editor?.redo() },
+            "Fold" to { foldHere() },
+            "Unfold" to { unfoldHere() },
+            "FoldAll" to { foldAllBlocks() },
+            "UnfoldAll" to { unfoldAllBlocks() },
+            "Sidebar" to { toggleSidebar() },
+            "Split" to { toggleSplit() },
+            "Term" to { toggleTerminal() },
+            "NewTerm" to { newTerminal() },
+            "Problems" to { openPalette(PalMode.PROBLEMS) },
+            "Outline" to { outline() },
+            "Cursor+" to { (editor as? KpEditor)?.addCaretLine(true) },
+            "Run" to { runCurrentFile() },
+            "Break" to { toggleBreakpoint() },
+            "Theme" to { cycleTheme() },
+            "Open" to { openLauncher.launch(arrayOf("*/*")) },
+            "Folder" to { folderLauncher.launch(null) },
+        )
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
+        ) {
+            for ((label, run) in acts) {
+                Text(
+                    text = label, color = Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 2.dp).background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                        .clickable { run() }.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
             }
         }
     }
