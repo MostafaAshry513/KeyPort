@@ -91,7 +91,7 @@ resolves=$(adb shell cmd package query-activities --brief -a android.intent.acti
 echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves) | $([ "$resolves" -ge 1 ] && echo PASS || echo FAIL) | cmd package query-activities |" >> "$OUT/results.md"
 # TV1: cold VIEW with NO saved session
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
-S=$(selected tv1 ta.txt)
+grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
 res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (selected=$S; -1 = tab nodes expose no selected state, judge TV1.png)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
 # TV5: the tab is named ta.txt and Recents shows the same name (close the tab, read the welcome screen)
 texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w; sleep 2; texts tv5 >/dev/null; shot TV5-recents
