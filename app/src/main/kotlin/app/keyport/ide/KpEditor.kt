@@ -205,6 +205,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
     }
 
+    private var lastFoldLog = 0L
     private val chipRects = ArrayList<Pair<RectF, Int>>()
     private var tapLine = -1
 
@@ -299,6 +300,14 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val rh = rowHeight.toFloat()
         chipRects.clear()
         foldText.textSize = rh * 0.55f
+        if (System.currentTimeMillis() - lastFoldLog > 300) {
+            lastFoldLog = System.currentTimeMillis()
+            runCatching {
+                val r0 = rs[0]
+                val row0 = fl.rowOfLine(r0.startLine)
+                android.util.Log.w("KeyPort", "fold-draw offY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
+            }
+        }
         for (r in rs) {
             try {
                 if (r.startLine >= text.lineCount) continue
