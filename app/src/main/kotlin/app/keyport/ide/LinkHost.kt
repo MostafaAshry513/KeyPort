@@ -49,13 +49,14 @@ class LinkHost(
         private set
     /** Access level new devices join with; the host picks it when opening the room. */
     @Volatile var roomAccess: String = LinkProtocol.ACCESS_TERMINAL
-    /** The local Wi-Fi address the room listens on (never a public/internet interface). */
-    @Volatile var bindAddr: InetAddress? = null
+    /** The local addresses the room listens on: loopback (adb forward / self-test) plus every private
+     *  LAN address (Wi-Fi, USB tethering). Public/internet interfaces never get a listener. */
+    @Volatile var bindAddrs: List<InetAddress> = emptyList()
         private set
     val linkedCount: Int get() = clients.size
     private val clients = ConcurrentHashMap<Int, Client>()
     private val nextId = AtomicInteger(1)
-    @Volatile private var server: ServerSocket? = null
+    @Volatile private var servers: List<ServerSocket> = emptyList()
     private var registration: NsdManager.RegistrationListener? = null
     private var lastSent: LinkProtocol.Screen? = null
     private var openedAt = 0L
@@ -80,42 +81,45 @@ class LinkHost(
             send.execute { runCatching { c.secure?.writeFrame(LinkProtocol.T_BYE, ByteArray(0)) } }
             runCatching { c.sock.close() }
             code = LinkProtocol.newCode()
-            server?.let { advertise(it.localPort) }
+            servers.firstOrNull()?.let { advertise(it.localPort) }
             say()
         }
     }
 
-    /** The room's own Wi-Fi address, or null when there is no usable local network (no internet pairing). */
-    private fun wifiAddress(): InetAddress? {
+    /** Listen addresses: always loopback, plus every private (site-local) LAN address - Wi-Fi, USB
+     *  tethering, ethernet. A cellular/public address never gets a listener: no internet pairing. */
+    private fun listenAddresses(): List<InetAddress> {
         val ifaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
-        val addrs = ifaces.filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
+        val lan = ifaces.filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
             .flatMap { it.inetAddresses.toList() }
-            .filter { it is Inet4Address && !it.isLoopbackAddress }
-        return addrs.firstOrNull { it.isSiteLocalAddress }
+            .filter { it is Inet4Address && it.isSiteLocalAddress }
+        return listOf(InetAddress.getLoopbackAddress()) + lan
     }
 
     fun start(access: String = roomAccess) {
         if (running) { say(); return }
         roomAccess = access
-        val addr = wifiAddress()
-        if (addr == null) { ui.post { onState("No local Wi-Fi network - the room never opens to the internet") }; return }
-        bindAddr = addr
+        val addrs = listenAddresses()
+        bindAddrs = addrs
         running = true
         code = LinkProtocol.newCode()
         openedAt = android.os.SystemClock.uptimeMillis()
         fails = 0; lockedUntil = 0
-        Thread({
-            try {
-                val srv = ServerSocket(LinkProtocol.DEFAULT_PORT, 50, addr)
-                server = srv
-                advertise(srv.localPort)
-                say()
-                while (running) {
-                    val s = runCatching { srv.accept() }.getOrNull() ?: break
-                    onClient(s)
-                }
-            } catch (_: Throwable) { }
-        }, "link-host-accept").start()
+        val sockets = addrs.mapNotNull { a -> runCatching { ServerSocket(LinkProtocol.DEFAULT_PORT, 50, a) }.getOrNull() }
+        if (sockets.isEmpty()) { running = false; ui.post { onState("Could not open the room on this network") }; return }
+        servers = sockets
+        advertise(sockets.first().localPort)
+        say()
+        for (srv in sockets) {
+            Thread({
+                try {
+                    while (running) {
+                        val s = runCatching { srv.accept() }.getOrNull() ?: break
+                        onClient(s)
+                    }
+                } catch (_: Throwable) { }
+            }, "link-host-accept").start()
+        }
         poll()
     }
 
@@ -268,8 +272,8 @@ class LinkHost(
             runCatching { c.sock.close() }
         }
         clients.clear()
-        runCatching { server?.close() }
-        server = null
+        for (srv in servers) runCatching { srv.close() }
+        servers = emptyList()
         registration?.let { runCatching { (ctx.getSystemService(Context.NSD_SERVICE) as? NsdManager)?.unregisterService(it) } }
         registration = null
         ui.post { onState("Room closed") }

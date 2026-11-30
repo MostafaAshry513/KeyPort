@@ -774,6 +774,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             modifier = Modifier.padding(end = 6.dp).background(if (linkAccessDefault == opt.first) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(linkAccess = opt.first) } }.padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                 }
+                Text("Connections: same Wi-Fi network or a USB cable. Remote server: coming with the KeyPort server (end-to-end encrypted - the server never sees your data).",
+                    color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 SettingsSection("Appearance")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                     Text("Theme", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
@@ -1641,7 +1643,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             try {
                 if (!linkHost.running) linkHost.start(LinkProtocol.ACCESS_TERMINAL)
                 Thread.sleep(600)
-                val addr = linkHost.bindAddr?.hostAddress ?: "127.0.0.1"
+                val addr = "127.0.0.1"  // the room always listens on loopback too
                 data class Pipe(val sock: java.net.Socket, val sec: LinkCrypto.Secure?, val rawR: java.io.DataInputStream, val rawW: java.io.DataOutputStream, val helloType: Int, val helloPayload: ByteArray)
 
                 fun dial(c: String, goodAuth: Boolean = true): Pipe {
