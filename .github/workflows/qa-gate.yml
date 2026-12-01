@@ -285,3 +285,61 @@ jobs:
 # s19 pin 46390327554
 
 # s20 pin 46391654579
+
+  # The 32-bit slice has to be complete: a phone that installs this APK must get every native lib for its ABI,
+  # and the terminal JNI (libtermux.so) plus the bundled busybox must be there as 32-bit ARM.
+  abi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+      - name: Every native lib in the 32-bit slice is ELF32 ARM
+        run: |
+          set -e
+          APK=$(ls apk/*.apk | head -1)
+          rm -rf v7a; mkdir -p v7a
+          (cd v7a && unzip -q "../$APK" 'lib/armeabi-v7a/*') || true
+          ls -l v7a/lib/armeabi-v7a/ 2>/dev/null || true
+          N=$(ls v7a/lib/armeabi-v7a/*.so 2>/dev/null | wc -l)
+          echo "armeabi-v7a native libs: $N"
+          if [ "$N" -lt 1 ]; then
+            echo "::error::the APK carries no lib/armeabi-v7a: a 32-bit phone fails at the first native call"
+            exit 1
+          fi
+          for need in libtermux.so libbusybox.so; do
+            if [ ! -f "v7a/lib/armeabi-v7a/$need" ]; then
+              echo "::error::lib/armeabi-v7a/$need is missing from the APK"
+              exit 1
+            fi
+          done
+          bad=0
+          for f in v7a/lib/armeabi-v7a/*.so; do
+            d=$(file -b "$f")
+            case "$d" in
+              *"ELF 32-bit"*ARM*) echo "ok   $(basename "$f"): $d" ;;
+              *) echo "::error::$(basename "$f") is not 32-bit ARM: $d"; bad=1 ;;
+            esac
+          done
+          [ "$bad" -eq 0 ] || exit 1
