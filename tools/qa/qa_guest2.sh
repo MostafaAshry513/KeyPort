@@ -46,7 +46,8 @@ keys() {
       ' ')   args="$args 62";;
       [0-9]) args="$args $(( 7 + c ))";;
       /)     args="$args 76";;
-      _)     args="$args 69";;
+      _|-)   args="$args 69";;   # keycode 69 is minus; an underscore would need shift
+      .)     args="$args 56";;
     esac
   done
   [ -n "$args" ] && gad shell input keyevent $args
@@ -113,10 +114,11 @@ else
 fi
 
 # ---- G3: guest keystrokes reach the host shell (proved by a file the host shell creates)
-had shell rm -f /sdcard/kp_guest_g3 >/dev/null 2>&1
-keys "touch /sdcard/kp_guest_g3"; enter; sleep 5
-had shell ls /sdcard/kp_guest_g3 >/dev/null 2>&1
-r G3 "guest keystrokes run in the host shell" $([ $? = 0 ] && echo PASS || echo FAIL) "host /sdcard/kp_guest_g3 after typing 'touch /sdcard/kp_guest_g3' on the guest"
+# the app shell cannot write /sdcard (Operation not permitted), so the proof file goes in the app's own files dir
+had shell run-as $PKG rm -f files/kpg3 >/dev/null 2>&1
+keys "touch /data/data/app.keyport.ide/files/kpg3"; enter; sleep 5
+had shell run-as $PKG ls files/kpg3 >/dev/null 2>&1
+r G3 "guest keystrokes run in the host shell" $([ $? = 0 ] && echo PASS || echo FAIL) "host /sdcard/kp_guest_g3 after typing 'touch /data/data/app.keyport.ide/files/kpg3' on the guest"
 gshot guest-terminal
 
 # ---- G4: Project mode, the host screen reaches the guest and guest keys drive the host
