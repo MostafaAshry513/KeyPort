@@ -123,6 +123,17 @@ object EncodingTools {
         return out.toByteArray()
     }
 
+    /**
+     * Encode with the file's charset; when the text holds characters that charset cannot represent (e.g. Arabic typed into a
+     * windows-1252 file), fall back to UTF-8 and say so through the returned info. Never throws for unmappable text.
+     */
+    fun encodeOrUtf8(text: String, info: EncodingInfo): Pair<ByteArray, EncodingInfo> =
+        try { encode(text, info) to info }
+        catch (_: java.nio.charset.CharacterCodingException) {
+            val u = info.copy(charset = "UTF-8", bom = false)
+            encode(text, u) to u
+        }
+
     fun convertLineEnding(text: String, to: LineEnding): String =
         text.replace("\r\n", "\n").replace('\r', '\n').let { if (to == LineEnding.LF) it else it.replace("\n", to.seq) }
 

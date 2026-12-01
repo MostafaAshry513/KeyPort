@@ -57,4 +57,15 @@ class PureLogicTest {
         val r = FoldRanges.byBraces("fun f() {\n  a()\n  b()\n}\nval x = 1".lines())
         assertEquals(listOf(FoldRange(0, 2)), r)
     }
+
+    @Test fun statusLineShowsThemeOnce() {
+        val t = StatusLine.text("Python", "Ln 1, Col 1", "", 0, false, false, false, null, "darcula")
+        assertEquals(1, Regex("darcula").findAll(t).count())
+        assertTrue(t.startsWith("Python   Ln 1, Col 1   darcula   Ctrl+P"))
+    }
+
+    @Test fun statusLineOptionalParts() {
+        val t = StatusLine.text("Go", "Ln 2, Col 3", "main > f", 2, true, true, false, "UTF-8", "ayu-dark", hint = false)
+        assertEquals("Go   Ln 2, Col 3   main > f   2 problems   remote   read-only   UTF-8   ayu-dark   ", t)
+    }
 }

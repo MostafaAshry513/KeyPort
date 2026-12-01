@@ -89,13 +89,18 @@ class RemoteFs(private val vault: SshVault) {
 
     @Synchronized
     fun writeBytes(path: String, bytes: ByteArray) {
-        ensure().put(bytes.inputStream(), path, ChannelSftp.OVERWRITE)
+        val c = ensure()
+        val mode = runCatching { c.stat(path).permissions }.getOrNull()
+        AtomicUpload.write(object : AtomicUpload.Ops {
+            override fun put(path: String, bytes: ByteArray) { c.put(bytes.inputStream(), path, ChannelSftp.OVERWRITE); if (mode != null) runCatching { c.chmod(mode and 0xFFF, path) } }
+            override fun rename(from: String, to: String) = c.rename(from, to)
+            override fun remove(path: String) = c.rm(path)
+            override fun exists(path: String) = runCatching { c.stat(path); true }.getOrDefault(false)
+        }, path, bytes)
     }
 
     @Synchronized
-    fun write(path: String, text: String) {
-        ensure().put(text.toByteArray(Charsets.UTF_8).inputStream(), path, ChannelSftp.OVERWRITE)
-    }
+    fun write(path: String, text: String) = writeBytes(path, text.toByteArray(Charsets.UTF_8))
 
     @Synchronized
     fun mtime(path: String): Long = ensure().stat(path).mTime.toLong()
@@ -113,17 +118,28 @@ class RemoteFs(private val vault: SshVault) {
     fun create(path: String) { ensure().put(ByteArray(0).inputStream(), path, ChannelSftp.OVERWRITE) }
 
     /** Runs a shell command on the server (separate exec channel on the same session). */
-    fun exec(cmd: String): String {
+    fun exec(cmd: String, timeoutMs: Long = 120_000): String {
         ensure()
         val s = session ?: error("not connected")
         val ch = s.openChannel("exec") as com.jcraft.jsch.ChannelExec
         ch.setCommand(cmd)
         val input = ch.inputStream
         ch.setErrStream(null)
-        ch.connect(10000)
-        val out = input.readBytes().toString(Charsets.UTF_8)
-        ch.disconnect()
-        return out
+        try {
+            ch.connect(10000)
+            val buf = java.io.ByteArrayOutputStream()
+            val chunk = ByteArray(8192)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (true) {
+                while (input.available() > 0) { val n = input.read(chunk); if (n < 0) break; buf.write(chunk, 0, n) }
+                if (ch.isClosed && input.available() <= 0) break
+                if (System.currentTimeMillis() > deadline) error("remote command timed out after ${timeoutMs / 1000}s")
+                Thread.sleep(30)
+            }
+            return buf.toByteArray().toString(Charsets.UTF_8)
+        } finally {
+            runCatching { ch.disconnect() }
+        }
     }
 
     @Synchronized

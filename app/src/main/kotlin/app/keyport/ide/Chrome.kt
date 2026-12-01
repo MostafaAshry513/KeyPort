@@ -1,0 +1,185 @@
+package app.keyport.ide
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Empty-state content: the shortcuts a new user should know. Keyboard first. */
+object Welcome {
+    val shortcuts: List<Pair<String, String>> = listOf(
+        "Ctrl+P" to "Open file by name",
+        "Ctrl+Shift+P" to "Command palette (every command)",
+        "Ctrl+F / Ctrl+H" to "Find / replace",
+        "Ctrl+Shift+F" to "Find in all files",
+        "Ctrl+G" to "Go to line",
+        "Ctrl+Shift+[ / ]" to "Fold / unfold block",
+        "Ctrl+\\" to "Split the editor",
+        "Ctrl+`" to "Terminal (SSH to your server)",
+        "F5" to "Run the file on the server",
+        "F9 / Ctrl+F5" to "Breakpoint / debug with pdb",
+        "Ctrl+B" to "File tree",
+        "Ctrl+E" to "Recent files",
+    )
+
+    /** The panel shows on an untouched untitled tab. */
+    fun shouldShow(untitled: Boolean, remote: Boolean, special: Boolean, dirty: Boolean, empty: Boolean) =
+        untitled && !remote && !special && !dirty && empty
+}
+
+private val panelBg = Color(0xFF1E1F22)
+private val dim = Color(0xFF9DA0A8)
+
+@Composable
+fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier) {
+    Box(modifier.background(panelBg).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.weight(1.4f)) {
+                Text("KeyPort", color = Color.White, fontSize = 18.sp)
+                Text("Start typing, or:", color = dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+                for ((k, d) in Welcome.shortcuts) {
+                    Row(Modifier.padding(vertical = 1.dp)) {
+                        Text(k, color = Color(0xFF6C9EF8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(128.dp), maxLines = 1)
+                        Text(d, color = Color(0xFFB0B3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Recent files", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp, top = 22.dp))
+                if (recent.isEmpty()) Text("None yet. Ctrl+O opens a file, Ctrl+Shift+O a folder.", color = dim, fontSize = 12.sp)
+                for (r in recent) Text(r, color = Color(0xFFB0B3B8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (recent.isNotEmpty()) Text("Ctrl+E to open one", color = dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Palette box. Sizes itself from the space it is given (not the screen), so it also fits above a soft keyboard.
+ * Rows scroll and the selected row is kept in view using the measured row height.
+ */
+@Composable
+fun PaletteView(header: String, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val topPad = if (maxHeight < 480.dp) 4.dp else 48.dp
+        val maxH = (maxHeight - topPad - 4.dp).coerceAtLeast(80.dp)
+        val w = (if (maxWidth >= 600.dp) 560.dp else 420.dp).coerceAtMost((maxWidth - 16.dp).coerceAtLeast(200.dp))
+        val scroll = rememberScrollState()
+        var viewH by remember { mutableIntStateOf(0) }
+        var rowH by remember { mutableIntStateOf(0) }
+        LaunchedEffect(selected, viewH, rowH) {
+            if (viewH <= 0 || rowH <= 0) return@LaunchedEffect
+            val target = ScrollMath.keepInView(selected, rowH, scroll.value, viewH)
+            if (target != scroll.value) scroll.scrollTo(target)
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.padding(top = topPad).width(w).heightIn(max = maxH).background(Color(0xFF2B2D30))) {
+                Text(
+                    header, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
+                )
+                if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }.verticalScroll(scroll)) {
+                    labels.forEachIndexed { i, l ->
+                        Text(
+                            l, fontSize = 13.sp, maxLines = 1,
+                            color = if (i == selected) Color.White else Color(0xFFB0B3B8),
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { onRowTap(i) }
+                                .onSizeChanged { if (i == 0) rowH = it.height }
+                                .background(if (i == selected) Color(0xFF2E436E) else Color.Transparent)
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** File tab strip. Each tab is tappable; the active tab is scrolled into view. */
+@Composable
+fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Boolean, onSelect: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    val xs = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    val ws = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
+    var viewW by remember { mutableIntStateOf(0) }
+    val x = xs[active]; val w = ws[active]
+    LaunchedEffect(active, names.size, x, w, viewW) {
+        if (x == null || w == null || viewW == 0) return@LaunchedEffect
+        val left = scroll.value
+        val right = left + viewW
+        when {
+            x < left -> scroll.animateScrollTo(x)
+            x + w > right -> scroll.animateScrollTo(x + w - viewW)
+        }
+    }
+    Row(Modifier.fillMaxWidth().onSizeChanged { viewW = it.width }.background(Color(0xFF2B2D30)).horizontalScroll(scroll)) {
+        names.forEachIndexed { i, n ->
+            val isActive = i == active
+            Text(
+                text = (if (dirty.getOrNull(i) == true) "\u25CF " else "") + n,
+                color = if (isActive) Color.White else Color(0xFF9DA0A8),
+                fontSize = 13.sp,
+                maxLines = 1,
+                modifier = Modifier
+                    .onGloballyPositioned { c -> xs[i] = c.positionInParent().x.toInt(); ws[i] = c.size.width }
+                    .background(if (isActive) Color(0xFF1E1F22) else Color(0xFF2B2D30))
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 8.dp),
+            )
+        }
+    }
+}
+
+/** Find / replace bar. [compact] (short windows) uses one tight row per field and no hint line. */
+@Composable
+fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boolean, regex: Boolean, repl: String?, compact: Boolean) {
+    val hi = Color.White
+    val lo = Color(0xFF9DA0A8)
+    val pad = if (compact) 3.dp else 8.dp
+    Column(Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(horizontal = 8.dp, vertical = pad)) {
+        Text(
+            text = "Find: $find" + (if (cursorInFind) "\u2588" else "") + "   $info   " + (if (caseSens) "[Aa]" else "[aa]") + (if (regex) " [.*]" else " [  ]"),
+            color = if (cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+        )
+        if (repl != null) {
+            Text(
+                text = "Repl: $repl" + (if (!cursorInFind) "\u2588" else ""),
+                color = if (!cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+            )
+        }
+        if (!compact) Text(
+            text = "Enter next  Shift+Enter prev  Alt+C case  Alt+R regex" + (if (repl != null) "  Tab field  Enter(repl) replace  Ctrl+Enter all" else "  Ctrl+H replace"),
+            color = lo, fontSize = 10.sp, maxLines = 1,
+        )
+    }
+}
