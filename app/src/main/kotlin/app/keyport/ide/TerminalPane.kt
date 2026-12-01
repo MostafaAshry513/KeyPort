@@ -114,6 +114,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     @Volatile private var starting = false
     private val startQueue = StringBuilder()
+    private var prepStart = 0L
     @Volatile private var appletsFailed = false
     private var lastCols = 80
     private var lastRows = 24
@@ -262,6 +263,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         if (e == null) {
             if (needsInstall()) {
                 starting = true
+                prepStart = android.os.SystemClock.uptimeMillis()
+                android.util.Log.i("KeyPort", "term: preparing shell")
                 emu = TerminalEmulator(out, cols, rows, 2000, client)
                 print("KeyPort: preparing shell...\r\n")
                 val bb = bbPath(); val dir = appletDir()
@@ -272,11 +275,13 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                         if (!ok) appletsFailed = true
                         if (shell == null && !connected) {
                             val keep = emu
-                            if (startShell(lastCols, lastRows)) {
+                            val startedOk = startShell(lastCols, lastRows)
+                            if (startedOk) {
                                 val q = synchronized(startQueue) { val t = startQueue.toString(); startQueue.setLength(0); t }
+                                android.util.Log.i("KeyPort", "term: shell started ok=true queued=${q.length} after=${android.os.SystemClock.uptimeMillis() - prepStart}")
                                 if (q.isNotEmpty()) sendRaw(q)
                             }
-                            else { synchronized(startQueue) { startQueue.setLength(0) }; emu = keep; print("KeyPort terminal. Type 'help'.\r\n"); prompt() }
+                            else { android.util.Log.i("KeyPort", "term: shell started ok=false queued=0 after=${android.os.SystemClock.uptimeMillis() - prepStart}"); synchronized(startQueue) { startQueue.setLength(0) }; emu = keep; print("KeyPort terminal. Type 'help'.\r\n"); prompt() }
                         }
                     }
                 }
@@ -654,6 +659,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** Bytes from the paired terminal phone: into the shell (or the ssh channel) exactly like typed keys. */
     fun linkInput(b: ByteArray) {
+        android.util.Log.i("KeyPort", "link-input starting=$starting shell=${shell != null} len=${b.size}")
         if (starting) { synchronized(startQueue) { startQueue.append(String(b, Charsets.UTF_8)) }; return }
         val t = String(b, Charsets.UTF_8)
         val sh = shell

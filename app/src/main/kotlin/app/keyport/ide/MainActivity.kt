@@ -1712,6 +1712,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED bad=${bad.helloType} sec=${c1.sec != null} screen=$gotScreen"))
 
                 // LINK2: the linked device drives the host's own session in the host's project directory
+                // The host shell can still be starting on a fresh install: wait for it before sending the key.
+                val shellT0 = android.os.SystemClock.uptimeMillis()
+                var shellUp = false
+                while (!shellUp && android.os.SystemClock.uptimeMillis() - shellT0 < 20000) {
+                    shellUp = term?.let { it.hasShell && it.shellReady } == true
+                    if (!shellUp) Thread.sleep(100)
+                }
+                if (shellUp) android.util.Log.i("KeyPort", "link-selftest shell ready after ${android.os.SystemClock.uptimeMillis() - shellT0} ms")
+                else android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at link2: host shell not ready in 20s")
                 android.util.Log.i("KeyPort", "link-selftest key sent")
                 c1.sec?.writeFrame(LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
                 var firstAfterKey = true
