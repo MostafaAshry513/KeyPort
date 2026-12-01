@@ -1,0 +1,107 @@
+name: KeyPort release checks (ABI, fresh install, upgrade, ARMv7 packaging)
+
+# tools/qa/qa_release.sh: static ABI packaging, fresh install, in-place upgrade over the previous build, ARMv7 packaging. ARMv7 runtime needs a physical device.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build debug APK workflow run ID to test
+        required: true
+        type: string
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+        type: string
+      old_build_run_id:
+        description: Previous successful Build debug APK run (the APK users already have) for the in-place upgrade test
+        required: true
+        type: string
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get the new and the previous debug APK
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            async function get(runId, out) {
+              if (!runId) throw new Error('run id missing for ' + out);
+              const build = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') throw new Error(`run ${runId} is not a successful Build debug APK run`);
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+              if (!a) throw new Error('KeyPort-debug-apk artifact missing from run ' + runId);
+              const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
+              fs.writeFileSync(out + '.zip', Buffer.from(z.data));
+            }
+            await get(Number(context.payload.inputs.build_run_id), 'apk');
+            await get(Number(context.payload.inputs.old_build_run_id), 'apkold');
+            core.setOutput('run', context.payload.inputs.build_run_id);
+      - run: unzip -o apk.zip -d apk && unzip -o apkold.zip -d apkold && ls -la apk apkold
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-nokb-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Phone profile (no hardware keyboard) so the soft IME shows
+        run: |
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            [ -f "$f" ] || continue
+            if grep -q '^hw.keyboard' "$f"; then sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$f"; else echo 'hw.keyboard=no' >> "$f"; fi
+            echo "$f:"; grep -E '^hw.keyboard' "$f"
+          done
+
+      - name: Run the release checks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/qa_release.sh apk/app-debug.apk apkold/app-debug.apk release-out emu
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-checks
+          path: release-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort release checks'; echo
+            echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
+            cat release-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
