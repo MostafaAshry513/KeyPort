@@ -17,10 +17,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # Chaquopy (embedded Python for completion) needs Python 3.12 on the build machine
+      # Chaquopy (embedded Python for completion) needs Python 3.11 on the build machine
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.11'
 
       - uses: gradle/actions/setup-gradle@v4
         with:
