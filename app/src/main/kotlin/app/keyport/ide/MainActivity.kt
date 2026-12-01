@@ -1654,6 +1654,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
                 fun dial(c: String, goodAuth: Boolean = true): Pipe {
                     val sk = java.net.Socket(addr, LinkProtocol.DEFAULT_PORT)
+                    sk.soTimeout = 2000
                     val w = LinkProtocol.writer(sk.getOutputStream())
                     val r = LinkProtocol.reader(sk.getInputStream())
                     val kp = LinkCrypto.newKeyPair()
@@ -1681,19 +1682,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 var gotScreen = false
                 var deadline = android.os.SystemClock.uptimeMillis() + 4000
                 while (android.os.SystemClock.uptimeMillis() < deadline && !gotScreen && c1.sec != null) {
-                    val (tt, _) = c1.sec.readFrame()
+                    val (tt, _) = (try { c1.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
                     if (tt == LinkProtocol.T_SCREEN) gotScreen = true
                 }
                 val link1 = bad.sec == null && c1.sec != null && gotScreen
                 android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED bad=${bad.helloType} sec=${c1.sec != null} screen=$gotScreen"))
 
                 // LINK2: the linked device drives the host's own session in the host's project directory
+                android.util.Log.i("KeyPort", "link-selftest key sent")
                 c1.sec?.writeFrame(LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
+                var firstAfterKey = true
                 var marker = false
                 var cwdSeen = ""
                 deadline = android.os.SystemClock.uptimeMillis() + 6000
                 while (android.os.SystemClock.uptimeMillis() < deadline && !(marker && cwdSeen.isNotEmpty()) && c1.sec != null) {
-                    val (tt, payload) = c1.sec.readFrame()
+                    val (tt, payload) = (try { c1.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
+                    if (firstAfterKey) { firstAfterKey = false; android.util.Log.i("KeyPort", "link-selftest first frame after key: type=$tt") }
                     if (tt == LinkProtocol.T_SCREEN) {
                         val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
                         if (text.contains("LINKOK7")) marker = true
@@ -1712,7 +1716,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
                     deadline = android.os.SystemClock.uptimeMillis() + 5000
                     while (android.os.SystemClock.uptimeMillis() < deadline && !denied) {
-                        val (tt, payload) = c2.sec.readFrame()
+                        val (tt, payload) = (try { c2.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
                         if (tt == LinkProtocol.T_READ_RES) denied = LinkProtocol.decodePathBody(payload).second.startsWith("!")
                     }
                     val devId = linkHost.devices().map { it.first }.maxOrNull() ?: -1
@@ -1720,14 +1724,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
                     deadline = android.os.SystemClock.uptimeMillis() + 5000
                     while (android.os.SystemClock.uptimeMillis() < deadline && !fullRead) {
-                        val (tt, payload) = c2.sec.readFrame()
+                        val (tt, payload) = (try { c2.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
                         if (tt == LinkProtocol.T_READ_RES) fullRead = !LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
                     }
                     linkHost.setAccess(devId, LinkProtocol.ACCESS_TERMINAL)
                     c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
                     deadline = android.os.SystemClock.uptimeMillis() + 5000
                     while (android.os.SystemClock.uptimeMillis() < deadline && !demoted) {
-                        val (tt, payload) = c2.sec.readFrame()
+                        val (tt, payload) = (try { c2.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
                         if (tt == LinkProtocol.T_READ_RES) demoted = LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
                     }
                     val multi = denied && fullRead && demoted && linkHost.linkedCount >= 2

@@ -192,7 +192,7 @@ class LinkHost(
                         readLoop(c)
                     }
                 }
-            } catch (_: Throwable) { runCatching { s.close() } }
+            } catch (e: Throwable) { android.util.Log.w("KeyPort", "link-host onClient ended: " + e.javaClass.simpleName + " " + e.message); runCatching { s.close() } }
         }, "link-host-client").start()
     }
 
@@ -218,7 +218,7 @@ class LinkHost(
                     else -> { }
                 }
             }
-        } catch (_: Throwable) { }
+        } catch (e: Throwable) { android.util.Log.w("KeyPort", "link-host readLoop ended: " + e.javaClass.simpleName + " " + e.message) }
         dropClient(c)
     }
 
