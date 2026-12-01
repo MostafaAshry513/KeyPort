@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -62,13 +63,13 @@ private val panelBg = Color(0xFF1E1F22)
 private val dim = Color(0xFF9DA0A8)
 
 @Composable
-private fun WelcomeShortcuts(modifier: Modifier = Modifier) {
+private fun WelcomeShortcuts(modifier: Modifier = Modifier, keyWidth: Dp = 112.dp) {
     Column(modifier) {
         Text("KeyPort", color = Color.White, fontSize = 18.sp)
         Text("Start typing, or:", color = dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
         for ((k, d) in Welcome.shortcuts) {
             Row(Modifier.padding(vertical = 1.dp)) {
-                Text(k, color = Color(0xFF6C9EF8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(112.dp), maxLines = 1)
+                Text(k, color = Color(0xFF6C9EF8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(keyWidth))
                 Text(d, color = Color(0xFFB0B3B8), fontSize = 12.sp, modifier = Modifier.weight(1f))
             }
         }
@@ -91,7 +92,7 @@ fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier) {
         val narrow = maxWidth < 600.dp
         if (narrow) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                WelcomeShortcuts(Modifier.fillMaxWidth())
+                WelcomeShortcuts(Modifier.fillMaxWidth(), keyWidth = 150.dp)
                 androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
                 WelcomeRecent(recent, 0.dp, Modifier.fillMaxWidth())
             }
