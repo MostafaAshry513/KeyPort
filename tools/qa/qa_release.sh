@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# KeyPort release checks. Usage: qa_release.sh NEW.apk OLD.apk out-dir [emu|phys]
-#  1 ABI/packaging (static, apk_check.py)       2 fresh install       3 in-place upgrade over OLD keeping settings + unsaved work
+# KeyPort release checks. Usage: qa_release.sh NEW.apk OLD.apk out-dir [emu|phys] [release.apk]
+#  1 ABI/packaging (static, apk_check.py; arg 5 is the release APK, checked for a debug flag)       2 fresh install       3 in-place upgrade over OLD keeping settings + unsaved work
 #  4 ARMv7 runtime (shell, python, guest)       Env label: EMU rows are emulator evidence (x86_64); PHYS rows come from a physical
 #    device over adb and are labelled separately. ARMv7 runtime rows are only real on a physical 32-bit device (ABI list has armeabi-v7a
 #    and not arm64); on an emulator they print N/A (packaging only). NEVER uninstall a device with user data before the backup step.
-NEW=$1; OLD=$2; OUT=${3:-release-out}; ENV=${4:-emu}; PKG=app.keyport.ide
+NEW=$1; OLD=$2; OUT=${3:-release-out}; ENV=${4:-emu}; REL=${5:-}; PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 printf '| ID | Env | Check | Result | Evidence |\n| --- | --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0
 r() { # id check result evidence
   [ "$3" = FAIL ] && fails=$((fails+1)); echo "| $1 | $LBL | $2 | $3 | $4 |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
 LBL=STATIC
-python3 "$HERE/apk_check.py" "$NEW" ${OLD:+"$OLD"} | while IFS='|' read -r id res ev; do echo "| $id | STATIC | packaging | $res | $ev |" >> "$OUT/results.md"; done
+python3 "$HERE/apk_check.py" "$NEW" ${OLD:+"$OLD"} ${REL:+"$REL"} | while IFS='|' read -r id res ev; do echo "| $id | STATIC | packaging | $res | $ev |" >> "$OUT/results.md"; done
 grep -q '| FAIL |' "$OUT/results.md" && fails=$((fails+1))
 adb wait-for-device
 ABIS=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r'); SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
