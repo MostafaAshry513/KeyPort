@@ -75,3 +75,7 @@ Merged to main (gate run 46682799895 on build 46680920499; matrix run 4668280514
 kp-tabsclear: on phone widths the floating sidebar panel starts below the tab strip, so open tabs and their close buttons are not covered while the panel is open.
 
 kp-dbgguard: the build workflow also builds and uploads a release APK (KeyPort-release-apk). Workflow-only change, the app code is the same as the previous gate. Release check run 46690982289 on build 46689010302: 0 FAIL, DBG1 (release APK has no debug flag), DBG2 (debug APK keeps it), versionCode 271 -> 274, same signing certificate, upgrade rows pass.
+
+kp-relsign: the release APK is signed with the same stable CI key as the debug APK, so it installs and upgrades in place, and it carries no debug flag. Release check run 46698665801 on build 46697717212: 0 FAIL (R-REL1 installs over debug, R-REL2 not debuggable, R-REL3 starts, R-UPG1-3, SIG2 same cert).
+
+kp-editmenu: Edit menu now has Undo, Redo, Cut, Copy, Paste, Select All, Copy Line Up (Shift+Alt+Up, which used to duplicate downward), Insert Line Below/Above (Ctrl+Enter, Ctrl+Shift+Enter), Join Lines, Sort Lines, Uppercase/Lowercase, Trim Trailing Whitespace. Gate run 46695270533 on build 46694629118: 0 FAIL, 140 PASS.
