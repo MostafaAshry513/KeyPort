@@ -800,7 +800,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 SettingsSection("Second-phone link")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                     Text("New device access", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
-                    for (opt in listOf("terminal" to "Terminal only", "full" to "Full access")) {
+                    for (opt in listOf("terminal" to "Terminal", "full" to "Project (same screen as host)")) {
                         Text(opt.second, color = if (linkAccessDefault == opt.first) Color.White else Color(0xFF9DA0A8), fontSize = 12.sp,
                             modifier = Modifier.padding(end = 6.dp).background(if (linkAccessDefault == opt.first) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(linkAccess = opt.first) } }.padding(horizontal = 8.dp, vertical = 3.dp))
                     }
@@ -1266,12 +1266,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             PanelRow(if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
             if (linkHost.running) {
                 Text("Room code: ${linkHost.code}", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
-                Text("New devices: " + if (linkHost.roomAccess == LinkProtocol.ACCESS_FULL) "full access" else "terminal-only",
+                Text("New devices: " + if (linkHost.roomAccess == LinkProtocol.ACCESS_FULL) "Project (same screen as host)" else "Terminal",
                     color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp))
                 val devs = linkHost.devices()
                 if (devs.isEmpty()) Text("No devices linked yet", color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 for ((id, name, level) in devs) {
-                    PanelRow("$name - " + if (level == LinkProtocol.ACCESS_FULL) "full access" else "terminal-only", "tap to switch access") {
+                    PanelRow("$name - " + if (level == LinkProtocol.ACCESS_FULL) "Project" else "Terminal", "tap to switch mode") {
                         linkHost.setAccess(id, if (level == LinkProtocol.ACCESS_FULL) LinkProtocol.ACCESS_TERMINAL else LinkProtocol.ACCESS_FULL); linkTick++
                     }
                     PanelRow("Kick $name", "") { linkHost.kick(id); linkTick++ }
@@ -1549,7 +1549,39 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     /** Host half of the phone link: a room with a 6-digit code; several devices, each with its own access level. */
-    private val linkHost by lazy { LinkHost(this, { ensureLinkPane() }, linkProjectIO) { msg -> hoverText = msg } }
+    private val linkHost by lazy { LinkHost(this, { ensureLinkPane() }, linkProjectIO) { msg -> hoverText = msg }.also { it.mirror = linkMirror } }
+
+    /** Project mode: the guest sees this window and its touches and keys are played into it as if typed here. */
+    private val linkMirror = object : LinkHost.Mirror {
+        private var tDown = 0L
+        override fun snapshot(maxW: Int): android.graphics.Bitmap? {
+            val v = window.decorView
+            if (v.width <= 0 || v.height <= 0) return null
+            val s = if (v.width > maxW) maxW.toFloat() / v.width else 1f
+            val bmp = android.graphics.Bitmap.createBitmap((v.width * s).toInt().coerceAtLeast(1), (v.height * s).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(bmp)
+            c.scale(s, s)
+            v.draw(c)
+            return bmp
+        }
+        override fun touch(action: Int, x: Float, y: Float) {
+            val v = window.decorView
+            val now = android.os.SystemClock.uptimeMillis()
+            if (action == android.view.MotionEvent.ACTION_DOWN) tDown = now
+            val ev = android.view.MotionEvent.obtain(tDown, now, action, x.coerceIn(0f, 1f) * v.width, y.coerceIn(0f, 1f) * v.height, 0)
+            ev.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+            v.dispatchTouchEvent(ev)
+            ev.recycle()
+        }
+        override fun key(action: Int, code: Int, meta: Int) {
+            val now = android.os.SystemClock.uptimeMillis()
+            dispatchKeyEvent(KeyEvent(now, now, action, code, 0, meta))
+        }
+        override fun text(s: String) {
+            val evs = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(s.toCharArray()) ?: return
+            for (e in evs) dispatchKeyEvent(e)
+        }
+    }
     private var linkAccessDefault by mutableStateOf("terminal")
 
     /** The linked phone shares the host's own terminal session - never a separate one - so open one when none exists. */
@@ -1563,9 +1595,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun toggleLinkPairing() {
         if (linkHost.running) { linkHost.stop(); return }
         showList(listOf(
-            PRow("Terminal view only (shell can still reach all project files)" + if (linkAccessDefault != "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_TERMINAL) },
-            PRow("Full access (project + files)" + if (linkAccessDefault == "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_FULL) },
-        ), "New devices join with which access?")
+            PRow("Terminal: guest types in the host terminal" + if (linkAccessDefault != "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_TERMINAL) },
+            PRow("Project (same screen as host)" + if (linkAccessDefault == "full") " (default)" else "") { linkHost.start(LinkProtocol.ACCESS_FULL) },
+        ), "New devices join in which mode?")
     }
 
     /** The room's device list: view each linked device, change its access, or kick it. */
@@ -1574,10 +1606,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val devs = linkHost.devices()
         if (devs.isEmpty()) { toast("No devices linked. Room code: ${linkHost.code}"); return }
         showList(devs.map { (id, name, level) ->
-            PRow("$name - " + (if (level == LinkProtocol.ACCESS_FULL) "full access" else "terminal-only")) {
+            PRow("$name - " + (if (level == LinkProtocol.ACCESS_FULL) "Project" else "Terminal")) {
                 showList(listOf(
-                    PRow("Make terminal-only") { linkHost.setAccess(id, LinkProtocol.ACCESS_TERMINAL); showLinkedDevices() },
-                    PRow("Make full access (project + files)") { linkHost.setAccess(id, LinkProtocol.ACCESS_FULL); showLinkedDevices() },
+                    PRow("Terminal mode") { linkHost.setAccess(id, LinkProtocol.ACCESS_TERMINAL); showLinkedDevices() },
+                    PRow("Project mode (same screen as host)") { linkHost.setAccess(id, LinkProtocol.ACCESS_FULL); showLinkedDevices() },
                     PRow("Kick from the room") { linkHost.kick(id); toast("Device kicked") },
                 ), name)
             }
@@ -1809,6 +1841,45 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 } else {
                     android.util.Log.e("KeyPort", "link-multi FAILED: second device could not link")
                     android.util.Log.e("KeyPort", "link-revoke FAILED: skipped")
+                }
+
+                // LINK10: Project mode: promoted guest gets T_LEVEL then a JPEG of the host window, its touch/keys are accepted, demotion re-routes it
+                run {
+                    val c3 = dial(code)
+                    var lvlFull = false; var jpeg = false; var jpegBytes = 0; var pong = false; var lvlTerm = false; var scr = false
+                    if (c3.sec != null) {
+                        val dev3 = linkHost.devices().map { it.first }.maxOrNull() ?: -1
+                        linkHost.setAccess(dev3, LinkProtocol.ACCESS_FULL)
+                        await(c3.sec, "link10: no T_LEVEL full within 6s") { tt, payload ->
+                            if (tt == LinkProtocol.T_LEVEL) lvlFull = LinkProtocol.decodeText(payload).trim() == LinkProtocol.ACCESS_FULL
+                            lvlFull
+                        }
+                        await(c3.sec, "link10: no JPEG window image within 6s") { tt, payload ->
+                            if (tt == LinkProtocol.T_IMAGE && payload.size > 4 && (payload[0].toInt() and 0xFF) == 0xFF && (payload[1].toInt() and 0xFF) == 0xD8) {
+                                jpeg = true; jpegBytes = payload.size
+                                runCatching { java.io.File(getExternalFilesDir(null), "link-mirror.jpg").writeBytes(payload) }
+                            }
+                            jpeg
+                        }
+                        c3.sec.writeFrame(LinkProtocol.T_TOUCH, LinkProtocol.encodeTouch(android.view.MotionEvent.ACTION_DOWN, 0.5f, 0.5f))
+                        c3.sec.writeFrame(LinkProtocol.T_TOUCH, LinkProtocol.encodeTouch(android.view.MotionEvent.ACTION_UP, 0.5f, 0.5f))
+                        c3.sec.writeFrame(LinkProtocol.T_KEYEV, LinkProtocol.encodeKeyEv(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, 0))
+                        c3.sec.writeFrame(LinkProtocol.T_KEYEV, LinkProtocol.encodeKeyEv(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0))
+                        c3.sec.writeFrame(LinkProtocol.T_PING, ByteArray(0))
+                        await(c3.sec, "link10: host dropped the guest after touch/key frames") { tt, _ -> if (tt == LinkProtocol.T_PONG) pong = true; pong }
+                        linkHost.setAccess(dev3, LinkProtocol.ACCESS_TERMINAL)
+                        await(c3.sec, "link10: no T_LEVEL terminal after demotion within 6s") { tt, payload ->
+                            if (tt == LinkProtocol.T_LEVEL) lvlTerm = LinkProtocol.decodeText(payload).trim() == LinkProtocol.ACCESS_TERMINAL
+                            lvlTerm
+                        }
+                        await(c3.sec, "link10: no terminal screen after demotion within 6s") { tt, _ -> if (tt == LinkProtocol.T_SCREEN) scr = true; scr }
+                        linkHost.kick(dev3)
+                        Thread.sleep(300)
+                        code = linkHost.code
+                        c3.sock.close()
+                    }
+                    val ok = lvlFull && jpeg && pong && lvlTerm && scr
+                    android.util.Log.i("KeyPort", "link-mirror " + (if (ok) "ok" else "FAILED level=$lvlFull jpeg=$jpeg pong=$pong demoted=$lvlTerm screen=$scr") + " jpegBytes=$jpegBytes")
                 }
 
                 // LINK4: a client whose HMAC proof is wrong never gets a session
