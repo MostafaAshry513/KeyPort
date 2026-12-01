@@ -26,6 +26,17 @@ d=open(sys.argv[1],'rb').read(33)
 print(struct.unpack('>I',d[16:20])[0], struct.unpack('>I',d[20:24])[0])
 PYX
 }
+termtop() { python3 - "$1" <<'PYX'
+import re,sys,xml.etree.ElementTree as ET
+best=0
+for n in ET.parse(sys.argv[1]).iter('node'):
+    tx=(n.get('text') or ''); b=n.get('bounds')
+    if not b or 'Terminal' not in tx: continue
+    m=re.match(r'\[\d+,(\d+)\]\[\d+,(\d+)\]',b)
+    if m: best=max(best,int(m.group(2)))
+print(best)
+PYX
+}
 crashed() { grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
 screen_setup() {
@@ -87,6 +98,18 @@ while read -r -u 3 sb doc term split ovl fold; do
   case $SCREEN in land*)
     read -r PW PH <<<"$(pngwh "$OUT/$id.png")"
     if [ "${PW:-0}" -le "${PH:-0}" ]; then r=FAIL; f="display is ${PW}x${PH} portrait on a landscape screen; $f"; fi ;;
+  esac
+  # QA: with the terminal open the chrome above it (menu bar, and the tab strip when it draws) must stay
+  # within 22% of the height, so the terminal keeps the screen
+  case $SCREEN in land*)
+    if [ "$term" != none ]; then
+      read -r CW CH <<<"$(pngwh "$OUT/$id.png")"
+      TT=$(termtop "$OUT/$id.xml")
+      if [ "${TT:-0}" -gt 0 ] && [ "${CH:-0}" -gt 0 ]; then
+        pct=$(( TT*100/CH ))
+        [ "$pct" -gt 22 ] && { r=FAIL; f="terminal-open chrome takes $pct% of the ${CH}px height (target <= 22%): the terminal starts at y=$TT; $f"; }
+      else r=FAIL; f="terminal header not found while term=$term (terminal did not open); $f"; fi
+    fi ;;
   esac
   # states that must show the editor status bar: no overlay, editor-bearing doc
   if [ "$ovl" = none ] && [ "$doc" != welcome ] && [ "$term" = none ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
