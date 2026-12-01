@@ -77,7 +77,7 @@ while read -r -u 3 sb doc term split ovl fold; do   # fd 3: adb would eat the lo
   # states that must show the editor status bar: no overlay, editor-bearing doc
   if [ "$ovl" = none ] && [ "$doc" != welcome ] && [ "$term" = none ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
   # the Welcome tab must show its panel unless something covers it
-  if [ "$doc" = welcome ] && [ "$ovl" = none ] && [ "$split" = off ] && ! grep -q 'Start typing' "$OUT/$id.xml"; then r=FAIL; f="Welcome text missing; $f"; fi
+  if [ "$doc" = welcome ] && [ "$ovl" = none ] && [ "$split" = off ] && [ "$term" = none ] && ! grep -q 'Start typing' "$OUT/$id.xml"; then r=FAIL; f="Welcome text missing; $f"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))
   echo "| $id | $state | $r | ${f:-clean} | $id.png |" >> "$OUT/results.md"; echo "$id $r $state ${f}"
   cleanup
