@@ -49,3 +49,7 @@ Earlier green gate: run 46555715222 (build 46554736242 on kp-nav-menu 7b8de6f, Q
 Verified in that gate: touch and implicit VIEW open (TV*), terminal focus and keyboard (TT*, GT*, HF*, PTY*), editor features (EF*), folding incl. gutter taps (FOLD*), menu bar and dropdowns incl. on-screen shortcuts and screen-edge clamp (MB*, NAV1-3), settings screen (SET*), Link/room pairing UI and encrypted link self-test (LINK0-9), sidebar activity bar (AB*), quick open (QP1), landscape layouts (L*).
 
 The step lists above (F*, R*) are from 2026-11-29 and are not recomputed here.
+
+Merged to main (gate run 46650343683 on build 46645164484, QA kp-qa-work 3b2950a): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
+
+kp-sbclose: on phone widths (under 600dp) the floating sidebar closes as soon as a file is opened from the tree or the remote tree, and a tap outside the panel dismisses it, so the panel no longer covers the editor and its status line. The panel starts below the menu bar, so File/Edit/Selection and the tab strip stay reachable.
