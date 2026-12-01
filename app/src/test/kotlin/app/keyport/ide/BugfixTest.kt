@@ -70,3 +70,24 @@ class IndentStyleTest {
     }
     @Test fun tabSizeClamped() = with(99, true) { assertEquals(8, IndentStyle.unit.length) }
 }
+
+class InPlaceFallbackTest {
+    private class Ops2(val permission: Boolean) : AtomicUpload.Ops {
+        val files = HashMap<String, String>()
+        override fun put(path: String, bytes: ByteArray) { if (path.contains(".kptmp.")) throw java.io.IOException("denied"); files[path] = String(bytes) }
+        override fun rename(from: String, to: String) { files[to] = files.remove(from)!! }
+        override fun remove(path: String) { files.remove(path) }
+        override fun exists(path: String) = files.containsKey(path)
+        override fun canWriteInPlace(e: Exception) = permission
+    }
+    @Test fun writableFileInReadOnlyFolderIsWrittenInPlace() {
+        val o = Ops2(true); o.files["/a.py"] = "OLD"
+        AtomicUpload.write(o, "/a.py", "NEW".toByteArray(), "s")
+        assertEquals("NEW", o.files["/a.py"])
+    }
+    @Test fun otherFailuresNeverOverwriteInPlace() {
+        val o = Ops2(false); o.files["/a.py"] = "OLD"
+        try { AtomicUpload.write(o, "/a.py", "NEW".toByteArray(), "s"); fail() } catch (_: java.io.IOException) {}
+        assertEquals("OLD", o.files["/a.py"])
+    }
+}

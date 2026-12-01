@@ -23,6 +23,10 @@ class Workspace(private val context: Context, val treeUri: Uri) {
     /** Flat list of every file, for quick open. Filled by a background scan. */
     @Volatile var files: List<Entry> = emptyList()
     var scanning by mutableStateOf(true)
+    /** Why the quick-open list may be incomplete: the 20000 file cap, or folders the provider refused to list. Empty when complete. */
+    var scanNote by mutableStateOf("")
+    @Volatile private var scanGen = 0
+    @Volatile private var listErrors = 0
     var selected by mutableStateOf(0)
 
     private val skipDirs = setOf(".git", "node_modules", "build", "__pycache__", ".gradle", ".idea", ".venv", "venv")
@@ -52,7 +56,9 @@ class Workspace(private val context: Context, val treeUri: Uri) {
                     )
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            listErrors++
+            android.util.Log.w("KeyPort", "list $parentDocId failed", e)
         }
         return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
     }
@@ -62,27 +68,36 @@ class Workspace(private val context: Context, val treeUri: Uri) {
     fun loadRoot() {
         rows.clear()
         selected = 0
+        val gen = ++scanGen   // a newer scan makes older ones stop publishing
         Thread {
             val top = list(rootDocId, "")
-            main.post { top.forEach { rows.add(TreeRow(it, 0)) } }
-            scan()
+            main.post { if (gen == scanGen) top.forEach { rows.add(TreeRow(it, 0)) } }
+            scan(gen)
         }.start()
     }
 
-    private fun scan() {
+    private fun scan(gen: Int) {
+        listErrors = 0
         val found = ArrayList<Entry>()
         var published = 0
         val stack = ArrayDeque<Entry>()
         stack.add(Entry(treeUri, rootDocId, name, true, ""))
         while (stack.isNotEmpty() && found.size < 20000) {
+            if (gen != scanGen) return
             val dir = stack.removeLast()
             for (e in list(dir.docId, dir.path)) {
                 if (e.isDir) { if (e.name !in skipDirs) stack.add(e) } else found.add(e)
             }
             // Publish partial results so quick open works while a big folder is still scanning.
-            if (found.size - published >= 500) { files = ArrayList(found); published = found.size }
+            if (found.size - published >= 500 && gen == scanGen) { files = ArrayList(found); published = found.size }
         }
+        if (gen != scanGen) return
         files = found
+        scanNote = when {
+            stack.isNotEmpty() -> "Only the first 20000 files are listed"
+            listErrors > 0 -> "$listErrors folder(s) could not be read"
+            else -> ""
+        }
         scanning = false
     }
 

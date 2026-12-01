@@ -122,6 +122,10 @@ object AtomicUpload {
         fun rename(from: String, to: String)
         fun remove(path: String)
         fun exists(path: String): Boolean
+        /** Overwrite [path] in place (not atomic). Used only when a temp file cannot be created next to a writable file. */
+        fun putDirect(path: String, bytes: ByteArray) = put(path, bytes)
+        /** True only for "no permission" style failures: a dropped connection must never trigger an in-place overwrite. */
+        fun canWriteInPlace(e: Exception): Boolean = false
     }
 
     fun tmpName(path: String, salt: String) = "$path.kptmp.$salt"
@@ -132,7 +136,10 @@ object AtomicUpload {
             ops.put(tmp, bytes)
         } catch (e: Exception) {
             runCatching { ops.remove(tmp) }
-            throw e
+            // The folder may not be writable although the file is (shared or root-owned folders): write the file in place.
+            if (!ops.canWriteInPlace(e) || !ops.exists(path)) throw e
+            try { ops.putDirect(path, bytes) } catch (_: Exception) { throw e }
+            return
         }
         try {
             ops.rename(tmp, path)

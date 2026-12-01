@@ -1400,7 +1400,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val hint = when {
             palMode == PalMode.SEARCH -> if (palInfo.isEmpty()) "Type text, Enter to search all files" + flagsLabel() else palInfo
             palMode == PalMode.FILES && ws == null -> "No folder open. Ctrl+Shift+O"
-            palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match"
+            palMode == PalMode.FILES && matches.isEmpty() -> if (ws?.scanning == true) "Scanning..." else "No match" + (ws?.scanNote?.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "")
             palMode == PalMode.GIT -> palInfo
             palMode == PalMode.PROBLEMS && palRows.isEmpty() -> "No problems"
             palMode == PalMode.REMOTE -> palInfo + "   Ctrl+N file  Ctrl+Shift+N folder  F2 rename  Del delete"
@@ -2310,8 +2310,25 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (!validName(n)) { toast("Invalid name"); return@treePrompt }
             Thread {
                 val u = ws.rename(e, n)
+                // Renaming a folder changes the address of every file inside it: re-point open tabs at the moved files.
+                val moved = ArrayList<Pair<Doc, Uri>>()
+                if (u != null && e.isDir) runCatching {
+                    val oldId = android.provider.DocumentsContract.getDocumentId(e.uri)
+                    val newId = android.provider.DocumentsContract.getDocumentId(u)
+                    val snapshot = runOnUiThreadResult { docs.toList() }
+                    for (d in snapshot) {
+                        val du = d.uri ?: continue
+                        if (!android.provider.DocumentsContract.isDocumentUri(this, du) || !android.provider.DocumentsContract.isTreeUri(du)) continue
+                        val id = android.provider.DocumentsContract.getDocumentId(du)
+                        if (!id.startsWith("$oldId/")) continue
+                        val tree = android.provider.DocumentsContract.buildTreeDocumentUri(du.authority, android.provider.DocumentsContract.getTreeDocumentId(du))
+                        val nu = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, newId + id.removePrefix(oldId))
+                        if (diskMtimeOf(nu) > 0L) moved.add(d to nu)
+                    }
+                }
                 runOnUiThread {
                     if (u == null) toast("Rename failed") else {
+                        moved.forEach { (d, nu) -> d.uri = nu }
                         docs.filter { it.uri == e.uri }.forEach { it.uri = u; it.name = n }
                         pruneRecent(e.uri, u)
                         toast("Renamed to $n"); ws.refresh()
@@ -3373,6 +3390,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     docs.firstOrNull { d -> !d.dirty && ((!c.remote && d.uri?.toString() == c.src) || (c.remote && d.remote == c.src)) }?.let { d ->
                         d.content.replace(0, d.content.length, c.new)
                         d.dirty = false
+                        if (!c.remote) d.uri?.let { u -> d.diskMtime = diskMtimeOf(u) }
                         if (c.remote) d.remoteMtime = runCatching { remoteFs.mtime(c.src) }.getOrDefault(0L)
                     }
                 }
@@ -3423,6 +3441,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 for ((e, text) in back) {
                     docs.firstOrNull { d -> !d.dirty && ((!e.remote && d.uri?.toString() == e.src) || (e.remote && d.remote == e.src)) }?.let { d ->
                         d.content.replace(0, d.content.length, text); d.dirty = false
+                        if (!e.remote) d.uri?.let { u -> d.diskMtime = diskMtimeOf(u) }
                         if (e.remote) d.remoteMtime = runCatching { remoteFs.mtime(e.src) }.getOrDefault(0L)
                     }
                 }
