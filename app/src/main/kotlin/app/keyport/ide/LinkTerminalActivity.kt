@@ -45,9 +45,27 @@ class LinkTerminalActivity : Activity() {
     private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var cols = 80
     private var rows = 24
+    // A debuggable build can be pointed at an editor phone by address instead of by discovery, for the
+    // two-emulator QA run where multicast NSD cannot cross the two emulator instances.
+    private var fixedHost: String? = null
+    private var fixedPort = LinkProtocol.DEFAULT_PORT
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            val h = intent?.getStringExtra("kp_link_host")
+            if (!h.isNullOrBlank()) {
+                fixedHost = h
+                fixedPort = intent?.getIntExtra("kp_link_port", LinkProtocol.DEFAULT_PORT) ?: LinkProtocol.DEFAULT_PORT
+                val c = intent?.getStringExtra("kp_link_code")?.trim().orEmpty()
+                if (c.length == 6) {
+                    code = c
+                    showPairing("Connecting to $h:$fixedPort ...")
+                    connect(h, fixedPort)
+                    return
+                }
+            }
+        }
         showPairing("Enter the 6-digit code shown on the editor phone")
     }
 
@@ -94,6 +112,7 @@ class LinkTerminalActivity : Activity() {
     // ---------------- discovery + connect ----------------
 
     private fun discover() {
+        fixedHost?.let { connect(it, fixedPort); return }   // QA: address given in the intent
         if (multicastLock == null) {
             @Suppress("DEPRECATION")
             val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
