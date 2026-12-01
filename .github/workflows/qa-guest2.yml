@@ -1,0 +1,103 @@
+name: KeyPort two-emulator guest check
+
+# tools/qa/qa_guest2.sh: boots a second emulator as the guest phone, links it to the host app through
+# 10.0.2.2:42737 and checks that guest keystrokes reach the host shell and that the host screen mirrors back.
+# Not part of the gate: the host-side link self-test already covers the protocol on one device.
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build debug APK workflow run ID to test
+        required: true
+        type: string
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+        type: string
+
+jobs:
+  guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-nokb-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Phone profile (no hardware keyboard) so the soft IME shows
+        run: |
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            [ -f "$f" ] || continue
+            if grep -q '^hw.keyboard' "$f"; then sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$f"; else echo 'hw.keyboard=no' >> "$f"; fi
+          done
+
+      - name: Run the two-emulator guest check
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/qa_guest2.sh apk/app-debug.apk guest-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guest-checks
+          path: guest-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort two-emulator guest check'; echo
+            echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
+            cat guest-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
