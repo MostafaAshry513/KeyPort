@@ -87,6 +87,14 @@ three; ctrl a; txt "q"; sleep 1
 res EF07 "Select all (Ctrl+A) then typing replaces everything (Ln $(ln e7) Col $(col e7), expect 1/2)" $([ "$(ln e7)" = 1 ] && [ "$(col e7)" = 2 ] && echo 1 || echo 0) "e7.xml"
 three; ctrl z; sleep 1; ctrl y; adb shell input keycombination $CTRL $SHIFT 54; sleep 1
 resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; text judged via e2e_flows" 1 "-"
+three; ctrl a; txt "q"; sleep 1; ctrl z; sleep 1; U=$(ln e8u); ctrl y; sleep 1
+res EF08u "Ctrl+Z after select-all + typing restores the document (caret Ln $U, expect 3), Ctrl+Y redoes it (Ln $(ln e8r) Col $(col e8r), expect 1/2)" $([ "$U" = 3 ] && [ "$(ln e8r)" = 1 ] && [ "$(col e8r)" = 2 ] && echo 1 || echo 0) "e8u.xml e8r.xml"
+three; ctrl l; ctrl c; ctrl end; ctrl v; sleep 1
+res EF08c "Ctrl+L, Ctrl+C, Ctrl+End, Ctrl+V pastes the copied line (Col $(col e8c), expect 7)" $([ "$(col e8c)" = 7 ] && echo 1 || echo 0) "e8c.xml"
+three; ctrl l; ctrl x; sleep 1; C1=$(col e8x); ctrl v; sleep 1
+res EF08x "Ctrl+L, Ctrl+X empties the line (Col $C1, expect 1), Ctrl+V brings it back (Col $(col e8y), expect 4)" $([ "$C1" = 1 ] && [ "$(col e8y)" = 4 ] && echo 1 || echo 0) "e8x.xml e8y.xml"
+three; adb shell input keycombination $CTRL 66; sleep 1
+res EF08e "Insert line below (Ctrl+Enter): 3 lines -> caret on Ln $(ln e8e) (expect 4)" $([ "$(ln e8e)" = 4 ] && echo 1 || echo 0) "e8e.xml"
 # --- view ---
 three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
 res EF09 "Zoom in (Ctrl+=) changes the screen ($H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF09-zoom.png"
