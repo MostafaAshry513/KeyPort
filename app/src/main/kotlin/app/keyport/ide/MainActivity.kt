@@ -193,6 +193,7 @@ class MainActivity : ComponentActivity() {
             "F9 / Ctrl+F5" -> runCmdId("Debug: Toggle Breakpoint")
             "Ctrl+B" -> runCmdId("View: Toggle Sidebar")
             "Ctrl+E" -> runCmdId("Go: Recent Files")
+            "Remote menu" -> runCmdId("Remote: Join as Guest")
             else -> { }
         }
     }
@@ -1163,7 +1164,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** VS Code-style activity bar: the icon strip on the far left that picks the side panel. */
     @androidx.compose.runtime.Composable
     private fun ActivityBar() {
-        Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629))) {
+        Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val items = listOf(
                 Triple("Files", SidePanel.EXPLORER, "\uD83D\uDCC1"),
                 Triple("Search", SidePanel.SEARCH, "\uD83D\uDD0D"),
@@ -1593,8 +1594,26 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             dispatchKeyEvent(KeyEvent(now, now, action, code, 0, meta))
         }
         override fun text(s: String) {
-            val evs = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(s.toCharArray()) ?: return
-            for (e in evs) dispatchKeyEvent(e)
+            // Characters the virtual keymap has no key for (Arabic, emoji, accents) are committed as text to the focused view, never dropped.
+            val map = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD)
+            var i = 0
+            val pending = StringBuilder()
+            fun flush() {
+                if (pending.isEmpty()) return
+                val v = window.currentFocus
+                val ic = v?.onCreateInputConnection(android.view.inputmethod.EditorInfo())
+                if (ic != null) ic.commitText(pending.toString(), 1)
+                else android.util.Log.w("KeyPort", "link-text: no focused input for ${pending.length} chars")
+                pending.setLength(0)
+            }
+            while (i < s.length) {
+                val cp = s.codePointAt(i)
+                val str = String(Character.toChars(cp))
+                i += Character.charCount(cp)
+                val evs = if (cp < 0x80) map.getEvents(str.toCharArray()) else null
+                if (evs != null) { flush(); for (e in evs) dispatchKeyEvent(e) } else pending.append(str)
+            }
+            flush()
         }
     }
     private var linkAccessDefault by mutableStateOf("terminal")
