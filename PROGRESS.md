@@ -18,6 +18,8 @@ Gate run 46606565088 (build 46606255687 on kp-welcome-close 9af8fa4, QA f8df3fd)
 
 That gate covers the Welcome tab on a fresh start (WEL1), File > Close File with Ctrl+W (CLOSE1), the close button on every tab (TABX1) and the Welcome screen that wraps its text on narrow screens.
 
+Builds now ship arm64-v8a, armeabi-v7a and x86_64 (32-bit phones install). Embedded Python is 3.11 because Chaquopy 3.12 has no 32-bit runtime. Gate run 46607378898 (build 46607042347 on kp-armv7 a47106b) had no FAIL rows in features (completion, LSP, terminal), pty, fold or landscape; its only FAIL rows were the Welcome rows, which that branch did not contain yet.
+
 Previous green gate: run 46579915911 (terminal edge hardening).
 
 Gate run 46579915911 (build 46579468565 on kp-term-edge b1edddb, QA 9a7b16b): no FAIL rows in layouts or features.
