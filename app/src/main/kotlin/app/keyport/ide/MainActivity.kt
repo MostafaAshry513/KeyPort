@@ -359,6 +359,21 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("View: Toggle Word Wrap", "Alt+Z") { toggleWrap() },
         Cmd("View: Zoom In", "Ctrl+=") { zoom(2f) },
         Cmd("View: Zoom Out", "Ctrl+-") { zoom(-2f) },
+        Cmd("Edit: Undo", "Ctrl+Z") { editor?.undo() },
+        Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
+        Cmd("Edit: Cut", "Ctrl+X") { editor?.cutText() },
+        Cmd("Edit: Copy", "Ctrl+C") { editor?.copyText() },
+        Cmd("Edit: Paste", "Ctrl+V") { editor?.pasteText() },
+        Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
+        Cmd("Edit: Copy Line Up", "Shift+Alt+Up") { editOp { EditOps.duplicateUp(it) } },
+        Cmd("Edit: Insert Line Below", "Ctrl+Enter") { editOp { EditOps.insertLine(it, true) } },
+        Cmd("Edit: Insert Line Above", "Ctrl+Shift+Enter") { editOp { EditOps.insertLine(it, false) } },
+        Cmd("Edit: Join Lines", "") { editOp { EditOps.joinLines(it) } },
+        Cmd("Edit: Sort Lines Ascending", "") { editOp { EditOps.sortLines(it, false) } },
+        Cmd("Edit: Sort Lines Descending", "") { editOp { EditOps.sortLines(it, true) } },
+        Cmd("Edit: Transform to Uppercase", "") { editOp { EditOps.changeCase(it, true) } },
+        Cmd("Edit: Transform to Lowercase", "") { editOp { EditOps.changeCase(it, false) } },
+        Cmd("Edit: Trim Trailing Whitespace", "") { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         Cmd("Edit: Indent", "Ctrl+]") { editOp { EditOps.indent(it, false) } },
         Cmd("Edit: Outdent", "Ctrl+[") { editOp { EditOps.indent(it, true) } },
     ) }
@@ -392,6 +407,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         "edit.duplicateLine" to { editOp { EditOps.duplicate(it) } },
         "edit.moveLineUp" to { editOp { EditOps.moveLines(it, -1) } },
         "edit.moveLineDown" to { editOp { EditOps.moveLines(it, 1) } },
+        "edit.duplicateUp" to { editOp { EditOps.duplicateUp(it) } },
+        "edit.insertLineBelow" to { editOp { EditOps.insertLine(it, true) } }, "edit.insertLineAbove" to { editOp { EditOps.insertLine(it, false) } },
+        "edit.joinLines" to { editOp { EditOps.joinLines(it) } },
+        "edit.sortAsc" to { editOp { EditOps.sortLines(it, false) } }, "edit.sortDesc" to { editOp { EditOps.sortLines(it, true) } },
+        "edit.upper" to { editOp { EditOps.changeCase(it, true) } }, "edit.lower" to { editOp { EditOps.changeCase(it, false) } },
+        "edit.trimTrailing" to { editOp { val n = EditOps.trimTrailing(it); toast(if (n == 0) "No trailing whitespace" else "Trimmed $n line(s)") } },
         "edit.indent" to { editOp { EditOps.indent(it, false) } }, "edit.outdent" to { editOp { EditOps.indent(it, true) } },
         "view.toggleSidebar" to { toggleSidebar() }, "view.toggleTerminal" to { toggleTerminal() },
         "view.explorerPanel" to { showSidePanel(SidePanel.EXPLORER) }, "view.searchPanel" to { showSidePanel(SidePanel.SEARCH) },
@@ -1562,6 +1583,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     KeyEvent.KEYCODE_1 -> if (!alt) { focusPane(false); return true }
                     KeyEvent.KEYCODE_2 -> if (!alt) { focusPane(true); return true }
                     KeyEvent.KEYCODE_SLASH -> if (focus == Focus.EDITOR) { editOp { EditOps.toggleComment(it, docs.getOrNull(active)?.scope) }; return true }
+                    KeyEvent.KEYCODE_ENTER -> if (focus == Focus.EDITOR) { editOp { EditOps.insertLine(it, !shift) }; return true }
                     KeyEvent.KEYCODE_K -> if (shift && focus == Focus.EDITOR) { editOp { EditOps.deleteLines(it) }; return true }
                     KeyEvent.KEYCODE_RIGHT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) unfoldHere() else editOp { IndentCaret.apply(it, false); syncCaretStatus(it) }; return true }
                     KeyEvent.KEYCODE_LEFT_BRACKET -> if (focus == Focus.EDITOR) { if (shift) foldHere() else editOp { IndentCaret.apply(it, true); syncCaretStatus(it) }; return true }
@@ -1583,7 +1605,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
-                    KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
+                    KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
                 }
             }
