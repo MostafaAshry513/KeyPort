@@ -2983,7 +2983,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (back || ed.cursor.isSelected) return false
         val text = doc.content.toString()
         val idx = ed.cursor.left
-        val res = SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name), SnippetContext(indentUnit = " ".repeat(tabSize.coerceIn(1, 8)))) ?: return false
+        val res = runCatching { SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name), SnippetContext(indentUnit = IndentStyle.unit)) }.getOrNull() ?: return false
         val body = res.text.substring(res.replacedStart, res.replacedEnd)
         applyingSnippet = true
         try {
