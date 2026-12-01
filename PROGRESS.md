@@ -14,7 +14,11 @@ Not started: R11, R12, R13, R14, R15, R16, R17
 
 ## Latest fully green QA gate (2026-12-01)
 
-Gate run 46575585322 (build 46571588249 on kp-term-async 0ad2154, QA 3497e28): no FAIL rows in layouts or features.
+Gate run 46579915911 (build 46579468565 on kp-term-edge b1edddb, QA 9a7b16b): no FAIL rows in layouts or features.
+
+On top of the previous gate this one covers terminal edge hardening: when the first shell fails to start the fallback banner and prompt are always drawn (they could be lost while the temporary screen was gone), and input queued during shell preparation is dropped when another shell already took over so stale bytes cannot flush into a later shell.
+
+Earlier green gate: run 46575585322 (build 46571588249 on kp-term-async 0ad2154, QA 3497e28): no FAIL rows in layouts or features.
 
 That gate covers the terminal first-open work: the first terminal open no longer blocks the UI (TA1: header drawn, File menu answered) and the shell runs a command within 20 s of the first open (TA2). It also covers the USB link crash fix (LINK9 passes, no FATAL EXCEPTION in logcat) and the full Link self-test (LINK1-7: pairing, driving the host terminal, access enforced on live sessions, HMAC transport proof, kick revoke, attempt lockout).
 
