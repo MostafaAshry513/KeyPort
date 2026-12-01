@@ -259,6 +259,15 @@ texts nav2c >/dev/null
 cat "$OUT/nav2b.xml" "$OUT/nav2c.xml" > "$OUT/nav2u.xml"
 res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
 adb shell input keyevent 111; sleep 1
+# NAV3: the right-most dropdown (Remote) stays inside the screen (no node past the screen's right edge)
+fresh clear; sleep 1
+adb shell input swipe 900 165 100 165 300; sleep 1
+tapt nav3a '^Remote$'; sleep 1
+texts nav3b >/dev/null
+NAV3R=$(grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/nav3b.xml" | sed 's/.*\]\[\([0-9]*\),.*/\1/' | sort -n | tail -1)
+NAV3W=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/nav3b.xml" | head -1 | sed 's/.*\]\[\([0-9]*\),.*/\1/')
+res NAV3 "Remote dropdown stays inside the screen (max node right edge ${NAV3R:-?} <= screen width ${NAV3W:-?})" $([ -n "$NAV3R" ] && [ -n "$NAV3W" ] && [ "$NAV3R" -le "$NAV3W" ] && echo 1 || echo 0) "nav3b.xml"
+adb shell input keyevent 111; sleep 1
 # ===== SET: GUI settings screen from the Settings menu =====
 fresh clear; sleep 1
 tapt set1a '^Settings$'; sleep 1
