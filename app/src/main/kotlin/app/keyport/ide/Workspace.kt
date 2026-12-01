@@ -158,6 +158,7 @@ class Workspace(private val context: Context, val treeUri: Uri) {
     fun refresh() {
         val open = rows.filter { it.expanded }.map { it.entry.docId }.toSet()
         val sel = rows.getOrNull(selected)?.entry?.docId
+        val gen = ++scanGen
         Thread {
             val out = ArrayList<TreeRow>()
             fun walk(docId: String, path: String, depth: Int) {
@@ -172,7 +173,7 @@ class Workspace(private val context: Context, val treeUri: Uri) {
                 rows.clear(); rows.addAll(out)
                 selected = out.indexOfFirst { it.entry.docId == sel }.let { if (it >= 0) it else selected.coerceIn(0, maxOf(0, out.size - 1)) }
             }
-            scan()
+            scan(gen)
         }.start()
     }
 
