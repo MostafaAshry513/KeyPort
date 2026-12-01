@@ -903,8 +903,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
-                        if (sidebar) {
-                            ActivityBar()
+                        val sidePanelBody: @androidx.compose.runtime.Composable () -> Unit = {
                             when (sidePanel) {
                                 SidePanel.EXPLORER -> if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(ws)
                                 SidePanel.SEARCH -> SearchPanel()
@@ -912,6 +911,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 SidePanel.RUN -> RunPanel()
                                 SidePanel.DEVICES -> DevicesPanel()
                             }
+                        }
+                        val overlaySide = cfg.screenWidthDp < 600
+                        if (sidebar) {
+                            ActivityBar()
+                            if (!overlaySide) sidePanelBody()
                         }
                         Column(Modifier.weight(1f)) {
                             val showTerm = termOpen && !squeezed
@@ -1012,6 +1016,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             )
                         }
                     }
+                    // On a phone the open section floats over the editor instead of squeezing it to a sliver.
+                    if (sidebar && cfg.screenWidthDp < 600) Box(Modifier.padding(start = 46.dp).fillMaxHeight()) {
+                        when (sidePanel) {
+                            SidePanel.EXPLORER -> if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(workspace)
+                            SidePanel.SEARCH -> SearchPanel()
+                            SidePanel.GIT -> GitPanel()
+                            SidePanel.RUN -> RunPanel()
+                            SidePanel.DEVICES -> DevicesPanel()
+                        }
+                    }
+
                     preview?.let { MdView.Preview(it, previewScroll) }
                     bigViewer?.let { BigViewer.Content(it) }
                     if (openMenu != null) MenuDropdown()
