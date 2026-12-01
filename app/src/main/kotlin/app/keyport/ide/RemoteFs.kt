@@ -88,10 +88,14 @@ class RemoteFs(private val vault: SshVault) {
     }
 
     @Synchronized
-    fun writeBytes(path: String, bytes: ByteArray) {
+    fun writeBytes(path0: String, bytes: ByteArray) {
         val c = ensure()
+        // A symlink would be replaced by a regular file if we renamed over it: write to what it points at.
+        val path = runCatching { c.realpath(path0) }.getOrDefault(path0)
         val mode = runCatching { c.stat(path).permissions }.getOrNull()
         AtomicUpload.write(object : AtomicUpload.Ops {
+            override fun canWriteInPlace(e: Exception) = (e as? com.jcraft.jsch.SftpException)?.id == ChannelSftp.SSH_FX_PERMISSION_DENIED
+            override fun putDirect(path: String, bytes: ByteArray) { c.put(bytes.inputStream(), path, ChannelSftp.OVERWRITE) }
             override fun put(path: String, bytes: ByteArray) { c.put(bytes.inputStream(), path, ChannelSftp.OVERWRITE); if (mode != null) runCatching { c.chmod(mode and 0xFFF, path) } }
             override fun rename(from: String, to: String) = c.rename(from, to)
             override fun remove(path: String) = c.rm(path)
