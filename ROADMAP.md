@@ -231,6 +231,7 @@ Acceptance:
 ### F17 settings.json tab with live apply (0.7 points)
 Acceptance:
 - Ctrl+, opens it; editing fontSize/tabSize/theme/wordWrap/autosave and Ctrl+S applies at once and survives restart
+- Note (audit, 2026-11-29): `insertSpaces` and `autosaveDelayMs` are parsed and stored but have no effect yet. `autosave` is on/off only and saves when the app goes to background.
 - Invalid values are clamped with a message, never a crash
 
 ### F18 Bracket jump, outline for all languages (0.7 points)
@@ -360,3 +361,20 @@ Acceptance:
 ### R17 Final acceptance (2.0 points)
 Acceptance:
 - The user's daily-use checklist (edit, search, terminal, git, remote edit for one real project) is done on his phone by him and signed off
+
+## Known gaps (independent audit, 2026-11-29)
+These are facts about the code as of this commit. They do not change any Verified mark.
+- LSP: only hover, definition, references, rename, format and signature help use the LSP client. Completion is jedi (PythonCompletion) and diagnostics are pyflakes (lint.py). LspClient completion, diagnostics callback and incremental didChange are not called from anywhere.
+- Brackets: only the jump (Ctrl+Shift+\) is wired. BracketTools auto-close, surround, enter-between and enclosing are not reachable from the editor.
+- Settings: `insertSpaces` and `autosaveDelayMs` have no effect.
+- Hot exit does not cover remote (SFTP) tabs. Breakpoints and fold state are not persisted.
+- Keymap: default bindings with no handler were removed (saveAll, find.next/prev, zenMode, zoomReset, lsp.complete, lsp.quickFix). A test now fails if a default binding has no handler.
+- Input: palette, find bar and go-to bar are hand-drawn; soft-keyboard text goes through an invisible ImeBridge view (unit-tested, not yet device-verified). No text selection or paste inside them.
+- Touch: tabs and palette rows are not tappable.
+- VIEW intent: the manifest filter covers content:// with text/* and octet-stream only.
+- Tests: the screenshot tests generate images and do not compare them.
+- Terminal: the local tab starts a real PTY shell (Termux terminal-emulator JNI, /system/bin/sh or Termux bash when this app may run it). If the PTY cannot start it falls back to the old toy prompt. Not verified on a device yet (the JVM has no libtermux). SSH to the server: palette > "Terminal: SSH connect" (or the toy prompt when the shell is not available).
+- Local shell (s7): Termux bash when this app can run it (normally blocked), else the bundled BusyBox ash (libbusybox.so from the native lib dir, applet symlinks in filesDir/bin), else /system/bin/sh. It is ash, not bash. A real bash for Android is not bundled. Applets and shell work were run on a Linux host with the x86_64 binary, not yet on a phone.
+- Terminal copy mode: Ctrl+Shift+M (Ctrl+Shift+Space can be taken by the keyboard's input-method switch) or palette "Terminal: Copy mode"; a toast confirms the copy. Long-press select is still not implemented.
+- Split editor opens the same document in both panes (shared text), so typing shows in both on purpose.
+- Find bar (s8): the first search from the caret now selects the first match at or after it (reads 1/n); short windows use a compact find bar, hide the tab strip while find/go-to is open with the keyboard up, and show a compact status line. Touch-typing into the terminal right after tapping it is handed over by the editor's keyboard connection while the keyboard re-attaches. All unit-tested only; not verified on a device.

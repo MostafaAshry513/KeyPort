@@ -150,13 +150,30 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         for (line in bps) {
             if (line >= text.lineCount) continue
             val row = fl?.rowOfLine(line) ?: line
-            val cy = row * rh - offsetY + rh / 2f
-            if (cy < -rh || cy > height + rh) continue
+            val cy = row * rh + rh / 2f
+            if (cy < offsetY - rh || cy > offsetY + height + rh) continue
             canvas.drawCircle(gutterX(0.75f), cy, rh * 0.17f, bpPaint)
         }
     }
 
     private var foldableCache: List<FoldRange>? = null
+    /** The keyboard or a bar changed the editor height: keep the caret line on screen (landscape with the keyboard leaves few rows). */
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, h, ow, oh)
+        if (h < oh && hasFocus()) post { runCatching { ensureSelectionVisible() }; redrawSettled() }
+        else if (h != oh) redrawSettled()
+    }
+
+    /**
+     * After a resize or an automatic scroll the cached text rows can lag the scroll offset for a frame, while the fold arrows and chips
+     * are drawn from the live offset (seen in landscape with the keyboard: overlays one row above the text). Redraw once things settle.
+     */
+    private fun redrawSettled() {
+        postInvalidateOnAnimation()
+        postDelayed({ invalidate() }, 80)
+        postDelayed({ invalidate() }, 250)
+    }
+
     private var foldableCacheDoc: Any? = null
     private fun foldable(): List<FoldRange> {
         if (foldableCacheDoc !== text) { foldableCache = null; foldableCacheDoc = text }
@@ -169,8 +186,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val fl = layout as? FoldingLayout ?: return
         if (!isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
-        val first = (offsetY / rh).toInt().coerceAtLeast(0)
-        val last = ((offsetY + height) / rh).toInt() + 1
+        val first = (drawOffY / rh).toInt().coerceAtLeast(0)
+        val last = ((drawOffY + height) / rh).toInt() + 1
         val starts = HashSet<Int>()
         for (r in foldable()) starts.add(r.startLine)
         for (r in fl.ranges) starts.add(r.startLine)
@@ -179,7 +196,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
             if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh - offsetY + rh / 2f
+            val cy = row * rh + rh / 2f
             arrowPath.reset()
             if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }
             else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
@@ -188,12 +205,14 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
     }
 
+    private var lastFoldLog = 0L
+    private var drawOffY = 0
     private val chipRects = ArrayList<Pair<RectF, Int>>()
     private var tapLine = -1
 
     private fun hitFold(e: MotionEvent): Int {
         val fl = layout as? FoldingLayout ?: return -1
-        for ((r, line) in chipRects) if (r.contains(e.x, e.y)) return line
+        for ((r, line) in chipRects) if (r.contains(e.x, e.y + offsetY)) return line
         if (isLineNumberEnabled && e.x < measureTextRegionOffset()) {
             val row = ((e.y + offsetY) / rowHeight).toInt()
             val line = fl.lineOfRow(row)
@@ -203,13 +222,68 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         return -1
     }
 
+    /**
+     * While the terminal owns focus but the keyboard is still attached to this editor (the first characters after a tap on the terminal,
+     * while the keyboard animates), text and keys are handed to the terminal instead of being typed here.
+     */
+    var redirectText: ((CharSequence) -> Boolean)? = null
+    var redirectKey: ((android.view.KeyEvent) -> Boolean)? = null
+
+    override fun onCreateInputConnection(attrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+        val base = super.onCreateInputConnection(attrs) ?: return null
+        return object : android.view.inputmethod.InputConnectionWrapper(base, true) {
+            private var held = ""
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                if (text != null && redirectText?.invoke(text) == true) { held = ""; return true }
+                return super.commitText(text, newCursorPosition)
+            }
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                if (redirectText != null && redirectKey != null && text != null && redirectActive()) { held = text.toString(); return true }
+                return super.setComposingText(text, newCursorPosition)
+            }
+            override fun finishComposingText(): Boolean {
+                if (held.isNotEmpty()) { val h = held; held = ""; if (redirectText?.invoke(h) == true) return true }
+                return super.finishComposingText()
+            }
+            override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
+                if (redirectKey?.invoke(event) == true) return true
+                return super.sendKeyEvent(event)
+            }
+        }
+    }
+
+    /** Set by the host: true while the terminal owns focus. */
+    var terminalOwnsFocus: () -> Boolean = { false }
+    private fun redirectActive() = terminalOwnsFocus()
+
+    /** Any touch: the host makes this pane the focus owner. */
+    var onTouched: (() -> Unit)? = null
+
+    /** A plain tap (finger up near where it went down, short press): the host makes sure the soft keyboard is showing. */
+    var onTapped: (() -> Unit)? = null
+    private var downX = 0f; private var downY = 0f; private var downT = 0L
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
+            android.util.Log.i("KeyPort", "ed-key code=$keyCode hasFocus=${hasFocus()} line=${cursor.leftLine}")
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        // Any touch (including the fold gutter, which returns early below) makes this pane the focus owner.
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { if (!hasFocus()) requestFocus(); onTouched?.invoke(); downX = e.x; downY = e.y; downT = e.eventTime }
+        if (e.actionMasked == MotionEvent.ACTION_UP) {
+            val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+            if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()
+        }
         if (layout is FoldingLayout) {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); if (tapLine >= 0) return true }
+                MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); android.util.Log.i("KeyPort", "fold-gutter down x=${e.x.toInt()} y=${e.y.toInt()} hit=$tapLine"); if (tapLine >= 0) return true }
                 MotionEvent.ACTION_UP -> if (tapLine >= 0) {
                     val line = tapLine; tapLine = -1
-                    if (hitFold(e) == line) {
+                    val upHit = hitFold(e)
+                    android.util.Log.i("KeyPort", "fold-gutter up line=$line upHit=$upHit folded=${(layout as FoldingLayout).isFoldedStart(line)}")
+                    if (upHit == line) {
                         val fl = layout as FoldingLayout
                         if (fl.isFoldedStart(line)) fl.unfoldAt(line)
                         else foldable().filter { it.startLine == line }.maxByOrNull { it.endLine }?.let {
@@ -235,12 +309,22 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val rh = rowHeight.toFloat()
         chipRects.clear()
         foldText.textSize = rh * 0.55f
+        if (System.currentTimeMillis() - lastFoldLog > 300) {
+            lastFoldLog = System.currentTimeMillis()
+            runCatching {
+                val r0 = rs[0]
+                val fm = android.graphics.Matrix(canvas.matrix)
+                val fv = FloatArray(9); fm.getValues(fv)
+                val row0 = fl.rowOfLine(r0.startLine)
+                android.util.Log.w("KeyPort", "fold-draw preY=$drawOffY postY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} chY0=${getCharOffsetY(r0.startLine, 0)} ty=${fv[5]} scrY=${scrollY} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
+            }
+        }
         for (r in rs) {
             try {
                 if (r.startLine >= text.lineCount) continue
                 val row = fl.rowOfLine(r.startLine)
-                val top = getRowTop(row) - offsetY.toFloat()
-                if (top + rh < 0 || top > height) continue
+                val top = getRowTop(row).toFloat()
+                if (top + rh < drawOffY || top > drawOffY + height) continue
                 val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
                 val label = "... ${r.endLine - r.startLine}"
                 val w = foldText.measureText(label) + rh * 0.6f
@@ -263,7 +347,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        val preY = offsetY
         super.onDraw(canvas)
+        drawOffY = preY
         drawFoldMarkers(canvas)
         drawFoldArrows(canvas)
         drawBreakpoints(canvas)
@@ -276,13 +362,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                     val a = content.indexer.getCharPosition(s.start)
                     val b = content.indexer.getCharPosition(s.end)
                     if (a.line == b.line) {
-                        val y = getCharOffsetY(a.line, a.column)
-                        canvas.drawRect(getCharOffsetX(a.line, a.column), y - rh, getCharOffsetX(b.line, b.column), y, selPaint)
+                        val y = getCharOffsetY(a.line, a.column) + offsetY
+                        canvas.drawRect(getCharOffsetX(a.line, a.column) + offsetX, y - rh, getCharOffsetX(b.line, b.column) + offsetX, y, selPaint)
                     }
                 }
                 val h = content.indexer.getCharPosition(s.head)
-                val x = getCharOffsetX(h.line, h.column)
-                val y = getCharOffsetY(h.line, h.column)
+                val x = getCharOffsetX(h.line, h.column) + offsetX
+                val y = getCharOffsetY(h.line, h.column) + offsetY
                 canvas.drawRect(x, y - rh, x + 3f, y, caretPaint)
             } catch (_: Exception) { }
         }
