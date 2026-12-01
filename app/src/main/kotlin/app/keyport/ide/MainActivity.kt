@@ -700,11 +700,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun MenuDropdown() {
         val g = openMenu ?: return
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        val screenWdp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val panelWdp = minOf(280, screenWdp - 8)
+        val maxX = ((screenWdp - panelWdp - 4) * density).toInt().coerceAtLeast(0)
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { openMenu = null })
             Column(
-                Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset(menuX[g] ?: 0, menuBarBottom) }
-                    .width(280.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
+                Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset((menuX[g] ?: 0).coerceIn(0, maxX), menuBarBottom) }
+                    .width(panelWdp.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
             ) {
                 for (c in commands.filter { menuGroupOf(it.name) == g }) {
                     Row(
