@@ -63,6 +63,9 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
+# adb root restarts adbd and ends the logcat capture started above (the touch job logcat-full.txt came out empty): capture again, appending
+kill $LCPID 2>/dev/null; adb logcat -v threadtime >> "$OUT/logcat-full.txt" &
+LCPID=$!
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'first file\n' > /tmp/ta.txt; printf 'second file\n' > /tmp/tb.txt
 for f in ta.txt tb.txt; do adb push /tmp/$f $D/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/$f >/dev/null 2>&1; done
