@@ -24,7 +24,8 @@ for n in leaf:
     if n["t"].strip() and (l < -2 or r > W + 2 or t < -2 or b > H + 2):
         out.append("OFFSCREEN %r bounds=%s screen=%dx%d" % (n["t"][:40], n["b"], W, H))
 seen = set()
-for i in range(len(leaf)):
+NOOV = "--no-overlap" in sys.argv   # an open overlay (palette, quick open, find...) floats over the bars by design
+for i in range(0 if not NOOV else len(leaf), len(leaf)):
     for j in range(i+1, len(leaf)):
         p, q = leaf[i], leaf[j]
         if not (p["t"].strip() and q["t"].strip()): continue

@@ -44,7 +44,7 @@ apply() { # sb doc term split ovl fold
     file)  kc $CTRL 42; txt "def f():"; key 66; txt "    x = 1"; key 66; txt "    return x"; key 66 ;;     # Ctrl+N, a python block
     tabs3) for k in 1 2 3; do kc $CTRL 42; txt "def f$k():"; key 66; txt "    x = $k"; key 66; txt "    return x"; key 66; done ;;
   esac
-  [ "$sb" = open ] && kc $CTRL $SHIFT 33                # Ctrl+Shift+E opens the explorer sidebar
+  [ "$sb" = open ] && kc $CTRL 30                # Ctrl+Shift+E opens the explorer sidebar
   case $term in panel) kc $CTRL $GRAVE ;; two) kc $CTRL $GRAVE; kc $CTRL $SHIFT $GRAVE ;; esac; sleep 2
   [ "$split" = on ] && kc $CTRL $BSLASH
   if [ "$fold" = folded ]; then [ "$term" != none ] && kc $CTRL 8; key 111 2>/dev/null; kc $CTRL $MHOME; kc $CTRL $SHIFT $LBR; fi   # Ctrl+1 focus editor pane (best effort), caret to top, fold
@@ -69,7 +69,7 @@ while read -r -u 3 sb doc term split ovl fold; do   # fd 3: adb would eat the lo
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
   fresh; apply $sb $doc $term $split $ovl $fold
   dump "$id"; shot "$id"
-  f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" | grep -v '^$' | tr '\n' ';')
+  f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" $([ "$ovl" != none ] && echo --no-overlap) | grep -v '^$' | tr '\n' ';')
   r=PASS
   alive || { r=FAIL; f="app not running; $f"; }
   crashed && { r=FAIL; f="crash/ANR in logcat; $f"; }
@@ -85,7 +85,7 @@ done 3< "$OUT/cases.txt"
 
 # SB1 (phone widths only): the sidebar floats over the editor; tapping the editor area outside the panel must dismiss it.
 case $SCREEN in phone360|narrow270|portrait411)
-  fresh; kc $CTRL $SHIFT 33; sleep 2; dump SB1a; shot SB1a-open
+  fresh; kc $CTRL 30; sleep 2; dump SB1a; shot SB1a-open
   if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1a.xml"; then
     W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1); H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
     adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b; shot SB1b-after-tap
