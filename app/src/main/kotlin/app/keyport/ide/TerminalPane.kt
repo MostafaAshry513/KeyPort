@@ -100,7 +100,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     private fun sendRaw(s: String) {
-        if (starting) return
+        if (starting) { synchronized(startQueue) { startQueue.append(s) }; return }
         val sh = shell
         if (sh != null) {
             // The soft keyboard resizes the PTY right after the first key: wait for that to settle before typing into the shell.
@@ -113,6 +113,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     internal val shellReady: Boolean get() = early.ready
 
     @Volatile private var starting = false
+    private val startQueue = StringBuilder()
     @Volatile private var appletsFailed = false
     private var lastCols = 80
     private var lastRows = 24
@@ -271,8 +272,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                         if (!ok) appletsFailed = true
                         if (shell == null && !connected) {
                             val keep = emu
-                            if (startShell(lastCols, lastRows)) { /* startShell set shell and emu */ }
-                            else { emu = keep; print("KeyPort terminal. Type 'help'.\r\n"); prompt() }
+                            if (startShell(lastCols, lastRows)) {
+                                val q = synchronized(startQueue) { val t = startQueue.toString(); startQueue.setLength(0); t }
+                                if (q.isNotEmpty()) sendRaw(q)
+                            }
+                            else { synchronized(startQueue) { startQueue.setLength(0) }; emu = keep; print("KeyPort terminal. Type 'help'.\r\n"); prompt() }
                         }
                     }
                 }
