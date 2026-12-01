@@ -46,8 +46,23 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
 
+      # The release variant carries no debug flag, and that flag alone decides whether a build takes a link host
+      # from the command line (LinkTerminalActivity), so the release APK is built here and checked by the release run.
+      - name: Build release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: KeyPort-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyPort-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
