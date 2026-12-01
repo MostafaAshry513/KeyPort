@@ -100,6 +100,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     private fun sendRaw(s: String) {
+        if (starting) return
         val sh = shell
         if (sh != null) {
             // The soft keyboard resizes the PTY right after the first key: wait for that to settle before typing into the shell.
@@ -111,6 +112,19 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     internal val shellReady: Boolean get() = early.ready
 
+    @Volatile private var starting = false
+    @Volatile private var appletsFailed = false
+    private var lastCols = 80
+    private var lastRows = 24
+    private fun bbPath() = java.io.File(context.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
+    private fun appletDir() = java.io.File(context.filesDir.absolutePath, "bin")
+    /** True when the first open must unpack busybox applets: do that off the UI thread. */
+    private fun needsInstall(): Boolean {
+        val bb = bbPath()
+        val sh = LocalShell.pickShell({ java.io.File(it).canExecute() }, bb)
+        return LocalShell.isBusybox(sh) && !appletsFailed && !LocalShell.appletsReady(bb, appletDir())
+    }
+
     private fun startShell(cols: Int, rows: Int): Boolean {
         return try {
             val home = context.filesDir.absolutePath
@@ -121,7 +135,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             val bb = java.io.File(context.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
             var sh = LocalShell.pickShell({ java.io.File(it).canExecute() }, bb)
             val applets = java.io.File(home, "bin")
-            if (LocalShell.isBusybox(sh)) sh = LocalShell.installApplets(sh, applets) ?: LocalShell.SYSTEM_SH
+            if (LocalShell.isBusybox(sh)) sh = (if (appletsFailed) null else LocalShell.installApplets(sh, applets)) ?: LocalShell.SYSTEM_SH
             rc.writeText(LocalShell.rc(LocalShell.isBusybox(sh)))
             val s = TerminalSession(sh, cwd, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
             s.updateSize(cols, rows)
@@ -242,9 +256,27 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         val cols = (w / renderer.fontWidth).toInt().coerceAtLeast(10)
         val rows = (h / renderer.fontLineSpacing).coerceAtLeast(3)
+        lastCols = cols; lastRows = rows
         val e = emu
         if (e == null) {
-            if (!startShell(cols, rows)) {
+            if (needsInstall()) {
+                starting = true
+                emu = TerminalEmulator(out, cols, rows, 2000, client)
+                print("KeyPort: preparing shell...\r\n")
+                val bb = bbPath(); val dir = appletDir()
+                io.execute {
+                    val ok = LocalShell.installApplets(bb, dir) != null
+                    ui.post {
+                        starting = false
+                        if (!ok) appletsFailed = true
+                        if (shell == null && !connected) {
+                            val keep = emu
+                            if (startShell(lastCols, lastRows)) { /* startShell set shell and emu */ }
+                            else { emu = keep; print("KeyPort terminal. Type 'help'.\r\n"); prompt() }
+                        }
+                    }
+                }
+            } else if (!startShell(cols, rows)) {
                 emu = TerminalEmulator(out, cols, rows, 2000, client)
                 print("KeyPort terminal. Type 'help'.\r\n")
                 prompt()
