@@ -14,6 +14,12 @@ Not started: R11, R12, R13, R14, R15, R16, R17
 
 ## Latest fully green QA gate (2026-12-01)
 
+Gate run 46606565088 (build 46606255687 on kp-welcome-close 9af8fa4, QA f8df3fd): no FAIL rows in features, pty, touch, fold or landscape.
+
+That gate covers the Welcome tab on a fresh start (WEL1), File > Close File with Ctrl+W (CLOSE1), the close button on every tab (TABX1) and the Welcome screen that wraps its text on narrow screens.
+
+Previous green gate: run 46579915911 (terminal edge hardening).
+
 Gate run 46579915911 (build 46579468565 on kp-term-edge b1edddb, QA 9a7b16b): no FAIL rows in layouts or features.
 
 On top of the previous gate this one covers terminal edge hardening: when the first shell fails to start the fallback banner and prompt are always drawn (they could be lost while the temporary screen was gone), and input queued during shell preparation is dropped when another shell already took over so stale bytes cannot flush into a later shell.
