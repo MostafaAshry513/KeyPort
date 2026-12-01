@@ -17,8 +17,8 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * The link's protected transport. Pairing (the 6-digit code) opens an ephemeral ECDH handshake; the
  * session key is then proven with an HMAC bound to the code, so a relay that does not know the code
- * cannot sit in the middle. Every frame after the handshake is AES-128-GCM with a per-direction
- * nonce counter. Nothing travels as plain TCP past the HELLO/HELLO_OK exchange.
+ * cannot sit in the middle. Every frame after the handshake is AES-128-GCM, nonce = direction byte +
+ * per-direction counter. Nothing travels as plain TCP past the HELLO/HELLO_OK exchange.
  */
 object LinkCrypto {
     fun newKeyPair(): KeyPair {
@@ -49,12 +49,15 @@ object LinkCrypto {
     }
 
     /** A frame channel that encrypts everything it sends and decrypts everything it reads. */
-    class Secure(private val w: DataOutputStream, private val r: DataInputStream, private val key: SecretKey) {
+    class Secure(private val w: DataOutputStream, private val r: DataInputStream, private val key: SecretKey, private val isHost: Boolean) {
         private var sendNonce = 0L
         private var recvNonce = 0L
 
-        private fun nonce(n: Long): ByteArray {
+        private val sendDir: Byte = if (isHost) 1 else 2   // host->client = 1, client->host = 2
+        private val recvDir: Byte = if (isHost) 2 else 1
+        private fun nonce(dir: Byte, n: Long): ByteArray {
             val b = ByteArray(12)
+            b[0] = dir
             for (i in 0 until 8) b[4 + i] = (n shr (8 * (7 - i))).toByte()
             return b
         }
@@ -65,7 +68,7 @@ object LinkCrypto {
                 write(type); write(payload)
             }.toByteArray()
             val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nonce(sendNonce++)))
+            c.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nonce(sendDir, sendNonce++)))
             LinkProtocol.writeFrame(w, LinkProtocol.T_SEC, c.doFinal(plain))
         }
 
@@ -73,7 +76,7 @@ object LinkCrypto {
             val (t, payload) = LinkProtocol.readFrame(r)
             if (t != LinkProtocol.T_SEC) throw IllegalStateException("plain frame on a secure link")
             val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce(recvNonce++)))
+            c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, nonce(recvDir, recvNonce++)))
             val plain = c.doFinal(payload)
             if (plain.isEmpty()) throw IllegalStateException("empty secure frame")
             return plain[0].toInt() to plain.copyOfRange(1, plain.size)

@@ -20,7 +20,7 @@ object LinkProtocol {
     const val DEFAULT_PORT = 42737
     const val MAX_FRAME = 1_000_000
 
-    const val T_HELLO = 1       // client -> host: 6-digit pairing code (utf8)
+    const val T_HELLO = 1       // client -> host: ephemeral public key only (the pairing code never travels)
     const val T_HELLO_OK = 2    // host -> client: linked; payload: host device name (utf8)
     const val T_HELLO_FAIL = 3  // host -> client: wrong code or host busy; payload: reason (utf8)
     const val T_KEY = 4         // client -> host: terminal input bytes (utf8 / escape sequences)
@@ -76,8 +76,8 @@ object LinkProtocol {
 
     // ---- payloads (pure) ----
 
-    /** HELLO payload: the pairing code, then the client's ephemeral public key for the ECDH handshake. */
-    fun encodeHello(code: String, clientPub: String) = encodeText(code + "\n" + clientPub)
+    /** HELLO payload: only the client's ephemeral public key. The pairing code never travels; it is only an input to the AUTH HMAC. */
+    fun encodeHello(clientPub: String) = encodeText("\n" + clientPub)
     fun decodeHello(b: ByteArray): Pair<String, String> {
         val t = decodeText(b)
         val i = t.indexOf('\n')
