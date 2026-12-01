@@ -700,11 +700,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun MenuDropdown() {
         val g = openMenu ?: return
+        val density = androidx.compose.ui.platform.LocalDensity.current.density
+        val screenWdp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+        val panelWdp = minOf(280, screenWdp - 8)
+        val maxX = ((screenWdp - panelWdp - 4) * density).toInt().coerceAtLeast(0)
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { openMenu = null })
             Column(
-                Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset(menuX[g] ?: 0, menuBarBottom) }
-                    .width(280.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
+                Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset((menuX[g] ?: 0).coerceIn(0, maxX), menuBarBottom) }
+                    .width(panelWdp.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
             ) {
                 for (c in commands.filter { menuGroupOf(it.name) == g }) {
                     Row(
@@ -1674,16 +1678,35 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     return Pipe(sk, LinkCrypto.Secure(w, r, key, false), r, w, t, payload)
                 }
 
+                // Wait for a frame that satisfies [want]. A 6 s deadline that passes without it logs an explicit
+                // stall naming the step, so a hang shows up as a failure instead of being retried away silently.
+                fun await(sec: LinkCrypto.Secure?, step: String, want: (Int, ByteArray) -> Boolean): Boolean {
+                    if (sec == null) {
+                        android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at $step (no session)")
+                        return false
+                    }
+                    val until = android.os.SystemClock.uptimeMillis() + 6000
+                    while (android.os.SystemClock.uptimeMillis() < until) {
+                        val (tt, payload) = try { sec.readFrame() } catch (_: java.net.SocketTimeoutException) { continue }
+                            catch (e: java.io.IOException) {
+                                android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at $step (${e.javaClass.simpleName})")
+                                return false
+                            }
+                        if (want(tt, payload)) return true
+                    }
+                    android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at $step")
+                    return false
+                }
+
                 // LINK1: wrong code rejected, right code links, an encrypted screen frame streams
                 var code = linkHost.code
                 val wrong = if (code == "000000") "000001" else "000000"
                 val bad = dial(wrong); bad.sock.close()
                 val c1 = dial(code)
                 var gotScreen = false
-                var deadline = android.os.SystemClock.uptimeMillis() + 4000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !gotScreen && c1.sec != null) {
-                    val (tt, _) = (try { c1.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
+                await(c1.sec, "link1: no encrypted screen frame within 6s") { tt, _ ->
                     if (tt == LinkProtocol.T_SCREEN) gotScreen = true
+                    gotScreen
                 }
                 val link1 = bad.sec == null && c1.sec != null && gotScreen
                 android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED bad=${bad.helloType} sec=${c1.sec != null} screen=$gotScreen"))
@@ -1694,9 +1717,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 var firstAfterKey = true
                 var marker = false
                 var cwdSeen = ""
-                deadline = android.os.SystemClock.uptimeMillis() + 6000
-                while (android.os.SystemClock.uptimeMillis() < deadline && !(marker && cwdSeen.isNotEmpty()) && c1.sec != null) {
-                    val (tt, payload) = (try { c1.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
+                await(c1.sec, "link2: no screen frame with the LINKOK7 marker and a pwd within 6s") { tt, payload ->
                     if (firstAfterKey) { firstAfterKey = false; android.util.Log.i("KeyPort", "link-selftest first frame after key: type=$tt") }
                     if (tt == LinkProtocol.T_SCREEN) {
                         val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
@@ -1704,6 +1725,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         val pwdLine = text.lines().lastOrNull { it.startsWith("/") && !it.contains("LINKOK7") }?.trim() ?: ""
                         if (pwdLine.startsWith("/")) cwdSeen = pwdLine
                     }
+                    marker && cwdSeen.isNotEmpty()
                 }
                 val wantCwd = term?.linkCwd() ?: ""
                 val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || runCatching { java.io.File(cwdSeen).canonicalPath.startsWith(java.io.File(wantCwd).canonicalPath) }.getOrDefault(cwdSeen.startsWith(wantCwd)))
@@ -1714,25 +1736,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 var denied = false; var fullRead = false; var demoted = false
                 if (c2.sec != null) {
                     c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
-                    deadline = android.os.SystemClock.uptimeMillis() + 5000
-                    while (android.os.SystemClock.uptimeMillis() < deadline && !denied) {
-                        val (tt, payload) = (try { c2.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
+                    await(c2.sec, "link3: a terminal-only device was not refused project files within 6s") { tt, payload ->
                         if (tt == LinkProtocol.T_READ_RES) denied = LinkProtocol.decodePathBody(payload).second.startsWith("!")
+                        denied
                     }
                     val devId = linkHost.devices().map { it.first }.maxOrNull() ?: -1
                     linkHost.setAccess(devId, LinkProtocol.ACCESS_FULL)
                     c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
-                    deadline = android.os.SystemClock.uptimeMillis() + 5000
-                    while (android.os.SystemClock.uptimeMillis() < deadline && !fullRead) {
-                        val (tt, payload) = (try { c2.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
+                    await(c2.sec, "link3: a promoted device did not read project files within 6s") { tt, payload ->
                         if (tt == LinkProtocol.T_READ_RES) fullRead = !LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
+                        fullRead
                     }
                     linkHost.setAccess(devId, LinkProtocol.ACCESS_TERMINAL)
                     c2.sec.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText("settings.json"))
-                    deadline = android.os.SystemClock.uptimeMillis() + 5000
-                    while (android.os.SystemClock.uptimeMillis() < deadline && !demoted) {
-                        val (tt, payload) = (try { c2.sec.readFrame() } catch (_: java.net.SocketTimeoutException) { null } ?: continue)
+                    await(c2.sec, "link3: a demoted device was not refused again within 6s") { tt, payload ->
                         if (tt == LinkProtocol.T_READ_RES) demoted = LinkProtocol.decodePathBody(payload).second.startsWith("!this device is terminal-only")
+                        demoted
                     }
                     val multi = denied && fullRead && demoted && linkHost.linkedCount >= 2
                     android.util.Log.i("KeyPort", "link-multi " + (if (multi) "ok" else "FAILED denied=$denied full=$fullRead demoted=$demoted count=${linkHost.linkedCount}"))
