@@ -65,3 +65,7 @@ kp-sbfix: the floating sidebar is clamped between the menu bar and the status ba
 Merged to main (gate run 46655383061 on build 46653327941): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
 
 kp-guest2: a debug build can be pointed at a host and room code from the command line, so a second emulator can join as a guest without typing a pairing code, and tools/qa/qa_guest2.sh plus the qa-guest2.yml workflow drive the two-emulator check (guest keystrokes reach the host shell, the host screen mirrors back). The extras are read only when the app is debuggable, so a release build ignores them.
+
+Merged to main (gate run 46666762507 on build 46665107634): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
+
+kp-chrome: on short screens with the terminal open the editor tab strip is not drawn, so the terminal keeps the column; the floating panel no longer pads for a status bar that is not drawn; the panel's scrim and body are no longer Tab/D-pad stops.
