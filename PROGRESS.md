@@ -79,3 +79,5 @@ kp-dbgguard: the build workflow also builds and uploads a release APK (KeyPort-r
 kp-relsign: the release APK is signed with the same stable CI key as the debug APK, so it installs and upgrades in place, and it carries no debug flag. Release check run 46698665801 on build 46697717212: 0 FAIL (R-REL1 installs over debug, R-REL2 not debuggable, R-REL3 starts, R-UPG1-3, SIG2 same cert).
 
 kp-editmenu: Edit menu now has Undo, Redo, Cut, Copy, Paste, Select All, Copy Line Up (Shift+Alt+Up, which used to duplicate downward), Insert Line Below/Above (Ctrl+Enter, Ctrl+Shift+Enter), Join Lines, Sort Lines, Uppercase/Lowercase, Trim Trailing Whitespace. Gate run 46695270533 on build 46694629118: 0 FAIL, 140 PASS.
+
+kp-editfix: Sort Lines leaves the final empty line alone, Transform case keeps the selection end when the length changes, EditOpsTest added. Gate run 46702865219 on build 46702193930: 143 PASS, 1 FAIL that was a harness assertion (EF08u judged undo by caret line; the dump shows the text aaa/bbb/ccc restored, so undo works). EF08c copy/paste, EF08x cut/paste and EF08e insert line below pass on the device.
