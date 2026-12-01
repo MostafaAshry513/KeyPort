@@ -53,3 +53,7 @@ The step lists above (F*, R*) are from 2026-11-29 and are not recomputed here.
 Merged to main (gate run 46650343683 on build 46645164484, QA kp-qa-work 3b2950a): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
 
 kp-sbclose: on phone widths (under 600dp) the floating sidebar closes as soon as a file is opened from the tree or the remote tree, and a tap outside the panel dismisses it, so the panel no longer covers the editor and its status line. The panel starts below the menu bar, so File/Edit/Selection and the tab strip stay reachable.
+
+Merged to main (gate run 46650363180 on build 46647198901): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
+
+kp-relwf: adds the release-check workflow (static ABI packaging, fresh install, in-place upgrade over the previous APK, ARMv7 runtime rows) and a versionCode that rises with every CI build (42 plus the repository run number). CI now restores one stable keystore from the repository secrets and signs every build with it, instead of the runner's throwaway debug key, so a new APK installs over the previous one.
