@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# KeyPort pairwise feature-combination matrix. Usage: qa_matrix.sh app-debug.apk out-dir SCREEN [EXTRA] [SEED]
+# SCREEN: portrait411 | phone360 | narrow270 | land411 | land360 | unfolded
+# Cases come from gen_pairs.py (every pair of: sidebar, doc, terminal, split, overlay, fold appears in some case) and run on that screen.
+# Per case: fresh install state, build the state with real key chords, screenshot + uiautomator dump, layout_check.py oracle
+# (offscreen / overlapping text), crash + ANR scan. A case is FAIL on a crash or a layout finding; PASS otherwise. Screenshots are
+# saved for every case; the human-review column is the screenshot name. Exit 1 on any FAIL.
+APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:-$(date +%s)}; PKG=app.keyport.ide
+HERE=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Case | State | Result | Findings | Screenshot |\n| --- | --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed | |" >> "$OUT/results.md"; exit 1; }
+adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
+adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
+CTRL=113; SHIFT=59; ALT=57; GRAVE=68; BSLASH=73; LBR=71; RBR=72; MHOME=122
+kc() { adb shell input keycombination "$@"; sleep 0.9; }
+key() { adb shell input keyevent "$1"; sleep 0.6; }
+txt() { local t="${1// /%s}"; adb shell "input text '$t'"; sleep 0.8; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed() { grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+screen_setup() {
+  adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null
+  adb shell settings put system accelerometer_rotation 0
+  case $SCREEN in
+    portrait411) adb shell settings put system user_rotation 0 ;;
+    phone360)    adb shell wm size 720x1604; adb shell wm density 320; adb shell settings put system user_rotation 0 ;;
+    narrow270)   adb shell wm size 540x1296; adb shell wm density 320; adb shell settings put system user_rotation 0 ;;
+    land411)     adb shell settings put system user_rotation 1 ;;
+    land360)     adb shell wm size 720x1604; adb shell wm density 320; adb shell settings put system user_rotation 1 ;;
+    unfolded)    adb shell wm size 1812x2176; adb shell wm density 420; adb shell settings put system user_rotation 0 ;;
+  esac; sleep 3; }
+fresh() { adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col|Start typing' "$OUT/boot.xml" && break; done; sleep 2; }
+palette_cmd() { kc $CTRL $SHIFT 44; sleep 1; txt "$1"; sleep 1; key 66; sleep 2; }   # Ctrl+Shift+P, filter, Enter
+BLOCK_TYPED=0
+apply() { # sb doc term split ovl fold
+  local sb=$1 doc=$2 term=$3 split=$4 ovl=$5 fold=$6
+  case $doc in
+    file)  kc $CTRL 42; txt "def f():"; key 66; txt "    x = 1"; key 66; txt "    return x"; key 66 ;;     # Ctrl+N, a python block
+    tabs3) for n in 1 2 3; do kc $CTRL 42; txt "def f$n():"; key 66; txt "    x = $n"; key 66; txt "    return x"; key 66; done ;;
+  esac
+  [ "$sb" = open ] && kc $CTRL $SHIFT 33                # Ctrl+Shift+E opens the explorer sidebar
+  case $term in panel) kc $CTRL $GRAVE ;; two) kc $CTRL $GRAVE; kc $CTRL $SHIFT $GRAVE ;; esac; sleep 2
+  [ "$split" = on ] && kc $CTRL $BSLASH
+  if [ "$fold" = folded ]; then [ "$term" != none ] && kc $CTRL 8; key 111 2>/dev/null; kc $CTRL $MHOME; kc $CTRL $SHIFT $LBR; fi   # Ctrl+1 focus editor pane (best effort), caret to top, fold
+  case $ovl in
+    palette)  kc $CTRL $SHIFT 44 ;;
+    find)     kc $CTRL 34 ;;
+    replace)  kc $CTRL 36 ;;
+    goto)     kc $CTRL 35 ;;
+    quickopen) kc $CTRL 44 ;;
+    problems) kc $CTRL $SHIFT 41 ;;
+    git)      kc $CTRL $SHIFT 35 ;;
+    settings) palette_cmd "Settings: Open Settings" ;;
+    pair)     palette_cmd "Remote: Pair Devices" ;;
+    linked)   palette_cmd "Remote: Linked Devices" ;;
+  esac; sleep 2; }
+cleanup() { key 111; key 111; key 111; }
+screen_setup
+python3 "$HERE/gen_pairs.py" --seed "$SEED" --extra "$EXTRA" > "$OUT/cases.txt"
+echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt")" | tee "$OUT/header.txt"
+n=0; fails=0
+while read -r sb doc term split ovl fold; do
+  n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
+  fresh; apply $sb $doc $term $split $ovl $fold
+  dump "$id"; shot "$id"
+  f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" | tr '\n' ';')
+  r=PASS
+  alive || { r=FAIL; f="app not running; $f"; }
+  crashed && { r=FAIL; f="crash/ANR in logcat; $f"; }
+  [ -n "$f" ] && [ "$r" = PASS ] && r=FAIL
+  # states that must show the editor status bar: no overlay, editor-bearing doc
+  if [ "$ovl" = none ] && [ "$doc" != welcome ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
+  # the Welcome tab must show its panel unless something covers it
+  if [ "$doc" = welcome ] && [ "$ovl" = none ] && [ "$split" = off ] && ! grep -q 'Start typing' "$OUT/$id.xml"; then r=FAIL; f="Welcome text missing; $f"; fi
+  [ "$r" = FAIL ] && fails=$((fails+1))
+  echo "| $id | $state | $r | ${f:-clean} | $id.png |" >> "$OUT/results.md"; echo "$id $r $state ${f}"
+  cleanup
+done < "$OUT/cases.txt"
+kill $LCPID 2>/dev/null
+adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell settings put system user_rotation 0
+echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
+[ "$fails" = 0 ]
