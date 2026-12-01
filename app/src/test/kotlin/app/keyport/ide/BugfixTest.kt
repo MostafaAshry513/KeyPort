@@ -91,3 +91,18 @@ class InPlaceFallbackTest {
         assertEquals("OLD", o.files["/a.py"])
     }
 }
+
+class SnippetHugeNumberTest {
+    @Test fun dollarWithHugeNumberStaysLiteral() {
+        val e = SnippetEngine.expand("a \$99999999999999 b")
+        assertTrue(e.text.contains("\$99999999999999"))
+    }
+    @Test fun bracedHugeNumberDoesNotCrash() {
+        SnippetEngine.expand("x \${99999999999999:def} y")
+        SnippetEngine.expand("x \${99999999999999} y")
+    }
+    @Test fun normalStopsStillWork() {
+        val e = SnippetEngine.expand("for \$1 in \${2:items}: \$0")
+        assertTrue(e.text.contains("items"))
+    }
+}
