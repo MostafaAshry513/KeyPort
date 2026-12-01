@@ -88,7 +88,7 @@ tapt $HOST host-devices '^Devices$' || true
 sleep 1
 tapt $HOST host-pair 'Pair devices \(room code\)' || true
 tapt $HOST host-mode 'Terminal: guest types in the host terminal' || true
-sleep 2; tapt $HOST host-devices2 '^Devices$' >/dev/null 2>&1 || true; sleep 1; hdump host-room; hshot host-room
+sleep 2; hdump host-room; hshot host-room
 CODE=$(grep -o 'Room code: [0-9]\{6\}' "$OUT/host-room.xml" | head -1 | grep -o '[0-9]\{6\}')
 if [ -z "$CODE" ]; then
   CODE=$(grep -o 'Room [0-9]\{6\}' "$OUT/host-room.xml" | head -1 | grep -o '[0-9]\{6\}')
