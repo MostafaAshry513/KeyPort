@@ -229,7 +229,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("File: Open File", "Ctrl+O") { openLauncher.launch(arrayOf("*/*")) },
         Cmd("File: Open Folder", "Ctrl+Shift+O") { folderLauncher.launch(null) },
         Cmd("File: New File", "Ctrl+N") { newDoc() },
-        Cmd("File: Close Tab", "Ctrl+W") { closeActive() },
+        Cmd("File: Close File", "Ctrl+W") { closeActive() },
         Cmd("View: Toggle Sidebar", "Ctrl+B") { toggleSidebar() },
         Cmd("View: Explorer Panel", "Ctrl+Shift+E") { showSidePanel(SidePanel.EXPLORER) },
         Cmd("View: Search Panel", "") { showSidePanel(SidePanel.SEARCH) },
@@ -907,7 +907,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             if (!splitOn) {
                                 Box(Modifier.weight(1f).fillMaxWidth()) {
                                     EditorPane(Modifier.fillMaxSize(), true, doc, false)
-                                    if (doc != null && Welcome.shouldShow(doc.uri == null, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
+                                    if (doc != null && Welcome.shouldShow(doc.uri == null && doc.isWelcome, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
                                         WelcomePanel(recentNames(), Modifier.fillMaxSize())
                                 }
                             } else if (wide) {
@@ -1320,7 +1320,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun TabBar() {
         val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
-        TabStrip(docs.map { it.name }, docs.map { it.dirty }, active, compact) { i -> selectTab(i) }
+        TabStrip(docs.map { if (it.isWelcome && (it.dirty || it.content.isNotEmpty())) "untitled.txt" else it.name }, docs.map { it.dirty }, active, compact, { i -> selectTab(i) }, { i -> closeTab(i) })
     }
 
     /** Tap on a file tab: same as switching with the keyboard, and the editor takes focus. */
@@ -1331,6 +1331,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             docs.getOrNull(active)?.let { cursorText = "Ln ${it.caretLine + 1}, Col ${it.caretCol + 1}"; updateCrumbs(it.caretLine) }
         }
         goFocus(Focus.EDITOR)
+    }
+
+    /** Tap on a tab's close button: switch to it first so the close path (dirty guard included) runs as for Ctrl+W. */
+    private fun closeTab(i: Int) {
+        if (i !in docs.indices) return
+        if (i != active) selectTab(i)
+        closeActive()
     }
 
     private fun multiKey(event: KeyEvent): Boolean {
@@ -3305,8 +3312,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (c > 31 && c != 127) { query += c.toChar(); updateMatches() }
     }
 
-    private fun newDoc() {
-        docs.add(Doc(null, "untitled.txt", ""))
+    private fun newDoc(welcome: Boolean = false) {
+        docs.add(Doc(null, if (welcome) "Welcome" else "untitled.txt", "").also { it.isWelcome = welcome })
         active = docs.size - 1
         cursorText = "Ln 1, Col 1"
         crumbs = ""
@@ -3334,13 +3341,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val doc = docs.getOrNull(active) ?: return
         if (doc.dirty && !doc.closeArmed) {
             doc.closeArmed = true
-            toast("Unsaved changes. Ctrl+S to save, or Ctrl+W again to discard.")
+            toast("Unsaved changes. Save, or close again to discard.")
             return
         }
         snippetSession = null
         lspClose(doc)
         docs.removeAt(active)
-        if (docs.isEmpty()) newDoc()
+        if (docs.isEmpty()) newDoc(true)
         active = active.coerceAtMost(docs.size - 1)
         editor?.tag = null // force reload of the new active doc
     }
@@ -3556,8 +3563,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             }
             if (unavailable.isNotEmpty()) runOnUiThread { toast("Recovered unsaved text of ${unavailable.joinToString()} (original file unavailable: use Save As)") }
             runOnUiThread {
+                loaded.forEach { if (it.uri == null && it.name == "Welcome" && it.content.isEmpty()) it.isWelcome = true }
                 docs.addAll(0, loaded)
-                if (docs.isEmpty()) newDoc() else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
+                if (docs.isEmpty()) newDoc(true) else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
                 active = act.coerceIn(0, (docs.size - 1).coerceAtLeast(0))
                 editor?.tag = null
                 viewQueue.onRestored()?.let { openUri(Uri.parse(it)) }

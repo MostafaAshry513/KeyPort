@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,24 +62,43 @@ private val panelBg = Color(0xFF1E1F22)
 private val dim = Color(0xFF9DA0A8)
 
 @Composable
-fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier) {
-    Box(modifier.background(panelBg).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.weight(1.4f)) {
-                Text("KeyPort", color = Color.White, fontSize = 18.sp)
-                Text("Start typing, or:", color = dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
-                for ((k, d) in Welcome.shortcuts) {
-                    Row(Modifier.padding(vertical = 1.dp)) {
-                        Text(k, color = Color(0xFF6C9EF8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(128.dp), maxLines = 1)
-                        Text(d, color = Color(0xFFB0B3B8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
+private fun WelcomeShortcuts(modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text("KeyPort", color = Color.White, fontSize = 18.sp)
+        Text("Start typing, or:", color = dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        for ((k, d) in Welcome.shortcuts) {
+            Row(Modifier.padding(vertical = 1.dp)) {
+                Text(k, color = Color(0xFF6C9EF8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(112.dp), maxLines = 1)
+                Text(d, color = Color(0xFFB0B3B8), fontSize = 12.sp, modifier = Modifier.weight(1f))
             }
-            Column(Modifier.weight(1f)) {
-                Text("Recent files", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp, top = 22.dp))
-                if (recent.isEmpty()) Text("None yet. Ctrl+O opens a file, Ctrl+Shift+O a folder.", color = dim, fontSize = 12.sp)
-                for (r in recent) Text(r, color = Color(0xFFB0B3B8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (recent.isNotEmpty()) Text("Ctrl+E to open one", color = dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun WelcomeRecent(recent: List<String>, titleTopPad: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text("Recent files", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp, top = titleTopPad))
+        if (recent.isEmpty()) Text("None yet. Ctrl+O opens a file, Ctrl+Shift+O a folder.", color = dim, fontSize = 12.sp)
+        for (r in recent) Text(r, color = Color(0xFFB0B3B8), fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (recent.isNotEmpty()) Text("Ctrl+E to open one", color = dim, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.background(panelBg)) {
+        val narrow = maxWidth < 600.dp
+        if (narrow) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                WelcomeShortcuts(Modifier.fillMaxWidth())
+                androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
+                WelcomeRecent(recent, 0.dp, Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                WelcomeShortcuts(Modifier.weight(1.4f))
+                WelcomeRecent(recent, 22.dp, Modifier.weight(1f))
             }
         }
     }
@@ -127,7 +149,7 @@ fun PaletteView(header: String, hint: String, labels: List<String>, selected: In
 
 /** File tab strip. Each tab is tappable; the active tab is scrolled into view. */
 @Composable
-fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Boolean, onSelect: (Int) -> Unit) {
+fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Boolean, onSelect: (Int) -> Unit, onClose: (Int) -> Unit = {}) {
     val scroll = rememberScrollState()
     val xs = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
     val ws = remember { androidx.compose.runtime.mutableStateMapOf<Int, Int>() }
@@ -145,17 +167,21 @@ fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Bo
     Row(Modifier.fillMaxWidth().onSizeChanged { viewW = it.width }.background(Color(0xFF2B2D30)).horizontalScroll(scroll)) {
         names.forEachIndexed { i, n ->
             val isActive = i == active
-            Text(
-                text = (if (dirty.getOrNull(i) == true) "\u25CF " else "") + n,
-                color = if (isActive) Color.White else Color(0xFF9DA0A8),
-                fontSize = 13.sp,
-                maxLines = 1,
-                modifier = Modifier
-                    .onGloballyPositioned { c -> xs[i] = c.positionInParent().x.toInt(); ws[i] = c.size.width }
+            Row(
+                Modifier.onGloballyPositioned { c -> xs[i] = c.positionInParent().x.toInt(); ws[i] = c.size.width }
                     .background(if (isActive) Color(0xFF1E1F22) else Color(0xFF2B2D30))
                     .clickable { onSelect(i) }
-                    .padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 8.dp),
-            )
+                    .padding(start = 12.dp, end = 2.dp, top = if (compact) 4.dp else 8.dp, bottom = if (compact) 4.dp else 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = (if (dirty.getOrNull(i) == true) "\u25CF " else "") + n, color = if (isActive) Color.White else Color(0xFF9DA0A8), fontSize = 13.sp, maxLines = 1)
+                Text(
+                    "\u2715", color = Color(0xFF9DA0A8), fontSize = 12.sp,
+                    modifier = Modifier.clickable { onClose(i) }
+                        .semantics { contentDescription = "Close tab $n" }
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+            }
         }
     }
 }

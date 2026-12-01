@@ -20,6 +20,9 @@ class Doc(uri: Uri?, name: String, text: String) {
     /** Set after a first Ctrl+W on a dirty tab; a second Ctrl+W then discards. */
     var closeArmed = false
 
+    /** The first tab on a fresh start: shows the Welcome screen instead of an empty file. */
+    var isWelcome = false
+
     /** Provider modified time recorded when the file was read or last written (0 = unknown). */
     var diskMtime: Long = 0
 
