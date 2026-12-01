@@ -2528,6 +2528,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun openRemote(path: String, line: Int = 0) {
+        closeOverlaySidebar()
         val ex = docs.indexOfFirst { it.remote == path }
         if (ex >= 0) { active = ex; if (line > 0) handler.postDelayed({ editor?.let { it.jumpToLine((line - 1).coerceIn(0, it.text.lineCount - 1)) } }, 200); return }
         toast("Downloading...")
@@ -3540,6 +3541,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun openUri(uri: Uri) {
+        closeOverlaySidebar()   // phone widths: the floating sidebar covers the status bar, so any file open closes it
         val existing = docs.indexOfFirst { it.uri == uri }
         if (existing >= 0) { recordRecent("recent_files", uri); active = existing; return }
         try {
