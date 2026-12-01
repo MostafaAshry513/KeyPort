@@ -37,10 +37,15 @@ object LinkProtocol {
     const val T_WRITE_RES = 15  // host -> client: "path\nok" or "path\n!error"
     const val T_AUTH = 16       // both directions, plaintext: HMAC proof of session key + pairing code
     const val T_SEC = 17        // both directions: AES-GCM frame; everything after the handshake
+    const val T_LEVEL = 18      // host -> client: the device's access level changed; payload: level (utf8)
+    const val T_IMAGE = 19      // host -> client (project mode): JPEG of the host's whole window
+    const val T_TOUCH = 20      // client -> host (project mode): action(1) x(float, 0..1) y(float, 0..1)
+    const val T_KEYEV = 21      // client -> host (project mode): action(1) keyCode(int) metaState(int)
+    const val T_TEXT = 22       // client -> host (project mode): typed text (utf8), turned into key events on the host
 
     /** Access levels a host grants a joining device at pairing; the host can change them per device later. */
-    const val ACCESS_TERMINAL = "terminal"  // terminal screen only (default)
-    const val ACCESS_FULL = "full"          // the whole project: editor + files + terminal
+    const val ACCESS_TERMINAL = "terminal"  // Terminal: the guest is a fullscreen terminal with full input (default)
+    const val ACCESS_FULL = "full"          // Project: the guest sees and drives the host's whole window (same screen as the host)
 
     /** One terminal screen mirrored from the host to the terminal phone. v1 is text + cursor, colors come later. */
     data class Screen(val cols: Int, val rows: Int, val cursorCol: Int, val cursorRow: Int, val title: String, val lines: List<String>) {
@@ -82,6 +87,27 @@ object LinkProtocol {
         val t = decodeText(b)
         val i = t.indexOf('\n')
         return if (i < 0) t.trim() to "" else t.substring(0, i).trim() to t.substring(i + 1).trim()
+    }
+
+    fun encodeTouch(action: Int, x: Float, y: Float): ByteArray {
+        val o = java.io.ByteArrayOutputStream(9); val w = DataOutputStream(o)
+        w.writeByte(action); w.writeFloat(x); w.writeFloat(y); w.flush()
+        return o.toByteArray()
+    }
+    fun decodeTouch(b: ByteArray): Triple<Int, Float, Float> {
+        require(b.size >= 9) { "touch needs 9 bytes" }
+        val r = DataInputStream(java.io.ByteArrayInputStream(b))
+        return Triple(r.readByte().toInt(), r.readFloat(), r.readFloat())
+    }
+    fun encodeKeyEv(action: Int, keyCode: Int, meta: Int): ByteArray {
+        val o = java.io.ByteArrayOutputStream(9); val w = DataOutputStream(o)
+        w.writeByte(action); w.writeInt(keyCode); w.writeInt(meta); w.flush()
+        return o.toByteArray()
+    }
+    fun decodeKeyEv(b: ByteArray): Triple<Int, Int, Int> {
+        require(b.size >= 9) { "key event needs 9 bytes" }
+        val r = DataInputStream(java.io.ByteArrayInputStream(b))
+        return Triple(r.readByte().toInt(), r.readInt(), r.readInt())
     }
 
     fun encodeText(s: String) = s.toByteArray(Charsets.UTF_8)
