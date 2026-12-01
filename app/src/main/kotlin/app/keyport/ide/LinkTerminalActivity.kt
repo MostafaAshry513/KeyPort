@@ -140,21 +140,25 @@ class LinkTerminalActivity : Activity() {
                 // Ephemeral ECDH handshake; the HMAC proof binds the pairing code into the session key.
                 val kp = LinkCrypto.newKeyPair()
                 val myPub = LinkCrypto.pubB64(kp)
-                LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(code, myPub))
+                LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(myPub))
                 val (t, payload) = LinkProtocol.readFrame(r)
                 when (t) {
                     LinkProtocol.T_HELLO_OK -> {
                         val (level, name, hostPub) = LinkProtocol.decodeHelloOk(payload)
                         val key = LinkCrypto.sessionKey(kp, hostPub)
                         LinkProtocol.writeFrame(w, LinkProtocol.T_AUTH, LinkCrypto.confirm(key, "client", code, myPub, hostPub))
-                        val (at, authPayload) = LinkProtocol.readFrame(r)
+                        val (at, authPayload) = try { LinkProtocol.readFrame(r) } catch (e: java.io.IOException) {
+                            runCatching { s.close() }
+                            status("Wrong code. Check the 6 digits on the editor phone.")
+                            return@Thread
+                        }
                         val expect = LinkCrypto.confirm(key, "host", code, myPub, hostPub)
                         if (at != LinkProtocol.T_AUTH || !authPayload.contentEquals(expect)) {
                             s.close()
                             status("The editor phone failed verification - not linking")
                             return@Thread
                         }
-                        socket = s; secure = LinkCrypto.Secure(w, r, key); linked = true
+                        socket = s; secure = LinkCrypto.Secure(w, r, key, false); linked = true
                         access = level
                         ui.post { showTerminal(name) }
                         readLoop(s)
