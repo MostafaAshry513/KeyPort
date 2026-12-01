@@ -61,7 +61,7 @@ android {
 
 chaquopy {
     defaultConfig {
-        version = "3.12"
+        version = "3.11"
         pip {
             install("jedi==0.19.2")
             install("pyflakes")
