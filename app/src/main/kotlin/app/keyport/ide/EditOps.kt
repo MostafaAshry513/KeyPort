@@ -119,15 +119,24 @@ object EditOps {
     fun sortLines(ed: CodeEditor, desc: Boolean) {
         val t = ed.text
         var (a, b) = ed.range()
-        if (!ed.cursor.isSelected || a == b) { a = 0; b = t.lineCount - 1 }
+        if (!ed.cursor.isSelected || a == b) {
+            a = 0; b = t.lineCount - 1
+            // A final newline leaves an empty last line: it stays put, it is not a line to sort.
+            if (b > a && t.getLineString(b).isEmpty()) b--
+        }
+        if (b <= a) return
         val lines = (a..b).map { t.getLineString(it) }
-        val sorted = if (desc) lines.sortedDescending() else lines.sorted()
+        val sorted = sortBlock(lines, desc)
         if (sorted == lines) return
         t.beginBatchEdit()
         t.replace(a, 0, b, ed.len(b), sorted.joinToString("\n"))
         t.endBatchEdit()
         ed.setSelectionRegion(a, 0, b, ed.len(b))
     }
+
+    /** Pure sort used by [sortLines]. */
+    fun sortBlock(lines: List<String>, desc: Boolean): List<String> =
+        if (desc) lines.sortedDescending() else lines.sorted()
 
     /** Upper or lower case for the selection, or the word at the caret. */
     fun changeCase(ed: CodeEditor, upper: Boolean) {
@@ -140,7 +149,9 @@ object EditOps {
         if (out == sel) return
         val (l1, c1, l2, cc2) = listOf(c2.leftLine, c2.leftColumn, c2.rightLine, c2.rightColumn)
         ed.text.replace(l1, c1, l2, cc2, out)
-        ed.setSelectionRegion(l1, c1, l2, cc2)
+        val last = out.substringAfterLast('\n')
+        val endCol = if (l1 == l2) c1 + out.length else last.length
+        ed.setSelectionRegion(l1, c1, l2, endCol)
     }
 
     /** Remove spaces and tabs at the end of every line. One undo step. */
