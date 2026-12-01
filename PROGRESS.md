@@ -69,3 +69,7 @@ kp-guest2: a debug build can be pointed at a host and room code from the command
 Merged to main (gate run 46666762507 on build 46665107634): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
 
 kp-chrome: on short screens with the terminal open the editor tab strip is not drawn, so the terminal keeps the column; the floating panel no longer pads for a status bar that is not drawn; the panel's scrim and body are no longer Tab/D-pad stops.
+
+Merged to main (gate run 46682799895 on build 46680920499; matrix run 46682805144 with 0 FAIL on all six screens): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
+
+kp-tabsclear: on phone widths the floating sidebar panel starts below the tab strip, so open tabs and their close buttons are not covered while the panel is open.
