@@ -119,8 +119,9 @@ object SnippetEngine {
             if (c.isDigit()) {
                 var k = j
                 while (k < s.length && s[k].isDigit()) k++
+                val n = s.substring(j, k).toIntOrNull() ?: return null   // too many digits: not a tab stop, keep the text
                 i = k
-                return Node.Stop(s.substring(j, k).toInt(), emptyList(), emptyList())
+                return Node.Stop(n, emptyList(), emptyList())
             }
             if (c.isLetter() || c == '_') {
                 var k = j
@@ -134,7 +135,7 @@ object SnippetEngine {
                 var k = j
                 while (k < s.length && s[k].isDigit()) k++
                 if (k > j) {
-                    val idx = s.substring(j, k).toInt()
+                    val idx = s.substring(j, k).toIntOrNull() ?: return null
                     if (k < s.length && s[k] == '}') { i = k + 1; return Node.Stop(idx, emptyList(), emptyList()) }
                     if (k < s.length && s[k] == ':') {
                         i = k + 1
