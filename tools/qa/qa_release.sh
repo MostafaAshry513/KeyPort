@@ -42,7 +42,9 @@ if [ -n "$OLD" ] && [ -f "$OLD" ]; then
   [ "$ENV" = phys ] || adb uninstall $PKG >/dev/null 2>&1
   adb install -r -t "$OLD" >/dev/null 2>&1 || adb install -r -t -d "$OLD" 2>&1 | tail -1
   boot
-  kc 113 42; txt "UPG_MARK_123"; sleep 1                           # Ctrl+N, type unsaved text
+  kc 113 42; sleep 1                                                # Ctrl+N
+  for i in $(seq 1 15); do dump upg_wait >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/upg_wait.xml" && break; sleep 1; done; sleep 1
+  txt "UPG_MARK_123"; sleep 1                                       # unsaved text, typed once the new editor has focus
   adb shell input keyevent 3; sleep 3                              # HOME: onPause saves the hot copy
   adb shell run-as $PKG sh -c "'echo {\\\"upgrade_probe\\\":1} > files/upgrade_probe.txt'" 2>/dev/null
   adb shell run-as $PKG ls files shared_prefs > "$OUT/pre-upgrade-files.txt" 2>&1
