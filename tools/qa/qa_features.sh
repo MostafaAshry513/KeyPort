@@ -112,6 +112,28 @@ setprefs 2 true; key tab; sleep 1
 res EF25 "tabSize 2, insertSpaces true: Tab types 2 spaces (Col $(col e25), expect 3)" $([ "$(col e25)" = 3 ] && echo 1 || echo 0) "e25.xml"
 setprefs 4 false; key tab; sleep 1
 res EF26 "insertSpaces false: Tab types one tab character (Col $(col e26), expect 2)" $([ "$(col e26)" = 2 ] && echo 1 || echo 0) "e26.xml"
+# --- Arabic / RTL on the real app: open a file with mixed-direction and long Arabic lines, wrap on and off ---
+AR1=$(printf 'abc \xd8\xa3\xd8\xa8\xd8\xac def')           # 11 chars, mixed direction
+AR2=$(for i in $(seq 1 25); do printf '\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7 '; done)   # 150 chars, one long Arabic line
+printf '%s\n%s' "$AR1" "$AR2" > /tmp/kp_ar.txt
+rtl_run() { # wrap(true|false) tag
+  adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
+  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><boolean name="wrap" value="%s" /></map>\n' "$1" > /tmp/kp_prefs.xml
+  adb push /tmp/kp_prefs.xml /data/local/tmp/kp_prefs.xml >/dev/null; adb push /tmp/kp_ar.txt /data/local/tmp/kp_ar.txt >/dev/null
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs files; cat /data/local/tmp/kp_prefs.xml > shared_prefs/keyport.xml; cat /data/local/tmp/kp_ar.txt > files/ar.txt'"
+  adb shell am start -a android.intent.action.VIEW -d "file:///data/data/$PKG/files/ar.txt" -t text/plain -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 2
+  shot "RT-wrap-$1"
+  for i in 1 2 3 4 5; do adb shell input keyevent 22; sleep 0.3; done; sleep 1
+  local c1; c1=$(status rt1)
+  adb shell input keycombination $CTRL 123; sleep 1; local c2; c2=$(status rt2)
+  adb shell input keycombination $CTRL 122; sleep 1; local c3; c3=$(status rt3)
+  res "RT1-$2" "Arabic file, wrap $1: 5x Right on the mixed line abc+Arabic+def moves the caret logically ($c1, expect Ln 1, Col 6)" $([ "$c1" = "Ln 1, Col 6" ] && echo 1 || echo 0) "RT-wrap-$1.png rt1.xml"
+  res "RT2-$2" "Arabic file, wrap $1: Ctrl+End reaches the end of the long Arabic line ($c2, expect Ln 2, Col 151)" $([ "$c2" = "Ln 2, Col 151" ] && echo 1 || echo 0) "rt2.xml"
+  res "RT3-$2" "Arabic file, wrap $1: Ctrl+Home returns to Ln 1, Col 1 ($c3)" $([ "$c3" = "Ln 1, Col 1" ] && echo 1 || echo 0) "rt3.xml"
+}
+rtl_run true on
+rtl_run false off
 # --- view ---
 three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
 res EF09 "Zoom in (Ctrl+=) changes the screen ($H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF09-zoom.png"
