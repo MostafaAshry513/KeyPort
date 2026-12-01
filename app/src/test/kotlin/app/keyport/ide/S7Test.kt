@@ -29,7 +29,7 @@ class S7Test {
 
     @Test fun tappingATabSelectsIt() {
         val picked = ArrayList<Int>()
-        rule.setContent { TabStrip(listOf("a.py", "b.py", "c.py"), listOf(false, true, false), 2, false) { picked.add(it) } }
+        rule.setContent { TabStrip(listOf("a.py", "b.py", "c.py"), listOf(false, true, false), 2, false, { picked.add(it) }) }
         rule.onNodeWithText("a.py").performClick()
         rule.onNodeWithText("\u25CF b.py").performClick()
         assertEquals(listOf(0, 1), picked)
