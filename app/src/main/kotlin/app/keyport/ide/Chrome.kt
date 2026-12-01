@@ -65,7 +65,7 @@ private val panelBg = Color(0xFF1E1F22)
 private val dim = Color(0xFF9DA0A8)
 
 @Composable
-private fun WelcomeShortcuts(modifier: Modifier = Modifier, keyWidth: Dp = 112.dp, stacked: Boolean = false, onRun: (String) -> Unit = {}) {
+private fun WelcomeShortcuts(modifier: Modifier = Modifier, keyWidth: Dp = 128.dp, stacked: Boolean = false, onRun: (String) -> Unit = {}) {
     Column(modifier) {
         Text("KeyPort", color = Color.White, fontSize = 18.sp)
         Text("Start typing, or:", color = dim, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
