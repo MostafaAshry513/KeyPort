@@ -11,3 +11,5 @@ Verified steps: F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b
 Built, waiting for QA: F02, F06, F07, F08, F12, F13, F14, F17, F20, F22, R01a, R03, R04, R10
 
 Not started: R11, R12, R13, R14, R15, R16, R17
+
+kp-rtl (R15 part 1): RtlScreenshotTest renders Arabic and mixed Arabic/Latin lines and checks edit commands and caret offsets on them; build.yml keeps the unit-test screenshots as an artifact (unit-screenshots). Build run 46757980671 green. Screenshot reviewed: Arabic letters join and shape correctly, mixed lines keep Latin runs left-to-right and Arabic runs right-to-left, numerals and quotes sit in the right place. Not yet checked on a device: caret movement and selection across direction changes with the arrow keys, and Arabic through the soft keyboard in the palette and find bars.
