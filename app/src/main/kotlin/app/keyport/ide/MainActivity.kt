@@ -922,11 +922,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                         }
                         val overlaySide = cfg.screenWidthDp < 600
-                        // The floating panel closes itself when the work moves to the editor, so on a phone the
-                        // rail stays as the one-tap way back to the tree; the terminal keeps the full width.
-                        if (sidebar || (overlaySide && !showTerm)) {
+                        if (sidebar) {
                             ActivityBar()
-                            if (sidebar && !overlaySide) sidePanelBody()
+                            if (!overlaySide) sidePanelBody()
                         }
                         Column(Modifier.weight(1f)) {
                             // With the terminal open on a short screen the editor tabs would push the terminal
