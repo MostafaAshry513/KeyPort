@@ -1018,7 +1018,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
-                    if (sidebar && cfg.screenWidthDp < 600) Box(Modifier.padding(start = 46.dp).fillMaxHeight()) {
+                    if (sidebar && cfg.screenWidthDp < 600) Box(
+                        Modifier.fillMaxSize().padding(start = 46.dp)
+                            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { toggleSidebar() },
+                    ) {
+                      Box(
+                        Modifier.fillMaxHeight()
+                            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { },
+                      ) {
                         when (sidePanel) {
                             SidePanel.EXPLORER -> if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(workspace)
                             SidePanel.SEARCH -> SearchPanel()
@@ -1026,6 +1033,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             SidePanel.RUN -> RunPanel()
                             SidePanel.DEVICES -> DevicesPanel()
                         }
+                      }
                     }
 
                     preview?.let { MdView.Preview(it, previewScroll) }
@@ -2110,13 +2118,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun activateTree(i: Int) {
         val ws = workspace ?: return
         val row = ws.rows.getOrNull(i) ?: return
-        if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR) }
+        if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR); closeOverlaySidebar() }
     }
 
     private fun activateRemoteTree(i: Int) {
         val rt = remoteTree ?: return
         val row = rt.rows.getOrNull(i) ?: return
-        if (row.isDir) { if (row.expanded) rt.collapse(i) else rt.expand(i) } else { openRemote(row.path); goFocus(Focus.EDITOR) }
+        if (row.isDir) { if (row.expanded) rt.collapse(i) else rt.expand(i) } else { openRemote(row.path); goFocus(Focus.EDITOR); closeOverlaySidebar() }
+    }
+
+    /** On phone widths the sidebar floats over the editor, so opening a file from it closes it. */
+    private fun closeOverlaySidebar() {
+        if (sidebar && resources.configuration.screenWidthDp < 600) sidebar = false
     }
 
     private fun treeKey(event: KeyEvent) {
