@@ -48,7 +48,7 @@ screen_setup() {
     portrait411) adb shell settings put system user_rotation 0 ;;
     phone360)    adb shell wm size 720x1604; adb shell wm density 320; adb shell settings put system user_rotation 0 ;;
     narrow270)   adb shell wm size 540x1296; adb shell wm density 320; adb shell settings put system user_rotation 0 ;;
-    land411)     adb shell wm user-rotation lock 1 >/dev/null 2>&1; adb shell settings put system user_rotation 1 ;;
+    land411)     adb shell wm size 2400x1080; adb shell wm density 420; adb shell wm user-rotation lock 0 >/dev/null 2>&1; adb shell settings put system user_rotation 0 ;;   # a forced landscape size, as land360 does: rotation alone left the emulator portrait
     land360)     adb shell wm size 1604x720; adb shell wm density 320; adb shell wm user-rotation lock 0 >/dev/null 2>&1; adb shell settings put system user_rotation 0 ;;
     unfolded)    adb shell wm size 1812x2176; adb shell wm density 420; adb shell settings put system user_rotation 0 ;;
   esac; sleep 3
