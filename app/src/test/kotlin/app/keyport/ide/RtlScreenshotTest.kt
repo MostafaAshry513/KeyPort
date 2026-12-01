@@ -71,4 +71,25 @@ class RtlScreenshotTest {
         }
         assertTrue("caret x positions should vary along a mixed line", moved > n / 2)
     }
+
+    @Test fun longArabicLineWrapsOrScrolls() {
+        for (wrap in listOf(true, false)) {
+            val ed = editor(1080, 1600)
+            ed.setWordwrap(wrap, true, true)
+            ed.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY))
+            ed.layout(0, 0, 1080, 1600)
+            ed.captureRoboImage("build/screenshots/rtl_wrap_$wrap.png")
+            val n = ed.text.getColumnCount(2)
+            val xs = (0..n).map { ed.getCharOffsetX(2, it) }
+            val minX = xs.min(); val maxX = xs.max()
+            val view = ed.width.toFloat()
+            if (wrap) {
+                assertTrue("wrapped line must stay inside the view (max $maxX of $view)", maxX <= view + 1)
+                assertTrue("first glyph must not sit left of the text area ($minX)", minX >= -1)
+            } else {
+                assertTrue("unwrapped line must be reachable by horizontal scroll", ed.scrollMaxX >= (maxX - view).toInt().coerceAtLeast(0))
+            }
+            assertEquals("editor surface uses the full width", 1080, ed.width)
+        }
+    }
 }
