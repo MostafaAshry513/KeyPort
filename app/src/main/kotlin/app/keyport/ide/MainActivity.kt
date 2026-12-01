@@ -697,6 +697,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private val menuX = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     private var menuBarBottom by mutableStateOf(0)
+    private var contentTop by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
     private fun MenuBar() {
@@ -901,7 +902,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 val squeezed = Squeeze.squeezed(imeShown, focus == Focus.TERMINAL, cfg.screenHeightDp, cfg.screenWidthDp)
                 // Landscape hides the status bar; padding for it would leave an empty strip at the top.
                 val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
-                Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()) {
+                Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
+                    .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt() }) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
                         val sidePanelBody: @androidx.compose.runtime.Composable () -> Unit = {
@@ -1020,6 +1022,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
                     if (sidebar && cfg.screenWidthDp < 600) Box(
                         Modifier.fillMaxSize().padding(start = 46.dp)
+                            .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                if (squeezed) 0.dp else (menuBarBottom - contentTop).coerceAtLeast(0).toDp()
+                            })
                             .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { toggleSidebar() },
                     ) {
                       Box(
