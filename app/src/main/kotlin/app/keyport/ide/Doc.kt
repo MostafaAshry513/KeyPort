@@ -59,11 +59,11 @@ class Doc(uri: Uri?, name: String, text: String) {
             override fun afterInsert(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, insertedContent: CharSequence,
-            ) { dirty = true; closeArmed = false; edits++ }
+            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++ }
             override fun afterDelete(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, deletedContent: CharSequence,
-            ) { dirty = true; closeArmed = false; edits++ }
+            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++ }
         })
     }
 
