@@ -119,7 +119,7 @@ object EditOps {
     fun sortLines(ed: CodeEditor, desc: Boolean) {
         val t = ed.text
         var (a, b) = ed.range()
-        if (!ed.cursor.isSelected || a == b) {
+        if (!ed.cursor.isSelected) {
             a = 0; b = t.lineCount - 1
             // A final newline leaves an empty last line: it stays put, it is not a line to sort.
             if (b > a && t.getLineString(b).isEmpty()) b--
