@@ -265,7 +265,6 @@ tapt set1a '^Settings$'; sleep 1
 tapt set1b '^Open Settings$'; sleep 1.5
 texts set1c >/dev/null
 res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Appearance"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
-adb shell input swipe 540 1000 540 300 300; sleep 1   # the settings panel scrolls; theme chips start below its visible area
 tapt set1d '^quietlight$'; sleep 1.5
 shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>&1
 tapt set1x '^×$'; sleep 1
