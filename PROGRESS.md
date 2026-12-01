@@ -14,7 +14,11 @@ Not started: R11, R12, R13, R14, R15, R16, R17
 
 ## Latest fully green QA gate (2026-12-01)
 
-Gate run 46555715222 (build 46554736242 on kp-nav-menu 7b8de6f, QA 91cd1b4): no FAIL rows in features, pty, touch, fold or landscape.
+Gate run 46575585322 (build 46571588249 on kp-term-async 0ad2154, QA 3497e28): no FAIL rows in layouts or features.
+
+That gate covers the terminal first-open work: the first terminal open no longer blocks the UI (TA1: header drawn, File menu answered) and the shell runs a command within 20 s of the first open (TA2). It also covers the USB link crash fix (LINK9 passes, no FATAL EXCEPTION in logcat) and the full Link self-test (LINK1-7: pairing, driving the host terminal, access enforced on live sessions, HMAC transport proof, kick revoke, attempt lockout).
+
+Earlier green gate: run 46555715222 (build 46554736242 on kp-nav-menu 7b8de6f, QA 91cd1b4): no FAIL rows in features, pty, touch, fold or landscape.
 
 Verified in that gate: touch and implicit VIEW open (TV*), terminal focus and keyboard (TT*, GT*, HF*, PTY*), editor features (EF*), folding incl. gutter taps (FOLD*), menu bar and dropdowns incl. on-screen shortcuts and screen-edge clamp (MB*, NAV1-3), settings screen (SET*), Link/room pairing UI and encrypted link self-test (LINK0-9), sidebar activity bar (AB*), quick open (QP1), landscape layouts (L*).
 
