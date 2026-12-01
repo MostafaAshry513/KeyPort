@@ -87,8 +87,8 @@ three; ctrl a; txt "q"; sleep 1
 res EF07 "Select all (Ctrl+A) then typing replaces everything (Ln $(ln e7) Col $(col e7), expect 1/2)" $([ "$(ln e7)" = 1 ] && [ "$(col e7)" = 2 ] && echo 1 || echo 0) "e7.xml"
 three; ctrl z; sleep 1; ctrl y; adb shell input keycombination $CTRL $SHIFT 54; sleep 1
 resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; text judged via e2e_flows" 1 "-"
-three; ctrl a; txt "q"; sleep 1; ctrl z; sleep 1; U=$(ln e8u); ctrl y; sleep 1
-res EF08u "Ctrl+Z after select-all + typing restores the document (caret Ln $U, expect 3), Ctrl+Y redoes it (Ln $(ln e8r) Col $(col e8r), expect 1/2)" $([ "$U" = 3 ] && [ "$(ln e8r)" = 1 ] && [ "$(col e8r)" = 2 ] && echo 1 || echo 0) "e8u.xml e8r.xml"
+three; ctrl a; txt "q"; sleep 1; ctrl z; sleep 1; dump e8u >/dev/null; UT=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e8u.xml"); ctrl y; sleep 1
+res EF08u "Ctrl+Z after select-all + typing restores the text aaa/bbb/ccc (matches in dump: $UT, expect 1), Ctrl+Y redoes it (Ln $(ln e8r) Col $(col e8r), expect 1/2)" $([ "$UT" = 1 ] && [ "$(ln e8r)" = 1 ] && [ "$(col e8r)" = 2 ] && echo 1 || echo 0) "e8u.xml e8r.xml"
 three; ctrl l; ctrl c; ctrl end; ctrl v; sleep 1
 res EF08c "Ctrl+L, Ctrl+C, Ctrl+End, Ctrl+V pastes the copied line (Col $(col e8c), expect 7)" $([ "$(col e8c)" = 7 ] && echo 1 || echo 0) "e8c.xml"
 three; ctrl l; ctrl x; sleep 1; C1=$(col e8x); ctrl v; sleep 1
