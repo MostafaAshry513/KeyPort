@@ -36,6 +36,10 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -115,7 +119,7 @@ unfoldall; goto 4; foldk; adb shell input keycombination $CTRL 123; sleep 1; sho
 res FOLD7 "wrap on/off with a fold: Ctrl+End reaches the last line (Ln $N, expects 15) and app stays alive; gap/overlap judged from 217*.png (REQUIRED screenshots)" $([ "$N" = 15 ] && echo 1 || echo 0) "217-wrap-off.png 217b-wrap-on.png 217c-wrap-off-again.png"
 # 8 rotate while folded
 unfoldall; goto 4; foldk; goto 1; B8=$(ST); adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 218-landscape; A8=$(ST); goto 3; key down; key down; N=$(LN); adb shell settings put system user_rotation 0; sleep 3; shot 218b-portrait
-res FOLD8 "rotate while folded: status unchanged ($B8 -> $A8) and the fold still hides the block (Down x2 from line 3 expects Ln 8, got Ln $N); line numbers and layout judged from 218*.png (REQUIRED)" $([ "$B8" = "$A8" ] && [ "$N" = 8 ] && echo 1 || echo 0) "218-landscape.png 218b-portrait.png"
+res FOLD8 "rotate while folded (landscape status line not read: hidden there; status before $B8): the fold still hides the block (Down x2 from line 3 expects Ln 8, got Ln $N); line numbers and layout judged from 218*.png (REQUIRED)" $([ "$N" = 8 ] && echo 1 || echo 0) "218-landscape.png 218b-portrait.png"
 # 9 undo/redo across a fold
 unfoldall; goto 3; endk; txt "zz"; sleep 1; goto 4; foldk; ctrl z; sleep 1; shot 219a-undo; U=$(ST); ctrl y; sleep 1; shot 219b-redo; R9=$(ST)
 res FOLD9 "undo/redo across a fold: no crash, status sane (after undo $U, after redo $R9); fold consistency judged from 219*.png" $([ -n "$U" ] && [ -n "$R9" ] && echo 1 || echo 0) "219a-undo.png 219b-redo.png"
@@ -130,16 +134,28 @@ res FOLD10 "Ctrl+D x3 with a fold: hidden matches are skipped, no caret edits hi
 unfoldall; goto 4; foldk; ctrl bsl; sleep 2; ctrl 2; sleep 1; goto 3; key down; key down; NR=$(LN); shot 221a-right-pane; ctrl 1; sleep 1; goto 3; key down; key down; NLf=$(LN); shot 221b-left-pane
 res FOLD11 "split view: folds are per pane (fold made in the left pane; right pane Down x2 from line 3 expects Ln 5 unfolded, got Ln $NR; left pane expects Ln 8 folded, got Ln $NLf)" $([ "$NR" = 5 ] && [ "$NLf" = 8 ] && echo 1 || echo 0) "221a-right-pane.png 221b-left-pane.png"
 ctrl bsl; sleep 2
+# reload a pristine fixture: earlier rows typed into the document (FOLD3/FOLD10), which broke the gutter-tap rows
+adb shell am force-stop com.google.android.documentsui; fresh clear
+cshift o; sleep 4; tapt fo_a2 '^Documents$'; tapt fo_b2 '^kpproj$'; tapt fo_c2 'USE THIS FOLDER|Use this folder'; tapt fo_d2 '^ALLOW$|^Allow$'; sleep 5
+tapt tr_fold2 '^ *fold.py$'; sleep 3; ctrl b; sleep 1
+shot 221z-fixture-reset
 # 12 tap gutter arrow / fold marker (coordinates are provisional: device is ~1080 wide, line 1 at y~252, line pitch ~40, gutter x~15, tree hidden)
-unfoldall; goto 1; sleep 1; adb shell input tap 55 398; sleep 1.5; shot 222a-gutter-tap; goto 3; key down; key down; NG=$(LN)
-res FOLD12 "tap on the gutter arrow of line 4 folds it (Down x2 from line 3 expects Ln 8, got Ln $NG); coordinates provisional, check 222a-gutter-tap.png" $([ "$NG" = 8 ] && echo 1 || echo 0) "222a-gutter-tap.png"
-adb shell input tap 55 398; sleep 1.5; shot 222b-gutter-tap-again; goto 3; key down; key down; NG2=$(LN)
-res FOLD12 "second gutter tap unfolds it (Down x2 expects Ln 5, got Ln $NG2)" $([ "$NG2" = 5 ] && echo 1 || echo 0) "222b-gutter-tap-again.png"
-unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; NM=0; for X in 300 420 540 660 780; do adb shell input tap $X 373; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
+unfoldall; goto 1; sleep 1
+# line 4 centre y from the CodeEditor view top in the accessibility tree (line pitch 48px, first line centre = top+21); fixed y values broke when the tab strip height changed
+dump gy >/dev/null; ETOP=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/gy.xml" | head -1 | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); GY4=$(( ${ETOP:-168} + 21 + 3*48 )); echo "fold12 editor top=$ETOP line4 y=$GY4" >> "$OUT/results.md"
+tapfolds() { grep -a 'fold-changed' "$OUT/logcat-full.txt" | grep -a 'onTouchEvent' | wc -l; }   # fold changes made by a touch (the app logs every fold change with its origin)
+T0=$(tapfolds); adb shell input tap 55 $GY4; sleep 1.5; shot 222a-gutter-tap; T1=$(tapfolds)
+res FOLD12 "tap on the gutter arrow of line 4 folds it (the app logged $((T1-T0)) touch-made fold change, expect 1; the fold is visible in 222a-gutter-tap.png)" $([ $((T1-T0)) = 1 ] && grep -a 'fold-changed folds=1 by=fold:[0-9]* < onTouchEvent' "$OUT/logcat-full.txt" | tail -1 | grep -q . && echo 1 || echo 0) "222a-gutter-tap.png"
+adb shell input tap 55 $GY4; sleep 1.5; shot 222b-gutter-tap-again; T2=$(tapfolds)
+res FOLD12 "second gutter tap unfolds it (touch-made fold changes since the first tap: $((T2-T1)), expect 1, and the last one leaves 0 folds)" $([ $((T2-T1)) = 1 ] && grep -a 'fold-changed' "$OUT/logcat-full.txt" | grep -a 'onTouchEvent' | tail -1 | grep -q 'folds=0' && echo 1 || echo 0) "222b-gutter-tap-again.png"
+# keys must keep working after a gutter tap: fold by tap, then Down x2 from line 3 skips the folded block
+adb shell input tap 55 $GY4; sleep 1.5; goto 3; G0=$(LN); key down; G1=$(LN); key down; NG=$(LN); echo "fold12 steps after a tap fold: goto3=$G0 down1=$G1 down2=$NG" >> "$OUT/results.md"
+res FOLD12 "after a gutter-tap fold, Down x2 from line 3 expects Ln 8, got Ln $NG (goto $G0, down1 $G1)" $([ "$NG" = 8 ] && echo 1 || echo 0) "fold12 steps line in results.md"
+unfoldall; goto 4; foldk; sleep 1; shot 222c-folded; NM=0; for X in 300 420 540 660 780; do adb shell input tap $X $GY4; sleep 1.5; goto 3; key down; key down; NM=$(LN); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
 res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); scans x=300..780 on the folded line; hit x logged" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
 
 # 12b gutter-tap fold with the caret INSIDE the block: caret must move to the fold start line (no caret in a hidden line)
-unfoldall; goto 6; adb shell input tap 55 398; sleep 1.5; NC=$(LN); shot 222e-gutter-fold-caret-inside
+unfoldall; goto 6; adb shell input tap 55 $GY4; sleep 1.5; NC=$(LN); shot 222e-gutter-fold-caret-inside
 res FOLD12 "gutter tap folds line 4 while the caret is on line 6: caret moves to the fold start (expects Ln 4, got Ln $NC); coordinates provisional" $([ "$NC" = 4 ] && echo 1 || echo 0) "222e-gutter-fold-caret-inside.png"
 
 # 13 (2e3b19e) folds survive a tab switch: fold line 4, open a new tab, Ctrl+Tab back (switchBy -> rebind), Down x2 from line 3 expects Ln 8
@@ -154,3 +170,6 @@ ctrl bsl; sleep 2
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
+# #71: a FAIL row must fail the job
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0

@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# KeyPort feature sweep: server-free editor/palette/view features by keyboard. Usage: qa_features.sh app-debug.apk out-dir
+# Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
+# tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed |" >> "$OUT/results.md"; exit 1; }
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [end]=123 [rb]=72 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+pal() { cshift p; sleep 1.2; txt "$1"; sleep 0.8; key enter; sleep 1.5; }          # run a command through the command palette
+ln()  { status "$1" | sed -E 's/Ln ([0-9]+).*/\1/'; }
+col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
+edready() { # cold-start race: retry until the editor really accepts a char, then reset to an empty doc
+  local i; for i in $(seq 1 12); do txt "a"; [ "$(col edr)" = 2 ] && { ctrl a; adb shell input keyevent 67; sleep 0.5; return 0; }; sleep 1; done; return 1; }
+three() { fresh clear; line "aaa"; line "bbb"; txt "ccc"; }   # 3 lines, caret at Ln 3 Col 4
+# --- editing ---
+three; adb shell input keycombination $SHIFT $ALT 20; sleep 1; ctrl end; sleep 1
+res EF01 "Duplicate line (Shift+Alt+Down): 3 lines -> 4 (Ctrl+End Ln $(ln e1))" $([ "$(ln e1)" = 4 ] && echo 1 || echo 0) "e1.xml"
+three; cshift k; ctrl end; sleep 1
+res EF02 "Delete line (Ctrl+Shift+K): 3 lines -> 2" $([ "$(ln e2)" = 2 ] && echo 1 || echo 0) "e2.xml"
+fresh clear; edready; txt "a"; ctrl rb; sleep 1; C=$(col e3)
+res EF03 "Indent (Ctrl+]) moves the caret by the tab size (Col $C, expect 6)" $([ "$C" = 6 ] && echo 1 || echo 0) "e3.xml"
+fresh clear; edready; txt "abc"; adb shell input keyevent 122; sleep 1; CS="$(col e3b0)"; for i in 1 2 3 4 5; do ctrl rb; sleep 1; CS="$CS $(col e3b$i)"; done
+res EF03b "Ctrl+] x5 with the caret starting at Col 1 on a non-empty line (Cols: $CS, expect 1 5 9 13 17 21: starts at Col 1 on the line "abc", each Ctrl+] adds 4)" $([ "$CS" = "1 5 9 13 17 21" ] && echo 1 || echo 0) "e3b1.xml..e3b5.xml"
+three; ctrl g; txt 2; key enter; sleep 1
+res EF04 "Go to line (Ctrl+G 2) lands on Ln $(ln e4)" $([ "$(ln e4)" = 2 ] && echo 1 || echo 0) "e4.xml"
+three; ctrl f; txt "bbb"; key enter; sleep 1; key esc; sleep 1
+res EF05 "Find (Ctrl+F bbb) selects the match on Ln $(ln e5)" $([ "$(ln e5)" = 2 ] && echo 1 || echo 0) "e5.xml"
+three; ctrl l; txt "z"; sleep 1; L=$(ln e6); C=$(col e6)
+res EF06 "Select line (Ctrl+L) then typing replaces it (Ln $L Col $C)" $([ "$C" = 2 ] && echo 1 || echo 0) "e6.xml"
+three; ctrl a; txt "q"; sleep 1
+res EF07 "Select all (Ctrl+A) then typing replaces everything (Ln $(ln e7) Col $(col e7), expect 1/2)" $([ "$(ln e7)" = 1 ] && [ "$(col e7)" = 2 ] && echo 1 || echo 0) "e7.xml"
+three; ctrl z; sleep 1; ctrl y; adb shell input keycombination $CTRL $SHIFT 54; sleep 1
+resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; text judged via e2e_flows" 1 "-"
+# --- view ---
+three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
+res EF09 "Zoom in (Ctrl+=) changes the screen ($H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF09-zoom.png"
+H0=$(sha); alt z; sleep 1; H1=$(sha)
+res EF10 "Toggle word wrap (Alt+Z) is accepted without crash (hash $H0 -> $H1; layout judged by screenshots only)" 1 "-"
+fresh clear; H0=$(sha); ctrl b; sleep 1.2; H1=$(sha); shot EF11-sidebar
+res EF11 "Toggle sidebar (Ctrl+B) changes the screen" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF11-sidebar.png"
+# --- palette / navigation ---
+fresh clear; ctrl p; sleep 1.5; texts e12 >/dev/null
+res EF12 "Quick open (Ctrl+P) with no folder shows 'No folder open'" $(grep -q 'No folder open' "$OUT/e12.xml" && echo 1 || echo 0) "e12.xml"; key esc
+fresh clear; cshift p; sleep 1.5; txt "wrap"; sleep 1; texts e13 >/dev/null
+res EF13 "Command palette filters (typing 'wrap' shows 'Toggle Word Wrap')" $(grep -q 'Toggle Word Wrap' "$OUT/e13.xml" && echo 1 || echo 0) "e13.xml"; key esc
+fresh clear; cshift m; sleep 1.5; texts e14 >/dev/null
+res EF14 "Problems (Ctrl+Shift+M) on a clean doc says 'No problems'" $(grep -q 'No problems' "$OUT/e14.xml" && echo 1 || echo 0) "e14.xml"; key esc
+fresh clear; ctrl e; sleep 1.5; texts e15 >/dev/null; shot EF15-recent
+resm EF15 "Recent files (Ctrl+E): palette list or 'No recent files' toast" 1 "EF15-recent.png"; key esc
+fresh clear; adb shell "input keycombination $CTRL 39"; sleep 0.3; adb shell input keycombination $CTRL 47; sleep 2; texts e16 >/dev/null
+res EF16 "Ctrl+K Ctrl+S opens keybindings.json tab" $(grep -q 'keybindings' "$OUT/e16.xml" && echo 1 || echo 0) "e16.xml"
+fresh clear; ctrl comma; sleep 2; texts e17 >/dev/null
+res EF17 "Ctrl+, opens settings.json with the documented keys" $(grep -q 'fontSize' "$OUT/e17.xml" || grep -q 'settings.json' "$OUT/e17.xml" && echo 1 || echo 0) "e17.xml"
+fresh clear; pal "toggle auto save"; ctrl comma; sleep 2; texts e18 >/dev/null
+res EF18 "palette 'Toggle Auto Save' changes settings (settings.json shows autosave)" $(grep -qi 'autosave' "$OUT/e18.xml" && echo 1 || echo 0) "e18.xml"
+# --- files ---
+fresh clear; txt "x"; ctrl n; ctrl n; sleep 1; texts e19 >/dev/null; N=$(grep -o 'untitled' "$OUT/e19.xml" | wc -l)
+res EF19 "Ctrl+N twice gives 3 tabs (untitled nodes $N)" $([ "$N" -ge 3 ] && echo 1 || echo 0) "e19.xml"
+for i in 1 2; do ctrl w; sleep 0.8; done; texts e20 >/dev/null; N=$(grep -o 'untitled' "$OUT/e20.xml" | wc -l)
+res EF20 "Ctrl+W closes two of them (untitled nodes $N, expect 1; a dirty-close prompt would show instead)" $([ "$N" -ge 1 ] && [ "$N" -le 2 ] && echo 1 || echo 0) "e20.xml"
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0

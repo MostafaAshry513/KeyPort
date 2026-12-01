@@ -1,0 +1,12 @@
+appId: app.keyport.ide
+name: "R15/HF2 rotate to landscape and back with content intact"
+tags:
+  - touch
+  - rotate
+---
+- setOrientation: LANDSCAPE_LEFT
+- takeScreenshot:
+    path: g09-landscape
+- setOrientation: PORTRAIT
+- takeScreenshot:
+    path: g09-portrait

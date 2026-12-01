@@ -1,0 +1,11 @@
+appId: app.keyport.ide
+name: "R15 Arabic text typed into the editor"
+tags:
+  - touch
+  - rtl
+---
+- tapOn:
+    point: "50%,40%"
+- inputText: "مرحبا بالعالم"
+- takeScreenshot:
+    path: g10-arabic

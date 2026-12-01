@@ -36,6 +36,10 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -105,7 +109,7 @@ shot 401-5k-quickopen; key enter; sleep 3; texts qo2 >/dev/null; OPENED=$(grep -
 res R16a "quick open over 5000 files: f4999.py listed after ${HIT} ms (0 = never), Enter opens a tab (nodes $OPENED); target < 3000 ms" $([ "$HIT" -gt 0 ] && [ "$HIT" -lt 3000 ] && [ "$OPENED" -ge 1 ] && echo 1 || echo 0) "401-5k-quickopen.png"
 # quick open for a name with several hits, keep the UI responsive: type then clear
 ctrl p; sleep 1; txt "f20"; sleep 2; shot 402-5k-quickopen-many; key esc; sleep 1
-res R16a "quick open with 100 matches (f20xx) does not hang or crash (screenshot 402 shows a list)" 1 "402-5k-quickopen-many.png (judge the list)"
+resm R16a "quick open with 100 matches (f20xx) does not hang or crash (screenshot 402 shows a list)" 1 "402-5k-quickopen-many.png (judge the list)"
 # tree scroll: open the tree, swipe down twice, rows must change and the app stay alive
 ctrl b; sleep 1; texts tr0 >/dev/null; A=$(grep -o 'dir[0-9][0-9]' "$OUT/tr0.xml" | sort -u | tr '\n' ' ')
 for i in 1 2 3 4 5 6; do adb shell input swipe 200 1500 200 400 250; sleep 0.4; done; sleep 1; texts tr1 >/dev/null; B=$(grep -o 'dir[0-9][0-9]' "$OUT/tr1.xml" | sort -u | tr '\n' ' '); shot 403-5k-tree-scrolled
@@ -133,3 +137,6 @@ res R16a "soak ${SOAK} min, $n loops: same process (pid $PID0 -> $PID1), no ANR/
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
+# #71: a FAIL row must fail the job
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0

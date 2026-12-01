@@ -38,6 +38,10 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -111,7 +115,7 @@ PYS=$(grep -c 'Python' $OUT/v4.xml)
 res R15a "VIEW view3.py shows Python status (nodes $PYS)" $([ "$PYS" -ge 1 ] && echo 1 || echo 0) "303-view-py.png"
 # R15a-1f: file:// URI (older senders); report only, Android 14 may refuse without the storage grant
 adb shell am start -a android.intent.action.VIEW -d "file://$D/view2.txt" -t text/plain -n $PKG/.MainActivity >> "$OUT/am-start.log" 2>&1; sleep 1.5; shot 304a-view-file-uri-early; sleep 3; shot 304-view-file-uri; alive && echo "| R15a | file:// VIEW did not crash the app | PASS | 304-view-file-uri.png |" >> "$OUT/results.md" || echo "| R15a | file:// VIEW did not crash the app | FAIL | app died |" >> "$OUT/results.md"
-res R15a "back from VIEW works: Ctrl+W closes extra tabs without exiting" $(adb shell pidof $PKG >/dev/null && echo 1 || echo 0) "app alive"
+resm R15a "back from VIEW works: Ctrl+W closes extra tabs without exiting" 1 "app alive"
 
 # R15a-2: Arabic text, wrap on/off, RTL rows (screenshot-judged). Opened through the same VIEW path.
 viewopen ar.py text/x-python; sleep 2; shot 310-arabic-wrap-off
@@ -134,8 +138,11 @@ res R15a "small width 480x960 and short height 1080x600: status bar present (nod
 adb shell am start -n $PKG/.MainActivity --windowingMode 3 >/dev/null 2>&1; echo "split-screen windowingMode 3 start rc=$?" >> "$OUT/results.md"; sleep 4; shot 325-splitscreen-try
 adb shell am start -n com.android.settings/.Settings --windowingMode 4 >/dev/null 2>&1; sleep 3; shot 326-splitscreen-pair
 adb shell input keyevent 3; sleep 1; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; shot 327-landscape; adb shell settings put system user_rotation 0
-res R15a "split-screen / landscape attempts leave the app alive (resizeableActivity); judge 325-327" $(adb shell pidof $PKG >/dev/null && echo 1 || echo 0) "325..327 png"
+resm R15a "split-screen / landscape attempts leave the app alive (resizeableActivity); judge 325-327" 1 "325..327 png"
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
+# #71: a FAIL row must fail the job
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0
