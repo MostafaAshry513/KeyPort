@@ -697,6 +697,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private val menuX = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     private var menuBarBottom by mutableStateOf(0)
+    private var contentTop by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
     private fun MenuBar() {
@@ -901,7 +902,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 val squeezed = Squeeze.squeezed(imeShown, focus == Focus.TERMINAL, cfg.screenHeightDp, cfg.screenWidthDp)
                 // Landscape hides the status bar; padding for it would leave an empty strip at the top.
                 val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
-                Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()) {
+                Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
+                    .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt() }) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
                         val sidePanelBody: @androidx.compose.runtime.Composable () -> Unit = {
@@ -1018,7 +1020,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
-                    if (sidebar && cfg.screenWidthDp < 600) Box(Modifier.padding(start = 46.dp).fillMaxHeight()) {
+                    if (sidebar && cfg.screenWidthDp < 600) Box(
+                        Modifier.fillMaxSize().padding(start = 46.dp)
+                            .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                if (squeezed) 0.dp else (menuBarBottom - contentTop).coerceAtLeast(0).toDp()
+                            })
+                            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { toggleSidebar() },
+                    ) {
+                      Box(
+                        Modifier.fillMaxHeight()
+                            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { },
+                      ) {
                         when (sidePanel) {
                             SidePanel.EXPLORER -> if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(workspace)
                             SidePanel.SEARCH -> SearchPanel()
@@ -1026,6 +1038,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             SidePanel.RUN -> RunPanel()
                             SidePanel.DEVICES -> DevicesPanel()
                         }
+                      }
                     }
 
                     preview?.let { MdView.Preview(it, previewScroll) }
@@ -2110,13 +2123,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun activateTree(i: Int) {
         val ws = workspace ?: return
         val row = ws.rows.getOrNull(i) ?: return
-        if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR) }
+        if (row.entry.isDir) ws.toggle(i) else { openUri(row.entry.uri); goFocus(Focus.EDITOR); closeOverlaySidebar() }
     }
 
     private fun activateRemoteTree(i: Int) {
         val rt = remoteTree ?: return
         val row = rt.rows.getOrNull(i) ?: return
-        if (row.isDir) { if (row.expanded) rt.collapse(i) else rt.expand(i) } else { openRemote(row.path); goFocus(Focus.EDITOR) }
+        if (row.isDir) { if (row.expanded) rt.collapse(i) else rt.expand(i) } else { openRemote(row.path); goFocus(Focus.EDITOR); closeOverlaySidebar() }
+    }
+
+    /** On phone widths the sidebar floats over the editor, so opening a file from it closes it. */
+    private fun closeOverlaySidebar() {
+        if (sidebar && resources.configuration.screenWidthDp < 600) sidebar = false
     }
 
     private fun treeKey(event: KeyEvent) {
@@ -2515,6 +2533,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun openRemote(path: String, line: Int = 0) {
+        closeOverlaySidebar()
         val ex = docs.indexOfFirst { it.remote == path }
         if (ex >= 0) { active = ex; if (line > 0) handler.postDelayed({ editor?.let { it.jumpToLine((line - 1).coerceIn(0, it.text.lineCount - 1)) } }, 200); return }
         toast("Downloading...")
@@ -3527,6 +3546,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun openUri(uri: Uri) {
+        closeOverlaySidebar()   // phone widths: the floating sidebar covers the status bar, so any file open closes it
         val existing = docs.indexOfFirst { it.uri == uri }
         if (existing >= 0) { recordRecent("recent_files", uri); active = existing; return }
         try {
