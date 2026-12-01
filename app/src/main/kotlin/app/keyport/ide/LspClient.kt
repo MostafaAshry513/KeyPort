@@ -252,10 +252,12 @@ class LspClient(
      */
     fun didChange(uri: String, version: Int, changes: List<TextChange>) {
         val d = docs[uri] ?: return
-        var t = d.text
-        for (c in changes) t = applyChange(t, c)
-        d.text = t; d.version = version
+        d.version = version
         if (syncKind == 0) return
+        // The text mirror is only needed to send the whole document (full sync). With incremental sync, rebuilding it on
+        // every keystroke would copy the whole file (twice) per edit: skip it, it is replaced by didChangeFull when needed.
+        var t = d.text
+        if (syncKind != 2) { for (c in changes) t = applyChange(t, c); d.text = t }
         val payload: List<Map<String, Any?>> = if (syncKind == 2) {
             changes.map {
                 mapOf(
