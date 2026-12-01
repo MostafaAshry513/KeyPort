@@ -702,6 +702,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var contentTop by mutableStateOf(0)
     private var contentBottom by mutableStateOf(0)
     private var statusTop by mutableStateOf(0)
+    private var tabBarBottom by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
     private fun MenuBar() {
@@ -930,7 +931,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             // With the terminal open on a short screen the editor tabs would push the terminal
                             // down for no gain (a tab tap cannot show a document while the terminal fills the
                             // column), so the strip only draws for the editor.
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); if (!(showTerm && shortH)) TabBar() }
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); if (!(showTerm && shortH)) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 } }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
@@ -1040,7 +1041,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     if (sidebar && cfg.screenWidthDp < 600) Box(
                         Modifier.fillMaxSize().padding(start = 46.dp)
                             .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
-                                if (squeezed) 0.dp else (menuBarBottom - contentTop).coerceAtLeast(0).toDp()
+                                // below the tab strip too, so the floating panel does not cover the tabs and their close buttons
+                                if (squeezed) 0.dp else (maxOf(menuBarBottom, tabBarBottom) - contentTop).coerceAtLeast(0).toDp()
                             })
                             .padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 if (statusTop <= contentTop) 0.dp else (contentBottom - statusTop).coerceAtLeast(0).toDp()
