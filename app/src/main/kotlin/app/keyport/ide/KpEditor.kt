@@ -156,6 +156,37 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
     }
 
+    /** Changed lines against git HEAD (see [LineDiff]); drawn as a bar at the left edge of the gutter. */
+    @Volatile var gitMarks: List<GitHunk> = emptyList()
+    private val gmAdd = Paint().apply { color = 0xFF3FB950.toInt(); style = Paint.Style.FILL }
+    private val gmChg = Paint().apply { color = 0xFF4C9BE8.toInt(); style = Paint.Style.FILL }
+    private val gmDel = Paint().apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
+
+    private fun drawGitMarks(canvas: Canvas) {
+        val marks = gitMarks
+        if (marks.isEmpty() || !isLineNumberEnabled) return
+        val rh = rowHeight.toFloat()
+        val fl = layout as? FoldingLayout ?: return
+        val w = resources.displayMetrics.density * 3f
+        for (h in marks) {
+            if (h.newCount == 0) {
+                val line = (h.newStart - 1).coerceIn(0, text.lineCount - 1)
+                val y = fl.rowOfLine(line) * rh
+                if (y < drawOffY - rh || y > drawOffY + height + rh) continue
+                canvas.drawRect(0f, y - w / 2f, w * 3f, y + w / 2f, gmDel)
+            } else {
+                for (k in 0 until h.newCount) {
+                    val line = h.newStart - 1 + k
+                    if (line >= text.lineCount) break
+                    if (fl.isHidden(line)) continue
+                    val y = fl.rowOfLine(line) * rh
+                    if (y < drawOffY - rh || y > drawOffY + height + rh) continue
+                    canvas.drawRect(0f, y, w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
+                }
+            }
+        }
+    }
+
     private var foldableCache: List<FoldRange>? = null
     /** The keyboard or a bar changed the editor height: keep the caret line on screen (landscape with the keyboard leaves few rows). */
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
@@ -355,6 +386,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         drawFoldMarkers(canvas)
         drawFoldArrows(canvas)
         drawBreakpoints(canvas)
+        drawGitMarks(canvas)
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text

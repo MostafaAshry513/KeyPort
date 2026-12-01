@@ -330,6 +330,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Git: Stash List", "") { gitRun("Stash list") { git.stashList(remoteFs.cwd) } },
         Cmd("Git: Changed Lines In File", "") { gitHunks() },
         Cmd("Git: Blame Current Line", "") { gitBlame() },
+        Cmd("Git: Toggle Gutter Marks", "") { toggleGitMarks() },
         Cmd("Search: Find", "Ctrl+F") { openFind(false) },
         Cmd("Search: Replace", "Ctrl+H") { openFind(true) },
         Cmd("Search: Find in Files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) },
@@ -1139,6 +1140,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"; updateCrumbs(ev.left.line); scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
+            scheduleGitMarks(ed)
             if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
                 // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
                 android.util.Log.w("KeyPort", "NUL inserted at ${ev.changeStart.index}-${ev.changeEnd.index} text=${ev.changedText.codePoints().toArray().joinToString(",")} cursor=${ed.cursor.left}-${ed.cursor.right}", Throwable("nul-origin"))
@@ -1184,6 +1186,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 ed.setEditorLanguage(Syntax.language(doc.scope))
                 if (focus == Focus.EDITOR && focused) ed.requestFocus()
                 scheduleLint()
+                (ed as? KpEditor)?.let { it.gitMarks = emptyList(); scheduleGitMarks(it) }
             }
             },
         )
@@ -3106,6 +3109,50 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }.start()
     }
 
+    private var gitMarksOn = true
+    private val gitMarkSeq = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Recompute the gutter marks of a remote file against its HEAD text, shortly after the last edit. */
+    private fun scheduleGitMarks(ed: KpEditor) {
+        val doc = ed.tag as? Doc ?: return
+        val path = doc.remote ?: return
+        if (!gitMarksOn) { if (ed.gitMarks.isNotEmpty()) ed.gitMarks = emptyList(); return }
+        val seq = gitMarkSeq.incrementAndGet()
+        ed.postDelayed({
+            if (seq != gitMarkSeq.get() || ed.tag !== doc) return@postDelayed
+            val snapshot = ed.text.toString()
+            Thread {
+                try {
+                    if (doc.gitBaseState == 0) {
+                        doc.gitBaseState = 1
+                        doc.gitBase = loadGitBase(path)
+                        doc.gitBaseState = 2
+                    }
+                    val base = doc.gitBase ?: run { runOnUiThread { ed.gitMarks = emptyList(); ed.invalidate() }; return@Thread }
+                    val marks = LineDiff.hunks(base, snapshot.split("\n"))
+                    runOnUiThread { if (seq == gitMarkSeq.get() && ed.tag === doc) { ed.gitMarks = marks; ed.invalidate() } }
+                } catch (_: Throwable) { doc.gitBaseState = 0 }
+            }.start()
+        }, 350)
+    }
+
+    /** `git show HEAD:file` split in lines; empty for a file git does not know yet (every line shows as added); null outside a repo. */
+    private fun loadGitBase(path: String): List<String>? {
+        val dir = path.substringBeforeLast('/')
+        val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
+        if (!root.startsWith("/")) return null
+        val rel = path.removePrefix(root.trimEnd('/') + "/")
+        val out = remoteFs.exec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>&1")
+        if (out.startsWith("fatal:") || out.startsWith("error:")) return emptyList()
+        return out.split("\n")
+    }
+
+    private fun toggleGitMarks() {
+        gitMarksOn = !gitMarksOn
+        toast(if (gitMarksOn) "Git gutter marks on" else "Git gutter marks off")
+        (editor as? KpEditor)?.let { if (!gitMarksOn) { it.gitMarks = emptyList(); it.invalidate() } else scheduleGitMarks(it) }
+    }
+
     private fun gitHunks() {
         val path = docs.getOrNull(active)?.remote ?: run { toast("Open a server file first"); return }
         Thread {
@@ -3704,7 +3751,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     runOnUiThread {
                         if (converted) doc.enc = rinfo
                         if (doc.content.toString() == snap) doc.dirty = false
-                        doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm
+                        doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; doc.gitBaseState = 0; (editor as? KpEditor)?.let { scheduleGitMarks(it) }
                         toast(if (converted) "Uploaded ${doc.name} as UTF-8: ${encBefore?.charset} cannot hold some characters" else "Uploaded ${doc.name}")
                     }
                 } catch (e: Throwable) {
