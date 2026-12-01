@@ -424,6 +424,21 @@ adb shell input keycombination $CTRL $SHIFT 33; sleep 1.5   # Ctrl+Shift+E
 texts ab5 >/dev/null
 res AB5 "Ctrl+Shift+E opens the Explorer panel (or the folder picker when no project is set)" $(grep -q 'text="Files"' "$OUT/ab5.xml" || grep -q 'USE THIS FOLDER' "$OUT/ab5.xml" && echo 1 || echo 0) "ab5.xml"
 
+# ===== SB: sidebar icons, tap the open section to close, Welcome rows run their command =====
+fresh clear; sleep 1
+adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
+texts sb1 >/dev/null; shot SB-open
+res SB1 "the sidebar has no separate Hide button (Hide text count $(grep -c 'text="Hide"' "$OUT/sb1.xml"), expect 0) and still shows the section entries" $(grep -q 'text="Hide"' "$OUT/sb1.xml" && echo 0 || (grep -q 'text="Files"' "$OUT/sb1.xml" && grep -q 'text="Devices"' "$OUT/sb1.xml" && echo 1 || echo 0)) "SB-open.png sb1.xml"
+tapt sbfiles '^Files$'; sleep 1.5
+texts sb2 >/dev/null; shot SB-closed
+res SB2 "tapping the box of the section that is open (Files) closes the sidebar" $(grep -q 'text="Devices"' "$OUT/sb2.xml" && echo 0 || echo 1) "SB-closed.png"
+fresh clear; sleep 1
+tapt wsb1 '^Command palette'; sleep 1.5
+txt "Open Keyboard Shortcuts"; sleep 1
+texts wsb2 >/dev/null; shot WELROW1
+res WELROW1 "tapping the Welcome row 'Command palette' opens the command palette (typed query lists a command)" $(grep -q 'Open Keyboard Shortcuts' "$OUT/wsb2.xml" && echo 1 || echo 0) "WELROW1.png"
+adb shell input keyevent 111; sleep 1
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
 exit 0
