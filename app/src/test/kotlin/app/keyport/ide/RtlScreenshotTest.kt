@@ -28,7 +28,7 @@ class RtlScreenshotTest {
     ).joinToString("\n")
 
     private fun editor(w: Int, h: Int): KpEditor {
-        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val act = Robolectric.buildActivity(Activity::class.java).setup().visible().get()
         val ed = KpEditor(act)
         FoldingLayout.install(ed)
         ed.primaryPane = true
