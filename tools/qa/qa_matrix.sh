@@ -65,11 +65,11 @@ screen_setup
 python3 "$HERE/gen_pairs.py" --seed "$SEED" --extra "$EXTRA" > "$OUT/cases.txt"
 echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt")" | tee "$OUT/header.txt"
 n=0; fails=0
-while read -r sb doc term split ovl fold; do
+while read -r -u 3 sb doc term split ovl fold; do   # fd 3: adb would eat the loop stdin
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
   fresh; apply $sb $doc $term $split $ovl $fold
   dump "$id"; shot "$id"
-  f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" | tr '\n' ';')
+  f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" | grep -v '^$' | tr '\n' ';')
   r=PASS
   alive || { r=FAIL; f="app not running; $f"; }
   crashed && { r=FAIL; f="crash/ANR in logcat; $f"; }
@@ -81,7 +81,7 @@ while read -r sb doc term split ovl fold; do
   [ "$r" = FAIL ] && fails=$((fails+1))
   echo "| $id | $state | $r | ${f:-clean} | $id.png |" >> "$OUT/results.md"; echo "$id $r $state ${f}"
   cleanup
-done < "$OUT/cases.txt"
+done 3< "$OUT/cases.txt"
 kill $LCPID 2>/dev/null
 adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell settings put system user_rotation 0
 echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
