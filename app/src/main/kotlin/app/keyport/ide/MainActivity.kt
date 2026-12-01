@@ -760,6 +760,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     Text("\u00D7", color = Color(0xFFDFE1E5), fontSize = 16.sp,
                         modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { showSettingsUi = false }.padding(horizontal = 10.dp, vertical = 1.dp))
                 }
+                SettingsSection("Appearance")
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Theme", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
+                    for (t in Syntax.themes) {
+                        Text(t, color = if (t == themeName) Color.White else Color(0xFF9DA0A8), fontSize = 12.sp,
+                            modifier = Modifier.padding(end = 6.dp).background(if (t == themeName) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(theme = t) } }.padding(horizontal = 8.dp, vertical = 3.dp))
+                    }
+                }
                 SettingsSection("Editor")
                 SettingsStepper("Font size", "${fontSize.toInt()}") { d -> changeSettings { it.copy(fontSize = it.fontSize + d) } }
                 SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
@@ -776,14 +784,6 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
                 Text("Connections: same Wi-Fi network or a USB cable. Remote server: coming with the KeyPort server (end-to-end encrypted - the server never sees your data).",
                     color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                SettingsSection("Appearance")
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Theme", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
-                    for (t in Syntax.themes) {
-                        Text(t, color = if (t == themeName) Color.White else Color(0xFF9DA0A8), fontSize = 12.sp,
-                            modifier = Modifier.padding(end = 6.dp).background(if (t == themeName) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(theme = t) } }.padding(horizontal = 8.dp, vertical = 3.dp))
-                    }
-                }
                 SettingsSection("Shortcuts")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { showSettingsUi = false; openKeybindings() }, verticalAlignment = Alignment.CenterVertically) {
                     Text("Keyboard shortcuts (keybindings.json)", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
