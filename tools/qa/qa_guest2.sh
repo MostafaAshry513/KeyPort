@@ -63,8 +63,11 @@ boot_guest() {
     sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$HOME/.android/avd/guest.avd/config.ini"
     printf 'avd.ini.encoding=UTF-8\npath=%s/.android/avd/guest.avd\npath.rel=avd/guest.avd\n' "$HOME" > "$HOME/.android/avd/guest.ini"
   fi
-  "$ANDROID_HOME/emulator/emulator" -avd guest -port 5556 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > "$OUT/guest-emulator.log" 2>&1 &
-  adb -s $GUEST wait-for-device >/dev/null 2>&1
+  "$ANDROID_HOME/emulator/emulator" -avd guest -read-only -port 5556 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > "$OUT/guest-emulator.log" 2>&1 &
+  GPID=$!
+  # the emulator refuses to start (same AVD, no KVM...): fail in seconds instead of waiting for a device that never comes
+  sleep 20; kill -0 $GPID 2>/dev/null || return 1
+  timeout 300 adb -s $GUEST wait-for-device >/dev/null 2>&1 || return 1
   for i in $(seq 1 120); do [ "$(gad shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return 0; sleep 2; done
   return 1
 }
