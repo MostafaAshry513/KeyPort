@@ -130,6 +130,25 @@ res TV5d "Files-app VIEW: Recents shows tadl.txt (nodes $RN) not a numeric id (n
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
 res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
+# WEL/CLOSE/TABX: the Welcome tab, Ctrl+W close, and the per-tab close button
+fresh clear; sleep 1
+texts wel1 >/dev/null
+WT=$(grep -c 'text="Welcome"' "$OUT/wel1.xml"); WN=$(grep -c 'Open file by name' "$OUT/wel1.xml")
+shot WEL1
+res WEL1 "fresh install: the first tab is the Welcome tab (tab text x$WT) and the full shortcut text 'Open file by name' is visible ($WN)" $([ "$WT" -ge 1 ] && [ "$WN" -ge 1 ] && echo 1 || echo 0) "wel1.xml WEL1.png"
+ctrl n; sleep 1
+texts cl1a >/dev/null
+UT=$(grep -c 'text="untitled.txt"' "$OUT/cl1a.xml")
+ctrl w; sleep 1
+texts cl1b >/dev/null
+WB=$(grep -c 'text="Welcome"' "$OUT/cl1b.xml"); UG=$(grep -c 'text="untitled.txt"' "$OUT/cl1b.xml")
+res CLOSE1 "Ctrl+W on a clean tab closes it and returns to Welcome when it was the last (untitled before: $UT, expect >=1; after: Welcome x$WB, untitled x$UG, expect 0)" $([ "$UT" -ge 1 ] && [ "$WB" -ge 1 ] && [ "$UG" = 0 ] && echo 1 || echo 0) "cl1a.xml cl1b.xml"
+ctrl n; sleep 1
+tapt tx1 '^Close tab untitled.txt$'; sleep 1
+texts tx1b >/dev/null
+TW=$(grep -c 'text="Welcome"' "$OUT/tx1b.xml"); TU=$(grep -c 'text="untitled.txt"' "$OUT/tx1b.xml")
+shot TABX1
+res TABX1 "tapping the tab close button of a second tab closes it (after: Welcome x$TW, untitled x$TU, expect 0)" $([ "$TW" -ge 1 ] && [ "$TU" = 0 ] && echo 1 || echo 0) "tx1.xml tx1b.xml TABX1.png"
 # TA: first terminal open on a fresh install must not block the UI thread (busybox applets unpack in the background)
 fresh clear; sleep 1
 adb logcat -c; T0=$(date +%s)
