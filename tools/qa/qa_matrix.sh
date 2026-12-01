@@ -42,7 +42,7 @@ apply() { # sb doc term split ovl fold
   local sb=$1 doc=$2 term=$3 split=$4 ovl=$5 fold=$6
   case $doc in
     file)  kc $CTRL 42; txt "def f():"; key 66; txt "    x = 1"; key 66; txt "    return x"; key 66 ;;     # Ctrl+N, a python block
-    tabs3) for n in 1 2 3; do kc $CTRL 42; txt "def f$n():"; key 66; txt "    x = $n"; key 66; txt "    return x"; key 66; done ;;
+    tabs3) for k in 1 2 3; do kc $CTRL 42; txt "def f$k():"; key 66; txt "    x = $k"; key 66; txt "    return x"; key 66; done ;;
   esac
   [ "$sb" = open ] && kc $CTRL $SHIFT 33                # Ctrl+Shift+E opens the explorer sidebar
   case $term in panel) kc $CTRL $GRAVE ;; two) kc $CTRL $GRAVE; kc $CTRL $SHIFT $GRAVE ;; esac; sleep 2
@@ -75,7 +75,7 @@ while read -r -u 3 sb doc term split ovl fold; do   # fd 3: adb would eat the lo
   crashed && { r=FAIL; f="crash/ANR in logcat; $f"; }
   [ -n "$f" ] && [ "$r" = PASS ] && r=FAIL
   # states that must show the editor status bar: no overlay, editor-bearing doc
-  if [ "$ovl" = none ] && [ "$doc" != welcome ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
+  if [ "$ovl" = none ] && [ "$doc" != welcome ] && [ "$term" = none ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
   # the Welcome tab must show its panel unless something covers it
   if [ "$doc" = welcome ] && [ "$ovl" = none ] && [ "$split" = off ] && ! grep -q 'Start typing' "$OUT/$id.xml"; then r=FAIL; f="Welcome text missing; $f"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))

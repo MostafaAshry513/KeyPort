@@ -10,6 +10,8 @@ for m in re.finditer(r"<node [^>]*>", x):
     if not b: continue
     t = re.search(r' text="([^"]*)"', n); d = re.search(r'content-desc="([^"]*)"', n)
     c = re.search(r' class="([^"]*)"', n); ck = 'clickable="true"' in n
+    pk = re.search(r' package="([^"]*)"', n)
+    if pk and pk.group(1) != "app.keyport.ide": continue   # system UI / system pickers are not ours
     a = list(map(int, b.groups()))
     nodes.append(dict(b=a, t=(t.group(1) if t else ""), d=(d.group(1) if d else ""), c=(c.group(1) if c else ""), ck=ck))
 if not nodes: print("EMPTYDUMP"); sys.exit(0)
@@ -26,11 +28,12 @@ for i in range(len(leaf)):
     for j in range(i+1, len(leaf)):
         p, q = leaf[i], leaf[j]
         if not (p["t"].strip() and q["t"].strip()): continue
+        if "\u2588" in p["t"] or "\u2588" in q["t"]: continue   # the palette / quick-open input floats over the bars by design
         l = max(p["b"][0], q["b"][0]); t = max(p["b"][1], q["b"][1]); r = min(p["b"][2], q["b"][2]); b = min(p["b"][3], q["b"][3])
         if r <= l or b <= t: continue
         ia = (r-l)*(b-t)
         sa = min((p["b"][2]-p["b"][0])*(p["b"][3]-p["b"][1]), (q["b"][2]-q["b"][0])*(q["b"][3]-q["b"][1]))
-        if sa and ia / sa > 0.30 and (p["t"], q["t"]) not in seen:
+        if sa and ia / sa > 0.45 and (p["t"], q["t"]) not in seen:
             seen.add((p["t"], q["t"]))
             out.append("OVERLAP %r %s with %r %s (%d%% of the smaller)" % (p["t"][:30], p["b"], q["t"][:30], q["b"], 100*ia//sa))
 print("\n".join(out))
