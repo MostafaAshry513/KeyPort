@@ -654,6 +654,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** Bytes from the paired terminal phone: into the shell (or the ssh channel) exactly like typed keys. */
     fun linkInput(b: ByteArray) {
+        if (starting) { synchronized(startQueue) { startQueue.append(String(b, Charsets.UTF_8)) }; return }
         val t = String(b, Charsets.UTF_8)
         val sh = shell
         if (sh != null) { val now = early.offer(t); if (now != null) writeShell(sh, now) }
