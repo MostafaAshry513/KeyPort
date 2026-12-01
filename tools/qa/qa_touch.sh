@@ -127,6 +127,18 @@ res TV5d "Files-app VIEW: Recents shows tadl.txt (nodes $RN) not a numeric id (n
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
 res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
+# TA: first terminal open on a fresh install must not block the UI thread (busybox applets unpack in the background)
+fresh clear; sleep 1
+adb logcat -c; T0=$(date +%s)
+adb shell input keycombination $CTRL 68; sleep 1
+texts ta1h >/dev/null; TAH=$(grep -c 'Terminal [0-9]/[0-9]' "$OUT/ta1h.xml")
+TAF=0; if tapt ta1f '^File$'; then texts ta1m >/dev/null; TAF=$(grep -c 'text="Save"' "$OUT/ta1m.xml"); adb shell input keyevent 111; sleep 1; else TAF=-1; fi
+T1=$(date +%s); shot TA1-open
+res TA1 "first terminal open on a fresh install keeps the UI responsive (terminal header drawn: $TAH, File menu answered: $TAF (-1 = menu bar not reachable with the terminal open), ${T1}-${T0} s elapsed incl. dumps)" $([ "$TAH" -ge 1 ] && [ "$TAF" != 0 ] && echo 1 || echo 0) "ta1h.xml ta1m.xml TA1-open.png"
+rm -f /tmp/ta1.txt; adb shell rm -f /sdcard/Download/ta1.txt
+TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | grep -q TA1OK && { TAOK=1; break; }; done
+{ echo "--- preparing shell / terminal lines"; adb logcat -d -s KeyPort:V | grep -i 'preparing shell\|python: runtime'; } >> "$OUT/keyport-logcat.txt" 2>&1
+res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "/sdcard/Download/ta1.txt"
 # touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
 fresh clear
 txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
