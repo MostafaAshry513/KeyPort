@@ -78,13 +78,17 @@ class RtlScreenshotTest {
             ed.setWordwrap(wrap, true, true)
             ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY))
             ed.layout(0, 0, 822, 1600)
+            if (wrap) { // Sora breaks rows on background tasks and posts the table back to the main looper
+                var tries = 0
+                while (ed.layout.getRowCountForLine(2) <= 1 && tries++ < 100) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(50) }
+                ed.invalidate()
+            }
             ed.captureRoboImage("build/screenshots/rtl_wrap_$wrap.png")
             val n = ed.text.getColumnCount(2)
             val xs = (0..n).map { ed.getCharOffsetX(2, it) }
             val minX = xs.min(); val maxX = xs.max()
             val view = ed.width.toFloat()
             if (wrap) {
-                org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(500); org.robolectric.shadows.ShadowLooper.idleMainLooper()
                 assertTrue("long Arabic line must wrap onto several rows (layout ${ed.layout.javaClass.simpleName}, isWordwrap ${ed.isWordwrap}, rows ${ed.layout.getRowCountForLine(2)}, maxX $maxX, width ${ed.width})", ed.layout.getRowCountForLine(2) > 1)
                 assertTrue("wrapped line must stay inside the view (max $maxX of $view)", maxX <= view + 1)
                 assertTrue("first glyph must not sit left of the text area ($minX)", minX >= -1)
