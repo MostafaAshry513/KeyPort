@@ -97,7 +97,7 @@ three; adb shell input keycombination $CTRL 66; sleep 1
 res EF08e "Insert line below (Ctrl+Enter): 3 lines -> caret on Ln $(ln e8e) (expect 4)" $([ "$(ln e8e)" = 4 ] && echo 1 || echo 0) "e8e.xml"
 fresh clear; line "b"; line "a"; pal "Sort Lines Ascending"; sleep 1; dump e8s >/dev/null; N=$(grep -c 'text="a&#10;b&#10;"' "$OUT/e8s.xml")
 res EF08s "Sort Lines Ascending on b/a with a final newline gives a/b/ and keeps the trailing newline (matches $N, expect 1)" $([ "$N" = 1 ] && echo 1 || echo 0) "e8s.xml"
-fresh clear; line "c"; line "b"; line "a"; txt "z"; ctrl home; adb shell input keycombination $SHIFT 20; adb shell input keycombination $SHIFT 20; sleep 0.5; pal "Sort Lines Ascending"; sleep 1; dump e8t >/dev/null; N=$(grep -c 'text="b&#10;c&#10;a&#10;z"' "$OUT/e8t.xml")
+fresh clear; line "c"; line "b"; line "a"; txt "z"; adb shell input keycombination $CTRL 122; sleep 1; adb shell input keycombination $SHIFT 20; adb shell input keycombination $SHIFT 20; sleep 0.5; pal "Sort Lines Ascending"; sleep 1; dump e8t >/dev/null; N=$(grep -c 'text="b&#10;c&#10;a&#10;z"' "$OUT/e8t.xml")
 res EF08t "A selection from line 1 to column 0 of line 3 sorts only lines 1-2 (c,b,a,z -> b,c,a,z; matches $N, expect 1)" $([ "$N" = 1 ] && echo 1 || echo 0) "e8t.xml"
 # --- view ---
 three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
