@@ -1,0 +1,9 @@
+appId: app.keyport.ide
+name: "GT2 drag scroll editor"
+tags:
+  - touch
+---
+- swipe:
+    start: "50%,80%"
+    end: "50%,30%"
+    duration: 900

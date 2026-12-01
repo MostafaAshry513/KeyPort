@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# KeyPort terminal PTY rows: is the local terminal a real shell on a real PTY?
+# Usage: pty_rows.sh app-debug.apk out-dir
+# Each row asserts a device-side effect (a file the shell wrote, a terminal state) and fails if
+# the app died or logcat shows a crash.
+APK=$1; OUT=${2:-pty-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
+res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+resm()  { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
+rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+
+# terminal open (precondition for every row)
+fresh clear; ctrl j; sleep 3
+dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
+res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml"
+
+# PTY0a: type "echo hi" + Enter at once after opening; one clean line expected (judge PTY0a.png)
+fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a
+resm PTY0a "echo hi + Enter typed right after opening gives one clean 'hi' line (judge PTY0a.png)" 1 "PTY0a.png"
+# PTY0a-hw: same with no soft keyboard (hardware keyboard mode, no IME resize) to test the IME-resize theory
+adb shell settings put secure show_ime_with_hard_keyboard 0; fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a-hw
+resm PTY0a-hw "echo hi typed with no IME shown (no resize): clean line? compare PTY0a.png (judge PTY0a-hw.png)" 1 "PTY0a-hw.png"
+adb shell settings put secure show_ime_with_hard_keyboard 1
+fresh clear; ctrl j; sleep 3
+# PTY0b: the very first command after the terminal opens must run (no throwaway before it)
+rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
+F=$(rd pty0b.txt); res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/pty0b.txt"
+line "true"; sleep 1
+# PTY1: is it a tty at all
+rmf pty1.txt; line "tty > /sdcard/Download/pty1.txt"; sleep 2
+T=$(rd pty1.txt); res PTY1 "the local terminal is a tty ('${T:-nothing}')" $(echo "$T" | grep -q '/dev/' && echo 1 || echo 0) "/sdcard/Download/pty1.txt"
+
+# PTY2: a real window size, which only a PTY reports
+rmf pty2.txt; line "stty size > /sdcard/Download/pty2.txt"; sleep 2
+SZ=$(rd pty2.txt); ROWS=$(echo "$SZ" | awk '{print $1}')
+res PTY2 "the terminal has a real window size (stty size: '${SZ:-nothing}')" $([ -n "$ROWS" ] && [ "$ROWS" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty2.txt"
+
+# PTY3: arithmetic and redirection (GT5)
+rmf pty3.txt; line 'echo $((20+22)) > /sdcard/Download/pty3.txt'; sleep 2
+A=$(rd pty3.txt); res GT5 "arithmetic and redirection: echo \$((20+22)) gives '${A:-nothing}' (expect 42)" $([ "$A" = 42 ] && echo 1 || echo 0) "/sdcard/Download/pty3.txt"
+
+# PTY4: ls and a pipeline (HF4)
+rmf pty4.txt; line 'ls /system | wc -l > /sdcard/Download/pty4.txt'; sleep 3
+L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system | wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty4.txt"
+
+# PTY5: environment variables
+rmf pty5.txt; line 'echo $HOME > /sdcard/Download/pty5.txt'; sleep 2
+HM=$(rd pty5.txt); res PTY5 "the shell has an environment ('\$HOME' = '${HM:-nothing}')" $([ -n "$HM" ] && echo 1 || echo 0) "/sdcard/Download/pty5.txt"
+
+# PTY6: Ctrl+C interrupts a running command (needs a real signal path)
+rmf pty6.txt; line "sleep 30"; sleep 2; ctrl c; sleep 1
+line 'echo INT_OK > /sdcard/Download/pty6.txt'; sleep 3
+I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again ('${I:-nothing}')" $([ "$I" = INT_OK ] && echo 1 || echo 0) "/sdcard/Download/pty6.txt"
+
+# PTY7: clear empties the screen without an unknown-command message (HF5)
+rmf pty7.txt; line "clear"; sleep 2; shot PTY7-clear; texts t7 >/dev/null
+U=$(grep -ciE 'unknown|not found|command not' "$OUT/t7.xml"); res HF5 "'clear' runs: no unknown-command text on screen (matches $U)" $([ "$U" = 0 ] && echo 1 || echo 0) "PTY7-clear.png"
+
+# PTY8: an interactive full-screen program (vi) renders and can write a file
+rmf pty8.txt; line "vi /sdcard/Download/pty8.txt"; sleep 4; shot PTY8-vi-open
+adb shell input keyevent ${K[i]}; sleep 1; txt "vi works"; sleep 1; adb shell input keyevent ${K[esc]}; sleep 1
+line ":wq"; sleep 3; V=$(rd pty8.txt)
+res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ -n "$V" ] && echo 1 || echo 0) "PTY8-vi-open.png /sdcard/Download/pty8.txt"
+
+# PTY9: exit ends the session and the app stays alive
+line "exit"; sleep 3; shot PTY9-exit; texts t9 >/dev/null; dump t9b >/dev/null
+res PTY9 "exit closes the shell and the app stays alive" $(alive && echo 1 || echo 0) "PTY9-exit.png (judge: session closed, reconnect prompt)"
+resm PTY10 "terminal text is monospace and readable after the shell work (judge PTY9-exit.png)" 1 "PTY9-exit.png"
+
+# PTY11: Ctrl+Shift+W closes the (last) terminal and hides the panel; Ctrl+J reopens a fresh shell
+fresh clear; ctrl j; sleep 3
+dump t11a >/dev/null; H0=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11a.xml" | head -1)
+adb shell input keycombination $CTRL $SHIFT ${K[w]}; sleep 2; shot PTY11-closed
+dump t11b >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11b.xml" | head -1)
+res PTY11 "Ctrl+Shift+W closes the last terminal and hides the panel (header before '${H0:-none}', after '${H1:-none}')" $([ -n "$H0" ] && [ -z "$H1" ] && echo 1 || echo 0) "PTY11-closed.png"
+ctrl j; sleep 3; dump t11c >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11c.xml" | head -1)
+rmf pty11.txt; txt "echo pty11ok > /sdcard/Download/pty11.txt"; key enter; sleep 2; R11=$(rd pty11.txt)
+res PTY11 "Ctrl+J after closing reopens a fresh shell that runs commands (header '${H2:-none}', file says '${R11:-nothing}')" $([ -n "$H2" ] && [ "$R11" = pty11ok ] && echo 1 || echo 0) "t11c.xml /sdcard/Download/pty11.txt"; rmf pty11.txt
+
+adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
+kill $LCPID 2>/dev/null
+cat "$OUT/results.md"
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "PTY FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0

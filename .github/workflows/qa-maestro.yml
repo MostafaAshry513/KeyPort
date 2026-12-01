@@ -1,0 +1,144 @@
+name: KeyPort Maestro human-flow QA
+
+# Maestro (https://maestro.dev, github.com/mobile-dev-inc/maestro) drives the APK like a
+# person: tap, drag, long press, typing, rotation, screenshots, text assertions. adb supplies
+# the keyboard shortcuts, the SAF folder picker and the logcat crash checks.
+# The AVD runs with a hardware keyboard profile on purpose: the soft IME would cover the
+# tap targets. The soft-keyboard/IME gate lives in qa-touch.yml (hw.keyboard=no).
+on:
+  push:
+    branches: [kp-qa]
+    paths:
+      - '.github/workflows/qa-maestro.yml'
+      - 'tools/qa/maestro/**'
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build debug APK workflow run ID to test
+        required: true
+        type: string
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+        type: string
+
+jobs:
+  maestro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId && fs.existsSync('tools/qa/PIN_BUILD_RUN')) runId = Number(fs.readFileSync('tools/qa/PIN_BUILD_RUN','utf8').trim());
+            if (!runId) {
+              const recent = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              runId = recent.data.workflow_runs[0]?.id;
+            }
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+            core.setOutput('sha', build.data.head_sha);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install Maestro CLI
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Run Maestro human flows on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: |
+            bash tools/qa/maestro/run_maestro.sh apk/app-debug.apk maestro-out; echo "MAESTRO_RC=$?" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: maestro-results
+          path: maestro-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort Maestro human-flow QA'; echo
+            echo "APK from build run ${{ steps.dl.outputs.run }} (${{ steps.dl.outputs.sha }})"; echo
+            echo "Maestro: $(cat maestro-out/maestro-version.txt 2>/dev/null | head -1)"; echo
+            cat maestro-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail the job if any row failed
+        if: always()
+        run: |
+          if grep -q '| FAIL |' maestro-out/results.md 2>/dev/null; then
+            echo 'FAIL rows:'; grep '| FAIL |' maestro-out/results.md; exit 1
+          fi
+          echo 'no FAIL rows'
+# s8
+# s9
+# s10
+# s11
+# s12 pin
+
+# s13 pin 46362571337
+
+# s14 pin 46367471530

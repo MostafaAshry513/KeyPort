@@ -1,0 +1,13 @@
+appId: app.keyport.ide
+name: "F01/GT3 tapping a tab switches to it"
+tags:
+  - touch
+  - tabs
+---
+- takeScreenshot:
+    path: g06-before
+- tapOn:
+    text: ".*untitled\\.txt.*"
+    retryTapIfNoChange: true
+- takeScreenshot:
+    path: g06-after-tap

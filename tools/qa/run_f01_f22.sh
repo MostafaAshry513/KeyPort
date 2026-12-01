@@ -36,6 +36,10 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -54,7 +58,7 @@ S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 res F01 "clean start shows editor with status bar" $ok "status bar: ${S:-none}"
 logwait "KeyPort : python: runtime ready" 60; ok=$?; ok=$((1-ok))
 res F21 "logcat tag KeyPort emits (python runtime ready)" $ok "$(grep -c ' KeyPort ' "$OUT/logcat-full.txt") KeyPort lines"
-res F21 "x86_64 emulator runs the APK" 1 "abi $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+resm F21 "x86_64 emulator runs the APK" 1 "abi $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
 
 # F01: type in editor, status bar column moves
 fresh; adb shell input tap 400 600; sleep 3; adb shell input tap 400 600; sleep 2; txt "abcde"; S=$(status s02); ok=0; echo "$S" | grep -q "Col 6" && ok=1
@@ -69,7 +73,7 @@ res F01 "Ctrl+W closes a tab" $ok "untitled tabs $A -> $A2"
 # F08: palette opens and runs a command
 fresh; B=$(sha); cshift p; shot 04-palette; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1
 res F08 "Ctrl+Shift+P opens palette" $ok "screen changed"
-txt "wrap"; key enter; shot 05-palette-ran; res F08 "palette runs a command" 1 "see 05-palette-ran.png"
+txt "wrap"; key enter; shot 05-palette-ran; resm F08 "palette runs a command" 1 "see 05-palette-ran.png"
 
 # F04: find and go-to
 fresh; adb shell input tap 400 600; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"
@@ -87,7 +91,7 @@ res F20 "settings.json tab restored after kill (v4.4: asserted)" $([ "$T2" -gt 0
 # F17: theme cycle, wrap, zoom
 fresh; B=$(sha); calt t; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1; shot 10-theme
 res F17 "Ctrl+Alt+T cycles theme" $ok "screen changed"
-alt z; ctrl equals; ctrl minus; shot 11-zoom; res F17 "wrap and zoom shortcuts" 1 "no crash; see 11-zoom.png"
+alt z; ctrl equals; ctrl minus; shot 11-zoom; resm F17 "wrap and zoom shortcuts" 1 "no crash; see 11-zoom.png"
 
 # F06: terminal focus moves; typing goes to terminal, not editor
 fresh; adb shell input tap 400 600; txt "ab"; S0=$(status s12a); ctrl j; sleep 2; line "help"; sleep 1; shot 12-terminal
@@ -126,14 +130,14 @@ ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split;
 SL=$(status s19)
 res R06 "split opens, typing in left pane shows in both (same doc)" $([ "$(grep -o 'leftxx' $OUT/s19.xml | wc -l)" -ge 1 ] && echo 1 || echo 0) "status $SL"
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1; txt "y"; sleep 1; S2=$(status s21); shot 20-right
-res R06 "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 1 "after Ctrl+2: $SR; after typing: $S2 (compare with left $SL; if equal numbers the cursor may be SHARED, check 20-right.png)"
-ctrl z; sleep 1; shot 22-undo-right; ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; res R06 "undo in either pane (no crash)" 1 "see 22/23 png"
-ctrl n; sleep 1; ctrl 2; ctrl n; sleep 1; ctrl w; sleep 1; shot 24-closetab; res R06 "Ctrl+W in right pane (no crash)" 1 "see 24-closetab.png"
+resm R06 "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 1 "after Ctrl+2: $SR; after typing: $S2 (compare with left $SL; if equal numbers the cursor may be SHARED, check 20-right.png)"
+ctrl z; sleep 1; shot 22-undo-right; ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; resm R06 "undo in either pane (no crash)" 1 "see 22/23 png"
+ctrl n; sleep 1; ctrl 2; ctrl n; sleep 1; ctrl w; sleep 1; shot 24-closetab; resm R06 "Ctrl+W in right pane (no crash)" 1 "see 24-closetab.png"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 25-split-land
-adb shell settings put system user_rotation 0; sleep 3; res R06 "rotate with split on" 1 "see 25-split-land.png"
+adb shell settings put system user_rotation 0; sleep 3; resm R06 "rotate with split on" 1 "see 25-split-land.png"
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keycombination $CTRL ${K[bsl]}; sleep 0.2; done; sleep 2; shot 26-split10
-res R06 "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "alive check applied; see 26-split10.png"
-ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 1; shot 27-split-term; res R06 "terminal works with split on" 1 "see 27-split-term.png"
+resm R06 "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "alive check applied; see 26-split10.png"
+ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 1; shot 27-split-term; resm R06 "terminal works with split on" 1 "see 27-split-term.png"
 
 # R05 terminals: new terminal, switch, copy mode, search, close
 fresh; ctrl j; sleep 2; line "echo ONE_MARK"; cshift grave; sleep 2; line "echo TWO_MARK"; sleep 1; shot 28-term2
@@ -145,7 +149,7 @@ adb shell input keycombination $CTRL $SHIFT 62; sleep 1; key enter; sleep 1; sho
 logwait "KeyPort : term: copied" 10; ok=$?; ok=$((1-ok)); res R05 "copy mode Enter copies line (logcat confirmation)" $ok "term: copied line in logcat"
 adb shell input keycombination $CTRL $SHIFT 51; sleep 1; T=$(texts s31 | grep -o 'Terminal [0-9]/[0-9]' | head -1); ok=0; [ "$T" = "Terminal 1/1" ] && ok=1
 res R05 "Ctrl+Shift+W closes terminal" $ok "header: ${T:-none}"
-adb shell input keycombination $CTRL 31; sleep 1; res R05 "Ctrl+C in shell (no crash)" 1 "alive check applied"
+adb shell input keycombination $CTRL 31; sleep 1; resm R05 "Ctrl+C in shell (no crash)" 1 "alive check applied"
 
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -270,7 +274,7 @@ res R07 "Ctrl+Alt+Down x3 then type x puts x at column 1 of all 4 lines" $([ "$M
 ctrl z; sleep 1; texts s71 >/dev/null; U=$(grep -c 'xone\|xtwo' $OUT/s71.xml); U2=$(grep -c 'one.*two.*three.*four' $OUT/s71.xml)
 res R07 "Ctrl+Z undoes the multi-cursor typing in one step" $([ "$U" = 0 ] && [ "$U2" -gt 0 ] && echo 1 || echo 0) "x nodes after undo $U, original nodes $U2"
 adb shell input keycombination $CTRL 122; calt down; calt down; key del; sleep 1; shot 72-bs; texts s72 >/dev/null
-res R07 "Backspace at col 0 of line 1 with extra carets (no crash, text intact)" 1 "alive checked; text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-60)"
+resm R07 "Backspace at col 0 of line 1 with extra carets (no crash, text intact)" 1 "alive checked; text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-60)"
 key esc; txt "z"; sleep 1; texts s73 >/dev/null; Z=$(grep -o 'z' $OUT/s73.xml | wc -l)
 res R07 "Esc leaves multi-cursor; typing then edits one place only (z count in doc text: $Z)" $([ "$Z" -ge 1 ] && echo 1 || echo 0) "see 73 dump"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "foo bar foo baz foo"
@@ -393,3 +397,6 @@ ok=1; grep -q "CRASH:" "$OUT/monkey.txt" && ok=0; res ALL "monkey 1500 random ev
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
+# #71: a FAIL row must fail the job
+if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+exit 0

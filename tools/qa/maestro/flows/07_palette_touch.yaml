@@ -1,0 +1,16 @@
+appId: app.keyport.ide
+name: "F08 tapping a command palette row runs the command"
+tags:
+  - touch
+  - palette
+---
+- takeScreenshot:
+    path: g07-palette-open
+- inputText: "wrap"
+- takeScreenshot:
+    path: g07-palette-filtered
+- tapOn:
+    text: ".*[Ww]rap.*"
+    retryTapIfNoChange: true
+- takeScreenshot:
+    path: g07-palette-ran

@@ -1,0 +1,287 @@
+name: KeyPort QA gate
+
+# The hand-over gate. Every APK that goes to the user must pass this workflow with no FAIL row.
+# On a phone-like AVD (hw.keyboard=no) with a throwaway sshd inside the runner (never the user's VPS):
+#   qa_features.sh - server-free feature sweep (editing, find, palette, settings, tabs)
+#   qa_touch.sh    - basic touch, first-launch human flow, terminal tap focus, implicit VIEW
+#   e2e_flows.sh   - end-to-end user stories (runs when the file is in the repo)
+# On a second emulator: landscape_rows.sh and fold_rows.sh.
+on:
+  push:
+    branches: [kp-qa]
+    paths:
+      - '.github/workflows/qa-gate.yml'
+      - 'tools/qa/qa_features.sh'
+      - 'tools/qa/qa_touch.sh'
+      - 'tools/qa/pty_rows.sh'
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Build debug APK workflow run ID to test
+        required: true
+        type: string
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+        type: string
+
+jobs:
+  features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId && fs.existsSync('tools/qa/PIN_BUILD_RUN')) runId = Number(fs.readFileSync('tools/qa/PIN_BUILD_RUN','utf8').trim());
+            if (!runId) {
+              const recent = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              runId = recent.data.workflow_runs[0]?.id;
+            }
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Throwaway sshd for terminal and SFTP rows (runner only, never the user's VPS)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null && sudo chown qa:qa /home/qa/crlf.txt
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-nokb-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Phone profile (no hardware keyboard) so the soft IME shows
+        run: |
+          for f in "$HOME"/.android/avd/*.avd/config.ini; do
+            [ -f "$f" ] || continue
+            if grep -q '^hw.keyboard' "$f"; then sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$f"; else echo 'hw.keyboard=no' >> "$f"; fi
+            echo "$f:"; grep -E '^hw.keyboard' "$f"
+          done
+
+      - name: Run the feature, touch and e2e suites
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: |
+            set +e
+            mkdir -p gate-out
+            bash tools/qa/qa_features.sh apk/app-debug.apk gate-out/features; echo "FEATURES_RC=$?" >> "$GITHUB_ENV"
+            bash tools/qa/qa_touch.sh apk/app-debug.apk gate-out/touch; echo "TOUCH_RC=$?" >> "$GITHUB_ENV"
+            bash tools/qa/pty_rows.sh apk/app-debug.apk gate-out/pty; echo "PTY_RC=$?" >> "$GITHUB_ENV"
+            if [ -f tools/qa/e2e_flows.sh ]; then bash tools/qa/e2e_flows.sh apk/app-debug.apk gate-out/e2e; echo "E2E_RC=$?" >> "$GITHUB_ENV"; else echo "e2e_flows.sh is not in the repo yet (no e2e suite ran)" > gate-out/e2e-skip.txt; echo "E2E_RC=skip" >> "$GITHUB_ENV"; fi
+            exit 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-features
+          path: gate-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort QA gate - features, touch, e2e'; echo
+            echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
+            echo "features rc=${{ env.FEATURES_RC }}  touch rc=${{ env.TOUCH_RC }}  pty rc=${{ env.PTY_RC }}  e2e rc=${{ env.E2E_RC }}"; echo
+            cat gate-out/features/results.md 2>/dev/null || true; cat gate-out/touch/results.md 2>/dev/null || true
+            cat gate-out/pty/results.md 2>/dev/null || true; cat gate-out/e2e/results.md 2>/dev/null || true
+            cat gate-out/e2e-skip.txt 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail on any FAIL row
+        if: always()
+        run: |
+          rc=0
+          for d in features touch pty e2e; do
+            if grep -q '| FAIL |' "gate-out/$d/results.md" 2>/dev/null; then echo "FAIL rows in $d:"; grep '| FAIL |' "gate-out/$d/results.md"; rc=1; fi
+          done
+          [ "${FEATURES_RC:-0}" = "0" ] || { echo "qa_features.sh exited ${FEATURES_RC}"; rc=1; }
+          [ "${TOUCH_RC:-0}" = "0" ] || { echo "qa_touch.sh exited ${TOUCH_RC}"; rc=1; }
+          [ "${PTY_RC:-0}" = "0" ] || { echo "pty_rows.sh exited ${PTY_RC}"; rc=1; }
+          exit $rc
+
+  layouts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            let runId = Number(context.payload.inputs?.build_run_id || 0);
+            if (!runId && fs.existsSync('tools/qa/PIN_BUILD_RUN')) runId = Number(fs.readFileSync('tools/qa/PIN_BUILD_RUN','utf8').trim());
+            if (!runId) {
+              const recent = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml', status: 'success', per_page: 5 });
+              runId = recent.data.workflow_runs[0]?.id;
+            }
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-nokb-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Run the landscape and fold suites
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: |
+            set +e
+            mkdir -p gate-out
+            bash tools/qa/landscape_rows.sh apk/app-debug.apk gate-out/landscape; echo "LANDSCAPE_RC=$?" >> "$GITHUB_ENV"
+            bash tools/qa/fold_rows.sh apk/app-debug.apk gate-out/fold; echo "FOLD_RC=$?" >> "$GITHUB_ENV"
+            exit 0
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-layouts
+          path: gate-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort QA gate - landscape and fold'; echo
+            echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
+            echo "landscape rc=${{ env.LANDSCAPE_RC }}  fold rc=${{ env.FOLD_RC }}"; echo
+            cat gate-out/landscape/results.md 2>/dev/null || true; cat gate-out/fold/results.md 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail on any FAIL row
+        if: always()
+        run: |
+          rc=0
+          for d in landscape fold; do
+            if grep -q '| FAIL |' "gate-out/$d/results.md" 2>/dev/null; then echo "FAIL rows in $d:"; grep '| FAIL |' "gate-out/$d/results.md"; rc=1; fi
+          done
+          [ "${LANDSCAPE_RC:-0}" = "0" ] || { echo "landscape_rows.sh exited ${LANDSCAPE_RC}"; rc=1; }
+          [ "${FOLD_RC:-0}" = "0" ] || { echo "fold_rows.sh exited ${FOLD_RC}"; rc=1; }
+          exit $rc
+# gate pinned to tools/qa/PIN_BUILD_RUN
+# s8
+# s9
+# s10
+# s11
+# s12 pin
+# s12 files-app rows
+# s12 chooser fix
+# s12 fold12 rerun without editor taps
+
+# s13 pin 46362571337
+
+# s14 pin 46367471530
+
+# s15 pin 46371888411
+
+# s16 pin 46375501106
+
+# s17 pin 46380869697
+
+# s18 pin 46386549525
+
+# s19 pin 46390327554
+
+# s20 pin 46391654579

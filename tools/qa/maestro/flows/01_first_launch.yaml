@@ -1,0 +1,21 @@
+appId: app.keyport.ide
+name: "HF0/F01 first launch: welcome, tap the editor, type"
+tags:
+  - touch
+  - first-launch
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: ".*Start typing, or:.*"
+    timeout: 90000
+- takeScreenshot:
+    path: g01-welcome
+- tapOn:
+    point: "50%,45%"
+- inputText: "hello"
+- extendedWaitUntil:
+    visible: ".*Ln 1, Col 6.*"
+    timeout: 20000
+- takeScreenshot:
+    path: g01-typed
