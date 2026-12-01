@@ -21,6 +21,11 @@ line()  { txt "$1"; key enter; }                                  # type and sub
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tree_open() { texts tq >/dev/null 2>&1; grep -q 'text="Files"' "$OUT/tq.xml"; }
+# v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
+# toggle and pressing it blindly inverts the state. Press it only when the tree is not in the wanted state.
+want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
+want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
@@ -85,7 +90,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Docum
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; sleep 4; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 5
-tapt tr_fold '^ *fold.py$'; sleep 3; ctrl b; sleep 1   # open the file, hide the tree so gutter/marker taps have fixed coordinates
+tapt tr_fold '^ *fold.py$'; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
 shot 200-fixture; S0=$(ST); echo "fixture status: $S0" >> "$OUT/results.md"
 
 # ---- landscape helpers
@@ -148,7 +153,7 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   dump L1$T >/dev/null; shot L1$T-editor
   read W H <<<"$(screenwh L1$T)"; read tl tt tr tb <<<"$(nb L1$T 'fold.py')"; read sl st sr sb <<<"$(nb L1$T 'Ln [0-9]+, Col')"
   local chrome=$(( (tb) + (H - st) )); local pct=$(( H>0 ? chrome*100/H : 100 ))
-  res L1$T "landscape ${W}x${H}: tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 28%; the top menu bar is deliberate chrome); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 28 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"
+  res L1$T "landscape ${W}x${H}: tab bar bottom y=$tb, status bar top y=$st, chrome takes $pct% of the height (target <= 32%; the top menu bar and the 40dp tab close target are deliberate chrome); status bar and tab visible, nothing off-screen (status bottom $sb <= $H)" $([ "$H" -gt 0 ] && [ "$W" -gt "$H" ] && [ "$st" -gt 0 ] && [ "$sb" -le "$H" ] && [ "$pct" -le 32 ] && echo 1 || echo 0) "L1$T-editor.png (judge gutter/line numbers, tab strip, breadcrumb, wasted space)"
   # L2 find bar: must sit between tabs and status bar and leave an editor of >= 40% of the height
   goto 1; ctrl f; sleep 1; txt "item"; sleep 2; dump L2$T >/dev/null; shot L2$T-find
   read fl ft fr fb <<<"$(nb L2$T 'Find:')"; read sl st sr sb <<<"$(nb L2$T 'Ln [0-9]+, Col')"
@@ -192,7 +197,7 @@ landscape_pass() { # $1 = tag (e.g. A = emulator size, B = 720x1604 short phone)
   res L7$T "landscape completion popup after typing 'pri' (KeyPort in the foreground=$FG7; judge: popup inside the editor area, not under the keyboard/status bar, readable)" $FG7 "L7$T-completion.png (REQUIRED screenshot judgment)"
   key esc; sleep 1; key esc; sleep 1
   # L8 file tree: tree width <= 45% of the width, editor still usable beside it
-  ctrl b; sleep 1.5; dump L8$T >/dev/null; shot L8$T-tree
+  want_open; sleep 0.5; dump L8$T >/dev/null; shot L8$T-tree
   TR=$(python3 - "$OUT/L8$T.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); r=0
@@ -201,7 +206,7 @@ print(r)
 PYX
 )
   res L8$T "landscape file tree: right edge of tree rows x=$TR of width $W (needs <= 45% so the editor keeps >= 55%)" $([ "$TR" -gt 0 ] && [ $(( TR*100/W )) -le 45 ] && echo 1 || echo 0) "L8$T-tree.png"
-  ctrl b; sleep 1
+  want_close
   # L9 rotate back and forth: state kept, no crash
   port; shot L9$T-portrait; land; shot L9$T-landscape-again; port; sleep 1; S=$(ST)
   res L9$T "rotate portrait<->landscape keeps the document (status '$S')" $([ -n "$S" ] && echo 1 || echo 0) "L9$T-portrait.png L9$T-landscape-again.png"
@@ -210,7 +215,7 @@ PYX
 landscape_pass A
 # short phone: 720x1604 portrait = 1604x720 landscape (the aspect the user named)
 adb shell wm size 720x1604; adb shell wm density 280; sleep 3
-adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; ctrl b; sleep 1
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; want_open
 landscape_pass B
 adb shell wm size reset; adb shell wm density reset
 adb shell settings put system user_rotation 0

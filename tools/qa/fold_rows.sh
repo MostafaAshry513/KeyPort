@@ -21,6 +21,11 @@ line()  { txt "$1"; key enter; }                                  # type and sub
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tree_open() { texts tq >/dev/null 2>&1; grep -q 'text="Files"' "$OUT/tq.xml"; }
+# v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
+# toggle and pressing it blindly inverts the state. Press it only when the tree is not in the wanted state.
+want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
+want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
@@ -85,12 +90,12 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Docum
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; sleep 4; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 5
-tapt tr_fold '^ *fold.py$'; sleep 3; ctrl b; sleep 1   # open the file, hide the tree so gutter/marker taps have fixed coordinates
+tapt tr_fold '^ *fold.py$'; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
 shot 200-fixture; S0=$(ST); echo "fixture status: $S0" >> "$OUT/results.md"
 # baseline line count of the fixture via paste into a new tab (used by FOLD4)
 adb shell input keycombination $CTRL 29; sleep 0.5; ctrl c; sleep 0.5; ctrl n; sleep 1; ctrl v; sleep 1; adb shell input keycombination $CTRL 123; sleep 1; NL0=$(LN); shot 201-baseline-paste; ctrl w; ctrl w; sleep 1
 res FOLD0 "fixture opens and paste baseline works (lines after Ctrl+End: $NL0)" $([ -n "$NL0" ] && echo 1 || echo 0) "see 201-baseline-paste.png; if 0 the tab handling (Ctrl+W on a dirty tab asks twice) needs tuning"
-ctrl b; sleep 1; tapt tr_fold2 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
+want_open; tapt tr_fold2 '^ *fold.py$'; sleep 2; want_close
 
 # 1 caret above a folded method: Down skips the block
 unfoldall; goto 4; foldk; goto 3; key down; key down; N=$(LN); shot 210-fold1
@@ -106,7 +111,7 @@ res FOLD3 "Replace-all inside hidden text opens the fold (Down from line 4 expec
 # 4 select-all + copy includes hidden lines
 unfoldall; goto 4; foldk; adb shell input keycombination $CTRL 29; sleep 0.5; ctrl c; sleep 0.5; ctrl n; sleep 1; ctrl v; sleep 1; adb shell input keycombination $CTRL 123; sleep 1; N=$(LN); shot 214-fold4
 res FOLD4 "select-all + copy with a fold copies hidden lines (last Ln $N, baseline $NL0, the typed # adds no line)" $([ -n "$N" ] && [ "$N" = "$NL0" ] && echo 1 || echo 0) "see 214-fold4.png"
-ctrl w; ctrl w; sleep 1; ctrl b; sleep 1; tapt tr_fold3 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
+ctrl w; ctrl w; sleep 1; want_open; tapt tr_fold3 '^ *fold.py$'; sleep 2; want_close
 # 5 search a word only in hidden text
 unfoldall; goto 9; foldk; adb shell input keyevent 122; sleep 0.5; adb shell input keycombination $CTRL 122; sleep 0.5
 ctrl f; sleep 1; clrfind; txt "zz_hidden"; sleep 3; shot 215a-fold5-find; key enter; sleep 1.5; shot 215b-fold5-enter; texts s215 >/dev/null; key esc; sleep 1; N=$(LN); shot 215-fold5
@@ -128,7 +133,7 @@ unfoldall; goto 9; foldk; goto 5; adb shell input keyevent 122; sleep 0.5
 adb shell input keycombination $CTRL 32; sleep 1; adb shell input keycombination $CTRL 32; sleep 1; adb shell input keycombination $CTRL 32; sleep 1
 txt "X"; sleep 1; shot 220-fold10
 key esc; sleep 0.5; adb shell input keycombination $CTRL 29; sleep 0.5; ctrl c; sleep 0.5; ctrl n; sleep 1; ctrl v; sleep 1
-ctrl f; sleep 1; clrfind; txt "item"; sleep 3; key enter; sleep 1.5; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 1; ctrl w; ctrl w; sleep 1; ctrl b; sleep 1; tapt tr_fold10 '^ *fold.py$'; sleep 2; ctrl b; sleep 1
+ctrl f; sleep 1; clrfind; txt "item"; sleep 3; key enter; sleep 1.5; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 1; ctrl w; ctrl w; sleep 1; want_open; tapt tr_fold10 '^ *fold.py$'; sleep 2; want_close
 res FOLD10 "Ctrl+D x3 with a fold: hidden matches are skipped, no caret edits hidden text (after typing X over the carets, 'item' must still match exactly 2 times: lines 10 and 11; find shows '$FI', expects 1/2)" $([ "$FI" = "1/2" ] || [ "$FI" = "2/2" ] && echo 1 || echo 0) "220-fold10.png (carets at 5, 7, 14 only)"
 # 11 split view: folds are per pane
 unfoldall; goto 4; foldk; ctrl bsl; sleep 2; ctrl 2; sleep 1; goto 3; key down; key down; NR=$(LN); shot 221a-right-pane; ctrl 1; sleep 1; goto 3; key down; key down; NLf=$(LN); shot 221b-left-pane
@@ -137,7 +142,7 @@ ctrl bsl; sleep 2
 # reload a pristine fixture: earlier rows typed into the document (FOLD3/FOLD10), which broke the gutter-tap rows
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; sleep 4; tapt fo_a2 '^Documents$'; tapt fo_b2 '^kpproj$'; tapt fo_c2 'USE THIS FOLDER|Use this folder'; tapt fo_d2 '^ALLOW$|^Allow$'; sleep 5
-tapt tr_fold2 '^ *fold.py$'; sleep 3; ctrl b; sleep 1
+tapt tr_fold2 '^ *fold.py$'; sleep 3; want_close
 shot 221z-fixture-reset
 # 12 tap gutter arrow / fold marker (coordinates are provisional: device is ~1080 wide, line 1 at y~252, line pitch ~40, gutter x~15, tree hidden)
 unfoldall; goto 1; sleep 1
