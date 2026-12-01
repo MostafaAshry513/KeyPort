@@ -274,14 +274,23 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                         starting = false
                         if (!ok) appletsFailed = true
                         if (shell == null && !connected) {
-                            val keep = emu
                             val startedOk = startShell(lastCols, lastRows)
                             if (startedOk) {
                                 val q = synchronized(startQueue) { val t = startQueue.toString(); startQueue.setLength(0); t }
                                 android.util.Log.i("KeyPort", "term: shell started ok=true queued=${q.length} after=${android.os.SystemClock.uptimeMillis() - prepStart}")
                                 if (q.isNotEmpty()) sendRaw(q)
                             }
-                            else { android.util.Log.i("KeyPort", "term: shell started ok=false queued=0 after=${android.os.SystemClock.uptimeMillis() - prepStart}"); synchronized(startQueue) { startQueue.setLength(0) }; emu = keep; print("KeyPort terminal. Type 'help'.\r\n"); prompt() }
+                            else {
+                                android.util.Log.i("KeyPort", "term: shell started ok=false queued=0 after=${android.os.SystemClock.uptimeMillis() - prepStart}")
+                                synchronized(startQueue) { startQueue.setLength(0) }
+                                if (emu == null) emu = TerminalEmulator(out, lastCols, lastRows, 2000, client)
+                                print("KeyPort terminal. Type 'help'.\r\n")
+                                prompt()
+                            }
+                        } else {
+                            // A shell (or an ssh link) already took over while the applets unpacked:
+                            // drop what was queued for the new shell so it cannot flush into a later one.
+                            synchronized(startQueue) { startQueue.setLength(0) }
                         }
                     }
                 }
