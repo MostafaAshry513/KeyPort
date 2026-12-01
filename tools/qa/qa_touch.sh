@@ -217,7 +217,8 @@ fresh clear
 adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize.txt" | tail -1); SW=${WH%x*}; SH=${WH#*x}
 for i in 1 2 3 4 5 6; do line "row $i text"; done
 xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
-adb shell input tap 300 $((TY+70)); sleep 1; S1=$(status g1)
+ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); [ -n "$ET" ] || ET=$((TY+70))
+adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1)   # first text line: just below the editor top, whatever height the tab strip has
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
@@ -351,8 +352,8 @@ txt "Remote: Pair Devices"; sleep 1
 key enter; sleep 1.5
 shot LINKUI-access
 texts linkacc >/dev/null
-res LINK0 "pairing asks which access joining devices get, labeled honestly (terminal view only / full access)" $(grep -q 'text="Terminal view only (shell can still reach all project files)' "$OUT/linkacc.xml" && grep -q 'text="Full access' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
-tapt linkpick '^Terminal view only'; sleep 2   # palette rows are touch-selectable
+res LINK0 "pairing asks which mode joining devices get: Terminal or Project (same screen as host)" $(grep -q 'text="Terminal: guest types' "$OUT/linkacc.xml" && grep -q 'text="Project (same screen as host)' "$OUT/linkacc.xml" && echo 1 || echo 0) "LINKUI-access.png"
+tapt linkpick '^Terminal: guest'; sleep 2   # palette rows are touch-selectable
 shot LINKUI-room
 texts linkroom >/dev/null
 res LINK0b "the room opens with its 6-digit code on screen" $(grep -qE 'text="Room code: [0-9]{6}' "$OUT/linkroom.xml" && echo 1 || echo 0) "LINKUI-room.png"
@@ -387,6 +388,9 @@ LK7=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-lockout ok')
 res LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" $([ "$LK4" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 res LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" $([ "$LK5" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 res LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" $([ "$LK6" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+LK10=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-mirror ok')
+adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1
+res LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" $([ "$LK10" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt LINK10-guest-view.jpg"
 res LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" $([ "$LK7" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 # ===== QP: quick open with a folder open and a query typed (screenshot for review) =====
 fresh; sleep 2
