@@ -324,6 +324,8 @@ tapt linkusbbtn '^LINK$'; sleep 2
 texts linkusb >/dev/null; shot LINKUI-usb
 res LINK9 "USB mode waits for the cable and explains USB tethering" $(grep -q 'USB tethering' "$OUT/linkusb.xml" && echo 1 || echo 0) "LINKUI-usb.png"
 adb shell input keyevent 4; sleep 1
+# USB mode no longer crashes the app, so the client screen stays up: bring the editor to the front explicitly before the palette
+adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
 cshift p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
 key enter; sleep 20
