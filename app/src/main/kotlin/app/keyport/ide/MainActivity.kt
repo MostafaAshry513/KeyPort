@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -904,6 +906,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 val squeezed = Squeeze.squeezed(imeShown, focus == Focus.TERMINAL, cfg.screenHeightDp, cfg.screenWidthDp)
                 // Landscape hides the status bar; padding for it would leave an empty strip at the top.
                 val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
+                // The terminal replaces the editor column, so the editor tab strip and the rail step aside for it.
+                val showTerm = termOpen && !squeezed
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
                     .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
@@ -923,8 +927,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             if (!overlaySide) sidePanelBody()
                         }
                         Column(Modifier.weight(1f)) {
-                            val showTerm = termOpen && !squeezed
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); TabBar() }
+                            // With the terminal open on a short screen the editor tabs would push the terminal
+                            // down for no gain (a tab tap cannot show a document while the terminal fills the
+                            // column), so the strip only draws for the editor.
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); if (!(showTerm && shortH)) TabBar() }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
@@ -1026,6 +1032,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 maxLines = 1,
                             )
                         }
+                        // The status bar is not composed while the terminal fills the column, so the floating
+                        // panel must not pad for the position it had before.
+                        if (showTerm) androidx.compose.runtime.SideEffect { statusTop = 0 }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
                     if (sidebar && cfg.screenWidthDp < 600) Box(
@@ -1036,11 +1045,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             .padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 if (statusTop <= contentTop) 0.dp else (contentBottom - statusTop).coerceAtLeast(0).toDp()
                             })
-                            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { toggleSidebar() },
+                            .pointerInput(Unit) { detectTapGestures { toggleSidebar() } },
                     ) {
                       Box(
                         Modifier.fillMaxHeight()
-                            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { },
+                            .pointerInput(Unit) { detectTapGestures { } },
                       ) {
                         when (sidePanel) {
                             SidePanel.EXPLORER -> if (showRemoteTree && remoteTree != null) RemoteSidebar(remoteTree!!) else Sidebar(workspace)
