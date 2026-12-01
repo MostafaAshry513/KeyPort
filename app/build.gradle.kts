@@ -19,7 +19,9 @@ android {
         applicationId = "app.keyport.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
+        // CI stamps every build with a higher versionCode (the repo run number on top of the 42 already
+        // installed on users' phones) so an in-place upgrade is always accepted; local builds keep 42.
+        versionCode = 42 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "0.29.1"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
