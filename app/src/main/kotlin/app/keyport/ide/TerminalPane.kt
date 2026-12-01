@@ -118,6 +118,20 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     @Volatile private var appletsFailed = false
     private var lastCols = 80
     private var lastRows = 24
+    // The soft keyboard animates the view through many sizes. The PTY only gets the settled size, and an unchanged
+    // cols/rows never sends SIGWINCH (each one makes ash redraw its prompt on a new line).
+    private var pendCols = 0
+    private var pendRows = 0
+    private var appliedCols = -1
+    private var appliedRows = -1
+    private val applyResize = Runnable {
+        if (pendCols == appliedCols && pendRows == appliedRows) return@Runnable
+        appliedCols = pendCols; appliedRows = pendRows
+        val sh = shell
+        if (sh != null) sh.updateSize(pendCols, pendRows) else emu?.resize(pendCols, pendRows)
+        val ch = channel
+        if (connected && ch != null) io.execute { runCatching { ch.setPtySize(pendCols, pendRows, 0, 0) } }
+    }
     private fun bbPath() = java.io.File(context.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
     private fun appletDir() = java.io.File(context.filesDir.absolutePath, "bin")
     /** True when the first open must unpack busybox applets: do that off the UI thread. */
@@ -141,6 +155,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             rc.writeText(LocalShell.rc(LocalShell.isBusybox(sh)))
             val s = TerminalSession(sh, cwd, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
             s.updateSize(cols, rows)
+            appliedCols = cols; appliedRows = rows
             val e = s.emulator ?: return false
             early.reset()
             shell = s; emu = e; title = LocalShell.title(sh)
@@ -152,6 +167,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     /** Drop the PTY shell and go back to the toy prompt (needed before ssh, which draws into the toy emulator). */
     fun leaveShell() {
         val s = shell ?: return
+        ui.removeCallbacks(applyResize)
         shell = null
         runCatching { s.finishIfRunning() }
         val e = emu
@@ -261,6 +277,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         lastCols = cols; lastRows = rows
         val e = emu
         if (e == null) {
+            appliedCols = cols; appliedRows = rows
             if (needsInstall()) {
                 starting = true
                 prepStart = android.os.SystemClock.uptimeMillis()
@@ -300,10 +317,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 prompt()
             }
         } else {
+            pendCols = cols; pendRows = rows
             if (shell != null && (ow != w || oh != h)) { firstTouch = false; holdInput(450) }
-            shell?.updateSize(cols, rows) ?: e.resize(cols, rows)
-            val ch = channel
-            if (connected && ch != null) io.execute { runCatching { ch.setPtySize(cols, rows, 0, 0) } }
+            ui.removeCallbacks(applyResize)
+            if (shell != null) ui.postDelayed(applyResize, 250) else applyResize.run()
         }
     }
 
@@ -694,6 +711,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** Closes the SSH session. Called from Activity.onDestroy. */
     fun shutdown() {
+        ui.removeCallbacks(applyResize)
         runCatching { shell?.finishIfRunning() }
         runCatching { channel?.disconnect(); session?.disconnect() }
         channel = null; session = null; connected = false
