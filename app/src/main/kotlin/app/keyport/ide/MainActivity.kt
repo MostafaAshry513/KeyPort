@@ -1702,7 +1702,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     }
                 }
                 val wantCwd = term?.linkCwd() ?: ""
-                val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || cwdSeen.startsWith(wantCwd))
+                val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || runCatching { java.io.File(cwdSeen).canonicalPath.startsWith(java.io.File(wantCwd).canonicalPath) }.getOrDefault(cwdSeen.startsWith(wantCwd)))
                 android.util.Log.i("KeyPort", "link-share " + (if (marker && cwdOk) "ok" else "FAILED marker=$marker cwd=$cwdSeen want=$wantCwd") + " cwd=" + cwdSeen)
 
                 // LINK3: a second device; terminal-only refused files, promoted reads them, demoted refused again (live access)
