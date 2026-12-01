@@ -28,16 +28,24 @@ object LocalShell {
      * BusyBox picks the applet from argv[0], and a file called libbusybox.so is not an applet name. So [dir] gets a symlink named
      * "busybox" to [bb], plus one symlink per applet (ls, clear, vi, grep ...). Returns the path to run ("dir/busybox"), or null when it cannot run.
      */
+    /** True when [dir] is already set up for [bb]: opening a terminal is then instant. */
+    fun appletsReady(bb: String, dir: java.io.File): Boolean =
+        runCatching { java.nio.file.Files.readSymbolicLink(java.io.File(dir, "busybox").toPath()).toString() == bb }.getOrDefault(false) && java.io.File(dir, "clear").exists()
+
     fun installApplets(bb: String, dir: java.io.File): String? = try {
         val link = java.io.File(dir, "busybox")
-        // Already set up for this binary (the common case after the first start): reuse it, so opening a terminal stays fast.
-        val reuse = runCatching { java.nio.file.Files.readSymbolicLink(link.toPath()).toString() == bb }.getOrDefault(false) && java.io.File(dir, "clear").exists()
-        if (reuse) link.absolutePath else {
+        if (appletsReady(bb, dir)) link.absolutePath else {
             dir.deleteRecursively(); dir.mkdirs()
             java.nio.file.Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(bb))
             val p = ProcessBuilder(link.absolutePath, "--install", "-s", dir.absolutePath).redirectErrorStream(true).start()
-            p.inputStream.readBytes()
-            if (p.waitFor() == 0 && java.io.File(dir, "clear").exists()) link.absolutePath else null
+            val drain = Thread { runCatching { p.inputStream.readBytes() } }.apply { isDaemon = true; start() }
+            val deadline = System.currentTimeMillis() + 15000
+            var code: Int? = null
+            while (code == null && System.currentTimeMillis() < deadline) {
+                code = try { p.exitValue() } catch (_: IllegalThreadStateException) { Thread.sleep(50); null }
+            }
+            if (code == null) { runCatching { p.destroy() }; null }
+            else { runCatching { drain.join(1000) }; if (code == 0 && java.io.File(dir, "clear").exists()) link.absolutePath else null }
         }
     } catch (_: Throwable) { null }
 
