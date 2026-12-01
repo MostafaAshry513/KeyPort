@@ -395,6 +395,15 @@ shot QP-folder-query
 texts qpfq >/dev/null
 adb shell input keyevent 111; sleep 1
 res QP1 "Ctrl+P with a folder open shows matching project files for a typed query" $(grep -q 'text="qa_touch' "$OUT/qpfq.xml" && echo 1 || echo 0) "QP-folder-query.png"
+# ===== DIRTY1: hot-exit restore must not invent an unsaved change (user report) =====
+fresh clear
+cshift p; sleep 1.5; txt "Open Keyboard Shortcuts (JSON)"; sleep 1; key enter; sleep 2
+texts dy1 >/dev/null; K1=$(grep -c 'keybindings.json' "$OUT/dy1.xml"); D1=$(grep -c '●' "$OUT/dy1.xml"); shot DIRTY1-opened
+sleep 6   # let the 5 s hot-exit tick save the tab set
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null
+for i in $(seq 1 20); do sleep 1; texts dy2 >/dev/null; grep -q 'keybindings.json' "$OUT/dy2.xml" && break; done
+sleep 2; texts dy2 >/dev/null; K2=$(grep -c 'keybindings.json' "$OUT/dy2.xml"); D2=$(grep -c '●' "$OUT/dy2.xml"); shot DIRTY1-restored
+res DIRTY1 "hot-exit restore: keybindings.json reopened after a restart with no edits shows no unsaved dot (tab before $K1 / after $K2, dots after restart $D2, expect 0; dots before $D1)" $([ "$K1" -ge 1 ] && [ "$K2" -ge 1 ] && [ "$D2" = 0 ] && echo 1 || echo 0) "DIRTY1-opened.png DIRTY1-restored.png dy2.xml"
 # ===== AB: VS Code-style activity bar and side panels =====
 fresh clear; sleep 1
 adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
