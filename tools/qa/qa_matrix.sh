@@ -65,7 +65,7 @@ screen_setup
 python3 "$HERE/gen_pairs.py" --seed "$SEED" --extra "$EXTRA" > "$OUT/cases.txt"
 echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt")" | tee "$OUT/header.txt"
 n=0; fails=0
-while read -r -u 3 sb doc term split ovl fold; do   # fd 3: adb would eat the loop stdin
+while read -r -u 3 sb doc term split ovl fold; do
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
   fresh; apply $sb $doc $term $split $ovl $fold
   dump "$id"; shot "$id"
@@ -78,6 +78,8 @@ while read -r -u 3 sb doc term split ovl fold; do   # fd 3: adb would eat the lo
   if [ "$ovl" = none ] && [ "$doc" != welcome ] && [ "$term" = none ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
   # the Welcome tab must show its panel unless something covers it
   if [ "$doc" = welcome ] && [ "$ovl" = none ] && [ "$split" = off ] && [ "$term" = none ] && ! grep -q 'Start typing' "$OUT/$id.xml"; then r=FAIL; f="Welcome text missing; $f"; fi
+  # the menu bar and a tab must be present when nothing is meant to cover them (no overlay, no terminal-only squeeze)
+  if [ "$ovl" = none ] && ! grep -q 'text="File"' "$OUT/$id.xml"; then r=FAIL; f="menu bar item File missing (covered or not drawn); $f"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))
   echo "| $id | $state | $r | ${f:-clean} | $id.png |" >> "$OUT/results.md"; echo "$id $r $state ${f}"
   cleanup
@@ -89,15 +91,11 @@ case $SCREEN in phone360|narrow270|portrait411)
   if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1a.xml"; then
     W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1); H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
     adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b; shot SB1b-after-tap
-    if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
-  else r=FAIL; f="sidebar did not open with Ctrl+Shift+E"; fi
+    if ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/SB1b.xml"; then r=FAIL; f="SB1b dump has no editor status bar (empty dump or editor still covered): a missing sidebar header proves nothing"; elif grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
+  else r=FAIL; f="sidebar did not open with Ctrl+B"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))
   echo "| SB1-$SCREEN | sidebar outside-tap dismiss | $r | $f | SB1b-after-tap.png |" >> "$OUT/results.md";;
 esac
-kill $LCPID 2>/dev/null
-adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell settings put system user_rotation 0
-echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
-[ "$fails" = 0 ]
 kill $LCPID 2>/dev/null
 adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell settings put system user_rotation 0
 echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
