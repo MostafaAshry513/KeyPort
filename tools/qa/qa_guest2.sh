@@ -86,8 +86,11 @@ had logcat -c
 had shell input keycombination 113 30; sleep 2   # Ctrl+B: the rail with Devices only exists while the sidebar is open
 tapt $HOST host-devices '^Devices$' || true
 sleep 1
-tapt $HOST host-pair 'Pair devices \(room code\)' || true
-tapt $HOST host-mode 'Terminal: guest types in the host terminal' || true
+# the panel and the mode list draw a moment after each tap: retry each tap until its row is on screen
+tap_wait() { local n=$1 pat=$2; for t in 1 2 3 4 5 6; do tapt $HOST $n "$pat" && return 0; sleep 2; done; return 1; }
+tap_wait host-pair 'Pair devices \(room code\)' || true
+sleep 2
+tap_wait host-mode 'Terminal: guest types in the host terminal' || true
 sleep 2; hdump host-room; hshot host-room
 CODE=$(grep -o 'Room code: [0-9]\{6\}' "$OUT/host-room.xml" | head -1 | grep -o '[0-9]\{6\}')
 if [ -z "$CODE" ]; then
