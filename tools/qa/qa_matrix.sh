@@ -20,19 +20,28 @@ txt() { local t="${1// /%s}"; adb shell "input text '$t'"; sleep 0.8; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 alive() { adb shell pidof $PKG >/dev/null; }
+pngwh() { python3 - "$1" <<'PYX'
+import struct,sys
+d=open(sys.argv[1],'rb').read(33)
+print(struct.unpack('>I',d[16:20])[0], struct.unpack('>I',d[20:24])[0])
+PYX
+}
 crashed() { grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
 screen_setup() {
   adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null
+  # auto-rotate off first, then lock the rotation: a land screen that quietly stays portrait is not landscape evidence
   adb shell settings put system accelerometer_rotation 0
+  adb shell wm user-rotation lock 0 >/dev/null 2>&1
   case $SCREEN in
     portrait411) adb shell settings put system user_rotation 0 ;;
     phone360)    adb shell wm size 720x1604; adb shell wm density 320; adb shell settings put system user_rotation 0 ;;
     narrow270)   adb shell wm size 540x1296; adb shell wm density 320; adb shell settings put system user_rotation 0 ;;
-    land411)     adb shell settings put system user_rotation 1 ;;
-    land360)     adb shell wm size 720x1604; adb shell wm density 320; adb shell settings put system user_rotation 1 ;;
+    land411)     adb shell wm user-rotation lock 1 >/dev/null 2>&1; adb shell settings put system user_rotation 1 ;;
+    land360)     adb shell wm size 1604x720; adb shell wm density 320; adb shell wm user-rotation lock 0 >/dev/null 2>&1; adb shell settings put system user_rotation 0 ;;
     unfolded)    adb shell wm size 1812x2176; adb shell wm density 420; adb shell settings put system user_rotation 0 ;;
-  esac; sleep 3; }
+  esac; sleep 3
+  echo "requested=$SCREEN display=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1) rotation=$(adb shell settings get system user_rotation | tr -d '\r')" | tee -a "$OUT/header.txt"; }
 fresh() { adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col|Start typing' "$OUT/boot.xml" && break; done; sleep 2; }
@@ -74,6 +83,11 @@ while read -r -u 3 sb doc term split ovl fold; do
   alive || { r=FAIL; f="app not running; $f"; }
   crashed && { r=FAIL; f="crash/ANR in logcat; $f"; }
   [ -n "$f" ] && [ "$r" = PASS ] && r=FAIL
+  # a land screen that stayed portrait is not landscape evidence, whatever the case asserted
+  case $SCREEN in land*)
+    read -r PW PH <<<"$(pngwh "$OUT/$id.png")"
+    if [ "${PW:-0}" -le "${PH:-0}" ]; then r=FAIL; f="display is ${PW}x${PH} portrait on a landscape screen; $f"; fi ;;
+  esac
   # states that must show the editor status bar: no overlay, editor-bearing doc
   if [ "$ovl" = none ] && [ "$doc" != welcome ] && [ "$term" = none ] && ! grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/$id.xml"; then r=FAIL; f="status bar 'Ln x, Col y' missing; $f"; fi
   # the Welcome tab must show its panel unless something covers it
@@ -97,6 +111,6 @@ case $SCREEN in phone360|narrow270|portrait411)
   echo "| SB1-$SCREEN | sidebar outside-tap dismiss | $r | $f | SB1b-after-tap.png |" >> "$OUT/results.md";;
 esac
 kill $LCPID 2>/dev/null
-adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell settings put system user_rotation 0
+adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell wm user-rotation free >/dev/null 2>&1; adb shell settings put system user_rotation 0
 echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
 [ "$fails" = 0 ]
