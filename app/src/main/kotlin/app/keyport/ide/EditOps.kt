@@ -183,11 +183,10 @@ object EditOps {
         val t = ed.text
         t.beginBatchEdit()
         for (l in a..b) {
-            if (!out) { if (t.getLineString(l).isNotEmpty()) t.insert(l, 0, "    ") }
+            if (!out) { if (t.getLineString(l).isNotEmpty()) t.insert(l, 0, IndentStyle.unit) }
             else {
-                val s = t.getLineString(l)
-                val n = s.takeWhile { it == ' ' }.length.coerceAtMost(4)
-                if (n > 0) t.delete(l, 0, l, n) else if (s.startsWith("\t")) t.delete(l, 0, l, 1)
+                val n = IndentStyle.outdentChars(t.getLineString(l))
+                if (n > 0) t.delete(l, 0, l, n)
             }
         }
         t.endBatchEdit()

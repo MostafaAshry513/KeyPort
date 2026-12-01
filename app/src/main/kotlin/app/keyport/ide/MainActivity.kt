@@ -696,6 +696,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var fontSize by mutableStateOf(14f)
     private val settingsFile by lazy { java.io.File(filesDir, "settings.json") }
     private var tabSize by mutableIntStateOf(4)
+    private var insertSpacesUi by mutableStateOf(true)
     private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
     private var openMenu by mutableStateOf<String?>(null)
@@ -822,6 +823,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 SettingsSection("Editor")
                 SettingsStepper("Font size", "${fontSize.toInt()}") { d -> changeSettings { it.copy(fontSize = it.fontSize + d) } }
                 SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
+                SettingsToggle("Insert spaces (off = Tab character)", insertSpacesUi) { changeSettings { it.copy(insertSpaces = !it.insertSpaces) } }
                 SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
@@ -900,6 +902,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         FocusSync.install(window.decorView, { focus == Focus.EDITOR || focus == Focus.TERMINAL }) { t -> focus = if (t) Focus.TERMINAL else Focus.EDITOR }
         autosave = prefs.getBoolean("autosave", false)
         tabSize = prefs.getInt("tab", 4)
+        IndentStyle.tabSize = tabSize; IndentStyle.insertSpaces = prefs.getBoolean("insertSpaces", true); insertSpacesUi = IndentStyle.insertSpaces
         fontSize = prefs.getFloat("font", 14f)
         wrap = prefs.getBoolean("wrap", false)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
@@ -1460,7 +1463,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             KeyEvent.KEYCODE_DEL -> { ed.backspace(); return true }
             KeyEvent.KEYCODE_FORWARD_DEL -> { ed.deleteForward(); return true }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { ed.newline(); return true }
-            KeyEvent.KEYCODE_TAB -> { ed.type(" ".repeat(tabSize)); return true }
+            KeyEvent.KEYCODE_TAB -> { ed.type(IndentStyle.unit); return true }
             KeyEvent.KEYCODE_DPAD_LEFT -> { ed.move('L', shift); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT -> { ed.move('R', shift); return true }
             KeyEvent.KEYCODE_MOVE_HOME -> { ed.move('H', shift); return true }
@@ -2695,7 +2698,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }, 250)
     }
 
-    private fun lspUri(doc: Doc) = "file:///keyport/" + (doc.remote ?: doc.name).trimStart('/').replace(" ", "_")
+    /** One URI per tab: same-named files and names that differ only by a space must not share a language-server document. */
+    private fun lspUri(doc: Doc) =
+        if (doc.remote != null) "file:///keyport/remote/" + Uri.encode(doc.remote!!.trimStart('/'), "/")
+        else "file:///keyport/local/" + doc.hotId + "/" + Uri.encode(doc.name)
 
     private val lspLock = Any()
     private val lspOpen = HashSet<String>()
@@ -2739,7 +2745,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun settingsFromPrefs(): Settings = Settings(
-        fontSize = fontSize, tabSize = tabSize, theme = themeName, wordWrap = wrap,
+        fontSize = fontSize, tabSize = tabSize, insertSpaces = IndentStyle.insertSpaces, theme = themeName, wordWrap = wrap,
         autosave = if (autosave) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF,
         linkAccess = linkAccessDefault,
     )
@@ -2755,9 +2761,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun applySettings(s: Settings) {
         fontSize = s.fontSize; tabSize = s.tabSize; wrap = s.wordWrap
+        IndentStyle.tabSize = s.tabSize; IndentStyle.insertSpaces = s.insertSpaces; insertSpacesUi = s.insertSpaces
         autosave = s.autosave != AutosaveMode.OFF
         linkAccessDefault = s.linkAccess
-        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
+        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         editor?.let { it.setTextSize(fontSize); it.tabWidth = tabSize; it.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
@@ -2901,7 +2908,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
-        val edits = kotlinx.coroutines.runBlocking { f.format(uri, tabSize.coerceIn(1, 8), true) }
+        val edits = kotlinx.coroutines.runBlocking { f.format(uri, tabSize.coerceIn(1, 8), IndentStyle.insertSpaces) }
         runOnUiThread {
             if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
@@ -3147,7 +3154,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 val out = remoteFs.exec("grep -rIn ${if (useRegex) "-P" else "-F"} ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
                 val rows = out.lines().mapNotNull { l ->
                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
-                    val f = m.groupValues[1]; val ln = m.groupValues[2].toInt()
+                    val f = m.groupValues[1]; val ln = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
                     PRow("${f.removePrefix(remoteFs.cwd).trimStart('/')}:$ln  ${m.groupValues[3].trim().take(70)}") { openRemote(f, ln) }
                 }
                 runOnUiThread { if (searchedQuery == q) { palRows = rows; paletteSel = 0; palInfo = if (rows.isEmpty()) "No results" else "${rows.size} results" } }
@@ -3651,6 +3658,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (doc.readOnly) { toast("Read-only: ${doc.note ?: "large file"}"); return }
         val rp = doc.remote
         if (rp != null && !saveAs) {
+            // Snapshot on the UI thread: the upload runs on another thread while the user keeps typing.
+            val snap = doc.content.toString()
+            val encBefore = doc.enc
             Thread {
                 try {
                     val cur = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
@@ -3659,11 +3669,21 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         runOnUiThread { toast("File changed on the server since you opened it. Ctrl+S again to overwrite.") }
                         return@Thread
                     }
-                    val (rbytes, rinfo) = EncodingTools.encodeOrUtf8(doc.content.toString(), doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true))
-                    if (doc.enc != null && rinfo !== doc.enc) doc.enc = rinfo
+                    if (doc.remoteMtime == 0L && cur != 0L && !doc.overwriteArmed) {
+                        doc.overwriteArmed = true
+                        runOnUiThread { toast("Could not check the server copy when you opened it. Ctrl+S again to overwrite.") }
+                        return@Thread
+                    }
+                    val (rbytes, rinfo) = EncodingTools.encodeOrUtf8(snap, encBefore ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true))
+                    val converted = encBefore != null && rinfo !== encBefore
                     remoteFs.writeBytes(rp, rbytes)
                     val nm = runCatching { remoteFs.mtime(rp) }.getOrDefault(0L)
-                    runOnUiThread { doc.dirty = false; doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; toast("Uploaded ${doc.name}") }
+                    runOnUiThread {
+                        if (converted) doc.enc = rinfo
+                        if (doc.content.toString() == snap) doc.dirty = false
+                        doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm
+                        toast(if (converted) "Uploaded ${doc.name} as UTF-8: ${encBefore?.charset} cannot hold some characters" else "Uploaded ${doc.name}")
+                    }
                 } catch (e: Throwable) {
                     runOnUiThread { toast("Upload failed: ${e.message}") }
                 }
@@ -3725,6 +3745,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun restoreSession() {
         val saved = prefs.getString("open", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         val act = prefs.getInt("active", 0)
+        val orderKeys = prefs.getString("order", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
+        val activeKey = prefs.getString("activeKey", null)
+        val metas = HotStore.metaDecode(prefs.getString("hotmeta", null))
         Thread {
             val loaded = ArrayList<Doc>()
             for (s in saved) {
@@ -3743,15 +3766,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (e.uri == "-") {
                     loaded.add(Doc(null, e.name, e.text).also {
                         it.hotId = e.id; it.dirty = true
+                        metas[e.id]?.let { m -> if (m.remote != null) { it.remote = m.remote; it.remoteMtime = m.remoteMtime } }
                         HotStore.eolDecode(prefs.getString("hoteol", null))[e.id]?.let { le -> it.enc = EncodingInfo("UTF-8", false, le, false, false, true) }
-                        if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
+                        if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
                         if (disk != null && disk == e.text) it.dirty = false
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
-                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc; it.diskMtime = loaded[k].diskMtime } }
+                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc
+                        // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
+                        it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
                     else {
                         loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; HotStore.eolDecode(prefs.getString("hoteol", null))[e.id]?.let { le -> it.enc = EncodingInfo("UTF-8", false, le, false, false, true) } })
                         unavailable.add(e.name)
@@ -3761,9 +3787,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (unavailable.isNotEmpty()) runOnUiThread { toast("Recovered unsaved text of ${unavailable.joinToString()} (original file unavailable: use Save As)") }
             runOnUiThread {
                 loaded.forEach { if (it.uri == null && it.name == "Welcome" && it.content.isEmpty()) it.isWelcome = true }
+                // Put the tabs back in their old order (hot-only tabs used to land after all file tabs).
+                if (orderKeys.isNotEmpty()) loaded.sortBy { HotStore.orderOf(orderKeys, docKey(it)) }
                 docs.addAll(0, loaded)
                 if (docs.isEmpty()) newDoc(true) else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
-                active = act.coerceIn(0, (docs.size - 1).coerceAtLeast(0))
+                val byKey = if (activeKey != null) docs.indexOfFirst { docKey(it) == activeKey } else -1
+                active = (if (byKey >= 0) byKey else act).coerceIn(0, (docs.size - 1).coerceAtLeast(0))
                 editor?.tag = null
                 viewQueue.onRestored()?.let { openUri(Uri.parse(it)) }
                 handleViewIntent(intent)
@@ -3775,8 +3804,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var hotSig = ""
 
     /** Open local URIs and the active index, so a kill (no onPause) still restores the tab set. */
+    private fun docKey(d: Doc): String = d.uri?.toString() ?: d.hotId
     private fun persistOpen() {
-        prefs.edit().putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n")).putInt("active", active).apply()
+        prefs.edit().putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n")).putInt("active", active)
+            .putString("order", docs.joinToString("\n") { docKey(it) }).putString("activeKey", docs.getOrNull(active)?.let { docKey(it) }).apply()
     }
     private val hotLock = Any()
     private val hotTick = object : Runnable {
@@ -3790,13 +3821,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Hot exit: keep unsaved tabs (untitled and edited files) across process death. Also runs every 5 s while edits happen. */
     private fun saveHot(sync: Boolean) {
         hotSavedAt = edits
-        val u = docs.filter { it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty)) }
-        val items = u.map { HotStore.Entry(it.hotId, it.uri?.toString() ?: "-", it.name, it.content.toString()) }
+        val u = docs.filter { (it.remote != null && it.dirty) || (it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty))) }
+        val meta = HotStore.metaEncode(u.associate { it.hotId to HotStore.Meta(it.diskMtime, it.remoteMtime, it.remote) })
+        val items = u.map { HotStore.Entry(it.hotId, if (it.remote != null) "-" else it.uri?.toString() ?: "-", it.name, it.content.toString()) }
         val eols = HotStore.eolEncode(u.mapNotNull { d -> d.enc?.let { d.hotId to it.lineEnding } }.toMap())
         val job = Runnable {
             synchronized(hotLock) {
                 HotStore.save(java.io.File(filesDir, "hot"), items)
-                prefs.edit().remove("hotnames").putString("hoteol", eols).apply()
+                prefs.edit().remove("hotnames").putString("hoteol", eols).putString("hotmeta", meta).apply()
             }
         }
         if (sync) job.run() else Thread(job).start()
@@ -3814,10 +3846,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         // Never write on the main thread here (slow providers cause ANR). The hot copy above already protects the text.
         if (autosave) docs.filter { it.dirty && it.uri != null && !it.noWrite }.forEach { write(it, sync = false, auto = true) }
         super.onPause()
-        prefs.edit()
-            .putString("open", docs.mapNotNull { it.uri?.toString() }.joinToString("\n"))
-            .putInt("active", active)
-            .apply()
+        persistOpen()
     }
 
     private fun displayName(uri: Uri): String =

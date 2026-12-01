@@ -65,7 +65,7 @@ object ProjectReplace {
         var i = 0
         while (i < rep.length) {
             val c = rep[i]
-            if (c == '\\' && i + 1 < rep.length) { val d = rep[i + 1]; sb.append(when (d) { 'n' -> '\n'; 't' -> '\t'; else -> d }); i += 2; continue }
+            if (regex && c == '\\' && i + 1 < rep.length) { val d = rep[i + 1]; sb.append(when (d) { 'n' -> '\n'; 't' -> '\t'; else -> d }); i += 2; continue }
             if (regex && c == '$' && i + 1 < rep.length) {
                 if (rep[i + 1] == '{') {
                     val e = rep.indexOf('}', i + 2)

@@ -85,15 +85,15 @@ object Tasks {
             if (out.size >= max) break
             val line = raw.trimEnd()
             if (line.isBlank()) continue
-            pyFile.find(line)?.let { add(it.groupValues[1], it.groupValues[2].toInt(), 0, line) }
-            tsParen.findAll(line).forEach { add(it.groupValues[1], it.groupValues[2].toInt(), it.groupValues[3].toInt(), line) }
+            pyFile.find(line)?.let { add(it.groupValues[1], it.groupValues[2].toIntOrNull() ?: 0, 0, line) }
+            tsParen.findAll(line).forEach { add(it.groupValues[1], it.groupValues[2].toIntOrNull() ?: 0, it.groupValues[3].toIntOrNull() ?: 0, line) }
             for (m in generic.findAll(line)) {
                 val before = line.substring(0, m.range.first)
                 if (before.endsWith("//") || before.endsWith("@")) continue
                 val p = m.groupValues[1]
                 if (p.startsWith("http") || p.count { it == '.' } > 0 && !p.contains('/') && p.matches(Regex("""\d+\.\d+.*"""))) continue
-                if (!p.contains('/') && p.substringAfterLast('.').lowercase() in tlds && m.groupValues[3].isEmpty() && m.groupValues[2].toInt() > 31) continue
-                add(p, m.groupValues[2].toInt(), m.groupValues[3].toIntOrNull() ?: 0, line)
+                if (!p.contains('/') && p.substringAfterLast('.').lowercase() in tlds && m.groupValues[3].isEmpty() && (m.groupValues[2].toIntOrNull() ?: 0) > 31) continue
+                add(p, m.groupValues[2].toIntOrNull() ?: 0, m.groupValues[3].toIntOrNull() ?: 0, line)
             }
         }
         return out

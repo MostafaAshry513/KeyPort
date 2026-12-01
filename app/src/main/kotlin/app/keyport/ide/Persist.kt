@@ -17,6 +17,18 @@ object HotStore {
 
     data class Entry(val id: String, val uri: String, val name: String, val text: String)
 
+    /** Per-tab facts that must survive a kill: the disk mtime the text was based on and, for a remote tab, its server path. */
+    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?)
+    fun metaEncode(m: Map<String, Meta>): String = m.entries.joinToString("\n") { (k, v) ->
+        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}" }
+    fun metaDecode(s: String?): Map<String, Meta> = (s ?: "").lines().mapNotNull { l ->
+        val p = l.split("\t", limit = 4)
+        if (p.size < 4) return@mapNotNull null
+        p[0] to Meta(p[1].toLongOrNull() ?: 0L, p[2].toLongOrNull() ?: 0L, p[3].ifEmpty { null })
+    }.toMap()
+    /** Stable position of a tab across restarts: its file uri, or the id of its hot copy. */
+    fun orderOf(keys: List<String>, key: String): Int = keys.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it }
+
     private const val MANIFEST = "manifest.tsv"
 
     private fun atomicWrite(f: File, text: String) {

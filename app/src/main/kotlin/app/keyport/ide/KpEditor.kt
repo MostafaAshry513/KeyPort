@@ -215,6 +215,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         for ((r, line) in chipRects) if (r.contains(e.x, e.y + offsetY)) return line
         if (isLineNumberEnabled && e.x < measureTextRegionOffset()) {
             val row = ((e.y + offsetY) / rowHeight).toInt()
+            // Below the last line there is nothing to fold: do not map the tap onto the last line.
+            if (e.y + offsetY < 0 || row > fl.rowOfLine((text.lineCount - 1).coerceAtLeast(0))) return -1
             val line = fl.lineOfRow(row)
             if (fl.isFoldedStart(line)) return line
             if (foldable().any { it.startLine == line }) return line
