@@ -171,6 +171,20 @@ rm -f /tmp/ta1.txt; adb shell rm -f /sdcard/Download/ta1.txt
 TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | grep -q TA1OK && { TAOK=1; break; }; done
 { echo "--- preparing shell / terminal lines"; adb logcat -d -s KeyPort:V | grep -i 'preparing shell\|python: runtime'; } >> "$OUT/keyport-logcat.txt" 2>&1
 res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "/sdcard/Download/ta1.txt"
+# TERMRESIZE1: the soft keyboard opening/closing must not send a SIGWINCH storm to the shell
+fresh clear; sleep 1
+adb shell rm -f /sdcard/Download/winch.txt
+adb shell input keycombination $CTRL 68; sleep 6
+WS=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); WW=${WS%x*}; WH=${WS#*x}
+line 'trap "echo W >> /sdcard/Download/winch.txt" WINCH'; sleep 2
+adb shell rm -f /sdcard/Download/winch.txt
+for i in 1 2 3; do
+  adb shell input tap $((WW/2)) $((WH/2)); sleep 2
+  adb shell dumpsys input_method | grep -q 'mInputShown=true' && { adb shell input keyevent 4; sleep 2; }
+done
+sleep 2; shot TERMRESIZE1
+WL=$(adb shell cat /sdcard/Download/winch.txt 2>/dev/null | grep -c W)
+res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals (SIGWINCH lines: $WL, expect <= 6)" $([ "$WL" -le 6 ] && echo 1 || echo 0) "/sdcard/Download/winch.txt TERMRESIZE1.png"
 # touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
 fresh clear
 txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
