@@ -73,3 +73,5 @@ kp-chrome: on short screens with the terminal open the editor tab strip is not d
 Merged to main (gate run 46682799895 on build 46680920499; matrix run 46682805144 with 0 FAIL on all six screens): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
 
 kp-tabsclear: on phone widths the floating sidebar panel starts below the tab strip, so open tabs and their close buttons are not covered while the panel is open.
+
+kp-dbgguard: the build workflow also builds and uploads a release APK (KeyPort-release-apk). Workflow-only change, the app code is the same as the previous gate. Release check run 46690982289 on build 46689010302: 0 FAIL, DBG1 (release APK has no debug flag), DBG2 (debug APK keeps it), versionCode 271 -> 274, same signing certificate, upgrade rows pass.
