@@ -20,7 +20,7 @@ class RtlScreenshotTest {
     private val sample = listOf(
         "# \u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",
         "name = \"\u0645\u062d\u0645\u062f \u0639\u0634\u0631\u064a\"  # user",
-        "\u0647\u0630\u0627 \u0646\u0635 \u0639\u0631\u0628\u064a \u0637\u0648\u064a\u0644 \u062c\u062f\u0627 \u064a\u062c\u0628 \u0623\u0646 \u064a\u0644\u062a\u0641 \u0639\u0644\u0649 \u0623\u0643\u062b\u0631 \u0645\u0646 \u0633\u0637\u0631 \u0648\u0627\u062d\u062f \u0641\u064a \u0627\u0644\u0645\u062d\u0631\u0631",
+        "\u0647\u0630\u0627 \u0646\u0635 \u0639\u0631\u0628\u064a \u0637\u0648\u064a\u0644 \u062c\u062f\u0627 \u064a\u062c\u0628 \u0623\u0646 \u064a\u0644\u062a\u0641 \u0639\u0644\u0649 \u0623\u0643\u062b\u0631 \u0645\u0646 \u0633\u0637\u0631 \u0648\u0627\u062d\u062f \u0641\u064a \u0627\u0644\u0645\u062d\u0631\u0631 \u0647\u0630\u0627 \u0646\u0635 \u0639\u0631\u0628\u064a \u0637\u0648\u064a\u0644 \u062c\u062f\u0627 \u064a\u062c\u0628 \u0623\u0646 \u064a\u0644\u062a\u0641 \u0639\u0644\u0649 \u0623\u0643\u062b\u0631 \u0645\u0646 \u0633\u0637\u0631",
         "mixed: abc \u0623\u0628\u062c def 123 \u0661\u0662\u0663 end",
         "print(\"\u0645\u0631\u062d\u0628\u0627\")",
         "",
@@ -41,13 +41,13 @@ class RtlScreenshotTest {
     }
 
     @Test fun arabicRenders() {
-        val ed = editor(1080, 1600)
+        val ed = editor(822, 1600)
         ed.captureRoboImage("build/screenshots/rtl_phone.png")
         assertEquals(7, ed.text.lineCount)
     }
 
     @Test fun arabicTextSurvivesEditOps() {
-        val ed = editor(1080, 1600)
+        val ed = editor(822, 1600)
         ed.setSelection(0, 0)
         EditOps.duplicate(ed)
         assertEquals(ed.text.getLineString(0), ed.text.getLineString(1))
@@ -59,7 +59,7 @@ class RtlScreenshotTest {
     }
 
     @Test fun caretMovesThroughMixedLine() {
-        val ed = editor(1080, 1600)
+        val ed = editor(822, 1600)
         val line = 3
         val n = ed.text.getColumnCount(line)
         var lastX = Float.NaN
@@ -74,22 +74,23 @@ class RtlScreenshotTest {
 
     @Test fun longArabicLineWrapsOrScrolls() {
         for (wrap in listOf(true, false)) {
-            val ed = editor(1080, 1600)
+            val ed = editor(822, 1600)
             ed.setWordwrap(wrap, true, true)
-            ed.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY))
-            ed.layout(0, 0, 1080, 1600)
+            ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY))
+            ed.layout(0, 0, 822, 1600)
             ed.captureRoboImage("build/screenshots/rtl_wrap_$wrap.png")
             val n = ed.text.getColumnCount(2)
             val xs = (0..n).map { ed.getCharOffsetX(2, it) }
             val minX = xs.min(); val maxX = xs.max()
             val view = ed.width.toFloat()
             if (wrap) {
+                assertTrue("long Arabic line must wrap onto several rows", ed.layout.getRowCountForLine(2) > 1)
                 assertTrue("wrapped line must stay inside the view (max $maxX of $view)", maxX <= view + 1)
                 assertTrue("first glyph must not sit left of the text area ($minX)", minX >= -1)
             } else {
                 assertTrue("unwrapped line must be reachable by horizontal scroll", ed.scrollMaxX >= (maxX - view).toInt().coerceAtLeast(0))
             }
-            assertEquals("editor surface uses the full width", 1080, ed.width)
+            assertEquals("editor surface uses the full window width (822px = w411dp at xhdpi)", 822, ed.width)
         }
     }
 }
