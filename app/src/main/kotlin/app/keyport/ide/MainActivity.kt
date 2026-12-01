@@ -178,6 +178,25 @@ class MainActivity : ComponentActivity() {
     private var linkTick by mutableStateOf(0)
     private var gitTick by mutableStateOf(0)
 
+    /** A tap on a Welcome row runs that shortcut's command, the same one the menu bar and the palette run. */
+    private fun runWelcomeShortcut(key: String) {
+        when (key) {
+            "Ctrl+P" -> runCmdId("Go: Quick Open File")
+            "Ctrl+Shift+P" -> openPalette(PalMode.COMMANDS)
+            "Ctrl+F / Ctrl+H" -> runCmdId("Search: Find")
+            "Ctrl+Shift+F" -> runCmdId("Search: Find in Files")
+            "Ctrl+G" -> runCmdId("Go: Go to Line")
+            "Ctrl+Shift+[ / ]" -> runCmdId("Fold: Fold Block At Caret")
+            "Ctrl+\\" -> runCmdId("View: Split Editor / Close Split")
+            "Ctrl+`" -> runCmdId("View: Toggle Terminal")
+            "F5" -> runCmdId("Run: Run Current File (server terminal)")
+            "F9 / Ctrl+F5" -> runCmdId("Debug: Toggle Breakpoint")
+            "Ctrl+B" -> runCmdId("View: Toggle Sidebar")
+            "Ctrl+E" -> runCmdId("Go: Recent Files")
+            else -> { }
+        }
+    }
+
     /** Activity bar: switch the side panel (and open the sidebar when hidden). */
     private fun showSidePanel(p: SidePanel) {
         sidePanel = p
@@ -908,7 +927,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 Box(Modifier.weight(1f).fillMaxWidth()) {
                                     EditorPane(Modifier.fillMaxSize(), true, doc, false)
                                     if (doc != null && Welcome.shouldShow(doc.uri == null && doc.isWelcome, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
-                                        WelcomePanel(recentNames(), Modifier.fillMaxSize())
+                                        WelcomePanel(recentNames(), Modifier.fillMaxSize()) { k -> runWelcomeShortcut(k) }
                                 }
                             } else if (wide) {
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -1131,26 +1150,32 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun ActivityBar() {
         Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629))) {
             val items = listOf(
-                Triple("Files", SidePanel.EXPLORER, "Explorer"),
-                Triple("Search", SidePanel.SEARCH, "Search"),
-                Triple("Git", SidePanel.GIT, "Git"),
-                Triple("Run", SidePanel.RUN, "Run"),
-                Triple("Devices", SidePanel.DEVICES, "Devices"),
+                Triple("Files", SidePanel.EXPLORER, "\uD83D\uDCC1"),
+                Triple("Search", SidePanel.SEARCH, "\uD83D\uDD0D"),
+                Triple("Git", SidePanel.GIT, "\uD83D\uDD00"),
+                Triple("Run", SidePanel.RUN, "\u25B6"),
+                Triple("Devices", SidePanel.DEVICES, "\uD83D\uDCF1"),
             )
-            for ((label, p, desc) in items) {
-                Text(label, color = if (sidePanel == p) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                        .clickable { showSidePanel(p) }
+            // Tapping the section that is already open closes the sidebar (no separate Hide button).
+            for ((label, p, icon) in items) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clickable { if (sidePanel == p) toggleSidebar() else showSidePanel(p) }
                         .background(if (sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
-                        .padding(vertical = 11.dp))
+                        .padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(icon, fontSize = 16.sp, maxLines = 1)
+                    Text(label, color = if (sidePanel == p) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                }
             }
-            Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 11.dp))
-            Text("Hide", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clickable { toggleSidebar() }.padding(vertical = 11.dp))
+            Column(
+                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("\u2699", fontSize = 16.sp, maxLines = 1, color = Color(0xFF9DA0A8))
+                Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+            }
         }
     }
 
