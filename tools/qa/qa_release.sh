@@ -60,6 +60,16 @@ if [ -n "$OLD" ] && [ -f "$OLD" ]; then
     r R-UPG1 "in-place upgrade" FAIL "install -r failed: $o. DO NOT uninstall: user data is in backup-pre-upgrade.tar; fix signature/versionCode continuity first"
   fi
 else r R-UPG1 "in-place upgrade" SKIP "no OLD apk given"; fi
+# ---- 3b RELEASE APK installs over the debug build (same key), is not debuggable, and starts
+if [ -n "$REL" ] && [ -f "$REL" ]; then
+  o=$(adb install -r -t "$REL" 2>&1 | tail -1); echo "$o" > "$OUT/release-install.txt"
+  if echo "$o" | grep -q Success; then
+    r R-REL1 "release APK installs over the debug APK in place (same cert)" PASS "install: $o"
+    adb shell dumpsys package $PKG | grep -m1 -q 'DEBUGGABLE' && r R-REL2 "installed release build is not debuggable" FAIL "DEBUGGABLE flag present" || r R-REL2 "installed release build is not debuggable" PASS "no DEBUGGABLE flag in dumpsys"
+    boot && alive && ! crashed && r R-REL3 "release build starts, no crash" PASS "" || r R-REL3 "release build starts, no crash" FAIL "boot failed or crash, see logcat"
+    shot R-REL-after
+  else r R-REL1 "release APK installs over the debug APK" FAIL "install: $o"; fi
+fi
 # ---- 4 ARMv7 RUNTIME (shell, python, guest)
 if echo "$ABIS" | grep -q armeabi-v7a && ! echo "$ABIS" | grep -q arm64; then
   boot; kc 113 68; sleep 6; adb shell input text 'echo%sARMV7%s$0%s$%28uname%s-m%29'; adb shell input keyevent 66; sleep 3; dump R-ARM-shell; shot R-ARM-shell
