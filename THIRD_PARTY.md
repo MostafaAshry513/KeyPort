@@ -12,3 +12,7 @@
 - jedi and parso (MIT) for Python completion; pyflakes (MIT) for Python diagnostics.
 - JetBrains Mono Regular (SIL Open Font License 1.1): bundled in app/src/main/assets/fonts/ with its OFL.txt, used for the editor and terminal. https://github.com/JetBrains/JetBrainsMono
 - BusyBox 1.36.1 (GPL-2.0), Android build from osm0sis/android-busybox-ndk (https://github.com/Magisk-Modules-Repo/busybox-ndk, source: https://busybox.net/), unmodified, shipped as app/src/main/jniLibs/<abi>/libbusybox.so and run as a separate process for the local terminal (ash, ls, clear, vi ...). It is not linked into the app.
+
+BusyBox ABI binaries: all three come from the same release (BusyBox 1.36.1-osm0sis, 2023-05-25), file busybox-<arch> in https://github.com/Magisk-Modules-Repo/busybox-ndk (raw/master).
+- arm64-v8a: busybox-arm64, sha256 c629fce4b0dd3ba9775f851d0941e74582115f423258d3a79800f2bd11d30f5c (ELF 64-bit ARM aarch64, static)
+- armeabi-v7a: busybox-arm, sha256 66436dc1e97d22886ed2d35bd69a9cb82bb0fdba4e4267c5184cee1d39a2f5f4 (ELF 32-bit ARM EABI5, static), added for 32-bit phones

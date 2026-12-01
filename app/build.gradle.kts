@@ -22,7 +22,7 @@ android {
         versionCode = 42
         versionName = "0.29.1"
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 
