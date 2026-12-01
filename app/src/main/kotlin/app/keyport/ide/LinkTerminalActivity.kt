@@ -179,14 +179,16 @@ class LinkTerminalActivity : Activity() {
     private fun startUsb() {
         status("Plug the USB cable and turn on USB tethering on the editor phone - connecting automatically...")
         Thread({
-            var tries = 0
-            while (running && !linked && tries < 150) {
-                val gw = LinkConnectors.usbGateway(this)
-                if (gw != null) { connect(gw, LinkProtocol.DEFAULT_PORT); return@Thread }
-                Thread.sleep(2000)
-                tries++
+            runCatching {
+                var tries = 0
+                while (running && !linked && tries < 150) {
+                    val gw = runCatching { LinkConnectors.usbGateway(this) }.getOrNull()
+                    if (gw != null) { connect(gw, LinkProtocol.DEFAULT_PORT); return@Thread }
+                    Thread.sleep(2000)
+                    tries++
+                }
+                if (running && !linked) status("No USB tethering link found. Check the cable and that USB tethering is on.")
             }
-            if (running && !linked) status("No USB tethering link found. Check the cable and that USB tethering is on.")
         }, "link-usb").start()
     }
 
