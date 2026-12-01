@@ -57,3 +57,7 @@ kp-sbclose: on phone widths (under 600dp) the floating sidebar closes as soon as
 Merged to main (gate run 46650363180 on build 46647198901): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
 
 kp-relwf: adds the release-check workflow (static ABI packaging, fresh install, in-place upgrade over the previous APK, ARMv7 runtime rows) and a versionCode that rises with every CI build (42 plus the repository run number). CI now restores one stable keystore from the repository secrets and signs every build with it, instead of the runner's throwaway debug key, so a new APK installs over the previous one.
+
+Merged to main (gate run 46651618275 on build 46651193041): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
+
+kp-sbfix: the floating sidebar is clamped between the menu bar and the status bar in every overlay-open state, so it no longer runs over the status line. Moving focus to the editor or the terminal closes it, so terminal columns and editor tabs are not clipped while it is up, and the tab strip is drawn whenever a terminal is open so the terminal gets its own row below it.
