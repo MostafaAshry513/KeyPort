@@ -41,6 +41,17 @@ class LinkHost(
         fun write(path: String, content: String): String  // "ok" or "!error"
     }
 
+    /** Project mode: the host's own window is mirrored to the guest, and the guest's touches and keys are played into it. */
+    interface Mirror {
+        fun snapshot(maxW: Int): android.graphics.Bitmap?
+        fun touch(action: Int, x: Float, y: Float)
+        fun key(action: Int, code: Int, meta: Int)
+        fun text(s: String)
+    }
+    @Volatile var mirror: Mirror? = null
+    @Volatile private var imageDirty = true
+    private var lastImageHash = 0
+
     class Client(val id: Int, val sock: Socket, @Volatile var secure: LinkCrypto.Secure?, @Volatile var level: String, @Volatile var name: String)
 
     @Volatile var code = LinkProtocol.newCode()
@@ -70,9 +81,14 @@ class LinkHost(
     fun devices(): List<Triple<Int, String, String>> =
         clients.values.sortedBy { it.id }.map { Triple(it.id, it.name, it.level) }
 
-    /** Access changes apply immediately: every file frame re-checks the device's level. */
+    /** Access changes apply immediately: the guest is told (T_LEVEL) and re-routes its screen; file, touch and key frames re-check the level. */
     fun setAccess(id: Int, level: String) {
-        clients[id]?.let { it.level = level; say() }
+        clients[id]?.let { c ->
+            c.level = level
+            lastSent = null; imageDirty = true
+            c.secure?.let { sec -> send.execute { runCatching { sec.writeFrame(LinkProtocol.T_LEVEL, LinkProtocol.encodeText(level)) } } }
+            say()
+        }
     }
 
     /** Kicking also rotates the room code, so a kicked device cannot come back with the old code. */
@@ -139,11 +155,12 @@ class LinkHost(
             }, "link-host-accept").start()
         }
         poll()
+        pollImage()
     }
 
     private fun say() {
         val n = clients.size
-        val access = if (roomAccess == LinkProtocol.ACCESS_FULL) "full access" else "terminal-only"
+        val access = if (roomAccess == LinkProtocol.ACCESS_FULL) "Project (same screen as host)" else "Terminal"
         val msg = if (n > 0) "Room $code: $n device(s) linked" else "Room code: $code - new devices join $access (waiting)"
         ui.post { onState(msg) }
     }
@@ -187,7 +204,7 @@ class LinkHost(
                         s.soTimeout = 0
                         c.secure = LinkCrypto.Secure(w, r, key, true)
                         clients[c.id] = c
-                        lastSent = null
+                        lastSent = null; imageDirty = true
                         say()
                         readLoop(c)
                     }
@@ -206,6 +223,18 @@ class LinkHost(
                     LinkProtocol.T_RESIZE -> {
                         val (cc, rr) = LinkProtocol.decodeResize(payload)
                         ui.post { pane()?.linkResize(cc, rr) }
+                    }
+                    LinkProtocol.T_TOUCH -> if (c.level == LinkProtocol.ACCESS_FULL) {
+                        val (a, x, y) = LinkProtocol.decodeTouch(payload)
+                        ui.post { mirror?.touch(a, x, y) }
+                    }
+                    LinkProtocol.T_KEYEV -> if (c.level == LinkProtocol.ACCESS_FULL) {
+                        val (a, k, m) = LinkProtocol.decodeKeyEv(payload)
+                        ui.post { mirror?.key(a, k, m) }
+                    }
+                    LinkProtocol.T_TEXT -> if (c.level == LinkProtocol.ACCESS_FULL) {
+                        val t = LinkProtocol.decodeText(payload)
+                        ui.post { mirror?.text(t) }
                     }
                     LinkProtocol.T_LIST -> fileOp(c, LinkProtocol.T_LIST_RES, payload) { path -> io.list(path) }
                     LinkProtocol.T_READ -> fileOp(c, LinkProtocol.T_READ_RES, payload) { path -> io.read(path) }
@@ -256,6 +285,7 @@ class LinkHost(
                     lastSent = scr
                     val frame = LinkProtocol.encodeScreen(scr)
                     for (c in clients.values) {
+                        if (c.level == LinkProtocol.ACCESS_FULL) continue   // Project guests see the host window instead
                         val sec = c.secure ?: continue
                         send.execute { runCatching { sec.writeFrame(LinkProtocol.T_SCREEN, frame) }.onFailure { dropClient(c) } }
                     }
@@ -263,6 +293,36 @@ class LinkHost(
             }
             poll()
         }, 160)
+    }
+
+    /** Project mode: about three times a second, draw the host window, JPEG it off the UI thread, send only when it changed. */
+    private fun pollImage() {
+        if (!running) return
+        ui.postDelayed({
+            if (!running) return@postDelayed
+            val m = mirror
+            if (m != null && clients.values.any { it.level == LinkProtocol.ACCESS_FULL }) {
+                val bmp = runCatching { m.snapshot(720) }.getOrNull()
+                if (bmp != null) fileIo.execute {
+                    try {
+                        val bo = java.io.ByteArrayOutputStream()
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, bo)
+                        bmp.recycle()
+                        val bytes = bo.toByteArray()
+                        val h = java.util.Arrays.hashCode(bytes)
+                        if (bytes.size < LinkProtocol.MAX_FRAME - 64 && (imageDirty || h != lastImageHash)) {
+                            imageDirty = false; lastImageHash = h
+                            for (c in clients.values) {
+                                if (c.level != LinkProtocol.ACCESS_FULL) continue
+                                val sec = c.secure ?: continue
+                                send.execute { runCatching { sec.writeFrame(LinkProtocol.T_IMAGE, bytes) }.onFailure { dropClient(c) } }
+                            }
+                        }
+                    } catch (_: Throwable) { }
+                }
+            }
+            pollImage()
+        }, 300)
     }
 
     private fun advertise(port: Int) {

@@ -39,7 +39,8 @@ class LinkTerminalActivity : Activity() {
     private var termView: LinkTermView? = null
     private var statusView: TextView? = null
     private var access = LinkProtocol.ACCESS_TERMINAL
-    private var filesHandler: ((Int, String, String) -> Unit)? = null
+    private var hostName = ""
+    private var mirrorView: LinkMirrorView? = null
     private var code = ""
     private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
     private var cols = 80
@@ -208,10 +209,13 @@ class LinkTerminalActivity : Activity() {
                         ui.post { termView?.setScreen(scr) }
                     }
                     LinkProtocol.T_PING -> send.execute { runCatching { sec.writeFrame(LinkProtocol.T_PONG, ByteArray(0)) } }
-                    LinkProtocol.T_LIST_RES, LinkProtocol.T_READ_RES, LinkProtocol.T_WRITE_RES -> {
-                        val (path, body) = LinkProtocol.decodePathBody(payload)
-                        val h = filesHandler
-                        if (h != null) ui.post { h(t, path, body) }
+                    LinkProtocol.T_IMAGE -> {
+                        val bm = android.graphics.BitmapFactory.decodeByteArray(payload, 0, payload.size)
+                        if (bm != null) ui.post { mirrorView?.setImage(bm) }
+                    }
+                    LinkProtocol.T_LEVEL -> {
+                        val lv = LinkProtocol.decodeText(payload).trim()
+                        if (lv.isNotEmpty() && lv != access) { access = lv; ui.post { showTerminal(hostName) } }
                     }
                     LinkProtocol.T_BYE -> throw java.io.EOFException("host said bye")
                     else -> { }
@@ -231,13 +235,15 @@ class LinkTerminalActivity : Activity() {
 
     // ---------------- terminal UI ----------------
 
-    private fun showTerminal(hostName: String) {
+    private fun showTerminal(name: String) {
+        hostName = name
+        if (access == LinkProtocol.ACCESS_FULL) { termView = null; showProject(name); return }
+        mirrorView = null
         val v = LinkTermView(this) { b ->
             val o = secure ?: return@LinkTermView
             send.execute { runCatching { o.writeFrame(LinkProtocol.T_KEY, b) } }
         }
         termView = v
-        if (access == LinkProtocol.ACCESS_FULL) { showFullShell(v, hostName); return }
         setContentView(v)
         v.isFocusable = true; v.isFocusableInTouchMode = true
         v.requestFocus()
@@ -247,101 +253,35 @@ class LinkTerminalActivity : Activity() {
             val o = secure ?: return@post
             send.execute { runCatching { o.writeFrame(LinkProtocol.T_RESIZE, LinkProtocol.encodeResize(cols, rows)) } }
         }
-        android.widget.Toast.makeText(this, "Linked to $hostName (" + (if (access == LinkProtocol.ACCESS_FULL) "full access" else "terminal only") + ")", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, "Linked to $name (Terminal)", android.widget.Toast.LENGTH_SHORT).show()
     }
 
-    // ---------------- full-access mode: the shared project on this phone ----------------
+    // ---------------- Project mode: the guest shows the host's whole window and drives it ----------------
 
-    /** Full access: a top bar switches between the host's terminal and the shared project's files. */
-    private fun showFullShell(termV: View, hostName: String) {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1E1F22.toInt()) }
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(0xFF252629.toInt()) }
-        val filesBtn = Button(this).apply { text = "Files" }
-        val termBtn = Button(this).apply { text = "Terminal" }
-        bar.addView(termBtn); bar.addView(filesBtn)
-        val body = android.widget.FrameLayout(this)
-        root.addView(bar, LinearLayout.LayoutParams(-1, -2))
-        root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
-        val filesView = LinkFilesView(filesBtn)
-        termBtn.setOnClickListener { body.removeAllViews(); body.addView(termV); termV.requestFocus() }
-        filesBtn.setOnClickListener { body.removeAllViews(); body.addView(filesView.root); filesView.open("") }
-        body.addView(termV)
+    private fun showProject(name: String) {
+        val frames = { type: Int, payload: ByteArray ->
+            val o = secure
+            if (o != null) send.execute { runCatching { o.writeFrame(type, payload) } }
+        }
+        val v = LinkMirrorView(this,
+            { a, x, y -> frames(LinkProtocol.T_TOUCH, LinkProtocol.encodeTouch(a, x, y)) },
+            { a, k, m -> frames(LinkProtocol.T_KEYEV, LinkProtocol.encodeKeyEv(a, k, m)) },
+            { t -> frames(LinkProtocol.T_TEXT, LinkProtocol.encodeText(t)) })
+        mirrorView = v
+        val root = android.widget.FrameLayout(this)
+        root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
+        val kb = TextView(this).apply {
+            text = "\u2328"; textSize = 20f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0x99000000.toInt())
+            setPadding(28, 16, 28, 16); contentDescription = "Keyboard"
+            setOnClickListener {
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                v.requestFocus(); imm.toggleSoftInput(android.view.inputmethod.InputMethodManager.SHOW_FORCED, 0)
+            }
+        }
+        root.addView(kb, android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.END))
         setContentView(root)
-        termV.post { termV.requestFocus() }
-        android.widget.Toast.makeText(this, "Linked to $hostName (full access)", android.widget.Toast.LENGTH_SHORT).show()
-    }
-
-    /** Project files browser/editor for full-access devices. */
-    private inner class LinkFilesView(back: View) {
-        val root = LinearLayout(this@LinkTerminalActivity).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1E1F22.toInt()) }
-        private val pathLabel = TextView(this@LinkTerminalActivity).apply { textSize = 12f; setTextColor(0xFF9DA0A8.toInt()); setPadding(16, 8, 16, 4) }
-        private val list = android.widget.ListView(this@LinkTerminalActivity)
-        private var path = ""
-        private var entries = listOf<Pair<Boolean, String>>()  // isDir, name
-
-        init {
-            val head = LinearLayout(this@LinkTerminalActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            val up = Button(this@LinkTerminalActivity).apply { text = ".."; setOnClickListener { open(path.substringBeforeLast('/', "")) } }
-            head.addView(up)
-            root.addView(head, LinearLayout.LayoutParams(-1, -2))
-            root.addView(pathLabel, LinearLayout.LayoutParams(-1, -2))
-            root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-            list.setOnItemClickListener { _, _, i, _ ->
-                val (isDir, name) = entries.getOrNull(i) ?: return@setOnItemClickListener
-                val sub = if (path.isEmpty()) name else "$path/$name"
-                if (isDir) open(sub) else readFile(sub)
-            }
-            filesHandler = { t, p, body ->
-                if (t == LinkProtocol.T_LIST_RES && p == path) {
-                    if (body.startsWith("!")) pathLabel.text = body
-                    else {
-                        entries = body.lines().filter { it.length > 2 }.map { (it[0] == 'd') to it.substring(2) }
-                        list.adapter = android.widget.ArrayAdapter(this@LinkTerminalActivity, android.R.layout.simple_list_item_1,
-                            entries.map { (d, n) -> if (d) "\u25B8 $n/" else n })
-                    }
-                } else if (t == LinkProtocol.T_READ_RES) {
-                    val (fp, content) = p to body
-                    if (content.startsWith("!")) pathLabel.text = content else showEditor(fp, content)
-                } else if (t == LinkProtocol.T_WRITE_RES) {
-                    android.widget.Toast.makeText(this@LinkTerminalActivity, if (body == "ok") "Saved $p" else body, android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-
-        fun open(p: String) {
-            path = p
-            pathLabel.text = "/" + p
-            val o = secure ?: return
-            send.execute { runCatching { o.writeFrame(LinkProtocol.T_LIST, LinkProtocol.encodeText(p)) } }
-        }
-
-        private fun readFile(p: String) {
-            pathLabel.text = "/$p (loading...)"
-            val o = secure ?: return
-            send.execute { runCatching { o.writeFrame(LinkProtocol.T_READ, LinkProtocol.encodeText(p)) } }
-        }
-
-        private fun showEditor(p: String, content: String) {
-            val ed = EditText(this@LinkTerminalActivity).apply {
-                setText(content); typeface = Fonts.mono(this@LinkTerminalActivity); textSize = 13f
-                setTextColor(0xFFDFE1E5.toInt()); setBackgroundColor(0xFF1E1F22.toInt()); gravity = android.view.Gravity.TOP
-            }
-            val save = Button(this@LinkTerminalActivity).apply {
-                text = "Save"
-                setOnClickListener {
-                    val o = secure ?: return@setOnClickListener
-                    val body = ed.text.toString()
-                    send.execute { runCatching { o.writeFrame(LinkProtocol.T_WRITE, LinkProtocol.encodePathBody(p, body)) } }
-                }
-            }
-            val wrap = LinearLayout(this@LinkTerminalActivity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(save, LinearLayout.LayoutParams(-2, -2))
-                addView(android.widget.ScrollView(this@LinkTerminalActivity).apply { addView(ed) }, LinearLayout.LayoutParams(-1, 0, 1f))
-            }
-            root.removeAllViews()
-            root.addView(wrap, LinearLayout.LayoutParams(-1, -1))
-        }
+        v.requestFocus()
+        android.widget.Toast.makeText(this, "Linked to $name (Project: same screen as the host)", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     override fun onDestroy() {
@@ -436,6 +376,84 @@ class LinkTermView(ctx: Context, private val sink: (ByteArray) -> Unit) : View(c
                 return true
             }
             override fun sendKeyEvent(ev: KeyEvent): Boolean = onKeyDown(ev.keyCode, ev)
+        }
+    }
+}
+
+/** Project mode screen: draws the host's window image fit to the view and sends touches (normalized) and keys back to the host. */
+class LinkMirrorView(
+    ctx: Context,
+    private val sendTouch: (Int, Float, Float) -> Unit,
+    private val sendKey: (Int, Int, Int) -> Unit,
+    private val sendText: (String) -> Unit,
+) : View(ctx) {
+    private var bmp: android.graphics.Bitmap? = null
+    private val dst = android.graphics.RectF()
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val msg = Paint().apply { color = 0xFFDFE1E5.toInt(); textSize = 14f * ctx.resources.displayMetrics.scaledDensity; isAntiAlias = true }
+    private var touching = false
+
+    init { setBackgroundColor(0xFF000000.toInt()); isFocusable = true; isFocusableInTouchMode = true }
+
+    fun setImage(b: android.graphics.Bitmap) { bmp = b; invalidate() }
+
+    private fun fit(b: android.graphics.Bitmap) {
+        val s = minOf(width.toFloat() / b.width, height.toFloat() / b.height)
+        val w = b.width * s; val h = b.height * s
+        val l = (width - w) / 2f; val t = (height - h) / 2f
+        dst.set(l, t, l + w, t + h)
+    }
+
+    override fun onDraw(c: Canvas) {
+        super.onDraw(c)
+        val b = bmp ?: run { c.drawText("Linked. Waiting for the host screen...", 12f, 48f, msg); return }
+        fit(b)
+        c.drawBitmap(b, null, dst, paint)
+    }
+
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val b = bmp ?: return true
+        fit(b)
+        if (dst.width() <= 0f || dst.height() <= 0f) return true
+        val nx = (e.x - dst.left) / dst.width(); val ny = (e.y - dst.top) / dst.height()
+        when (e.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                if (nx < 0f || nx > 1f || ny < 0f || ny > 1f) return true
+                touching = true; requestFocus()
+                sendTouch(android.view.MotionEvent.ACTION_DOWN, nx, ny)
+            }
+            android.view.MotionEvent.ACTION_MOVE -> if (touching) sendTouch(android.view.MotionEvent.ACTION_MOVE, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f))
+            android.view.MotionEvent.ACTION_UP -> if (touching) { touching = false; sendTouch(android.view.MotionEvent.ACTION_UP, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f)) }
+            android.view.MotionEvent.ACTION_CANCEL -> if (touching) { touching = false; sendTouch(android.view.MotionEvent.ACTION_CANCEL, nx.coerceIn(0f, 1f), ny.coerceIn(0f, 1f)) }
+        }
+        return true
+    }
+
+    override fun onKeyDown(kc: Int, ev: KeyEvent): Boolean {
+        if (kc == KeyEvent.KEYCODE_BACK) return super.onKeyDown(kc, ev)
+        sendKey(KeyEvent.ACTION_DOWN, kc, ev.metaState); return true
+    }
+
+    override fun onKeyUp(kc: Int, ev: KeyEvent): Boolean {
+        if (kc == KeyEvent.KEYCODE_BACK) return super.onKeyUp(kc, ev)
+        sendKey(KeyEvent.ACTION_UP, kc, ev.metaState); return true
+    }
+
+    override fun onCheckIsTextEditor() = true
+
+    override fun onCreateInputConnection(attrs: EditorInfo): InputConnection {
+        attrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        attrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+        return object : BaseInputConnection(this, true) {
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                if (text != null && text.isNotEmpty()) sendText(text.toString())
+                return true
+            }
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                repeat(maxOf(beforeLength, 1)) { sendKey(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL, 0); sendKey(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL, 0) }
+                return true
+            }
+            override fun sendKeyEvent(ev: KeyEvent): Boolean { sendKey(ev.action, ev.keyCode, ev.metaState); return true }
         }
     }
 }
