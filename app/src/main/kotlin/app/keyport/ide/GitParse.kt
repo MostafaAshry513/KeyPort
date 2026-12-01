@@ -25,9 +25,9 @@ object GitParse {
     fun parseHunks(raw: String): List<GitHunk> =
         raw.lines().mapNotNull { l ->
             val m = hunkRe.find(l) ?: return@mapNotNull null
-            val oc = m.groupValues[1].ifEmpty { "1" }.toInt()
-            val ns = m.groupValues[2].toInt()
-            val nc = m.groupValues[3].ifEmpty { "1" }.toInt()
+            val oc = m.groupValues[1].ifEmpty { "1" }.toIntOrNull() ?: 1
+            val ns = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
+            val nc = m.groupValues[3].ifEmpty { "1" }.toIntOrNull() ?: 1
             GitHunk(if (nc == 0) ns + 1 else ns, nc, oc)
         }
 

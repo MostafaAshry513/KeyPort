@@ -7,11 +7,21 @@ import io.github.rosemoe.sora.widget.CodeEditor
  * The caret column moves with its line by the width that was added or removed, so it never depends on how the editor
  * shifts a caret that sits exactly where text is inserted (a caret at column 0 would otherwise stay at column 0).
  */
+/** The indent unit chosen in settings (tabSize and insertSpaces), shared by the Tab key, Ctrl+] / Ctrl+[ and formatting. */
+object IndentStyle {
+    @Volatile var tabSize = 4
+    @Volatile var insertSpaces = true
+    val unit: String get() = if (insertSpaces) " ".repeat(tabSize.coerceIn(1, 8)) else "\t"
+    /** Characters to strip from the start of [s] when outdenting: one tab, or up to a unit of spaces. */
+    fun outdentChars(s: String): Int =
+        if (s.startsWith("\t")) 1 else s.takeWhile { it == ' ' }.length.coerceAtMost(tabSize.coerceIn(1, 8))
+}
+
 object IndentCaret {
     /** Columns added (indent) or removed (outdent, as a negative number) on a line with text [s]. */
     fun delta(s: String, out: Boolean): Int =
-        if (!out) (if (s.isNotEmpty()) 4 else 0)
-        else { val n = s.takeWhile { it == ' ' }.length.coerceAtMost(4); if (n > 0) -n else if (s.startsWith("\t")) -1 else 0 }
+        if (!out) (if (s.isNotEmpty()) IndentStyle.unit.length else 0)
+        else -IndentStyle.outdentChars(s)
 
     fun apply(ed: CodeEditor, out: Boolean) {
         val c = ed.cursor
