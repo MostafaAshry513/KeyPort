@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -179,6 +180,7 @@ fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Bo
                     "\u2715", color = Color(0xFF9DA0A8), fontSize = 12.sp,
                     modifier = Modifier.clickable { onClose(i) }
                         .semantics { contentDescription = "Close tab $n" }
+                        .heightIn(min = 40.dp).widthIn(min = 40.dp)
                         .padding(horizontal = 10.dp, vertical = 2.dp),
                 )
             }

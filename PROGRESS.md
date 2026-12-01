@@ -12,6 +12,12 @@ Built, waiting for QA: F02, F06, F07, F08, F12, F13, F14, F17, F20, F22, R01a, R
 
 Not started: R11, R12, R13, R14, R15, R16, R17
 
+## 2026-12-01 QA fixes (kp-qa-fixes)
+
+A tab that starts as the Welcome screen takes the name untitled.txt on the first keystroke, so Save As suggests untitled.txt and a hot-exit restore brings the text back as a normal file instead of a second Welcome tab. The close button on every tab is now a 40dp tap target instead of about 32x20dp.
+
+The QA gate has a new job (abi) that fails when the APK has no lib/armeabi-v7a, when libtermux.so or libbusybox.so is missing from that slice, or when any 32-bit native lib is not ELF32 ARM, so a 32-bit phone cannot be handed an APK whose terminal JNI is missing.
+
 ## Latest fully green QA gate (2026-12-01)
 
 Gate run 46606565088 (build 46606255687 on kp-welcome-close 9af8fa4, QA f8df3fd): no FAIL rows in features, pty, touch, fold or landscape.
