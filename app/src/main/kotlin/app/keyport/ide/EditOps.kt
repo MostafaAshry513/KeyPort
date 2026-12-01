@@ -77,6 +77,86 @@ object EditOps {
         ed.setSelectionRegion(a + n, 0, b + n, ed.len(b + n))
     }
 
+    /** Shift+Alt+Up: copy the line(s) above, caret stays on the upper copy. */
+    fun duplicateUp(ed: CodeEditor) {
+        val (a, b) = ed.range()
+        val t = ed.text
+        val block = (a..b).joinToString("\n") { t.getLineString(it) }
+        t.insert(a, 0, block + "\n")
+        ed.setSelectionRegion(a, 0, b, ed.len(b))
+    }
+
+    /** Ctrl+Enter / Ctrl+Shift+Enter: open an empty line below or above, keep indentation. */
+    fun insertLine(ed: CodeEditor, below: Boolean) {
+        val (a, b) = ed.range()
+        val t = ed.text
+        val ref = if (below) b else a
+        val s = t.getLineString(ref)
+        val ind = s.takeWhile { it == ' ' || it == '\t' }
+        if (below) {
+            t.insert(ref, ed.len(ref), "\n" + ind)
+            ed.setSelection(ref + 1, ind.length)
+        } else {
+            t.insert(ref, 0, ind + "\n")
+            ed.setSelection(ref, ind.length)
+        }
+    }
+
+    /** Join the selected lines (or the caret line with the next one) into one. */
+    fun joinLines(ed: CodeEditor) {
+        var (a, b) = ed.range()
+        val t = ed.text
+        if (a == b) { if (b >= t.lineCount - 1) return; b = a + 1 }
+        val joined = (a..b).mapIndexed { i, l -> val s = t.getLineString(l); if (i == 0) s.trimEnd() else s.trim() }
+            .filter { it.isNotEmpty() }.joinToString(" ")
+        t.beginBatchEdit()
+        t.replace(a, 0, b, ed.len(b), joined)
+        t.endBatchEdit()
+        ed.setSelection(a, joined.length)
+    }
+
+    /** Sort the selected lines (whole document when nothing is selected). */
+    fun sortLines(ed: CodeEditor, desc: Boolean) {
+        val t = ed.text
+        var (a, b) = ed.range()
+        if (!ed.cursor.isSelected || a == b) { a = 0; b = t.lineCount - 1 }
+        val lines = (a..b).map { t.getLineString(it) }
+        val sorted = if (desc) lines.sortedDescending() else lines.sorted()
+        if (sorted == lines) return
+        t.beginBatchEdit()
+        t.replace(a, 0, b, ed.len(b), sorted.joinToString("\n"))
+        t.endBatchEdit()
+        ed.setSelectionRegion(a, 0, b, ed.len(b))
+    }
+
+    /** Upper or lower case for the selection, or the word at the caret. */
+    fun changeCase(ed: CodeEditor, upper: Boolean) {
+        val c = ed.cursor
+        if (!c.isSelected) ed.selectWord(c.leftLine, c.leftColumn)
+        val c2 = ed.cursor
+        if (!c2.isSelected) return
+        val sel = ed.text.substring(c2.left, c2.right)
+        val out = if (upper) sel.uppercase() else sel.lowercase()
+        if (out == sel) return
+        val (l1, c1, l2, cc2) = listOf(c2.leftLine, c2.leftColumn, c2.rightLine, c2.rightColumn)
+        ed.text.replace(l1, c1, l2, cc2, out)
+        ed.setSelectionRegion(l1, c1, l2, cc2)
+    }
+
+    /** Remove spaces and tabs at the end of every line. One undo step. */
+    fun trimTrailing(ed: CodeEditor): Int {
+        val t = ed.text
+        var n = 0
+        t.beginBatchEdit()
+        for (l in 0 until t.lineCount) {
+            val s = t.getLineString(l)
+            val e = s.trimEnd(' ', '\t').length
+            if (e < s.length) { t.delete(l, e, l, s.length); n++ }
+        }
+        t.endBatchEdit()
+        return n
+    }
+
     fun deleteLines(ed: CodeEditor) {
         val (a, b) = ed.range()
         val t = ed.text
