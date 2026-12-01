@@ -151,10 +151,11 @@ shot TABX1
 res TABX1 "tapping the tab close button of a second tab closes it (after: Welcome x$TW, untitled x$TU, expect 0)" $([ "$TW" -ge 1 ] && [ "$TU" = 0 ] && echo 1 || echo 0) "tx1.xml tx1b.xml TABX1.png"
 # GUEST: one launcher icon; the guest client is reached from Remote > Join as Guest
 adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $PKG > "$OUT/launchers.txt" 2>&1
-LN=$(grep -c "^$PKG/" "$OUT/launchers.txt")
+LN=$(grep -cE "^ *$PKG/" "$OUT/launchers.txt")
 res GUEST0 "exactly one launcher activity in the manifest (found $LN, expect 1)" $([ "$LN" = 1 ] && echo 1 || echo 0) "launchers.txt"
 fresh clear; sleep 1
 GM=0; GO=0
+tapt gst0 '^Remote$' || { adb shell input swipe 1000 165 100 165 300; sleep 1; }   # the menu bar scrolls sideways on a phone: Remote can be off screen
 if tapt gst1 '^Remote$'; then texts gst2 >/dev/null; grep -q 'text="Join as Guest"' "$OUT/gst2.xml" && GM=1; tapt gst3 '^Join as Guest$' && { sleep 2; texts gst4 >/dev/null; grep -q 'text="KeyPort Terminal"' "$OUT/gst4.xml" && grep -q 'text="LINK"' "$OUT/gst4.xml" && GO=1; }; fi
 shot GUEST1
 res GUEST1 "Remote menu has 'Join as Guest' ($GM) and tapping it opens the guest pairing screen ($GO)" $([ "$GM" = 1 ] && [ "$GO" = 1 ] && echo 1 || echo 0) "gst2.xml gst4.xml GUEST1.png"
