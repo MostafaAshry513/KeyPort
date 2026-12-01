@@ -698,6 +698,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private val menuX = androidx.compose.runtime.mutableStateMapOf<String, Int>()
     private var menuBarBottom by mutableStateOf(0)
     private var contentTop by mutableStateOf(0)
+    private var contentBottom by mutableStateOf(0)
+    private var statusTop by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
     private fun MenuBar() {
@@ -903,7 +905,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 // Landscape hides the status bar; padding for it would leave an empty strip at the top.
                 val landscapeTop = cfg.screenWidthDp > cfg.screenHeightDp
                 Box(Modifier.fillMaxSize().background(bg).then(if (landscapeTop) Modifier.displayCutoutPadding() else Modifier.statusBarsPadding()).navigationBarsPadding().imePadding()
-                    .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt() }) {
+                    .onGloballyPositioned { contentTop = it.positionInRoot().y.toInt(); contentBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                     Row(Modifier.fillMaxSize()) {
                         val ws = workspace
                         val sidePanelBody: @androidx.compose.runtime.Composable () -> Unit = {
@@ -922,7 +924,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         }
                         Column(Modifier.weight(1f)) {
                             val showTerm = termOpen && !squeezed
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); if (!showTerm) TabBar() }
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); TabBar() }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
@@ -985,7 +987,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     }
                                 })
                             }
-                            androidx.compose.runtime.LaunchedEffect(focus) { syncImeFocus() }
+                            androidx.compose.runtime.LaunchedEffect(focus) {
+                                syncImeFocus()
+                                // The floating panel is a picker, not a pane: once the work moves to the editor or
+                                // the terminal it gets out of the way instead of clipping them.
+                                if (focus == Focus.EDITOR || focus == Focus.TERMINAL) closeOverlaySidebar()
+                            }
                             if (focus == Focus.FIND) FindBar()
                             if (focus == Focus.GOTO) {
                                 Text(
@@ -1014,7 +1021,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 color = Color(0xFFB0B3B8),
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
-                                    .padding(horizontal = 8.dp, vertical = if (shortH || squeezed) 1.dp else 4.dp),
+                                    .padding(horizontal = 8.dp, vertical = if (shortH || squeezed) 1.dp else 4.dp)
+                                    .onGloballyPositioned { statusTop = it.positionInRoot().y.toInt() },
                                 maxLines = 1,
                             )
                         }
@@ -1024,6 +1032,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         Modifier.fillMaxSize().padding(start = 46.dp)
                             .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 if (squeezed) 0.dp else (menuBarBottom - contentTop).coerceAtLeast(0).toDp()
+                            })
+                            .padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) {
+                                if (statusTop <= contentTop) 0.dp else (contentBottom - statusTop).coerceAtLeast(0).toDp()
                             })
                             .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { toggleSidebar() },
                     ) {
