@@ -61,3 +61,7 @@ kp-relwf: adds the release-check workflow (static ABI packaging, fresh install, 
 Merged to main (gate run 46651618275 on build 46651193041): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
 
 kp-sbfix: the floating sidebar is clamped between the menu bar and the status bar in every overlay-open state, so it no longer runs over the status line. Moving focus to the editor or the terminal closes it, so terminal columns and editor tabs are not clipped while it is up, and the tab strip is drawn whenever a terminal is open so the terminal gets its own row below it.
+
+Merged to main (gate run 46655383061 on build 46653327941): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
+
+kp-guest2: a debug build can be pointed at a host and room code from the command line, so a second emulator can join as a guest without typing a pairing code, and tools/qa/qa_guest2.sh plus the qa-guest2.yml workflow drive the two-emulator check (guest keystrokes reach the host shell, the host screen mirrors back). The extras are read only when the app is debuggable, so a release build ignores them.
