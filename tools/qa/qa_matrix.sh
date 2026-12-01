@@ -82,6 +82,22 @@ while read -r -u 3 sb doc term split ovl fold; do   # fd 3: adb would eat the lo
   echo "| $id | $state | $r | ${f:-clean} | $id.png |" >> "$OUT/results.md"; echo "$id $r $state ${f}"
   cleanup
 done 3< "$OUT/cases.txt"
+
+# SB1 (phone widths only): the sidebar floats over the editor; tapping the editor area outside the panel must dismiss it.
+case $SCREEN in phone360|narrow270|portrait411)
+  fresh; kc $CTRL $SHIFT 33; sleep 2; dump SB1a; shot SB1a-open
+  if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1a.xml"; then
+    W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1); H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
+    adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b; shot SB1b-after-tap
+    if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1b.xml"; then r=FAIL; f="sidebar still open after tapping the editor area (no outside-tap dismiss)"; else r=PASS; f=clean; fi
+  else r=FAIL; f="sidebar did not open with Ctrl+Shift+E"; fi
+  [ "$r" = FAIL ] && fails=$((fails+1))
+  echo "| SB1-$SCREEN | sidebar outside-tap dismiss | $r | $f | SB1b-after-tap.png |" >> "$OUT/results.md";;
+esac
+kill $LCPID 2>/dev/null
+adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell settings put system user_rotation 0
+echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
+[ "$fails" = 0 ]
 kill $LCPID 2>/dev/null
 adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell settings put system user_rotation 0
 echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
