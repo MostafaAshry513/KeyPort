@@ -99,6 +99,19 @@ fresh clear; line "b"; line "a"; pal "Sort Lines Ascending"; sleep 1; dump e8s >
 res EF08s "Sort Lines Ascending on b/a with a final newline gives a/b/ and keeps the trailing newline (matches $N, expect 1)" $([ "$N" = 1 ] && echo 1 || echo 0) "e8s.xml"
 fresh clear; line "c"; line "b"; line "a"; txt "z"; adb shell input keycombination $CTRL 122; sleep 1; adb shell input keycombination $SHIFT 20; adb shell input keycombination $SHIFT 20; sleep 0.5; pal "Sort Lines Ascending"; sleep 1; dump e8t >/dev/null; N=$(grep -c 'text="b&#10;c&#10;a&#10;z"' "$OUT/e8t.xml")
 res EF08t "A selection from line 1 to column 0 of line 3 sorts only lines 1-2 (c,b,a,z -> b,c,a,z; matches $N, expect 1)" $([ "$N" = 1 ] && echo 1 || echo 0) "e8t.xml"
+# --- hot exit after a kill, tab size / insertSpaces (debug build: run-as writes the prefs the app reads at start) ---
+three; sleep 7; adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null
+for i in $(seq 1 30); do sleep 1; texts e24 | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 2; dump e24 >/dev/null; N=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e24.xml")
+res EF24 "Unsaved text survives a process kill (typed aaa/bbb/ccc, waited 7 s, force-stop, relaunch: matches $N, expect 1)" $([ "$N" = 1 ] && echo 1 || echo 0) "e24.xml"
+setprefs() { adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
+  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><int name="tab" value="%s" /><boolean name="insertSpaces" value="%s" /></map>\n' "$1" "$2" > /tmp/kp_prefs.xml
+  adb push /tmp/kp_prefs.xml /data/local/tmp/kp_prefs.xml >/dev/null; adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; cat /data/local/tmp/kp_prefs.xml > shared_prefs/keyport.xml'"
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+setprefs 2 true; key tab; sleep 1
+res EF25 "tabSize 2, insertSpaces true: Tab types 2 spaces (Col $(col e25), expect 3)" $([ "$(col e25)" = 3 ] && echo 1 || echo 0) "e25.xml"
+setprefs 4 false; key tab; sleep 1
+res EF26 "insertSpaces false: Tab types one tab character (Col $(col e26), expect 2)" $([ "$(col e26)" = 2 ] && echo 1 || echo 0) "e26.xml"
 # --- view ---
 three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
 res EF09 "Zoom in (Ctrl+=) changes the screen ($H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF09-zoom.png"
