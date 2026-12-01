@@ -52,6 +52,7 @@ object Welcome {
         "F9 / Ctrl+F5" to "Breakpoint / debug with pdb",
         "Ctrl+B" to "File tree",
         "Ctrl+E" to "Recent files",
+        "Remote menu" to "Join as Guest (use this phone as a second terminal)",
     )
 
     /** The panel shows on an untouched untitled tab. */
