@@ -26,6 +26,10 @@ That gate covers the Welcome tab on a fresh start (WEL1), File > Close File with
 
 Builds now ship arm64-v8a, armeabi-v7a and x86_64 (32-bit phones install). Embedded Python is 3.11 because Chaquopy 3.12 has no 32-bit runtime. Gate run 46607378898 (build 46607042347 on kp-armv7 a47106b) had no FAIL rows in features (completion, LSP, terminal), pty, fold or landscape; its only FAIL rows were the Welcome rows, which that branch did not contain yet.
 
+Merged to main (gate run 46631191986 on build 46630209131, QA 373195b): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
+
+kp-narrow: on phone widths (under 600dp) the open sidebar section floats over the editor, and Welcome rows stack the key above the description under 380dp. kp-qa2: Project-mode guest text commits Arabic, emoji and accented characters on the host instead of dropping them, the activity bar scrolls on short screens, the Welcome "Remote menu" row runs Join as Guest, and the wide key column is 128dp.
+
 Merged to main (gate run 46623985628 on build 46615039096, QA 0fd63c4): no FAIL rows in touch (70 pass), pty (13), features (19), landscape (18) or fold (20).
 
 Merged branches, in order: kp-dirty-restore (hot-exit restore no longer shows saved files as unsaved), kp-welcome-keys (Welcome shortcut keys wrap, narrow key column), kp-guest-entry (one launcher icon, guest client reached from Remote > Join as Guest), kp-term-resize (terminal resize storm fix), kp-qa-fixes (Welcome tab renames on first edit, 40dp tab close target, 32-bit library check in the gate), kp-welcome-sidebar (Welcome rows run their command, activity bar icons, tapping the open section closes the sidebar, Hide button removed), kp-guest-modes (guest Terminal mode and Project mode that mirrors the host window; Files browser and guest editor removed).
