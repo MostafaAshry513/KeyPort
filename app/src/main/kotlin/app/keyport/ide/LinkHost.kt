@@ -60,8 +60,8 @@ class LinkHost(
     private var registration: NsdManager.RegistrationListener? = null
     private var lastSent: LinkProtocol.Screen? = null
     private var openedAt = 0L
-    private var fails = 0
-    private var lockedUntil = 0L
+    @Volatile private var fails = 0
+    @Volatile private var lockedUntil = 0L
     private val send = Executors.newSingleThreadExecutor()
     private val fileIo = Executors.newCachedThreadPool()
     private val ui = Handler(Looper.getMainLooper())
@@ -160,16 +160,11 @@ class LinkHost(
                 val r = LinkProtocol.reader(s.getInputStream())
                 val (t, payload) = LinkProtocol.readFrame(r)
                 val now = android.os.SystemClock.uptimeMillis()
-                val (claimed, clientPub) = if (t == LinkProtocol.T_HELLO) LinkProtocol.decodeHello(payload) else "" to ""
+                val (_, clientPub) = if (t == LinkProtocol.T_HELLO) LinkProtocol.decodeHello(payload) else "" to ""
                 when {
                     t != LinkProtocol.T_HELLO -> fail(s, w, "pairing code expected")
                     now < lockedUntil -> fail(s, w, "too many attempts - try again in a minute")
                     now - openedAt > 10 * 60 * 1000 -> fail(s, w, "room code expired - ask the host to reopen the room")
-                    claimed != code -> {
-                        fails++
-                        if (fails >= 5) { fails = 0; lockedUntil = now + 60_000 }
-                        fail(s, w, "wrong code")
-                    }
                     clientPub.isEmpty() -> fail(s, w, "handshake incomplete")
                     else -> {
                         // Ephemeral ECDH; the HMAC then binds the pairing code into the session key.
@@ -181,17 +176,23 @@ class LinkHost(
                         s.soTimeout = 5000
                         val (at, authPayload) = LinkProtocol.readFrame(r)
                         val expect = LinkCrypto.confirm(key, "client", code, clientPub, hostPub)
-                        if (at != LinkProtocol.T_AUTH || !authPayload.contentEquals(expect)) { runCatching { s.close() }; return@Thread }
+                        if (at != LinkProtocol.T_AUTH || !authPayload.contentEquals(expect)) {
+                            val n2 = android.os.SystemClock.uptimeMillis()
+                            fails++
+                            if (fails >= 5) { fails = 0; lockedUntil = n2 + 60_000 }
+                            runCatching { s.close() }
+                            return@Thread
+                        }
                         LinkProtocol.writeFrame(w, LinkProtocol.T_AUTH, LinkCrypto.confirm(key, "host", code, clientPub, hostPub))
                         s.soTimeout = 0
-                        c.secure = LinkCrypto.Secure(w, r, key)
+                        c.secure = LinkCrypto.Secure(w, r, key, true)
                         clients[c.id] = c
                         lastSent = null
                         say()
                         readLoop(c)
                     }
                 }
-            } catch (_: Throwable) { runCatching { s.close() } }
+            } catch (e: Throwable) { android.util.Log.w("KeyPort", "link-host onClient ended: " + e.javaClass.simpleName + " " + e.message); runCatching { s.close() } }
         }, "link-host-client").start()
     }
 
@@ -217,7 +218,7 @@ class LinkHost(
                     else -> { }
                 }
             }
-        } catch (_: Throwable) { }
+        } catch (e: Throwable) { android.util.Log.w("KeyPort", "link-host readLoop ended: " + e.javaClass.simpleName + " " + e.message) }
         dropClient(c)
     }
 
