@@ -95,9 +95,10 @@ private fun WelcomeRecent(recent: List<String>, titleTopPad: androidx.compose.ui
 fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier, onRun: (String) -> Unit = {}) {
     BoxWithConstraints(modifier.background(panelBg)) {
         val narrow = maxWidth < 600.dp
+        val stackKeys = maxWidth < 380.dp
         if (narrow) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-                WelcomeShortcuts(Modifier.fillMaxWidth(), keyWidth = 150.dp, stacked = maxWidth < 380.dp, onRun = onRun)
+                WelcomeShortcuts(Modifier.fillMaxWidth(), keyWidth = 150.dp, stacked = stackKeys, onRun = onRun)
                 androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
                 WelcomeRecent(recent, 0.dp, Modifier.fillMaxWidth())
             }
