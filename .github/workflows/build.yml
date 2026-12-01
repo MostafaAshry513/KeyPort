@@ -39,6 +39,14 @@ jobs:
       - name: Run JVM unit tests
         run: gradle :app:testDebugUnitTest --stacktrace
 
+      - name: Keep unit-test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-screenshots
+          path: app/build/screenshots/*.png
+          if-no-files-found: ignore
+
       - name: Build debug APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

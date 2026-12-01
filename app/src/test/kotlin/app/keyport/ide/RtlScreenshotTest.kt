@@ -1,0 +1,74 @@
+package app.keyport.ide
+
+import android.app.Activity
+import android.view.ViewGroup
+import android.view.View
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Arabic and mixed-direction text in the editor: draws it for a visual check and asserts caret/offset sanity. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi")
+class RtlScreenshotTest {
+    private val sample = listOf(
+        "# \u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",
+        "name = \"\u0645\u062d\u0645\u062f \u0639\u0634\u0631\u064a\"  # user",
+        "\u0647\u0630\u0627 \u0646\u0635 \u0639\u0631\u0628\u064a \u0637\u0648\u064a\u0644 \u062c\u062f\u0627 \u064a\u062c\u0628 \u0623\u0646 \u064a\u0644\u062a\u0641 \u0639\u0644\u0649 \u0623\u0643\u062b\u0631 \u0645\u0646 \u0633\u0637\u0631 \u0648\u0627\u062d\u062f \u0641\u064a \u0627\u0644\u0645\u062d\u0631\u0631",
+        "mixed: abc \u0623\u0628\u062c def 123 \u0661\u0662\u0663 end",
+        "print(\"\u0645\u0631\u062d\u0628\u0627\")",
+        "",
+        "    # TODO \u0627\u0643\u062a\u0628 \u0647\u0646\u0627",
+    ).joinToString("\n")
+
+    private fun editor(w: Int, h: Int): KpEditor {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act)
+        FoldingLayout.install(ed)
+        ed.primaryPane = true
+        ed.setTextSize(15f)
+        ed.setText(sample)
+        act.setContentView(ed, ViewGroup.LayoutParams(w, h))
+        ed.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, w, h)
+        return ed
+    }
+
+    @Test fun arabicRenders() {
+        val ed = editor(1080, 1600)
+        ed.captureRoboImage("build/screenshots/rtl_phone.png")
+        assertEquals(7, ed.text.lineCount)
+    }
+
+    @Test fun arabicTextSurvivesEditOps() {
+        val ed = editor(1080, 1600)
+        ed.setSelection(0, 0)
+        EditOps.duplicate(ed)
+        assertEquals(ed.text.getLineString(0), ed.text.getLineString(1))
+        EditOps.joinLines(ed)
+        assertTrue(ed.text.getLineString(0).contains("\u0645\u0631\u062d\u0628\u0627"))
+        ed.setSelection(3, 0)
+        EditOps.changeCase(ed, true)
+        assertTrue(ed.text.getLineString(3).startsWith("MIXED") || ed.text.getLineString(3).startsWith("mixed"))
+    }
+
+    @Test fun caretMovesThroughMixedLine() {
+        val ed = editor(1080, 1600)
+        val line = 3
+        val n = ed.text.getColumnCount(line)
+        var lastX = Float.NaN
+        var moved = 0
+        for (c in 0..n) {
+            val x = ed.getCharOffsetX(line, c)
+            if (x != lastX) moved++
+            lastX = x
+        }
+        assertTrue("caret x positions should vary along a mixed line", moved > n / 2)
+    }
+}
