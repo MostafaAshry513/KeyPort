@@ -241,6 +241,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("View: Cycle Color Theme", "Ctrl+Alt+T") { cycleTheme() },
         Cmd("Go: Quick Open File", "Ctrl+P") { openPalette(PalMode.FILES) },
         Cmd("Go: Recent Files", "Ctrl+E") { showRecentFiles() },
+        Cmd("Remote: Join as Guest", "") { startActivity(Intent(this, LinkTerminalActivity::class.java)) },
         Cmd("Remote: Server Folder in Sidebar (toggle)", "Alt+E") { toggleRemoteTree() },
         Cmd("Terminal: New Terminal", "Ctrl+Shift+`") { newTerminal() },
         Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
