@@ -46,6 +46,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Same stable key as the debug build when CI supplied it, so the release APK installs and upgrades in place.
+            if (releaseKs.exists()) signingConfig = signingConfigs.getByName("debug")
         }
     }
 
