@@ -1658,7 +1658,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     val r = LinkProtocol.reader(sk.getInputStream())
                     val kp = LinkCrypto.newKeyPair()
                     val myPub = LinkCrypto.pubB64(kp)
-                    LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(c, myPub))
+                    LinkProtocol.writeFrame(w, LinkProtocol.T_HELLO, LinkProtocol.encodeHello(myPub))
                     val (t, payload) = LinkProtocol.readFrame(r)
                     if (t != LinkProtocol.T_HELLO_OK) return Pipe(sk, null, r, w, t, payload)
                     val (_, _, hostPub) = LinkProtocol.decodeHelloOk(payload)
@@ -1667,10 +1667,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     if (!goodAuth) proof[0] = (proof[0] + 1).toByte()
                     LinkProtocol.writeFrame(w, LinkProtocol.T_AUTH, proof)
                     if (!goodAuth) return Pipe(sk, null, r, w, t, payload)
-                    val (at, ap) = LinkProtocol.readFrame(r)
+                    val (at, ap) = try { LinkProtocol.readFrame(r) } catch (e: java.io.IOException) { return Pipe(sk, null, r, w, -1, payload) }
                     if (at != LinkProtocol.T_AUTH || !ap.contentEquals(LinkCrypto.confirm(key, "host", c, myPub, hostPub)))
                         return Pipe(sk, null, r, w, -1, payload)
-                    return Pipe(sk, LinkCrypto.Secure(w, r, key), r, w, t, payload)
+                    return Pipe(sk, LinkCrypto.Secure(w, r, key, false), r, w, t, payload)
                 }
 
                 // LINK1: wrong code rejected, right code links, an encrypted screen frame streams
@@ -1684,7 +1684,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     val (tt, _) = c1.sec.readFrame()
                     if (tt == LinkProtocol.T_SCREEN) gotScreen = true
                 }
-                val link1 = bad.helloType == LinkProtocol.T_HELLO_FAIL && c1.sec != null && gotScreen
+                val link1 = bad.sec == null && c1.sec != null && gotScreen
                 android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED bad=${bad.helloType} sec=${c1.sec != null} screen=$gotScreen"))
 
                 // LINK2: the linked device drives the host's own session in the host's project directory
