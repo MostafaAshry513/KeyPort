@@ -266,7 +266,6 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Find References", "Shift+F12") { lspReferences() },
         Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
         Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
-        Cmd("Terminal: Close", "Ctrl+Shift+W") { closeTerminal() },
         Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
