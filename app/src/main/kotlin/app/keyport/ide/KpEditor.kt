@@ -459,8 +459,12 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()
         }
-        if (layout !is FoldingLayout && e.actionMasked == MotionEvent.ACTION_UP && isLineNumberEnabled && e.x < measureTextRegionOffset() && hitDimmedFoldArrow(e)) {
-            android.widget.Toast.makeText(context, "Folding is off while word wrap is on", android.widget.Toast.LENGTH_SHORT).show()
+        if (layout !is FoldingLayout && e.actionMasked == MotionEvent.ACTION_UP && isLineNumberEnabled) {
+            // Treat it as a tap, not a scroll: the touch must start in the gutter and stay within slop/time, like onTapped.
+            val tapSlop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+            if (downX < measureTextRegionOffset() && Math.abs(e.x - downX) <= tapSlop && Math.abs(e.y - downY) <= tapSlop && e.eventTime - downT < 500 && hitDimmedFoldArrow(e)) {
+                android.widget.Toast.makeText(context, "Folding is off while word wrap is on", android.widget.Toast.LENGTH_SHORT).show()
+            }
         }
         if (layout is FoldingLayout) {
             when (e.actionMasked) {
