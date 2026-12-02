@@ -289,20 +289,56 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val base = super.onCreateInputConnection(attrs) ?: return null
         return object : android.view.inputmethod.InputConnectionWrapper(base, true) {
             private var held = ""
+            /** Composing text already typed at every caret while several carets are active (soft keyboard words arrive as composing text). */
+            private var mcPrev = ""
+
+            /** Turns the keyboard's composing string [now] into edits at all carets: only the changed tail is retyped. */
+            private fun mcCompose(now: String) {
+                var common = 0
+                val n = minOf(mcPrev.length, now.length)
+                while (common < n && mcPrev[common] == now[common]) common++
+                repeat(mcPrev.length - common) { backspace() }
+                if (now.length > common) { val add = now.substring(common); if (add == "\n") newline() else type(add) }
+                mcPrev = now
+            }
+
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (text != null && redirectText?.invoke(text) == true) { held = ""; return true }
+                if (text != null && active) { mcCompose(text.toString()); mcPrev = ""; return true }
+                mcPrev = ""
                 return super.commitText(text, newCursorPosition)
             }
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (redirectText != null && redirectKey != null && text != null && redirectActive()) { held = text.toString(); return true }
+                if (text != null && active) { mcCompose(text.toString()); return true }
+                mcPrev = ""
                 return super.setComposingText(text, newCursorPosition)
             }
             override fun finishComposingText(): Boolean {
                 if (held.isNotEmpty()) { val h = held; held = ""; if (redirectText?.invoke(h) == true) return true }
+                if (active || mcPrev.isNotEmpty()) { mcPrev = ""; return true }
                 return super.finishComposingText()
+            }
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                if (active) {
+                    mcPrev = ""
+                    repeat(beforeLength.coerceIn(0, 50)) { backspace() }
+                    repeat(afterLength.coerceIn(0, 50)) { deleteForward() }
+                    return true
+                }
+                return super.deleteSurroundingText(beforeLength, afterLength)
             }
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (redirectKey?.invoke(event) == true) return true
+                if (active && event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    when (event.keyCode) {
+                        android.view.KeyEvent.KEYCODE_DEL -> { mcPrev = ""; backspace(); return true }
+                        android.view.KeyEvent.KEYCODE_FORWARD_DEL -> { mcPrev = ""; deleteForward(); return true }
+                        android.view.KeyEvent.KEYCODE_ENTER -> { mcPrev = ""; newline(); return true }
+                    }
+                }
+                if (active && event.action == android.view.KeyEvent.ACTION_UP &&
+                    (event.keyCode == android.view.KeyEvent.KEYCODE_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_FORWARD_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER)) return true
                 return super.sendKeyEvent(event)
             }
         }
