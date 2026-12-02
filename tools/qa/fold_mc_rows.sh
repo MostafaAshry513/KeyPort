@@ -179,14 +179,14 @@ fi
 seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/zzscroll200.py
 adb push /tmp/zzscroll200.py /sdcard/Documents/kpproj/zzscroll200.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/zzscroll200.py >/dev/null 2>&1
-fresh; cshift r; sleep 3; txt "zzscroll200"; sleep 1; key down; key enter; sleep 5
+fresh; ctrl p; sleep 3; txt "zzscroll200"; sleep 1; key down; key enter; sleep 5
 goto 150; calt down; calt down; sleep 1; shot mcscroll; ST=$(status mcscrolls)
 res MC-SCROLL "200-line file, goto 150 (scrolled), Ctrl+Alt+Down twice: carets sit ON lines 150/151/152 with primary on 152 (status '$ST', expect Ln 152)" $(echo "$ST" | grep -q "Ln 152," && echo 1 || echo 0) "see mcscroll.png (carets must sit on their lines)"
 # FOLD-SCROLL: scrolled file, fold a block: the chip must sit ON the def line, not at its unscrolled position
 python3 -c "print('\n'.join('def f%d():\n    return %d' % (i, i) for i in range(60)))" > /tmp/zzfoldlong.py
 adb push /tmp/zzfoldlong.py /sdcard/Documents/kpproj/zzfoldlong.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/zzfoldlong.py >/dev/null 2>&1
-fresh; cshift r; sleep 3; txt "zzfoldlong"; sleep 1; key down; key enter; sleep 5
+fresh; ctrl p; sleep 3; txt "zzfoldlong"; sleep 1; key down; key enter; sleep 5
 goto 100; palcmd "Fold: Fold Block At Caret"; sleep 1; shot foldscroll
 resm FOLD-SCROLL "scrolled file (goto 100), fold block at caret: the chip and arrow sit ON the 'def f49' line (foldscroll.png)" 1 "see foldscroll.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
