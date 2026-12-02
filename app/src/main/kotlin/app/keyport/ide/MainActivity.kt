@@ -808,12 +808,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ) {
           Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
-                Text(
-                    text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
-                    modifier = Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
-                        .clickable { menuSel = 0; openMenu = if (openMenu == g) null else g }.padding(horizontal = 8.dp, vertical = 4.dp)
+                Box(
+                    Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
+                        .clickable { menuSel = 0; openMenu = if (openMenu == g) null else g }.heightIn(min = 32.dp).padding(horizontal = 9.dp)
                         .onGloballyPositioned { menuX[g] = it.positionInRoot().x.toInt() },
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1)
+                }
             }
           }
           if (info != null) Text(info, color = Color(0xFF9DA0A8), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
@@ -872,7 +874,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     @androidx.compose.runtime.Composable
     private fun SettingsToggle(label: String, on: Boolean, onTap: () -> Unit) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { onTap() }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable { onTap() }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(if (on) "ON" else "OFF", color = if (on) Color(0xFF6A8759) else Color(0xFF9DA0A8), fontSize = 12.sp,
                 modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 3.dp))
@@ -923,11 +925,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Text("Connections: same Wi-Fi network or a USB cable. Remote server: coming with the KeyPort server (end-to-end encrypted - the server never sees your data).",
                     color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 SettingsSection("Shortcuts")
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { showSettingsUi = false; openKeybindings() }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { showSettingsUi = false; openKeybindings() }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Keyboard shortcuts (keybindings.json)", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text("Ctrl+K Ctrl+S", color = Color(0xFF9DA0A8), fontSize = 11.sp)
                 }
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { showSettingsUi = false; openSettings() }, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clickable { showSettingsUi = false; openSettings() }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Edit settings.json directly", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
                     Text("Ctrl+,", color = Color(0xFF9DA0A8), fontSize = 11.sp)
                 }
@@ -1342,7 +1344,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 7.dp),
+                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
