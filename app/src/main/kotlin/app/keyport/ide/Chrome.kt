@@ -182,13 +182,12 @@ fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Bo
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(text = (if (dirty.getOrNull(i) == true) "\u25CF " else "") + n, color = if (isActive) Color.White else Color(0xFF9DA0A8), fontSize = 13.sp, maxLines = 1)
-                Text(
-                    "\u2715", color = Color(0xFF9DA0A8), fontSize = 12.sp,
-                    modifier = Modifier.clickable { onClose(i) }
+                Box(
+                    Modifier.clickable { onClose(i) }
                         .semantics { contentDescription = "Close tab $n" }
-                        .heightIn(min = 40.dp).widthIn(min = 40.dp)
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                )
+                        .heightIn(min = 40.dp).widthIn(min = 40.dp),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) { KpIcon(KpIcons.CLOSE, Color(0xFF9DA0A8), 14.dp) }
             }
         }
     }

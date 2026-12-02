@@ -799,11 +799,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun SettingsStepper(label: String, value: String, onStep: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("\u2212", color = Color(0xFFDFE1E5), fontSize = 14.sp,
-                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(-1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            KpIcon(KpIcons.REMOVE, Color(0xFFDFE1E5), 18.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(-1) }.padding(horizontal = 10.dp, vertical = 2.dp), "Decrease")
             Text(value, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
-            Text("+", color = Color(0xFFDFE1E5), fontSize = 14.sp,
-                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            KpIcon(KpIcons.ADD, Color(0xFFDFE1E5), 18.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(1) }.padding(horizontal = 10.dp, vertical = 2.dp), "Increase")
         }
     }
 
@@ -826,8 +824,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Settings", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Text("\u00D7", color = Color(0xFFDFE1E5), fontSize = 16.sp,
-                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { showSettingsUi = false }.padding(horizontal = 10.dp, vertical = 1.dp))
+                    KpIcon(KpIcons.CLOSE, Color(0xFFDFE1E5), 18.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { showSettingsUi = false }.padding(horizontal = 10.dp, vertical = 3.dp), "Close settings")
                 }
                 SettingsSection("Appearance")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -1006,16 +1003,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = (if (focus == Focus.TERMINAL) "\u25B6 " else "") + "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}",
+                                        text = "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}",
                                         color = if (focus == Focus.TERMINAL) Color.White else Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Text("+", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-                                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { newTerminal() }.padding(horizontal = 8.dp, vertical = 1.dp))
-                                    Text("\u2302", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 4.dp).background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { togglePanel() }.padding(horizontal = 8.dp, vertical = 1.dp))
-                                    Text("\u00D7", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-                                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { closeTerminal() }.padding(horizontal = 8.dp, vertical = 1.dp))
+                                    KpIcon(KpIcons.ADD, Color(0xFFDFE1E5), 16.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { newTerminal() }.padding(horizontal = 8.dp, vertical = 2.dp), "New terminal")
+                                    KpIcon(KpIcons.EXPAND_MORE, Color(0xFFDFE1E5), 16.dp, Modifier.padding(horizontal = 4.dp).background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { togglePanel() }.padding(horizontal = 8.dp, vertical = 2.dp), "Hide terminal panel")
+                                    KpIcon(KpIcons.CLOSE, Color(0xFFDFE1E5), 16.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { closeTerminal() }.padding(horizontal = 8.dp, vertical = 2.dp), "Close terminal")
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -1222,15 +1216,21 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             LazyColumn(state = state) {
                 itemsIndexed(rt.rows) { i, row ->
                     val sel = i == rt.selected && focus == Focus.TREE
-                    Text(
-                        text = (if (row.isDir) (if (row.expanded) "\u25BE " else "\u25B8 ") else "   ") + row.name,
-                        color = if (row.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
-                        fontSize = 13.sp, maxLines = 1,
+                    Row(
                         modifier = Modifier.fillMaxWidth()
                             .clickable { rt.selected = i; goFocus(Focus.TREE); activateRemoteTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (row.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp) else Box(Modifier.size(14.dp))
+                        KpIcon(if (row.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.isDir) Color(0xFFE0B85C) else Color(0xFF9DA0A8), 16.dp, Modifier.padding(horizontal = 3.dp))
+                        Text(
+                            text = row.name,
+                            color = if (row.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                            fontSize = 13.sp, maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -1244,11 +1244,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun ActivityBar() {
         Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val items = listOf(
-                Triple("Files", SidePanel.EXPLORER, "\uD83D\uDCC1"),
-                Triple("Search", SidePanel.SEARCH, "\uD83D\uDD0D"),
-                Triple("Git", SidePanel.GIT, "\uD83D\uDD00"),
-                Triple("Run", SidePanel.RUN, "\u25B6"),
-                Triple("Devices", SidePanel.DEVICES, "\uD83D\uDCF1"),
+                Triple("Files", SidePanel.EXPLORER, KpIcons.FOLDER),
+                Triple("Search", SidePanel.SEARCH, KpIcons.SEARCH),
+                Triple("Git", SidePanel.GIT, KpIcons.GIT),
+                Triple("Run", SidePanel.RUN, KpIcons.RUN),
+                Triple("Devices", SidePanel.DEVICES, KpIcons.DEVICES),
             )
             // Tapping the section that is already open closes the sidebar (no separate Hide button).
             for ((label, p, icon) in items) {
@@ -1259,7 +1259,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(icon, fontSize = 16.sp, maxLines = 1)
+                    KpIcon(icon, if (sidePanel == p) Color.White else Color(0xFF9DA0A8), 22.dp)
                     Text(label, color = if (sidePanel == p) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
                 }
             }
@@ -1267,7 +1267,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("\u2699", fontSize = 16.sp, maxLines = 1, color = Color(0xFF9DA0A8))
+                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
                 Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
             }
         }
@@ -1392,15 +1392,21 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             LazyColumn(state = state) {
                 itemsIndexed(ws.rows) { i, row ->
                     val sel = i == ws.selected && focus == Focus.TREE
-                    Text(
-                        text = (if (row.entry.isDir) (if (row.expanded) "\u25BE " else "\u25B8 ") else "   ") + row.entry.name,
-                        color = if (row.entry.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
-                        fontSize = 13.sp, maxLines = 1,
+                    Row(
                         modifier = Modifier.fillMaxWidth()
                             .clickable { ws.selected = i; goFocus(Focus.TREE); activateTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (row.entry.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp) else Box(Modifier.size(14.dp))
+                        KpIcon(if (row.entry.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.entry.isDir) Color(0xFFE0B85C) else Color(0xFF9DA0A8), 16.dp, Modifier.padding(horizontal = 3.dp))
+                        Text(
+                            text = row.entry.name,
+                            color = if (row.entry.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                            fontSize = 13.sp, maxLines = 1,
+                        )
+                    }
                 }
             }
         }
