@@ -19,3 +19,5 @@ kp-fix1 + kp-fix2: QA findings 1-16 fixed (remote save snapshot, hot exit of rem
 kp-gutter: R11 gutter marks. Remote files show green (added), blue (changed) and red (deleted) marks at the left edge of the gutter, computed live against git HEAD by LineDiff (LCS with prefix/suffix trim). Git: Toggle Gutter Marks in the Git menu. LineDiffTest added (9 tests). Needs a real server for device proof. Build 46774731640 green.
 
 kp-gutter2: QA review of the gutter fixed. Base text is CRLF-safe (GitBaseText), HEAD presence is checked with git cat-file exit status instead of sniffing output, a second schedule waits for the base load. GutterMarksTest renders the green, blue and red marks and checks pixels. Build 46775686060 green.
+
+kp-rtl2: RtlScreenshotTest renders at the real window width (822px) with a long Arabic line and unwrapped bounds checks; wrap rows are proven by emulator rows RT1-RT3 (Sora computes wrap on background tasks). CI uploads unit-test-reports. Build 46776354583 green.
