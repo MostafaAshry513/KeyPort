@@ -96,8 +96,26 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         postInvalidate()
     }
 
+    /** Extra carets must never sit in a hidden (folded) line: drop the ones a fold just swallowed. */
+    fun dropHiddenExtras() {
+        val fl = layout as? FoldingLayout ?: return
+        if (extras.isEmpty()) return
+        val kept = extras.filter { s -> !fl.isHidden(text.indexer.getCharPosition(s.start).line) && !fl.isHidden(text.indexer.getCharPosition(s.end).line) }
+        if (kept.size != extras.size) { extras = kept; postInvalidate() }
+    }
+
     fun addCaretLine(down: Boolean) {
-        val n = MultiOps.addLine(text.toString(), all(), down) ?: return
+        val str = text.toString()
+        val fl = layout as? FoldingLayout
+        var cur = all()
+        var n = MultiOps.addLine(str, cur, down)
+        // Skip folded lines: the new caret lands on the next visible line, the fold stays collapsed.
+        var guard = 0
+        while (n != null && fl != null && fl.isHidden(text.indexer.getCharPosition(n.start).line) && guard++ < 10000) {
+            cur = cur + n
+            n = MultiOps.addLine(str, cur, down)
+        }
+        n ?: return
         guarded { extras = extras + primary(); setPrimary(n) }
         postInvalidate()
     }
@@ -161,6 +179,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     /** Changed lines against git HEAD (see [LineDiff]); drawn as a bar at the left edge of the gutter. */
     @Volatile var gitMarks: List<GitHunk> = emptyList()
+    /** Per-editor sequence for the debounced git-gutter refresh, so each split pane refreshes on its own. */
+    val gitSeq = java.util.concurrent.atomic.AtomicInteger()
     private val gmAdd = Paint().apply { color = 0xFF3FB950.toInt(); style = Paint.Style.FILL }
     private val gmChg = Paint().apply { color = 0xFF4C9BE8.toInt(); style = Paint.Style.FILL }
     private val gmDel = Paint().apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
@@ -398,9 +418,23 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 if (!s.empty) {
                     val a = content.indexer.getCharPosition(s.start)
                     val b = content.indexer.getCharPosition(s.end)
-                    if (a.line == b.line) {
-                        val y = getCharOffsetY(a.line, a.column) + offsetY
-                        canvas.drawRect(getCharOffsetX(a.line, a.column) + offsetX, y - rh, getCharOffsetX(b.line, b.column) + offsetX, y, selPaint)
+                    for (ln in a.line..b.line) {
+                        if (ln >= content.lineCount) break
+                        val lineLen = content.getColumnCount(ln)
+                        val c0 = if (ln == a.line) a.column else 0
+                        val c1 = if (ln == b.line) b.column else lineLen
+                        val y = getCharOffsetY(ln, c0) + offsetY
+                        if (c1 - c0 in 1..400) {
+                            // per character, so right-to-left runs highlight the glyphs they cover (x runs backwards there)
+                            for (c in c0 until c1) {
+                                val x1 = getCharOffsetX(ln, c) + offsetX; val x2 = getCharOffsetX(ln, c + 1) + offsetX
+                                canvas.drawRect(minOf(x1, x2), y - rh, maxOf(x1, x2), y, selPaint)
+                            }
+                        } else {
+                            val x1 = getCharOffsetX(ln, c0) + offsetX; val x2 = getCharOffsetX(ln, c1) + offsetX
+                            canvas.drawRect(minOf(x1, x2), y - rh, maxOf(x1, x2), y, selPaint)
+                        }
+                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen) + offsetX; canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
                     }
                 }
                 val h = content.indexer.getCharPosition(s.head)
