@@ -22,11 +22,21 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val selPaint = Paint().apply { color = 0x553574F0; style = Paint.Style.FILL }
 
     init {
-        subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) clearExtras() }
+        subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) { clearExtras(); mcComposeReset?.invoke() } }
         subscribeAlways(ContentChangeEvent::class.java) { foldableCache = null; if (!busy) clearExtras() }
     }
 
     val active get() = extras.isNotEmpty()
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        if (!gainFocus) mcComposeReset?.invoke()
+    }
+
+    override fun onFinishInputConnection(ic: android.view.inputmethod.InputConnection?) {
+        super.onFinishInputConnection(ic)
+        mcComposeReset?.invoke()
+    }
 
     fun clearExtras() {
         if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
@@ -283,6 +293,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
      * while the keyboard animates), text and keys are handed to the terminal instead of being typed here.
      */
     var redirectText: ((CharSequence) -> Boolean)? = null
+    /** Clears the input connection's mirrored composing state when the caret moves outside our own edits, so the next word is never diffed against a stale composition. */
+    var mcComposeReset: (() -> Unit)? = null
     var redirectKey: ((android.view.KeyEvent) -> Boolean)? = null
 
     override fun onCreateInputConnection(attrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
@@ -291,6 +303,10 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             private var held = ""
             /** Composing text already typed at every caret while several carets are active (soft keyboard words arrive as composing text). */
             private var mcPrev = ""
+
+            init {
+                mcComposeReset = { mcPrev = "" }
+            }
 
             /** Turns the keyboard's composing string [now] into edits at all carets: only the changed tail is retyped. */
             private fun mcCompose(now: String) {

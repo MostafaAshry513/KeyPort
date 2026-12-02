@@ -52,6 +52,18 @@ class ImeMcTest {
     }
 
     @Test
+    fun abandonedCompositionDoesNotDeleteUserText() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.setComposingText("hel", 1)
+        assertEquals("abhel\ncdhel", ed.text.toString())
+        // Tap elsewhere: the composition is abandoned and extras drop. The next word must not be diffed against the stale composition.
+        ed.setSelection(1, 5)
+        ic.commitText("world", 1)
+        assertEquals("abhel\ncdhelworld", ed.text.toString())
+    }
+
+    @Test
     fun deleteSurroundingBackspacesAtEveryCaret() {
         val ed = build()
         val ic = ed.onCreateInputConnection(EditorInfo())!!
