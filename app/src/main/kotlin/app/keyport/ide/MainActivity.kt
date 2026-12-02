@@ -806,7 +806,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row((if (tabs != null) Modifier else Modifier.weight(1f)).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+          Row((if (tabs != null) Modifier.weight(0.7f, fill = false) else Modifier.weight(1f)).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
@@ -818,7 +818,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
           }
-          if (tabs != null) Box(Modifier.weight(1f)) { tabs() }
+          if (tabs != null) Box(Modifier.weight(0.3f)) { tabs() }
           if (info != null) Text(info, color = Color(0xFF9DA0A8), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
         }
     }
