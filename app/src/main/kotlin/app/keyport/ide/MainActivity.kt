@@ -3363,10 +3363,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             doc.gitBaseState = 2
                         }
                     }
-                    android.util.Log.i("KeyPort", "gitmarks base state=${doc.gitBaseState} null=${doc.gitBase == null} path=$path")
                     val base = doc.gitBase ?: run { runOnUiThread { ed.gitMarks = emptyList(); ed.invalidate() }; return@Thread }
                     val marks = LineDiff.hunks(base, GitBaseText.lines(snapshot))
-                    android.util.Log.i("KeyPort", "gitmarks computed: base=${base.size} lines, doc=${GitBaseText.lines(snapshot).size} lines, hunks=${marks.size} first=${marks.firstOrNull()}")
                     runOnUiThread { if (seq == ed.gitSeq.get() && ed.tag === doc) { ed.gitMarks = marks; ed.invalidate() } }
                 } catch (_: Throwable) { doc.gitBaseState = 0 }
             }.start()
