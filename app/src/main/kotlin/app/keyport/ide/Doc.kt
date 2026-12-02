@@ -33,6 +33,8 @@ class Doc(uri: Uri?, name: String, text: String) {
     var remote: String? = null
     /** HEAD text of this remote file split in lines (null = not loaded or not in a repo) and the load state. */
     @Volatile var gitBase: List<String>? = null
+    /** Project root on the server that this tab's language server was started in (null = not looked up). */
+    @Volatile var lspRoot: String? = null
     @Volatile var gitBaseState = 0   // 0 = not tried, 1 = loading, 2 = done
     var isSettings = false
     /** Last caret (0-based), kept so a pane rebuild or tab switch restores it. */

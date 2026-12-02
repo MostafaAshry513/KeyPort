@@ -1171,7 +1171,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
                 if (focused) snippetSession = null
-                if (doc.scope == "source.python") warmLsp()
+                if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
                 val keepLine = doc.caretLine; val keepCol = doc.caretCol
                 val savedFolds = doc.foldsFor(primary).copyOf()
                 ed.setText(doc.content)
@@ -2636,7 +2636,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun hoverAtCursor() {
         val doc = docs.getOrNull(active) ?: return
         val ed = editor ?: return
-        if (doc.scope != "source.python") { toast("Hover works in Python files"); return }
+        if (!hasLspFor(doc)) { toast("Hover works in Python files, and on the server for TypeScript, JavaScript, Go and Kotlin"); return }
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val text = doc.content.toString()
@@ -2644,9 +2644,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         hoverText = "Loading..."
         Thread {
             try {
-                val c = ensureLsp()
+                val c = clientFor(doc)
                 if (c == null) { runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
-                lspSync(c, uri, text)
+                lspSync(c, uri, text, lspLangId(doc))
                 val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
                 runOnUiThread { hoverText = h?.text?.trim()?.take(600) ?: "No info" }
             } catch (e: Throwable) {
@@ -2724,7 +2724,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** One URI per tab: same-named files and names that differ only by a space must not share a language-server document. */
     private fun lspUri(doc: Doc) =
-        if (doc.remote != null) "file:///keyport/remote/" + Uri.encode(doc.remote!!.trimStart('/'), "/")
+        if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) RemoteLangs.fileUri(doc.remote!!)   // the server sees real paths
+        else if (doc.remote != null) "file:///keyport/remote/" + Uri.encode(doc.remote!!.trimStart('/'), "/")
         else "file:///keyport/local/" + doc.hotId + "/" + Uri.encode(doc.name)
 
     private val lspLock = Any()
@@ -2749,15 +2750,68 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         c
     }
 
-    private fun lspSync(c: LspClient, uri: String, text: String) = synchronized(lspLock) {
+    private fun lspSync(c: LspClient, uri: String, text: String, languageId: String = "python") = synchronized(lspLock) {
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
-        if (lspOpen.add(uri)) c.didOpen(uri, "python", v, text) else c.didChangeFull(uri, v, text)
+        if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
+    }
+
+    // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----
+    private val remoteLsp = HashMap<String, LspClient>()
+    private val remoteStartLock = Any()
+    private val lspDiags = java.util.concurrent.ConcurrentHashMap<String, List<Diagnostic>>()
+
+    /** True when features for this tab go through a server-side language server instead of the embedded pylsp. */
+    private fun hasLspFor(doc: Doc) = doc.scope == "source.python" || (doc.remote != null && RemoteLangs.forScope(doc.scope) != null)
+    private fun lspLangId(doc: Doc) = if (doc.scope == "source.python") "python" else RemoteLangs.languageId(doc.scope)
+
+    /** The language client for a tab: pylsp for Python, else the server-side one for its language (started on first use). Call off the UI thread. */
+    private fun clientFor(doc: Doc): LspClient? {
+        val lang = if (doc.scope == "source.python") null else (if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null)
+        return if (lang == null) ensureLsp() else ensureRemoteLsp(doc, lang)
+    }
+
+    private fun ensureRemoteLsp(doc: Doc, lang: RemoteLang): LspClient? = synchronized(remoteStartLock) {
+        val path = doc.remote ?: return null
+        val dir = path.substringBeforeLast('/', "/").ifEmpty { "/" }
+        val root = doc.lspRoot ?: (runCatching { remoteFs.exec(RemoteLangs.rootCommand(lang, dir)) }.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } ?: dir).also { doc.lspRoot = it }
+        val key = lang.id + "|" + root
+        remoteLsp[key]?.let { if (it.isRunning) return it }
+        val present = runCatching { remoteFs.exec(RemoteLangs.checkCommand(lang)) }.getOrDefault("")
+        if (!present.contains("KP_OK")) {
+            runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
+            return null
+        }
+        val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000)
+        c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
+        c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (remoteLsp[key] === c) remoteLsp.remove(key) } }
+        if (!c.start()) { runOnUiThread { toast("${lang.bin} did not start on the server") }; return null }
+        remoteLsp[key] = c
+        c
+    }
+
+    /** Server diagnostics for a tab are shown like the Python ones: squiggles in the text and the Problems list. */
+    private fun onServerDiagnostics(uri: String, ds: List<Diagnostic>) {
+        lspDiags[uri] = ds
+        runOnUiThread {
+            val doc = docs.getOrNull(active) ?: return@runOnUiThread
+            if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) })
+        }
+    }
+
+    private fun warmRemoteLsp(doc: Doc) {
+        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null || lspWarming) return
+        lspWarming = true
+        val text = doc.content.toString()
+        Thread {
+            try { clientFor(doc)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } finally { lspWarming = false }
+        }.start()
     }
 
     private fun lspClose(doc: Doc) {
         val uri = lspUri(doc)
-        val c = lsp ?: return
+        val c = (if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) remoteLsp.values.firstOrNull { it.isRunning } else lsp) ?: return
+        lspDiags.remove(uri)
         Thread { synchronized(lspLock) { if (lspOpen.remove(uri)) runCatching { c.didClose(uri) } } }.start()
     }
 
@@ -2857,7 +2911,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun outline() {
         val doc = docs.getOrNull(active) ?: return
         if (doc.light || doc.readOnly) { toast("Outline is off in large-file mode"); return }
-        if (doc.scope == "source.python") { lspOutline(); return }
+        if (hasLspFor(doc)) { lspOutline(); return }
         val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
         if (syms.isEmpty()) { toast("No symbols found"); return }
         showList(syms.map { s -> PRow("  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1)) {
@@ -2878,7 +2932,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun lspPython(f: (LspClient, LspFeatures, String, Int, Int, String, Doc) -> Unit) {
         val doc = docs.getOrNull(active) ?: return
         val ed = editor ?: return
-        if (doc.scope != "source.python") { toast("Language features work in Python files"); return }
+        if (!hasLspFor(doc)) { toast("Language features work in Python files, and on the server for TypeScript, JavaScript, Go and Kotlin"); return }
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val text = doc.content.toString()
@@ -2886,8 +2940,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         toast("Asking language server...")
         Thread {
             try {
-                val c = ensureLsp() ?: run { runOnUiThread { toast("Language server failed to start") }; return@Thread }
-                lspSync(c, uri, text)
+                val c = clientFor(doc) ?: run { runOnUiThread { toast("Language server failed to start") }; return@Thread }
+                lspSync(c, uri, text, lspLangId(doc))
                 f(c, LspFeatures(c.asRpc(), 15_000), uri, line, col, text, doc)
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
@@ -2906,6 +2960,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val here = locs.filter { it.uri == uri }
             when {
                 here.isNotEmpty() -> jumpTo(here[0].range)
+                locs.isNotEmpty() && RemoteLangs.pathFromUri(locs[0].uri) != null && docs.getOrNull(active)?.remote != null ->
+                    openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 locs.isNotEmpty() -> toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1))
                 else -> toast("No definition found")
             }
@@ -3018,6 +3074,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private val lintTask = Runnable {
         val ed = editor ?: return@Runnable
         val doc = docs.getOrNull(active) ?: return@Runnable
+        if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) {   // the server's diagnostics are shown, see onServerDiagnostics
+            lspDiags[lspUri(doc)]?.let { ds -> applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) }) }
+            return@Runnable
+        }
         val text = doc.content.toString()
         val scope = doc.scope
         val seq = ++lintSeq
@@ -3026,24 +3086,31 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val res = try { Diagnostics.check(text, scope) } catch (_: Throwable) { emptyList() }
             runOnUiThread {
                 if (docs.getOrNull(active) !== doc || seq != lintSeq) return@runOnUiThread
-                problems = res
-                val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
-                val t = ed.text
-                for (d in res) {
-                    if (d.line >= t.lineCount) continue
-                    val line = t.getLineString(d.line)
-                    val col = d.col.coerceIn(0, line.length)
-                    var end = col
-                    while (end < line.length && (line[end].isLetterOrDigit() || line[end] == '_')) end++
-                    if (end == col) end = (col + 1).coerceAtMost(line.length)
-                    val a = t.getCharIndex(d.line, col)
-                    val b = t.getCharIndex(d.line, end)
-                    if (b > a) c.addDiagnostic(io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion(a, b,
-                        if (d.severity == 1) io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_ERROR else io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_WARNING))
-                }
-                ed.diagnostics = c
+                applyProblems(doc, res)
             }
         }
+    }
+
+    /** Show [res] as squiggles in the editor and in the Problems list. UI thread. */
+    private fun applyProblems(doc: Doc, res: List<Diag>) {
+        val ed = editor ?: return
+        if (docs.getOrNull(active) !== doc) return
+        problems = res
+        val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
+        val t = ed.text
+        for (d in res) {
+            if (d.line >= t.lineCount) continue
+            val line = t.getLineString(d.line)
+            val col = d.col.coerceIn(0, line.length)
+            var end = col
+            while (end < line.length && (line[end].isLetterOrDigit() || line[end] == '_')) end++
+            if (end == col) end = (col + 1).coerceAtMost(line.length)
+            val a = t.getCharIndex(d.line, col)
+            val b = t.getCharIndex(d.line, end)
+            if (b > a) c.addDiagnostic(io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion(a, b,
+                if (d.severity == 1) io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_ERROR else io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_WARNING))
+        }
+        ed.diagnostics = c
     }
 
     private fun showText(title: String, text: String) {
