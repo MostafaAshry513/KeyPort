@@ -295,6 +295,20 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val chipRects = ArrayList<Pair<RectF, Int>>()
     private var tapLine = -1
 
+    /** True when the tap lands on the first row of a foldable line while the dimmed (wrap-on) arrows are shown. */
+    private fun hitDimmedFoldArrow(e: MotionEvent): Boolean {
+        val lay = layout ?: return false
+        val rh = rowHeight
+        if (rh <= 0) return false
+        val y = e.y + offsetY
+        if (y < 0) return false
+        val row = (y / rh).toInt()
+        if (row >= lay.rowCount) return false
+        val line = try { lay.getRowAt(row).lineIndex } catch (_: Exception) { return false }
+        if (row > 0 && (try { lay.getRowAt(row - 1).lineIndex } catch (_: Exception) { -1 }) == line) return false
+        return foldable().any { it.startLine == line }
+    }
+
     private fun hitFold(e: MotionEvent): Int {
         val fl = layout as? FoldingLayout ?: return -1
         for ((r, line) in chipRects) if (r.contains(e.x, e.y + offsetY)) return line
@@ -362,6 +376,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         if (e.actionMasked == MotionEvent.ACTION_UP) {
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()
+        }
+        if (layout !is FoldingLayout && e.actionMasked == MotionEvent.ACTION_UP && isLineNumberEnabled && e.x < measureTextRegionOffset() && hitDimmedFoldArrow(e)) {
+            android.widget.Toast.makeText(context, "Folding is off while word wrap is on", android.widget.Toast.LENGTH_SHORT).show()
         }
         if (layout is FoldingLayout) {
             when (e.actionMasked) {
