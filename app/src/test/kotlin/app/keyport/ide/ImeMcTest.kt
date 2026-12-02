@@ -133,4 +133,16 @@ class ImeMcTest {
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
         assertEquals("ab\n\ncd\n", ed.text.toString())
     }
+
+    @Test
+    fun letterKeyEventsTypeAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_X))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_X))
+        assertEquals("abx\ncdx", ed.text.toString())
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE))
+        assertEquals("abx \ncdx ", ed.text.toString())
+    }
 }
