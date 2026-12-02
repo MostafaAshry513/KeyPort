@@ -116,9 +116,8 @@ res EF26 "insertSpaces false: Tab types one tab character (Col $(col e26), expec
 AR1=$(printf 'abc \xd8\xa3\xd8\xa8\xd8\xac def')           # 11 chars, mixed direction
 AR2=$(for i in $(seq 1 25); do printf '\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7 '; done)   # 150 chars, one long Arabic line
 printf '%s\n%s' "$AR1" "$AR2" > /tmp/kp_ar.txt
-rtl_colors() { # unique colours in the line-2 band of a 1080x2400 screenshot; works with ImageMagick 6 (convert) or 7 (magick)
-  local n; n=$( (magick "$1" -crop 1000x60+80+405 +repage -unique-colors -format %k info: || convert "$1" -crop 1000x60+80+405 +repage -unique-colors -format %k info:) 2>/dev/null | tail -1)
-  echo "${n:-0}"; }
+rtl_colors() { # unique colours in the line-2 band of a 1080x2400 screenshot (pure Python, the runner's ImageMagick is not reliable)
+  local n; n=$(python3 tools/qa/band_colors.py "$1" 80 405 1000 60 2>/dev/null | tail -1); echo "${n:-0}"; }
 rtl_band() { rtl_colors "$OUT/$1.png"; }
 rtl_run() { # wrap(true|false) tag
   adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
