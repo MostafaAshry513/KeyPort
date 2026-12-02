@@ -90,7 +90,7 @@ cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOL
 tapt t '^ *sp.py$'; sleep 3; want_close
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
 port() { adb shell settings put system user_rotation 0; sleep 3; }
-port; adb shell input keyevent 4; sleep 1
+port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close
 # palette: open with ctrl+shift+p, tap the on-screen Close; frames before/after
 cshift p; sleep 1.5; shot ux2-palette-open
 tapt pc '(?i)close palette' || adb shell input tap 1020 175; sleep 1.5; shot ux2-palette-closed
