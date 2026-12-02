@@ -143,7 +143,7 @@ Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/s
 res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
-goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc
+goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
 resm RT-MC "Arabic line 33, keys: Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 (all hardware, no handles): both highlights span the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
 key esc
 
