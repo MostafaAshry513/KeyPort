@@ -425,27 +425,25 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                         val c1 = if (ln == b.line) b.column else lineLen
                         val yEnd = getCharOffsetY(ln, c1) + offsetY
                         if (yEnd < 0f || getCharOffsetY(ln, c0) + offsetY - rh > height) continue
-                        // per chunk of characters (one char while the selection is short) so right-to-left runs highlight the glyphs
-                        // they cover and each chunk sits on its own wrapped row; chunks are coarser on long selections to bound the cost
-                        val step = maxOf(1, (c1 - c0 + 119) / 120)
-                        var c = c0
-                        while (c < c1) {
-                            val e = minOf(c1, c + step)
-                            val ys = getCharOffsetY(ln, c) + offsetY
-                            if (ys - rh <= height && ys >= 0f) {
-                                val ye = getCharOffsetY(ln, e) + offsetY
-                                if (ye != ys && step > 1) {
-                                    for (k in c until e) {   // a chunk crossing a wrapped row: fall back to single characters
-                                        val yk = getCharOffsetY(ln, k) + offsetY
-                                        val x1 = getCharOffsetX(ln, k) + offsetX; val x2 = getCharOffsetX(ln, k + 1) + offsetX
-                                        canvas.drawRect(minOf(x1, x2), yk - rh, maxOf(x1, x2), yk, selPaint)
-                                    }
-                                } else {
-                                    val x1 = getCharOffsetX(ln, c) + offsetX; val x2 = getCharOffsetX(ln, e) + offsetX
-                                    canvas.drawRect(minOf(x1, x2), ys - rh, maxOf(x1, x2), ys, selPaint)
+                        // Same bidi-aware ranges the editor itself uses for the primary selection: per layout row,
+                        // TextRow.iterateBackgroundRegions gives the exact x span of the selected glyphs. Per-char
+                        // getCharOffsetX returns the same x for every char of an RTL cluster, collapsing the highlight.
+                        val lay = layout
+                        val reg = measureTextRegionOffset().toFloat()
+                        for (r in 0 until lay.rowCount) {
+                            val row = lay.getRowAt(r)
+                            if (row.lineIndex != ln) continue
+                            val sc = maxOf(c0, row.startColumn)
+                            val ec = minOf(c1, row.endColumn)
+                            if (sc >= ec) continue
+                            val top = getRowTop(r).toFloat()
+                            if (top + rh < 0 || top > height) continue
+                            try {
+                                renderer.createTextRow(r).iterateBackgroundRegions(sc, ec, false, false) { xl, xr ->
+                                    canvas.drawRect(reg + xl, top, reg + xr, top + rh, selPaint)
+                                    true
                                 }
-                            }
-                            c = e
+                            } catch (_: Exception) { }
                         }
                         val y = yEnd
                         if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen) + offsetX; canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
