@@ -28,3 +28,4 @@ kp-lsp3: remote LSP review fixes. Typing is synced to the server (debounced), so
 - kp-lsp4: remote LSP start failures cached 60 s (passive callers skip, explicit use retries, toast once). Build 46780354286 green.
 - kp-rtl3: TextRow auto-truncate flips the visible window for RTL runs (long Arabic line was blank with wrap off). Build 46784996366 green; device row RT4-off pending.
 - kp-remote1: RemoteFs create/mkdir refuse existing names; local Run/Debug copies go to a private per-user folder with per-tab names; download on its own channel; mtime stamp includes size; tree new/rename report real names and refuse collisions; deleted-folder tabs closed; SshTarget parser (IPv6, strict port). Build 46855541713 green.
+- kp-remote2: case-only tree rename allowed; run folder setup via sh -c with 1-day prune. Build 46856355076 green.
