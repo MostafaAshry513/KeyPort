@@ -800,13 +800,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var tabBarBottom by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
-    private fun MenuBar(info: String? = null) {
+    private fun MenuBar(info: String? = null, tabs: (@androidx.compose.runtime.Composable () -> Unit)? = null) {
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 4.dp)
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+          Row((if (tabs != null) Modifier else Modifier.weight(1f)).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
@@ -818,6 +818,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
           }
+          if (tabs != null) Box(Modifier.weight(1f)) { tabs() }
           if (info != null) Text(info, color = Color(0xFF9DA0A8), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
         }
     }
@@ -1042,7 +1043,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             // With the terminal open on a short screen the editor tabs would push the terminal
                             // down for no gain (a tab tap cannot show a document while the terminal fills the
                             // column), so the strip only draws for the editor.
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty()) "  ${problems.size} problems" else "") } else null); if (!(showTerm && shortH) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 } }
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (shortH && landscapeTop) {
+                                // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
+                                // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
+                                MenuBar(if (problems.isNotEmpty()) "${problems.size} problems" else null, if (showTerm) null else ({ TabBar() }))
+                                androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
+                            } else {
+                                MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty()) "  ${problems.size} problems" else "") } else null)
+                                if (!(showTerm && shortH) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 }
+                            } }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
