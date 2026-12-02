@@ -33,7 +33,8 @@ object BracketTools {
                 val lineEnd = text.indexOf('\n', i).let { if (it < 0) n else it }
                 var j = i + 1
                 var close = -1
-                val limit = if (c == '`') n else lineEnd
+                // A template literal may span lines but not a blank line: a stray backtick must not hide the rest of the file.
+                val limit = if (c == '`') text.indexOf("\n\n", i).let { b -> if (b < 0) n else b } else lineEnd
                 while (j < limit) {
                     if (text[j] == '\\') { j += 2; continue }
                     if (text[j] == c) { close = j; break }

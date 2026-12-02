@@ -12,7 +12,7 @@ class FindField {
     }
 
     fun type(c: Char) { text = (if (fresh) "" else text) + c; fresh = false }
-    fun backspace() { text = if (fresh) "" else text.dropLast(1); fresh = false }
+    fun backspace() { text = if (fresh) "" else TextOps.dropLastCodePoint(text); fresh = false }
 }
 
 /** pdb command line for the server terminal. Breakpoints are 0-based lines. */
@@ -41,10 +41,37 @@ object ScrollMath {
 }
 
 /** First match at or after the caret (VS Code behaviour when the find bar opens): "1/2" when the caret is at the first of two. */
+object TextOps {
+    /** Removes the last code point, so an emoji (surrogate pair) is deleted as a whole. */
+    fun dropLastCodePoint(s: String): String {
+        if (s.isEmpty()) return s
+        val n = if (s.length >= 2 && Character.isLowSurrogate(s[s.length - 1]) && Character.isHighSurrogate(s[s.length - 2])) 2 else 1
+        return s.dropLast(n)
+    }
+}
+
+/** A CharSequence that throws once a deadline passes, so a backtracking regex cannot hold the UI thread. */
+class DeadlineSeq(private val s: CharSequence, private val deadlineNanos: Long) : CharSequence {
+    class Expired : RuntimeException()
+    private var n = 0
+    override val length: Int get() = s.length
+    override fun get(index: Int): Char {
+        if ((++n and 0x3FF) == 0 && System.nanoTime() > deadlineNanos) throw Expired()
+        return s[index]
+    }
+    override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = s.subSequence(startIndex, endIndex)
+    override fun toString(): String = s.toString()
+}
+
 object FindIndex {
     class R(val start: Int, val end: Int, val index: Int, val count: Int)
 
-    fun firstAtOrAfter(text: String, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int): R? {
+    /** Null when there is no match, the pattern is invalid, or the search takes longer than [budgetMs] (a runaway regex on the UI thread). */
+    fun firstAtOrAfter(text: String, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int, budgetMs: Long = 150): R? = try {
+        scan(DeadlineSeq(text, System.nanoTime() + budgetMs * 1_000_000L), query, regex, ignoreCase, caret)
+    } catch (_: DeadlineSeq.Expired) { null }
+
+    private fun scan(text: CharSequence, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int): R? {
         if (query.isEmpty()) return null
         val opts = if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet()
         val re = try { if (regex) Regex(query, opts) else Regex(Regex.escape(query), opts) } catch (_: Exception) { return null }
