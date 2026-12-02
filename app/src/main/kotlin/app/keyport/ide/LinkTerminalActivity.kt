@@ -266,10 +266,10 @@ class LinkTerminalActivity : Activity() {
         setContentView(v)
         v.isFocusable = true; v.isFocusableInTouchMode = true
         v.requestFocus()
-        v.post {
-            cols = (v.width / v.charW).toInt().coerceIn(20, 400)
-            rows = (v.height / v.lineH).toInt().coerceIn(6, 200)
-            val o = secure ?: return@post
+        v.onResize = resize@{ w, h ->
+            cols = (w / v.charW).toInt().coerceIn(20, 400)
+            rows = (h / v.lineH).toInt().coerceIn(6, 200)
+            val o = secure ?: return@resize
             send.execute { runCatching { o.writeFrame(LinkProtocol.T_RESIZE, LinkProtocol.encodeResize(cols, rows)) } }
         }
         android.widget.Toast.makeText(this, "Linked to $name (Terminal)", android.widget.Toast.LENGTH_SHORT).show()
@@ -329,6 +329,13 @@ class LinkTermView(ctx: Context, private val sink: (ByteArray) -> Unit) : View(c
     val lineH = paint.fontSpacing.coerceAtLeast(1f)
 
     init { setBackgroundColor(0xFF1E1F22.toInt()) }
+
+    /** Rotation keeps the activity alive (configChanges), so size changes arrive here: tell the activity. */
+    var onResize: ((Int, Int) -> Unit)? = null
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w > 0 && h > 0 && (w != oldw || h != oldh)) onResize?.invoke(w, h)
+    }
 
     fun setScreen(s: LinkProtocol.Screen) { screen = s; invalidate() }
 
@@ -449,12 +456,13 @@ class LinkMirrorView(
     }
 
     override fun onKeyDown(kc: Int, ev: KeyEvent): Boolean {
-        if (kc == KeyEvent.KEYCODE_BACK) return super.onKeyDown(kc, ev)
+        // Volume keys keep their normal job on the guest phone.
+        if (kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_VOLUME_UP || kc == KeyEvent.KEYCODE_VOLUME_DOWN) return super.onKeyDown(kc, ev)
         sendKey(KeyEvent.ACTION_DOWN, kc, ev.metaState); return true
     }
 
     override fun onKeyUp(kc: Int, ev: KeyEvent): Boolean {
-        if (kc == KeyEvent.KEYCODE_BACK) return super.onKeyUp(kc, ev)
+        if (kc == KeyEvent.KEYCODE_BACK || kc == KeyEvent.KEYCODE_VOLUME_UP || kc == KeyEvent.KEYCODE_VOLUME_DOWN) return super.onKeyUp(kc, ev)
         sendKey(KeyEvent.ACTION_UP, kc, ev.metaState); return true
     }
 

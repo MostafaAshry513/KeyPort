@@ -11,6 +11,14 @@ class FindAuditTest {
         assertEquals("\uD83D", TextOps.dropLastCodePoint("\uD83D\uD83D"))   // a lone high surrogate before: only one unit
     }
 
+    @Test fun stringBuilderBackspaceDropsAWholeEmoji() {
+        val sb = StringBuilder("ab\uD83D\uDE00")
+        TextOps.dropLastCodePoint(sb); assertEquals("ab", sb.toString())
+        TextOps.dropLastCodePoint(sb); assertEquals("a", sb.toString())
+        TextOps.dropLastCodePoint(sb); assertEquals("", sb.toString())
+        TextOps.dropLastCodePoint(sb); assertEquals("", sb.toString())   // empty is a no-op
+    }
+
     @Test fun findFieldBackspaceDropsAWholeEmoji() {
         val f = FindField(); f.text = "x\uD83D\uDE00"; f.fresh = false
         f.backspace(); assertEquals("x", f.text)

@@ -147,7 +147,7 @@ object LinkProtocol {
         val out = java.io.ByteArrayOutputStream(10 + title.size + body.size)
         val w = DataOutputStream(out)
         w.writeShort(s.cols); w.writeShort(s.rows); w.writeShort(s.cursorCol); w.writeShort(s.cursorRow)
-        w.writeByte(title.size); w.write(title)
+        w.writeShort(title.size); w.write(title)
         w.writeInt(body.size); w.write(body)
         w.flush()
         return out.toByteArray()
@@ -157,9 +157,11 @@ object LinkProtocol {
         val r = DataInputStream(java.io.ByteArrayInputStream(b))
         val cols = r.readShort().toInt(); val rows = r.readShort().toInt()
         val cc = r.readShort().toInt(); val cr = r.readShort().toInt()
-        val tl = r.readByte().toInt()
+        val tl = r.readShort().toInt() and 0xFFFF
+        require(tl <= r.available()) { "screen title length past the message end" }
         val title = ByteArray(tl).also { r.readFully(it) }.toString(Charsets.UTF_8)
         val bl = r.readInt()
+        require(bl >= 0 && bl <= r.available()) { "screen body length past the message end" }
         val body = ByteArray(bl).also { r.readFully(it) }.toString(Charsets.UTF_8)
         val lines = if (body.isEmpty()) List(rows) { "" } else body.split("\n")
         return Screen(cols, rows, cc, cr, title, lines)
