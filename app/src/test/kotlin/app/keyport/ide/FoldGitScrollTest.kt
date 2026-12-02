@@ -105,7 +105,8 @@ class FoldGitScrollTest {
         Canvas(bmp).also { ed.draw(it) }
         val top2 = ed.layout.getCharLayoutOffset(1, 0)[0].toInt() - ed.rowHeight
         assertTrue("first row of wrapped line 2", isGreen(bmp.getPixel(gx, top2 + ed.rowHeight / 2)))
-        assertTrue("second row of wrapped line 2 (rows=${ed.layout.getRowCountForLine(1)} bottom=${ed.layout.getCharLayoutOffset(1, 400)[0]} rh=${ed.rowHeight} top2=$top2)", isGreen(bmp.getPixel(gx, top2 + ed.rowHeight * 3 / 2)))
+        val bottom2 = ed.layout.getCharLayoutOffset(1, ed.text.getColumnCount(1))[0].toInt()
+        assertTrue("last row of wrapped line 2 (bottom=$bottom2 top=$top2 rh=${ed.rowHeight})", isGreen(bmp.getPixel(gx, bottom2 - ed.rowHeight / 2)))
         val top5 = ed.layout.getCharLayoutOffset(4, 0)[0].toInt() - ed.rowHeight
         assertTrue("line 5", isGreen(bmp.getPixel(gx, top5 + ed.rowHeight / 2)))
         val top3 = ed.layout.getCharLayoutOffset(2, 0)[0].toInt() - ed.rowHeight
