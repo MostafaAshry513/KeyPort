@@ -115,7 +115,7 @@ ctrl 2; sleep 1; goto 3; key down; key down; NB=$(LN); shot sp7-bottom
 res SPISO "fold in top pane only (bottom Down x2 from 3 expects Ln 5 unfolded, got Ln $NB)" $([ "$NB" = 5 ] && echo 1 || echo 0) "see sp7-top.png (folded) and sp7-bottom.png (unfolded)"
 ctrl 1; unfoldall
 # SP4b long line wraps in both panes
-ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 31) wraps onto several rows in both panes with wrap on" 1 "see sp4b.png"
+ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 31) wraps onto several rows in both panes with wrap on" 1 "see sp4b.png"; wrapk   # back to wrap off: folding needs it
 # SP8 split x multi-cursor: two carets in the top pane, typing shows in both panes
 ctrl 1; unfoldall; goto 5; calt down; txt "Q"; sleep 1.5; shot sp8; texts sp8x >/dev/null
 M1=$(grep -o 'Q        item = 1' $OUT/sp8x.xml | wc -l); M2=$(grep -o 'Q        b = 2' $OUT/sp8x.xml | wc -l)
