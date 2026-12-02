@@ -1108,11 +1108,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                             if (focus == Focus.FIND) FindBar()
                             if (focus == Focus.GOTO) {
-                                Text(
-                                    text = "Go to line: $gotoText\u2588   (Enter go, Esc cancel)",
-                                    color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
-                                )
+                                Row(Modifier.fillMaxWidth().background(Color(0xFF393B40)), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Go to line: $gotoText\u2588   (Enter go)",
+                                        color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                        modifier = Modifier.weight(1f).padding(8.dp),
+                                    )
+                                    KpIconButton(KpIcons.CLOSE, 16.dp, "Close go to line", Modifier.padding(end = 4.dp)) { goFocus(Focus.EDITOR) }
+                                }
                             }
                             if (sigText.isNotEmpty()) {
                                 Text(
@@ -1497,7 +1500,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun FindBar() {
         FindBarView(findText, !inReplField, findInfo, caseSens, useRegex, if (replMode) replText else null,
-            androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) })
+            androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) }, onClose = { goFocus(Focus.EDITOR) })
     }
 
     @androidx.compose.runtime.Composable
@@ -1521,7 +1524,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             paletteSel = i
             val r = palRows.getOrNull(i)
             if (r != null && r.stay) r.run() else { goFocus(Focus.EDITOR); r?.run?.invoke() }
-        })
+        }, onClose = { goFocus(Focus.EDITOR) })
     }
 
     @androidx.compose.runtime.Composable

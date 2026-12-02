@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import org.junit.Assert.*
@@ -30,6 +32,23 @@ class S8Test {
         rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, null, true) } }
         rule.waitForIdle()
         assertTrue("h=${rule.onRoot().getBoundsInRoot().height}", rule.onRoot().getBoundsInRoot().height <= 30.dp)
+    }
+
+    @Test fun findBarCloseButtonCallsOnCloseAndKeepsCompactHeight() {
+        var closed = 0
+        rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, null, true, onClose = { closed++ }) } }
+        rule.waitForIdle()
+        assertTrue("h=${rule.onRoot().getBoundsInRoot().height}", rule.onRoot().getBoundsInRoot().height <= 30.dp)
+        rule.onNodeWithContentDescription("Close find").performClick()
+        assertEquals(1, closed)
+    }
+
+    @Test fun paletteCloseButtonCallsOnClose() {
+        var closed = 0
+        rule.setContent { PaletteView("> ", "", listOf("a", "b"), 0, onClose = { closed++ }) }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Close palette").performClick()
+        assertEquals(1, closed)
     }
 
     @Test fun compactFindReplaceBarIsTwoTightRows() {
