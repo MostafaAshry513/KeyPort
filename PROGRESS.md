@@ -42,3 +42,4 @@ kp-lsp3: remote LSP review fixes. Typing is synced to the server (debounced), so
 - kp-fix8: folds drop carets they hide and Ctrl+Alt+Up/Down skip folded lines, git gutter refresh per split pane, diagnostics squiggles in both panes, per-file remote LSP warm flag, RTL and multi-line extra selections drawn per character, rail icons and labels identical collapsed vs open
 - kp-fix9: extra selections draw on the right wrapped row, skip off-screen lines and bound the draw cost; new command Terminal: Show SSH Public Key (works from the local shell)
 - kp-shim: typing ssh [user@host] or key in the local ash shell now works (shell functions hand off through the window title); palette commands kept
+- kp-shim2: ssh/key shims carry a per-session secret and a counter (forged output cannot start ssh, every call fires), flags refused, target validated
