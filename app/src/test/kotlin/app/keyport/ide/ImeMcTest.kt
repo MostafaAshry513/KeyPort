@@ -23,6 +23,11 @@ class ImeMcTest {
         ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(900, android.view.View.MeasureSpec.EXACTLY))
         ed.layout(0, 0, 1080, 900)
         ed.requestFocus()
+        // Sora lays out on a background thread and reports not-editable until it finishes;
+        // wait for it, then force-clear the flag if Robolectric never ran the thread.
+        val t0 = System.currentTimeMillis()
+        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) Thread.sleep(10)
+        if (!ed.isEditable) ed.setLayoutBusy(false)
         ed.setSelection(0, 2)
         ed.addCaretLine(true)
         return ed
