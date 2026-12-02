@@ -875,6 +875,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun SettingsScreen() {
         // The panel leaves the editor visible (right half in landscape, top part in portrait, no dimming), so a theme or font change is seen as it is made.
+        androidx.compose.runtime.LaunchedEffect(Unit) {   // the soft keyboard would leave the panel a sliver of the screen
+            androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val land = maxWidth > maxHeight
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSettingsUi = false })
