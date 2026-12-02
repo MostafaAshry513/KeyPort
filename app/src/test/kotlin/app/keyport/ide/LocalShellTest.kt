@@ -38,14 +38,21 @@ class LocalShellTest {
         assertTrue("font file ${f.absolutePath}", f.exists() && f.length() > 100_000)
     }
 
-    @Test fun sshAndKeyShimsMapToTerminalCommands() {
-        assertEquals("ssh qa@host:22", LocalShell.shimCommand("KPSSH qa@host:22"))
-        assertEquals("ssh", LocalShell.shimCommand("KPSSH"))
-        assertEquals("key", LocalShell.shimCommand("KPKEY"))
-        assertEquals(null, LocalShell.shimCommand("vim notes.txt"))
-        assertEquals(null, LocalShell.shimCommand(null))
-        val rc = LocalShell.rc(true)
-        assertTrue(rc.contains("ssh() {") && rc.contains("key() {") && rc.contains("\\033]2;KPSSH"))
-        assertTrue(!LocalShell.rc(false).contains("ssh() {"))
+    @Test fun sshAndKeyShimsNeedTheSessionToken() {
+        val t = "abc123"
+        assertEquals("ssh qa@host:22", LocalShell.shimCommand("KP:abc123:4:ssh:qa@host:22", t))
+        assertEquals("ssh", LocalShell.shimCommand("KP:abc123:1:ssh:", t))
+        assertEquals("key", LocalShell.shimCommand("KP:abc123:2:key:", t))
+        assertEquals(null, LocalShell.shimCommand("KP:wrong:4:ssh:evil@x", t))      // a title from untrusted output
+        assertEquals(null, LocalShell.shimCommand("KPSSH evil@x", t))
+        assertEquals(null, LocalShell.shimCommand("KP:abc123:4:ssh:-oProxyCommand=x", t))
+        assertEquals(null, LocalShell.shimCommand("KP:abc123:4:ssh:a b", t))
+        assertEquals(null, LocalShell.shimCommand("KP:abc123:4:key:extra", t))
+        assertEquals(null, LocalShell.shimCommand("KP::1:key:", ""))
+        assertEquals(null, LocalShell.shimCommand("vim notes.txt", t))
+        assertEquals(null, LocalShell.shimCommand(null, t))
+        val rc = LocalShell.rc(true, t)
+        assertTrue(rc.contains("ssh() {") && rc.contains("key() {") && rc.contains("KP:abc123:"))
+        assertTrue(!LocalShell.rc(false, t).contains("ssh() {"))
     }
 }

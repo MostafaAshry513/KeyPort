@@ -61,23 +61,35 @@ object LocalShell {
     fun args(shell: String, rcPath: String): Array<String> =
         when { shell == TERMUX_BASH -> arrayOf("bash", "--rcfile", rcPath); isBusybox(shell) -> arrayOf("busybox", "ash"); else -> arrayOf("sh") }
 
-    /** Startup file: a short prompt that matches the toy prompt colours, and a few aliases. */
-    fun rc(busybox: Boolean = false): String = "PS1='keyport\$ '\nalias ll='ls -l'\nalias la='ls -la'\n" +
-        (if (busybox) SHIMS + "echo \"KeyPort shell: BusyBox ash, tty \$(tty)\"\n" else "")
+    /** Startup file: a short prompt that matches the toy prompt colours, and a few aliases. [token] is this session's secret for the shims. */
+    fun rc(busybox: Boolean = false, token: String = ""): String = "PS1='keyport\$ '\nalias ll='ls -l'\nalias la='ls -la'\n" +
+        (if (busybox) shims(token) + "echo \"KeyPort shell: BusyBox ash, tty \$(tty)\"\n" else "")
 
     /**
-     * `ssh [user@host[:port]]` and `key` typed in the local shell: ash has no ssh client, so these shell functions hand the command to the
-     * terminal pane through the window title (an OSC 2 sequence). The pane then switches to its own prompt and runs it.
+     * `ssh [user@]host[:port]` and `key` typed in the local shell: ash has no ssh client, so these shell functions hand the command to the
+     * terminal pane through the window title (an OSC 2 sequence). The title carries this session's secret [token] and a counter, so
+     * (a) output from a file or a program cannot fake a command, because it cannot know the token, and (b) every call is a new title, so the
+     * terminal always reports the change. Only one plain target is accepted: flags such as -i are refused, the app key is always used.
      */
-    const val TITLE_SSH = "KPSSH"
-    const val TITLE_KEY = "KPKEY"
-    const val SHIMS = "ssh() { printf '\\033]2;$TITLE_SSH %s\\007' \"\$*\"; }\nkey() { printf '\\033]2;$TITLE_KEY\\007'; }\n"
-    /** The shell command the title asks for, or null when it is an ordinary title. */
-    fun shimCommand(title: String?): String? = when {
-        title == null -> null
-        title == TITLE_KEY -> "key"
-        title == TITLE_SSH || title.startsWith("$TITLE_SSH ") -> ("ssh " + title.removePrefix(TITLE_SSH).trim()).trim()
-        else -> null
+    fun shims(token: String): String =
+        "KP_N=0\n" +
+        "ssh() { case \"\$1\" in -*) echo \"ssh: flags are not supported, use: ssh [user@]host[:port] (the KeyPort key is used)\"; return 1;; esac\n" +
+        "  [ \$# -le 1 ] || { echo \"usage: ssh [user@]host[:port]\"; return 1; }\n" +
+        "  KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:ssh:%s\\007' \"\$KP_N\" \"\$(printf %s \"\$1\" | tr -cd 'A-Za-z0-9._@:-')\"; }\n" +
+        "key() { KP_N=\$((KP_N+1)); printf '\\033]2;KP:$token:%s:key:\\007' \"\$KP_N\"; }\n"
+
+    private val TARGET = Regex("[A-Za-z0-9._@:-]{1,200}")
+
+    /** The shell command a title asks for, or null when it is an ordinary title, has the wrong token or a bad target. */
+    fun shimCommand(title: String?, token: String): String? {
+        if (title == null || token.isEmpty()) return null
+        val p = title.split(':', limit = 5)
+        if (p.size != 5 || p[0] != "KP" || p[1] != token || p[2].toIntOrNull() == null) return null
+        return when (p[3]) {
+            "key" -> if (p[4].isEmpty()) "key" else null
+            "ssh" -> if (p[4].isEmpty()) "ssh" else if (!p[4].startsWith("-") && TARGET.matches(p[4])) "ssh " + p[4] else null
+            else -> null
+        }
     }
 
     fun title(shell: String) = when { shell == TERMUX_BASH -> "shell (bash)"; isBusybox(shell) -> "shell (ash)"; else -> "shell (sh)" }
