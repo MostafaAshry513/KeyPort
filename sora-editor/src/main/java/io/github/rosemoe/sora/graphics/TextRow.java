@@ -629,6 +629,12 @@ public class TextRow {
         } else {
             float runAdvanceLeft = Math.max(0, ctx.minOffset - offset) - paint.getSpaceWidth();
             float runAdvanceRight = Math.min(width, ctx.maxOffset - offset) + paint.getSpaceWidth();
+            if (isRtl) {
+                // Advances are measured from the logical start of the run, which sits at the visual right end of an RTL run
+                float visualLeft = runAdvanceLeft, visualRight = runAdvanceRight;
+                runAdvanceLeft = width - visualRight;
+                runAdvanceRight = width - visualLeft;
+            }
             int boundForLeft = findOffsetByAdvanceCacheable(paintStart, paintEnd, contextStart, contextEnd, isRtl, runAdvanceLeft);
             int boundForRight = findOffsetByAdvanceCacheable(paintStart, paintEnd, contextStart, contextEnd, isRtl, runAdvanceRight);
             int commitStart = Math.min(boundForLeft, boundForRight);
