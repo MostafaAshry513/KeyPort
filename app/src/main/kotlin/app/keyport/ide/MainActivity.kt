@@ -586,10 +586,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private var debugTerm: TerminalPane? = null
+    /** Set once the first (Pdb) prompt appears: before it, keys must not end the debug session (pdb is still starting). */
+    private var debugSawPrompt = false
 
     private fun debugRun(cmd: String, cwd: String) {
         if (runInTerminal(cmd, cwd)) {
-            debugTerm = term
+            debugTerm = term; debugSawPrompt = false
             toast("pdb: F10 next, F11 step, Shift+F11 return, F6 continue, Shift+F6 quit")
         }
     }
@@ -1529,9 +1531,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (event.action == KeyEvent.ACTION_DOWN) debugTerm?.let { dt ->
             if (!terms.contains(dt)) debugTerm = null
             else if (dt.isConnected && DebugKeys.atPdbPrompt(dt.recentLines(6))) {
+                debugSawPrompt = true
                 val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
                 if (pc != null) { pdbKey(pc); return true }
-            } else if (dt.isConnected) debugTerm = null   // pdb has ended: F6 cycles focus again
+            } else if (dt.isConnected && debugSawPrompt) { debugTerm = null; debugSawPrompt = false }   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
