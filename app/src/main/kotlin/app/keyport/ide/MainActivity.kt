@@ -206,13 +206,31 @@ class MainActivity : ComponentActivity() {
     private fun showSidePanel(p: SidePanel) {
         sidePanel = p
         sidebar = true
-        if (p == SidePanel.EXPLORER) goFocus(Focus.TREE)
+        if (p == SidePanel.EXPLORER) goFocus(Focus.TREE) else { panelSel = 0; goFocus(Focus.PANEL) }
     }
 
-    private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO, TERMINAL }
+    private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO, TERMINAL, PANEL }
     private var focus by mutableStateOf(Focus.EDITOR)
     private var query by mutableStateOf("")
     private var paletteSel by mutableIntStateOf(0)
+    // Keyboard selection inside the Search / Git / Run / Devices panels. Rows register their action in composition order.
+    private var panelSel by mutableIntStateOf(0)
+    private val panelActs = ArrayList<() -> Unit>()
+    private var panelCount = 0
+    private fun panelBegin() { panelCount = 0 }
+    private fun panelVisible() = sidebar && sidePanel != SidePanel.EXPLORER
+    private fun panelKey(event: KeyEvent) {
+        if (event.isCtrlPressed || event.isAltPressed) return
+        val n = panelActs.size.coerceAtMost(panelCount.coerceAtLeast(1))
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> panelSel = (panelSel + 1).coerceAtMost(n - 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> panelSel = (panelSel - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_MOVE_HOME -> panelSel = 0
+            KeyEvent.KEYCODE_MOVE_END -> panelSel = (n - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> panelActs.getOrNull(panelSel)?.invoke()
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+        }
+    }
     private var matches by mutableStateOf<List<Entry>>(emptyList())
     private enum class SidePanel { EXPLORER, SEARCH, GIT, RUN, DEVICES }
 
@@ -1287,8 +1305,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     @androidx.compose.runtime.Composable
     private fun PanelRow(label: String, info: String = "", onTap: () -> Unit) {
+        val idx = panelCount++
+        if (idx < panelActs.size) panelActs[idx] = onTap else panelActs.add(onTap)
+        val sel = focus == Focus.PANEL && panelSel == idx
         Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-            modifier = Modifier.fillMaxWidth().clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
+            modifier = Modifier.fillMaxWidth().background(if (sel) Color(0xFF2E436E) else Color.Transparent).clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
         if (info.isNotEmpty()) Text(info, color = Color(0xFF9DA0A8), fontSize = 10.sp, maxLines = 1,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp))
     }
@@ -1296,7 +1317,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Search panel: the project-search actions in one place (the search itself runs in the palette, as before). */
     @androidx.compose.runtime.Composable
     private fun SearchPanel() {
-        PanelShell("Search") {
+        PanelShell("Search") { panelBegin()
             PanelRow("Find in files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) }
             PanelRow("Replace in files", "") { startReplace(false) }
             PanelRow("Search the server (grep)", "Alt+G") { openPalette(PalMode.RGREP) }
@@ -1306,7 +1327,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Git panel: changes in the server repo, tap to stage/unstage, commit staged. */
     @androidx.compose.runtime.Composable
     private fun GitPanel() {
-        PanelShell("Git") {
+        PanelShell("Git") { panelBegin()
             val tick = gitTick
             var changes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GitChange>?>(null) }
             var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -1327,8 +1348,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         Thread({ runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }; runOnUiThread { gitTick++ } }, "git-commit").start()
                     }
                 }
-                LazyColumn {
-                    items(list.size) { i ->
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for (i in list.indices) {
                         val c = list[i]
                         PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
                             if (c.isStaged) "staged - tap to unstage" else "tap to stage") {
@@ -1346,7 +1367,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Run panel: run the current file and the project's tasks. */
     @androidx.compose.runtime.Composable
     private fun RunPanel() {
-        PanelShell("Run") {
+        PanelShell("Run") { panelBegin()
             PanelRow("Run current file", "F5") { runCurrentFile() }
             PanelRow("Re-run last command", "") { rerunLast() }
             PanelRow("Edit tasks.json", "") { openTasksFile() }
@@ -1358,7 +1379,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Devices panel: the phone-link room - code, linked devices, per-device access, kick. */
     @androidx.compose.runtime.Composable
     private fun DevicesPanel() {
-        PanelShell("Devices") {
+        PanelShell("Devices") { panelBegin()
             val tick = linkTick
             PanelRow(if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
             if (linkHost.running) {
@@ -1663,10 +1684,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (idx < docs.size) { active = idx }
                 return true
             }
+            if (focus == Focus.PANEL) { if (!panelVisible()) goFocus(Focus.EDITOR) else { panelKey(event); return true } }
             if (focus == Focus.TREE && !treeVisible()) goFocus(Focus.EDITOR)
             else if (focus == Focus.TREE) { if (showRemoteTree && remoteTree != null) remoteTreeKey(event) else treeKey(event); return true }
         }
-        if (focus == Focus.TREE) return true
+        if (focus == Focus.TREE || focus == Focus.PANEL) return true
         return super.dispatchKeyEvent(event)
     }
 
@@ -2064,6 +2086,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun focusNextPart(dir: Int) {
         val parts = buildList {
             if (treeVisible()) add(Focus.TREE)
+            if (panelVisible()) add(Focus.PANEL)
             add(Focus.EDITOR)
             if (termOpen) add(Focus.TERMINAL)
         }
