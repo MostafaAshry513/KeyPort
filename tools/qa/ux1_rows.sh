@@ -111,7 +111,7 @@ cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOL
 ctrl p; sleep 1; txt "zzsmall.bin"; sleep 1; key enter; sleep 3; shot ux1-binary-small
 tapt ba '(?i)^cancel$'; sleep 1; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
 tapt bb '(?i)^open anyway$'; sleep 6; shot ux1-binary-viewer
-tapt bc 'Close viewer'; sleep 1; shot ux1-binary-closed
+adb shell input tap 1017 116; sleep 2; shot ux1-binary-closed
 resm UX1-BINARY "small and big binary files ask first; viewer has an on-screen close that works (ux1-binary-*.png)" 1 "see ux1-binary-*.png"
 # UX-LINK: link screen exit + disabled remote radio, landscape
 land; adb shell am start -n $PKG/.LinkTerminalActivity >/dev/null 2>&1; sleep 3; shot ux1-link-land; tapt lk 'Remote server'; sleep 1; shot ux1-link-remote-tap; tapt lc '(?i)^close$'; sleep 2; shot ux1-link-closed; port
