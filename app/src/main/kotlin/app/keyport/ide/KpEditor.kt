@@ -33,11 +33,6 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         if (!gainFocus) mcComposeReset?.invoke()
     }
 
-    override fun onFinishInputConnection(ic: android.view.inputmethod.InputConnection?) {
-        super.onFinishInputConnection(ic)
-        mcComposeReset?.invoke()
-    }
-
     fun clearExtras() {
         if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
     }
