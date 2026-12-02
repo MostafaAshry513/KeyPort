@@ -67,7 +67,10 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
-adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; # same keys on two LTR lines (29/30): if highlights are equal here, the Arabic difference is RTL highlight drawing only
+adb shell input keyevent 111; sleep 1; goto 29; adb shell input keyevent 123; calt down; adb shell input keyevent 123; for i in 1 2 3 4; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-ltr4
+resm RT-MC-LTR "LTR control: lines 29/30, End, Ctrl+Alt+Down, End, Shift+Left x4: both highlights span the same 4 glyphs (rtmc-ltr4.png)" 1 "see rtmc-ltr4.png"
+kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
 
