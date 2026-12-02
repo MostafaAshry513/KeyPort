@@ -36,7 +36,7 @@ class ImeMcTest {
     @Test
     fun shiftLeftGrowsPrimaryAndExtraEqually() {
         val ed = build()
-        ed.clearExtras(); ed.setSelection(0, 2); ed.setSelection(2, 2)
+        ed.clearExtras(); ed.setSelection(0, 2)  // (line, column) = caret at end of line 0
         ed.addCaretLine(true)
         for (n in 1..2) {
             ed.move('L', true)
