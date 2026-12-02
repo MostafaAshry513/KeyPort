@@ -423,17 +423,31 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                         val lineLen = content.getColumnCount(ln)
                         val c0 = if (ln == a.line) a.column else 0
                         val c1 = if (ln == b.line) b.column else lineLen
-                        val y = getCharOffsetY(ln, c0) + offsetY
-                        if (c1 - c0 in 1..400) {
-                            // per character, so right-to-left runs highlight the glyphs they cover (x runs backwards there)
-                            for (c in c0 until c1) {
-                                val x1 = getCharOffsetX(ln, c) + offsetX; val x2 = getCharOffsetX(ln, c + 1) + offsetX
-                                canvas.drawRect(minOf(x1, x2), y - rh, maxOf(x1, x2), y, selPaint)
+                        val yEnd = getCharOffsetY(ln, c1) + offsetY
+                        if (yEnd < 0f || getCharOffsetY(ln, c0) + offsetY - rh > height) continue
+                        // per chunk of characters (one char while the selection is short) so right-to-left runs highlight the glyphs
+                        // they cover and each chunk sits on its own wrapped row; chunks are coarser on long selections to bound the cost
+                        val step = maxOf(1, (c1 - c0 + 119) / 120)
+                        var c = c0
+                        while (c < c1) {
+                            val e = minOf(c1, c + step)
+                            val ys = getCharOffsetY(ln, c) + offsetY
+                            if (ys - rh <= height && ys >= 0f) {
+                                val ye = getCharOffsetY(ln, e) + offsetY
+                                if (ye != ys && step > 1) {
+                                    for (k in c until e) {   // a chunk crossing a wrapped row: fall back to single characters
+                                        val yk = getCharOffsetY(ln, k) + offsetY
+                                        val x1 = getCharOffsetX(ln, k) + offsetX; val x2 = getCharOffsetX(ln, k + 1) + offsetX
+                                        canvas.drawRect(minOf(x1, x2), yk - rh, maxOf(x1, x2), yk, selPaint)
+                                    }
+                                } else {
+                                    val x1 = getCharOffsetX(ln, c) + offsetX; val x2 = getCharOffsetX(ln, e) + offsetX
+                                    canvas.drawRect(minOf(x1, x2), ys - rh, maxOf(x1, x2), ys, selPaint)
+                                }
                             }
-                        } else {
-                            val x1 = getCharOffsetX(ln, c0) + offsetX; val x2 = getCharOffsetX(ln, c1) + offsetX
-                            canvas.drawRect(minOf(x1, x2), y - rh, maxOf(x1, x2), y, selPaint)
+                            c = e
                         }
+                        val y = yEnd
                         if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen) + offsetX; canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
                     }
                 }
