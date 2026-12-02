@@ -123,7 +123,7 @@ P0=$(( T0 * 100 / ${H0:-1} )); P1=$(( T1 * 100 / ${H1:-1} ))
 res UX2-CHROME "landscape: chrome above the editor is ${T0}px of ${H0}px (${P0}%) without the keyboard and ${T1}px (${P1}%) with it; editor height ${EH0}px / ${EH1}px; target top chrome <= 22%" $([ "$T0" -gt 0 ] && [ "$P0" -le 22 ] && [ "$P1" -le 22 ] && echo 1 || echo 0) "see ux2-chrome-land-noime.png ux2-chrome-land-ime.png"
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- Settings panel scrolled to its last row, landscape ----
-adb shell input tap 40 575; sleep 2; shot ux2-settings-land-top
-for i in 1 2 3 4 5 6; do adb shell input swipe 400 560 400 120 200; sleep 0.5; done; shot ux2-settings-land-bottom
+adb shell input tap 60 855; sleep 2; shot ux2-settings-land-top
+for i in 1 2 3 4 5 6; do adb shell input swipe 1300 850 1300 250 200; sleep 0.5; done; shot ux2-settings-land-bottom
 resm UX2-SETTINGS "landscape: Settings panel scrolled to its last row, nothing clipped by the nav bar (ux2-settings-land-bottom.png)" 1 "see ux2-settings-land-top.png ux2-settings-land-bottom.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
