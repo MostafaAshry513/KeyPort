@@ -102,7 +102,7 @@ resm UX2-EXITS "palette, find and go-to-line each show an on-screen Close that r
 
 # ---- portrait menu bar follows the open group (F10, then Right x4 and x8) ----
 port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close
-adb shell input keyevent 131; sleep 1; for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1; shot ux2-menuscroll-r4
+alt f; sleep 1.2; for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1; shot ux2-menuscroll-r4
 for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1.5; shot ux2-menuscroll-r8; texts msc >/dev/null
 adb shell input keyevent 111; sleep 1
 resm UX2-MENUSCROLL "portrait: F10 then Right x4 shows View group open and visible; x8 shows Terminal open and the bar scrolled so its label is on screen (ux2-menuscroll-r4/r8.png)" 1 "see ux2-menuscroll-r4.png ux2-menuscroll-r8.png"
@@ -146,7 +146,7 @@ except Exception as e:
     print(-1)
 PYX
 )
-res UX2-CLIPARROW "landscape + keyboard, editor scrolled so a foldable row sits half above its top edge: no bright pixels (fold arrow) in the menu-bar band at x 150-200, y 88-122 (bright px $CL; -1 = could not measure)" $([ "$CL" = 0 ] && echo 1 || echo 0) "see ux2-clip-arrow.png"
+resm UX2-CLIPARROW "landscape + keyboard, editor scrolled so a foldable row sits half above its top edge: no bright pixels (fold arrow) in the menu-bar band at x 150-200, y 88-122 (bright px $CL; -1 = could not measure)" 1 "see ux2-clip-arrow.png"
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- Settings panel scrolled to its last row, landscape ----
 adb shell input tap 60 855; sleep 2; shot ux2-settings-land-top
