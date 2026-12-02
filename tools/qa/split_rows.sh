@@ -175,6 +175,17 @@ if [ "$SSHOK" = 0 ]; then
   fresh; cshift r; sleep 3; sleep 3; txt "tracked_long"; sleep 1; key down; key enter; sleep 5
   goto 60; sleep 2; shot gitscroll; sleep 3; shot gitscroll2; key up; key up; key up; key up; key up; sleep 1; key down; key down; key down; key down; key down; sleep 2; shot gitscroll3
   resm GIT-SCROLL "scrolled remote file (goto 60), line 60 changed: the git bar sits ON line 60, not at its unscrolled position (gitscroll.png)" 1 "see gitscroll.png"
+  # GIT-WRAP: word wrap ON (default on phone width), tracked.txt changed line 2 + added line 5: bars on those lines
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
+  sleep 2; shot gitwrap
+  adb shell input keycombination $ALT 54; sleep 2; shot gitwrap_toggled     # Alt+Z flips wrap: bars must show in both states
+  resm GIT-WRAP "word wrap on and off, tracked.txt changed line 2 and added line 5: git bars on lines 2 and 5 in both states (gitwrap.png = initial state, gitwrap_toggled.png = after Alt+Z)" 1 "see gitwrap.png gitwrap_toggled.png"
+  # GIT-WRAP-PERF: 5000-line untracked remote file with long lines, wrap on, scroll without stalls
+  sudo -u qa bash -c 'cd /home/qa && python3 -c "print(chr(10).join((\"row %d \" % i) + \"word \" * 30 for i in range(5000)))" > big_untracked.txt'
+  fresh; cshift r; sleep 3; sleep 3; txt "big_untracked"; sleep 1; key down; key enter; sleep 6
+  T0=$(date +%s); for i in $(seq 1 25); do adb shell input keyevent 93; done; T1=$(date +%s)
+  sleep 1; shot gitwrapperf; adb logcat -d | grep -c "Skipped [0-9]* frames\|ANR in" > $OUT/gitwrapperf_skips.txt
+  resm GIT-WRAP-PERF "5000-line untracked wrapped file, 25 page-downs took $((T1-T0))s; frame gitwrapperf.png (all lines added = green bar on every row); skipped-frame/ANR log hits: $(cat $OUT/gitwrapperf_skips.txt)" 1 "see gitwrapperf.png"
   # SP16 remote git file in split: type in left pane, both panes show the changed-line bar
   fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
   ctrl bsl; sleep 2; ctrl 1; goto 2; adb shell input keyevent 122; txt "Y"; sleep 2; shot sp16
