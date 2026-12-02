@@ -156,6 +156,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** X inside the gutter slot between the line numbers and the divider; [k] 0..1 runs left to right. The slot is [dividerMarginLeft] wide. */
     private fun gutterX(k: Float) = measureTextRegionOffset() - dividerMarginRight - dividerWidth - dividerMarginLeft + dividerMarginLeft * k
 
+    /** Git change bars live in the divider slot at k=0.72 (fold arrows own k=0.28). */
+    private fun gitMarkX() = gutterX(0.72f)
+
     private fun reserveGutterSlot() { if (rowHeight > 0) setDividerMargin(rowHeight * 1.0f, dividerMarginRight) }
 
     override fun setTextSize(textSize: Float) { super.setTextSize(textSize); reserveGutterSlot() }
@@ -191,12 +194,14 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val rh = rowHeight.toFloat()
         val fl = layout as? FoldingLayout ?: return
         val w = resources.displayMetrics.density * 3f
+        // The bar sits in the divider slot, right of the fold arrows: at x=0 it covered the first line-number digit.
+        val x = gitMarkX()
         for (h in marks) {
             if (h.newCount == 0) {
                 val line = (h.newStart - 1).coerceIn(0, text.lineCount - 1)
                 val y = fl.rowOfLine(line) * rh
                 if (y < drawOffY - rh || y > drawOffY + height + rh) continue
-                canvas.drawRect(0f, y - w / 2f, w * 3f, y + w / 2f, gmDel)
+                canvas.drawRect(x, y - w / 2f, x + w * 3f, y + w / 2f, gmDel)
             } else {
                 for (k in 0 until h.newCount) {
                     val line = h.newStart - 1 + k
@@ -204,7 +209,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                     if (fl.isHidden(line)) continue
                     val y = fl.rowOfLine(line) * rh
                     if (y < drawOffY - rh || y > drawOffY + height + rh) continue
-                    canvas.drawRect(0f, y, w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
+                    canvas.drawRect(x, y, x + w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
                 }
             }
         }
@@ -237,7 +242,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val arrowPath = android.graphics.Path()
 
     private fun drawFoldArrows(canvas: Canvas) {
-        val fl = layout as? FoldingLayout ?: return
+        val fl = layout as? FoldingLayout
+        if (fl == null) { drawFoldArrowsDisabled(canvas); return }
         if (!isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
         val first = (drawOffY / rh).toInt().coerceAtLeast(0)
@@ -256,6 +262,31 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
             arrowPath.close()
             canvas.drawPath(arrowPath, arrowPaint)
+        }
+    }
+
+    /** Word wrap disables folding (a folded range cannot span wrapped rows): draw the foldable lines' arrows dimmed so the gutter does not look broken. */
+    private val arrowPaintOff = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x338A9099; style = Paint.Style.FILL }
+    private fun drawFoldArrowsDisabled(canvas: Canvas) {
+        if (!isLineNumberEnabled) return
+        val lay = layout ?: return
+        val rh = rowHeight.toFloat()
+        val starts = HashSet<Int>()
+        for (r in foldable()) starts.add(r.startLine)
+        if (starts.isEmpty()) return
+        val s = rh * 0.16f
+        val first = (drawOffY / rh).toInt().coerceAtLeast(0)
+        val last = minOf(((drawOffY + height) / rh).toInt() + 1, lay.rowCount - 1)
+        for (row in first..last) {
+            val line = try { lay.getRowAt(row).lineIndex } catch (_: Exception) { continue }
+            if (line !in starts) continue
+            if (row > 0 && (try { lay.getRowAt(row - 1).lineIndex } catch (_: Exception) { -1 }) == line) continue
+            val cx = gutterX(0.28f)
+            val cy = row * rh + rh / 2f
+            arrowPath.reset()
+            arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f)
+            arrowPath.close()
+            canvas.drawPath(arrowPath, arrowPaintOff)
         }
     }
 
