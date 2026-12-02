@@ -66,6 +66,21 @@ class FoldGitScrollTest {
     }
 
     @Test
+    fun gitBarStraddlingTheTopEdgeIsClamped() {
+        val ed = build()
+        ed.gitMarks = listOf(GitHunk(21, 1, 0))
+        val rh = ed.rowHeight
+        val gx = (ed.measureTextRegionOffset() - ed.dividerMarginRight - ed.dividerWidth - ed.dividerMarginLeft + ed.dividerMarginLeft * 0.72f).toInt() + 1
+        ed.scroller.startScroll(0, 0, 0, rh * 20 + rh / 2)   // line 21 is half above the editor's top edge
+        ed.scroller.abortAnimation()
+        val margin = 100
+        val bmp = Bitmap.createBitmap(822, 1200 + margin, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).also { it.translate(0f, margin.toFloat()); it.translate(-ed.scrollX.toFloat(), -ed.scrollY.toFloat()); ed.draw(it) }
+        assertTrue("the visible half of the bar is drawn", isGreen(bmp.getPixel(gx, margin + 2)))
+        for (y in 0 until margin) assertFalse("no bar above the editor at y=$y", isGreen(bmp.getPixel(gx, y)))
+    }
+
+    @Test
     fun gitBarsFollowScroll() {
         val ed = build()
         ed.gitMarks = listOf(GitHunk(21, 1, 0))
