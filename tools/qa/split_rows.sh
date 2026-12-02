@@ -186,6 +186,9 @@ if [ "$SSHOK" = 0 ]; then
   T0=$(date +%s); for i in $(seq 1 25); do adb shell input keyevent 93; done; T1=$(date +%s)
   sleep 1; shot gitwrapperf; adb logcat -d | grep -c "Skipped [0-9]* frames\|ANR in" > $OUT/gitwrapperf_skips.txt
   resm GIT-WRAP-PERF "5000-line untracked wrapped file, 25 page-downs took $((T1-T0))s; frame gitwrapperf.png (all lines added = green bar on every row); skipped-frame/ANR log hits: $(cat $OUT/gitwrapperf_skips.txt)" 1 "see gitwrapperf.png"
+  # GIT-WRAP-CLIP: scroll so a multi-row changed line straddles the top edge: nothing may bleed into the tab strip
+  for i in $(seq 1 3); do adb shell input keyevent 20; done; adb shell input swipe 400 1200 400 1100 600; sleep 1; shot gitwrapclip
+  resm GIT-WRAP-CLIP "wrap on, big_untracked scrolled by a partial row so a wrapped changed line straddles the top edge: tab strip clean (gitwrapclip.png)" 1 "see gitwrapclip.png"
   # SP16 remote git file in split: type in left pane, both panes show the changed-line bar
   fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
   ctrl bsl; sleep 2; ctrl 1; goto 2; adb shell input keyevent 122; txt "Y"; sleep 2; shot sp16
