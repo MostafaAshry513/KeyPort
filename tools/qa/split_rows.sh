@@ -170,6 +170,11 @@ if [ "$SSHOK" = 0 ]; then
   palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10b
   palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10c
   resm SP10 "split x git gutter: tracked.txt changed line 2 and added line 5: bars visible in the focused pane (sp10a), gone after one toggle (sp10b), back after the second (sp10c)" 1 "see sp10a/b/c.png"
+  # GIT-SCROLL: scrolled remote file, changed line 60: the git bar must sit ON line 60
+  sudo -u qa bash -c 'cd /home/qa && seq 1 100 | sed "s/.*/line &/" > tracked_long.txt && git add tracked_long.txt && git commit -qm long && sed -i "60s/.*/line 60 changed/" tracked_long.txt'
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked_long"; sleep 1; key down; key enter; sleep 5
+  goto 60; sleep 2; shot gitscroll
+  resm GIT-SCROLL "scrolled remote file (goto 60), line 60 changed: the git bar sits ON line 60, not at its unscrolled position (gitscroll.png)" 1 "see gitscroll.png"
   # SP16 remote git file in split: type in left pane, both panes show the changed-line bar
   fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
   ctrl bsl; sleep 2; ctrl 1; goto 2; adb shell input keyevent 122; txt "Y"; sleep 2; shot sp16
