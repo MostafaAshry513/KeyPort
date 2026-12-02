@@ -193,11 +193,15 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val gmChg = Paint().apply { color = 0xFF4C9BE8.toInt(); style = Paint.Style.FILL }
     private val gmDel = Paint().apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
 
+    /** Word wrap uses the stock layout: a line spans several rows, offsets are content coordinates (row bottom in [0]). */
+    private fun wrapRowTop(line: Int): Float = layout.getCharLayoutOffset(line, 0)[0] - rowHeight
+    private fun wrapRowBottom(line: Int): Float = layout.getCharLayoutOffset(line, text.getColumnCount(line))[0]
+
     private fun drawGitMarks(canvas: Canvas) {
         val marks = gitMarks
         if (marks.isEmpty() || !isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
-        val fl = layout as? FoldingLayout ?: return
+        val fl = layout as? FoldingLayout
         val w = resources.displayMetrics.density * 3f
         // The bar sits in the divider slot, right of the fold arrows: at x=0 it covered the first line-number digit.
         val x = gitMarkX()
@@ -205,17 +209,18 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         for (h in marks) {
             if (h.newCount == 0) {
                 val line = (h.newStart - 1).coerceIn(0, text.lineCount - 1)
-                val y = fl.rowOfLine(line) * rh - drawOffY
+                val y = (if (fl != null) fl.rowOfLine(line) * rh else wrapRowTop(line)) - drawOffY
                 if (y < -rh || y > height + rh) continue
                 canvas.drawRect(x, y - w / 2f, x + w * 3f, y + w / 2f, gmDel)
             } else {
                 for (k in 0 until h.newCount) {
                     val line = h.newStart - 1 + k
                     if (line >= text.lineCount) break
-                    if (fl.isHidden(line)) continue
-                    val y = fl.rowOfLine(line) * rh - drawOffY
-                    if (y < -rh || y > height + rh) continue
-                    canvas.drawRect(x, y, x + w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
+                    if (fl != null && fl.isHidden(line)) continue
+                    val top = (if (fl != null) fl.rowOfLine(line) * rh else wrapRowTop(line)) - drawOffY
+                    val bottom = if (fl != null) top + rh else wrapRowBottom(line) - drawOffY
+                    if (bottom < 0 || top > height) continue
+                    canvas.drawRect(x, top, x + w, bottom, if (h.oldCount == 0) gmAdd else gmChg)
                 }
             }
         }
