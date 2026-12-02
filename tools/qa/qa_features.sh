@@ -124,8 +124,8 @@ rtl_run() { # wrap(true|false) tag
   adb shell am start -a android.intent.action.VIEW -d "file:///data/data/$PKG/files/ar.txt" -t text/plain -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 2
   shot "RT-wrap-$1"
-  # RT4: the long Arabic line must show glyphs without scrolling (unique colours in the line-2 band of the 1080x2400 screenshot, text colour vs background)
-  local uc; uc=$(convert "$OUT/RT-wrap-$1.png" -crop 1000x60+80+405 +repage -unique-colors -format %k info: 2>/dev/null || echo 0)
+  # RT4: the long Arabic line must show glyphs without scrolling (unique colours in the line-2 band of the 719x1598 emulator screenshot, text colour vs background)
+  local uc; uc=$(convert "$OUT/RT-wrap-$1.png" -crop 600x22+90+276 +repage -unique-colors -format %k info: 2>/dev/null || echo 0)
   res "RT4-$2" "Arabic file, wrap $1: the long Arabic line 2 draws glyphs in the visible area at scroll 0 ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-wrap-$1.png"
   for i in 1 2 3 4 5; do adb shell input keyevent 22; sleep 0.3; done; sleep 1
   local c1; c1=$(status rt1)
