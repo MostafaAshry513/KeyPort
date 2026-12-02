@@ -439,6 +439,15 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 if (active && event.action == android.view.KeyEvent.ACTION_UP &&
                     (event.keyCode == android.view.KeyEvent.KEYCODE_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_FORWARD_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER)) return true
                 // Soft keyboards deliver letters, digits, space and punctuation as plain key events too: type them at every caret.
+                if (active && event.keyCode == android.view.KeyEvent.KEYCODE_TAB && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+                    // Like the hardware path: the indent unit (not a literal tab) at every caret; Shift+Tab or a selection falls through to indent/outdent.
+                    if (!event.isShiftPressed && !anySelection()) {
+                        if (event.action == android.view.KeyEvent.ACTION_DOWN) { mcPrev = ""; type(IndentStyle.unit) }
+                        return true
+                    }
+                    return super.sendKeyEvent(event)
+                }
+                if (active && event.action == android.view.KeyEvent.ACTION_MULTIPLE && !event.characters.isNullOrEmpty()) { mcPrev = ""; type(event.characters); return true }
                 if (active && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
                     val u = event.getUnicodeChar(event.metaState and android.view.KeyEvent.META_SHIFT_MASK)
                     if (u > 0 && (u and android.view.KeyCharacterMap.COMBINING_ACCENT) == 0) {
