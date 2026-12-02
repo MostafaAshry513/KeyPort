@@ -142,7 +142,8 @@ class Workspace(private val context: Context, val treeUri: Uri) {
 
     /** Creates a file or folder; returns the new uri or null. Call off the main thread. */
     /** True when [parentDocId] already holds an entry called [name] (SAF would silently rename a collision to "name (1)"). */
-    fun nameTaken(parentDocId: String, name: String): Boolean = list(parentDocId, "").any { it.name.equals(name, ignoreCase = true) }
+    fun nameTaken(parentDocId: String, name: String, exceptDocId: String? = null): Boolean =
+        list(parentDocId, "").any { it.docId != exceptDocId && it.name.equals(name, ignoreCase = true) }
 
     fun create(parentDocId: String, name: String, dir: Boolean): Uri? = try {
         DocumentsContract.createDocument(context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(treeUri, parentDocId),
