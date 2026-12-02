@@ -118,7 +118,10 @@ ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 3
 ctrl 1; unfoldall; goto 5; calt down; txt "Q"; sleep 1.5; shot sp8; texts sp8x >/dev/null
 M1=$(grep -o 'Q        item = 1' $OUT/sp8x.xml | wc -l); M2=$(grep -o 'Q        b = 2' $OUT/sp8x.xml | wc -l)
 res SP8 "split x multi-cursor: Q at column 1 of lines 5 and 6 and mirrored in the other pane (Qitem nodes $M1, Qb nodes $M2, expect 2 each)" $([ "$M1" -ge 2 ] && [ "$M2" -ge 2 ] && echo 1 || echo 0) "see sp8.png"
-key esc; ctrl z; sleep 1
+key esc; ctrl z; sleep 1.5; shot sp13; texts sp13x >/dev/null
+U1=$(grep -o 'Q        item = 1' $OUT/sp13x.xml | wc -l); U2=$(grep -o '        item = 1' $OUT/sp13x.xml | wc -l)
+V1=$(grep -o 'Q        b = 2' $OUT/sp13x.xml | wc -l)
+res SP13 "Ctrl+Z after SP8 in split reverts both lines in both panes in one undo (Q nodes line5 $U1, line6 $V1 expect 0; original item=1 nodes $U2 expect 2)" $([ "$U1" = 0 ] && [ "$V1" = 0 ] && [ "$U2" -ge 2 ] && echo 1 || echo 0) "see sp13.png"
 # SP11 edit mirror from the bottom pane: type in bottom, top shows it
 ctrl 2; goto 1; adb shell input keyevent 122; txt "MIRR"; sleep 1.5; shot sp11; texts sp11x >/dev/null
 CT=$(grep -o 'MIRRimport os' $OUT/sp11x.xml | wc -l)
