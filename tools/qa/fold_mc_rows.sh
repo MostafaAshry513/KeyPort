@@ -92,6 +92,7 @@ for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
 python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for i in range(1, 40)))" >> /tmp/sp.py
 python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u0641\u064a \u0643\u064a\u0628\u0648\u0631\u062a']*14))" >> /tmp/sp.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
+head -14 /tmp/sp.py > /tmp/zzime.py; adb push /tmp/zzime.py /sdcard/Documents/kpproj/zzime.py >/dev/null
 seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/zzscroll200.py; adb push /tmp/zzscroll200.py /sdcard/Documents/kpproj/zzscroll200.py >/dev/null
 python3 -c "print('\n'.join('def f%d():\n    return %d' % (i, i) for i in range(60)))" > /tmp/zzfoldlong.py; adb push /tmp/zzfoldlong.py /sdcard/Documents/kpproj/zzfoldlong.py >/dev/null   # pushed BEFORE the project opens so the file index has them
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
@@ -107,6 +108,7 @@ res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible lin
 key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At Caret"; sleep 1; shot sp15b; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
 Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
 res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
+fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
 # IME-MC: carets on lines 5 and 6, type x on the SOFT keyboard: x must land at both carets
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -119,6 +121,7 @@ else
   shot imemc
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (soft keyboard key not found in dump; check manually)" 0 "see imemc.png (keyboard state)"
 fi
+fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
 # IME-MC2: two carets, type teh on the soft keyboard, accept the autocorrect suggestion: both carets get the fix
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
@@ -128,14 +131,15 @@ texts im20 >/dev/null; T0=$(grep -o 'the' $OUT/im20.xml | wc -l)
 OK2=1
 for ch in t e h; do skey "$ch" || OK2=0; done
 if [ $OK2 = 1 ]; then
-  if tapt isug '^the$'; then sleep 1; shot imemc2; texts im21 >/dev/null; T1=$(grep -o 'abthe' $OUT/im21.xml | wc -l)
-    res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' on the soft keyboard: corrected at both carets (abthe nodes $T1, expect 2)" $([ "$T1" = 2 ] && echo 1 || echo 0) "see imemc2.png"
+  if tapt isug '^the$'; then sleep 1; shot imemc2; texts im21 >/dev/null; T1=$(grep -o 'item = 1the\|b = 2the' $OUT/im21.xml | wc -l)
+    res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' on the soft keyboard: corrected at both carets (the at both carets $T1, expect 2)" $([ "$T1" = 2 ] && echo 1 || echo 0) "see imemc2.png"
   else
     shot imemc2; res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (suggestion strip not found in dump; check manually)" 0 "see imemc2.png (strip state)"
   fi
 else
   shot imemc2; res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (soft keyboard keys not found in dump; check manually)" 0 "see imemc2.png (keyboard state)"
 fi
+fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
 # IME-STALE: two carets, type hel on the soft keyboard (do NOT accept), tap elsewhere (extras drop), type world:
 # "world" must appear with nothing deleted; the abandoned "hel" composition must stay on lines 5 and 6
 key esc; unfoldall; goto 5; sleep 1
@@ -151,8 +155,8 @@ if [ $OK3 = 1 ]; then
   OK4=1
   for ch in w o r l d; do skey "$ch" || OK4=0; done
   sleep 1; shot imestale; texts is1 >/dev/null
-  W=$(grep -o 'world' $OUT/is1.xml | wc -l); H=$(grep -o 'abhel' $OUT/is1.xml | wc -l)
-  res IME-STALE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, abhel $H, expect 1 and 2)" $([ "$W" -ge 1 ] && [ "$H" -ge 2 ] && echo 1 || echo 0) "see imestale.png"
+  W=$(grep -o 'world' $OUT/is1.xml | wc -l); H=$(grep -o 'item = 1hel\|b = 2hel' $OUT/is1.xml | wc -l)
+  res IME-STALE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, hel at both carets $H, expect >=1 and 2)" $([ "$W" -ge 1 ] && [ "$H" -ge 2 ] && echo 1 || echo 0) "see imestale.png"
   # part 2: same focus and caret, keyboard hidden mid-word then shown again; typing must not diff against the stale mirror
   key esc; unfoldall; goto 5; sleep 1
   tapt ist3 'item = 1'; sleep 2
@@ -165,8 +169,8 @@ if [ $OK3 = 1 ]; then
     OK6=1
     for ch in w o r l d; do skey "$ch" || OK6=0; done
     sleep 1; shot imestale2; texts is2 >/dev/null
-    W2=$(grep -o 'world' $OUT/is2.xml | wc -l); H2=$(grep -o 'abhel' $OUT/is2.xml | wc -l)
-    res IME-STALE "keyboard hidden mid-word with two carets, shown again, 'world' typed: world inserted, hel NOT deleted (world $W2, abhel $H2)" $([ "$W2" -ge 1 ] && [ "$H2" -ge 2 ] && echo 1 || echo 0) "see imestale2.png"
+    W2=$(grep -o 'world' $OUT/is2.xml | wc -l); H2=$(grep -o 'item = 1hel\|b = 2hel' $OUT/is2.xml | wc -l)
+    res IME-STALE "keyboard hidden mid-word with two carets, shown again, 'world' typed: world inserted, hel NOT deleted (world $W2, hel at both carets $H2, expect >=1 and 2)" $([ "$W2" -ge 1 ] && [ "$H2" -ge 2 ] && echo 1 || echo 0) "see imestale2.png"
   else
     shot imestale2
     res IME-STALE "keyboard hide/show mid-word (soft keyboard keys not found in dump; check manually)" 0 "see imestale2.png (keyboard state)"
