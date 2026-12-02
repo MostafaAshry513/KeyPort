@@ -161,6 +161,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     /** X inside the gutter slot between the line numbers and the divider; [k] 0..1 runs left to right. The slot is [dividerMarginLeft] wide. */
     private fun gutterX(k: Float) = measureTextRegionOffset() - dividerMarginRight - dividerWidth - dividerMarginLeft + dividerMarginLeft * k
 
+    /** Git change bars live in the divider slot at k=0.72 (fold arrows own k=0.28). */
+    private fun gitMarkX() = gutterX(0.72f)
+
     private fun reserveGutterSlot() { if (rowHeight > 0) setDividerMargin(rowHeight * 1.0f, dividerMarginRight) }
 
     override fun setTextSize(textSize: Float) { super.setTextSize(textSize); reserveGutterSlot() }
@@ -190,26 +193,31 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val gmChg = Paint().apply { color = 0xFF4C9BE8.toInt(); style = Paint.Style.FILL }
     private val gmDel = Paint().apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
 
+    private var lastGitLog = 0L
     private fun drawGitMarks(canvas: Canvas) {
         val marks = gitMarks
         if (marks.isEmpty() || !isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
-        val fl = layout as? FoldingLayout ?: return
+        val fl = layout as? FoldingLayout ?: run { if (System.currentTimeMillis() - lastGitLog > 2000) { lastGitLog = System.currentTimeMillis(); android.util.Log.i("KeyPort", "gitmarks draw skipped: layout is not FoldingLayout (wrap on?)") }; return }
+        if (System.currentTimeMillis() - lastGitLog > 2000) { lastGitLog = System.currentTimeMillis(); android.util.Log.i("KeyPort", "gitmarks draw: n=${marks.size} offY=$drawOffY rh=$rh h=$height") }
         val w = resources.displayMetrics.density * 3f
+        // The bar sits in the divider slot, right of the fold arrows: at x=0 it covered the first line-number digit.
+        val x = gitMarkX()
+        // View coordinates: rowOfLine * rh is a content y, subtract the scroll like getCharOffsetY does.
         for (h in marks) {
             if (h.newCount == 0) {
                 val line = (h.newStart - 1).coerceIn(0, text.lineCount - 1)
-                val y = fl.rowOfLine(line) * rh
-                if (y < drawOffY - rh || y > drawOffY + height + rh) continue
-                canvas.drawRect(0f, y - w / 2f, w * 3f, y + w / 2f, gmDel)
+                val y = fl.rowOfLine(line) * rh - drawOffY
+                if (y < -rh || y > height + rh) continue
+                canvas.drawRect(x, y - w / 2f, x + w * 3f, y + w / 2f, gmDel)
             } else {
                 for (k in 0 until h.newCount) {
                     val line = h.newStart - 1 + k
                     if (line >= text.lineCount) break
                     if (fl.isHidden(line)) continue
-                    val y = fl.rowOfLine(line) * rh
-                    if (y < drawOffY - rh || y > drawOffY + height + rh) continue
-                    canvas.drawRect(0f, y, w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
+                    val y = fl.rowOfLine(line) * rh - drawOffY
+                    if (y < -rh || y > height + rh) continue
+                    canvas.drawRect(x, y, x + w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
                 }
             }
         }
@@ -242,7 +250,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val arrowPath = android.graphics.Path()
 
     private fun drawFoldArrows(canvas: Canvas) {
-        val fl = layout as? FoldingLayout ?: return
+        val fl = layout as? FoldingLayout
+        if (fl == null) { drawFoldArrowsDisabled(canvas); return }
         if (!isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
         val first = (drawOffY / rh).toInt().coerceAtLeast(0)
@@ -255,7 +264,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
             if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh + rh / 2f
+            val cy = row * rh + rh / 2f - drawOffY
             arrowPath.reset()
             if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }
             else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
@@ -264,14 +273,53 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         }
     }
 
+    /** Word wrap disables folding (a folded range cannot span wrapped rows): draw the foldable lines' arrows dimmed so the gutter does not look broken. */
+    private val arrowPaintOff = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x338A9099; style = Paint.Style.FILL }
+    private fun drawFoldArrowsDisabled(canvas: Canvas) {
+        if (!isLineNumberEnabled) return
+        val lay = layout ?: return
+        val rh = rowHeight.toFloat()
+        val starts = HashSet<Int>()
+        for (r in foldable()) starts.add(r.startLine)
+        if (starts.isEmpty()) return
+        val s = rh * 0.16f
+        val first = (drawOffY / rh).toInt().coerceAtLeast(0)
+        val last = minOf(((drawOffY + height) / rh).toInt() + 1, lay.rowCount - 1)
+        for (row in first..last) {
+            val line = try { lay.getRowAt(row).lineIndex } catch (_: Exception) { continue }
+            if (line !in starts) continue
+            if (row > 0 && (try { lay.getRowAt(row - 1).lineIndex } catch (_: Exception) { -1 }) == line) continue
+            val cx = gutterX(0.28f)
+            val cy = row * rh + rh / 2f - drawOffY
+            arrowPath.reset()
+            arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f)
+            arrowPath.close()
+            canvas.drawPath(arrowPath, arrowPaintOff)
+        }
+    }
+
     private var lastFoldLog = 0L
     private var drawOffY = 0
     private val chipRects = ArrayList<Pair<RectF, Int>>()
     private var tapLine = -1
 
+    /** True when the tap lands on the first row of a foldable line while the dimmed (wrap-on) arrows are shown. */
+    private fun hitDimmedFoldArrow(e: MotionEvent): Boolean {
+        val lay = layout ?: return false
+        val rh = rowHeight
+        if (rh <= 0) return false
+        val y = e.y + offsetY
+        if (y < 0) return false
+        val row = (y / rh).toInt()
+        if (row >= lay.rowCount) return false
+        val line = try { lay.getRowAt(row).lineIndex } catch (_: Exception) { return false }
+        if (row > 0 && (try { lay.getRowAt(row - 1).lineIndex } catch (_: Exception) { -1 }) == line) return false
+        return foldable().any { it.startLine == line }
+    }
+
     private fun hitFold(e: MotionEvent): Int {
         val fl = layout as? FoldingLayout ?: return -1
-        for ((r, line) in chipRects) if (r.contains(e.x, e.y + offsetY)) return line
+        for ((r, line) in chipRects) if (r.contains(e.x, e.y)) return line
         if (isLineNumberEnabled && e.x < measureTextRegionOffset()) {
             val row = ((e.y + offsetY) / rowHeight).toInt()
             // Below the last line there is nothing to fold: do not map the tap onto the last line.
@@ -411,6 +459,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
             if (Math.abs(e.x - downX) <= slop && Math.abs(e.y - downY) <= slop && e.eventTime - downT < 500) onTapped?.invoke()
         }
+        if (layout !is FoldingLayout && e.actionMasked == MotionEvent.ACTION_UP && isLineNumberEnabled && e.x < measureTextRegionOffset() && hitDimmedFoldArrow(e)) {
+            android.widget.Toast.makeText(context, "Folding is off while word wrap is on", android.widget.Toast.LENGTH_SHORT).show()
+        }
         if (layout is FoldingLayout) {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); android.util.Log.i("KeyPort", "fold-gutter down x=${e.x.toInt()} y=${e.y.toInt()} hit=$tapLine"); if (tapLine >= 0) return true }
@@ -458,8 +509,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             try {
                 if (r.startLine >= text.lineCount) continue
                 val row = fl.rowOfLine(r.startLine)
-                val top = getRowTop(row).toFloat()
-                if (top + rh < drawOffY || top > drawOffY + height) continue
+                val top = getRowTop(row).toFloat() - drawOffY
+                if (top + rh < 0 || top > height) continue
                 val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
                 val label = "... ${r.endLine - r.startLine}"
                 val w = foldText.measureText(label) + rh * 0.6f
@@ -485,10 +536,20 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val preY = offsetY
         super.onDraw(canvas)
         drawOffY = preY
-        drawFoldMarkers(canvas)
-        drawFoldArrows(canvas)
-        drawBreakpoints(canvas)
-        drawGitMarks(canvas)
+        // The framework translates the canvas by -scroll before onDraw (Sora cancels it inside its own draw), so the
+        // overlays below are laid out in view coordinates: undo the scroll translation for them.
+        val ovCount = canvas.save()
+        canvas.translate(scrollX.toFloat(), scrollY.toFloat())
+        try {
+            drawFoldMarkers(canvas)
+            drawFoldArrows(canvas)
+            drawGitMarks(canvas)
+            drawExtras(canvas)   // extra carets and selections are view coordinates too
+        } finally { canvas.restoreToCount(ovCount) }
+        drawBreakpoints(canvas)   // laid out in content coordinates (the scroll translation is still applied)
+    }
+
+    private fun drawExtras(canvas: Canvas) {
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text
@@ -502,37 +563,40 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                         val lineLen = content.getColumnCount(ln)
                         val c0 = if (ln == a.line) a.column else 0
                         val c1 = if (ln == b.line) b.column else lineLen
-                        val yEnd = getCharOffsetY(ln, c1) + offsetY
-                        if (yEnd < 0f || getCharOffsetY(ln, c0) + offsetY - rh > height) continue
-                        // per chunk of characters (one char while the selection is short) so right-to-left runs highlight the glyphs
-                        // they cover and each chunk sits on its own wrapped row; chunks are coarser on long selections to bound the cost
-                        val step = maxOf(1, (c1 - c0 + 119) / 120)
-                        var c = c0
-                        while (c < c1) {
-                            val e = minOf(c1, c + step)
-                            val ys = getCharOffsetY(ln, c) + offsetY
-                            if (ys - rh <= height && ys >= 0f) {
-                                val ye = getCharOffsetY(ln, e) + offsetY
-                                if (ye != ys && step > 1) {
-                                    for (k in c until e) {   // a chunk crossing a wrapped row: fall back to single characters
-                                        val yk = getCharOffsetY(ln, k) + offsetY
-                                        val x1 = getCharOffsetX(ln, k) + offsetX; val x2 = getCharOffsetX(ln, k + 1) + offsetX
-                                        canvas.drawRect(minOf(x1, x2), yk - rh, maxOf(x1, x2), yk, selPaint)
-                                    }
-                                } else {
-                                    val x1 = getCharOffsetX(ln, c) + offsetX; val x2 = getCharOffsetX(ln, e) + offsetX
-                                    canvas.drawRect(minOf(x1, x2), ys - rh, maxOf(x1, x2), ys, selPaint)
+                        val yEnd = getCharOffsetY(ln, c1)
+                        if (yEnd < 0f || getCharOffsetY(ln, c0) - rh > height) continue
+                        // Same bidi-aware ranges the editor itself uses for the primary selection: per layout row,
+                        // TextRow.iterateBackgroundRegions gives the exact x span of the selected glyphs. Per-char
+                        // getCharOffsetX returns the same x for every char of an RTL cluster, collapsing the highlight.
+                        // All coordinates are view coordinates (getRowTop/getCharOffset* already subtract the scroll).
+                        val lay = layout
+                        val reg = measureTextRegionOffset().toFloat() - offsetX
+                        val mini = if (isWordwrap && (nonPrintablePaintingFlags and io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_SOFT_WRAP) != 0) renderer.miniGraphWidth else 0f
+                        val r0 = firstVisibleRow.coerceAtLeast(0)
+                        val r1 = lastVisibleRow.coerceAtMost(lay.rowCount - 1)
+                        for (r in r0..r1) {
+                            val row = lay.getRowAt(r)
+                            if (row.lineIndex != ln) continue
+                            val sc = maxOf(c0, row.startColumn)
+                            val ec = minOf(c1, row.endColumn)
+                            if (sc >= ec) continue
+                            val top = getRowTop(r).toFloat() - offsetY
+                            if (top + rh < 0 || top > height) continue
+                            val fx = reg + row.renderTranslateX + (if (!row.isLeadingRow) mini else 0f)
+                            try {
+                                renderer.createTextRow(r).iterateBackgroundRegions(sc, ec, false, false) { xl, xr ->
+                                    canvas.drawRect(fx + xl, top, fx + xr, top + rh, selPaint)
+                                    true
                                 }
-                            }
-                            c = e
+                            } catch (_: Exception) { }
                         }
                         val y = yEnd
-                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen) + offsetX; canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
+                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen); canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
                     }
                 }
                 val h = content.indexer.getCharPosition(s.head)
-                val x = getCharOffsetX(h.line, h.column) + offsetX
-                val y = getCharOffsetY(h.line, h.column) + offsetY
+                val x = getCharOffsetX(h.line, h.column)
+                val y = getCharOffsetY(h.line, h.column)
                 canvas.drawRect(x, y - rh, x + 3f, y, caretPaint)
             } catch (_: Exception) { }
         }
