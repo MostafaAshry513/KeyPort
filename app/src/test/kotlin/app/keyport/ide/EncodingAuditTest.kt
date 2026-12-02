@@ -25,7 +25,7 @@ class EncodingAuditTest {
         val ar = "\u0645".toByteArray(Charsets.UTF_8)   // 2 bytes
         var i = 1
         while (i + 1 < bytes.size) { bytes[i] = ar[0]; bytes[i + 1] = ar[1]; i += 2 }
-        val p = LargeOpen.prepare(bytes, n.toLong() + 5_000_000L)!!
+        val p = LargeOpen.prepare(bytes, LargeFileStrategy.LIGHT_MAX_BYTES + 1)!!
         assertEquals("UTF-8", p.enc.charset)
         assertFalse(p.text.contains('\uFFFD'))
         assertTrue(p.truncated)
