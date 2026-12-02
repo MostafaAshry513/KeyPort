@@ -171,6 +171,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var themeName by mutableStateOf("darcula")
+    private var showWelcomeOn by mutableStateOf(true)
     private var ed1: CodeEditor? = null
     private var ed2: CodeEditor? = null
     private var otherDoc by mutableStateOf<Doc?>(null)
@@ -320,6 +321,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
+        Cmd("Settings: Show Welcome on first launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on first launch: " + (if (showWelcomeOn) "on" else "off")) },
+        Cmd("File: Show Welcome", "") { showWelcomeTab() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
         Cmd("Preferences: Keyboard Shortcut Command Ids", "") { showKeyList() },
@@ -819,11 +822,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val screenWdp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
         val panelWdp = minOf(280, screenWdp - 8)
         val maxX = ((screenWdp - panelWdp - 4) * density).toInt().coerceAtLeast(0)
-        Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            // The panel never runs past the window: its height is what is left under the menu bar (landscape is short), and it scrolls.
+            val topPx = (menuBarBottom - contentTop).coerceAtLeast(0)   // overlay coordinates: the root box sits below the status bar
+            val fitDp = (((constraints.maxHeight - topPx) / density).toInt() - 6).coerceAtLeast(120)
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { openMenu = null })
             Column(
-                Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset((menuX[g] ?: 0).coerceIn(0, maxX), menuBarBottom) }
-                    .width(panelWdp.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
+                Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset((menuX[g] ?: 0).coerceIn(0, maxX), topPx) }
+                    .width(panelWdp.dp).heightIn(max = minOf(360, fitDp).dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
             ) {
                 for ((mi, c) in menuItems(g).withIndex()) {
                     val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -868,10 +874,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     @androidx.compose.runtime.Composable
     private fun SettingsScreen() {
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().background(Color(0x88000000)).clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSettingsUi = false })
+        // The panel leaves the editor visible (right half in landscape, top part in portrait, no dimming), so a theme or font change is seen as it is made.
+        androidx.compose.runtime.LaunchedEffect(Unit) {   // the soft keyboard would leave the panel a sliver of the screen
+            androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+        }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val land = maxWidth > maxHeight
+            Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSettingsUi = false })
             Column(
-                Modifier.align(Alignment.TopCenter).fillMaxWidth().heightIn(max = 500.dp)
+                Modifier.align(if (land) Alignment.TopEnd else Alignment.TopCenter).fillMaxWidth(if (land) 0.55f else 1f).heightIn(max = if (land) maxHeight else maxHeight * 0.55f)
                     .background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -891,6 +902,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
                 SettingsToggle("Insert spaces (off = Tab character)", insertSpacesUi) { changeSettings { it.copy(insertSpaces = !it.insertSpaces) } }
                 SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
+                SettingsToggle("Show Welcome on first launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
                 SettingsSection("Second-phone link")
@@ -972,6 +984,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         fontSize = prefs.getFloat("font", 14f)
         wrap = prefs.getBoolean("wrap", false)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
+        showWelcomeOn = prefs.getBoolean("showWelcome", true)
         linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
@@ -1032,7 +1045,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 Box(Modifier.weight(1f).fillMaxWidth()) {
                                     EditorPane(Modifier.fillMaxSize(), true, doc, false)
                                     if (doc != null && Welcome.shouldShow(doc.uri == null && doc.isWelcome, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
-                                        WelcomePanel(recentNames(), Modifier.fillMaxSize()) { k -> runWelcomeShortcut(k) }
+                                        WelcomePanel(recentNames(), Modifier.fillMaxSize(), onNever = { applySettings(settingsFromPrefs().copy(showWelcome = false)); persistSettingsFile(); closeWelcomeTabs(); toast("Welcome hidden. Settings > Show Welcome brings it back") }) { k -> runWelcomeShortcut(k) }
                                 }
                             } else if (wide) {
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -1149,8 +1162,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                       }
                     }
 
-                    preview?.let { MdView.Preview(it, previewScroll) }
-                    bigViewer?.let { BigViewer.Content(it) }
+                    preview?.let { MdView.Preview(it, previewScroll) { preview = null } }
+                    bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     if (openMenu != null) MenuDropdown()
                     if (showSettingsUi) SettingsScreen()
                     if (focus == Focus.PALETTE) Palette()
@@ -2726,6 +2739,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }.start()
     }
 
+    /** A binary file is not dumped into a viewer unasked: confirm first. Cancel is the default (Enter on "Open anyway" needs a deliberate move). */
+    private fun askBinary(name: String, open: () -> Unit) {
+        runOnUiThread {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Binary file")
+                .setMessage("$name looks like a binary file (not text). Opening it shows unreadable characters. Open it in the read-only viewer anyway?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Open anyway") { _, _ -> open() }
+                .show()
+        }
+    }
+
     private fun showBigViewer(title: String, copy: (java.io.File) -> Unit) {
         runOnUiThread { toast("Large file: copying for the read-only viewer...") }
         Thread {
@@ -2749,11 +2774,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             try {
                 val (raw, size) = remoteFs.readBytes(path)
                 if (size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-                    showBigViewer(path.substringAfterLast('/')) { remoteFs.download(path, it) }
+                    val nm = path.substringAfterLast('/')
+                    val view = { showBigViewer(nm) { remoteFs.download(path, it) } }
+                    if (LargeOpen.looksBinary(raw)) askBinary(nm, view) else view()
                     return@Thread
                 }
                 val pr = LargeOpen.prepare(raw, size)
-                if (pr == null) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }
+                if (pr == null) { val nm = path.substringAfterLast('/'); askBinary(nm) { showBigViewer(nm) { remoteFs.download(path, it) } }; return@Thread }
                 val text = pr.text
                 val mt = runCatching { remoteFs.mtime(path) }.getOrDefault(0L)
                 runOnUiThread {
@@ -2977,7 +3004,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun settingsFromPrefs(): Settings = Settings(
         fontSize = fontSize, tabSize = tabSize, insertSpaces = IndentStyle.insertSpaces, theme = themeName, wordWrap = wrap,
         autosave = if (autosave) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF,
-        linkAccess = linkAccessDefault,
+        linkAccess = linkAccessDefault, showWelcome = showWelcomeOn,
     )
 
     /** Apply a settings change from the GUI: update live state, prefs and settings.json. */
@@ -2994,12 +3021,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         IndentStyle.tabSize = s.tabSize; IndentStyle.insertSpaces = s.insertSpaces; insertSpacesUi = s.insertSpaces
         autosave = s.autosave != AutosaveMode.OFF
         linkAccessDefault = s.linkAccess
-        prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
+        showWelcomeOn = s.showWelcome
+        prefs.edit().putBoolean("showWelcome", s.showWelcome).putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
             Syntax.setTheme(s.theme)
-            editor?.let { ed -> ed.colorScheme = Syntax.colorScheme(); docs.getOrNull(active)?.let { ed.setEditorLanguage(Syntax.language(it.scope)) } }
+            listOfNotNull(ed1, ed2).forEach { ed -> ed.colorScheme = Syntax.colorScheme(); ((ed.tag as? Doc) ?: docs.getOrNull(active))?.let { ed.setEditorLanguage(Syntax.language(it.scope)) } }   // both split panes, live
             prefs.edit().putString("theme", s.theme).apply()
         }
     }
@@ -3822,6 +3850,25 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (c > 31 && c != 127) { query += c.toChar(); updateMatches() }
     }
 
+    /** The first tab of a start with nothing to restore: Welcome once on the very first launch (unless turned off), a blank tab after that. */
+    private fun startDoc() {
+        if (showWelcomeOn && !prefs.getBoolean("welcomeSeen", false)) { prefs.edit().putBoolean("welcomeSeen", true).apply(); newDoc(true) } else newDoc(false)
+    }
+
+    private fun closeWelcomeTabs() {
+        var i = docs.indexOfFirst { it.isWelcome && !it.dirty }
+        while (i >= 0) { if (i != active) active = i; closeActive(); i = docs.indexOfFirst { it.isWelcome && !it.dirty } }
+    }
+
+    private fun persistSettingsFile() { runCatching { settingsFile.writeText(settingsFromPrefs().toJson()) } }
+
+    /** Reopen the Welcome tab on demand (menu), even when it is turned off for launches. */
+    private fun showWelcomeTab() {
+        val i = docs.indexOfFirst { it.isWelcome }
+        if (i >= 0) { active = i; return }
+        newDoc(true)
+    }
+
     private fun newDoc(welcome: Boolean = false) {
         docs.add(Doc(null, if (welcome) "Welcome" else "untitled.txt", "").also { it.isWelcome = welcome })
         active = docs.size - 1
@@ -3857,7 +3904,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         snippetSession = null
         lspClose(doc)
         docs.removeAt(active)
-        if (docs.isEmpty()) newDoc(true)
+        if (docs.isEmpty()) newDoc(false)   // closing Welcome (or the last tab) leaves a blank tab, never a new Welcome
         active = active.coerceAtMost(docs.size - 1)
         editor?.tag = null // force reload of the new active doc
     }
@@ -3924,12 +3971,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (bytes == null) { runOnUiThread { openFailed("The file provider returned no data.", uri, IllegalStateException("null stream")) }; return@Thread }
                 val name = displayName(uri)
                 if (bytes.size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-                    showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") }
+                    val view = { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }
+                    if (LargeOpen.looksBinary(bytes)) askBinary(name, view) else view()
                     return@Thread
                 }
                 val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                 val pr = LargeOpen.prepare(bytes, size)
-                if (pr == null) { runOnUiThread { toast("Binary file, not opened") }; return@Thread }
+                if (pr == null) { askBinary(name) { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }; return@Thread }
                 val text = pr.text
                 runOnUiThread {
                     if (docs.any { it.uri == uri }) return@runOnUiThread
@@ -4097,10 +4145,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (unavailable.isNotEmpty()) runOnUiThread { toast("Recovered unsaved text of ${unavailable.joinToString()} (original file unavailable: use Save As)") }
             runOnUiThread {
                 loaded.forEach { if (it.uri == null && it.name == "Welcome" && it.content.isEmpty()) it.isWelcome = true }
+                if (!showWelcomeOn) loaded.removeAll { it.isWelcome }
                 // Put the tabs back in their old order (hot-only tabs used to land after all file tabs).
                 if (orderKeys.isNotEmpty()) loaded.sortBy { HotStore.orderOf(orderKeys, docKey(it)) }
                 docs.addAll(0, loaded)
-                if (docs.isEmpty()) newDoc(true) else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
+                if (docs.isEmpty()) startDoc() else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
                 val byKey = if (activeKey != null) docs.indexOfFirst { docKey(it) == activeKey } else -1
                 active = (if (byKey >= 0) byKey else act).coerceIn(0, (docs.size - 1).coerceAtLeast(0))
                 editor?.tag = null

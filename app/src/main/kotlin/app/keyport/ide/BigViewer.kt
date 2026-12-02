@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -101,18 +103,21 @@ class BigViewerState(val title: String, val file: File) {
 
 object BigViewer {
     @Composable
-    fun Content(s: BigViewerState) {
+    fun Content(s: BigViewerState, onClose: () -> Unit = {}) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF1E1F22))) {
             val lineH = 16.dp
             val rows = maxOf(5, ((maxHeight - 56.dp) / lineH).toInt())
             SideEffect { s.rows = rows }
             val idx = s.index
             Column(Modifier.fillMaxSize()) {
-                Text(
-                    "${s.title}   read-only viewer (file is too big to edit)   ${s.status}",
-                    color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(8.dp),
-                )
+                Row(Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${s.title}   read-only viewer (file is too big to edit)   ${s.status}",
+                        color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                    )
+                    KpIconButton(KpIcons.CLOSE, 18.dp, "Close viewer", Modifier) { onClose() }   // on-screen exit, same as Esc
+                }
                 val err = s.error
                 when {
                     err != null -> Text("Cannot open: $err", color = Color(0xFFFF6B68), modifier = Modifier.padding(12.dp))
