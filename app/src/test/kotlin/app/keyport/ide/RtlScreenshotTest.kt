@@ -73,7 +73,8 @@ class RtlScreenshotTest {
     }
 
     @Test fun longArabicLineWrapsOrScrolls() {
-        for (wrap in listOf(false)) // wrap=true spawns Sora background layout tasks that race other tests; its rows are emulator rows RT1-RT3 {
+        // wrap=true spawns Sora background layout tasks that race other tests; its rows are emulator rows RT1-RT3
+        for (wrap in listOf(false)) {
             val ed = editor(822, 1600)
             ed.setWordwrap(wrap, true, true)
             ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY))
