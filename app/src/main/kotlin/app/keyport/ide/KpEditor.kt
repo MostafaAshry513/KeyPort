@@ -457,10 +457,16 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val preY = offsetY
         super.onDraw(canvas)
         drawOffY = preY
-        drawFoldMarkers(canvas)
-        drawFoldArrows(canvas)
-        drawBreakpoints(canvas)
-        drawGitMarks(canvas)
+        // The framework translates the canvas by -scroll before onDraw (Sora cancels it inside its own draw), so the
+        // overlays below are laid out in view coordinates: undo the scroll translation for them.
+        val ovCount = canvas.save()
+        canvas.translate(scrollX.toFloat(), scrollY.toFloat())
+        try {
+            drawFoldMarkers(canvas)
+            drawFoldArrows(canvas)
+            drawGitMarks(canvas)
+        } finally { canvas.restoreToCount(ovCount) }
+        drawBreakpoints(canvas)   // laid out in content coordinates (the scroll translation is still applied)
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text
