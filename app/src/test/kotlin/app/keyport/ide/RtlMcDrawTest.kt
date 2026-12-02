@@ -33,11 +33,10 @@ class RtlMcDrawTest {
         act.setContentView(ed, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 900))
         ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(900, android.view.View.MeasureSpec.EXACTLY))
         ed.layout(0, 0, 1080, 900)
-        // Primary selects 3 Arabic chars on line 0 (columns 4..7).
-        ed.setSelectionRegion(0, 4, 0, 7)
-        // Extra caret selects the same 3 chars on line 1 (set after the primary: a selection change drops extras).
-        val off = line.length + 1
-        ed.extras = listOf(Sel(off + 4, off + 7))
+        // Select the Arabic word on line 0, then Ctrl+D: the extra caret holds it on line 0,
+        // the primary selects the same word on line 1.
+        ed.setSelectionRegion(0, 4, 0, 9)
+        ed.addNextOccurrence()
         val c = RecCanvas(Bitmap.createBitmap(1080, 900, Bitmap.Config.ARGB_8888))
         ed.draw(c)
         val selColor = ed.colorScheme.getColor(EditorColorScheme.SELECTED_TEXT_BACKGROUND)
@@ -57,8 +56,9 @@ class RtlMcDrawTest {
         act.setContentView(ed, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 900))
         ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(900, android.view.View.MeasureSpec.EXACTLY))
         ed.layout(0, 0, 1080, 900)
-        ed.setSelection(10, 2)
-        ed.extras = listOf(Sel(72, 75))   // "line 10" is 7 chars/line, so line 10 (0-based) starts at offset 70: cols 2..5
+        // Select "line" on line 10, then Ctrl+D: the extra caret holds it on line 10, primary moves to line 11.
+        ed.setSelectionRegion(10, 0, 10, 4)
+        ed.addNextOccurrence()
         val draw = {
             val c = RecCanvas(Bitmap.createBitmap(1080, 900, Bitmap.Config.ARGB_8888))
             ed.draw(c)
