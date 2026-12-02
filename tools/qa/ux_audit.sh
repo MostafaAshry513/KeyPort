@@ -95,15 +95,15 @@ for O in port land; do
   $O
   want_close; sleep 1; shot ux-${O}-editor
   ctrl b; sleep 1.5; shot ux-${O}-tree; ctrl b; sleep 1
-  cshift p; sleep 1.5; shot ux-${O}-palette; key escape; sleep 1
-  ctrl p; sleep 1.5; shot ux-${O}-quickopen; key escape; sleep 1
-  ctrl f; sleep 1.5; shot ux-${O}-find; key escape; sleep 1
-  ctrl g; sleep 1.5; shot ux-${O}-goto; key escape; sleep 1
-  cshift f; sleep 1.5; shot ux-${O}-findall; key escape; sleep 1
-  alt f; sleep 1.5; shot ux-${O}-menu-file; key escape; sleep 1
-  ctrl comma; sleep 2; shot ux-${O}-settings; key escape; sleep 1
+  cshift p; sleep 1.5; shot ux-${O}-palette; adb shell input keyevent 111; sleep 0.6; sleep 1
+  ctrl p; sleep 1.5; shot ux-${O}-quickopen; adb shell input keyevent 111; sleep 0.6; sleep 1
+  ctrl f; sleep 1.5; shot ux-${O}-find; adb shell input keyevent 111; sleep 0.6; sleep 1
+  ctrl g; sleep 1.5; shot ux-${O}-goto; adb shell input keyevent 111; sleep 0.6; sleep 1
+  cshift f; sleep 1.5; shot ux-${O}-findall; adb shell input keyevent 111; sleep 0.6; sleep 1
+  alt f; sleep 1.5; shot ux-${O}-menu-file; adb shell input keyevent 111; sleep 0.6; sleep 1
+  ctrl comma; sleep 2; shot ux-${O}-settings; adb shell input keyevent 111; sleep 0.6; sleep 1
   ctrl j; sleep 4; shot ux-${O}-terminal; ctrl j; sleep 1
-  cshift g; sleep 2; shot ux-${O}-git; key escape; sleep 1
+  cshift g; sleep 2; shot ux-${O}-git; adb shell input keyevent 111; sleep 0.6; sleep 1
   resm UX-$O "UX frames for $O (ux-$O-*.png)" 1 "see ux-$O-*.png"
 done
 port

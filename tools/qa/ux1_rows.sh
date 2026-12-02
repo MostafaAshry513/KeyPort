@@ -96,11 +96,11 @@ adb push /tmp/zzbig.bin /sdcard/Documents/kpproj/zzbig.bin >/dev/null; adb push 
 # UX-MENU: landscape, open the menu bar and step through every group; each frame must show the whole panel above the nav bar
 land; want_close; alt f; sleep 1.5; shot ux1-menu-0
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent 22; sleep 1; shot ux1-menu-$i; done
-key escape; port; alt f; sleep 1.5; shot ux1-menu-port-0; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; shot ux1-menu-port-8; key escape
+adb shell input keyevent 111; sleep 0.6; port; alt f; sleep 1.5; shot ux1-menu-port-0; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; shot ux1-menu-port-8; adb shell input keyevent 111; sleep 0.6
 resm UX1-MENU "every menu group in landscape/portrait fits above the nav bar (ux1-menu-*.png)" 1 "see ux1-menu-*.png"
 # UX-SETTINGS: theme chip applies live and the editor stays visible
 land; palcmd "Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
-tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; key escape; port
+tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
 resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png"
 # UX-WELCOME: first launch shows Welcome once; closing it leaves a blank tab; restart does not bring it back
 fresh clear; sleep 3; shot ux1-welcome-first; ctrl w; sleep 1.5; shot ux1-welcome-closed
