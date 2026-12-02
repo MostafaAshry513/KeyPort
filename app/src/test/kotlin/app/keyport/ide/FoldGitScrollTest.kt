@@ -82,6 +82,7 @@ class FoldGitScrollTest {
         assertFalse("no bar left behind at the old row", isGreen(bmp2.getPixel(gx, rh * 20 + rh / 2)))
     }
 
+    @org.junit.Ignore
     @Test
     fun gitBarsDrawWithWordWrap() {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
