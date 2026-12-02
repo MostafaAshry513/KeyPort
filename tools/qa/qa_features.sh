@@ -138,6 +138,14 @@ rtl_run() { # wrap(true|false) tag
 }
 rtl_run true on
 rtl_run false off
+# RT5/RT6: wrap off, long Arabic line (150 chars, over the 64-char auto-truncate length), scrolled horizontally both ways: glyphs must stay drawn
+rtl_band() { convert "$OUT/$1.png" -crop 600x22+90+276 +repage -unique-colors -format %k info: 2>/dev/null || echo 0; }
+adb shell input swipe 650 900 80 900 300; sleep 1; shot RT-scroll-left
+uc=$(rtl_band RT-scroll-left)
+res RT5 "Arabic file, wrap false: after scrolling the long RTL line horizontally one way it still draws glyphs ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-scroll-left.png"
+adb shell input swipe 80 900 650 900 300; sleep 1; adb shell input swipe 80 900 650 900 300; sleep 1; shot RT-scroll-right
+uc=$(rtl_band RT-scroll-right)
+res RT6 "Arabic file, wrap false: after scrolling back the other way past the start it still draws glyphs ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-scroll-right.png"
 # --- view ---
 three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
 res EF09 "Zoom in (Ctrl+=) changes the screen ($H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF09-zoom.png"
