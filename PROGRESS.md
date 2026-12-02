@@ -35,3 +35,4 @@ kp-lsp3: remote LSP review fixes. Typing is synced to the server (debounced), so
 - kp-set4: F10/F11/Shift+F11/F6/Shift+F6 drive pdb while debugging, SSH connect opens a terminal first, link self-test restores the room, zoom/wrap/settings apply to both split panes. Build 46867508250 green.
 - kp-set5: pdb keys route only while the terminal shows a (Pdb) prompt; debug state cleared on exit, quit, close and other runs. Build 46870331728 green.
 - kp-set6: pdb session is dropped only after a (Pdb) prompt was seen and then lost. Build 46872199116 green.
+- kp-icons: Material vector icons replace every emoji icon (rail, tree, tabs, buttons), tree focus only while Files panel shows, tree/terminal/tab semantics, 40x32dp icon buttons, tree Home/End/Page keys, Up/Down/Enter keyboard selection in Search/Git/Run/Devices panels. Build 46878929243 green.
