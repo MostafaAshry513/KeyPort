@@ -18,6 +18,10 @@ class S10Test {
         val ed = KpEditor(act); ed.setText(text); act.setContentView(ed)
         ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(600, android.view.View.MeasureSpec.EXACTLY))
         ed.layout(0, 0, 1080, 600)
+        // Sora builds its line layout on a background thread: idle the main looper until it is editable, else early edits hit an empty layout (AIOOBE flake).
+        val t0 = System.currentTimeMillis()
+        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(10) }
+        if (!ed.isEditable) ed.setLayoutBusy(false)
         return ed
     }
 
