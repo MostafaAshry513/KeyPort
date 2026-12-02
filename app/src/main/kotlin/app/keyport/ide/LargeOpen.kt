@@ -41,6 +41,19 @@ object LargeOpen {
         doc.note = if (doc.light) pr.policy.reason else null
     }
 
+    /** True when the first [n] bytes look like binary data: a NUL byte, or many control bytes that are not tab/CR/LF/FF/ESC. */
+    fun looksBinary(bytes: ByteArray, n: Int = 8192): Boolean {
+        val m = minOf(n, bytes.size)
+        if (m == 0) return false
+        var ctl = 0
+        for (i in 0 until m) {
+            val b = bytes[i].toInt() and 0xFF
+            if (b == 0) return true
+            if (b < 32 && b != 9 && b != 10 && b != 13 && b != 12 && b != 27) ctl++
+        }
+        return ctl * 100 > m * 10
+    }
+
     /** Read at most LIGHT_MAX_BYTES+1 bytes from a stream. */
     fun readCapped(input: java.io.InputStream): ByteArray {
         val out = java.io.ByteArrayOutputStream()

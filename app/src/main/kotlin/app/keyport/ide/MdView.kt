@@ -44,9 +44,12 @@ object MdView {
     private fun str(l: List<MdSpan>) = buildAnnotatedString { spans(l) }
 
     @Composable
-    fun Preview(blocks: List<MdBlock>, scroll: ScrollState) {
-        Column(Modifier.fillMaxSize().background(Color(0xFF1E1F22)).verticalScroll(scroll).padding(16.dp)) {
-            for (b in blocks) Block(b, 0)
+    fun Preview(blocks: List<MdBlock>, scroll: ScrollState, onClose: (() -> Unit)? = null) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF1E1F22))) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
+                for (b in blocks) Block(b, 0)
+            }
+            if (onClose != null) KpIconButton(KpIcons.CLOSE, 18.dp, "Close preview", Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(4.dp)) { onClose() }   // on-screen exit, same as Esc
         }
     }
 

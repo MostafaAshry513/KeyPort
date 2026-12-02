@@ -90,7 +90,7 @@ class LinkTerminalActivity : Activity() {
         val group = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.VERTICAL }
         val wifi = android.widget.RadioButton(this).apply { text = "Same Wi-Fi network"; textSize = 13f; setTextColor(0xFFDFE1E5.toInt()); id = 1 }
         val usb = android.widget.RadioButton(this).apply { text = "USB cable (USB tethering)"; textSize = 13f; setTextColor(0xFFDFE1E5.toInt()); id = 2 }
-        val remote = android.widget.RadioButton(this).apply { text = "Remote server (coming with the KeyPort server)"; textSize = 13f; setTextColor(0xFF6B6E73.toInt()); id = 3 }
+        val remote = android.widget.RadioButton(this).apply { text = "Remote server (coming with the KeyPort server)"; textSize = 13f; setTextColor(0xFF6B6E73.toInt()); id = 3; isEnabled = false }   // not available yet: unselectable
         group.addView(wifi); group.addView(usb); group.addView(remote)
         group.check(1)
         val button = Button(this).apply { text = "Link" }
@@ -99,12 +99,13 @@ class LinkTerminalActivity : Activity() {
             if (code.length != 6) { statusTv.text = "The code is 6 digits"; return@setOnClickListener }
             when (group.checkedRadioButtonId) {
                 2 -> startUsb()
-                3 -> statusTv.text = "Coming with the KeyPort server. The same end-to-end encryption will run through it - the server never sees your data."
                 else -> { statusTv.text = "Looking for the editor phone..."; discover() }
             }
         }
-        layout.addView(title); layout.addView(statusTv); layout.addView(field); layout.addView(group); layout.addView(button)
-        setContentView(layout)
+        val exit = Button(this).apply { text = "Close"; setOnClickListener { finish() } }   // on-screen exit (hardware Back also works)
+        layout.addView(title); layout.addView(statusTv); layout.addView(field); layout.addView(group); layout.addView(button); layout.addView(exit)
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true; setBackgroundColor(0xFF1E1F22.toInt()); addView(layout) }   // landscape: the form scrolls instead of clipping
+        setContentView(scroll)
     }
 
     private fun status(s: String) { ui.post { statusView?.text = s } }

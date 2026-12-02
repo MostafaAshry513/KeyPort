@@ -153,7 +153,8 @@ data class Settings(
     val wordWrap: Boolean = false,
     val autosave: AutosaveMode = AutosaveMode.OFF,
     val linkAccess: String = "terminal",
-    val autosaveDelayMs: Int = 1000
+    val autosaveDelayMs: Int = 1000,
+    val showWelcome: Boolean = true
 ) {
     companion object {
         const val FONT_MIN = 8f
@@ -183,7 +184,8 @@ data class Settings(
         append("  \"wordWrap\": $wordWrap,\n")
         append("  \"autosave\": ").append(MiniJson.quote(autosave.id)).append(",\n")
         append("  \"autosaveDelayMs\": $autosaveDelayMs,\n")
-        append("  \"linkAccess\": ").append(MiniJson.quote(linkAccess)).append("\n")
+        append("  \"linkAccess\": ").append(MiniJson.quote(linkAccess)).append(",\n")
+        append("  \"showWelcome\": $showWelcome\n")
         append("}\n")
     }
 }
@@ -212,6 +214,7 @@ object SettingsCodec {
                 }
                 "autosaveDelayMs" -> if (v is Number) s = s.copy(autosaveDelayMs = v.toInt()) else w.add("autosaveDelayMs: expected number")
                 "linkAccess" -> if (v is String) s = s.copy(linkAccess = v) else w.add("linkAccess: expected string")
+                "showWelcome" -> if (v is Boolean) s = s.copy(showWelcome = v) else w.add("showWelcome: expected boolean")
                 else -> w.add("unknown setting '$k'")
             }
         }
