@@ -24,7 +24,9 @@ import org.robolectric.annotation.GraphicsMode
 class FoldGitScrollTest {
     private class RecCanvas(bmp: Bitmap) : Canvas(bmp) {
         val roundRects = ArrayList<Pair<RectF, Int>>()
-        override fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) { roundRects.add(RectF(rect) to paint.color) }
+        override fun drawRoundRect(left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, paint: Paint) {
+            roundRects.add(RectF(left, top, right, bottom) to paint.color)
+        }
     }
 
     private fun build(): KpEditor {
