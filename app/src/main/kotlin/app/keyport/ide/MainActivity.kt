@@ -2784,7 +2784,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
         val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000)
         c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
-        c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (remoteLsp[key] === c) remoteLsp.remove(key) } }
+        val rootUri = RemoteLangs.fileUri(root)
+        c.onDisconnected = { synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) } }
         if (!c.start()) { runOnUiThread { toast("${lang.bin} did not start on the server") }; return null }
         remoteLsp[key] = c
         c
@@ -2810,9 +2811,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun lspClose(doc: Doc) {
         val uri = lspUri(doc)
-        val c = (if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) remoteLsp.values.firstOrNull { it.isRunning } else lsp) ?: return
+        val lang = if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null
+        val key = lang?.let { it.id + "|" + doc.lspRoot }
         lspDiags.remove(uri)
-        Thread { synchronized(lspLock) { if (lspOpen.remove(uri)) runCatching { c.didClose(uri) } } }.start()
+        Thread {   // the lock can be held while a server starts, so never take it on the UI thread
+            val c = (if (key != null) synchronized(remoteStartLock) { remoteLsp[key] } else lsp) ?: return@Thread
+            synchronized(lspLock) { if (lspOpen.remove(uri)) runCatching { c.didClose(uri) } }
+        }.start()
     }
 
     /** Start the language server in the background when a Python file is first shown, so the first hover is warm. */
@@ -3075,7 +3080,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val ed = editor ?: return@Runnable
         val doc = docs.getOrNull(active) ?: return@Runnable
         if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) {   // the server's diagnostics are shown, see onServerDiagnostics
-            lspDiags[lspUri(doc)]?.let { ds -> applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) }) }
+            val uri = lspUri(doc)
+            val text = doc.content.toString()
+            // Keep the server's copy in step with the typing: its next diagnostics arrive through onServerDiagnostics.
+            Thread { try { clientFor(doc)?.let { lspSync(it, uri, text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
+            val ds = lspDiags[uri]
+            applyProblems(doc, ds?.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) } ?: emptyList())
             return@Runnable
         }
         val text = doc.content.toString()
