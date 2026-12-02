@@ -422,6 +422,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 return super.performEditorAction(actionCode)
             }
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
+                android.util.Log.i("KeyPort", "ime sendKey ${event.action} ${event.keyCode} active=$active")
                 if (redirectKey?.invoke(event) == true) return true
                 if (active && event.action == android.view.KeyEvent.ACTION_DOWN) {
                     when (event.keyCode) {
