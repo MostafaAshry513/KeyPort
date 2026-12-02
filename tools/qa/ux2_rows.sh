@@ -99,4 +99,31 @@ ctrl f; sleep 1.5; shot ux2-find-open; tapt fc '(?i)close find' || adb shell inp
 # goto: ctrl+g, then close
 ctrl g; sleep 1.5; shot ux2-goto-open; tapt gc '(?i)close go to line' || adb shell input tap 1030 300; sleep 1.5; shot ux2-goto-closed
 resm UX2-EXITS "palette, find and go-to-line each show an on-screen Close that returns to the editor (ux2-*.png)" 1 "see ux2-*.png"
+
+# ---- landscape chrome budget: editor top/height with and without the soft keyboard ----
+edbounds() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+H=0
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b: H=max(H,int(b.group(4)))
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    if 'CodeEditor' in n:
+        b=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())); print(b[1],b[3]-b[1],H); sys.exit(0)
+print(0,0,H)
+PYX
+}
+land; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
+shot ux2-chrome-land-noime; read T0 EH0 H0 <<< "$(edbounds ch0)"
+adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; shot ux2-chrome-land-ime; read T1 EH1 H1 <<< "$(edbounds ch1)"
+P0=$(( T0 * 100 / ${H0:-1} )); P1=$(( T1 * 100 / ${H1:-1} ))
+res UX2-CHROME "landscape: chrome above the editor is ${T0}px of ${H0}px (${P0}%) without the keyboard and ${T1}px (${P1}%) with it; editor height ${EH0}px / ${EH1}px; target top chrome <= 22%" $([ "$T0" -gt 0 ] && [ "$P0" -le 22 ] && [ "$P1" -le 22 ] && echo 1 || echo 0) "see ux2-chrome-land-noime.png ux2-chrome-land-ime.png"
+adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
+# ---- Settings panel scrolled to its last row, landscape ----
+adb shell input tap 40 575; sleep 2; shot ux2-settings-land-top
+for i in 1 2 3 4 5 6; do adb shell input swipe 400 560 400 120 200; sleep 0.5; done; shot ux2-settings-land-bottom
+resm UX2-SETTINGS "landscape: Settings panel scrolled to its last row, nothing clipped by the nav bar (ux2-settings-land-bottom.png)" 1 "see ux2-settings-land-top.png ux2-settings-land-bottom.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
