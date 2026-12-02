@@ -133,4 +133,44 @@ class ImeMcTest {
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
         assertEquals("ab\n\ncd\n", ed.text.toString())
     }
+
+    @Test
+    fun letterKeyEventsTypeAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_X))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_X))
+        assertEquals("abx\ncdx", ed.text.toString())
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SPACE))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE))
+        assertEquals("abx \ncdx ", ed.text.toString())
+    }
+
+    @Test
+    fun tabKeyEventTypesTheIndentUnitAtEveryCaret() {
+        val ed = build()
+        IndentStyle.insertSpaces = true; IndentStyle.tabSize = 4
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB))
+        assertEquals("ab    \ncd    ", ed.text.toString())
+    }
+
+    @Test
+    fun multipleKeyEventCharactersTypeAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.sendKeyEvent(KeyEvent(0L, "yz", 0, 0))
+        assertEquals("abyz\ncdyz", ed.text.toString())
+    }
+
+    @Test
+    fun staleAltMetaOnASoftKeyboardEventStillTypes() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        // Gboard stamps events with the last hardware chord's Alt state (seen on device after Alt+Down).
+        ic.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_X, 0, KeyEvent.META_ALT_ON, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0))
+        ic.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_X, 0, KeyEvent.META_ALT_ON, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0))
+        assertEquals("abx\ncdx", ed.text.toString())
+    }
 }
