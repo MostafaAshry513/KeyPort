@@ -115,6 +115,6 @@ fi
 if [ "$SSHOK" = 0 ]; then
   fresh; ctrl j; sleep 4; line "key"; sleep 4; shot shim-key; texts shimkt >/dev/null; KK=$(grep -c "ssh-rsa" $OUT/shimkt.xml)
   markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; SH2=$?; sleep 1; shot shim-ssh; line "exit"; sleep 2
-  res SHIM "in ash: key shows the public key (ssh-rsa nodes $KK, expect >=1) and ssh qa@10.0.2.2 opens a shell (log rc $SH2)" $([ "$KK" -ge 1 ] && [ "$SH2" = 0 ] && echo 1 || echo 0) "see shim-key.png shim-ssh.png"
+  res SHIM "in ash: ssh qa@10.0.2.2 opens a shell (log rc $SH2); key shows the public key (terminal text is a canvas, judge shim-key.png)" $([ "$SH2" = 0 ] && echo 1 || echo 0) "see shim-key.png shim-ssh.png"
 fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
