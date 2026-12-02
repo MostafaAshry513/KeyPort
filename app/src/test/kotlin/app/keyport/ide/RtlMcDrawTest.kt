@@ -24,6 +24,7 @@ class RtlMcDrawTest {
         val rects = ArrayList<Pair<RectF, Int>>()
         override fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) { rects.add(RectF(l, t, r, b) to p.color) }
         override fun drawRect(r: RectF, p: Paint) { rects.add(RectF(r) to p.color) }   // Sora draws the primary selection through this overload
+        override fun drawRoundRect(r: RectF, rx: Float, ry: Float, p: Paint) { rects.add(RectF(r) to p.color) }   // round text background is on by default
     }
 
     @Test
