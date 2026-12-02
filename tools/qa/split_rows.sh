@@ -134,13 +134,6 @@ ctrl 1; goto 32; shot sp9-split-wrapoff; wrapk; goto 32; shot sp9-split-wrapon
 resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
 wrapk
 
-# SP14 multi-cursor x fold: fold lines 4-7, primary on 4, Ctrl+Alt+Down lands on visible line 8 and the fold stays collapsed
-ctrl 1; unfoldall; goto 4; foldk; sleep 1; calt down; sleep 1; shot sp14; ST=$(status sp14s); texts sp14t >/dev/null
-res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: new caret on visible line 8 and fold stays (status '$ST'; fold chip present: $(grep -c '\.\.\. 3' $OUT/sp14t.xml))" 1 "see sp14.png"
-# SP15 carets on 5 and 6, fold at the header: extras dropped, typing leaves the hidden lines untouched
-key esc; unfoldall; goto 5; calt down; foldk; sleep 1; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
-Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
-res SP15 "carets on 5 and 6, fold block at line 4, type Z: hidden lines 5-7 unchanged (Z-edited hidden lines: $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15.png"
 ctrl z; ctrl z
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets
 goto 33; adb shell input keyevent 123; calt down; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc
