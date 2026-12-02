@@ -113,8 +113,8 @@ fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # c
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
 tapt imed 'item = 1'; sleep 2                     # tap in the editor: the soft keyboard shows
-goto 5; calt down; sleep 1                        # carets on lines 5 and 6; hard keys keep the IME up
 texts im0 >/dev/null; X0=$(grep -o x $OUT/im0.xml | wc -l)
+goto 5; calt down; sleep 1; shot imepre                        # carets on lines 5 and 6; hard keys keep the IME up; frame BEFORE typing
 if skey x; then sleep 1; shot imemc; texts im1 >/dev/null; X1=$(grep -o x $OUT/im1.xml | wc -l)
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (x count $X0->$X1, expect +2)" $([ $((X1-X0)) -eq 2 ] && echo 1 || echo 0) "see imemc.png"
 else
@@ -146,6 +146,7 @@ key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
 tapt ist 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
+shot imepre3
 OK3=1
 for ch in h e l; do skey "$ch" || OK3=0; done
 if [ $OK3 = 1 ]; then
