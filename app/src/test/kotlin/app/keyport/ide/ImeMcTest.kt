@@ -163,4 +163,14 @@ class ImeMcTest {
         ic.sendKeyEvent(KeyEvent(0L, "yz", 0, 0))
         assertEquals("abyz\ncdyz", ed.text.toString())
     }
+
+    @Test
+    fun staleAltMetaOnASoftKeyboardEventStillTypes() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        // Gboard stamps events with the last hardware chord's Alt state (seen on device after Alt+Down).
+        ic.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_X, 0, KeyEvent.META_ALT_ON, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0))
+        ic.sendKeyEvent(KeyEvent(0L, 0L, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_X, 0, KeyEvent.META_ALT_ON, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0))
+        assertEquals("abx\ncdx", ed.text.toString())
+    }
 }

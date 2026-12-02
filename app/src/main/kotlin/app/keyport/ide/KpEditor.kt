@@ -427,6 +427,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 if (active) { mcPrev = "" }
                 return super.performEditorAction(actionCode)
             }
+            /** Soft keyboards stamp events with the stale Alt/Meta state of the last hardware chord (e.g. after Alt+Down adds a caret): for a virtual-keyboard event only Ctrl makes it a shortcut. */
+            private fun imeTextModifiers(e: android.view.KeyEvent) = !e.isCtrlPressed &&
+                (e.deviceId == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD || (!e.isAltPressed && !e.isMetaPressed))
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (redirectKey?.invoke(event) == true) return true
                 if (active && event.action == android.view.KeyEvent.ACTION_DOWN) {
@@ -439,7 +442,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 if (active && event.action == android.view.KeyEvent.ACTION_UP &&
                     (event.keyCode == android.view.KeyEvent.KEYCODE_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_FORWARD_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER)) return true
                 // Soft keyboards deliver letters, digits, space and punctuation as plain key events too: type them at every caret.
-                if (active && event.keyCode == android.view.KeyEvent.KEYCODE_TAB && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+                if (active && event.keyCode == android.view.KeyEvent.KEYCODE_TAB && imeTextModifiers(event)) {
                     // Like the hardware path: the indent unit (not a literal tab) at every caret; Shift+Tab or a selection falls through to indent/outdent.
                     if (!event.isShiftPressed && !anySelection()) {
                         if (event.action == android.view.KeyEvent.ACTION_DOWN) { mcPrev = ""; type(IndentStyle.unit) }
@@ -448,7 +451,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                     return super.sendKeyEvent(event)
                 }
                 if (active && event.action == android.view.KeyEvent.ACTION_MULTIPLE && !event.characters.isNullOrEmpty()) { mcPrev = ""; type(event.characters); return true }
-                if (active && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+                if (active && imeTextModifiers(event)) {
                     val u = event.getUnicodeChar(event.metaState and android.view.KeyEvent.META_SHIFT_MASK)
                     if (u > 0 && (u and android.view.KeyCharacterMap.COMBINING_ACCENT) == 0) {
                         if (event.action == android.view.KeyEvent.ACTION_DOWN) { mcPrev = ""; type(String(Character.toChars(u))) }
