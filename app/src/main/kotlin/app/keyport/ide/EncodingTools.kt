@@ -59,6 +59,19 @@ object EncodingTools {
         return Triple(dom, kinds > 1, total)
     }
 
+    fun isValidUtf8(b: ByteArray): Boolean = strictUtf8(b, 0) != null
+
+    /** [n] or a smaller length that does not end in the middle of a UTF-8 character. */
+    fun utf8SafeEnd(b: ByteArray, n: Int): Int {
+        if (n <= 0) return n
+        var k = n - 1
+        var back = 0
+        while (k > 0 && back < 3 && (b[k].toInt() and 0xC0) == 0x80) { k--; back++ }
+        val lead = b[k].toInt() and 0xFF
+        val need = when { lead >= 0xF0 -> 4; lead >= 0xE0 -> 3; lead >= 0xC0 -> 2; else -> 1 }
+        return if (need > n - k) k else n
+    }
+
     private fun strictUtf8(b: ByteArray, off: Int): String? = try {
         Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(b, off, b.size - off)).toString()
@@ -78,6 +91,9 @@ object EncodingTools {
         }
     }
 
+    /** Bytes windows-1252 leaves undefined: decoded as U+FFFD, so saving would destroy them. ISO-8859-1 maps every byte and round-trips. */
+    private val UNDEFINED_1252 = setOf(0x81, 0x8D, 0x8F, 0x90, 0x9D)
+
     fun decode(bytes: ByteArray, forceCharset: String? = null): Decoded {
         var off = 0
         var cs: String? = forceCharset
@@ -95,7 +111,7 @@ object EncodingTools {
                     return Decoded(String(bytes, Charsets.ISO_8859_1), EncodingInfo("ISO-8859-1", false, LineEnding.LF, false, true, false))
                 }
                 text = strictUtf8(bytes, 0)
-                cs = if (text != null) "UTF-8" else "windows-1252"
+                cs = if (text != null) "UTF-8" else if (bytes.any { (it.toInt() and 0xFF) in UNDEFINED_1252 }) "ISO-8859-1" else "windows-1252"
             }
         }
         if (text == null) {

@@ -11,10 +11,10 @@ import io.github.rosemoe.sora.widget.CodeEditor
 object IndentStyle {
     @Volatile var tabSize = 4
     @Volatile var insertSpaces = true
-    val unit: String get() = if (insertSpaces) " ".repeat(tabSize.coerceIn(1, 8)) else "\t"
+    val unit: String get() = if (insertSpaces) " ".repeat(tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX)) else "\t"
     /** Characters to strip from the start of [s] when outdenting: one tab, or up to a unit of spaces. */
     fun outdentChars(s: String): Int =
-        if (s.startsWith("\t")) 1 else s.takeWhile { it == ' ' }.length.coerceAtMost(tabSize.coerceIn(1, 8))
+        if (s.startsWith("\t")) 1 else s.takeWhile { it == ' ' }.length.coerceAtMost(tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX))
 }
 
 object IndentCaret {
