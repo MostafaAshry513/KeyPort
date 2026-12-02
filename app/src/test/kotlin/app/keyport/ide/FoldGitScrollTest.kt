@@ -81,4 +81,29 @@ class FoldGitScrollTest {
         assertTrue("bar moved up with the text after scroll", isGreen(bmp2.getPixel(gx, rh * 15 + rh / 2)))
         assertFalse("no bar left behind at the old row", isGreen(bmp2.getPixel(gx, rh * 20 + rh / 2)))
     }
+
+    @Test
+    fun gitBarsDrawWithWordWrap() {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act)
+        ed.primaryPane = true
+        ed.setTextSize(15f)
+        ed.isWordwrap = true
+        ed.setText("one\n" + "long ".repeat(80) + "\nthree\nfour\nfive")
+        act.setContentView(ed, ViewGroup.LayoutParams(822, 1200))
+        ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, 822, 1200)
+        assertFalse(ed.layout is FoldingLayout)
+        ed.gitMarks = listOf(GitHunk(2, 1, 0), GitHunk(5, 1, 0))
+        val gx = (ed.measureTextRegionOffset() - ed.dividerMarginRight - ed.dividerWidth - ed.dividerMarginLeft + ed.dividerMarginLeft * 0.72f).toInt() + 1
+        val bmp = Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888)
+        Canvas(bmp).also { ed.draw(it) }
+        val top2 = ed.layout.getCharLayoutOffset(1, 0)[0].toInt() - ed.rowHeight
+        assertTrue("first row of wrapped line 2", isGreen(bmp.getPixel(gx, top2 + ed.rowHeight / 2)))
+        assertTrue("second row of wrapped line 2", isGreen(bmp.getPixel(gx, top2 + ed.rowHeight * 3 / 2)))
+        val top5 = ed.layout.getCharLayoutOffset(4, 0)[0].toInt() - ed.rowHeight
+        assertTrue("line 5", isGreen(bmp.getPixel(gx, top5 + ed.rowHeight / 2)))
+        val top3 = ed.layout.getCharLayoutOffset(2, 0)[0].toInt() - ed.rowHeight
+        assertFalse("line 3 unchanged", isGreen(bmp.getPixel(gx, top3 + ed.rowHeight / 2)))
+    }
 }
