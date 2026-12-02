@@ -111,4 +111,10 @@ if [ "$SSHOK" = 0 ]; then
   resm SP16 "remote tracked.txt in split, typed Y in left/top pane: both panes show the git changed-line bar after ~1s (sp16.png)" 1 "see sp16.png"
   ctrl bsl; sleep 1
 fi
+# SHIM: ssh and key typed in the local ash shell work (key prints the public key, ssh opens a remote shell)
+if [ "$SSHOK" = 0 ]; then
+  fresh; ctrl j; sleep 4; line "key"; sleep 4; shot shim-key; texts shimkt >/dev/null; KK=$(grep -c "ssh-rsa" $OUT/shimkt.xml)
+  markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; SH2=$?; sleep 1; shot shim-ssh; line "exit"; sleep 2
+  res SHIM "in ash: key shows the public key (ssh-rsa nodes $KK, expect >=1) and ssh qa@10.0.2.2 opens a shell (log rc $SH2)" $([ "$KK" -ge 1 ] && [ "$SH2" = 0 ] && echo 1 || echo 0) "see shim-key.png shim-ssh.png"
+fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
