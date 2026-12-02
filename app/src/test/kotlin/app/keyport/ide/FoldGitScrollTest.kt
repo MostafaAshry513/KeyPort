@@ -25,7 +25,7 @@ class FoldGitScrollTest {
     private class RecCanvas(bmp: Bitmap) : Canvas(bmp) {
         val roundRects = ArrayList<Pair<RectF, Int>>()
         override fun drawRoundRect(left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, paint: Paint) {
-            roundRects.add(RectF(left, top, right, bottom) to paint.color)
+            roundRects.add(RectF(left, top, right, bottom).also { matrix.mapRect(it) } to paint.color)   // on-screen position, through the canvas matrix
         }
     }
 
@@ -51,6 +51,7 @@ class FoldGitScrollTest {
         fl.fold(20, 25)
         val draw = {
             val c = RecCanvas(Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888))
+            c.translate(-ed.scrollX.toFloat(), -ed.scrollY.toFloat())   // the parent translates the canvas by -scroll before onDraw
             ed.draw(c)
             c.roundRects.filter { it.second == 0xFF3574F0.toInt() }
         }
@@ -71,12 +72,12 @@ class FoldGitScrollTest {
         val rh = ed.rowHeight
         val gx = (ed.measureTextRegionOffset() - ed.dividerMarginRight - ed.dividerWidth - ed.dividerMarginLeft + ed.dividerMarginLeft * 0.72f).toInt() + 1
         val bmp1 = Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888)
-        ed.draw(Canvas(bmp1))
+        Canvas(bmp1).also { it.translate(-ed.scrollX.toFloat(), -ed.scrollY.toFloat()); ed.draw(it) }
         assertTrue("added line 21 is green before scroll", isGreen(bmp1.getPixel(gx, rh * 20 + rh / 2)))
         ed.scroller.startScroll(0, 0, 0, rh * 5)
         ed.scroller.abortAnimation()
         val bmp2 = Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888)
-        ed.draw(Canvas(bmp2))
+        Canvas(bmp2).also { it.translate(-ed.scrollX.toFloat(), -ed.scrollY.toFloat()); ed.draw(it) }
         assertTrue("bar moved up with the text after scroll", isGreen(bmp2.getPixel(gx, rh * 15 + rh / 2)))
         assertFalse("no bar left behind at the old row", isGreen(bmp2.getPixel(gx, rh * 20 + rh / 2)))
     }
