@@ -1059,7 +1059,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
                                 )
                             }
-                            Text(
+                            if (!showTerm) Text(
                                 text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
                                 else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
                                 color = Color(0xFFB0B3B8),
@@ -1648,7 +1648,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     /** Host half of the phone link: a room with a 6-digit code; several devices, each with its own access level. */
-    private val linkHost by lazy { LinkHost(this, { ensureLinkPane() }, linkProjectIO) { msg -> hoverText = msg }.also { it.mirror = linkMirror } }
+    private val linkHostLazy = lazy { LinkHost(this, { ensureLinkPane() }, linkProjectIO) { msg -> hoverText = msg }.also { it.mirror = linkMirror } }
+    private val linkHost by linkHostLazy
 
     /** Project mode: the guest sees this window and its touches and keys are played into it as if typed here. */
     private val linkMirror = object : LinkHost.Mirror {
@@ -1789,7 +1790,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         } ?: "!cannot read $path"
                     }.getOrElse { "!error: ${it.javaClass.simpleName}" }
                 }
-                remote() -> runCatching { remoteFs.read(remoteFs.cwd.trimEnd('/') + "/" + path) }.getOrElse { "!error: ${it.javaClass.simpleName}" }
+                // The link frame cap is 1 MB: keep linked reads well under it (the SAF branch uses 400 KB).
+                remote() -> runCatching {
+                    val p = remoteFs.cwd.trimEnd('/') + "/" + path
+                    if (remoteFs.size(p) > 700_000) "!file too large for the link" else remoteFs.read(p)
+                }.getOrElse { "!error: ${it.javaClass.simpleName}" }
                 else -> "!no project is open on the host"
             }
         }
@@ -2158,6 +2163,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ed2 = null
         terms.forEach { it.shutdown() }
         remoteFs.close()
+        // Free the room's port and stop advertising; touching linkHost here would lazily start it on the way out.
+        if (linkHostLazy.isInitialized()) runCatching { linkHost.stop() }
         super.onDestroy()
     }
 

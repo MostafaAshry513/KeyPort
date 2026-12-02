@@ -99,9 +99,18 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
             return j == p.length
         }
 
-        /** `foo(${1:a}, $2)$0` -> `foo(a, )`. */
-        fun stripSnippet(s: String): String =
-            s.replace(Regex("\\$\\{\\d+:([^}]*)}"), "$1").replace(Regex("\\$\\{\\d+\\|([^,}|]*)[^}]*}"), "$1").replace(Regex("\\$\\d+"), "").replace("\\$", "$")
+        /** `foo(${1:a}, $2)$0` -> `foo(a, )`. Placeholders nest, so strip until the string stops changing (innermost out). */
+        fun stripSnippet(s: String): String {
+            val ph = Regex("\\$\\{\\d+:([^}]*)}")
+            val ch = Regex("\\$\\{\\d+\\|([^,}|]*)[^}]*}")
+            var t = s
+            while (true) {
+                val u = t.replace(ph, "$1").replace(ch, "$1")
+                if (u == t) break
+                t = u
+            }
+            return t.replace(Regex("\\$\\d+"), "").replace("\\$", "$")
+        }
 
         private fun pos(o: Any?): LspPosition? { val m = o as? Map<*, *> ?: return null; return LspPosition((m["line"] as? Number)?.toInt() ?: 0, (m["character"] as? Number)?.toInt() ?: 0) }
         private fun range(o: Any?): LspRange? { val m = o as? Map<*, *> ?: return null; return LspRange(pos(m["start"]) ?: return null, pos(m["end"]) ?: return null) }
