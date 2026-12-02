@@ -125,6 +125,27 @@ if [ $OK2 = 1 ]; then
 else
   shot imemc2; res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (soft keyboard keys not found in dump; check manually)" 0 "see imemc2.png (keyboard state)"
 fi
+# IME-STALE: two carets, type hel on the soft keyboard (do NOT accept), tap elsewhere (extras drop), type world:
+# "world" must appear with nothing deleted; the abandoned "hel" composition must stay on lines 5 and 6
+key esc; unfoldall; goto 5; sleep 1
+adb shell settings put secure show_ime_with_hard_keyboard 1
+tapt ist 'item = 1'; sleep 2
+goto 5; calt down; sleep 1
+OK3=1
+for ch in h e l; do tapt "ist$ch" "^$ch$" || OK3=0; done
+if [ $OK3 = 1 ]; then
+  sleep 1
+  tapt ist2 'item = 1'; sleep 2                       # tap elsewhere: extras drop, composition abandoned
+  goto 20; sleep 1                                    # caret now on line 20, single caret
+  OK4=1
+  for ch in w o r l d; do tapt "iw$ch" "^$ch$" || OK4=0; done
+  sleep 1; shot imestale; texts is1 >/dev/null
+  W=$(grep -o 'world' $OUT/is1.xml | wc -l); H=$(grep -o 'abhel' $OUT/is1.xml | wc -l)
+  res IME-STALE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, abhel $H, expect 1 and 2)" $([ "$W" -ge 1 ] && [ "$H" -ge 2 ] && echo 1 || echo 0) "see imestale.png"
+else
+  shot imestale
+  res IME-STALE "abandoned composition must not delete text (soft keyboard keys not found in dump; check manually)" 0 "see imestale.png (keyboard state)"
+fi
 # MC-SCROLL: 200-line file scrolled to line 150, two extra carets: they must sit ON lines 151/152, not above/below
 seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/sp200.py
 adb push /tmp/sp200.py /sdcard/Documents/kpproj/sp200.py >/dev/null
