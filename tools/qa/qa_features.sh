@@ -116,6 +116,10 @@ res EF26 "insertSpaces false: Tab types one tab character (Col $(col e26), expec
 AR1=$(printf 'abc \xd8\xa3\xd8\xa8\xd8\xac def')           # 11 chars, mixed direction
 AR2=$(for i in $(seq 1 25); do printf '\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7 '; done)   # 150 chars, one long Arabic line
 printf '%s\n%s' "$AR1" "$AR2" > /tmp/kp_ar.txt
+rtl_colors() { # unique colours in the line-2 band of a 1080x2400 screenshot; works with ImageMagick 6 (convert) or 7 (magick)
+  local n; n=$( (magick "$1" -crop 1000x60+80+405 +repage -unique-colors -format %k info: || convert "$1" -crop 1000x60+80+405 +repage -unique-colors -format %k info:) 2>/dev/null | tail -1)
+  echo "${n:-0}"; }
+rtl_band() { rtl_colors "$OUT/$1.png"; }
 rtl_run() { # wrap(true|false) tag
   adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
   printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><boolean name="wrap" value="%s" /></map>\n' "$1" > /tmp/kp_prefs.xml
@@ -124,8 +128,8 @@ rtl_run() { # wrap(true|false) tag
   adb shell am start -a android.intent.action.VIEW -d "file:///data/data/$PKG/files/ar.txt" -t text/plain -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 2
   shot "RT-wrap-$1"
-  # RT4: the long Arabic line must show glyphs without scrolling (unique colours in the line-2 band of the 719x1598 emulator screenshot, text colour vs background)
-  local uc; uc=$(convert "$OUT/RT-wrap-$1.png" -crop 600x22+90+276 +repage -unique-colors -format %k info: 2>/dev/null || echo 0)
+  # RT4: the long Arabic line must show glyphs without scrolling (unique colours in the line-2 band of the 1080x2400 screenshot, text colour vs background)
+  local uc; uc=$(rtl_colors "$OUT/RT-wrap-$1.png")
   res "RT4-$2" "Arabic file, wrap $1: the long Arabic line 2 draws glyphs in the visible area at scroll 0 ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-wrap-$1.png"
   for i in 1 2 3 4 5; do adb shell input keyevent 22; sleep 0.3; done; sleep 1
   local c1; c1=$(status rt1)
@@ -139,11 +143,10 @@ rtl_run() { # wrap(true|false) tag
 rtl_run true on
 rtl_run false off
 # RT5/RT6: wrap off, long Arabic line (150 chars, over the 64-char auto-truncate length), scrolled horizontally both ways: glyphs must stay drawn
-rtl_band() { convert "$OUT/$1.png" -crop 600x22+90+276 +repage -unique-colors -format %k info: 2>/dev/null || echo 0; }
-adb shell input swipe 650 900 80 900 300; sleep 1; shot RT-scroll-left
+adb shell input swipe 950 900 100 900 300; sleep 1; shot RT-scroll-left
 uc=$(rtl_band RT-scroll-left)
 res RT5 "Arabic file, wrap false: after scrolling the long RTL line horizontally one way it still draws glyphs ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-scroll-left.png"
-adb shell input swipe 80 900 650 900 300; sleep 1; adb shell input swipe 80 900 650 900 300; sleep 1; shot RT-scroll-right
+adb shell input swipe 100 900 950 900 300; sleep 1; adb shell input swipe 100 900 950 900 300; sleep 1; shot RT-scroll-right
 uc=$(rtl_band RT-scroll-right)
 res RT6 "Arabic file, wrap false: after scrolling back the other way past the start it still draws glyphs ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-scroll-right.png"
 # --- view ---
