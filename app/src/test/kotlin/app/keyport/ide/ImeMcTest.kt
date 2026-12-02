@@ -145,4 +145,22 @@ class ImeMcTest {
         ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SPACE))
         assertEquals("abx \ncdx ", ed.text.toString())
     }
+
+    @Test
+    fun tabKeyEventTypesTheIndentUnitAtEveryCaret() {
+        val ed = build()
+        IndentStyle.insertSpaces = true; IndentStyle.tabSize = 4
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TAB))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TAB))
+        assertEquals("ab    \ncd    ", ed.text.toString())
+    }
+
+    @Test
+    fun multipleKeyEventCharactersTypeAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.sendKeyEvent(KeyEvent(0L, "yz", 0, 0))
+        assertEquals("abyz\ncdyz", ed.text.toString())
+    }
 }
