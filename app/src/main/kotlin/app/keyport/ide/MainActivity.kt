@@ -809,6 +809,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     // The dropdown is an in-window overlay (not a Popup) so touch QA and accessibility see it in the same hierarchy.
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @androidx.compose.runtime.Composable
     private fun MenuDropdown() {
         val g = openMenu ?: return
@@ -823,8 +824,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     .width(panelWdp.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
             ) {
                 for ((mi, c) in menuItems(g).withIndex()) {
+                    val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    androidx.compose.runtime.LaunchedEffect(menuSel, g) { if (mi == menuSel) bring.bringIntoView() }
                     Row(
-                        Modifier.fillMaxWidth().background(if (mi == menuSel) Color(0xFF2E436E) else Color.Transparent).clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().bringIntoViewRequester(bring).background(if (mi == menuSel) Color(0xFF2E436E) else Color.Transparent).clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
@@ -1008,10 +1011,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                         }
                         val overlaySide = cfg.screenWidthDp < 600
-                        if (sidebar) {
-                            ActivityBar()
-                            if (!overlaySide) sidePanelBody()
-                        }
+                        // The icon rail always stays; when the sidebar is closed it shrinks to a narrow icons-only strip.
+                        ActivityBar(!sidebar)
+                        if (sidebar && !overlaySide) sidePanelBody()
                         Column(Modifier.weight(1f)) {
                             // With the terminal open on a short screen the editor tabs would push the terminal
                             // down for no gain (a tab tap cannot show a document while the terminal fills the
@@ -1290,7 +1292,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** VS Code-style activity bar: the icon strip on the far left that picks the side panel. */
     @androidx.compose.runtime.Composable
-    private fun ActivityBar() {
+    private fun ActivityBar(collapsed: Boolean = false) {
         Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val items = listOf(
                 Triple("Files", SidePanel.EXPLORER, KpIcons.FOLDER),
@@ -1303,21 +1305,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             for ((label, p, icon) in items) {
                 Column(
                     Modifier.fillMaxWidth()
-                        .clickable { if (sidePanel == p) toggleSidebar() else showSidePanel(p) }
-                        .background(if (sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
-                        .padding(vertical = 7.dp),
+                        .clickable { if (sidebar && sidePanel == p) toggleSidebar() else showSidePanel(p) }
+                        .background(if (sidebar && sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
+                        .padding(vertical = if (collapsed) 9.dp else 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    KpIcon(icon, if (sidePanel == p) Color.White else Color(0xFF9DA0A8), 22.dp)
-                    Text(label, color = if (sidePanel == p) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                    val on = sidebar && sidePanel == p
+                    KpIcon(icon, if (on) Color.White else Color(0xFF9DA0A8), 22.dp, desc = if (collapsed) label else null)
+                    if (!collapsed) Text(label, color = if (on) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 7.dp),
+                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = if (collapsed) 9.dp else 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
-                Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp, desc = if (collapsed) "Settings" else null)
+                if (!collapsed) Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
             }
         }
     }
@@ -1577,8 +1580,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             return true
         }
         if (openMenu != null) return menuKey(event)
-        if (event.action == KeyEvent.ACTION_DOWN && debugTerm == null && !event.isCtrlPressed &&
-            ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed) || (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }
+        if (event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && focus != Focus.PALETTE && focus != Focus.FIND && focus != Focus.GOTO &&
+            ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed && !(debugTerm?.let { it.isConnected && DebugKeys.atPdbPrompt(it.recentLines(6)) } == true)) ||
+                (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }
         if (preview != null) {
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
