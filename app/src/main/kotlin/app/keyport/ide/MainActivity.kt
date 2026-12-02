@@ -2766,27 +2766,35 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun lspLangId(doc: Doc) = if (doc.scope == "source.python") "python" else RemoteLangs.languageId(doc.scope)
 
     /** The language client for a tab: pylsp for Python, else the server-side one for its language (started on first use). Call off the UI thread. */
-    private fun clientFor(doc: Doc): LspClient? {
+    private fun clientFor(doc: Doc, explicit: Boolean = true): LspClient? {
         val lang = if (doc.scope == "source.python") null else (if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null)
-        return if (lang == null) ensureLsp() else ensureRemoteLsp(doc, lang)
+        return if (lang == null) ensureLsp() else ensureRemoteLsp(doc, lang, explicit)
     }
 
-    private fun ensureRemoteLsp(doc: Doc, lang: RemoteLang): LspClient? = synchronized(remoteStartLock) {
+    private val remoteLspFailedAt = HashMap<String, Long>()
+    private val remoteLspRetryMs = 60_000L
+
+    /** Passive callers (typing, warm-up) skip a server that failed to start in the last minute; explicit feature use retries at once. */
+    private fun ensureRemoteLsp(doc: Doc, lang: RemoteLang, explicit: Boolean = true): LspClient? = synchronized(remoteStartLock) {
         val path = doc.remote ?: return null
         val dir = path.substringBeforeLast('/', "/").ifEmpty { "/" }
         val root = doc.lspRoot ?: (runCatching { remoteFs.exec(RemoteLangs.rootCommand(lang, dir)) }.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } ?: dir).also { doc.lspRoot = it }
         val key = lang.id + "|" + root
         remoteLsp[key]?.let { if (it.isRunning) return it }
+        val failed = remoteLspFailedAt[key]
+        if (!explicit && failed != null && System.currentTimeMillis() - failed < remoteLspRetryMs) return null
         val present = runCatching { remoteFs.exec(RemoteLangs.checkCommand(lang)) }.getOrDefault("")
         if (!present.contains("KP_OK")) {
-            runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
+            if (explicit || failed == null) runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
+            remoteLspFailedAt[key] = System.currentTimeMillis()
             return null
         }
         val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000)
         c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
         val rootUri = RemoteLangs.fileUri(root)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) } }
-        if (!c.start()) { runOnUiThread { toast("${lang.bin} did not start on the server") }; return null }
+        if (!c.start()) { if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server") }; remoteLspFailedAt[key] = System.currentTimeMillis(); return null }
+        remoteLspFailedAt.remove(key)
         remoteLsp[key] = c
         c
     }
@@ -2805,7 +2813,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         lspWarming = true
         val text = doc.content.toString()
         Thread {
-            try { clientFor(doc)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } finally { lspWarming = false }
+            try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } finally { lspWarming = false }
         }.start()
     }
 
@@ -3083,7 +3091,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val uri = lspUri(doc)
             val text = doc.content.toString()
             // Keep the server's copy in step with the typing: its next diagnostics arrive through onServerDiagnostics.
-            Thread { try { clientFor(doc)?.let { lspSync(it, uri, text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
+            Thread { try { clientFor(doc, false)?.let { lspSync(it, uri, text, lspLangId(doc)) } } catch (_: Throwable) { } }.start()
             val ds = lspDiags[uri]
             applyProblems(doc, ds?.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) } ?: emptyList())
             return@Runnable
