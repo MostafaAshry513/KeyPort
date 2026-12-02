@@ -76,6 +76,7 @@ goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
 LN()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1 | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }
 unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 wrapk()   { adb shell input keycombination $ALT 54; sleep 1.5; }        # Alt+Z
 printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3\n        return item\n\ndef tail():\n    return item\n' > /tmp/sp.py
 for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
@@ -113,4 +114,46 @@ res SPISO "fold in top pane only (bottom Down x2 from 3 expects Ln 5 unfolded, g
 ctrl 1; unfoldall
 # SP4b long line wraps in both panes
 ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 31) wraps onto several rows in both panes with wrap on" 1 "see sp4b.png"
+# SP8 split x multi-cursor: two carets in the top pane, typing shows in both panes
+ctrl 1; unfoldall; goto 5; calt down; txt "Q"; sleep 1.5; shot sp8; texts sp8x >/dev/null
+M1=$(grep -c 'Qitem = 1' $OUT/sp8x.xml); M2=$(grep -c 'Qb = 2' $OUT/sp8x.xml)
+res SP8 "split x multi-cursor: Q at column 1 of lines 5 and 6 and mirrored in the other pane (Qitem nodes $M1, Qb nodes $M2, expect 2 each)" $([ "$M1" -ge 2 ] && [ "$M2" -ge 2 ] && echo 1 || echo 0) "see sp8.png"
+key esc; ctrl z; sleep 1
+# SP11 edit mirror from the bottom pane: type in bottom, top shows it
+ctrl 2; goto 1; adb shell input keyevent 122; txt "MIRR"; sleep 1.5; shot sp11; texts sp11x >/dev/null
+CT=$(grep -c 'MIRRimport os' $OUT/sp11x.xml)
+res SP11 "type in the bottom pane, same doc updates in the top pane (MIRRimport os nodes $CT, expect 2)" $([ "$CT" -ge 2 ] && echo 1 || echo 0) "see sp11.png"
+ctrl z; sleep 1
+# SP9 split x RTL long line: a 150-char Arabic file in both panes with wrap off then on
+AR=$(for i in $(seq 1 25); do printf '\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7 '; done)
+printf 'abc\n%s\nlast\n' "$AR" > /tmp/spar.txt; adb push /tmp/spar.txt /sdcard/Documents/kpproj/spar.txt >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/spar.txt >/dev/null 2>&1
+want_open; tapt ar '^ *spar.txt$'; sleep 3; want_close; shot sp9-open
+ctrl bsl; sleep 2; ctrl 1; goto 2; shot sp9-split-wrapoff; wrapk; shot sp9-split-wrapon
+resm SP9 "split x RTL long line: the 150-char Arabic line draws glyphs in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on two or more rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
+wrapk
+
+# ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
+sudo -u qa bash -c 'cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; printf "one\ntwo\nthree\nfour\n" > tracked.txt; git add tracked.txt; git commit -qm init; printf "one\ntwo changed\nthree\nfour\nfive new\n" > tracked.txt'
+fresh clear; ctrl j; sleep 2; line "key"; sleep 5
+PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//')
+if [ -n "$PUB" ]; then
+  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+  markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; line "exit"; sleep 2
+else SSHOK=1; fi
+res SP12pre "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
+if [ "$SSHOK" = 0 ]; then
+  fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; key down; key enter; sleep 4
+  ctrl bsl; sleep 2; ctrl 1; adb shell input keycombination $CTRL 123; txt "zz"; sleep 1.5; shot sp12; texts sp12x >/dev/null
+  CT=$(grep -c 'line2zz' $OUT/sp12x.xml); ctrl s; sleep 4
+  BARE=$(sudo python3 -c "d=open('/home/qa/crlf.txt','rb').read(); print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'))")
+  res SP12 "remote tab in split: typing shows in both panes (line2zz nodes $CT, expect 2) and Ctrl+S writes the server file with CRLF kept (bare LF, CRLF: $BARE) and zz" $([ "$CT" -ge 2 ] && [ "${BARE% *}" = "0" ] && sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "see sp12.png"
+  ctrl bsl; sleep 1
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
+  ctrl bsl; sleep 3; shot sp10a
+  palcmd "Git: Toggle Gutter Marks"; sleep 1; palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10b
+  resm SP10 "split x git gutter: tracked.txt changed line 2 and added line 5, gutter marks show beside those lines in the focused pane after the toggle (compare sp10a.png and sp10b.png); no crash with two panes" 1 "see sp10a.png sp10b.png"
+fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
