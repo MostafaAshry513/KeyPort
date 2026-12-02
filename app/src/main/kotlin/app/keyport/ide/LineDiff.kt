@@ -36,3 +36,8 @@ object LineDiff {
 
     private fun hunk(newIndex: Int, oldCount: Int, newCount: Int) = GitHunk(newStart = newIndex + 1, newCount = newCount, oldCount = oldCount)
 }
+
+/** Splits text into lines the way the editor holds them: CRLF and lone CR become LF first, so a CRLF file in git does not show every line changed. */
+object GitBaseText {
+    fun lines(text: String): List<String> = text.replace("\r\n", "\n").replace('\r', '\n').split("\n")
+}

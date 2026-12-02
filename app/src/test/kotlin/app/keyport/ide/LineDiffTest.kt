@@ -52,4 +52,16 @@ class LineDiffTest {
         assertEquals(1, h.size)
         assertEquals(3000, h[0].newCount)
     }
+
+    @Test fun crlfBaseAgainstLfBufferHasNoHunks() {
+        assertTrue(LineDiff.hunks(GitBaseText.lines("a\r\nb\r\nc"), GitBaseText.lines("a\nb\nc")).isEmpty())
+    }
+
+    @Test fun crlfBaseWithOneChange() {
+        assertEquals(listOf(GitHunk(2, 1, 1)), LineDiff.hunks(GitBaseText.lines("a\r\nb\r\nc"), GitBaseText.lines("a\nB\nc")))
+    }
+
+    @Test fun firstLineThatLooksLikeAnErrorIsJustText() {
+        assertTrue(LineDiff.hunks(GitBaseText.lines("error: x\nb"), GitBaseText.lines("error: x\nb")).isEmpty())
+    }
 }
