@@ -142,6 +142,24 @@ if [ $OK3 = 1 ]; then
   sleep 1; shot imestale; texts is1 >/dev/null
   W=$(grep -o 'world' $OUT/is1.xml | wc -l); H=$(grep -o 'abhel' $OUT/is1.xml | wc -l)
   res IME-STALE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, abhel $H, expect 1 and 2)" $([ "$W" -ge 1 ] && [ "$H" -ge 2 ] && echo 1 || echo 0) "see imestale.png"
+  # part 2: same focus and caret, keyboard hidden mid-word then shown again; typing must not diff against the stale mirror
+  key esc; unfoldall; goto 5; sleep 1
+  tapt ist3 'item = 1'; sleep 2
+  goto 5; calt down; sleep 1
+  OK5=1
+  for ch in h e l; do tapt "i5$ch" "^$ch$" || OK5=0; done
+  if [ $OK5 = 1 ]; then
+    sleep 1; key back; sleep 2                       # hide the soft keyboard mid-word
+    tapt ist4 'item = 1'; sleep 2                    # tap the editor: keyboard shows again (extras drop)
+    OK6=1
+    for ch in w o r l d; do tapt "i6$ch" "^$ch$" || OK6=0; done
+    sleep 1; shot imestale2; texts is2 >/dev/null
+    W2=$(grep -o 'world' $OUT/is2.xml | wc -l); H2=$(grep -o 'abhel' $OUT/is2.xml | wc -l)
+    res IME-STALE "keyboard hidden mid-word with two carets, shown again, 'world' typed: world inserted, hel NOT deleted (world $W2, abhel $H2)" $([ "$W2" -ge 1 ] && [ "$H2" -ge 2 ] && echo 1 || echo 0) "see imestale2.png"
+  else
+    shot imestale2
+    res IME-STALE "keyboard hide/show mid-word (soft keyboard keys not found in dump; check manually)" 0 "see imestale2.png (keyboard state)"
+  fi
 else
   shot imestale
   res IME-STALE "abandoned composition must not delete text (soft keyboard keys not found in dump; check manually)" 0 "see imestale.png (keyboard state)"
