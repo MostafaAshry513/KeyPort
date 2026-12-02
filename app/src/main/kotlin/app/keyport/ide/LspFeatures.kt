@@ -156,7 +156,14 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
                     val pm = p as? Map<*, *> ?: return@mapNotNull null
                     val pl = when (val l = pm["label"]) {
                         is String -> l
-                        is List<*> -> if (l.size == 2) label.substring((l[0] as Number).toInt(), (l[1] as Number).toInt()) else return@mapNotNull null
+                        is List<*> -> {
+                            if (l.size != 2) return@mapNotNull null
+                            val a = (l[0] as? Number)?.toInt() ?: return@mapNotNull null
+                            val b = (l[1] as? Number)?.toInt() ?: return@mapNotNull null
+                            // Offsets come from the server; a buggy one must not crash the popup.
+                            if (a < 0 || b > label.length || a > b) return@mapNotNull null
+                            label.substring(a, b)
+                        }
                         else -> return@mapNotNull null
                     }
                     SignatureParam(pl, doc(pm["documentation"]))
