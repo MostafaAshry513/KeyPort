@@ -167,8 +167,9 @@ if [ "$SSHOK" = 0 ]; then
   ctrl bsl; sleep 1
   fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
   ctrl bsl; sleep 3; shot sp10a
-  palcmd "Git: Toggle Gutter Marks"; sleep 1; palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10b
-  resm SP10 "split x git gutter: tracked.txt changed line 2 and added line 5, gutter marks show beside those lines in the focused pane after the toggle (compare sp10a.png and sp10b.png); no crash with two panes" 1 "see sp10a.png sp10b.png"
+  palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10b
+  palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10c
+  resm SP10 "split x git gutter: tracked.txt changed line 2 and added line 5: bars visible in the focused pane (sp10a), gone after one toggle (sp10b), back after the second (sp10c)" 1 "see sp10a/b/c.png"
   # SP16 remote git file in split: type in left pane, both panes show the changed-line bar
   fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
   ctrl bsl; sleep 2; ctrl 1; goto 2; adb shell input keyevent 122; txt "Y"; sleep 2; shot sp16
