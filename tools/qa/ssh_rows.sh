@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
+# tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
+# v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
+# toggle and pressing it blindly inverts the state. Press it only when the tree is not in the wanted state.
+want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
+want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+
+# helpers
+goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
+LN()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1 | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }
+unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+wrapk()   { adb shell input keycombination $ALT 54; sleep 1.5; }        # Alt+Z
+printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3\n        return item\n\ndef tail():\n    return item\n' > /tmp/sp.py
+for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
+python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for i in range(1, 40)))" >> /tmp/sp.py
+python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u0641\u064a \u0643\u064a\u0628\u0648\u0631\u062a']*14))" >> /tmp/sp.py
+fresh clear
+# ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
+sudo -u qa bash -c 'cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; printf "one\ntwo\nthree\nfour\n" > tracked.txt; git add tracked.txt; git commit -qm init; printf "one\ntwo changed\nthree\nfour\nfive new\n" > tracked.txt'
+fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
+PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot sp12-key
+if [ -n "$PUB" ]; then
+  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+  markl; line "ssh qa@10.0.2.2"; sleep 3; shot sp12ssh0; texts sp12ssht >/dev/null; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; shot sp12ssh; line "exit"; sleep 2
+else SSHOK=1; fi
+res SP12pre "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
+if [ "$SSHOK" = 0 ]; then
+  fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; key down; key enter; sleep 4
+  ctrl bsl; sleep 2; ctrl 1; adb shell input keycombination $CTRL 123; txt "zz"; sleep 1.5; shot sp12; texts sp12x >/dev/null
+  CT=$(grep -o 'line2zz' $OUT/sp12x.xml | wc -l); ctrl s; sleep 4
+  BARE=$(sudo python3 -c "d=open('/home/qa/crlf.txt','rb').read(); print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'))")
+  res SP12 "remote tab in split: typing shows in both panes (line2zz nodes $CT, expect 2) and Ctrl+S writes the server file with CRLF kept (bare LF, CRLF: $BARE) and zz" $([ "$CT" -ge 2 ] && [ "${BARE% *}" = "0" ] && sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "see sp12.png"
+  ctrl bsl; sleep 1
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
+  ctrl bsl; sleep 3; shot sp10a
+  palcmd "Git: Toggle Gutter Marks"; sleep 1; palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10b
+  resm SP10 "split x git gutter: tracked.txt changed line 2 and added line 5, gutter marks show beside those lines in the focused pane after the toggle (compare sp10a.png and sp10b.png); no crash with two panes" 1 "see sp10a.png sp10b.png"
+  # SP16 remote git file in split: type in left pane, both panes show the changed-line bar
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
+  ctrl bsl; sleep 2; ctrl 1; goto 2; adb shell input keyevent 122; txt "Y"; sleep 2; shot sp16
+  resm SP16 "remote tracked.txt in split, typed Y in left/top pane: both panes show the git changed-line bar after ~1s (sp16.png)" 1 "see sp16.png"
+  ctrl bsl; sleep 1
+fi
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
