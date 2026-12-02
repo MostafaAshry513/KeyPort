@@ -423,35 +423,40 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                         val lineLen = content.getColumnCount(ln)
                         val c0 = if (ln == a.line) a.column else 0
                         val c1 = if (ln == b.line) b.column else lineLen
-                        val yEnd = getCharOffsetY(ln, c1) + offsetY
-                        if (yEnd < 0f || getCharOffsetY(ln, c0) + offsetY - rh > height) continue
+                        val yEnd = getCharOffsetY(ln, c1)
+                        if (yEnd < 0f || getCharOffsetY(ln, c0) - rh > height) continue
                         // Same bidi-aware ranges the editor itself uses for the primary selection: per layout row,
                         // TextRow.iterateBackgroundRegions gives the exact x span of the selected glyphs. Per-char
                         // getCharOffsetX returns the same x for every char of an RTL cluster, collapsing the highlight.
+                        // All coordinates are view coordinates (getRowTop/getCharOffset* already subtract the scroll).
                         val lay = layout
-                        val reg = measureTextRegionOffset().toFloat()
-                        for (r in 0 until lay.rowCount) {
+                        val reg = measureTextRegionOffset().toFloat() - offsetX
+                        val mini = if (isWordwrap && (nonPrintablePaintingFlags and io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_SOFT_WRAP) != 0) renderer.miniGraphWidth else 0f
+                        val r0 = firstVisibleRow.coerceAtLeast(0)
+                        val r1 = lastVisibleRow.coerceAtMost(lay.rowCount - 1)
+                        for (r in r0..r1) {
                             val row = lay.getRowAt(r)
                             if (row.lineIndex != ln) continue
                             val sc = maxOf(c0, row.startColumn)
                             val ec = minOf(c1, row.endColumn)
                             if (sc >= ec) continue
-                            val top = getRowTop(r).toFloat()
+                            val top = getRowTop(r).toFloat() - offsetY
                             if (top + rh < 0 || top > height) continue
+                            val fx = reg + row.renderTranslateX + (if (!row.isLeadingRow) mini else 0f)
                             try {
                                 renderer.createTextRow(r).iterateBackgroundRegions(sc, ec, false, false) { xl, xr ->
-                                    canvas.drawRect(reg + xl, top, reg + xr, top + rh, selPaint)
+                                    canvas.drawRect(fx + xl, top, fx + xr, top + rh, selPaint)
                                     true
                                 }
                             } catch (_: Exception) { }
                         }
                         val y = yEnd
-                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen) + offsetX; canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
+                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen); canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
                     }
                 }
                 val h = content.indexer.getCharPosition(s.head)
-                val x = getCharOffsetX(h.line, h.column) + offsetX
-                val y = getCharOffsetY(h.line, h.column) + offsetY
+                val x = getCharOffsetX(h.line, h.column)
+                val y = getCharOffsetY(h.line, h.column)
                 canvas.drawRect(x, y - rh, x + 3f, y, caretPaint)
             } catch (_: Exception) { }
         }
