@@ -19,6 +19,10 @@ class ImeMcTest {
     private fun build(): KpEditor {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
         val ed = KpEditor(act); ed.setText("ab\ncd"); ed.setTextSize(14f)
+        act.setContentView(ed, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 900))
+        ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(900, android.view.View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, 1080, 900)
+        ed.requestFocus()
         ed.setSelection(0, 2)
         ed.addCaretLine(true)
         return ed
