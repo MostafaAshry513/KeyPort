@@ -1110,7 +1110,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             if (focus == Focus.GOTO) {
                                 Row(Modifier.fillMaxWidth().background(Color(0xFF393B40)), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        text = "Go to line: $gotoText\u2588   (Enter go, Esc cancel)",
+                                        text = "Go to line: $gotoText\u2588   (Enter go)",
                                         color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.weight(1f).padding(8.dp),
                                     )
