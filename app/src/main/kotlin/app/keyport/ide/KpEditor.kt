@@ -22,11 +22,16 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val selPaint = Paint().apply { color = 0x553574F0; style = Paint.Style.FILL }
 
     init {
-        subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) clearExtras() }
+        subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) { clearExtras(); mcComposeReset?.invoke() } }
         subscribeAlways(ContentChangeEvent::class.java) { foldableCache = null; if (!busy) clearExtras() }
     }
 
     val active get() = extras.isNotEmpty()
+
+    override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
+        super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+        if (!gainFocus) mcComposeReset?.invoke()
+    }
 
     fun clearExtras() {
         if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
@@ -188,27 +193,30 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val gmChg = Paint().apply { color = 0xFF4C9BE8.toInt(); style = Paint.Style.FILL }
     private val gmDel = Paint().apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
 
+    private var lastGitLog = 0L
     private fun drawGitMarks(canvas: Canvas) {
         val marks = gitMarks
         if (marks.isEmpty() || !isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
-        val fl = layout as? FoldingLayout ?: return
+        val fl = layout as? FoldingLayout ?: run { if (System.currentTimeMillis() - lastGitLog > 2000) { lastGitLog = System.currentTimeMillis(); android.util.Log.i("KeyPort", "gitmarks draw skipped: layout is not FoldingLayout (wrap on?)") }; return }
+        if (System.currentTimeMillis() - lastGitLog > 2000) { lastGitLog = System.currentTimeMillis(); android.util.Log.i("KeyPort", "gitmarks draw: n=${marks.size} offY=$drawOffY rh=$rh h=$height") }
         val w = resources.displayMetrics.density * 3f
         // The bar sits in the divider slot, right of the fold arrows: at x=0 it covered the first line-number digit.
         val x = gitMarkX()
+        // View coordinates: rowOfLine * rh is a content y, subtract the scroll like getCharOffsetY does.
         for (h in marks) {
             if (h.newCount == 0) {
                 val line = (h.newStart - 1).coerceIn(0, text.lineCount - 1)
-                val y = fl.rowOfLine(line) * rh
-                if (y < drawOffY - rh || y > drawOffY + height + rh) continue
+                val y = fl.rowOfLine(line) * rh - drawOffY
+                if (y < -rh || y > height + rh) continue
                 canvas.drawRect(x, y - w / 2f, x + w * 3f, y + w / 2f, gmDel)
             } else {
                 for (k in 0 until h.newCount) {
                     val line = h.newStart - 1 + k
                     if (line >= text.lineCount) break
                     if (fl.isHidden(line)) continue
-                    val y = fl.rowOfLine(line) * rh
-                    if (y < drawOffY - rh || y > drawOffY + height + rh) continue
+                    val y = fl.rowOfLine(line) * rh - drawOffY
+                    if (y < -rh || y > height + rh) continue
                     canvas.drawRect(x, y, x + w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
                 }
             }
@@ -256,7 +264,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
             if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh + rh / 2f
+            val cy = row * rh + rh / 2f - drawOffY
             arrowPath.reset()
             if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }
             else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
@@ -282,7 +290,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             if (line !in starts) continue
             if (row > 0 && (try { lay.getRowAt(row - 1).lineIndex } catch (_: Exception) { -1 }) == line) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh + rh / 2f
+            val cy = row * rh + rh / 2f - drawOffY
             arrowPath.reset()
             arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f)
             arrowPath.close()
@@ -311,7 +319,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     private fun hitFold(e: MotionEvent): Int {
         val fl = layout as? FoldingLayout ?: return -1
-        for ((r, line) in chipRects) if (r.contains(e.x, e.y + offsetY)) return line
+        for ((r, line) in chipRects) if (r.contains(e.x, e.y)) return line
         if (isLineNumberEnabled && e.x < measureTextRegionOffset()) {
             val row = ((e.y + offsetY) / rowHeight).toInt()
             // Below the last line there is nothing to fold: do not map the tap onto the last line.
@@ -328,26 +336,100 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
      * while the keyboard animates), text and keys are handed to the terminal instead of being typed here.
      */
     var redirectText: ((CharSequence) -> Boolean)? = null
+    /** Clears the input connection's mirrored composing state when the caret moves outside our own edits, so the next word is never diffed against a stale composition. */
+    var mcComposeReset: (() -> Unit)? = null
     var redirectKey: ((android.view.KeyEvent) -> Boolean)? = null
 
     override fun onCreateInputConnection(attrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
         val base = super.onCreateInputConnection(attrs) ?: return null
         return object : android.view.inputmethod.InputConnectionWrapper(base, true) {
             private var held = ""
+            /** Composing text already typed at every caret while several carets are active (soft keyboard words arrive as composing text). */
+            private var mcPrev = ""
+
+            init {
+                mcComposeReset = { mcPrev = "" }
+            }
+
+            /** Turns the keyboard's composing string [now] into edits at all carets: only the changed tail is retyped. */
+            private fun mcCompose(now: String) {
+                var common = 0
+                val n = minOf(mcPrev.length, now.length)
+                while (common < n && mcPrev[common] == now[common]) common++
+                // Never split a surrogate pair: backspace() removes whole code points.
+                while (common > 0 && ((common < mcPrev.length && Character.isLowSurrogate(mcPrev[common])) || (common < now.length && Character.isLowSurrogate(now[common])))) common--
+                repeat(Character.codePointCount(mcPrev, common, mcPrev.length)) { backspace() }
+                if (now.length > common) { val add = now.substring(common); if (add == "\n") newline() else type(add) }
+                mcPrev = now
+            }
+
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (text != null && redirectText?.invoke(text) == true) { held = ""; return true }
+                // Extras can be dropped mid-composing (Esc, tap, selection change): the mirrored word is already
+                // plain text, so keep diffing against it instead of letting the base insert the word a second time.
+                if (text != null && (active || mcPrev.isNotEmpty())) { mcCompose(text.toString()); mcPrev = ""; return true }
                 return super.commitText(text, newCursorPosition)
             }
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (redirectText != null && redirectKey != null && text != null && redirectActive()) { held = text.toString(); return true }
+                if (text != null && (active || mcPrev.isNotEmpty())) { mcCompose(text.toString()); return true }
                 return super.setComposingText(text, newCursorPosition)
             }
             override fun finishComposingText(): Boolean {
+                // The IME abandoned or restarted its composition (keyboard hidden/switched): never diff the next word against a stale mirror.
+                mcPrev = ""
                 if (held.isNotEmpty()) { val h = held; held = ""; if (redirectText?.invoke(h) == true) return true }
+                if (active || mcPrev.isNotEmpty()) { mcPrev = ""; return true }
                 return super.finishComposingText()
+            }
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                if (active) {
+                    mcPrev = ""
+                    // The lengths are UTF-16 units but backspace()/deleteForward() remove whole code points:
+                    // count the code points those units cover around the primary caret.
+                    val str = text.toString()
+                    val pos = cursor.left
+                    val back = Character.codePointCount(str, (pos - beforeLength.coerceIn(0, 50)).coerceAtLeast(0), pos)
+                    val fwd = Character.codePointCount(str, pos, (pos + afterLength.coerceIn(0, 50)).coerceAtMost(str.length))
+                    repeat(back) { backspace() }
+                    repeat(fwd) { deleteForward() }
+                    return true
+                }
+                return super.deleteSurroundingText(beforeLength, afterLength)
+            }
+            override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+                if (active) {
+                    mcPrev = ""
+                    repeat(beforeLength.coerceIn(0, 50)) { backspace() }
+                    repeat(afterLength.coerceIn(0, 50)) { deleteForward() }
+                    return true
+                }
+                return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+            }
+            override fun setComposingRegion(start: Int, end: Int): Boolean {
+                if (active) {
+                    // Autocorrect marks the just-typed word as composing: the word is already mirrored at every
+                    // caret, so adopt it as the compose baseline; the next setComposingText/commitText diffs it.
+                    mcPrev = try { text.subSequence(start, end).toString() } catch (_: Exception) { "" }
+                    return true
+                }
+                return super.setComposingRegion(start, end)
+            }
+            override fun performEditorAction(actionCode: Int): Boolean {
+                if (active) { mcPrev = "" }
+                return super.performEditorAction(actionCode)
             }
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (redirectKey?.invoke(event) == true) return true
+                if (active && event.action == android.view.KeyEvent.ACTION_DOWN) {
+                    when (event.keyCode) {
+                        android.view.KeyEvent.KEYCODE_DEL -> { mcPrev = ""; backspace(); return true }
+                        android.view.KeyEvent.KEYCODE_FORWARD_DEL -> { mcPrev = ""; deleteForward(); return true }
+                        android.view.KeyEvent.KEYCODE_ENTER -> { mcPrev = ""; newline(); return true }
+                    }
+                }
+                if (active && event.action == android.view.KeyEvent.ACTION_UP &&
+                    (event.keyCode == android.view.KeyEvent.KEYCODE_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_FORWARD_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER)) return true
                 return super.sendKeyEvent(event)
             }
         }
@@ -431,8 +513,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             try {
                 if (r.startLine >= text.lineCount) continue
                 val row = fl.rowOfLine(r.startLine)
-                val top = getRowTop(row).toFloat()
-                if (top + rh < drawOffY || top > drawOffY + height) continue
+                val top = getRowTop(row).toFloat() - drawOffY
+                if (top + rh < 0 || top > height) continue
                 val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
                 val label = "... ${r.endLine - r.startLine}"
                 val w = foldText.measureText(label) + rh * 0.6f
@@ -458,10 +540,20 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val preY = offsetY
         super.onDraw(canvas)
         drawOffY = preY
-        drawFoldMarkers(canvas)
-        drawFoldArrows(canvas)
-        drawBreakpoints(canvas)
-        drawGitMarks(canvas)
+        // The framework translates the canvas by -scroll before onDraw (Sora cancels it inside its own draw), so the
+        // overlays below are laid out in view coordinates: undo the scroll translation for them.
+        val ovCount = canvas.save()
+        canvas.translate(scrollX.toFloat(), scrollY.toFloat())
+        try {
+            drawFoldMarkers(canvas)
+            drawFoldArrows(canvas)
+            drawGitMarks(canvas)
+            drawExtras(canvas)   // extra carets and selections are view coordinates too
+        } finally { canvas.restoreToCount(ovCount) }
+        drawBreakpoints(canvas)   // laid out in content coordinates (the scroll translation is still applied)
+    }
+
+    private fun drawExtras(canvas: Canvas) {
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text
@@ -475,37 +567,40 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                         val lineLen = content.getColumnCount(ln)
                         val c0 = if (ln == a.line) a.column else 0
                         val c1 = if (ln == b.line) b.column else lineLen
-                        val yEnd = getCharOffsetY(ln, c1) + offsetY
-                        if (yEnd < 0f || getCharOffsetY(ln, c0) + offsetY - rh > height) continue
-                        // per chunk of characters (one char while the selection is short) so right-to-left runs highlight the glyphs
-                        // they cover and each chunk sits on its own wrapped row; chunks are coarser on long selections to bound the cost
-                        val step = maxOf(1, (c1 - c0 + 119) / 120)
-                        var c = c0
-                        while (c < c1) {
-                            val e = minOf(c1, c + step)
-                            val ys = getCharOffsetY(ln, c) + offsetY
-                            if (ys - rh <= height && ys >= 0f) {
-                                val ye = getCharOffsetY(ln, e) + offsetY
-                                if (ye != ys && step > 1) {
-                                    for (k in c until e) {   // a chunk crossing a wrapped row: fall back to single characters
-                                        val yk = getCharOffsetY(ln, k) + offsetY
-                                        val x1 = getCharOffsetX(ln, k) + offsetX; val x2 = getCharOffsetX(ln, k + 1) + offsetX
-                                        canvas.drawRect(minOf(x1, x2), yk - rh, maxOf(x1, x2), yk, selPaint)
-                                    }
-                                } else {
-                                    val x1 = getCharOffsetX(ln, c) + offsetX; val x2 = getCharOffsetX(ln, e) + offsetX
-                                    canvas.drawRect(minOf(x1, x2), ys - rh, maxOf(x1, x2), ys, selPaint)
+                        val yEnd = getCharOffsetY(ln, c1)
+                        if (yEnd < 0f || getCharOffsetY(ln, c0) - rh > height) continue
+                        // Same bidi-aware ranges the editor itself uses for the primary selection: per layout row,
+                        // TextRow.iterateBackgroundRegions gives the exact x span of the selected glyphs. Per-char
+                        // getCharOffsetX returns the same x for every char of an RTL cluster, collapsing the highlight.
+                        // All coordinates are view coordinates (getRowTop/getCharOffset* already subtract the scroll).
+                        val lay = layout
+                        val reg = measureTextRegionOffset().toFloat() - offsetX
+                        val mini = if (isWordwrap && (nonPrintablePaintingFlags and io.github.rosemoe.sora.widget.CodeEditor.FLAG_DRAW_SOFT_WRAP) != 0) renderer.miniGraphWidth else 0f
+                        val r0 = firstVisibleRow.coerceAtLeast(0)
+                        val r1 = lastVisibleRow.coerceAtMost(lay.rowCount - 1)
+                        for (r in r0..r1) {
+                            val row = lay.getRowAt(r)
+                            if (row.lineIndex != ln) continue
+                            val sc = maxOf(c0, row.startColumn)
+                            val ec = minOf(c1, row.endColumn)
+                            if (sc >= ec) continue
+                            val top = getRowTop(r).toFloat() - offsetY
+                            if (top + rh < 0 || top > height) continue
+                            val fx = reg + row.renderTranslateX + (if (!row.isLeadingRow) mini else 0f)
+                            try {
+                                renderer.createTextRow(r).iterateBackgroundRegions(sc, ec, false, false) { xl, xr ->
+                                    canvas.drawRect(fx + xl, top, fx + xr, top + rh, selPaint)
+                                    true
                                 }
-                            }
-                            c = e
+                            } catch (_: Exception) { }
                         }
                         val y = yEnd
-                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen) + offsetX; canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
+                        if (ln != b.line) { val xe = getCharOffsetX(ln, lineLen); canvas.drawRect(xe, y - rh, xe + rh * 0.4f, y, selPaint) }
                     }
                 }
                 val h = content.indexer.getCharPosition(s.head)
-                val x = getCharOffsetX(h.line, h.column) + offsetX
-                val y = getCharOffsetY(h.line, h.column) + offsetY
+                val x = getCharOffsetX(h.line, h.column)
+                val y = getCharOffsetY(h.line, h.column)
                 canvas.drawRect(x, y - rh, x + 3f, y, caretPaint)
             } catch (_: Exception) { }
         }
