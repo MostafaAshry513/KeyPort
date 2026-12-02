@@ -105,7 +105,7 @@ port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell i
 adb shell input keyevent 131; sleep 1; for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1; shot ux2-menuscroll-r4
 for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1.5; shot ux2-menuscroll-r8; texts msc >/dev/null
 adb shell input keyevent 111; sleep 1
-resm UX2-MENUSCROLL "portrait: F10 then Right x4 shows Search group open and visible; x8 shows Terminal open and the bar scrolled so its label is on screen (ux2-menuscroll-r4/r8.png)" 1 "see ux2-menuscroll-r4.png ux2-menuscroll-r8.png"
+resm UX2-MENUSCROLL "portrait: F10 then Right x4 shows View group open and visible; x8 shows Terminal open and the bar scrolled so its label is on screen (ux2-menuscroll-r4/r8.png)" 1 "see ux2-menuscroll-r4.png ux2-menuscroll-r8.png"
 # ---- landscape chrome budget: editor top/height with and without the soft keyboard ----
 edbounds() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" <<'PYX'
