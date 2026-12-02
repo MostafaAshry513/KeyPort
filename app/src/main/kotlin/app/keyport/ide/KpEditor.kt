@@ -362,6 +362,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             }
 
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                android.util.Log.i("KeyPort", "ime commit text=${text} active=$active extras=${extras.size} mcPrev=$mcPrev redirect=${redirectText != null} lines=${this@KpEditor.text.lineCount}")
                 if (text != null && redirectText?.invoke(text) == true) { held = ""; return true }
                 // Extras can be dropped mid-composing (Esc, tap, selection change): the mirrored word is already
                 // plain text, so keep diffing against it instead of letting the base insert the word a second time.
@@ -369,11 +370,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 return super.commitText(text, newCursorPosition)
             }
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+                android.util.Log.i("KeyPort", "ime compose text=${text} active=$active extras=${extras.size} mcPrev=$mcPrev redirect=${redirectText != null} lines=${this@KpEditor.text.lineCount}")
                 if (redirectText != null && redirectKey != null && text != null && redirectActive()) { held = text.toString(); return true }
                 if (text != null && (active || mcPrev.isNotEmpty())) { mcCompose(text.toString()); return true }
                 return super.setComposingText(text, newCursorPosition)
             }
             override fun finishComposingText(): Boolean {
+                android.util.Log.i("KeyPort", "ime finishComposing active=$active mcPrev=$mcPrev")
                 // The IME abandoned or restarted its composition (keyboard hidden/switched): never diff the next word against a stale mirror.
                 mcPrev = ""
                 if (held.isNotEmpty()) { val h = held; held = ""; if (redirectText?.invoke(h) == true) return true }
@@ -381,6 +384,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 return super.finishComposingText()
             }
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                android.util.Log.i("KeyPort", "ime deleteSurrounding $beforeLength,$afterLength active=$active")
                 if (active) {
                     mcPrev = ""
                     // The lengths are UTF-16 units but backspace()/deleteForward() remove whole code points:
