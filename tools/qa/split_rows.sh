@@ -128,7 +128,7 @@ ctrl z; sleep 1
 AR=$(for i in $(seq 1 25); do printf '\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7 '; done)
 printf 'abc\n%s\nlast\n' "$AR" > /tmp/spar.txt; adb push /tmp/spar.txt /sdcard/Documents/kpproj/spar.txt >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/spar.txt >/dev/null 2>&1
-want_open; tapt ar '^ *spar.txt$'; sleep 3; want_close; shot sp9-open
+ctrl p; sleep 2; txt "spar"; sleep 2; key enter; sleep 3; shot sp9-open
 ctrl bsl; sleep 2; ctrl 1; goto 2; shot sp9-split-wrapoff; wrapk; shot sp9-split-wrapon
 resm SP9 "split x RTL long line: the 150-char Arabic line draws glyphs in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on two or more rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
 wrapk
