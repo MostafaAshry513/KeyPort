@@ -1328,6 +1328,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
     }
 
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @androidx.compose.runtime.Composable
     private fun PanelRow(label: String, info: String = "", onTap: () -> Unit) {
         val idx = panelCount++
