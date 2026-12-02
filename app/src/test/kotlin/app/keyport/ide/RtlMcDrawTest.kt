@@ -75,4 +75,36 @@ class RtlMcDrawTest {
         assertTrue("extra selection visible after scroll: $after", after.isNotEmpty())
         assertEquals("highlight moves up by exactly the scroll", before.minOf { it.first.top } - dy, after.minOf { it.first.top }, 1.5f)
     }
+
+    /** Records rects mapped through the canvas matrix, so the result is where they land on screen. */
+    private class ScreenCanvas(bmp: Bitmap) : Canvas(bmp) {
+        val rects = ArrayList<Pair<RectF, Int>>()
+        private fun rec(l: Float, t: Float, r: Float, b: Float, p: Paint) { val m = RectF(l, t, r, b); matrix.mapRect(m); rects.add(m to p.color) }
+        override fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) = rec(l, t, r, b, p)
+        override fun drawRect(r: RectF, p: Paint) = rec(r.left, r.top, r.right, r.bottom, p)
+        override fun drawRoundRect(r: RectF, rx: Float, ry: Float, p: Paint) = rec(r.left, r.top, r.right, r.bottom, p)
+    }
+
+    @Test
+    fun extraSelectionLandsOnItsLineWithTheFrameworkScrollTranslation() {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act); ed.setText((1..200).joinToString("\n") { "line $it" }); ed.setTextSize(14f)
+        act.setContentView(ed, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 900))
+        ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(900, android.view.View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, 1080, 900)
+        ed.setSelectionRegion(10, 0, 10, 4)
+        ed.addNextOccurrence()
+        val screen = { dy: Int ->
+            ed.scroller.startScroll(0, 0, 0, dy); ed.scroller.abortAnimation()
+            ed.scrollTo(0, dy)   // a real device scrolls the View itself; the parent then translates the canvas by -scroll before onDraw
+            val c = ScreenCanvas(Bitmap.createBitmap(1080, 900, Bitmap.Config.ARGB_8888))
+            c.translate(-ed.scrollX.toFloat(), -ed.scrollY.toFloat())
+            ed.draw(c)
+            c.rects.filter { it.second == 0x553574F0 }.minOf { it.first.top }
+        }
+        val top0 = screen(0)
+        val dy = ed.rowHeight * 5
+        val top1 = screen(dy)
+        assertEquals("on-screen highlight must move up by exactly the scroll", top0 - dy, top1, 1.5f)
+    }
 }
