@@ -203,6 +203,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val rh = rowHeight.toFloat()
         val fl = layout as? FoldingLayout
         val w = resources.displayMetrics.density * 3f
+        val visFirst = (firstVisibleLine - 1).coerceAtLeast(0)
+        val visLast = lastVisibleLine + 1
         // The bar sits in the divider slot, right of the fold arrows: at x=0 it covered the first line-number digit.
         val x = gitMarkX()
         // View coordinates: rowOfLine * rh is a content y, subtract the scroll like getCharOffsetY does.
@@ -213,7 +215,10 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 if (y < -rh || y > height + rh) continue
                 canvas.drawRect(x, y - w / 2f, x + w * 3f, y + w / 2f, gmDel)
             } else {
-                for (k in 0 until h.newCount) {
+                // Only visible lines: a 20k-line new file must not cost thousands of layout lookups per frame.
+                val kFrom = (visFirst - (h.newStart - 1)).coerceAtLeast(0)
+                val kTo = minOf(h.newCount - 1, visLast - (h.newStart - 1))
+                for (k in kFrom..kTo) {
                     val line = h.newStart - 1 + k
                     if (line >= text.lineCount) break
                     if (fl != null && fl.isHidden(line)) continue
