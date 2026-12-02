@@ -1008,10 +1008,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                         }
                         val overlaySide = cfg.screenWidthDp < 600
-                        if (sidebar) {
-                            ActivityBar()
-                            if (!overlaySide) sidePanelBody()
-                        }
+                        // The icon rail always stays; when the sidebar is closed it shrinks to a narrow icons-only strip.
+                        ActivityBar(!sidebar)
+                        if (sidebar && !overlaySide) sidePanelBody()
                         Column(Modifier.weight(1f)) {
                             // With the terminal open on a short screen the editor tabs would push the terminal
                             // down for no gain (a tab tap cannot show a document while the terminal fills the
@@ -1290,8 +1289,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** VS Code-style activity bar: the icon strip on the far left that picks the side panel. */
     @androidx.compose.runtime.Composable
-    private fun ActivityBar() {
-        Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+    private fun ActivityBar(collapsed: Boolean = false) {
+        Column(Modifier.width(if (collapsed) 38.dp else 46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val items = listOf(
                 Triple("Files", SidePanel.EXPLORER, KpIcons.FOLDER),
                 Triple("Search", SidePanel.SEARCH, KpIcons.SEARCH),
@@ -1304,20 +1303,21 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Column(
                     Modifier.fillMaxWidth()
                         .clickable { if (sidePanel == p) toggleSidebar() else showSidePanel(p) }
-                        .background(if (sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
-                        .padding(vertical = 7.dp),
+                        .background(if (sidebar && sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
+                        .padding(vertical = if (collapsed) 9.dp else 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    KpIcon(icon, if (sidePanel == p) Color.White else Color(0xFF9DA0A8), 22.dp)
-                    Text(label, color = if (sidePanel == p) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                    val on = sidebar && sidePanel == p
+                    KpIcon(icon, if (on) Color.White else Color(0xFF9DA0A8), 22.dp, desc = if (collapsed) label else null)
+                    if (!collapsed) Text(label, color = if (on) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 7.dp),
+                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = if (collapsed) 9.dp else 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
-                Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp, desc = if (collapsed) "Settings" else null)
+                if (!collapsed) Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
             }
         }
     }
