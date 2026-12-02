@@ -1,0 +1,72 @@
+package app.keyport.ide
+
+import android.app.Activity
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Soft-keyboard input reaches every caret while extra carets are active (IME-MC). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class ImeMcTest {
+    private fun build(): KpEditor {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act); ed.setText("ab\ncd"); ed.setTextSize(14f)
+        ed.setSelection(0, 2)
+        ed.addCaretLine(true)
+        return ed
+    }
+
+    @Test
+    fun commitTextTypesAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("x", 1)
+        assertEquals("abx\ncdx", ed.text.toString())
+    }
+
+    @Test
+    fun composingThenCommitTypesAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.setComposingText("h", 1)
+        ic.setComposingText("he", 1)
+        ic.commitText("he", 1)
+        assertEquals("abhe\ncdhe", ed.text.toString())
+    }
+
+    @Test
+    fun deleteSurroundingBackspacesAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("x", 1)
+        ic.deleteSurroundingText(1, 0)
+        assertEquals("ab\ncd", ed.text.toString())
+    }
+
+    @Test
+    fun delKeyEventBackspacesAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("x", 1)
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+        assertEquals("ab\ncd", ed.text.toString())
+    }
+
+    @Test
+    fun enterKeyEventNewlinesAtEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        assertEquals("ab\n\ncd\n", ed.text.toString())
+    }
+}
