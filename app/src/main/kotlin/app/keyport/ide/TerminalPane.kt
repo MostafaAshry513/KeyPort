@@ -221,7 +221,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             postInvalidate()
             if (!early.ready && s != null && s === shell) ui.post { if (!early.ready && android.os.SystemClock.uptimeMillis() >= holdUntil && PromptCheck.looksReady(s.emulator?.screen?.transcriptText ?: "")) markShellReady() }
         }
-        override fun onTitleChanged(s: TerminalSession?) {}
+        override fun onTitleChanged(s: TerminalSession?) {
+            val cmd = LocalShell.shimCommand(s?.title) ?: return
+            if (s !== shell) return
+            ui.post { leaveShell(); run(cmd) }
+        }
         override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell() } }
         override fun onCopyTextToClipboard(s: TerminalSession?, text: String?) { copy(text ?: "") }
         override fun onPasteTextFromClipboard(s: TerminalSession?) { paste() }

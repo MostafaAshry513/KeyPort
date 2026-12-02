@@ -63,7 +63,22 @@ object LocalShell {
 
     /** Startup file: a short prompt that matches the toy prompt colours, and a few aliases. */
     fun rc(busybox: Boolean = false): String = "PS1='keyport\$ '\nalias ll='ls -l'\nalias la='ls -la'\n" +
-        (if (busybox) "echo \"KeyPort shell: BusyBox ash, tty \$(tty)\"\n" else "")
+        (if (busybox) SHIMS + "echo \"KeyPort shell: BusyBox ash, tty \$(tty)\"\n" else "")
+
+    /**
+     * `ssh [user@host[:port]]` and `key` typed in the local shell: ash has no ssh client, so these shell functions hand the command to the
+     * terminal pane through the window title (an OSC 2 sequence). The pane then switches to its own prompt and runs it.
+     */
+    const val TITLE_SSH = "KPSSH"
+    const val TITLE_KEY = "KPKEY"
+    const val SHIMS = "ssh() { printf '\\033]2;$TITLE_SSH %s\\007' \"\$*\"; }\nkey() { printf '\\033]2;$TITLE_KEY\\007'; }\n"
+    /** The shell command the title asks for, or null when it is an ordinary title. */
+    fun shimCommand(title: String?): String? = when {
+        title == null -> null
+        title == TITLE_KEY -> "key"
+        title == TITLE_SSH || title.startsWith("$TITLE_SSH ") -> ("ssh " + title.removePrefix(TITLE_SSH).trim()).trim()
+        else -> null
+    }
 
     fun title(shell: String) = when { shell == TERMUX_BASH -> "shell (bash)"; isBusybox(shell) -> "shell (ash)"; else -> "shell (sh)" }
 }
