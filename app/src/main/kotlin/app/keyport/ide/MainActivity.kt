@@ -1308,20 +1308,20 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     Modifier.fillMaxWidth()
                         .clickable { if (sidebar && sidePanel == p) toggleSidebar() else showSidePanel(p) }
                         .background(if (sidebar && sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
-                        .padding(vertical = if (collapsed) 9.dp else 7.dp),
+                        .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val on = sidebar && sidePanel == p
-                    KpIcon(icon, if (on) Color.White else Color(0xFF9DA0A8), 22.dp, desc = if (collapsed) label else null)
-                    if (!collapsed) Text(label, color = if (on) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                    KpIcon(icon, if (on) Color.White else Color(0xFF9DA0A8), 22.dp)
+                    Text(label, color = if (on) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = if (collapsed) 9.dp else 7.dp),
+                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp, desc = if (collapsed) "Settings" else null)
-                if (!collapsed) Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
+                Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
             }
         }
     }
