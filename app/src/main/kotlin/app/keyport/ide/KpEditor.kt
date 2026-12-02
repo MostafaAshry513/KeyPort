@@ -15,8 +15,10 @@ import io.github.rosemoe.sora.widget.CodeEditor
  * here (tap, undo, other command) drops the extra carets.
  */
 class KpEditor(ctx: Context) : CodeEditor(ctx) {
+    /** Called whenever the extra-caret list changes (the status bar shows the caret count). */
+    var onExtrasChanged: (() -> Unit)? = null
     var extras: List<Sel> = emptyList()
-        private set
+        private set(v) { field = v; onExtrasChanged?.invoke() }
     private var busy = false
     private val caretPaint = Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
     private val selPaint = Paint().apply { color = 0x553574F0; style = Paint.Style.FILL }

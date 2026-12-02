@@ -49,6 +49,16 @@ class ImeMcTest {
     }
 
     @Test
+    fun extrasChangeNotifiesStatus() {
+        val ed = build()
+        var n = 0
+        ed.onExtrasChanged = { n++ }
+        ed.clearExtras()
+        assertEquals(1, n)
+        assertEquals(0, ed.extras.size)
+    }
+
+    @Test
     fun commitTextTypesAtEveryCaret() {
         val ed = build()
         val ic = ed.onCreateInputConnection(EditorInfo())!!
