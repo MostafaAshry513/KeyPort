@@ -141,6 +141,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         return LocalShell.isBusybox(sh) && !appletsFailed && !LocalShell.appletsReady(bb, appletDir())
     }
 
+    /** Secret of the running local shell; titles that do not carry it cannot start ssh or key. */
+    @Volatile private var shimToken = ""
+    private fun newToken(): String { val b = ByteArray(16); java.security.SecureRandom().nextBytes(b); return b.joinToString("") { "%02x".format(it) } }
+
     private fun startShell(cols: Int, rows: Int): Boolean {
         return try {
             val home = context.filesDir.absolutePath
@@ -152,7 +156,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             var sh = LocalShell.pickShell({ java.io.File(it).canExecute() }, bb)
             val applets = java.io.File(home, "bin")
             if (LocalShell.isBusybox(sh)) sh = (if (appletsFailed) null else LocalShell.installApplets(sh, applets)) ?: LocalShell.SYSTEM_SH
-            rc.writeText(LocalShell.rc(LocalShell.isBusybox(sh)))
+            shimToken = newToken(); rc.writeText(LocalShell.rc(LocalShell.isBusybox(sh), shimToken))
             val s = TerminalSession(sh, cwd, LocalShell.args(sh, rc.absolutePath), LocalShell.env(sh, home, rc.absolutePath, applets.absolutePath), 2000, client)
             s.updateSize(cols, rows)
             appliedCols = cols; appliedRows = rows
@@ -222,7 +226,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             if (!early.ready && s != null && s === shell) ui.post { if (!early.ready && android.os.SystemClock.uptimeMillis() >= holdUntil && PromptCheck.looksReady(s.emulator?.screen?.transcriptText ?: "")) markShellReady() }
         }
         override fun onTitleChanged(s: TerminalSession?) {
-            val cmd = LocalShell.shimCommand(s?.title) ?: return
+            val cmd = LocalShell.shimCommand(s?.title, shimToken) ?: return
             if (s !== shell) return
             ui.post { leaveShell(); run(cmd) }
         }
