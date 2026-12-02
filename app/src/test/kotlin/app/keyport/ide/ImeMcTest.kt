@@ -64,6 +64,18 @@ class ImeMcTest {
     }
 
     @Test
+    fun keyboardRestartClearsComposingState() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.setComposingText("hel", 1)
+        // Keyboard hidden/switched mid-word: the composition is finished without committing.
+        ic.finishComposingText()
+        ed.setSelection(1, 5)
+        ic.commitText("world", 1)
+        assertEquals("abhel\ncdhelworld", ed.text.toString())
+    }
+
+    @Test
     fun deleteSurroundingBackspacesAtEveryCaret() {
         val ed = build()
         val ic = ed.onCreateInputConnection(EditorInfo())!!
