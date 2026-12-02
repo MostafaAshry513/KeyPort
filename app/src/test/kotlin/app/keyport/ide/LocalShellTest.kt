@@ -37,4 +37,15 @@ class LocalShellTest {
         val f = java.io.File("src/main/assets/fonts/JetBrainsMono-Regular.ttf")
         assertTrue("font file ${f.absolutePath}", f.exists() && f.length() > 100_000)
     }
+
+    @Test fun sshAndKeyShimsMapToTerminalCommands() {
+        assertEquals("ssh qa@host:22", LocalShell.shimCommand("KPSSH qa@host:22"))
+        assertEquals("ssh", LocalShell.shimCommand("KPSSH"))
+        assertEquals("key", LocalShell.shimCommand("KPKEY"))
+        assertEquals(null, LocalShell.shimCommand("vim notes.txt"))
+        assertEquals(null, LocalShell.shimCommand(null))
+        val rc = LocalShell.rc(true)
+        assertTrue(rc.contains("ssh() {") && rc.contains("key() {") && rc.contains("\\033]2;KPSSH"))
+        assertTrue(!LocalShell.rc(false).contains("ssh() {"))
+    }
 }
