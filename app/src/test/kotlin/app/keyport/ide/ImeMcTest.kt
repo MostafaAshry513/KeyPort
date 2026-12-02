@@ -66,6 +66,37 @@ class ImeMcTest {
     }
 
     @Test
+    fun composingWithEmojiRetypesByCodePoints() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.setComposingText("x\uD83D\uDE00", 1)
+        ic.setComposingText("x", 1)
+        ic.commitText("x", 1)
+        assertEquals("abx\ncdx", ed.text.toString())
+    }
+
+    @Test
+    fun autocorrectRegionThenCommitFixesEveryCaret() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("teh", 1)
+        // Gboard marks the word as composing, then commits the correction.
+        ic.setComposingRegion(2, 5)
+        ic.commitText("the", 1)
+        assertEquals("abthe\ncdthe", ed.text.toString())
+    }
+
+    @Test
+    fun extrasDroppedMidComposingDoNotDuplicateTheWord() {
+        val ed = build()
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.setComposingText("he", 1)
+        ed.clearExtras()
+        ic.commitText("he", 1)
+        assertEquals("abhe\ncdhe", ed.text.toString())
+    }
+
+    @Test
     fun enterKeyEventNewlinesAtEveryCaret() {
         val ed = build()
         val ic = ed.onCreateInputConnection(EditorInfo())!!
