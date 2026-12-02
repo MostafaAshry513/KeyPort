@@ -34,3 +34,4 @@ kp-lsp3: remote LSP review fixes. Typing is synced to the server (debounced), so
 - kp-set3: LSP rename refuses with a toast naming the other files when the WorkspaceEdit is cross-file, so no partial rename lands. Build 46865803592 green.
 - kp-set4: F10/F11/Shift+F11/F6/Shift+F6 drive pdb while debugging, SSH connect opens a terminal first, link self-test restores the room, zoom/wrap/settings apply to both split panes. Build 46867508250 green.
 - kp-set5: pdb keys route only while the terminal shows a (Pdb) prompt; debug state cleared on exit, quit, close and other runs. Build 46870331728 green.
+- kp-set6: pdb session is dropped only after a (Pdb) prompt was seen and then lost. Build 46872199116 green.
