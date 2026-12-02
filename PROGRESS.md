@@ -37,3 +37,4 @@ kp-lsp3: remote LSP review fixes. Typing is synced to the server (debounced), so
 - kp-set6: pdb session is dropped only after a (Pdb) prompt was seen and then lost. Build 46872199116 green.
 - kp-icons: Material vector icons replace every emoji icon (rail, tree, tabs, buttons), tree focus only while Files panel shows, tree/terminal/tab semantics, 40x32dp icon buttons, tree Home/End/Page keys, Up/Down/Enter keyboard selection in Search/Git/Run/Devices panels. Build 46878929243 green.
 - kp-land: landscape with the soft keyboard hides the tab strip and status line so the editor keeps about 78% of the visible column. Build 46879506111 green.
+- kp-kbd: focus resets on touch, sidebar close leaves panel focus, panel selection clamped and scrolled into view, menu bar keyboard (F10 / Alt+F, arrows, Enter, Esc), squeezed landscape shows tab name, dirty dot and problems count in the menu bar row. Build 46881428901 green.
