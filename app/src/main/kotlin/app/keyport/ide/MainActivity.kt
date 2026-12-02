@@ -658,7 +658,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** A private (mode 700) per-user folder on the server for copies of local files to run; /tmp would let other users swap the script. Call off the UI thread. */
     private fun remoteRunDir(): String {
-        val out = remoteFs.exec("d=\"\$HOME/.cache/keyport-run\"; mkdir -p \"\$d\" && chmod 700 \"\$d\" && cd \"\$d\" && pwd").trim().lineSequence().lastOrNull().orEmpty()
+        // Through sh -c so a fish or csh login shell does not have to parse it. Copies older than a day are removed.
+        val script = "d=\"\$HOME/.cache/keyport-run\"; mkdir -p \"\$d\" && chmod 700 \"\$d\" && cd \"\$d\" && { find . -type f -mtime +1 -delete 2>/dev/null; pwd; }"
+        val out = remoteFs.exec("sh -c " + shq(script)).trim().lineSequence().lastOrNull().orEmpty()
         if (!out.startsWith("/")) error("cannot create the run folder on the server")
         return out
     }
@@ -2330,7 +2332,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             Thread {
                 if (n == e.name) { runOnUiThread { toast("Same name") }; return@Thread }
                 val parentId = if (e.docId.contains('/')) e.docId.substringBeforeLast('/') else null
-                if (parentId != null && runCatching { ws.nameTaken(parentId, n) }.getOrDefault(false)) { runOnUiThread { toast("$n already exists") }; return@Thread }
+                if (parentId != null && runCatching { ws.nameTaken(parentId, n, e.docId) }.getOrDefault(false)) { runOnUiThread { toast("$n already exists") }; return@Thread }
                 val u = ws.rename(e, n)
                 val real = if (u != null) runCatching { displayName(u) }.getOrDefault(n) else n
                 // Renaming a folder changes the address of every file inside it: re-point open tabs at the moved files.
