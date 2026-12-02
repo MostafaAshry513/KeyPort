@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,13 @@ class S8Test {
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Close palette").performClick()
         assertEquals(1, closed)
+    }
+
+    @Test fun paletteRowsAreAtLeast30dpTall() {
+        rule.setContent { PaletteView("> ", "", listOf("alpha", "beta"), 0) }
+        rule.waitForIdle()
+        val h = rule.onNodeWithText("alpha").getBoundsInRoot().height
+        assertTrue("row h=$h", h >= 30.dp)
     }
 
     @Test fun compactFindReplaceBarIsTwoTightRows() {
