@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.verticalScroll
@@ -820,7 +821,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row((if (tabs != null) Modifier.weight(0.7f, fill = false) else Modifier.weight(1f)).onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
+          Row((if (tabs != null) Modifier.weight(1f, fill = false) else Modifier.weight(1f)).onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
@@ -832,7 +833,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
           }
-          if (tabs != null) Box(Modifier.weight(0.3f)) { tabs() }
+          if (tabs != null) Box(Modifier.widthIn(min = 120.dp, max = 220.dp)) { tabs() }
           if (info != null) Text(info, color = Color(0xFF9DA0A8), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
         }
     }
