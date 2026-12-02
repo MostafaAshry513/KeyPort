@@ -35,4 +35,14 @@ class LspAuditTest {
         val h = LspFeatures.parseSignature(sig(listOf(mapOf("label" to "a"))))
         assertEquals("a", h!!.signatures[0].params[0].label)
     }
+
+    @Test fun nestedPlaceholdersStripInnermostOut() {
+        assertEquals("foo(x)", LspFeatures.stripSnippet("foo(\${1:\${2:x}})"))
+    }
+    @Test fun choiceInsidePlaceholderStrips() {
+        assertEquals("foo(a)", LspFeatures.stripSnippet("foo(\${1:\${2|a,b|}})"))
+    }
+    @Test fun flatSnippetStillStrips() {
+        assertEquals("foo(a, )", LspFeatures.stripSnippet("foo(\${1:a}, $2)$0"))
+    }
 }

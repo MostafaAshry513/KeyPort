@@ -44,12 +44,16 @@ class BigViewerState(val title: String, val file: File) {
 
     fun jump(line: Int) { top = line; clampTop() }
 
+    @Volatile private var findGen = 0
+
     private fun find(from: Int) {
         val idx = index ?: return
         status = "Searching..."
         val q = lastQuery
+        val g = ++findGen
         Thread {
             val hit = try { idx.find(q, from) } catch (_: Throwable) { null }
+            if (g != findGen) return@Thread   // a newer keypress started another search; this result is stale
             if (hit != null) { top = hit; status = "match at line ${hit + 1}   (n = next)" } else status = "no match for \"$q\""
         }.start()
     }
@@ -68,10 +72,10 @@ class BigViewerState(val title: String, val file: File) {
                     else if (input.isNotEmpty()) { lastQuery = input; find(top + 1) }
                     prompt = null
                 }
-                KeyEvent.KEYCODE_DEL -> input = input.dropLast(1)
+                KeyEvent.KEYCODE_DEL -> input = TextOps.dropLastCodePoint(input)
                 else -> {
                     val c = e.unicodeChar
-                    if (c >= 32 && !e.isCtrlPressed && (p == "f" || c.toChar().isDigit())) input += c.toChar()
+                    if (c >= 32 && !e.isCtrlPressed && (p == "f" || c.toChar().isDigit())) input += String(Character.toChars(c))
                 }
             }
             return true
