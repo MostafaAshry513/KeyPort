@@ -817,13 +817,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             }
         }
         androidx.compose.foundation.layout.BoxWithConstraints {
-        val tabW = (maxWidth * 0.4f).coerceIn(120.dp, 220.dp)
+        val barMax = maxWidth
+        val tabW = (barMax * 0.4f).coerceIn(120.dp, 220.dp)
         Row(
             Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 4.dp)
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row((if (tabs != null) Modifier.widthIn(max = maxWidth - tabW - 8.dp) else Modifier.weight(1f)).onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
+          Row((if (tabs != null) Modifier.widthIn(max = barMax - tabW - 8.dp) else Modifier.weight(1f)).onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
