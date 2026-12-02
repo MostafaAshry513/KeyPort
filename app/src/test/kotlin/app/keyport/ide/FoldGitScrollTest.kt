@@ -94,13 +94,18 @@ class FoldGitScrollTest {
         ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY))
         ed.layout(0, 0, 822, 1200)
         assertFalse(ed.layout is FoldingLayout)
+        val t0 = System.currentTimeMillis()
+        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) Thread.sleep(10)
+        if (!ed.isEditable) ed.setLayoutBusy(false)
+        ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, 822, 1200)
         ed.gitMarks = listOf(GitHunk(2, 1, 0), GitHunk(5, 1, 0))
         val gx = (ed.measureTextRegionOffset() - ed.dividerMarginRight - ed.dividerWidth - ed.dividerMarginLeft + ed.dividerMarginLeft * 0.72f).toInt() + 1
         val bmp = Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888)
         Canvas(bmp).also { ed.draw(it) }
         val top2 = ed.layout.getCharLayoutOffset(1, 0)[0].toInt() - ed.rowHeight
         assertTrue("first row of wrapped line 2", isGreen(bmp.getPixel(gx, top2 + ed.rowHeight / 2)))
-        assertTrue("second row of wrapped line 2", isGreen(bmp.getPixel(gx, top2 + ed.rowHeight * 3 / 2)))
+        assertTrue("second row of wrapped line 2 (rows=${ed.layout.getRowCountForLine(1)} bottom=${ed.layout.getCharLayoutOffset(1, 400)[0]} rh=${ed.rowHeight} top2=$top2)", isGreen(bmp.getPixel(gx, top2 + ed.rowHeight * 3 / 2)))
         val top5 = ed.layout.getCharLayoutOffset(4, 0)[0].toInt() - ed.rowHeight
         assertTrue("line 5", isGreen(bmp.getPixel(gx, top5 + ed.rowHeight / 2)))
         val top3 = ed.layout.getCharLayoutOffset(2, 0)[0].toInt() - ed.rowHeight
