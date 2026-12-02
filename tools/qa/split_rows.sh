@@ -181,4 +181,17 @@ if [ "$SSHOK" = 0 ]; then
   markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; SH2=$?; sleep 1; shot shim-ssh; line "exit"; sleep 2
   res SHIM "in ash: ssh qa@10.0.2.2 opens a shell (log rc $SH2); key shows the public key (terminal text is a canvas, judge shim-key.png)" $([ "$SH2" = 0 ] && echo 1 || echo 0) "see shim-key.png shim-ssh.png"
 fi
+# SH-1 / SH-2: shims fire every time and ignore forged titles
+if [ "$SSHOK" = 0 ]; then
+  printf '\033]2;KP:forged:1:ssh:evil@x\007\033]2;KPSSH evil@x\007attack file text\n' > /tmp/attack.txt; adb push /tmp/attack.txt /data/local/tmp/attack.txt >/dev/null; adb shell chmod 644 /data/local/tmp/attack.txt
+  fresh; ctrl j; sleep 4; line "cat /data/local/tmp/attack.txt"; sleep 3; shot sh2; texts sh2t >/dev/null
+  A=$(grep -c 'shell (ash)' $OUT/sh2t.xml)
+  res SH-2 "a forged OSC title without the session token must not start ssh or leave ash (still 'shell (ash)' tabs: $A, expect >=1)" $([ "$A" -ge 1 ] && echo 1 || echo 0) "see sh2.png"
+  for i in 1 2; do
+    fresh; ctrl j; sleep 4; markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; R=$?; shot sh1-ssh$i; line "exit"; sleep 2
+    res SH-1-ssh$i "ssh qa@10.0.2.2 typed in a fresh ash tab opens a shell (round $i, log rc $R)" $([ "$R" = 0 ] && echo 1 || echo 0) "see sh1-ssh$i.png"
+  done
+  fresh; ctrl j; sleep 4; line "key"; sleep 3; shot sh1-key1; adb shell input keycombination $CTRL $SHIFT 68; sleep 4; line "key"; sleep 3; shot sh1-key2
+  resm SH-1-key "key in ash tab 1 and again in a second ash tab: both print the public key (sh1-key1.png, sh1-key2.png)" 1 "see sh1-key*.png"
+fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
