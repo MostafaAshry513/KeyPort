@@ -93,9 +93,9 @@ private fun WelcomeRecent(recent: List<String>, titleTopPad: androidx.compose.ui
 }
 
 @Composable
-private fun WelcomeNever(onNever: () -> Unit) {
+private fun WelcomeNever(onNever: () -> Unit, modifier: Modifier = Modifier) {
     Text("Don't show this again", color = Color(0xFF6C9BEF), fontSize = 12.sp,
-        modifier = Modifier.padding(top = 12.dp).clickable { onNever() }.padding(vertical = 8.dp))
+        modifier = modifier.clickable { onNever() }.padding(vertical = 8.dp))
 }
 
 @Composable
@@ -105,15 +105,15 @@ fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier, onNever: (
         val stackKeys = maxWidth < 380.dp
         if (narrow) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                if (onNever != null) WelcomeNever(onNever, Modifier.padding(bottom = 4.dp))
                 WelcomeShortcuts(Modifier.fillMaxWidth(), keyWidth = 150.dp, stacked = stackKeys, onRun = onRun)
                 androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(12.dp))
                 WelcomeRecent(recent, 0.dp, Modifier.fillMaxWidth())
-                if (onNever != null) WelcomeNever(onNever)
             }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 WelcomeShortcuts(Modifier.weight(1.4f), onRun = onRun)
-                Column(Modifier.weight(1f)) { WelcomeRecent(recent, 22.dp, Modifier.fillMaxWidth()); if (onNever != null) WelcomeNever(onNever) }
+                Column(Modifier.weight(1f)) { if (onNever != null) WelcomeNever(onNever); WelcomeRecent(recent, 8.dp, Modifier.fillMaxWidth()) }
             }
         }
     }
