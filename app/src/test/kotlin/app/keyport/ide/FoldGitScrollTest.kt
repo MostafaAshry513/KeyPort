@@ -95,7 +95,7 @@ class FoldGitScrollTest {
         ed.layout(0, 0, 822, 1200)
         assertFalse(ed.layout is FoldingLayout)
         val t0 = System.currentTimeMillis()
-        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) Thread.sleep(10)
+        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(10) }
         if (!ed.isEditable) ed.setLayoutBusy(false)
         ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY))
         ed.layout(0, 0, 822, 1200)
