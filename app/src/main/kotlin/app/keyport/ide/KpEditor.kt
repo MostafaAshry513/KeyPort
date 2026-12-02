@@ -582,6 +582,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         // overlays below are laid out in view coordinates: undo the scroll translation for them.
         val ovCount = canvas.save()
         canvas.translate(scrollX.toFloat(), scrollY.toFloat())
+        // A row half above the top edge drew its fold arrow, chip and carets over the menu bar (landscape with the keyboard up).
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
         try {
             drawFoldMarkers(canvas)
             drawFoldArrows(canvas)
