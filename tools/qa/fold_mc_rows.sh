@@ -108,4 +108,11 @@ else
   shot imemc
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (soft keyboard key not found in dump; check manually)" 0 "see imemc.png (keyboard state)"
 fi
+# MC-SCROLL: 200-line file scrolled to line 150, two extra carets: they must sit ON lines 151/152, not above/below
+seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/sp200.py
+adb push /tmp/sp200.py /sdcard/Documents/kpproj/sp200.py >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp200.py >/dev/null 2>&1
+fresh; cshift r; sleep 3; txt "sp200"; sleep 1; key down; key enter; sleep 5
+goto 150; calt down; calt down; sleep 1; shot mcscroll; ST=$(status mcscrolls)
+res MC-SCROLL "200-line file, goto 150 (scrolled), Ctrl+Alt+Down twice: carets sit ON lines 150/151/152 with primary on 152 (status '$ST', expect Ln 152)" $(echo "$ST" | grep -q "Ln 152," && echo 1 || echo 0) "see mcscroll.png (carets must sit on their lines)"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
