@@ -108,6 +108,23 @@ else
   shot imemc
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (soft keyboard key not found in dump; check manually)" 0 "see imemc.png (keyboard state)"
 fi
+# IME-MC2: two carets, type teh on the soft keyboard, accept the autocorrect suggestion: both carets get the fix
+key esc; unfoldall; goto 5; sleep 1
+adb shell settings put secure show_ime_with_hard_keyboard 1
+tapt im2ed 'item = 1'; sleep 2
+goto 5; calt down; sleep 1
+texts im20 >/dev/null; T0=$(grep -o 'the' $OUT/im20.xml | wc -l)
+OK2=1
+for ch in t e h; do tapt "ik2$ch" "^$ch$" || OK2=0; done
+if [ $OK2 = 1 ]; then
+  if tapt isug '^the$'; then sleep 1; shot imemc2; texts im21 >/dev/null; T1=$(grep -o 'abthe' $OUT/im21.xml | wc -l)
+    res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' on the soft keyboard: corrected at both carets (abthe nodes $T1, expect 2)" $([ "$T1" = 2 ] && echo 1 || echo 0) "see imemc2.png"
+  else
+    shot imemc2; res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (suggestion strip not found in dump; check manually)" 0 "see imemc2.png (strip state)"
+  fi
+else
+  shot imemc2; res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (soft keyboard keys not found in dump; check manually)" 0 "see imemc2.png (keyboard state)"
+fi
 # MC-SCROLL: 200-line file scrolled to line 150, two extra carets: they must sit ON lines 151/152, not above/below
 seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/sp200.py
 adb push /tmp/sp200.py /sdcard/Documents/kpproj/sp200.py >/dev/null
