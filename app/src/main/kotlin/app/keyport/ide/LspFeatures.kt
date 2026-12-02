@@ -112,6 +112,11 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
             return t.replace(Regex("\\$\\d+"), "").replace("\\$", "$")
         }
 
+        /** Rename safety: edits for files other than [uri] would land a partial rename; refuse and name them. */
+        class RenamePlan(val current: List<LspTextEdit>?, val otherFiles: List<String>)
+        fun renamePlan(we: WorkspaceEdit?, uri: String) =
+            RenamePlan(we?.changes?.get(uri), we?.changes?.keys?.filter { it != uri }?.sorted() ?: emptyList())
+
         private fun pos(o: Any?): LspPosition? { val m = o as? Map<*, *> ?: return null; return LspPosition((m["line"] as? Number)?.toInt() ?: 0, (m["character"] as? Number)?.toInt() ?: 0) }
         private fun range(o: Any?): LspRange? { val m = o as? Map<*, *> ?: return null; return LspRange(pos(m["start"]) ?: return null, pos(m["end"]) ?: return null) }
 
