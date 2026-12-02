@@ -49,3 +49,4 @@ kp-ime 6c3bd9c: IME multi-caret routing (commit/composing/delete/key events at a
 kp-toastfix b504be5: dimmed fold arrow toast fires only for a real tap that starts in the gutter (slop and 500 ms like onTapped). Build 46933045558 green.
 kp-nolog b80751e: removed the temporary git gutter diagnostic logs. Build 46933426235 green.
 kp-gitwrap: git gutter bars draw with word wrap (stock layout rows, visible lines only per frame). Build 46943074845 green on kp-gw-a; wrap unit test ignored (poisons the shared Sora layout executor), device row GIT-WRAP covers it.
+kp-testflake: S10Test idles the main looper until the layout is ready (fixes the recurring AIOOBE flake). Build 46951136652 green.
