@@ -45,4 +45,22 @@ class LspAuditTest {
     @Test fun flatSnippetStillStrips() {
         assertEquals("foo(a, )", LspFeatures.stripSnippet("foo(\${1:a}, $2)$0"))
     }
+
+    private fun oneEdit() = LspTextEdit(LspRange(LspPosition(0, 0), LspPosition(0, 1)), "x")
+
+    @Test fun renamePlanSingleFileApplies() {
+        val p = LspFeatures.renamePlan(WorkspaceEdit(mapOf("file:///a.py" to listOf(oneEdit()))), "file:///a.py")
+        assertEquals(1, p.current!!.size); assertTrue(p.otherFiles.isEmpty())
+    }
+    @Test fun renamePlanNamesOtherFiles() {
+        val p = LspFeatures.renamePlan(WorkspaceEdit(mapOf(
+            "file:///a.py" to listOf(oneEdit()),
+            "file:///b.py" to listOf(oneEdit()),
+            "file:///c.py" to listOf(oneEdit()))), "file:///a.py")
+        assertEquals(listOf("file:///b.py", "file:///c.py"), p.otherFiles)
+    }
+    @Test fun renamePlanEmptyWithoutEdits() {
+        val p = LspFeatures.renamePlan(null, "file:///a.py")
+        assertNull(p.current); assertTrue(p.otherFiles.isEmpty())
+    }
 }
