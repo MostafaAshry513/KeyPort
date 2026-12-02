@@ -106,13 +106,14 @@ resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the
 fresh clear; sleep 3; shot ux1-welcome-first; ctrl w; sleep 1.5; shot ux1-welcome-closed
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-second-launch
 resm UX1-WELCOME "Welcome on first launch only; ctrl+w closes it to a blank tab; second launch shows none (ux1-welcome-*.png)" 1 "see ux1-welcome-*.png"
-# UX-BINARY: opening a binary file asks first
+# UX-BINARY: opening a binary file asks first (fresh clear wiped the project: reopen it)
+cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5; adb shell input keyevent 4; sleep 1
 ctrl p; sleep 1; txt "zzsmall.bin"; sleep 1; key enter; sleep 3; shot ux1-binary-small
-tapt ba 'Cancel'; sleep 1; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
-tapt bb 'Open anyway'; sleep 6; shot ux1-binary-viewer
+tapt ba '(?i)^cancel$'; sleep 1; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
+tapt bb '(?i)^open anyway$'; sleep 6; shot ux1-binary-viewer
 tapt bc 'Close viewer'; sleep 1; shot ux1-binary-closed
 resm UX1-BINARY "small and big binary files ask first; viewer has an on-screen close that works (ux1-binary-*.png)" 1 "see ux1-binary-*.png"
 # UX-LINK: link screen exit + disabled remote radio, landscape
-land; adb shell am start -n $PKG/.LinkTerminalActivity >/dev/null 2>&1; sleep 3; shot ux1-link-land; tapt lk 'Remote server'; sleep 1; shot ux1-link-remote-tap; tapt lc 'Close'; sleep 2; shot ux1-link-closed; port
+land; adb shell am start -n $PKG/.LinkTerminalActivity >/dev/null 2>&1; sleep 3; shot ux1-link-land; tapt lk 'Remote server'; sleep 1; shot ux1-link-remote-tap; tapt lc '(?i)^close$'; sleep 2; shot ux1-link-closed; port
 resm UX1-LINK "link screen: Close button exits, Remote server radio does not select (ux1-link-*.png)" 1 "see ux1-link-*.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
