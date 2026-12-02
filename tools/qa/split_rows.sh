@@ -79,6 +79,7 @@ unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; 
 wrapk()   { adb shell input keycombination $ALT 54; sleep 1.5; }        # Alt+Z
 printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3\n        return item\n\ndef tail():\n    return item\n' > /tmp/sp.py
 for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
+python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for i in range(1, 40)))" >> /tmp/sp.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
@@ -101,4 +102,15 @@ wrapk; shot sp4; resm SP4 "word wrap toggle in split applies to both panes (long
 # SP5 fold in each pane keeps its own snapshot
 ctrl 1; goto 4; foldk; ctrl 2; sleep 1; goto 9; foldk; ctrl 1; sleep 1; goto 3; key down; key down; NL=$(LN); shot sp5
 res SP5 "left pane fold survives folding in right pane (Down x2 from 3 in left expects Ln 8, got Ln $NL)" $([ "$NL" = 8 ] && echo 1 || echo 0) "see sp5.png"
+# SP6 Alt+Z twice in split: fold arrows back, Ctrl+Shift+[ folds, no "Turn off word wrap" toast
+ctrl 1; unfoldall; ctrl 2; unfoldall; ctrl 1; wrapk; wrapk; goto 4; foldk; TOAST=$(texts sp6t | grep -c 'Turn off word wrap'); shot sp6
+goto 3; key down; key down; N=$(LN)
+res SP6 "Alt+Z twice in split then fold (Down x2 from 3 expects Ln 8, got Ln $N; 'Turn off word wrap' toast count $TOAST)" $([ "$N" = 8 ] && [ "$TOAST" = 0 ] && echo 1 || echo 0) "see sp6.png (fold arrows on lines 3/4 in both panes)"
+# SP-fold-isolation: fold line 4 in the top pane only, bottom pane stays unfolded
+ctrl 1; unfoldall; ctrl 2; unfoldall; ctrl 1; goto 4; foldk; shot sp7-top
+ctrl 2; sleep 1; goto 3; key down; key down; NB=$(LN); shot sp7-bottom
+res SPISO "fold in top pane only (bottom Down x2 from 3 expects Ln 5 unfolded, got Ln $NB)" $([ "$NB" = 5 ] && echo 1 || echo 0) "see sp7-top.png (folded) and sp7-bottom.png (unfolded)"
+ctrl 1; unfoldall
+# SP4b long line wraps in both panes
+ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 31) wraps onto several rows in both panes with wrap on" 1 "see sp4b.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
