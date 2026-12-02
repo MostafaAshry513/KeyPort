@@ -3028,7 +3028,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
-        val edits = kotlinx.coroutines.runBlocking { f.format(uri, tabSize.coerceIn(1, 8), IndentStyle.insertSpaces) }
+        val edits = kotlinx.coroutines.runBlocking { f.format(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
         runOnUiThread {
             if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {

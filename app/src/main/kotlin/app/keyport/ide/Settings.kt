@@ -13,27 +13,42 @@ package app.keyport.ide
 
 object MiniJson {
     class JsonError(msg: String) : Exception(msg)
+    const val MAX_DEPTH = 64
 
     fun parse(s: String): Any? {
         val p = P(s)
-        p.ws()
-        val v = p.value()
-        p.ws()
-        if (p.i != s.length) throw JsonError("trailing data at ${p.i}")
-        return v
+        try {
+            p.ws()
+            val v = p.value()
+            p.ws()
+            if (p.i != s.length) throw JsonError("trailing data at ${p.i}")
+            return v
+        } catch (e: StackOverflowError) {
+            throw JsonError("nested too deep")
+        }
     }
 
     private class P(val s: String) {
         var i = 0
+        var depth = 0
         fun ws() {
             while (i < s.length) {
                 if (s[i].isWhitespace()) i++
                 else if (s.startsWith("//", i)) { while (i < s.length && s[i] != '\n') i++ } // allow comments
+                else if (s.startsWith("/*", i)) {
+                    val end = s.indexOf("*/", i + 2)
+                    if (end < 0) throw JsonError("unterminated /* comment")
+                    i = end + 2
+                }
                 else break
             }
         }
         fun value(): Any? {
             if (i >= s.length) throw JsonError("unexpected end")
+            if (++depth > MAX_DEPTH) throw JsonError("nested deeper than $MAX_DEPTH levels")
+            try { return valueInner() } finally { depth-- }
+        }
+        private fun valueInner(): Any? {
             return when (val c = s[i]) {
                 '{' -> obj()
                 '[' -> arr()
@@ -154,7 +169,7 @@ data class Settings(
     fun sanitized() = copy(
         fontSize = fontSize.coerceIn(FONT_MIN, FONT_MAX).let { if (it.isNaN()) 14f else it },
         tabSize = tabSize.coerceIn(TAB_MIN, TAB_MAX),
-        theme = if (theme.isBlank()) "dark" else theme,
+        theme = if (theme in THEMES) theme else THEMES[0],
         autosaveDelayMs = autosaveDelayMs.coerceIn(DELAY_MIN, DELAY_MAX),
         linkAccess = if (linkAccess == "full") "full" else "terminal"
     )
@@ -189,7 +204,7 @@ object SettingsCodec {
                 "fontSize" -> if (v is Number) s = s.copy(fontSize = v.toFloat()) else w.add("fontSize: expected number")
                 "tabSize" -> if (v is Number) s = s.copy(tabSize = v.toInt()) else w.add("tabSize: expected number")
                 "insertSpaces" -> if (v is Boolean) s = s.copy(insertSpaces = v) else w.add("insertSpaces: expected boolean")
-                "theme" -> if (v is String) s = s.copy(theme = v) else w.add("theme: expected string")
+                "theme" -> if (v is String) { if (v in Settings.THEMES) s = s.copy(theme = v) else w.add("theme: unknown '$v', use one of ${Settings.THEMES.joinToString()}") } else w.add("theme: expected string")
                 "wordWrap" -> if (v is Boolean) s = s.copy(wordWrap = v) else w.add("wordWrap: expected boolean")
                 "autosave" -> {
                     val m = AutosaveMode.parse(v as? String)
