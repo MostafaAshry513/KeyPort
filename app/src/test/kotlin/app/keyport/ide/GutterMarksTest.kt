@@ -42,11 +42,14 @@ class GutterMarksTest {
     @Test fun addedChangedAndDeletedMarksAreDrawn() {
         val (bmp, ed) = render(listOf(GitHunk(2, 1, 0), GitHunk(5, 2, 2), GitHunk(9, 0, 1)))
         val rh = ed.rowHeight
-        assertTrue("added line 2 is green", isGreen(px(bmp, 2, rh * 1 + rh / 2)))
-        assertTrue("changed line 5 is blue", isBlue(px(bmp, 2, rh * 4 + rh / 2)))
-        assertTrue("changed line 6 is blue", isBlue(px(bmp, 2, rh * 5 + rh / 2)))
-        assertTrue("deletion before line 9 is red", isRed(px(bmp, 2, rh * 8)))
-        assertFalse("untouched line 3 has no mark", isGreen(px(bmp, 2, rh * 2 + rh / 2)) || isBlue(px(bmp, 2, rh * 2 + rh / 2)))
+        // Bars sit in the divider slot (k=0.72), clear of the line-number digits on the left.
+        val gx = (ed.measureTextRegionOffset() - ed.dividerMarginRight - ed.dividerWidth - ed.dividerMarginLeft + ed.dividerMarginLeft * 0.72f).toInt() + 1
+        assertTrue("added line 2 is green", isGreen(px(bmp, gx, rh * 1 + rh / 2)))
+        assertTrue("changed line 5 is blue", isBlue(px(bmp, gx, rh * 4 + rh / 2)))
+        assertTrue("changed line 6 is blue", isBlue(px(bmp, gx, rh * 5 + rh / 2)))
+        assertTrue("deletion before line 9 is red", isRed(px(bmp, gx, rh * 8)))
+        assertFalse("untouched line 3 has no mark", isGreen(px(bmp, gx, rh * 2 + rh / 2)) || isBlue(px(bmp, gx, rh * 2 + rh / 2)))
+        assertFalse("nothing at the old left-edge position", isGreen(px(bmp, 1, rh * 1 + rh / 2)) || isBlue(px(bmp, 1, rh * 4 + rh / 2)) || isRed(px(bmp, 1, rh * 8)))
     }
 
     @Test fun noMarksDrawsNothing() {

@@ -43,3 +43,4 @@ kp-lsp3: remote LSP review fixes. Typing is synced to the server (debounced), so
 - kp-fix9: extra selections draw on the right wrapped row, skip off-screen lines and bound the draw cost; new command Terminal: Show SSH Public Key (works from the local shell)
 - kp-shim: typing ssh [user@host] or key in the local ash shell now works (shell functions hand off through the window title); palette commands kept
 - kp-shim2: ssh/key shims carry a per-session secret and a counter (forged output cannot start ssh, every call fires), flags refused, target validated
+kp-gutter c67b0ad: git status bars moved to the gutter divider slot (no overlap with line numbers); fold arrows dim instead of vanishing with word wrap on; tapping a dimmed arrow explains folding is off while wrap is on. Build 46917344532 green; SP10 a/b/c PASS on device.
