@@ -73,7 +73,7 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; d
 
 # helpers
 skey() { # tap a lowercase letter on the soft keyboard by coordinates (dump does not expose Gboard keys)
-  python3 - "$1" <<'PYK' | { read X Y; adb shell input tap $X $Y; sleep 0.4; }
+  python3 - "$1" <<'PYK' | { read X Y; adb shell input swipe $X $Y $X $Y 120; sleep 0.6; }
 import sys
 c=sys.argv[1]
 rows=[("qwertyuiop",39,1715),("asdfghjkl",75,1870),("zxcvbnm",146,2026)]
