@@ -6,6 +6,11 @@ import com.jcraft.jsch.Session
 
 class RemoteEntry(val name: String, val isDir: Boolean)
 
+/** One number that changes when a server file's modification second or its size changes (SFTP mtime has 1 s resolution). Never 0 for a real file. */
+object RemoteStamp {
+    fun of(mtimeSec: Long, size: Long): Long = mtimeSec * 1_000_003L + Math.floorMod(size, 1_000_003L) + 1L
+}
+
 /** SFTP over the same key and pinned host key as the terminal. All methods block: call off the main thread. */
 class RemoteFs(private val vault: SshVault) {
     private var session: Session? = null
@@ -82,9 +87,18 @@ class RemoteFs(private val vault: SshVault) {
     }
 
     /** Streams a remote file to [dest] (used for the large-file viewer). */
-    @Synchronized
     fun download(path: String, dest: java.io.File) {
-        dest.outputStream().use { ensure().get(path, it) }
+        // A long transfer must not hold the lock that list, save and mtime need: use its own channel on the same session.
+        val ch = openExtraChannel()
+        try { dest.outputStream().use { ch.get(path, it) } } finally { runCatching { ch.disconnect() } }
+    }
+
+    @Synchronized
+    private fun openExtraChannel(): ChannelSftp {
+        ensure()
+        val c = session!!.openChannel("sftp") as ChannelSftp
+        c.connect(10000)
+        return c
     }
 
     @Synchronized
@@ -107,10 +121,14 @@ class RemoteFs(private val vault: SshVault) {
     fun write(path: String, text: String) = writeBytes(path, text.toByteArray(Charsets.UTF_8))
 
     @Synchronized
-    fun mtime(path: String): Long = ensure().stat(path).mTime.toLong()
+    fun mtime(path: String): Long { val a = ensure().stat(path); return RemoteStamp.of(a.mTime.toLong(), a.size) }
 
     @Synchronized
-    fun mkdir(path: String) = ensure().mkdir(path)
+    fun mkdir(path: String) {
+        val c = ensure()
+        if (runCatching { c.stat(path) }.isSuccess) error("$path already exists")
+        c.mkdir(path)
+    }
 
     @Synchronized
     fun remove(path: String, isDir: Boolean) { val c = ensure(); if (isDir) c.rmdir(path) else c.rm(path) }
@@ -119,7 +137,12 @@ class RemoteFs(private val vault: SshVault) {
     fun rename(from: String, to: String) = ensure().rename(from, to)
 
     @Synchronized
-    fun create(path: String) { ensure().put(ByteArray(0).inputStream(), path, ChannelSftp.OVERWRITE) }
+    fun create(path: String) {
+        val c = ensure()
+        // OVERWRITE would truncate an existing file to 0 bytes
+        if (runCatching { c.stat(path) }.isSuccess) error("$path already exists")
+        c.put(ByteArray(0).inputStream(), path, ChannelSftp.OVERWRITE)
+    }
 
     /** Starts [cmd] on the server and returns its stdin and stdout as a pipe (a language server speaking LSP over stdio). */
     fun openStdio(cmd: String): LspTransport {
