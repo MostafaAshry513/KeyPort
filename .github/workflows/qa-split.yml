@@ -6,6 +6,9 @@ on:
       api_level:
         description: Android API level of the emulator image
         default: '34'
+      script:
+        description: QA script under tools/qa
+        default: split_rows.sh
       build_run_id:
         description: Required successful Build debug APK workflow run ID to test
         required: true
@@ -89,7 +92,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/split_rows.sh apk/app-debug.apk split-out
+          script: bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
 
       - uses: actions/upload-artifact@v4
         if: always()
