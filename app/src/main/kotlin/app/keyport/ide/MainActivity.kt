@@ -518,6 +518,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var lastRunCwd = ""
 
     private fun runInTerminal(command: String, cwdAbs: String): Boolean {
+        debugTerm = null   // debugRun sets it again after a successful start
         val t = term
         if (t == null || !(t.isConnected || t.hasShell)) { toast("Terminal not ready. For the server: palette > Terminal: SSH connect"); return false }
         lastRun = command to cwdAbs
@@ -598,6 +599,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val t = debugTerm
         if (t == null || !t.isConnected || !terms.contains(t)) { toast("Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
+        if (c == "q") debugTerm = null
     }
 
     private fun rerunLast() {
@@ -1524,9 +1526,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             return true
         }
         run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
-        if (event.action == KeyEvent.ACTION_DOWN && debugTerm?.isConnected == true) {
-            val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
-            if (pc != null) { pdbKey(pc); return true }
+        if (event.action == KeyEvent.ACTION_DOWN) debugTerm?.let { dt ->
+            if (!terms.contains(dt)) debugTerm = null
+            else if (dt.isConnected && DebugKeys.atPdbPrompt(dt.recentLines(6))) {
+                val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
+                if (pc != null) { pdbKey(pc); return true }
+            } else if (dt.isConnected) debugTerm = null   // pdb has ended: F6 cycles focus again
         }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
@@ -2152,6 +2157,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun closeTerminal() {
         val t = terms.getOrNull(termIdx) ?: return
+        if (debugTerm === t) debugTerm = null
         terms.removeAt(termIdx)
         t.shutdown()
         termIdx = termIdx.coerceIn(0, (terms.size - 1).coerceAtLeast(0))
