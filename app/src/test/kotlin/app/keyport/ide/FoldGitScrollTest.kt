@@ -1,0 +1,81 @@
+package app.keyport.ide
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.view.View
+import android.view.ViewGroup
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Gutter overlays (fold chips, git bars) must follow the text when the editor scrolls. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi")
+class FoldGitScrollTest {
+    private class RecCanvas(bmp: Bitmap) : Canvas(bmp) {
+        val roundRects = ArrayList<Pair<RectF, Int>>()
+        override fun drawRoundRect(rect: RectF, rx: Float, ry: Float, paint: Paint) { roundRects.add(RectF(rect) to paint.color) }
+    }
+
+    private fun build(): KpEditor {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act)
+        FoldingLayout.install(ed)
+        ed.primaryPane = true
+        ed.setTextSize(15f)
+        ed.setText((1..200).joinToString("\n") { "fun f$it() {" })
+        act.setContentView(ed, ViewGroup.LayoutParams(822, 1200))
+        ed.measure(View.MeasureSpec.makeMeasureSpec(822, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, 822, 1200)
+        return ed
+    }
+
+    private fun isGreen(c: Int) = ((c shr 8) and 0xFF) > 0xA0 && ((c shr 16) and 0xFF) < 0x80
+
+    @Test
+    fun foldChipFollowsScroll() {
+        val ed = build()
+        val fl = ed.layout as FoldingLayout
+        fl.fold(20, 25)
+        val draw = {
+            val c = RecCanvas(Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888))
+            ed.draw(c)
+            c.roundRects.filter { it.second == 0xFF3574F0.toInt() }
+        }
+        val before = draw()
+        assertTrue("fold chip visible before scroll: $before", before.isNotEmpty())
+        val dy = ed.rowHeight * 5
+        ed.scroller.startScroll(0, 0, 0, dy)
+        ed.scroller.abortAnimation()
+        val after = draw()
+        assertTrue("fold chip visible after scroll: $after", after.isNotEmpty())
+        assertEquals("chip moves up by exactly the scroll", before.minOf { it.first.top } - dy, after.minOf { it.first.top }, 1.5f)
+    }
+
+    @Test
+    fun gitBarsFollowScroll() {
+        val ed = build()
+        ed.gitMarks = listOf(GitHunk(21, 1, 0))
+        val rh = ed.rowHeight
+        val gx = (ed.measureTextRegionOffset() - ed.dividerMarginRight - ed.dividerWidth - ed.dividerMarginLeft + ed.dividerMarginLeft * 0.72f).toInt() + 1
+        val bmp1 = Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888)
+        ed.draw(Canvas(bmp1))
+        assertTrue("added line 21 is green before scroll", isGreen(bmp1.getPixel(gx, rh * 20 + rh / 2)))
+        ed.scroller.startScroll(0, 0, 0, rh * 5)
+        ed.scroller.abortAnimation()
+        val bmp2 = Bitmap.createBitmap(822, 1200, Bitmap.Config.ARGB_8888)
+        ed.draw(Canvas(bmp2))
+        assertTrue("bar moved up with the text after scroll", isGreen(bmp2.getPixel(gx, rh * 15 + rh / 2)))
+        assertFalse("no bar left behind at the old row", isGreen(bmp2.getPixel(gx, rh * 20 + rh / 2)))
+    }
+}

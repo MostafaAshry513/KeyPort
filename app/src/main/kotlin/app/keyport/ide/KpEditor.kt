@@ -196,19 +196,20 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val w = resources.displayMetrics.density * 3f
         // The bar sits in the divider slot, right of the fold arrows: at x=0 it covered the first line-number digit.
         val x = gitMarkX()
+        // View coordinates: rowOfLine * rh is a content y, subtract the scroll like getCharOffsetY does.
         for (h in marks) {
             if (h.newCount == 0) {
                 val line = (h.newStart - 1).coerceIn(0, text.lineCount - 1)
-                val y = fl.rowOfLine(line) * rh
-                if (y < drawOffY - rh || y > drawOffY + height + rh) continue
+                val y = fl.rowOfLine(line) * rh - drawOffY
+                if (y < -rh || y > height + rh) continue
                 canvas.drawRect(x, y - w / 2f, x + w * 3f, y + w / 2f, gmDel)
             } else {
                 for (k in 0 until h.newCount) {
                     val line = h.newStart - 1 + k
                     if (line >= text.lineCount) break
                     if (fl.isHidden(line)) continue
-                    val y = fl.rowOfLine(line) * rh
-                    if (y < drawOffY - rh || y > drawOffY + height + rh) continue
+                    val y = fl.rowOfLine(line) * rh - drawOffY
+                    if (y < -rh || y > height + rh) continue
                     canvas.drawRect(x, y, x + w, y + rh, if (h.oldCount == 0) gmAdd else gmChg)
                 }
             }
@@ -256,7 +257,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             val line = try { fl.lineOfRow(row) } catch (_: Exception) { continue }
             if (line >= text.lineCount || line !in starts || fl.rowOfLine(line) != row) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh + rh / 2f
+            val cy = row * rh + rh / 2f - drawOffY
             arrowPath.reset()
             if (fl.isFoldedStart(line)) { arrowPath.moveTo(cx - s, cy - s * 1.4f); arrowPath.lineTo(cx - s, cy + s * 1.4f); arrowPath.lineTo(cx + s * 1.2f, cy) }
             else { arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f) }
@@ -282,7 +283,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             if (line !in starts) continue
             if (row > 0 && (try { lay.getRowAt(row - 1).lineIndex } catch (_: Exception) { -1 }) == line) continue
             val cx = gutterX(0.28f)
-            val cy = row * rh + rh / 2f
+            val cy = row * rh + rh / 2f - drawOffY
             arrowPath.reset()
             arrowPath.moveTo(cx - s * 1.4f, cy - s); arrowPath.lineTo(cx + s * 1.4f, cy - s); arrowPath.lineTo(cx, cy + s * 1.2f)
             arrowPath.close()
@@ -297,7 +298,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     private fun hitFold(e: MotionEvent): Int {
         val fl = layout as? FoldingLayout ?: return -1
-        for ((r, line) in chipRects) if (r.contains(e.x, e.y + offsetY)) return line
+        for ((r, line) in chipRects) if (r.contains(e.x, e.y)) return line
         if (isLineNumberEnabled && e.x < measureTextRegionOffset()) {
             val row = ((e.y + offsetY) / rowHeight).toInt()
             // Below the last line there is nothing to fold: do not map the tap onto the last line.
@@ -410,8 +411,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             try {
                 if (r.startLine >= text.lineCount) continue
                 val row = fl.rowOfLine(r.startLine)
-                val top = getRowTop(row).toFloat()
-                if (top + rh < drawOffY || top > drawOffY + height) continue
+                val top = getRowTop(row).toFloat() - drawOffY
+                if (top + rh < 0 || top > height) continue
                 val x = getCharOffsetX(r.startLine, text.getColumnCount(r.startLine)) + rh * 0.4f
                 val label = "... ${r.endLine - r.startLine}"
                 val w = foldText.measureText(label) + rh * 0.6f
