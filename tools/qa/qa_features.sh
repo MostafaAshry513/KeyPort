@@ -124,11 +124,15 @@ rtl_run() { # wrap(true|false) tag
   adb shell am start -a android.intent.action.VIEW -d "file:///data/data/$PKG/files/ar.txt" -t text/plain -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 2
   shot "RT-wrap-$1"
+  # RT4: the long Arabic line must show glyphs without scrolling (unique colours in the line-2 band of the 1080x2400 screenshot, text colour vs background)
+  local uc; uc=$(convert "$OUT/RT-wrap-$1.png" -crop 1000x60+80+405 +repage -unique-colors -format %k info: 2>/dev/null || echo 0)
+  res "RT4-$2" "Arabic file, wrap $1: the long Arabic line 2 draws glyphs in the visible area at scroll 0 ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-wrap-$1.png"
   for i in 1 2 3 4 5; do adb shell input keyevent 22; sleep 0.3; done; sleep 1
   local c1; c1=$(status rt1)
   adb shell input keycombination $CTRL 123; sleep 1; local c2; c2=$(status rt2)
+  shot "RT-end-$1"
   adb shell input keycombination $CTRL 122; sleep 1; local c3; c3=$(status rt3)
-  res "RT1-$2" "Arabic file, wrap $1: 5x Right on the mixed line abc+Arabic+def moves the caret logically ($c1, expect Ln 1, Col 6)" $([ "$c1" = "Ln 1, Col 6" ] && echo 1 || echo 0) "RT-wrap-$1.png rt1.xml"
+  res "RT1-$2" "Arabic file, wrap $1: 5x Right on the mixed line abc+Arabic+def moves the caret inside the line ($c1; Col 6 = logical order, Col 7 = visual bidi order like Android text fields)" $([ "$c1" = "Ln 1, Col 6" -o "$c1" = "Ln 1, Col 7" ] && echo 1 || echo 0) "RT-wrap-$1.png rt1.xml"
   res "RT2-$2" "Arabic file, wrap $1: Ctrl+End reaches the end of the long Arabic line ($c2, expect Ln 2, Col 151)" $([ "$c2" = "Ln 2, Col 151" ] && echo 1 || echo 0) "rt2.xml"
   res "RT3-$2" "Arabic file, wrap $1: Ctrl+Home returns to Ln 1, Col 1 ($c3)" $([ "$c3" = "Ln 1, Col 1" ] && echo 1 || echo 0) "rt3.xml"
 }
