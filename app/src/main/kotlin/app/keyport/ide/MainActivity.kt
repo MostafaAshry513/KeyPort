@@ -289,7 +289,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
         Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
         Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
-        Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
+        Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
@@ -1524,6 +1524,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             return true
         }
         run { val o = BooleanArray(1); if (keymapKey(event, o)) { if (o[0]) return super.dispatchKeyEvent(event); return true } }
+        if (event.action == KeyEvent.ACTION_DOWN && debugTerm?.isConnected == true) {
+            val pc = DebugKeys.pdbCommand(event.keyCode, event.isShiftPressed)
+            if (pc != null) { pdbKey(pc); return true }
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
@@ -1834,6 +1838,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
      */
     private fun linkSelfTest() {
         Thread {
+            val wasRunning = linkHost.running
+            val prevAccess = linkHost.roomAccess
             try {
                 runCatching { linkHost.stop() }
                 Thread.sleep(300)
@@ -2025,6 +2031,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             } catch (e: Throwable) {
                 android.util.Log.e("KeyPort", "link-selftest FAILED: ${e.message}")
                 runCatching { linkHost.stop() }
+            } finally {
+                // The self-test stopped the room: put hosting back the way it was.
+                if (wasRunning) runCatching { linkHost.start(prevAccess) }
             }
         }.start()
     }
@@ -2518,13 +2527,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun zoom(d: Float) {
         fontSize = (fontSize + d).coerceIn(8f, 40f)
-        editor?.setTextSize(fontSize)
+        listOf(ed1, ed2).forEach { it?.setTextSize(fontSize) }   // both split panes
         prefs.edit().putFloat("font", fontSize).apply()
     }
 
     private fun toggleWrap() {
         wrap = !wrap
-        editor?.setWordwrap(wrap, true, true)
+        listOf(ed1, ed2).forEach { it?.setWordwrap(wrap, true, true) }
         toast(if (wrap) "Word wrap on" else "Word wrap off")
     }
 
@@ -2894,7 +2903,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         autosave = s.autosave != AutosaveMode.OFF
         linkAccessDefault = s.linkAccess
         prefs.edit().putFloat("font", fontSize).putInt("tab", tabSize).putBoolean("insertSpaces", s.insertSpaces).putBoolean("autosave", autosave).putBoolean("wrap", wrap).putString("linkAccess", linkAccessDefault).apply()
-        editor?.let { it.setTextSize(fontSize); it.tabWidth = tabSize; it.setWordwrap(wrap, true, true) }
+        listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
             Syntax.setTheme(s.theme)
