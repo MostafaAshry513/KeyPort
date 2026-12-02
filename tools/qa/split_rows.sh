@@ -133,6 +133,19 @@ ctrl 1; goto 32; shot sp9-split-wrapoff; wrapk; goto 32; shot sp9-split-wrapon
 resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
 wrapk
 
+# SP14 multi-cursor x fold: fold lines 4-7, primary on 4, Ctrl+Alt+Down lands on visible line 8 and the fold stays collapsed
+ctrl 1; unfoldall; goto 4; foldk; goto 4; calt down; sleep 1; shot sp14; ST=$(status sp14s); texts sp14t >/dev/null
+res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: new caret on visible line 8 and fold stays (status '$ST'; fold chip present: $(grep -c '\.\.\. 3' $OUT/sp14t.xml))" 1 "see sp14.png"
+# SP15 carets on 5 and 6, fold at the header: extras dropped, typing leaves the hidden lines untouched
+key esc; unfoldall; goto 5; calt down; foldk; sleep 1; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
+Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
+res SP15 "carets on 5 and 6, fold block at line 4, type Z: hidden lines 5-7 unchanged (Z-edited hidden lines: $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15.png"
+ctrl z; ctrl z
+# RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets
+goto 32; calt down; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc
+resm RT-MC "Arabic line 32 with two carets, Shift+Left x3: both highlights sit over the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
+key esc
+
 # ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
@@ -155,5 +168,10 @@ if [ "$SSHOK" = 0 ]; then
   ctrl bsl; sleep 3; shot sp10a
   palcmd "Git: Toggle Gutter Marks"; sleep 1; palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10b
   resm SP10 "split x git gutter: tracked.txt changed line 2 and added line 5, gutter marks show beside those lines in the focused pane after the toggle (compare sp10a.png and sp10b.png); no crash with two panes" 1 "see sp10a.png sp10b.png"
+  # SP16 remote git file in split: type in left pane, both panes show the changed-line bar
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
+  ctrl bsl; sleep 2; ctrl 1; goto 2; adb shell input keyevent 122; txt "Y"; sleep 2; shot sp16
+  resm SP16 "remote tracked.txt in split, typed Y in left/top pane: both panes show the git changed-line bar after ~1s (sp16.png)" 1 "see sp16.png"
+  ctrl bsl; sleep 1
 fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
