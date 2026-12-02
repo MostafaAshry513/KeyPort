@@ -106,10 +106,14 @@ resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the
 fresh clear; sleep 3; shot ux1-welcome-first; ctrl w; sleep 1.5; shot ux1-welcome-closed
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-second-launch
 resm UX1-WELCOME "Welcome on first launch only; ctrl+w closes it to a blank tab; second launch shows none (ux1-welcome-*.png)" 1 "see ux1-welcome-*.png"
+# Welcome in landscape: never-show link visible without scrolling; tap it, restart: no Welcome
+fresh clear; land; sleep 4; shot ux1-welcome-land; tapt nv "(?i)show this again|never show|don.t show"; sleep 1.5; shot ux1-welcome-neverTapped
+adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-after-never
+resm UX1-WELCOME2 "landscape Welcome shows the never-show link unscrolled; tapping it then restart shows no Welcome (ux1-welcome-land/neverTapped/after-never.png)" 1 "see frames"
 # UX-BINARY: opening a binary file asks first (fresh clear wiped the project: reopen it)
 cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5; adb shell input keyevent 4; sleep 1
 ctrl p; sleep 1; txt "zzsmall.bin"; sleep 1; key enter; sleep 3; shot ux1-binary-small
-tapt ba '(?i)^cancel$'; sleep 1; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
+tapt ba '(?i)^cancel$'; sleep 1; shot ux1-binary-cancelled; ctrl p; sleep 1; txt "zzbig.bin"; sleep 1; key enter; sleep 4; shot ux1-binary-big
 tapt bb '(?i)^open anyway$'; sleep 6; shot ux1-binary-viewer
 adb shell input tap 1017 116; sleep 2; shot ux1-binary-closed
 resm UX1-BINARY "small and big binary files ask first; viewer has an on-screen close that works (ux1-binary-*.png)" 1 "see ux1-binary-*.png"
