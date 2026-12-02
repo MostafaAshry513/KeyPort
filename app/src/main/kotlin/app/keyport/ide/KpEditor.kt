@@ -328,6 +328,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 return super.setComposingText(text, newCursorPosition)
             }
             override fun finishComposingText(): Boolean {
+                // The IME abandoned or restarted its composition (keyboard hidden/switched): never diff the next word against a stale mirror.
+                mcPrev = ""
                 if (held.isNotEmpty()) { val h = held; held = ""; if (redirectText?.invoke(h) == true) return true }
                 if (active || mcPrev.isNotEmpty()) { mcPrev = ""; return true }
                 return super.finishComposingText()
