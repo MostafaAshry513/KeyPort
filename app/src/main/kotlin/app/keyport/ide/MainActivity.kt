@@ -2775,7 +2775,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     return@Thread
                 }
                 val pr = LargeOpen.prepare(raw, size)
-                if (pr == null) { askBinary(name) { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }; return@Thread }
+                if (pr == null) { val nm = path.substringAfterLast('/'); askBinary(nm) { showBigViewer(nm) { remoteFs.download(path, it) } }; return@Thread }
                 val text = pr.text
                 val mt = runCatching { remoteFs.mtime(path) }.getOrDefault(0L)
                 runOnUiThread {
