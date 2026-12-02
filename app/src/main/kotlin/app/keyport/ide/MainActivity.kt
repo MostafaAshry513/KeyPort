@@ -539,15 +539,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             runInTerminal(cmd, rp.substringBeforeLast('/', "/").ifEmpty { "/" })
             return
         }
-        val dest = "/tmp/keyport-run/" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val cmd = Tasks.runner(dest) ?: run { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
+        val fileName = runFileName(doc)
+        if (Tasks.runner(fileName) == null) { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
         val text = doc.content.toString()
         toast("Copying to the server and running...")
         Thread {
             try {
-                remoteFs.exec("mkdir -p /tmp/keyport-run")
+                val dir = remoteRunDir()
+                val dest = "$dir/$fileName"
+                val cmd = Tasks.runner(dest) ?: error("No runner for ${doc.name}")
                 remoteFs.write(dest, text)
-                runOnUiThread { runInTerminal(cmd, "/tmp/keyport-run") }
+                runOnUiThread { runInTerminal(cmd, dir) }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
         }.start()
     }
@@ -568,18 +570,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (!doc.name.endsWith(".py")) { toast("Debug runs Python files (pdb)"); return }
         val rp = doc.remote
         if (rp != null && doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
-        val dest = rp ?: ("/tmp/keyport-run/" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
-        val cwd = if (rp != null) rp.substringBeforeLast('/', "/").ifEmpty { "/" } else "/tmp/keyport-run"
         val bps = doc.breakpoints.toList()
-        fun cmd(): String = Pdb.command(dest, bps)
-        if (rp != null) { debugRun(cmd(), cwd); return }
+        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
         Thread {
             try {
-                remoteFs.exec("mkdir -p /tmp/keyport-run")
+                val dir = remoteRunDir()
+                val dest = "$dir/" + runFileName(doc)
                 remoteFs.write(dest, text)
-                runOnUiThread { debugRun(cmd(), cwd) }
+                runOnUiThread { debugRun(Pdb.command(dest, bps), dir) }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
         }.start()
     }
@@ -653,6 +653,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     /** F8: list file:line locations in the terminal output, newest first. */
+    /** Name of the server copy of a local tab: unique per tab, so two tabs with the same name do not overwrite each other. */
+    private fun runFileName(doc: Doc) = doc.hotId.take(8) + "_" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    /** A private (mode 700) per-user folder on the server for copies of local files to run; /tmp would let other users swap the script. Call off the UI thread. */
+    private fun remoteRunDir(): String {
+        val out = remoteFs.exec("d=\"\$HOME/.cache/keyport-run\"; mkdir -p \"\$d\" && chmod 700 \"\$d\" && cd \"\$d\" && pwd").trim().lineSequence().lastOrNull().orEmpty()
+        if (!out.startsWith("/")) error("cannot create the run folder on the server")
+        return out
+    }
+
     private fun showTerminalErrors() {
         val lines = term?.recentLines(600) ?: emptyList()
         val locs = Tasks.errorLocations(lines)
@@ -2303,9 +2313,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         treePrompt(if (dir) "New folder" else "New file", "") { n ->
             if (!validName(n)) { toast("Invalid name"); return@treePrompt }
             Thread {
+                if (runCatching { ws.nameTaken(parent, n) }.getOrDefault(false)) { runOnUiThread { toast("$n already exists") }; return@Thread }
                 val u = ws.create(parent, n, dir)
+                val real = if (u != null) runCatching { displayName(u) }.getOrDefault(n) else n
                 runOnUiThread {
-                    if (u == null) toast("Create failed") else { toast("Created $n"); ws.refresh(); if (!dir) openUri(u) }
+                    if (u == null) toast("Create failed") else { toast(if (real == n) "Created $n" else "Created $real (the name $n was taken)"); ws.refresh(); if (!dir) openUri(u) }
                 }
             }.start()
         }
@@ -2316,7 +2328,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         treePrompt("Rename to", e.name) { n ->
             if (!validName(n)) { toast("Invalid name"); return@treePrompt }
             Thread {
+                if (n == e.name) { runOnUiThread { toast("Same name") }; return@Thread }
+                val parentId = if (e.docId.contains('/')) e.docId.substringBeforeLast('/') else null
+                if (parentId != null && runCatching { ws.nameTaken(parentId, n) }.getOrDefault(false)) { runOnUiThread { toast("$n already exists") }; return@Thread }
                 val u = ws.rename(e, n)
+                val real = if (u != null) runCatching { displayName(u) }.getOrDefault(n) else n
                 // Renaming a folder changes the address of every file inside it: re-point open tabs at the moved files.
                 val moved = ArrayList<Pair<Doc, Uri>>()
                 if (u != null && e.isDir) runCatching {
@@ -2336,9 +2352,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 runOnUiThread {
                     if (u == null) toast("Rename failed") else {
                         moved.forEach { (d, nu) -> d.uri = nu }
-                        docs.filter { it.uri == e.uri }.forEach { it.uri = u; it.name = n }
+                        docs.filter { it.uri == e.uri }.forEach { it.uri = u; it.name = real }
                         pruneRecent(e.uri, u)
-                        toast("Renamed to $n"); ws.refresh()
+                        toast(if (real == n) "Renamed to $n" else "Renamed to $real (the name $n was taken)"); ws.refresh()
                     }
                 }
             }.start()
@@ -2354,8 +2370,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 runOnUiThread {
                     if (!ok) toast("Delete failed") else {
                         pruneRecent(e.uri, null)
-                        val open = docs.count { it.uri == e.uri }
-                        toast(if (open > 0) "Deleted. The open tab keeps its text; save as to keep it." else "Deleted ${e.name}")
+                        val under = if (e.isDir) docs.filter { d -> val du = d.uri; du != null && runCatching { android.provider.DocumentsContract.isTreeUri(du) && android.provider.DocumentsContract.getDocumentId(du).startsWith(e.docId + "/") }.getOrDefault(false) } else emptyList()
+                        // Tabs of files inside a deleted folder point at dead addresses: close the ones without unsaved changes.
+                        val closing = under.filter { !it.dirty }
+                        closing.forEach { d -> docs.indexOf(d).takeIf { it >= 0 }?.let { idx -> closeTab(idx) } }
+                        val kept = under.size - closing.size
+                        val open = docs.count { it.uri == e.uri } + kept
+                        toast(when {
+                            open > 0 -> "Deleted. $open open tab(s) keep their unsaved text; save as to keep them."
+                            closing.isNotEmpty() -> "Deleted ${e.name}; closed ${closing.size} open tab(s)"
+                            else -> "Deleted ${e.name}"
+                        })
                         ws.refresh()
                     }
                 }

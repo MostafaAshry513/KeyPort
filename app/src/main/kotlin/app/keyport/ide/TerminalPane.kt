@@ -612,11 +612,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             }
             target = "$u@$target"
         }
-        val user = target.substringBefore("@")
-        val hp = target.substringAfter("@")
-        val host = hp.substringBefore(":")
-        val port = hp.substringAfter(":", "22").toIntOrNull() ?: 22
-        val hostPort = "$host:$port"
+        val st = SshTarget.parse(target)
+        if (st == null) { print("${SshTarget.USAGE}\r\n"); prompt(); return }
+        val user = st.user
+        val host = st.host
+        val port = st.port
+        val hostPort = st.hostPort
         busy = true
         print("Connecting to $user@$hostPort ...\r\n")
         android.util.Log.i("KeyPort", "ssh: connecting")
