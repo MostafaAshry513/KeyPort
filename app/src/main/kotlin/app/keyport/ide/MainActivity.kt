@@ -46,6 +46,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -204,13 +206,31 @@ class MainActivity : ComponentActivity() {
     private fun showSidePanel(p: SidePanel) {
         sidePanel = p
         sidebar = true
-        if (p == SidePanel.EXPLORER) goFocus(Focus.TREE)
+        if (p == SidePanel.EXPLORER) goFocus(Focus.TREE) else { panelSel = 0; goFocus(Focus.PANEL) }
     }
 
-    private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO, TERMINAL }
+    private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO, TERMINAL, PANEL }
     private var focus by mutableStateOf(Focus.EDITOR)
     private var query by mutableStateOf("")
     private var paletteSel by mutableIntStateOf(0)
+    // Keyboard selection inside the Search / Git / Run / Devices panels. Rows register their action in composition order.
+    private var panelSel by mutableIntStateOf(0)
+    private val panelActs = ArrayList<() -> Unit>()
+    private var panelCount = 0
+    private fun panelBegin() { panelCount = 0 }
+    private fun panelVisible() = sidebar && sidePanel != SidePanel.EXPLORER
+    private fun panelKey(event: KeyEvent) {
+        if (event.isCtrlPressed || event.isAltPressed) return
+        val n = panelActs.size.coerceAtMost(panelCount.coerceAtLeast(1))
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> panelSel = (panelSel + 1).coerceAtMost(n - 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> panelSel = (panelSel - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_MOVE_HOME -> panelSel = 0
+            KeyEvent.KEYCODE_MOVE_END -> panelSel = (n - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> panelActs.getOrNull(panelSel)?.invoke()
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+        }
+    }
     private var matches by mutableStateOf<List<Entry>>(emptyList())
     private enum class SidePanel { EXPLORER, SEARCH, GIT, RUN, DEVICES }
 
@@ -799,11 +819,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun SettingsStepper(label: String, value: String, onStep: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("\u2212", color = Color(0xFFDFE1E5), fontSize = 14.sp,
-                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(-1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            KpIconButton(KpIcons.REMOVE, 18.dp, "Decrease", Modifier) { onStep(-1) }
             Text(value, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
-            Text("+", color = Color(0xFFDFE1E5), fontSize = 14.sp,
-                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(1) }.padding(horizontal = 10.dp, vertical = 2.dp))
+            KpIconButton(KpIcons.ADD, 18.dp, "Increase", Modifier) { onStep(1) }
         }
     }
 
@@ -826,8 +844,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Settings", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    Text("\u00D7", color = Color(0xFFDFE1E5), fontSize = 16.sp,
-                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { showSettingsUi = false }.padding(horizontal = 10.dp, vertical = 1.dp))
+                    KpIconButton(KpIcons.CLOSE, 18.dp, "Close settings", Modifier) { showSettingsUi = false }
                 }
                 SettingsSection("Appearance")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -1002,20 +1019,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
                                 Row(
-                                    Modifier.fillMaxWidth().background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                    Modifier.fillMaxWidth().semantics(mergeDescendants = false) { if (focus == Focus.TERMINAL) stateDescription = "focused" }.background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = (if (focus == Focus.TERMINAL) "\u25B6 " else "") + "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}",
+                                        text = "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}",
                                         color = if (focus == Focus.TERMINAL) Color.White else Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    Text("+", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-                                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { newTerminal() }.padding(horizontal = 8.dp, vertical = 1.dp))
-                                    Text("\u2302", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 4.dp).background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { togglePanel() }.padding(horizontal = 8.dp, vertical = 1.dp))
-                                    Text("\u00D7", color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-                                        modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { closeTerminal() }.padding(horizontal = 8.dp, vertical = 1.dp))
+                                    KpIconButton(KpIcons.ADD, 16.dp, "New terminal", Modifier) { newTerminal() }
+                                    KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
+                                    KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -1222,15 +1236,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             LazyColumn(state = state) {
                 itemsIndexed(rt.rows) { i, row ->
                     val sel = i == rt.selected && focus == Focus.TREE
-                    Text(
-                        text = (if (row.isDir) (if (row.expanded) "\u25BE " else "\u25B8 ") else "   ") + row.name,
-                        color = if (row.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
-                        fontSize = 13.sp, maxLines = 1,
+                    Row(
                         modifier = Modifier.fillMaxWidth()
+                            .semantics(mergeDescendants = true) { stateDescription = if (row.isDir) (if (row.expanded) "folder, expanded" else "folder, collapsed") else "file" }
                             .clickable { rt.selected = i; goFocus(Focus.TREE); activateRemoteTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (row.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp) else Box(Modifier.size(14.dp))
+                        KpIcon(if (row.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.isDir) Color(0xFFE0B85C) else Color(0xFF9DA0A8), 16.dp, Modifier.padding(horizontal = 3.dp))
+                        Text(
+                            text = row.name,
+                            color = if (row.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                            fontSize = 13.sp, maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -1244,11 +1265,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun ActivityBar() {
         Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val items = listOf(
-                Triple("Files", SidePanel.EXPLORER, "\uD83D\uDCC1"),
-                Triple("Search", SidePanel.SEARCH, "\uD83D\uDD0D"),
-                Triple("Git", SidePanel.GIT, "\uD83D\uDD00"),
-                Triple("Run", SidePanel.RUN, "\u25B6"),
-                Triple("Devices", SidePanel.DEVICES, "\uD83D\uDCF1"),
+                Triple("Files", SidePanel.EXPLORER, KpIcons.FOLDER),
+                Triple("Search", SidePanel.SEARCH, KpIcons.SEARCH),
+                Triple("Git", SidePanel.GIT, KpIcons.GIT),
+                Triple("Run", SidePanel.RUN, KpIcons.RUN),
+                Triple("Devices", SidePanel.DEVICES, KpIcons.DEVICES),
             )
             // Tapping the section that is already open closes the sidebar (no separate Hide button).
             for ((label, p, icon) in items) {
@@ -1259,7 +1280,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(icon, fontSize = 16.sp, maxLines = 1)
+                    KpIcon(icon, if (sidePanel == p) Color.White else Color(0xFF9DA0A8), 22.dp)
                     Text(label, color = if (sidePanel == p) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
                 }
             }
@@ -1267,7 +1288,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("\u2699", fontSize = 16.sp, maxLines = 1, color = Color(0xFF9DA0A8))
+                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
                 Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
             }
         }
@@ -1284,8 +1305,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     @androidx.compose.runtime.Composable
     private fun PanelRow(label: String, info: String = "", onTap: () -> Unit) {
+        val idx = panelCount++
+        if (idx < panelActs.size) panelActs[idx] = onTap else panelActs.add(onTap)
+        val sel = focus == Focus.PANEL && panelSel == idx
         Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-            modifier = Modifier.fillMaxWidth().clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
+            modifier = Modifier.fillMaxWidth().background(if (sel) Color(0xFF2E436E) else Color.Transparent).clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
         if (info.isNotEmpty()) Text(info, color = Color(0xFF9DA0A8), fontSize = 10.sp, maxLines = 1,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp))
     }
@@ -1293,7 +1317,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Search panel: the project-search actions in one place (the search itself runs in the palette, as before). */
     @androidx.compose.runtime.Composable
     private fun SearchPanel() {
-        PanelShell("Search") {
+        PanelShell("Search") { panelBegin()
             PanelRow("Find in files", "Ctrl+Shift+F") { openPalette(PalMode.SEARCH) }
             PanelRow("Replace in files", "") { startReplace(false) }
             PanelRow("Search the server (grep)", "Alt+G") { openPalette(PalMode.RGREP) }
@@ -1303,7 +1327,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Git panel: changes in the server repo, tap to stage/unstage, commit staged. */
     @androidx.compose.runtime.Composable
     private fun GitPanel() {
-        PanelShell("Git") {
+        PanelShell("Git") { panelBegin()
             val tick = gitTick
             var changes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GitChange>?>(null) }
             var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -1324,8 +1348,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         Thread({ runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }; runOnUiThread { gitTick++ } }, "git-commit").start()
                     }
                 }
-                LazyColumn {
-                    items(list.size) { i ->
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    for (i in list.indices) {
                         val c = list[i]
                         PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
                             if (c.isStaged) "staged - tap to unstage" else "tap to stage") {
@@ -1343,7 +1367,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Run panel: run the current file and the project's tasks. */
     @androidx.compose.runtime.Composable
     private fun RunPanel() {
-        PanelShell("Run") {
+        PanelShell("Run") { panelBegin()
             PanelRow("Run current file", "F5") { runCurrentFile() }
             PanelRow("Re-run last command", "") { rerunLast() }
             PanelRow("Edit tasks.json", "") { openTasksFile() }
@@ -1355,7 +1379,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Devices panel: the phone-link room - code, linked devices, per-device access, kick. */
     @androidx.compose.runtime.Composable
     private fun DevicesPanel() {
-        PanelShell("Devices") {
+        PanelShell("Devices") { panelBegin()
             val tick = linkTick
             PanelRow(if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
             if (linkHost.running) {
@@ -1392,15 +1416,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             LazyColumn(state = state) {
                 itemsIndexed(ws.rows) { i, row ->
                     val sel = i == ws.selected && focus == Focus.TREE
-                    Text(
-                        text = (if (row.entry.isDir) (if (row.expanded) "\u25BE " else "\u25B8 ") else "   ") + row.entry.name,
-                        color = if (row.entry.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
-                        fontSize = 13.sp, maxLines = 1,
+                    Row(
                         modifier = Modifier.fillMaxWidth()
+                            .semantics(mergeDescendants = true) { stateDescription = if (row.entry.isDir) (if (row.expanded) "folder, expanded" else "folder, collapsed") else "file" }
                             .clickable { ws.selected = i; goFocus(Focus.TREE); activateTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (row.entry.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp) else Box(Modifier.size(14.dp))
+                        KpIcon(if (row.entry.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.entry.isDir) Color(0xFFE0B85C) else Color(0xFF9DA0A8), 16.dp, Modifier.padding(horizontal = 3.dp))
+                        Text(
+                            text = row.entry.name,
+                            color = if (row.entry.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                            fontSize = 13.sp, maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -1653,9 +1684,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (idx < docs.size) { active = idx }
                 return true
             }
-            if (focus == Focus.TREE) { if (showRemoteTree && remoteTree != null) remoteTreeKey(event) else treeKey(event); return true }
+            if (focus == Focus.PANEL) { if (!panelVisible()) goFocus(Focus.EDITOR) else { panelKey(event); return true } }
+            if (focus == Focus.TREE && !treeVisible()) goFocus(Focus.EDITOR)
+            else if (focus == Focus.TREE) { if (showRemoteTree && remoteTree != null) remoteTreeKey(event) else treeKey(event); return true }
         }
-        if (focus == Focus.TREE) return true
+        if (focus == Focus.TREE || focus == Focus.PANEL) return true
         return super.dispatchKeyEvent(event)
     }
 
@@ -2047,9 +2080,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */
+    /** The file tree is only a keyboard target while the Files section of the sidebar is showing. */
+    private fun treeVisible() = sidebar && sidePanel == SidePanel.EXPLORER
+
     private fun focusNextPart(dir: Int) {
         val parts = buildList {
-            if (sidebar) add(Focus.TREE)
+            if (treeVisible()) add(Focus.TREE)
+            if (panelVisible()) add(Focus.PANEL)
             add(Focus.EDITOR)
             if (termOpen) add(Focus.TERMINAL)
         }
@@ -2245,6 +2282,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (row != null && row.entry.isDir && row.expanded) ws.collapse(i)
                 else ws.parentOf(i).let { if (it >= 0) ws.selected = it }
             }
+            KeyEvent.KEYCODE_MOVE_HOME -> ws.selected = 0
+            KeyEvent.KEYCODE_MOVE_END -> ws.selected = (ws.rows.size - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_PAGE_DOWN -> ws.selected = (i + 10).coerceAtMost((ws.rows.size - 1).coerceAtLeast(0))
+            KeyEvent.KEYCODE_PAGE_UP -> ws.selected = (i - 10).coerceAtLeast(0)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
                 activateTree(i)
             }

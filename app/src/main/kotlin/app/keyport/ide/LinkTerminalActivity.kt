@@ -289,8 +289,11 @@ class LinkTerminalActivity : Activity() {
         mirrorView = v
         val root = android.widget.FrameLayout(this)
         root.addView(v, android.widget.FrameLayout.LayoutParams(-1, -1))
-        val kb = TextView(this).apply {
-            text = "\u2328"; textSize = 20f; setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0x99000000.toInt())
+        val kb = android.widget.ImageView(this).apply {
+            val kbPath = androidx.core.graphics.PathParser.createPathFromPathData(KpIcons.KEYBOARD_PATH)
+            val shape = android.graphics.drawable.ShapeDrawable(android.graphics.drawable.shapes.PathShape(kbPath, 24f, 24f))
+            shape.paint.color = 0xFFFFFFFF.toInt(); shape.intrinsicWidth = 64; shape.intrinsicHeight = 64
+            setImageDrawable(shape); setBackgroundColor(0x99000000.toInt())
             setPadding(28, 16, 28, 16); contentDescription = "Keyboard"
             setOnClickListener {
                 val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager

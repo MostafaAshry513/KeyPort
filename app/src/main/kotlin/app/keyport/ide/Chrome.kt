@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -181,14 +182,14 @@ fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Bo
                     .padding(start = 12.dp, end = 2.dp, top = if (compact) 4.dp else 8.dp, bottom = if (compact) 4.dp else 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = (if (dirty.getOrNull(i) == true) "\u25CF " else "") + n, color = if (isActive) Color.White else Color(0xFF9DA0A8), fontSize = 13.sp, maxLines = 1)
-                Text(
-                    "\u2715", color = Color(0xFF9DA0A8), fontSize = 12.sp,
-                    modifier = Modifier.clickable { onClose(i) }
+                Text(text = (if (dirty.getOrNull(i) == true) "\u25CF " else "") + n, color = if (isActive) Color.White else Color(0xFF9DA0A8), fontSize = 13.sp, maxLines = 1,
+                    modifier = Modifier.semantics { if (dirty.getOrNull(i) == true) stateDescription = "unsaved" })
+                Box(
+                    Modifier.clickable { onClose(i) }
                         .semantics { contentDescription = "Close tab $n" }
-                        .heightIn(min = 40.dp).widthIn(min = 40.dp)
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                )
+                        .heightIn(min = 40.dp).widthIn(min = 40.dp),
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                ) { KpIcon(KpIcons.CLOSE, Color(0xFF9DA0A8), 14.dp) }
             }
         }
     }
