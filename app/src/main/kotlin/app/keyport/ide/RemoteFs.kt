@@ -25,10 +25,11 @@ class RemoteFs(private val vault: SshVault) {
         runCatching { sftp?.disconnect(); session?.disconnect() }
         sftp = null; session = null
         val t = vault.lastTarget() ?: error("No server yet. Open the terminal (Ctrl+`) and run: ssh user@host")
-        val user = t.substringBefore("@")
-        val hp = t.substringAfter("@")
-        val host = hp.substringBefore(":")
-        val port = hp.substringAfter(":", "22").toIntOrNull() ?: 22
+        val st = SshTarget.parse(t) ?: error("Saved server address is not valid ($t). Run in the terminal: ssh user@host[:port]")
+        val user = st.user
+        val hp = st.hostPort
+        val host = st.host
+        val port = st.port
         val priv = vault.privateKeyBytes() ?: error("No SSH key. Run 'key' in the terminal.")
         val jsch = JSch()
         jsch.addIdentity("keyport", priv, vault.publicKey()?.toByteArray(), null)
