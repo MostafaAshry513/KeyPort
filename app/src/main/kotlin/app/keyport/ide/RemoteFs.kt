@@ -121,6 +121,23 @@ class RemoteFs(private val vault: SshVault) {
     @Synchronized
     fun create(path: String) { ensure().put(ByteArray(0).inputStream(), path, ChannelSftp.OVERWRITE) }
 
+    /** Starts [cmd] on the server and returns its stdin and stdout as a pipe (a language server speaking LSP over stdio). */
+    fun openStdio(cmd: String): LspTransport {
+        ensure()
+        val s = session ?: error("not connected")
+        val ch = s.openChannel("exec") as com.jcraft.jsch.ChannelExec
+        ch.setCommand(cmd)
+        ch.setErrStream(null)
+        val inp = ch.inputStream
+        val out = ch.outputStream
+        ch.connect(10000)
+        return object : LspTransport {
+            override val input = inp
+            override val output = out
+            override fun close() { runCatching { ch.disconnect() } }
+        }
+    }
+
     /** Runs a shell command on the server (separate exec channel on the same session). */
     fun exec(cmd: String, timeoutMs: Long = 120_000): String {
         ensure()
