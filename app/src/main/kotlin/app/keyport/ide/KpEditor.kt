@@ -34,7 +34,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     fun clearExtras() {
-        if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
+        if (extras.isNotEmpty()) { android.util.Log.i("KeyPort", "ime clearExtras", Throwable()); extras = emptyList(); postInvalidate() }
     }
 
     private fun primary(): Sel {
