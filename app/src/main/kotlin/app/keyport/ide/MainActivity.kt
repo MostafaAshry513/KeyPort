@@ -253,7 +253,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var sigText by mutableStateOf("")
     private var sigSeq = 0
     @Volatile private var lsp: LspClient? = null
-    @Volatile private var lspWarming = false
+    @Volatile private var lspWarming = false              // local language server warm-up
+    private val lspWarmingRemote = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()   // remote warm-ups, one per file
     private var gitRoot = ""
     private var filesSrc: List<Entry>? = null
     private var filePaths: List<String> = emptyList()
@@ -1295,7 +1296,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun ActivityBar(collapsed: Boolean = false) {
         Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val items = listOf(
-                Triple("Files", SidePanel.EXPLORER, KpIcons.FOLDER),
+                Triple("Files", SidePanel.EXPLORER, KpIcons.FOLDER_OPEN),
                 Triple("Search", SidePanel.SEARCH, KpIcons.SEARCH),
                 Triple("Git", SidePanel.GIT, KpIcons.GIT),
                 Triple("Run", SidePanel.RUN, KpIcons.RUN),
@@ -2938,17 +2939,19 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun onServerDiagnostics(uri: String, ds: List<Diagnostic>) {
         lspDiags[uri] = ds
         runOnUiThread {
-            val doc = docs.getOrNull(active) ?: return@runOnUiThread
+            for (doc in listOfNotNull(docs.getOrNull(active), otherDoc).distinct()) {
             if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null && lspUri(doc) == uri) applyProblems(doc, ds.map { Diag(it.range.start.line, it.range.start.character, if (it.severity == 1) 1 else 2, it.message) })
+            }
         }
     }
 
     private fun warmRemoteLsp(doc: Doc) {
-        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null || lspWarming) return
-        lspWarming = true
+        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null) return
+        val wkey = lspUri(doc)
+        if (!lspWarmingRemote.add(wkey)) return
         val text = doc.content.toString()
         Thread {
-            try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } finally { lspWarming = false }
+            try { clientFor(doc, false)?.let { lspSync(it, lspUri(doc), text, lspLangId(doc)) } } catch (_: Throwable) { } finally { lspWarmingRemote.remove(wkey) }
         }.start()
     }
 
@@ -3253,9 +3256,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** Show [res] as squiggles in the editor and in the Problems list. UI thread. */
     private fun applyProblems(doc: Doc, res: List<Diag>) {
-        val ed = editor ?: return
-        if (docs.getOrNull(active) !== doc) return
-        problems = res
+        // Squiggles go to every pane that shows this doc (same file in both split panes, or the other pane's doc).
+        val targets = listOfNotNull(ed1, ed2).filter { it.tag === doc }.ifEmpty { listOfNotNull(editor).filter { docs.getOrNull(active) === doc } }
+        if (targets.isEmpty()) return
+        if (docs.getOrNull(active) === doc) problems = res
+        for (ed in targets) {
         val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
         val t = ed.text
         for (d in res) {
@@ -3271,6 +3276,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (d.severity == 1) io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_ERROR else io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_WARNING))
         }
         ed.diagnostics = c
+        }
     }
 
     private fun showText(title: String, text: String) {
@@ -3337,16 +3343,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private var gitMarksOn = true
-    private val gitMarkSeq = java.util.concurrent.atomic.AtomicInteger()
 
     /** Recompute the gutter marks of a remote file against its HEAD text, shortly after the last edit. */
     private fun scheduleGitMarks(ed: KpEditor) {
         val doc = ed.tag as? Doc ?: return
         val path = doc.remote ?: return
         if (!gitMarksOn) { if (ed.gitMarks.isNotEmpty()) ed.gitMarks = emptyList(); return }
-        val seq = gitMarkSeq.incrementAndGet()
+        val seq = ed.gitSeq.incrementAndGet()
         ed.postDelayed({
-            if (seq != gitMarkSeq.get() || ed.tag !== doc) return@postDelayed
+            if (seq != ed.gitSeq.get() || ed.tag !== doc) return@postDelayed
             val snapshot = ed.text.toString()
             Thread {
                 try {
@@ -3359,7 +3364,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     }
                     val base = doc.gitBase ?: run { runOnUiThread { ed.gitMarks = emptyList(); ed.invalidate() }; return@Thread }
                     val marks = LineDiff.hunks(base, GitBaseText.lines(snapshot))
-                    runOnUiThread { if (seq == gitMarkSeq.get() && ed.tag === doc) { ed.gitMarks = marks; ed.invalidate() } }
+                    runOnUiThread { if (seq == ed.gitSeq.get() && ed.tag === doc) { ed.gitMarks = marks; ed.invalidate() } }
                 } catch (_: Throwable) { doc.gitBaseState = 0 }
             }.start()
         }, 350)
@@ -3380,7 +3385,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun toggleGitMarks() {
         gitMarksOn = !gitMarksOn
         toast(if (gitMarksOn) "Git gutter marks on" else "Git gutter marks off")
-        (editor as? KpEditor)?.let { if (!gitMarksOn) { it.gitMarks = emptyList(); it.invalidate() } else scheduleGitMarks(it) }
+        listOfNotNull(ed1 as? KpEditor, ed2 as? KpEditor).forEach { if (!gitMarksOn) { it.gitMarks = emptyList(); it.invalidate() } else scheduleGitMarks(it) }
     }
 
     private fun gitHunks() {
@@ -3985,7 +3990,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     runOnUiThread {
                         if (converted) doc.enc = rinfo
                         if (doc.content.toString() == snap) doc.dirty = false
-                        doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; doc.gitBaseState = 0; (editor as? KpEditor)?.let { scheduleGitMarks(it) }
+                        doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; doc.gitBaseState = 0; listOfNotNull(ed1 as? KpEditor, ed2 as? KpEditor).forEach { scheduleGitMarks(it) }
                         toast(if (converted) "Uploaded ${doc.name} as UTF-8: ${encBefore?.charset} cannot hold some characters" else "Uploaded ${doc.name}")
                     }
                 } catch (e: Throwable) {
