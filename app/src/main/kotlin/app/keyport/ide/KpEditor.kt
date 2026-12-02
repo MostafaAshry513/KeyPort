@@ -15,8 +15,10 @@ import io.github.rosemoe.sora.widget.CodeEditor
  * here (tap, undo, other command) drops the extra carets.
  */
 class KpEditor(ctx: Context) : CodeEditor(ctx) {
+    /** Called whenever the extra-caret list changes (the status bar shows the caret count). */
+    var onExtrasChanged: (() -> Unit)? = null
     var extras: List<Sel> = emptyList()
-        private set
+        private set(v) { field = v; onExtrasChanged?.invoke() }
     private var busy = false
     private val caretPaint = Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL }
     private val selPaint = Paint().apply { color = 0x553574F0; style = Paint.Style.FILL }
@@ -37,8 +39,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
     }
 
+    /** Direction of the primary selection after a keyboard move (Sora's cursor only knows left/right). */
+    private var lastPrim: Sel? = null
+
     private fun primary(): Sel {
         val c = cursor
+        val lp = lastPrim
+        if (lp != null && lp.start == c.left && lp.end == c.right) return lp
         return Sel(c.left, c.right)
     }
 
@@ -95,6 +102,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val moved = MultiOps.move(str, listOf(prim), key, extend).first()
         guarded {
             setPrimary(moved)
+            lastPrim = moved
             extras = sels.filter { !(it.start == moved.start && it.end == moved.end) }
             ensureSelectionVisible()
         }

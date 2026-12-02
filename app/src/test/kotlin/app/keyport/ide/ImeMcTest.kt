@@ -34,6 +34,29 @@ class ImeMcTest {
     }
 
     @Test
+    fun shiftLeftGrowsPrimaryAndExtraEqually() {
+        val ed = build()
+        ed.clearExtras(); ed.setSelection(0, 2)  // (line, column) = caret at end of line 0
+        ed.addCaretLine(true)
+        for (n in 1..2) {
+            ed.move('L', true)
+            val c = ed.cursor
+            assertEquals("primary len after $n", n, c.right - c.left)
+            assertEquals("extra len after $n", n, ed.extras.single().end - ed.extras.single().start)
+        }
+    }
+
+    @Test
+    fun extrasChangeNotifiesStatus() {
+        val ed = build()
+        var n = 0
+        ed.onExtrasChanged = { n++ }
+        ed.clearExtras()
+        assertEquals(1, n)
+        assertEquals(0, ed.extras.size)
+    }
+
+    @Test
     fun commitTextTypesAtEveryCaret() {
         val ed = build()
         val ic = ed.onCreateInputConnection(EditorInfo())!!
