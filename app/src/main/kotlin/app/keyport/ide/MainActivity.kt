@@ -788,12 +788,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var tabBarBottom by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
-    private fun MenuBar() {
+    private fun MenuBar(info: String? = null) {
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)
+            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 4.dp)
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+          Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Text(
                     text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
@@ -802,6 +803,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         .onGloballyPositioned { menuX[g] = it.positionInRoot().x.toInt() },
                 )
             }
+          }
+          if (info != null) Text(info, color = Color(0xFF9DA0A8), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
         }
     }
 
@@ -1013,7 +1016,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             // With the terminal open on a short screen the editor tabs would push the terminal
                             // down for no gain (a tab tap cannot show a document while the terminal fills the
                             // column), so the strip only draws for the editor.
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(); if (!(showTerm && shortH) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 } }
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { MenuBar(if (squeezed) docs.getOrNull(active)?.let { d -> (if (d.isWelcome && (d.dirty || d.content.isNotEmpty())) "untitled.txt" else d.name) + (if (d.dirty) " \u25CF" else "") + (if (problems.isNotEmpty()) "  ${problems.size} problems" else "") } else null); if (!(showTerm && shortH) && !squeezed) Box(Modifier.onGloballyPositioned { tabBarBottom = it.positionInRoot().y.toInt() + it.size.height }) { TabBar() } else androidx.compose.runtime.SideEffect { tabBarBottom = 0 } }
                             val doc = docs.getOrNull(active)
                             val splitOn = splitActive()
                             val fr = focusRight && splitOn
@@ -1114,7 +1117,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         }
                         // The status bar is not composed while the terminal fills the column, so the floating
                         // panel must not pad for the position it had before.
-                        if (showTerm) androidx.compose.runtime.SideEffect { statusTop = 0 }
+                        if (showTerm || squeezed) androidx.compose.runtime.SideEffect { statusTop = 0 }
                     }
                     // On a phone the open section floats over the editor instead of squeezing it to a sliver.
                     if (sidebar && cfg.screenWidthDp < 600) Box(
