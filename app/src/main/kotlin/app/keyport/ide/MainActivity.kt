@@ -1199,7 +1199,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ed.colorScheme = Syntax.colorScheme()
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
             (ed.tag as? Doc)?.let { it.caretLine = ev.left.line; it.caretCol = ev.left.column }
-            if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}"; updateCrumbs(ev.left.line); scheduleSignature() }
+            if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}" + (if (ev.isSelected) " (${ev.right.index - ev.left.index} selected)" else "") + (if (ed.extras.isNotEmpty()) " [${ed.extras.size + 1} carets]" else ""); updateCrumbs(ev.left.line); scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             scheduleGitMarks(ed)

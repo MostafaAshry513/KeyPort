@@ -34,6 +34,22 @@ class ImeMcTest {
     }
 
     @Test
+    fun shiftLeftGrowsPrimaryAndExtraEqually() {
+        val ed = build()
+        ed.setSelection(0, 2); ed.setSelection(2, 2)
+        ed.extras = emptyList()
+        ed.setText("abcdef\nabcdef")
+        ed.setSelection(6, 6)
+        ed.addCaretLine(true)
+        for (n in 1..4) {
+            ed.move('L', true)
+            val c = ed.cursor
+            assertEquals("primary len after $n", n, c.right - c.left)
+            assertEquals("extra len after $n", n, ed.extras.single().end - ed.extras.single().start)
+        }
+    }
+
+    @Test
     fun commitTextTypesAtEveryCaret() {
         val ed = build()
         val ic = ed.onCreateInputConnection(EditorInfo())!!

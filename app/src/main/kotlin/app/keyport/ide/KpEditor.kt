@@ -37,8 +37,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         if (extras.isNotEmpty()) { extras = emptyList(); postInvalidate() }
     }
 
+    /** Direction of the primary selection after a keyboard move (Sora's cursor only knows left/right). */
+    private var lastPrim: Sel? = null
+
     private fun primary(): Sel {
         val c = cursor
+        val lp = lastPrim
+        if (lp != null && lp.start == c.left && lp.end == c.right) return lp
         return Sel(c.left, c.right)
     }
 
@@ -95,6 +100,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val moved = MultiOps.move(str, listOf(prim), key, extend).first()
         guarded {
             setPrimary(moved)
+            lastPrim = moved
             extras = sels.filter { !(it.start == moved.start && it.end == moved.end) }
             ensureSelectionVisible()
         }
