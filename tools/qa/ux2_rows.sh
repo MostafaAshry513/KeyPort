@@ -128,6 +128,26 @@ adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; 
 P0=$(( T0 * 100 / ${H0:-1} )); P1=$(( T1 * 100 / ${H1:-1} ))
 res UX2-CHROME "landscape: chrome above the editor is ${T0}px of ${H0}px (${P0}%) without the keyboard and ${T1}px (${P1}%) with it; editor height ${EH0}px / ${EH1}px; target top chrome <= 22%" $([ "$T0" -gt 0 ] && [ "$P0" -le 22 ] && [ "$P1" -le 22 ] && echo 1 || echo 0) "see ux2-chrome-land-noime.png ux2-chrome-land-ime.png"
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
+# ---- overlays stay inside the editor: a foldable row half above the top edge must not draw into the menu bar (landscape, keyboard up) ----
+land; adb shell dumpsys input_method | grep -q 'mInputShown=true' || { adb shell input tap 800 300; sleep 1.5; }
+goto 1; sleep 1; adb shell input swipe 600 360 600 240 900; sleep 1.5; shot ux2-clip-arrow
+CL=$(python3 - "$OUT/ux2-clip-arrow.png" <<'PYX'
+import sys
+try:
+    from PIL import Image
+    im=Image.open(sys.argv[1]).convert('RGB'); W,H=im.size; sx=W/2400.0
+    bad=0
+    for x in range(int(150*sx),int(200*sx)):
+        for y in range(int(88*sx),int(122*sx)):
+            r,g,b=im.getpixel((x,y))
+            if max(r,g,b)>110: bad+=1
+    print(bad)
+except Exception as e:
+    print(-1)
+PYX
+)
+res UX2-CLIPARROW "landscape + keyboard, editor scrolled so a foldable row sits half above its top edge: no bright pixels (fold arrow) in the menu-bar band at x 150-200, y 88-122 (bright px $CL; -1 = could not measure)" $([ "$CL" = 0 ] && echo 1 || echo 0) "see ux2-clip-arrow.png"
+adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- Settings panel scrolled to its last row, landscape ----
 adb shell input tap 60 855; sleep 2; shot ux2-settings-land-top
 for i in 1 2 3 4 5 6; do adb shell input swipe 1300 850 1300 250 200; sleep 0.5; done; shot ux2-settings-land-bottom
