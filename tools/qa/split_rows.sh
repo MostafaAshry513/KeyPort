@@ -143,7 +143,7 @@ Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/s
 res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets
-goto 33; adb shell input keyevent 123; calt down; adb shell input keyevent 123; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc
+goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc
 resm RT-MC "Arabic line 32 with two carets, Shift+Left x3: both highlights sit over the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
 key esc
 
