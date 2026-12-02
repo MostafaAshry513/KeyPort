@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.darkColorScheme
@@ -221,13 +222,15 @@ class MainActivity : ComponentActivity() {
     private fun panelVisible() = sidebar && sidePanel != SidePanel.EXPLORER
     private fun panelKey(event: KeyEvent) {
         if (event.isCtrlPressed || event.isAltPressed) return
-        val n = panelActs.size.coerceAtMost(panelCount.coerceAtLeast(1))
+        val n = panelActs.size.coerceAtMost(panelCount)
+        if (n == 0) { if (event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BACK) goFocus(Focus.EDITOR); return }
+        panelSel = panelSel.coerceIn(0, n - 1)
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> panelSel = (panelSel + 1).coerceAtMost(n - 1)
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> panelSel = (panelSel - 1).coerceAtLeast(0)
             KeyEvent.KEYCODE_MOVE_HOME -> panelSel = 0
             KeyEvent.KEYCODE_MOVE_END -> panelSel = (n - 1).coerceAtLeast(0)
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> panelActs.getOrNull(panelSel)?.invoke()
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> if (panelSel < n) panelActs[panelSel].invoke()
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
         }
     }
@@ -289,6 +292,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("View: Split Editor / Close Split", "Ctrl+\\") { toggleSplit() },
         Cmd("View: Focus Left Pane", "Ctrl+1") { focusPane(false) },
         Cmd("View: Focus Right Pane", "Ctrl+2") { focusPane(true) },
+        Cmd("View: Open Menu Bar", "F10") { openMenuBar() },
         Cmd("View: Focus Next Part", "F6") { focusNextPart(1) },
         Cmd("View: Focus Previous Part", "Shift+F6") { focusNextPart(-1) },
         Cmd("Terminal: Close Terminal", "Ctrl+Shift+W") { closeTerminal() },
@@ -737,6 +741,26 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
     private var openMenu by mutableStateOf<String?>(null)
+    private var menuSel by mutableIntStateOf(0)
+    private fun menuItems(g: String) = commands.filter { menuGroupOf(it.name) == g }
+    /** Keyboard control of the menu bar: Left/Right switch groups, Up/Down pick, Enter runs, Esc closes. Returns true when the key was consumed. */
+    private fun menuKey(event: KeyEvent): Boolean {
+        val g = openMenu ?: return false
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val items = menuItems(g)
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_F10 -> { openMenu = null; goFocus(focus) }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { openMenu = menuGroups[(menuGroups.indexOf(g) + 1) % menuGroups.size]; menuSel = 0 }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { openMenu = menuGroups[(menuGroups.indexOf(g) - 1 + menuGroups.size) % menuGroups.size]; menuSel = 0 }
+            KeyEvent.KEYCODE_DPAD_DOWN -> menuSel = (menuSel + 1).coerceAtMost((items.size - 1).coerceAtLeast(0))
+            KeyEvent.KEYCODE_DPAD_UP -> menuSel = (menuSel - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_MOVE_HOME -> menuSel = 0
+            KeyEvent.KEYCODE_MOVE_END -> menuSel = (items.size - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { val c = items.getOrNull(menuSel); openMenu = null; c?.run() }
+        }
+        return true
+    }
+    private fun openMenuBar() { menuSel = 0; openMenu = "File" }
     private var showSettingsUi by mutableStateOf(false)
 
     /** Top menu groups: every palette command (and so every shortcut) gets an on-screen entry in a logical place. */
@@ -774,7 +798,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Text(
                     text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1,
                     modifier = Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
-                        .clickable { openMenu = if (openMenu == g) null else g }.padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clickable { menuSel = 0; openMenu = if (openMenu == g) null else g }.padding(horizontal = 8.dp, vertical = 4.dp)
                         .onGloballyPositioned { menuX[g] = it.positionInRoot().x.toInt() },
                 )
             }
@@ -795,9 +819,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset((menuX[g] ?: 0).coerceIn(0, maxX), menuBarBottom) }
                     .width(panelWdp.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
             ) {
-                for (c in commands.filter { menuGroupOf(it.name) == g }) {
+                for ((mi, c) in menuItems(g).withIndex()) {
                     Row(
-                        Modifier.fillMaxWidth().clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().background(if (mi == menuSel) Color(0xFF2E436E) else Color.Transparent).clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
@@ -1139,8 +1163,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
         ed.primaryPane = primary
-        ed.onTouched = { if (focus == Focus.TERMINAL) focus = Focus.EDITOR }
+        ed.onTouched = { if (focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR }
         ed.onTapped = {
+            if (focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR
             if (focus == Focus.EDITOR && !(ed.tag as? Doc)?.readOnly.let { it == true })
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0) } }
         }
@@ -1308,8 +1333,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val idx = panelCount++
         if (idx < panelActs.size) panelActs[idx] = onTap else panelActs.add(onTap)
         val sel = focus == Focus.PANEL && panelSel == idx
+        val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+        androidx.compose.runtime.LaunchedEffect(sel) { if (sel) bring.bringIntoView() }
         Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-            modifier = Modifier.fillMaxWidth().background(if (sel) Color(0xFF2E436E) else Color.Transparent).clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bring).background(if (sel) Color(0xFF2E436E) else Color.Transparent).clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
         if (info.isNotEmpty()) Text(info, color = Color(0xFF9DA0A8), fontSize = 10.sp, maxLines = 1,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp))
     }
@@ -1545,6 +1572,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (v.closeRequested) bigViewer = null
             return true
         }
+        if (openMenu != null) return menuKey(event)
+        if (event.action == KeyEvent.ACTION_DOWN && debugTerm == null && !event.isCtrlPressed &&
+            ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed) || (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }
         if (preview != null) {
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
@@ -2175,7 +2205,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         p.projectPathProvider = { projectFsPath() }
         p.onNotice = { toast(it) }
         p.onTapped = {
-            if (focus == Focus.EDITOR || focus == Focus.TERMINAL) {
+            if (focus == Focus.EDITOR || focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) {
                 focus = Focus.TERMINAL
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> p.post { imm.showSoftInput(p, 0) } }
             }
@@ -2225,7 +2255,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun toggleSidebar() {
         sidebar = !sidebar
-        if (!sidebar && focus == Focus.TREE) goFocus(Focus.EDITOR)
+        if (!sidebar && (focus == Focus.TREE || focus == Focus.PANEL)) goFocus(Focus.EDITOR)
     }
 
     private fun focusTree() {
