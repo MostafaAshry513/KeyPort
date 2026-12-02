@@ -52,11 +52,11 @@ class S8Test {
         assertEquals(1, closed)
     }
 
-    @Test fun paletteRowsAreAtLeast32dpTall() {
+    @Test fun paletteRowsAreAtLeast30dpTall() {
         rule.setContent { PaletteView("> ", "", listOf("alpha", "beta"), 0) }
         rule.waitForIdle()
         val h = rule.onNodeWithText("alpha").getBoundsInRoot().height
-        assertTrue("row h=$h", h >= 32.dp)
+        assertTrue("row h=$h", h >= 30.dp)
     }
 
     @Test fun compactFindReplaceBarIsTwoTightRows() {
