@@ -82,7 +82,8 @@ class FoldGitScrollTest {
         assertFalse("no bar left behind at the old row", isGreen(bmp2.getPixel(gx, rh * 20 + rh / 2)))
     }
 
-    @org.junit.Ignore
+    // Passes alone, but a word-wrap editor poisons Sora's shared layout executor for every later test in the JVM (ImeMcTest, RtlScreenshotTest then fail with AIOOBE/RejectedExecution). Covered by device row GIT-WRAP.
+    @org.junit.Ignore("poisons the shared layout executor; device row GIT-WRAP covers it")
     @Test
     fun gitBarsDrawWithWordWrap() {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
