@@ -72,6 +72,15 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
 
 # helpers
+skey() { # tap a lowercase letter on the soft keyboard by coordinates (dump does not expose Gboard keys)
+  python3 - "$1" <<'PYK' | { read X Y; adb shell input tap $X $Y; sleep 0.4; }
+import sys
+c=sys.argv[1]
+rows=[("qwertyuiop",39,1715),("asdfghjkl",75,1870),("zxcvbnm",146,2026)]
+for r,x0,y in rows:
+    if c in r: print(int((x0+71.2*r.index(c))*1080/719), y); break
+PYK
+}
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
 LN()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1 | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }
@@ -83,6 +92,8 @@ for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
 python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for i in range(1, 40)))" >> /tmp/sp.py
 python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u0641\u064a \u0643\u064a\u0628\u0648\u0631\u062a']*14))" >> /tmp/sp.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
+seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/zzscroll200.py; adb push /tmp/zzscroll200.py /sdcard/Documents/kpproj/zzscroll200.py >/dev/null
+python3 -c "print('\n'.join('def f%d():\n    return %d' % (i, i) for i in range(60)))" > /tmp/zzfoldlong.py; adb push /tmp/zzfoldlong.py /sdcard/Documents/kpproj/zzfoldlong.py >/dev/null   # pushed BEFORE the project opens so the file index has them
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
@@ -102,7 +113,7 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 tapt imed 'item = 1'; sleep 2                     # tap in the editor: the soft keyboard shows
 goto 5; calt down; sleep 1                        # carets on lines 5 and 6; hard keys keep the IME up
 texts im0 >/dev/null; X0=$(grep -o x $OUT/im0.xml | wc -l)
-if tapt ik '^x$'; then sleep 1; shot imemc; texts im1 >/dev/null; X1=$(grep -o x $OUT/im1.xml | wc -l)
+if skey x; then sleep 1; shot imemc; texts im1 >/dev/null; X1=$(grep -o x $OUT/im1.xml | wc -l)
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (x count $X0->$X1, expect +2)" $([ $((X1-X0)) -eq 2 ] && echo 1 || echo 0) "see imemc.png"
 else
   shot imemc
@@ -115,7 +126,7 @@ tapt im2ed 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
 texts im20 >/dev/null; T0=$(grep -o 'the' $OUT/im20.xml | wc -l)
 OK2=1
-for ch in t e h; do tapt "ik2$ch" "^$ch$" || OK2=0; done
+for ch in t e h; do skey "$ch" || OK2=0; done
 if [ $OK2 = 1 ]; then
   if tapt isug '^the$'; then sleep 1; shot imemc2; texts im21 >/dev/null; T1=$(grep -o 'abthe' $OUT/im21.xml | wc -l)
     res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' on the soft keyboard: corrected at both carets (abthe nodes $T1, expect 2)" $([ "$T1" = 2 ] && echo 1 || echo 0) "see imemc2.png"
@@ -132,13 +143,13 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 tapt ist 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
 OK3=1
-for ch in h e l; do tapt "ist$ch" "^$ch$" || OK3=0; done
+for ch in h e l; do skey "$ch" || OK3=0; done
 if [ $OK3 = 1 ]; then
   sleep 1
   tapt ist2 'item = 1'; sleep 2                       # tap elsewhere: extras drop, composition abandoned
   goto 20; sleep 1                                    # caret now on line 20, single caret
   OK4=1
-  for ch in w o r l d; do tapt "iw$ch" "^$ch$" || OK4=0; done
+  for ch in w o r l d; do skey "$ch" || OK4=0; done
   sleep 1; shot imestale; texts is1 >/dev/null
   W=$(grep -o 'world' $OUT/is1.xml | wc -l); H=$(grep -o 'abhel' $OUT/is1.xml | wc -l)
   res IME-STALE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, abhel $H, expect 1 and 2)" $([ "$W" -ge 1 ] && [ "$H" -ge 2 ] && echo 1 || echo 0) "see imestale.png"
@@ -147,12 +158,12 @@ if [ $OK3 = 1 ]; then
   tapt ist3 'item = 1'; sleep 2
   goto 5; calt down; sleep 1
   OK5=1
-  for ch in h e l; do tapt "i5$ch" "^$ch$" || OK5=0; done
+  for ch in h e l; do skey "$ch" || OK5=0; done
   if [ $OK5 = 1 ]; then
     sleep 1; key back; sleep 2                       # hide the soft keyboard mid-word
     tapt ist4 'item = 1'; sleep 2                    # tap the editor: keyboard shows again (extras drop)
     OK6=1
-    for ch in w o r l d; do tapt "i6$ch" "^$ch$" || OK6=0; done
+    for ch in w o r l d; do skey "$ch" || OK6=0; done
     sleep 1; shot imestale2; texts is2 >/dev/null
     W2=$(grep -o 'world' $OUT/is2.xml | wc -l); H2=$(grep -o 'abhel' $OUT/is2.xml | wc -l)
     res IME-STALE "keyboard hidden mid-word with two carets, shown again, 'world' typed: world inserted, hel NOT deleted (world $W2, abhel $H2)" $([ "$W2" -ge 1 ] && [ "$H2" -ge 2 ] && echo 1 || echo 0) "see imestale2.png"
