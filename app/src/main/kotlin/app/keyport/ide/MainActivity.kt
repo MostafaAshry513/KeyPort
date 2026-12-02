@@ -2771,7 +2771,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             try {
                 val (raw, size) = remoteFs.readBytes(path)
                 if (size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-                    showBigViewer(path.substringAfterLast('/')) { remoteFs.download(path, it) }
+                    val nm = path.substringAfterLast('/')
+                    val view = { showBigViewer(nm) { remoteFs.download(path, it) } }
+                    if (LargeOpen.looksBinary(raw)) askBinary(nm, view) else view()
                     return@Thread
                 }
                 val pr = LargeOpen.prepare(raw, size)
