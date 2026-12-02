@@ -122,6 +122,21 @@ else
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (soft keyboard key not found in dump; check manually)" 0 "see imemc.png (keyboard state)"
 fi
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
+# IME-KEYS: two carets, soft keyboard "ab c1", Backspace x2, Enter: identical at both carets (frames judge; editor text is not in the dump)
+key esc; unfoldall; goto 5; sleep 1
+adb shell settings put secure show_ime_with_hard_keyboard 1
+tapt ik0 'item = 1'; sleep 2
+goto 5; calt down; sleep 1
+sxy() { adb shell input swipe $1 $2 $1 $2 120; sleep 0.6; }
+skey a; skey b; sxy 540 2177; skey c; sxy 58 1575; sleep 1; shot imekeys1
+sxy 992 2025; sxy 992 2025; sleep 1; shot imekeys2
+sxy 993 2178; sleep 1; shot imekeys3
+res IME-KEYS "carets on 5 and 6, soft keyboard 'ab c1' then Backspace x2 then Enter: imekeys1 shows 'ab c1' at both carets, imekeys2 'ab ' at both, imekeys3 a new auto-indented line under each" 0 "MANUAL see imekeys1/2/3.png"
+fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5
+# IME-TAB: two carets, Tab key (BT keyboard path): indent unit (spaces) at both
+key esc; unfoldall; goto 5; sleep 1; calt down; sleep 1; adb shell input keyevent 61; sleep 1; shot imetab
+res IME-TAB "carets on 5 and 6, Tab: 4 spaces at both carets, no literal tab" 0 "MANUAL see imetab.png"
+fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5
 # IME-MC2: two carets, type teh on the soft keyboard, accept the autocorrect suggestion: both carets get the fix
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
