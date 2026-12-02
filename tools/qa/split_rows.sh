@@ -115,7 +115,7 @@ ctrl 2; sleep 1; goto 3; key down; key down; NB=$(LN); shot sp7-bottom
 res SPISO "fold in top pane only (bottom Down x2 from 3 expects Ln 5 unfolded, got Ln $NB)" $([ "$NB" = 5 ] && echo 1 || echo 0) "see sp7-top.png (folded) and sp7-bottom.png (unfolded)"
 ctrl 1; unfoldall
 # SP4b long line wraps in both panes
-ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 31) wraps onto several rows in both panes with wrap on" 1 "see sp4b.png"; wrapk   # back to wrap off: folding needs it
+ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 31) wraps onto several rows in both panes with wrap on" 1 "see sp4b.png"
 # SP8 split x multi-cursor: two carets in the top pane, typing shows in both panes
 ctrl 1; unfoldall; goto 5; calt down; txt "Q"; sleep 1.5; shot sp8; texts sp8x >/dev/null
 M1=$(grep -o 'Q        item = 1' $OUT/sp8x.xml | wc -l); M2=$(grep -o 'Q        b = 2' $OUT/sp8x.xml | wc -l)
@@ -135,7 +135,7 @@ resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both 
 wrapk
 
 # SP14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
-unfoldall; goto 4; foldk; sleep 0.5; texts t14 >/dev/null; grep -q 'Turn off word wrap' $OUT/t14.xml && { wrapk; sleep 1; goto 4; foldk; }; sleep 1; shot sp14a; calt down; sleep 1; shot sp14; ST=$(status sp14s)
+wrapk; sleep 1; unfoldall; goto 4; foldk; sleep 0.5; texts t14 >/dev/null; grep -q 'Turn off word wrap' $OUT/t14.xml && { wrapk; sleep 1; goto 4; foldk; }; sleep 1; shot sp14a; calt down; sleep 1; shot sp14; ST=$(status sp14s)
 res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible line 8 (status '$ST', expect Ln 8)" $([ "$ST" = "Ln 8, Col 1" ] || echo "$ST" | grep -q "Ln 8," && echo 1 || echo 0) "see sp14a.png (folded) sp14.png (after)"
 # SP15 carets on 5 and 6, then fold via the palette command, type Z
 key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At Caret"; sleep 1; shot sp15b; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
