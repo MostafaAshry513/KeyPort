@@ -75,6 +75,10 @@ class MainActivity : ComponentActivity() {
     private val docs = mutableStateListOf<Doc>()
     private var active by mutableIntStateOf(0)
     private var cursorText by mutableStateOf("Ln 1, Col 1")
+    private fun statusText(ed: KpEditor): String {
+        val c = ed.cursor
+        return "Ln ${c.leftLine + 1}, Col ${c.leftColumn + 1}" + (if (c.isSelected) " (${c.right - c.left} selected)" else "") + (if (ed.extras.isNotEmpty()) " [${ed.extras.size + 1} carets]" else "")
+    }
     private var crumbs by mutableStateOf("")
     private var crumbKey = ""
     private var crumbSyms: List<Symbol> = emptyList()
@@ -1197,9 +1201,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ed.setWordwrap(wrap, true, true)
         ed.typefaceText = Fonts.mono(this@MainActivity)
         ed.colorScheme = Syntax.colorScheme()
+        ed.onExtrasChanged = { if (ed === editor) cursorText = statusText(ed) }
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
             (ed.tag as? Doc)?.let { it.caretLine = ev.left.line; it.caretCol = ev.left.column }
-            if (ed === editor) { cursorText = "Ln ${ev.left.line + 1}, Col ${ev.left.column + 1}" + (if (ev.isSelected) " (${ev.right.index - ev.left.index} selected)" else "") + (if (ed.extras.isNotEmpty()) " [${ed.extras.size + 1} carets]" else ""); updateCrumbs(ev.left.line); scheduleSignature() }
+            if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             scheduleGitMarks(ed)
