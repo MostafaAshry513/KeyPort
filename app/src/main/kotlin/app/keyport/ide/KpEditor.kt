@@ -297,21 +297,23 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 var common = 0
                 val n = minOf(mcPrev.length, now.length)
                 while (common < n && mcPrev[common] == now[common]) common++
-                repeat(mcPrev.length - common) { backspace() }
+                // Never split a surrogate pair: backspace() removes whole code points.
+                while (common > 0 && ((common < mcPrev.length && Character.isLowSurrogate(mcPrev[common])) || (common < now.length && Character.isLowSurrogate(now[common])))) common--
+                repeat(Character.codePointCount(mcPrev, common, mcPrev.length)) { backspace() }
                 if (now.length > common) { val add = now.substring(common); if (add == "\n") newline() else type(add) }
                 mcPrev = now
             }
 
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (text != null && redirectText?.invoke(text) == true) { held = ""; return true }
-                if (text != null && active) { mcCompose(text.toString()); mcPrev = ""; return true }
-                mcPrev = ""
+                // Extras can be dropped mid-composing (Esc, tap, selection change): the mirrored word is already
+                // plain text, so keep diffing against it instead of letting the base insert the word a second time.
+                if (text != null && (active || mcPrev.isNotEmpty())) { mcCompose(text.toString()); mcPrev = ""; return true }
                 return super.commitText(text, newCursorPosition)
             }
             override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (redirectText != null && redirectKey != null && text != null && redirectActive()) { held = text.toString(); return true }
-                if (text != null && active) { mcCompose(text.toString()); return true }
-                mcPrev = ""
+                if (text != null && (active || mcPrev.isNotEmpty())) { mcCompose(text.toString()); return true }
                 return super.setComposingText(text, newCursorPosition)
             }
             override fun finishComposingText(): Boolean {
@@ -322,11 +324,39 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 if (active) {
                     mcPrev = ""
+                    // The lengths are UTF-16 units but backspace()/deleteForward() remove whole code points:
+                    // count the code points those units cover around the primary caret.
+                    val str = text.toString()
+                    val pos = cursor.left
+                    val back = Character.codePointCount(str, (pos - beforeLength.coerceIn(0, 50)).coerceAtLeast(0), pos)
+                    val fwd = Character.codePointCount(str, pos, (pos + afterLength.coerceIn(0, 50)).coerceAtMost(str.length))
+                    repeat(back) { backspace() }
+                    repeat(fwd) { deleteForward() }
+                    return true
+                }
+                return super.deleteSurroundingText(beforeLength, afterLength)
+            }
+            override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+                if (active) {
+                    mcPrev = ""
                     repeat(beforeLength.coerceIn(0, 50)) { backspace() }
                     repeat(afterLength.coerceIn(0, 50)) { deleteForward() }
                     return true
                 }
-                return super.deleteSurroundingText(beforeLength, afterLength)
+                return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+            }
+            override fun setComposingRegion(start: Int, end: Int): Boolean {
+                if (active) {
+                    // Autocorrect marks the just-typed word as composing: the word is already mirrored at every
+                    // caret, so adopt it as the compose baseline; the next setComposingText/commitText diffs it.
+                    mcPrev = try { text.subSequence(start, end).toString() } catch (_: Exception) { "" }
+                    return true
+                }
+                return super.setComposingRegion(start, end)
+            }
+            override fun performEditorAction(actionCode: Int): Boolean {
+                if (active) { mcPrev = "" }
+                return super.performEditorAction(actionCode)
             }
             override fun sendKeyEvent(event: android.view.KeyEvent): Boolean {
                 if (redirectKey?.invoke(event) == true) return true
