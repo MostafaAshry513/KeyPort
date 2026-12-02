@@ -17,3 +17,5 @@ kp-rtl (R15 part 1): RtlScreenshotTest renders Arabic and mixed Arabic/Latin lin
 kp-fix1 + kp-fix2: QA findings 1-16 fixed (remote save snapshot, hot exit of remote tabs, tab order, per-tab LSP uri, symlink-safe atomic upload, literal replace, folder rename re-points tabs, scan generation, fold edge, indent style honored by Tab/Ctrl+]/format, snippet digit overflow). Build 46766163320 green. Gate 46759954744 on kp-fix1: only EF26 failed (Tab ignored Insert spaces off), fixed on kp-fix2.
 
 kp-gutter: R11 gutter marks. Remote files show green (added), blue (changed) and red (deleted) marks at the left edge of the gutter, computed live against git HEAD by LineDiff (LCS with prefix/suffix trim). Git: Toggle Gutter Marks in the Git menu. LineDiffTest added (9 tests). Needs a real server for device proof. Build 46774731640 green.
+
+kp-gutter2: QA review of the gutter fixed. Base text is CRLF-safe (GitBaseText), HEAD presence is checked with git cat-file exit status instead of sniffing output, a second schedule waits for the base load. GutterMarksTest renders the green, blue and red marks and checks pixels. Build 46775686060 green.
