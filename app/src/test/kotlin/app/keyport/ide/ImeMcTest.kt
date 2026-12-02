@@ -26,7 +26,7 @@ class ImeMcTest {
         // Sora lays out on a background thread and reports not-editable until it finishes;
         // wait for it, then force-clear the flag if Robolectric never ran the thread.
         val t0 = System.currentTimeMillis()
-        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) Thread.sleep(10)
+        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(10) }
         if (!ed.isEditable) ed.setLayoutBusy(false)
         ed.setSelection(0, 2)
         ed.addCaretLine(true)
