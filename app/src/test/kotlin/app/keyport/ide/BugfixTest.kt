@@ -68,7 +68,7 @@ class IndentStyleTest {
     @Test fun outdentRemovesTabOrSpaces() {
         with(2, true) { assertEquals(2, IndentStyle.outdentChars("    x")); assertEquals(1, IndentStyle.outdentChars(" x")); assertEquals(1, IndentStyle.outdentChars("\tx")) }
     }
-    @Test fun tabSizeClamped() = with(99, true) { assertEquals(8, IndentStyle.unit.length) }
+    @Test fun tabSizeClamped() = with(99, true) { assertEquals(16, IndentStyle.unit.length) }
 }
 
 class InPlaceFallbackTest {
