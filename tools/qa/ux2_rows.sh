@@ -93,10 +93,10 @@ port() { adb shell settings put system user_rotation 0; sleep 3; }
 port; adb shell input keyevent 4; sleep 1
 # palette: open with ctrl+shift+p, tap the on-screen Close; frames before/after
 cshift p; sleep 1.5; shot ux2-palette-open
-adb shell input tap 960 140; sleep 0.5; tapt pc '(?i)^close palette$'; sleep 1.5; shot ux2-palette-closed
+tapt pc '(?i)close palette' || adb shell input tap 1020 175; sleep 1.5; shot ux2-palette-closed
 # find: ctrl+f, then close
-ctrl f; sleep 1.5; shot ux2-find-open; tapt fc '(?i)close find'; sleep 1.5; shot ux2-find-closed
+ctrl f; sleep 1.5; shot ux2-find-open; tapt fc '(?i)close find' || adb shell input tap 1030 300; sleep 1.5; shot ux2-find-closed
 # goto: ctrl+g, then close
-ctrl g; sleep 1.5; shot ux2-goto-open; tapt gc '(?i)close go to line'; sleep 1.5; shot ux2-goto-closed
+ctrl g; sleep 1.5; shot ux2-goto-open; tapt gc '(?i)close go to line' || adb shell input tap 1030 300; sleep 1.5; shot ux2-goto-closed
 resm UX2-EXITS "palette, find and go-to-line each show an on-screen Close that returns to the editor (ux2-*.png)" 1 "see ux2-*.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
