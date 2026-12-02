@@ -21,7 +21,7 @@ line()  { txt "$1"; key enter; }                                  # type and sub
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
-tree_open() { texts tq >/dev/null 2>&1; grep -q 'text="Files"' "$OUT/tq.xml"; }
+tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
 # toggle and pressing it blindly inverts the state. Press it only when the tree is not in the wanted state.
 want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
