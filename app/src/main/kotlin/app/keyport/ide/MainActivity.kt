@@ -3123,13 +3123,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val snapshot = ed.text.toString()
             Thread {
                 try {
-                    if (doc.gitBaseState == 0) {
-                        doc.gitBaseState = 1
-                        doc.gitBase = loadGitBase(path)
-                        doc.gitBaseState = 2
+                    synchronized(doc) {   // a second schedule waits for the load instead of seeing a null base
+                        if (doc.gitBaseState == 0) {
+                            doc.gitBaseState = 1
+                            doc.gitBase = loadGitBase(path)
+                            doc.gitBaseState = 2
+                        }
                     }
                     val base = doc.gitBase ?: run { runOnUiThread { ed.gitMarks = emptyList(); ed.invalidate() }; return@Thread }
-                    val marks = LineDiff.hunks(base, snapshot.split("\n"))
+                    val marks = LineDiff.hunks(base, GitBaseText.lines(snapshot))
                     runOnUiThread { if (seq == gitMarkSeq.get() && ed.tag === doc) { ed.gitMarks = marks; ed.invalidate() } }
                 } catch (_: Throwable) { doc.gitBaseState = 0 }
             }.start()
@@ -3142,9 +3144,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
         if (!root.startsWith("/")) return null
         val rel = path.removePrefix(root.trimEnd('/') + "/")
-        val out = remoteFs.exec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>&1")
-        if (out.startsWith("fatal:") || out.startsWith("error:")) return emptyList()
-        return out.split("\n")
+        val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
+        if (!inHead) return emptyList()
+        val out = remoteFs.exec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>/dev/null")
+        return GitBaseText.lines(out)
     }
 
     private fun toggleGitMarks() {
