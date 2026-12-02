@@ -81,6 +81,7 @@ wrapk()   { adb shell input keycombination $ALT 54; sleep 1.5; }        # Alt+Z
 printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3\n        return item\n\ndef tail():\n    return item\n' > /tmp/sp.py
 for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
 python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for i in range(1, 40)))" >> /tmp/sp.py
+python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u0641\u064a \u0643\u064a\u0628\u0648\u0631\u062a']*14))" >> /tmp/sp.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
@@ -127,21 +128,17 @@ ctrl 2; goto 1; adb shell input keyevent 122; txt "MIRR"; sleep 1.5; shot sp11; 
 CT=$(grep -o 'MIRRimport os' $OUT/sp11x.xml | wc -l)
 res SP11 "type in the bottom pane, same doc updates in the top pane (MIRRimport os nodes $CT, expect 2)" $([ "$CT" -ge 2 ] && echo 1 || echo 0) "see sp11.png"
 ctrl z; sleep 1
-# SP9 split x RTL long line: a 150-char Arabic file in both panes with wrap off then on
-AR=$(for i in $(seq 1 25); do printf '\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7 '; done)
-printf 'abc\n%s\nlast\n' "$AR" > /tmp/spar.txt; adb push /tmp/spar.txt /sdcard/Documents/kpproj/spar.txt >/dev/null
-adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/spar.txt >/dev/null 2>&1
-ctrl p; sleep 2; txt "spar"; sleep 2; key enter; sleep 3; shot sp9-open
-ctrl bsl; sleep 2; ctrl 1; goto 2; shot sp9-split-wrapoff; wrapk; shot sp9-split-wrapon
-resm SP9 "split x RTL long line: the 150-char Arabic line draws glyphs in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on two or more rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
+# SP9 split x RTL long line: line 32 of sp.py is a long Arabic line; both panes, wrap off then on
+ctrl 1; goto 32; shot sp9-split-wrapoff; wrapk; goto 32; shot sp9-split-wrapon
+resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
 wrapk
 
 # ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 sudo -u qa bash -c 'cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; printf "one\ntwo\nthree\nfour\n" > tracked.txt; git add tracked.txt; git commit -qm init; printf "one\ntwo changed\nthree\nfour\nfive new\n" > tracked.txt'
-fresh clear; ctrl j; sleep 25; line "key"; sleep 6; shot sp12-key
-PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//')
+fresh clear; ctrl j; sleep 2; line "key"
+PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot sp12-key
 if [ -n "$PUB" ]; then
   echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
   markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; line "exit"; sleep 2
