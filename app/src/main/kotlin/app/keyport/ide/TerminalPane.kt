@@ -241,12 +241,17 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     /** Text from the soft keyboard / IME: same path as hardware keys, so one pane owns all input. */
     fun typeText(t: CharSequence) {
         if (busy && !connected && shell == null) return
-        for (ch in t.toString()) {
-            when (ch) {
-                '\n', '\r' -> onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        val s = t.toString()
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            i += Character.charCount(cp)
+            when (cp) {
+                '\n'.code, '\r'.code -> onKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
                 else -> {
                     top = 0
-                    if (connected || shell != null) sendRaw(ch.toString()) else { line.append(ch); print(ch.toString()) }
+                    val str = String(Character.toChars(cp))
+                    if (connected || shell != null) sendRaw(str) else { line.append(str); print(str) }
                 }
             }
         }
@@ -490,7 +495,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             when (kc) {
                 KeyEvent.KEYCODE_ESCAPE -> searchTyping = null
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { searchTyping = null; lastSearch = st.toString(); ax = -1; ay = -1; search(lastSearch, 1) }
-                KeyEvent.KEYCODE_DEL -> if (st.isNotEmpty()) st.setLength(st.length - 1)
+                KeyEvent.KEYCODE_DEL -> if (st.isNotEmpty()) TextOps.dropLastCodePoint(st)
                 else -> { val u = ev.unicodeChar; if (u >= 32 && !ev.isCtrlPressed) st.append(String(Character.toChars(u))) }
             }
             invalidate(); return true
@@ -546,7 +551,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 if (cmd.isEmpty() && rt != null) { reconnectTarget = null; connect(rt); return true }
                 run(cmd)
             }
-            KeyEvent.KEYCODE_DEL -> if (line.isNotEmpty()) { line.setLength(line.length - 1); print("\b \b") }
+            KeyEvent.KEYCODE_DEL -> if (line.isNotEmpty()) { TextOps.dropLastCodePoint(line); print("\b \b") }
             else -> {
                 if (ev.isCtrlPressed && ev.keyCode == KeyEvent.KEYCODE_U) {
                     print("\b \b".repeat(line.length)); line.setLength(0); return true
@@ -603,6 +608,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     private fun connect(targetIn: String) {
+        // A second connect must not leak the first session: two reader threads would both write to the emulator.
+        runCatching { channel?.disconnect() }; channel = null
+        runCatching { session?.disconnect() }; session = null
+        connected = false
         // target: user@host[:port] ; bare host/IP uses DEFAULT user part if known
         var target = targetIn
         if (!target.contains("@")) {

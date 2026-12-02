@@ -42,6 +42,8 @@ object PythonRuntime {
 /** TextMate highlighting plus jedi completion for Python. Falls back to word completion if jedi is not ready. */
 class PythonLanguage(private val base: TextMateLanguage, private val filePath: String?) : Language by base {
 
+    private companion object { const val MAX_SOURCE = 500_000 }
+
     override fun requireAutoComplete(
         content: ContentReference,
         position: CharPosition,
@@ -55,8 +57,15 @@ class PythonLanguage(private val base: TextMateLanguage, private val filePath: S
         }
         val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
         try {
-            val source = content.reference.toString()
-            val result = m.callAttr("complete", source, position.line + 1, position.column, filePath)
+            val full = content.reference.toString()
+            // jedi counts code points, not UTF-16 units: convert the column on the cursor line.
+            var ls = 0; var ln = position.line
+            while (ln > 0 && ls < full.length) { if (full[ls] == '\n') ln--; ls++ }
+            val end = (ls + position.column).coerceAtMost(full.length)
+            if (end > MAX_SOURCE) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
+            // jedi re-parses the whole file on every keystroke: cap what we send.
+            val source = if (full.length > MAX_SOURCE) full.substring(0, MAX_SOURCE) else full
+            val result = m.callAttr("complete", source, position.line + 1, full.codePointCount(ls, end), filePath)
             for (item in result.asList()) {
                 val t = item.asList()
                 val name = t[0].toString()

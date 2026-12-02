@@ -72,6 +72,9 @@ class RemoteFs(private val vault: SshVault) {
     fun canon(path: String): String = ensure().realpath(path)
 
     @Synchronized
+    fun size(path: String): Long = ensure().stat(path).size
+
+    @Synchronized
     fun read(path: String): String {
         val ch = ensure()
         if (ch.stat(path).size > 2_000_000) error("File larger than 2 MB")

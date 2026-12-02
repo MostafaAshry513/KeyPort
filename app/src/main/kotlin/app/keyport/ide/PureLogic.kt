@@ -48,6 +48,13 @@ object TextOps {
         val n = if (s.length >= 2 && Character.isLowSurrogate(s[s.length - 1]) && Character.isHighSurrogate(s[s.length - 2])) 2 else 1
         return s.dropLast(n)
     }
+
+    /** StringBuilder variant of [dropLastCodePoint]. */
+    fun dropLastCodePoint(sb: StringBuilder) {
+        if (sb.isEmpty()) return
+        val n = if (sb.length >= 2 && Character.isLowSurrogate(sb[sb.length - 1]) && Character.isHighSurrogate(sb[sb.length - 2])) 2 else 1
+        sb.setLength(sb.length - n)
+    }
 }
 
 /** A CharSequence that throws once a deadline passes, so a backtracking regex cannot hold the UI thread. */
