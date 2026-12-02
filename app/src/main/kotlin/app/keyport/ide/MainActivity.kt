@@ -46,6 +46,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -799,9 +801,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun SettingsStepper(label: String, value: String, onStep: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
-            KpIcon(KpIcons.REMOVE, Color(0xFFDFE1E5), 18.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(-1) }.padding(horizontal = 10.dp, vertical = 2.dp), "Decrease")
+            KpIconButton(KpIcons.REMOVE, 18.dp, "Decrease", Modifier) { onStep(-1) }
             Text(value, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
-            KpIcon(KpIcons.ADD, Color(0xFFDFE1E5), 18.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { onStep(1) }.padding(horizontal = 10.dp, vertical = 2.dp), "Increase")
+            KpIconButton(KpIcons.ADD, 18.dp, "Increase", Modifier) { onStep(1) }
         }
     }
 
@@ -824,7 +826,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Settings", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    KpIcon(KpIcons.CLOSE, Color(0xFFDFE1E5), 18.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { showSettingsUi = false }.padding(horizontal = 10.dp, vertical = 3.dp), "Close settings")
+                    KpIconButton(KpIcons.CLOSE, 18.dp, "Close settings", Modifier) { showSettingsUi = false }
                 }
                 SettingsSection("Appearance")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -999,7 +1001,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
                                 Row(
-                                    Modifier.fillMaxWidth().background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                    Modifier.fillMaxWidth().semantics(mergeDescendants = false) { if (focus == Focus.TERMINAL) stateDescription = "focused" }.background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
@@ -1007,9 +1009,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                         color = if (focus == Focus.TERMINAL) Color.White else Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.weight(1f),
                                     )
-                                    KpIcon(KpIcons.ADD, Color(0xFFDFE1E5), 16.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { newTerminal() }.padding(horizontal = 8.dp, vertical = 2.dp), "New terminal")
-                                    KpIcon(KpIcons.EXPAND_MORE, Color(0xFFDFE1E5), 16.dp, Modifier.padding(horizontal = 4.dp).background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { togglePanel() }.padding(horizontal = 8.dp, vertical = 2.dp), "Hide terminal panel")
-                                    KpIcon(KpIcons.CLOSE, Color(0xFFDFE1E5), 16.dp, Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { closeTerminal() }.padding(horizontal = 8.dp, vertical = 2.dp), "Close terminal")
+                                    KpIconButton(KpIcons.ADD, 16.dp, "New terminal", Modifier) { newTerminal() }
+                                    KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
+                                    KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -1218,6 +1220,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     val sel = i == rt.selected && focus == Focus.TREE
                     Row(
                         modifier = Modifier.fillMaxWidth()
+                            .semantics(mergeDescendants = true) { stateDescription = if (row.isDir) (if (row.expanded) "folder, expanded" else "folder, collapsed") else "file" }
                             .clickable { rt.selected = i; goFocus(Focus.TREE); activateRemoteTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
@@ -1394,6 +1397,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     val sel = i == ws.selected && focus == Focus.TREE
                     Row(
                         modifier = Modifier.fillMaxWidth()
+                            .semantics(mergeDescendants = true) { stateDescription = if (row.entry.isDir) (if (row.expanded) "folder, expanded" else "folder, collapsed") else "file" }
                             .clickable { ws.selected = i; goFocus(Focus.TREE); activateTree(i) }
                             .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
@@ -1659,7 +1663,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (idx < docs.size) { active = idx }
                 return true
             }
-            if (focus == Focus.TREE) { if (showRemoteTree && remoteTree != null) remoteTreeKey(event) else treeKey(event); return true }
+            if (focus == Focus.TREE && !treeVisible()) goFocus(Focus.EDITOR)
+            else if (focus == Focus.TREE) { if (showRemoteTree && remoteTree != null) remoteTreeKey(event) else treeKey(event); return true }
         }
         if (focus == Focus.TREE) return true
         return super.dispatchKeyEvent(event)
@@ -2053,9 +2058,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     /** F6 cycles the keyboard focus through every visible part: file tree, editor, terminal (and back). */
+    /** The file tree is only a keyboard target while the Files section of the sidebar is showing. */
+    private fun treeVisible() = sidebar && sidePanel == SidePanel.EXPLORER
+
     private fun focusNextPart(dir: Int) {
         val parts = buildList {
-            if (sidebar) add(Focus.TREE)
+            if (treeVisible()) add(Focus.TREE)
             add(Focus.EDITOR)
             if (termOpen) add(Focus.TERMINAL)
         }
@@ -2251,6 +2259,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (row != null && row.entry.isDir && row.expanded) ws.collapse(i)
                 else ws.parentOf(i).let { if (it >= 0) ws.selected = it }
             }
+            KeyEvent.KEYCODE_MOVE_HOME -> ws.selected = 0
+            KeyEvent.KEYCODE_MOVE_END -> ws.selected = (ws.rows.size - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_PAGE_DOWN -> ws.selected = (i + 10).coerceAtMost((ws.rows.size - 1).coerceAtLeast(0))
+            KeyEvent.KEYCODE_PAGE_UP -> ws.selected = (i - 10).coerceAtLeast(0)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_SPACE -> {
                 activateTree(i)
             }
