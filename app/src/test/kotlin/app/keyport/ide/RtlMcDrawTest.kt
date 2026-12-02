@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,5 +48,29 @@ class RtlMcDrawTest {
         val pw = prim.maxOf { it.first.width() }
         val ew = extra.fold(0f) { a, r -> a + r.first.width() }
         assertTrue("extra selection width $ew should match primary width $pw (per-char offsets collapse RTL clusters)", ew >= pw * 0.8f)
+    }
+
+    @Test
+    fun extraSelectionFollowsScroll() {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act); ed.setText((1..200).joinToString("\n") { "line $it" }); ed.setTextSize(14f)
+        act.setContentView(ed, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 900))
+        ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(900, android.view.View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, 1080, 900)
+        ed.setSelection(10, 2)
+        ed.extras = listOf(Sel(72, 75))   // "line 10" is 7 chars/line, so line 10 (0-based) starts at offset 70: cols 2..5
+        val draw = {
+            val c = RecCanvas(Bitmap.createBitmap(1080, 900, Bitmap.Config.ARGB_8888))
+            ed.draw(c)
+            c.rects.filter { it.second == 0x553574F0 }
+        }
+        val before = draw()
+        assertTrue("extra selection visible before scroll: $before", before.isNotEmpty())
+        val dy = ed.rowHeight * 5
+        ed.scroller.startScroll(0, 0, 0, dy)
+        ed.scroller.abortAnimation()
+        val after = draw()
+        assertTrue("extra selection visible after scroll: $after", after.isNotEmpty())
+        assertEquals("highlight moves up by exactly the scroll", before.minOf { it.first.top } - dy, after.minOf { it.first.top }, 1.5f)
     }
 }
