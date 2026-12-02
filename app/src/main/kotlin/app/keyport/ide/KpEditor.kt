@@ -212,8 +212,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             if (h.newCount == 0) {
                 val line = (h.newStart - 1).coerceIn(0, text.lineCount - 1)
                 val y = (if (fl != null) fl.rowOfLine(line) * rh else wrapRowTop(line)) - drawOffY
-                if (y < -rh || y > height + rh) continue
-                canvas.drawRect(x, y - w / 2f, x + w * 3f, y + w / 2f, gmDel)
+                if (y + w / 2f < 0f || y - w / 2f > height) continue
+                canvas.drawRect(x, maxOf(y - w / 2f, 0f), x + w * 3f, minOf(y + w / 2f, height.toFloat()), gmDel)
             } else {
                 // Only visible lines: a 20k-line new file must not cost thousands of layout lookups per frame.
                 val kFrom = (visFirst - (h.newStart - 1)).coerceAtLeast(0)
@@ -222,10 +222,12 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                     val line = h.newStart - 1 + k
                     if (line >= text.lineCount) break
                     if (fl != null && fl.isHidden(line)) continue
-                    val top = (if (fl != null) fl.rowOfLine(line) * rh else wrapRowTop(line)) - drawOffY
-                    val bottom = if (fl != null) top + rh else wrapRowBottom(line) - drawOffY
-                    if (bottom < 0 || top > height) continue
-                    canvas.drawRect(x, top, x + w, bottom, if (h.oldCount == 0) gmAdd else gmChg)
+                    val rawTop = (if (fl != null) fl.rowOfLine(line) * rh else wrapRowTop(line)) - drawOffY
+                    val rawBottom = if (fl != null) rawTop + rh else wrapRowBottom(line) - drawOffY
+                    if (rawBottom < 0 || rawTop > height) continue
+                    // A wrapped line can straddle the top or bottom edge: clamp, the parent clip does not stop the bar bleeding into the tab strip.
+                    val top = maxOf(rawTop, 0f); val bottom = minOf(rawBottom, height.toFloat())
+                    if (bottom > top) canvas.drawRect(x, top, x + w, bottom, if (h.oldCount == 0) gmAdd else gmChg)
                 }
             }
         }
