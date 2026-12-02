@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.stateDescription
@@ -124,7 +125,7 @@ fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier, onNever: (
  * Rows scroll and the selected row is kept in view using the measured row height.
  */
 @Composable
-fun PaletteView(header: String, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}) {
+fun PaletteView(header: String, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}, onClose: (() -> Unit)? = null) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val topPad = if (maxHeight < 480.dp) 4.dp else 48.dp
         val maxH = (maxHeight - topPad - 4.dp).coerceAtLeast(80.dp)
@@ -139,10 +140,13 @@ fun PaletteView(header: String, hint: String, labels: List<String>, selected: In
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.padding(top = topPad).width(w).heightIn(max = maxH).background(Color(0xFF2B2D30))) {
-                Text(
-                    header, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(10.dp),
-                )
+                androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().background(Color(0xFF393B40)), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        header, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.weight(1f).padding(10.dp),
+                    )
+                    if (onClose != null) KpIconButton(KpIcons.CLOSE, 16.dp, "Close palette", Modifier.padding(end = 4.dp)) { onClose() }
+                }
                 if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
                 Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }.verticalScroll(scroll)) {
                     labels.forEachIndexed { i, l ->
@@ -204,11 +208,16 @@ fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Bo
 
 /** Find / replace bar. [compact] (short windows) uses one tight row per field and no hint line. */
 @Composable
-fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boolean, regex: Boolean, repl: String?, compact: Boolean) {
+fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boolean, regex: Boolean, repl: String?, compact: Boolean, onClose: (() -> Unit)? = null) {
     val hi = Color.White
     val lo = Color(0xFF9DA0A8)
     val pad = if (compact) 3.dp else 8.dp
-    Column(Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(horizontal = 8.dp, vertical = pad)) {
+    Box(Modifier.fillMaxWidth().background(Color(0xFF393B40))) {
+    if (onClose != null) {
+        if (compact) Box(Modifier.align(Alignment.TopEnd).padding(end = 4.dp).size(26.dp).clickable { onClose() }.semantics { contentDescription = "Close find" }, contentAlignment = Alignment.Center) { KpIcon(KpIcons.CLOSE, Color(0xFFDFE1E5), 14.dp) }
+        else KpIconButton(KpIcons.CLOSE, 16.dp, "Close find", Modifier.align(Alignment.TopEnd).padding(end = 4.dp, top = 2.dp)) { onClose() }
+    }
+    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = if (onClose != null) 52.dp else 8.dp, top = pad, bottom = pad)) {
         Text(
             text = "Find: $find" + (if (cursorInFind) "\u2588" else "") + "   $info   " + (if (caseSens) "[Aa]" else "[aa]") + (if (regex) " [.*]" else " [  ]"),
             color = if (cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
@@ -223,5 +232,6 @@ fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boo
             text = "Enter next  Shift+Enter prev  Alt+C case  Alt+R regex" + (if (repl != null) "  Tab field  Enter(repl) replace  Ctrl+Enter all" else "  Ctrl+H replace"),
             color = lo, fontSize = 10.sp, maxLines = 1,
         )
+    }
     }
 }
