@@ -26,3 +26,4 @@ kp-lsp2: R12 built. Tabs of server files in TypeScript, JavaScript, Go and Kotli
 
 kp-lsp3: remote LSP review fixes. Typing is synced to the server (debounced), so diagnostics follow the edits; a tab with no diagnostics clears the Problems list; closing a tab closes it on the right server (language plus project root, off the UI thread); a dropped server only forgets its own open files. Build 46778878729 green.
 - kp-lsp4: remote LSP start failures cached 60 s (passive callers skip, explicit use retries, toast once). Build 46780354286 green.
+- kp-rtl3: TextRow auto-truncate flips the visible window for RTL runs (long Arabic line was blank with wrap off). Build 46784996366 green; device row RT4-off pending.
