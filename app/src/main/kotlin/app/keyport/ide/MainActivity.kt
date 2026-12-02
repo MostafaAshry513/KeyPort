@@ -314,6 +314,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Terminal: Next", "Ctrl+PgDn") { switchTerminal(1) },
         Cmd("Terminal: Previous", "Ctrl+PgUp") { switchTerminal(-1) },
         Cmd("Terminal: Copy mode", "Ctrl+Shift+M") { term?.let { it.startCopyMode(); termOpen = true; goFocus(Focus.TERMINAL) } },
+        Cmd("Terminal: Show SSH Public Key", "") { if (term == null) newTerminal(); term?.let { it.showSshKey(); termOpen = true; goFocus(Focus.TERMINAL) } },
         Cmd("Terminal: SSH connect", "") { promptInput("ssh user@host[:port]") { t -> if (term == null) newTerminal(); term?.let { it.sshConnect(t.trim().removePrefix("ssh ").trim()); termOpen = true; goFocus(Focus.TERMINAL) } } },
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
