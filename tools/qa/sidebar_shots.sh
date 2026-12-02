@@ -89,6 +89,7 @@ printf 'def test_a():\n    assert True\n' > /tmp/fx/tests/test_a.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fx/. /sdcard/Documents/kpproj/ >/dev/null
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
+want_close; sleep 1; shot sb0-portrait-collapsed
 want_open; sleep 1; shot sb1-portrait-tree
 tapt e 'src$'; sleep 1; tapt f 'util$'; sleep 1; tapt g 'docs$'; sleep 1; shot sb2-portrait-expanded
 tapt h 'main.py$'; sleep 3; adb shell input tap 400 700; sleep 1; ctrl b; sleep 2; shot sb3-portrait-open-file-keyboard
@@ -96,7 +97,7 @@ want_open; shot sb3b-portrait-tree-no-kb
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
 want_open; sleep 1; shot sb4-landscape-tree; adb shell input tap 1200 400; sleep 1; ctrl b; sleep 1; shot sb5-landscape-keyboard
 want_open; shot sb6-landscape-tree-file; texts sbl > /dev/null
-want_close; adb shell input tap 1000 200; sleep 1; ctrl n; sleep 1; adb shell input tap 1000 200; for i in 1 2 3 4 5 6; do line "line $i"; done; sleep 2; shot sb7-landscape-ime-editor
+want_close; sleep 1; shot sb8-landscape-collapsed; adb shell input tap 1000 200; sleep 1; ctrl n; sleep 1; adb shell input tap 1000 200; for i in 1 2 3 4 5 6; do line "line $i"; done; sleep 2; shot sb7-landscape-ime-editor
 adb shell settings put system user_rotation 0; sleep 3
 res SBSHOT "sidebar screenshots taken (portrait tree, expanded, open file, landscape)" 1 "see sb*.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
