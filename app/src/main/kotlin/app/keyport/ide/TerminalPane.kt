@@ -178,6 +178,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** SSH from the palette or a shortcut: works from the real shell tab too. */
     fun sshConnect(target: String) { ui.post { leaveShell(); connect(target) } }
+    /** Leaves the local shell for the KeyPort prompt and shows (generating on first use) the SSH public key. */
+    fun showSshKey() { ui.post { leaveShell(); showKey() } }
     val hasShell: Boolean get() = shell != null
     private var top = 0
     @Volatile private var session: Session? = null
