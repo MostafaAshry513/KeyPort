@@ -96,4 +96,16 @@ res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible lin
 key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At Caret"; sleep 1; shot sp15b; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
 Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
 res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
+# IME-MC: carets on lines 5 and 6, type x on the SOFT keyboard: x must land at both carets
+key esc; unfoldall; goto 5; sleep 1
+adb shell settings put secure show_ime_with_hard_keyboard 1
+tapt imed 'item = 1'; sleep 2                     # tap in the editor: the soft keyboard shows
+goto 5; calt down; sleep 1                        # carets on lines 5 and 6; hard keys keep the IME up
+texts im0 >/dev/null; X0=$(grep -o x $OUT/im0.xml | wc -l)
+if tapt ik '^x$'; then sleep 1; shot imemc; texts im1 >/dev/null; X1=$(grep -o x $OUT/im1.xml | wc -l)
+  res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (x count $X0->$X1, expect +2)" $([ $((X1-X0)) -eq 2 ] && echo 1 || echo 0) "see imemc.png"
+else
+  shot imemc
+  res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (soft keyboard key not found in dump; check manually)" 0 "see imemc.png (keyboard state)"
+fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
