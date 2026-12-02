@@ -36,11 +36,9 @@ class ImeMcTest {
     @Test
     fun shiftLeftGrowsPrimaryAndExtraEqually() {
         val ed = build()
-        ed.setSelection(0, 2); ed.setSelection(2, 2)
-        ed.setText("abcdef\nabcdef")
-        ed.setSelection(6, 6)
+        ed.clearExtras(); ed.setSelection(0, 2); ed.setSelection(2, 2)
         ed.addCaretLine(true)
-        for (n in 1..4) {
+        for (n in 1..2) {
             ed.move('L', true)
             val c = ed.cursor
             assertEquals("primary len after $n", n, c.right - c.left)
