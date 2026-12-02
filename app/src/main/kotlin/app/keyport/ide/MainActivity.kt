@@ -810,7 +810,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
-                        .clickable { menuSel = 0; openMenu = if (openMenu == g) null else g }.heightIn(min = 32.dp).padding(horizontal = 9.dp)
+                        .clickable { menuSel = 0; openMenu = if (openMenu == g) null else g }.heightIn(min = 32.dp).padding(horizontal = 8.dp)
                         .onGloballyPositioned { menuX[g] = it.positionInRoot().x.toInt() },
                     contentAlignment = Alignment.Center,
                 ) {
