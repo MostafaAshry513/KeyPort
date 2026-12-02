@@ -14,7 +14,13 @@ object LargeOpen {
             val n = minOf(bytes.size, VIEW_BYTES)
             var end = n
             while (end > 0 && bytes[end - 1].toInt() != 10 && n - end < 200_000) end--
-            data = bytes.copyOf(if (end > 0 && bytes[end - 1].toInt() == 10) end else n)
+            if (end > 0 && bytes[end - 1].toInt() == 10) data = bytes.copyOf(end)
+            else {
+                // No line break to cut at: do not cut a multibyte UTF-8 character in half (Arabic would turn into mojibake).
+                val safe = EncodingTools.utf8SafeEnd(bytes, n)
+                val trimmed = bytes.copyOf(safe)
+                data = if (safe < n && !EncodingTools.isValidUtf8(bytes.copyOf(n)) && EncodingTools.isValidUtf8(trimmed)) trimmed else bytes.copyOf(n)
+            }
             cut = true
         }
         val dec = EncodingTools.decode(data)
