@@ -438,6 +438,14 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 }
                 if (active && event.action == android.view.KeyEvent.ACTION_UP &&
                     (event.keyCode == android.view.KeyEvent.KEYCODE_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_FORWARD_DEL || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER)) return true
+                // Soft keyboards deliver letters, digits, space and punctuation as plain key events too: type them at every caret.
+                if (active && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+                    val u = event.getUnicodeChar(event.metaState and android.view.KeyEvent.META_SHIFT_MASK)
+                    if (u > 0 && (u and android.view.KeyCharacterMap.COMBINING_ACCENT) == 0) {
+                        if (event.action == android.view.KeyEvent.ACTION_DOWN) { mcPrev = ""; type(String(Character.toChars(u))) }
+                        return true
+                    }
+                }
                 return super.sendKeyEvent(event)
             }
         }
