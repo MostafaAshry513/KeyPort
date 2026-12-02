@@ -2313,9 +2313,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         treePrompt(if (dir) "New folder" else "New file", "") { n ->
             if (!validName(n)) { toast("Invalid name"); return@treePrompt }
             Thread {
+                if (runCatching { ws.nameTaken(parent, n) }.getOrDefault(false)) { runOnUiThread { toast("$n already exists") }; return@Thread }
                 val u = ws.create(parent, n, dir)
+                val real = if (u != null) runCatching { displayName(u) }.getOrDefault(n) else n
                 runOnUiThread {
-                    if (u == null) toast("Create failed") else { toast("Created $n"); ws.refresh(); if (!dir) openUri(u) }
+                    if (u == null) toast("Create failed") else { toast(if (real == n) "Created $n" else "Created $real (the name $n was taken)"); ws.refresh(); if (!dir) openUri(u) }
                 }
             }.start()
         }
@@ -2326,7 +2328,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         treePrompt("Rename to", e.name) { n ->
             if (!validName(n)) { toast("Invalid name"); return@treePrompt }
             Thread {
+                if (n == e.name) { runOnUiThread { toast("Same name") }; return@Thread }
+                val parentId = if (e.docId.contains('/')) e.docId.substringBeforeLast('/') else null
+                if (parentId != null && runCatching { ws.nameTaken(parentId, n) }.getOrDefault(false)) { runOnUiThread { toast("$n already exists") }; return@Thread }
                 val u = ws.rename(e, n)
+                val real = if (u != null) runCatching { displayName(u) }.getOrDefault(n) else n
                 // Renaming a folder changes the address of every file inside it: re-point open tabs at the moved files.
                 val moved = ArrayList<Pair<Doc, Uri>>()
                 if (u != null && e.isDir) runCatching {
@@ -2346,9 +2352,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 runOnUiThread {
                     if (u == null) toast("Rename failed") else {
                         moved.forEach { (d, nu) -> d.uri = nu }
-                        docs.filter { it.uri == e.uri }.forEach { it.uri = u; it.name = n }
+                        docs.filter { it.uri == e.uri }.forEach { it.uri = u; it.name = real }
                         pruneRecent(e.uri, u)
-                        toast("Renamed to $n"); ws.refresh()
+                        toast(if (real == n) "Renamed to $n" else "Renamed to $real (the name $n was taken)"); ws.refresh()
                     }
                 }
             }.start()
@@ -2364,8 +2370,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 runOnUiThread {
                     if (!ok) toast("Delete failed") else {
                         pruneRecent(e.uri, null)
-                        val open = docs.count { it.uri == e.uri }
-                        toast(if (open > 0) "Deleted. The open tab keeps its text; save as to keep it." else "Deleted ${e.name}")
+                        val under = if (e.isDir) docs.filter { d -> val du = d.uri; du != null && runCatching { android.provider.DocumentsContract.isTreeUri(du) && android.provider.DocumentsContract.getDocumentId(du).startsWith(e.docId + "/") }.getOrDefault(false) } else emptyList()
+                        // Tabs of files inside a deleted folder point at dead addresses: close the ones without unsaved changes.
+                        val closing = under.filter { !it.dirty }
+                        closing.forEach { d -> docs.indexOf(d).takeIf { it >= 0 }?.let { idx -> closeTab(idx) } }
+                        val kept = under.size - closing.size
+                        val open = docs.count { it.uri == e.uri } + kept
+                        toast(when {
+                            open > 0 -> "Deleted. $open open tab(s) keep their unsaved text; save as to keep them."
+                            closing.isNotEmpty() -> "Deleted ${e.name}; closed ${closing.size} open tab(s)"
+                            else -> "Deleted ${e.name}"
+                        })
                         ws.refresh()
                     }
                 }
