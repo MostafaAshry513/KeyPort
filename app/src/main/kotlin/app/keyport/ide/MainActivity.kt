@@ -3054,9 +3054,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         promptInput("Rename to") { n ->
             lspPython { _, f, uri, l, c, snap, doc ->
                 val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
-                val ed = we?.changes?.get(uri)
+                val plan = LspFeatures.renamePlan(we, uri)
+                val ed = plan.current
                 runOnUiThread {
                     if (ed.isNullOrEmpty()) { toast("Rename not possible here"); return@runOnUiThread }
+                    if (plan.otherFiles.isNotEmpty()) {
+                        val names = plan.otherFiles.take(3).joinToString { it.substringAfterLast('/') } +
+                            if (plan.otherFiles.size > 3) " and ${plan.otherFiles.size - 3} more" else ""
+                        toast("Rename also touches $names; not applied (cross-file rename is not supported yet)")
+                        return@runOnUiThread
+                    }
                     val applied = Fresh.ifUnchanged(snap, doc.content.toString()) {
                         val out = LspFeatures.applyEdits(snap, ed)
                         doc.content.replace(0, doc.content.length, out)
