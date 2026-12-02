@@ -31,6 +31,9 @@ class Doc(uri: Uri?, name: String, text: String) {
 
     /** Absolute path on the SSH server when this tab is a remote file. */
     var remote: String? = null
+    /** HEAD text of this remote file split in lines (null = not loaded or not in a repo) and the load state. */
+    @Volatile var gitBase: List<String>? = null
+    @Volatile var gitBaseState = 0   // 0 = not tried, 1 = loading, 2 = done
     var isSettings = false
     /** Last caret (0-based), kept so a pane rebuild or tab switch restores it. */
     var caretLine = 0
