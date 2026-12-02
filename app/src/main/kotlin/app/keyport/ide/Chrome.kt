@@ -157,7 +157,7 @@ fun PaletteView(header: String, hint: String, labels: List<String>, selected: In
                                 .clickable { onRowTap(i) }
                                 .onSizeChanged { if (i == 0) rowH = it.height }
                                 .background(if (i == selected) Color(0xFF2E436E) else Color.Transparent)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
                         )
                     }
                 }
