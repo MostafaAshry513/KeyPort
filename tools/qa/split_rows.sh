@@ -142,9 +142,9 @@ key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At C
 Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
 res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
-# RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets
+# RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
 goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc
-resm RT-MC "Arabic line 32 with two carets, Shift+Left x3: both highlights sit over the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
+resm RT-MC "Arabic line 33, keys: Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 (all hardware, no handles): both highlights span the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
 key esc
 
 # ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
