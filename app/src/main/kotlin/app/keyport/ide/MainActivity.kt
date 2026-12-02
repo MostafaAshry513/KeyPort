@@ -539,15 +539,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             runInTerminal(cmd, rp.substringBeforeLast('/', "/").ifEmpty { "/" })
             return
         }
-        val dest = "/tmp/keyport-run/" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val cmd = Tasks.runner(dest) ?: run { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
+        val fileName = runFileName(doc)
+        if (Tasks.runner(fileName) == null) { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
         val text = doc.content.toString()
         toast("Copying to the server and running...")
         Thread {
             try {
-                remoteFs.exec("mkdir -p /tmp/keyport-run")
+                val dir = remoteRunDir()
+                val dest = "$dir/$fileName"
+                val cmd = Tasks.runner(dest) ?: error("No runner for ${doc.name}")
                 remoteFs.write(dest, text)
-                runOnUiThread { runInTerminal(cmd, "/tmp/keyport-run") }
+                runOnUiThread { runInTerminal(cmd, dir) }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
         }.start()
     }
@@ -568,18 +570,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (!doc.name.endsWith(".py")) { toast("Debug runs Python files (pdb)"); return }
         val rp = doc.remote
         if (rp != null && doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
-        val dest = rp ?: ("/tmp/keyport-run/" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
-        val cwd = if (rp != null) rp.substringBeforeLast('/', "/").ifEmpty { "/" } else "/tmp/keyport-run"
         val bps = doc.breakpoints.toList()
-        fun cmd(): String = Pdb.command(dest, bps)
-        if (rp != null) { debugRun(cmd(), cwd); return }
+        if (rp != null) { debugRun(Pdb.command(rp, bps), rp.substringBeforeLast('/', "/").ifEmpty { "/" }); return }
         val text = doc.content.toString()
         toast("Copying to the server and starting pdb...")
         Thread {
             try {
-                remoteFs.exec("mkdir -p /tmp/keyport-run")
+                val dir = remoteRunDir()
+                val dest = "$dir/" + runFileName(doc)
                 remoteFs.write(dest, text)
-                runOnUiThread { debugRun(cmd(), cwd) }
+                runOnUiThread { debugRun(Pdb.command(dest, bps), dir) }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
         }.start()
     }
@@ -653,6 +653,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     /** F8: list file:line locations in the terminal output, newest first. */
+    /** Name of the server copy of a local tab: unique per tab, so two tabs with the same name do not overwrite each other. */
+    private fun runFileName(doc: Doc) = doc.hotId.take(8) + "_" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    /** A private (mode 700) per-user folder on the server for copies of local files to run; /tmp would let other users swap the script. Call off the UI thread. */
+    private fun remoteRunDir(): String {
+        val out = remoteFs.exec("d=\"\$HOME/.cache/keyport-run\"; mkdir -p \"\$d\" && chmod 700 \"\$d\" && cd \"\$d\" && pwd").trim().lineSequence().lastOrNull().orEmpty()
+        if (!out.startsWith("/")) error("cannot create the run folder on the server")
+        return out
+    }
+
     private fun showTerminalErrors() {
         val lines = term?.recentLines(600) ?: emptyList()
         val locs = Tasks.errorLocations(lines)
