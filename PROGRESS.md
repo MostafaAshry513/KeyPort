@@ -47,3 +47,4 @@ kp-gutter c67b0ad: git status bars moved to the gutter divider slot (no overlap 
 kp-rtmc d631988: extra-caret selection spans RTL glyphs and follows scroll; fold chips, fold arrows and git bars follow scroll (canvas arrives scroll-translated, overlays undo it once). Build 46930288928 green; FOLD-SCROLL, MC-SCROLL device PASS, GIT-SCROLL bar on line 60.
 kp-ime 6c3bd9c: IME multi-caret routing (commit/composing/delete/key events at all carets, code-point-safe diffs, autocorrect baseline, composing mirror reset on caret move, focus loss and finishComposingText). Build 46932667201 green; device IME rows pending clean-session QA.
 kp-toastfix b504be5: dimmed fold arrow toast fires only for a real tap that starts in the gutter (slop and 500 ms like onTapped). Build 46933045558 green.
+kp-nolog b80751e: removed the temporary git gutter diagnostic logs. Build 46933426235 green.
