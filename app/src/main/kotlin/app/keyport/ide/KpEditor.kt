@@ -188,11 +188,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val gmChg = Paint().apply { color = 0xFF4C9BE8.toInt(); style = Paint.Style.FILL }
     private val gmDel = Paint().apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
 
+    private var lastGitLog = 0L
     private fun drawGitMarks(canvas: Canvas) {
         val marks = gitMarks
         if (marks.isEmpty() || !isLineNumberEnabled) return
         val rh = rowHeight.toFloat()
-        val fl = layout as? FoldingLayout ?: return
+        val fl = layout as? FoldingLayout ?: run { if (System.currentTimeMillis() - lastGitLog > 2000) { lastGitLog = System.currentTimeMillis(); android.util.Log.i("KeyPort", "gitmarks draw skipped: layout is not FoldingLayout (wrap on?)") }; return }
+        if (System.currentTimeMillis() - lastGitLog > 2000) { lastGitLog = System.currentTimeMillis(); android.util.Log.i("KeyPort", "gitmarks draw: n=${marks.size} offY=$drawOffY rh=$rh h=$height") }
         val w = resources.displayMetrics.density * 3f
         // The bar sits in the divider slot, right of the fold arrows: at x=0 it covered the first line-number digit.
         val x = gitMarkX()
