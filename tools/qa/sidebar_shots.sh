@@ -90,10 +90,12 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fx/. /sdcard/Document
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
 want_open; sleep 1; shot sb1-portrait-tree
-tapt e '^ *src *$'; sleep 1; tapt f '^ *util *$'; sleep 1; tapt g '^ *docs *$'; sleep 1; shot sb2-portrait-expanded
-tapt h '^ *main.py *$'; sleep 3; want_open; sleep 1; tapt i '^ *src *$'; shot sb3-portrait-open-file
+tapt e 'src$'; sleep 1; tapt f 'util$'; sleep 1; tapt g 'docs$'; sleep 1; shot sb2-portrait-expanded
+tapt h 'main.py$'; sleep 3; adb shell input tap 400 700; sleep 1; ctrl b; sleep 2; shot sb3-portrait-open-file-keyboard
+want_open; shot sb3b-portrait-tree-no-kb
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
-want_open; sleep 1; shot sb4-landscape-tree; texts sbl > /dev/null
+want_open; sleep 1; shot sb4-landscape-tree; adb shell input tap 1200 400; sleep 1; ctrl b; sleep 1; shot sb5-landscape-keyboard
+want_open; shot sb6-landscape-tree-file; texts sbl > /dev/null
 adb shell settings put system user_rotation 0; sleep 3
 res SBSHOT "sidebar screenshots taken (portrait tree, expanded, open file, landscape)" 1 "see sb*.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
