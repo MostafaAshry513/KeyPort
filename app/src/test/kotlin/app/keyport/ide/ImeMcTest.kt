@@ -37,7 +37,6 @@ class ImeMcTest {
     fun shiftLeftGrowsPrimaryAndExtraEqually() {
         val ed = build()
         ed.setSelection(0, 2); ed.setSelection(2, 2)
-        ed.extras = emptyList()
         ed.setText("abcdef\nabcdef")
         ed.setSelection(6, 6)
         ed.addCaretLine(true)
