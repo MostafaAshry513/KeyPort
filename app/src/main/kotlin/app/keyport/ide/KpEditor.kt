@@ -465,8 +465,12 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
             drawFoldMarkers(canvas)
             drawFoldArrows(canvas)
             drawGitMarks(canvas)
+            drawExtras(canvas)   // extra carets and selections are view coordinates too
         } finally { canvas.restoreToCount(ovCount) }
         drawBreakpoints(canvas)   // laid out in content coordinates (the scroll translation is still applied)
+    }
+
+    private fun drawExtras(canvas: Canvas) {
         if (extras.isEmpty()) return
         val rh = rowHeight.toFloat()
         val content = text
