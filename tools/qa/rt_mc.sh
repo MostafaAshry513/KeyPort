@@ -89,6 +89,10 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
 tapt t '^ *sp.py$'; sleep 3; want_close
 fresh; ctrl p; sleep 1; txt "sp.py"; sleep 1; key enter; sleep 3; want_close
-goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc
-resm RT-MC "fresh session (no split), Arabic line 33, hardware keys only: Ctrl+G 33, Home, Ctrl+Alt+Down, Home, Shift+Left x3: both highlights span the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
+hide_kb() { adb shell input keyevent 4; sleep 1; }   # Back hides the soft keyboard when it is up
+goto 33; adb shell input keyevent 123; calt down; adb shell input keyevent 123; sleep 1; shot rtmc-pre
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-sel3; texts rtmc-sel3x | grep -E 'Ln [0-9]+' | head -2
+adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc-sel4; texts rtmc-sel4x | grep -E 'Ln [0-9]+' | head -2
+adb shell input keyevent 111; sleep 1; shot rtmc-esc; texts rtmc-escx | grep -E 'Ln [0-9]+' | head -2
+resm RT-MC "fresh session: End on line 33, Ctrl+Alt+Down, End, Shift+Left x3 (rtmc-sel3.png) then x4 (rtmc-sel4.png): both highlights equal and grown by one; Esc (rtmc-esc.png) leaves a single caret with no stray selection" 1 "see rtmc-*.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
