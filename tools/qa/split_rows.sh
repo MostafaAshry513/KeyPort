@@ -134,7 +134,7 @@ resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both 
 wrapk
 
 # SP14 multi-cursor x fold: fold lines 4-7, primary on 4, Ctrl+Alt+Down lands on visible line 8 and the fold stays collapsed
-ctrl 1; unfoldall; goto 4; foldk; goto 4; calt down; sleep 1; shot sp14; ST=$(status sp14s); texts sp14t >/dev/null
+ctrl 1; unfoldall; goto 4; foldk; sleep 1; calt down; sleep 1; shot sp14; ST=$(status sp14s); texts sp14t >/dev/null
 res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: new caret on visible line 8 and fold stays (status '$ST'; fold chip present: $(grep -c '\.\.\. 3' $OUT/sp14t.xml))" 1 "see sp14.png"
 # SP15 carets on 5 and 6, fold at the header: extras dropped, typing leaves the hidden lines untouched
 key esc; unfoldall; goto 5; calt down; foldk; sleep 1; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
