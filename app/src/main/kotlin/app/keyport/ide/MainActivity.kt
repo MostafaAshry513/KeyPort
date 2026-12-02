@@ -1478,7 +1478,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             KeyEvent.KEYCODE_DEL -> { ed.backspace(); return true }
             KeyEvent.KEYCODE_FORWARD_DEL -> { ed.deleteForward(); return true }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { ed.newline(); return true }
-            KeyEvent.KEYCODE_TAB -> { ed.type(IndentStyle.unit); return true }
+            KeyEvent.KEYCODE_TAB -> {
+                // Typing the indent would REPLACE every selection: with a selection (or Shift+Tab) let the normal indent/outdent run.
+                if (shift || ed.anySelection()) return false
+                ed.type(IndentStyle.unit); return true
+            }
             KeyEvent.KEYCODE_DPAD_LEFT -> { ed.move('L', shift); return true }
             KeyEvent.KEYCODE_DPAD_RIGHT -> { ed.move('R', shift); return true }
             KeyEvent.KEYCODE_MOVE_HOME -> { ed.move('H', shift); return true }
@@ -2493,7 +2497,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 handler.postDelayed({ refreshInfo() }, 100)
             }
             KeyEvent.KEYCODE_DEL -> {
-                if (inReplField) replText = replText.dropLast(1) else { findApply(findField().also { it.backspace() }); runSearch(true) }
+                if (inReplField) replText = TextOps.dropLastCodePoint(replText) else { findApply(findField().also { it.backspace() }); runSearch(true) }
             }
             else -> if (!alt) {
                 val c = event.unicodeChar
@@ -3334,13 +3338,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val esc = q.replace("'", "'\\''")
-                val out = remoteFs.exec("grep -rIn ${if (useRegex) "-P" else "-F"} ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
+                // -P (PCRE) is missing from BusyBox and macOS grep: fall back to -E and say so, instead of showing "No results".
+                val pcre = useRegex && remoteFs.exec("sh -c " + shq("echo x | grep -P x >/dev/null 2>&1; echo \$?")).trim().lineSequence().lastOrNull() == "0"
+                val mode = if (!useRegex) "-F" else if (pcre) "-P" else "-E"
+                val note = if (useRegex && !pcre) " (grep -P is not available on this server, using -E)" else ""
+                val out = remoteFs.exec("grep -rIn $mode ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
                 val rows = out.lines().mapNotNull { l ->
                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
                     val f = m.groupValues[1]; val ln = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
                     PRow("${f.removePrefix(remoteFs.cwd).trimStart('/')}:$ln  ${m.groupValues[3].trim().take(70)}") { openRemote(f, ln) }
                 }
-                runOnUiThread { if (searchedQuery == q) { palRows = rows; paletteSel = 0; palInfo = if (rows.isEmpty()) "No results" else "${rows.size} results" } }
+                runOnUiThread { if (searchedQuery == q) { palRows = rows; paletteSel = 0; palInfo = (if (rows.isEmpty()) "No results" else "${rows.size} results") + note } }
             } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
         }.start()
     }
@@ -3649,7 +3657,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             KeyEvent.KEYCODE_DPAD_DOWN -> paletteSel = (paletteSel + 1).coerceAtMost(last)
             KeyEvent.KEYCODE_DPAD_UP -> paletteSel = (paletteSel - 1).coerceAtLeast(0)
             KeyEvent.KEYCODE_N -> if (event.isCtrlPressed) paletteSel = (paletteSel + 1).coerceAtMost(last) else typeChar(event)
-            KeyEvent.KEYCODE_DEL -> { query = query.dropLast(1); updateMatches() }
+            KeyEvent.KEYCODE_DEL -> { query = TextOps.dropLastCodePoint(query); updateMatches() }
             else -> typeChar(event)
         }
     }

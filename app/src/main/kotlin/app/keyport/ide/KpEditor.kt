@@ -74,6 +74,9 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         postInvalidate()
     }
 
+    /** True when any caret holds a non-empty selection. */
+    fun anySelection(): Boolean = all().any { !it.empty }
+
     fun type(s: String) = applyReps { _, sels -> MultiOps.typed(sels, s) }
     fun backspace() = applyReps { t, sels -> MultiOps.backspace(t, sels) }
     fun deleteForward() = applyReps { t, sels -> MultiOps.deleteForward(t, sels) }
