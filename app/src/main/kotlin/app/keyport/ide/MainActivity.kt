@@ -809,6 +809,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     // The dropdown is an in-window overlay (not a Popup) so touch QA and accessibility see it in the same hierarchy.
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @androidx.compose.runtime.Composable
     private fun MenuDropdown() {
         val g = openMenu ?: return
@@ -823,8 +824,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     .width(panelWdp.dp).heightIn(max = 360.dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
             ) {
                 for ((mi, c) in menuItems(g).withIndex()) {
+                    val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                    androidx.compose.runtime.LaunchedEffect(menuSel, g) { if (mi == menuSel) bring.bringIntoView() }
                     Row(
-                        Modifier.fillMaxWidth().background(if (mi == menuSel) Color(0xFF2E436E) else Color.Transparent).clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().bringIntoViewRequester(bring).background(if (mi == menuSel) Color(0xFF2E436E) else Color.Transparent).clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
@@ -1577,8 +1580,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             return true
         }
         if (openMenu != null) return menuKey(event)
-        if (event.action == KeyEvent.ACTION_DOWN && debugTerm == null && !event.isCtrlPressed &&
-            ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed) || (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }
+        if (event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && focus != Focus.PALETTE && focus != Focus.FIND && focus != Focus.GOTO &&
+            ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed && !(debugTerm?.let { it.isConnected && DebugKeys.atPdbPrompt(it.recentLines(6)) } == true)) ||
+                (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }
         if (preview != null) {
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
