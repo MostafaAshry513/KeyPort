@@ -1305,7 +1305,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     ed.post { if (ed.tag === doc && ed === editor) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}" }
                 }
                 ed.isEditable = !doc.readOnly
-                ed.setEditorLanguage(Syntax.language(doc.scope))
+                ed.setEditorLanguage(editorLanguage(doc))
                 if (focus == Focus.EDITOR && focused) ed.requestFocus()
                 scheduleLint()
                 (ed as? KpEditor)?.let { it.gitMarks = emptyList(); scheduleGitMarks(it) }
@@ -2844,6 +2844,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }.start()
     }
 
+    /** TextMate highlighting; remote tabs (TypeScript/JavaScript/Go/Kotlin on the server) also get LSP member completion. */
+    private fun editorLanguage(doc: Doc) =
+        if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) Syntax.language(doc.scope, remoteClient = { clientFor(doc) }, remoteUri = lspUri(doc))
+        else Syntax.language(doc.scope)
+
     /** Alt+H: pylsp hover (docs/signature) at the cursor, Python tabs only. */
     private fun hoverAtCursor() {
         val doc = docs.getOrNull(active) ?: return
@@ -3076,7 +3081,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
             Syntax.setTheme(s.theme)
-            listOfNotNull(ed1, ed2).forEach { ed -> ed.colorScheme = Syntax.colorScheme(); ((ed.tag as? Doc) ?: docs.getOrNull(active))?.let { ed.setEditorLanguage(Syntax.language(it.scope)) } }   // both split panes, live
+            listOfNotNull(ed1, ed2).forEach { ed -> ed.colorScheme = Syntax.colorScheme(); ((ed.tag as? Doc) ?: docs.getOrNull(active))?.let { ed.setEditorLanguage(editorLanguage(it)) } }   // both split panes, live
             prefs.edit().putString("theme", s.theme).apply()
         }
     }
@@ -3941,7 +3946,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         editor?.let { ed ->
             ed.colorScheme = Syntax.colorScheme()
             val doc = docs.getOrNull(active)
-            if (doc != null) ed.setEditorLanguage(Syntax.language(doc.scope))
+            if (doc != null) ed.setEditorLanguage(editorLanguage(doc))
         }
         prefs.edit().putString("theme", next).apply()
     }
@@ -4136,7 +4141,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     if (converted) { doc.enc = usedInfo; toast("Saved ${doc.name} as UTF-8: ${info.charset} cannot hold some characters") }
                     else toast("Saved ${doc.name}")
                     // Extension may have changed (save as): re-apply language.
-                    if (docs.getOrNull(active) === doc) editor?.let { it.setEditorLanguage(Syntax.language(doc.scope)) }
+                    if (docs.getOrNull(active) === doc) editor?.let { it.setEditorLanguage(editorLanguage(doc)) }
                 }
             } catch (e: java.io.FileNotFoundException) {
                 // Some providers refuse writes with EACCES surfaced as FileNotFoundException.
