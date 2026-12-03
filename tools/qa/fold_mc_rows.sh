@@ -209,4 +209,11 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 fresh; ctrl p; sleep 3; txt "zzfoldlong"; sleep 1; key down; key enter; sleep 5
 goto 100; palcmd "Fold: Fold Block At Caret"; sleep 1; shot foldscroll
 resm FOLD-SCROLL "scrolled file (goto 100), fold block at caret: the chip and arrow sit ON the 'def f49' line (foldscroll.png)" 1 "see foldscroll.png"
+fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
+# FR-MC: two carets, Replace All must hit every occurrence; the frame judges the caret state after
+key esc; unfoldall; goto 5; sleep 1; calt down; sleep 1; shot frmc-pre
+ctrl h; sleep 1; txt "item"; key tab; txt "THING"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 1; shot frmc; texts frmcx >/dev/null
+TH=$(grep -o 'THING' $OUT/frmcx.xml | wc -l)
+STF=$(status frmcs)
+resm FR-MC "2 carets on lines 5/6, Ctrl+H Replace All item->THING: every occurrence replaced (THING nodes $TH, expect 3: item = 1, return item + b, and any other); status after: $STF" 1 "see frmc-pre.png frmc.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
