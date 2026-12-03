@@ -42,6 +42,15 @@ class RemoteLspTest {
         assertTrue(RemoteLangs.startCommand(ts, "/srv/app").contains("exec typescript-language-server --stdio"))
     }
 
+    @Test fun tsServerFallsBackToGlobalTypescriptWhenProjectHasNone() {
+        val ts = RemoteLangs.all.first { it.id == "ts" }
+        val c = RemoteLangs.startCommand(ts, "/srv/app")
+        assertTrue(c.contains("--tsserver-path"))
+        assertTrue(c.contains("node_modules/typescript"))
+        assertTrue(c.contains("npm root -g"))
+        assertFalse("no unquoted newline", c.contains("\n"))
+    }
+
     @Test fun checkAndRootCommandsAreSingleBashCalls() {
         val ts = RemoteLangs.all.first { it.id == "ts" }
         assertTrue(RemoteLangs.checkCommand(ts).contains("KP_OK"))
