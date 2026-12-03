@@ -99,8 +99,9 @@ adb shell input keyevent 111; sleep 1; goto 29; adb shell input keyevent 123; ca
 for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-ltr3; texts rtmc-ltr3x | grep -E 'Ln [0-9]+' | head -2
 adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc-ltr4; texts rtmc-ltr4x | grep -E 'Ln [0-9]+' | head -2
 resm RT-MC-LTR "LTR control: lines 29/30, End, Ctrl+Alt+Down, End, Shift+Left x3/x4: both highlights span the same glyphs (rtmc-ltr3/4.png)" 1 "see rtmc-ltr*.png"
-adb shell input keyevent 111; sleep 1; hide_kb; goto 32; adb shell input keyevent 123; calt down; adb shell input keyevent 123; sleep 1; shot rtmc-sc0
-adb shell input swipe 700 1300 700 500 300; sleep 1; shot rtmc-sc1
-adb shell input swipe 700 600 700 1400 300; sleep 1; shot rtmc-sc2
-resm RT-MC-SCROLL "multi-caret on the Arabic lines 32/33 (End, Ctrl+Alt+Down, End): rtmc-sc0 carets drawn at line ends; after a scroll down (rtmc-sc1) and back up (rtmc-sc2) the same two carets are still at the line ends of the same two lines, not stuck at old screen positions" 1 "see rtmc-sc*.png"
+adb shell input keyevent 111; sleep 1; goto 32; adb shell input keyevent 123; calt down; adb shell input keyevent 123; sleep 1; hide_kb; sleep 1
+shot rtmc-sc0; sleep 0.5; shot rtmc-sc0b
+adb shell input swipe 700 1500 700 1100 400; sleep 1; shot rtmc-sc1; sleep 0.5; shot rtmc-sc1b
+adb shell input swipe 700 1100 700 1500 400; sleep 1; shot rtmc-sc2; sleep 0.5; shot rtmc-sc2b
+resm RT-MC-SCROLL "multi-caret on the Arabic lines 32/33 (End, Ctrl+Alt+Down, End): rtmc-sc0/sc0b carets drawn at line ends (b = second capture, blink phase); after scrolling the content up (rtmc-sc1/b) and back (rtmc-sc2/b) the same two carets are still at the line ends of the same two lines, not stuck at old screen positions" 1 "see rtmc-sc*.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
