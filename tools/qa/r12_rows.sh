@@ -98,7 +98,7 @@ printf "package main\n\nfunc add(a, b int) int { return a + b }\n" > /home/qa/ut
   # Go leg: gopls installs with the toolchain ubuntu-latest already ships; ~/go/bin is on the app's PATH prefix.
   if anywant "$GO_TAGS"; then
     GOVER=$(sudo -u qa bash -lc 'go version' 2>/dev/null)
-    sudo -u qa bash -lc 'go install golang.org/x/tools/gopls@latest' >$OUT/gopls.log 2>&1 || true
+    sudo -u qa bash -lc 'cd /home/qa && go install golang.org/x/tools/gopls@latest' >$OUT/gopls.log 2>&1 || true
   fi
   GOBIN=$(sudo -u qa bash -lc 'export PATH="$PATH:$HOME/go/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/go/bin:/usr/local/bin"; command -v gopls' 2>/dev/null)
   # SSH key: the app generates it, the runner authorizes it, a terminal SSH connect stores the profile SFTP reuses.
@@ -133,7 +133,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # design: 'Rename also touches ...; not applied'), then Save: the server file must hold the new name. =====
   if want R12-RENAME; then
     fresh; rfile c.ts; tapup; goto 5; sleep 1
-    adb shell input keyevent 131; sleep 2; txt "sum2"; key enter; sleep 6; shot r12-rename
+    adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 6; shot r12-rename
     texts r12-ren >/dev/null; RN=$(grep -cE 'text="Renamed \([0-9]+ edits\)"' "$OUT/r12-ren.xml")
     ctrl s; sleep 4
     R_OLD=$(grep -c 'twice' /home/qa/c.ts 2>/dev/null || true); R_NEW=$(grep -c 'function sum2' /home/qa/c.ts 2>/dev/null || true)
@@ -143,7 +143,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
 
   # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
   if want R12-DEF; then
-    fresh; rfile c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 141; sleep 8; shot r12-def      # F12 = keycode 141
+    fresh; rfile c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
     texts r12-def >/dev/null; DT=$(tabtitle r12-def); DL=$(stlnr r12-defl)
     DH=$(grep -cE 'text="(● )?b\.ts"' "$OUT/r12-def.xml")
     res R12-DEF "F12 on mul(2, 3) in c.ts opens b.ts (tabs: '$DT', b.ts tab=$DH) at the definition (status line '$DL', expect 1)" $([ "$DH" -ge 1 ] && [ "$DL" = 1 ] && echo 1 || echo 0) "see r12-def.png"
@@ -188,7 +188,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
   # R12-GO-DEF: F12 on add(1, 2) in main.go opens util.go at the definition (cross-file, same package).
   if want R12-GO-DEF; then
     fresh; rfile main.go; tapup; goto 5; rights 10
-    adb shell input keyevent 141; sleep 10; shot r12-go-def      # F12
+    adb shell input keyevent 142; sleep 10; shot r12-go-def      # F12 = 142
     texts r12-god >/dev/null; GT=$(tabtitle r12-god); GL=$(stlnr r12-godl)
     GH=$(grep -cE 'text="(● )?util\.go"' "$OUT/r12-god.xml")
     res R12-GO-DEF "F12 on add(1, 2) in main.go opens util.go (tabs '$GT', util.go tab=$GH) at the definition (status '$GL', expect 3)" $([ "$GH" -ge 1 ] && [ "$GL" = 3 ] && echo 1 || echo 0) "see r12-go-def.png"
