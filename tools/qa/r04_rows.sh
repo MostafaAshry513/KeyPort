@@ -82,11 +82,13 @@ waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd
 
 # T04-OPEN: the remote tree opens over SFTP and lists the test dir (retry the toggle once: the first SFTP connect can outlive one poll)
 rtree
-waitdump 'SFTP /home' 45 || { tapt foc '^Welcome$'; rtree; waitdump 'SFTP /home' 45; }
+# one toggle only, generous poll: the first SFTP connect took ~60s in v5 and >135s in v6; a blind retry toggle can cancel a connecting tree
+waitdump 'SFTP /home' 60 || { tapt foc '^Welcome$'; rtree; waitdump 'SFTP /home' 60; }
 waitdump '.aaa' 15; PL=$?
+SFTL=$(adb logcat -d 2>/dev/null | grep 'KeyPort : sftp' | tail -3 | tr '\n' ';')
 shot r04-open
 OK=0; [ $PL = 0 ] && OK=1
-res T04-OPEN "Remote tree opens over SFTP and lists the test dir" $OK ".aaa in tree: $([ $PL = 0 ] && echo yes || echo no)"
+res T04-OPEN "Remote tree opens over SFTP and lists the test dir" $OK ".aaa in tree: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL"
 
 # T04-NEW: select .aaa (row 0), n -> New file -> ra.txt on the server
 cshift e; sleep 2
