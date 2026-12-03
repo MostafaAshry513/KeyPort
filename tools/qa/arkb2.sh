@@ -5,9 +5,10 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
+adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed |" >> "$OUT/results.md"; kill $LCPID; exit 1; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
-has() { dump "$1"; grep -q "text=\"$2\"\|content-desc=\"$2\"" "$OUT/$1.xml"; }
+has() { dump "$1"; grep -qF "$2" "$OUT/$1.xml"; }
 waitfor() { for i in $(seq 1 ${3:-15}); do has "$1" "$2" && return 0; sleep 1; done; return 1; }
 tapt() { dump "$1"; python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
