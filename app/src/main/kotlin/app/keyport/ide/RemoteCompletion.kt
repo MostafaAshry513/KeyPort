@@ -29,6 +29,7 @@ class RemoteCompletionLanguage(
     // triggered completion; send the current text first. Requests and notifications share one stream,
     // so the completion below always sees this text. Deduped so normal typing does not resend.
     @Volatile private var lastSynced: String? = null
+    @Volatile private var lastClient: LspClient? = null   // a restarted server needs a fresh didOpen even for unchanged text
 
     override fun requireAutoComplete(
         content: ContentReference,
@@ -41,7 +42,7 @@ class RemoteCompletionLanguage(
         val txt = content.reference.toString()
         if (txt.length > MAX_SOURCE) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
         try {
-            if (txt != lastSynced) { sync(txt); lastSynced = txt }
+            if (c !== lastClient || txt != lastSynced) { sync(txt); lastSynced = txt; lastClient = c }
             val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
             for (i in c.completionBlocking(uri, position.line, position.column).take(50)) {
                 publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, plainInsert(i)).kind(kindOf(i.kind)))
