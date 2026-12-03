@@ -66,7 +66,10 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 # v5.0: tapt retries the dump until the node exists (each dump is a ~1s adb round trip, so the loop self-paces),
 # instead of the caller sleeping a fixed guess before a single-shot tap.
-tapt() { local xy i; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2") && { adb shell input tap $xy; return 0; }; sleep 0.3; done; return 1; }
+tapt() { local xy i w; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2")
+    # a "Files isn't responding" dialog sits on top of the picker on a slow runner: the target node is still in the dump, but a tap goes to the dialog's scrim and the chain stalls for minutes (shard D, run 47161032593: 6 min per failed chain). Press Wait, then retry.
+    if grep -q "isn't responding\|has stopped" "$OUT/$1.xml" 2>/dev/null; then w=$(tap_text "$1w" '^Wait$') && adb shell input tap $w; sleep 1; continue; fi
+    [ -n "$xy" ] && { adb shell input tap $xy; return 0; }; sleep 0.3; done; return 1; }
 # v5.0: adaptive state waits
 ST()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 LN()      { ST | sed -E 's/Ln ([0-9]+),.*/\1/'; }
