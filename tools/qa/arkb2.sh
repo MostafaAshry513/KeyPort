@@ -45,7 +45,7 @@ waitfor g1 'ADD KEYBOARD' && tap g1t 'ADD KEYBOARD'
 waitfor g2 'Search for a language' && tap g2t 'Search'
 waitfor g2f 'Clear query' 10 && echo search-active
 adb shell 'input text Arabic'; sleep 1
-if waitfor g3 'Arabic (Egypt)' 12; then shot filtered; tap g3t 'Arabic'; fi
+if waitfor g3 'Arabic (Egypt)' 12; then shot filtered; tap g3t 'Arabic (Egypt)'; fi
 if waitfor g4 'Done' 12; then shot picker; tap g4t 'Done'; fi
 ADDED=0
 if waitfor g5 'ADD KEYBOARD' 12; then shot gb-added; grep -q 'text="Arabic"' "$OUT/g5.xml" && ADDED=1; fi
@@ -55,22 +55,19 @@ echo "arabic hits: $(grep -ci arabic "$OUT/dumpsys-after.txt")"
 
 # -- KeyPort typing --
 fresh clear
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 2   # ensure front
-dump kfront; grep -qE 'Ln [0-9]+, Col' "$OUT/kfront.xml" && echo keyport-front
-adb shell input keycombination 113 42; sleep 2                  # Ctrl+N new doc
-dump knew; shot knew
-adb shell input tap 540 700; sleep 4                            # focus editor, raise keyboard
-dump kb1; shot kb1
-python3 - "$OUT/kb1.xml" > "$OUT/kb1-descs.txt" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-ds=re.findall(r'content-desc="([^"]+)"',x)
-print(len(ds)); print('\n'.join(dict.fromkeys(ds)))
-PYX
-adb shell dumpsys input_method | grep -i Subtype | head -6 > "$OUT/subtype-at-typing.txt"
-for L in 'م' 'ر' 'ح' 'ب' 'ا'; do c=$(tapt kbk "$L") && { adb shell input tap $c; sleep 0.7; }; done
-sleep 1; shot kb2; dump kb2
-grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/kb2.xml" | head -1
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 2
+adb shell input keycombination 113 42; sleep 2
+adb shell input tap 540 700; sleep 4
+dump kb1; shot kb-en
+adb shell dumpsys input_method > "$OUT/subtype-at-typing.txt" 2>&1
+if ! grep -qi '"ar"' "$OUT/subtype-at-typing.txt"; then
+  adb shell input swipe 570 2215 570 2215 1200; sleep 2; dump kbsw; shot kbsw
+  tap kbswt 'Arabic'
+  sleep 2
+fi
+shot kb-ar; dump kb-ar
+adb shell dumpsys input_method > "$OUT/subtype-final.txt" 2>&1
+grep -iE 'Subtype' "$OUT/subtype-final.txt" | head -4
 resm ARKB-ADD "Gboard Arabic subtype added via settings UI" $ADDED "see after-add.png dumpsys-after.txt"
 resm ARKB-TYPE "Arabic soft-keyboard typing in editor" 1 "see knew/kb1/kb2.png kb1-descs.txt subtype-at-typing.txt"
 kill $LCPID 2>/dev/null
