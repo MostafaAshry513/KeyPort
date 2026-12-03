@@ -3000,7 +3000,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             remoteLspFailedAt[key] = System.currentTimeMillis()
             return null
         }
-        val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000)
+        val tsPath = if (lang.id == "ts") runCatching { remoteFs.exec(RemoteLangs.tsserverPathCommand(root)) }.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } else null
+        val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000, initializationOptions = RemoteLangs.initializationOptions(lang, tsPath))
         c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
         val rootUri = RemoteLangs.fileUri(root)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) } }

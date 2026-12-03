@@ -44,11 +44,15 @@ class RemoteLspTest {
 
     @Test fun tsServerFallsBackToGlobalTypescriptWhenProjectHasNone() {
         val ts = RemoteLangs.all.first { it.id == "ts" }
-        val c = RemoteLangs.startCommand(ts, "/srv/app")
-        assertTrue(c.contains("--tsserver-path"))
+        val c = RemoteLangs.tsserverPathCommand("/srv/app")
         assertTrue(c.contains("require.resolve("))
         assertTrue(c.contains("npm root -g"))
+        assertTrue(c.contains("tsserver.js"))
         assertFalse("no unquoted newline", c.contains("\n"))
+        assertEquals(mapOf("tsserver" to mapOf("path" to "/usr/lib/node_modules/typescript/lib/tsserver.js")), RemoteLangs.initializationOptions(ts, "/usr/lib/node_modules/typescript/lib/tsserver.js"))
+        assertNull(RemoteLangs.initializationOptions(ts, null))
+        assertNull(RemoteLangs.initializationOptions(ts, ""))
+        assertNull(RemoteLangs.initializationOptions(RemoteLangs.all.first { it.id == "go" }, "/x"))
     }
 
     @Test fun checkAndRootCommandsAreSingleBashCalls() {
