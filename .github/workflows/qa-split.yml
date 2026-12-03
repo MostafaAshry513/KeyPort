@@ -58,6 +58,10 @@ jobs:
           printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
           sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
           printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null && sudo chown qa:qa /home/qa/crlf.txt
+          sudo npm install -g typescript typescript-language-server >/tmp/npm-lsp.log 2>&1 || tail -5 /tmp/npm-lsp.log
+          printf 'const n: number = "x";\nfunction add(a: number, b: number) { return a + b; }\nadd(n, 2);\n' | sudo tee /home/qa/a.ts >/dev/null
+          printf '{"compilerOptions":{"strict":true,"target":"es2020"}}\n' | sudo tee /home/qa/tsconfig.json >/dev/null
+          sudo chown qa:qa /home/qa/a.ts /home/qa/tsconfig.json
           sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
 
       - name: AVD cache
