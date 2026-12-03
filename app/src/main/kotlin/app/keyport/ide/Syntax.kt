@@ -72,14 +72,11 @@ object Syntax {
         ThemeRegistry.getInstance().setTheme(name)
     }
 
-    fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance()).apply {
-        // The popup's selected row must contrast with its text in every theme BY CONSTRUCTION: derive
-        // the row colour from the popup's own primary text colour at ~20% alpha. A fixed light row
-        // (sora default) and the theme selection colour (8c2e7d4) both left white-on-white text in
-        // darcula (QA HIGH, run 47189600960 frames).
-        val ink = getColor(EditorColorScheme.COMPLETION_WND_TEXT_PRIMARY)
-        setColor(EditorColorScheme.COMPLETION_WND_ITEM_CURRENT, (ink and 0x00FFFFFF) or (0x34 shl 24))
-    }
+    // Note: the completion popup's selected-row colour is derived in the fork's
+    // DefaultCompletionItemAdapter (row = COMPLETION_WND_TEXT_PRIMARY at ~20% alpha, resolved at bind
+    // time) because a scheme-level override here did not survive to the adapter (run 47196096497
+    // frames still showed the 0xffeeeeee default).
+    fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
 
     fun scopeFor(fileName: String): String? {
         if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
