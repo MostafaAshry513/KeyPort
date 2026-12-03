@@ -187,13 +187,14 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keyevent 66; sleep 1.2; shot accept-mid-after; LA=$(status ama)
   res ACCEPT-MID "mid-identifier: foo.alpha typed, caret 3 left between al and pha, Ctrl+Space (IME-switch shortcut, may be swallowed - harness caveat) -> wait 2s (accept-mid-before.png) -> Enter: foo.alpha, no doubled letters (status '$LA', expect Ln $LB, Col 10; ACCEPT-FILE greps alphalpha=0)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see accept-mid-before.png accept-mid-after.png"
   # ACCEPT-MID-OTHER: mid-identifier accept of a DIFFERENT item keeps the old tail (documented limit of the
-  # insert/replace handling). foo.alpha typed, caret moved 4 left to right after the dot (an "al|pha" caret
-  # filters the list to alpha only, so the different item is picked from the dot position), Ctrl+Space,
+  # insert/replace handling). foo.alpha typed, caret moved 5 left to right after the dot (an "a|lpha" caret -
+  # 4 left - filters the list to alpha only, run 47162948132 evidence, so the different item is picked from
+  # the dot position), Ctrl+Space,
   # Down x1 (the foo. list is exactly alpha,beta with alpha pre-selected; x2 would wrap back to alpha -
   # run 47157929276 committed alpha that way), Enter: beta inserted, old tail stays.
-  # keys: Ctrl+End, Enter, f o o period a l p h a, Left x4, Ctrl+Space, [wait 2s, frame], Down x1, Enter, [frame]
+  # keys: Ctrl+End, Enter, f o o period a l p h a, Left x5, Ctrl+Space, [wait 2s, frame], Down x1, Enter, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; key a; key l; key p; key h; key a
-  adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4
+  adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4
   adb shell input keycombination $CTRL 62; sleep 2
   shot accept-midother-before; LB=$(stln amob)
   adb shell input keyevent 20; sleep 0.5
