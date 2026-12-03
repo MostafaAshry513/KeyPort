@@ -100,7 +100,7 @@ res TSPRE "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHO
 sudo -u qa bash -lc 'npm config set prefix ~/.npm-global >/dev/null 2>&1; npm install -g typescript typescript-language-server' >$OUT/npm.log 2>&1 || sudo npm install -g typescript typescript-language-server >>$OUT/npm.log 2>&1
 TSBIN=$(sudo -u qa bash -lc 'export PATH="$PATH:$HOME/go/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:/usr/local/go/bin:/usr/local/bin"; command -v typescript-language-server' 2>/dev/null)
 NODEV=$(sudo -u qa bash -lc 'node --version' 2>/dev/null)
-sudo -u qa bash -c 'printf "const foo = { alpha: 1, beta: \"two\" };\nconst bad: number = \"not a number\";\nfunction greet(name: string): string { return \"hi \" + name; }\nconst n: number = greet(\"x\");\n" > /home/qa/foo.ts'
+sudo -u qa bash -c 'printf "const foo = { alpha: 1, beta: \"two\" };\nconst bad: number = \"not a number\";\nfunction greet(name: string): string { return \"hi \" + name; }\nconst n: number = greet(\"x\");\nexport {};\n" > /home/qa/foo.ts'   # export {} makes it a module: no global-scope redeclare artifact, one error per line (QA)
 res TS-INSTALL "runner host has node ($NODEV) and typescript-language-server on the qa login PATH ($TSBIN)" $([ -n "$TSBIN" ] && echo 1 || echo 0) "npm.log tail: $(tail -2 $OUT/npm.log | tr '\n' '|')"
 if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   fresh; cshift r; sleep 3; sleep 3; txt "foo"; sleep 1; key down; key enter; sleep 8
@@ -126,14 +126,15 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   sleep 2; adb shell input keycombination $CTRL 62; sleep 3; shot ts-completion
   resm TS-COMPLETE "after the lint tick, Ctrl+Space right after foo. : the completion popup lists the members alpha and beta (the editor popup is a canvas window, judged from the frame; needs kp-ts-completion merged)" 1 "see ts-completion.png"
   # TS-RESTART: pkill the server; the next hover restarts it (or errors cleanly), no hang or crash
-  sudo pkill -f typescript-language-server; sleep 3
+  PIDB=$(pgrep -f typescript-language-server | sort -n | tr '\n' ','); sudo pkill -f typescript-language-server; sleep 3; PIDK=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   goto 3; for i in $(seq 1 9); do adb shell input keyevent 22; sleep 0.4; done; markl; alt h; sleep 2
   HOV2=""; for i in $(seq 1 25); do texts tsk >/dev/null
     if grep -q 'Esc closes' $OUT/tsk.xml && ! grep -q 'Loading' $OUT/tsk.xml; then HOV2=1; break; fi
     if grep -q 'Language server failed to start' $OUT/tsk.xml; then HOV2=2; break; fi
     sleep 3; done
   alive && A=yes || A=no; crashed && C=yes || C=no; shot ts-after-kill
-  res TS-RESTART "pkill typescript-language-server, then Alt+H: hover answered again after a transparent restart (state $HOV2: 1=answer, 2=clean failure text; app alive $A, crash $C), no hang (bounded 75s poll)" $([ -n "$HOV2" ] && [ "$A" = yes ] && [ "$C" = no ] && echo 1 || echo 0) "see ts-after-kill.png (a start-error toast would show in this frame)"
+  PIDA=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
+  res TS-RESTART "pkill typescript-language-server (pid before=$PIDB right-after-kill='$PIDK' after-restart=$PIDA - the kill is proven by the pid list, not a frame), then Alt+H: hover answered again after a transparent restart (state $HOV2: 1=answer, 2=clean failure text; app alive $A, crash $C), no hang (bounded 75s poll)" $([ -n "$HOV2" ] && [ -n "$PIDB" ] && [ -z "$PIDK" ] && [ -n "$PIDA" ] && [ "$PIDB" != "$PIDA" ] && [ "$A" = yes ] && [ "$C" = no ] && echo 1 || echo 0) "see ts-after-kill.png (a start-error toast would show in this frame)"
   # TS-RESTART-COMPLETE: after the restart, completion must work with no edit-wait - type a char, then foo. right away and frame; the members must come from the completion path's own sync (a restarted server has no copy of the text)
   adb shell input keyevent 111; sleep 1
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key z; adb shell input keyevent 66; key f; key o; key o; adb shell input keyevent 56; sleep 0.3; shot ts-restart-completion; sleep 2; shot ts-restart-completion2
