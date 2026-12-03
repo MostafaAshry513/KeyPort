@@ -36,15 +36,22 @@ jobs:
             const fs = require('fs');
             const runId = Number(context.payload.inputs.build_run_id);
             if (!runId) throw new Error('build_run_id is required');
-            const build = await github.rest.actions.getWorkflowRun({
-              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
-              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            // The build may still be running (unit tests and the release compile come after the debug APK):
+            // wait for the debug APK artifact, fail fast if the build run already failed.
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
             }
-            const arts = await github.rest.actions.listWorkflowRunArtifacts({
-              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
-            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
@@ -165,15 +172,22 @@ jobs:
             const fs = require('fs');
             const runId = Number(context.payload.inputs.build_run_id);
             if (!runId) throw new Error('build_run_id is required');
-            const build = await github.rest.actions.getWorkflowRun({
-              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
-              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            // The build may still be running (unit tests and the release compile come after the debug APK):
+            // wait for the debug APK artifact, fail fast if the build run already failed.
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
             }
-            const arts = await github.rest.actions.listWorkflowRunArtifacts({
-              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
-            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
@@ -319,3 +333,19 @@ jobs:
         if: always()
         run: |
           { echo '## KeyPort Fold QA (4 shards, merged)'; echo; echo "APK from build run ${{ inputs.build_run_id }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build verdict (the build may have still been running when the rows started)
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runId = Number(context.payload.inputs.build_run_id);
+            for (let i = 0; i < 120; i++) {
+              const b = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (b.data.status === 'completed') {
+                if (b.data.conclusion !== 'success') core.setFailed(`build run ${runId} finished ${b.data.conclusion}`);
+                return;
+              }
+              await new Promise(r => setTimeout(r, 5000));
+            }
+            core.setFailed(`build run ${runId} still running after 10 minutes`);
