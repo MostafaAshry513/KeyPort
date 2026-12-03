@@ -65,6 +65,19 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
 tapup()   { adb shell input tap 400 600; sleep 2; }   # F-keys and Alt chords need focus == EDITOR
 rights()  { for i in $(seq 1 $1); do adb shell input keyevent 22; sleep 0.15; done; }   # caret right, to reach an identifier mid-line
+# toasts are Toast.LENGTH_SHORT (~2 s), so a single dump 6 s later never sees one. Poll the dump and keep the text.
+toastpoll() { # $1 dump name, $2 ERE of the outcome; echoes 1 when seen within ~8 s. Read the text back from
+  # $OUT/$1.xml: a value set inside a command substitution would not survive (msgof below does that read).
+  local i line
+  for i in 1 2 3 4 5 6; do
+    texts "$1" >/dev/null 2>&1
+    line=$(grep -oE "text=\"[^\"]*($2)[^\"]*\"" "$OUT/$1.xml" | head -1)
+    if [ -n "$line" ]; then echo 1; return 0; fi
+    sleep 0.4
+  done
+  echo 0
+}
+msgof() { grep -oE "text=\"[^\"]*($2)[^\"]*\"" "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//;s/"$//'; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 tabtitle(){ texts "$1" >/dev/null 2>&1; grep -oE 'text="(● )?[^"]*\.(ts|py|js|go|kt)"' "$OUT/$1.xml" | sed 's/text="//;s/"$//;s/^● //' | tr '\n' ' '; }
 # sharding: SHARD_ROWS lists the block tags this run executes (empty = every block, the serial default).
@@ -78,11 +91,11 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
 
 SSHOK=1; TSBIN=""
-if anywant "$TS_TAGS"; then
+if anywant "$TS_TAGS $GO_TAGS"; then
   # Fixtures on the runner. a.ts keeps the diagnostic (lsp_rows' R12-DIAG); c.ts is clean so DEF/OUTLINE/RENAME
   # are not polluted by it; f.ts is deliberately unformatted for R12-FORMAT; b.ts is the cross-file definition target.
-  sudo -u qa bash -c 'printf "export function mul(a: number, b: number) { return a * b; }\n" > /home/qa/b.ts
-printf "import { mul } from \"./b\";\nmul(2, 3);\nconst o = { alpha: 1, beta: 2 };\nfunction twice(x: number) { return x * 2; }\ntwice(3);\nconst p = mul(o.alpha, 2);\n" > /home/qa/c.ts
+  sudo -u qa bash -c 'printf "function mul(a: number, b: number) { return a * b; }\n" > /home/qa/b.ts
+printf "// R12 fixture: cross-file definition, member completion, outline, single-file rename\nmul(2, 3);\nconst o = { alpha: 1, beta: 2 };\nfunction twice(x: number) { return x * 2; }\ntwice(3);\nconst p = mul(o.alpha, 2);\n" > /home/qa/c.ts
 printf "function g() {\nreturn 1\n}\n" > /home/qa/f.ts
 printf "module qa\n\ngo 1.21\n" > /home/qa/go.mod
 printf "package main\n\nfunc main() {\n\tvar n int = \"x\"\n\ttotal := add(1, 2)\n\t_ = total\n\t_ = n\n}\n" > /home/qa/main.go
@@ -120,25 +133,33 @@ rfile() { cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8; }
 
 if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
 
-  # ===== R12-OUTLINE: documentSymbols from the server for c.ts =====
+  # ===== R12-OUTLINE: documentSymbols from the server for c.ts. The palette is a Compose canvas: its rows show in
+  # the frame but the uiautomator XML carries empty text nodes, so the proof is the JUMP - Enter on the selected
+  # row must move the caret to that symbol's line. c.ts declares o on line 3, twice on 4, p on 6; the first row is
+  # a line-3 symbol whichever of o/alpha/beta tsserver lists first. =====
   if want R12-OUTLINE; then
-    fresh; rfile c.ts; tapup; shot r12-outline-file; T1=$(tabtitle r12-ofile)
-    alt o; sleep 4; shot r12-outline; texts r12-ol >/dev/null
-    O1=$(grep -cE 'text="[^"]*twice[^"]*:[0-9]+"' "$OUT/r12-ol.xml")
-    O2=$(grep -cE 'text="[0-9]+ symbols"' "$OUT/r12-ol.xml")
-    res R12-OUTLINE "remote c.ts open ($T1) -> Alt+O: the outline lists the server's document symbols (twice row=$O1, 'N symbols' header=$O2)" $([ "$O1" -ge 1 ] && [ "$O2" -ge 1 ] && echo 1 || echo 0) "see r12-outline.png"
+    fresh; rfile c.ts; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
+    alt o; sleep 5; shot r12-outline
+    adb shell input keyevent 66; sleep 2; shot r12-outline-jumped; LJ=$(stlnr r12-olj)
+    res R12-OUTLINE "remote c.ts, caret parked at Ln $LB0 -> Alt+O lists the server's document symbols (r12-outline.png: the palette rows are the only text evidence) -> Enter on the selected row jumps the editor to that symbol (status '$LJ', expect Ln 3)" $([ "$LB0" = 6 ] && [ "$LJ" = 3 ] && echo 1 || echo 0) "see r12-outline.png r12-outline-jumped.png"
   fi
 
   # ===== R12-RENAME: F2 on twice(3) in c.ts, a symbol used only in that file (cross-file rename is refused by
   # design: 'Rename also touches ...; not applied'), then Save: the server file must hold the new name. =====
   if want R12-RENAME; then
     fresh; rfile c.ts; tapup; goto 5; sleep 1
-    adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 6; shot r12-rename
-    texts r12-ren >/dev/null; RN=$(grep -cE 'text="Renamed \([0-9]+ edits\)"' "$OUT/r12-ren.xml")
-    ctrl s; sleep 4
+    adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 0.5
+    RN=$(toastpoll r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); RM=$(msgof r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); shot r12-rename
+    # a remote save can need a second Ctrl+S: the first one only arms the overwrite when the server mtime check failed
+    ctrl s; sleep 0.5
+    S1=$(toastpoll r12-rens 'Uploaded|Upload failed|again to overwrite'); SM=$(msgof r12-rens 'Uploaded|Upload failed|again to overwrite')
+    if [ "$S1" = 1 ] && echo "$SM" | grep -q 'again to overwrite'; then
+      ARMED=yes; ctrl s; sleep 0.5; toastpoll r12-rens2 'Uploaded|Upload failed' >/dev/null; SM2=$(msgof r12-rens2 'Uploaded|Upload failed')
+    else ARMED=no; SM2=$SM; fi
+    RUP=$(echo "$SM2" | grep -c 'Uploaded')
     R_OLD=$(grep -c 'twice' /home/qa/c.ts 2>/dev/null || true); R_NEW=$(grep -c 'function sum2' /home/qa/c.ts 2>/dev/null || true)
     R_CALL=$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/null || true)
-    res R12-RENAME "F2 on twice(3) in c.ts, rename to sum2 (toast 'Renamed (N edits)'=$RN) -> Ctrl+S: the file on the server holds function sum2 ($R_NEW) and sum2(3) ($R_CALL), no 'twice' left (count ${R_OLD:-?})" $([ "$RN" -ge 1 ] && [ "${R_NEW:-0}" -ge 1 ] && [ "${R_CALL:-0}" -ge 1 ] && [ "${R_OLD:-1}" = 0 ] && echo 1 || echo 0) "see r12-rename.png; server tail: $(tail -3 /home/qa/c.ts | tr '\n' '|')"
+    res R12-RENAME "F2 on twice(3) in c.ts, rename to sum2 (toast='$RM', seen=$RN) -> Ctrl+S (save toast='$SM2', overwrite guard armed=$ARMED): the file on the server holds function sum2 ($R_NEW) and sum2(3) ($R_CALL), no 'twice' left (count ${R_OLD:-?})" $([ "$RN" = 1 ] && [ "$RUP" -ge 1 ] && [ "${R_NEW:-0}" -ge 1 ] && [ "${R_CALL:-0}" -ge 1 ] && [ "${R_OLD:-1}" = 0 ] && echo 1 || echo 0) "see r12-rename.png; server tail: $(tail -3 /home/qa/c.ts | tr '\n' '|')"
   fi
 
   # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
@@ -152,10 +173,16 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ===== R12-FORMAT: Alt+Shift+F on the unformatted f.ts, then Save: the server file is re-indented =====
   if want R12-FORMAT; then
     fresh; rfile f.ts; tapup; shot r12-fmt-before
-    ashift f; sleep 6; shot r12-fmt; texts r12-fmtx >/dev/null; FT=$(grep -cE 'text="Formatted"' "$OUT/r12-fmtx.xml")
-    ctrl s; sleep 4
+    ashift f; sleep 0.5
+    FT=$(toastpoll r12-fmtx 'Formatted|Nothing to format|Failed: |Language features work'); FM=$(msgof r12-fmtx 'Formatted|Nothing to format|Failed: |Language features work'); shot r12-fmt
+    ctrl s; sleep 0.5
+    S1=$(toastpoll r12-fmts 'Uploaded|Upload failed|again to overwrite'); SM=$(msgof r12-fmts 'Uploaded|Upload failed|again to overwrite')
+    if [ "$S1" = 1 ] && echo "$SM" | grep -q 'again to overwrite'; then
+      ARMED=yes; ctrl s; sleep 0.5; toastpoll r12-fmts2 'Uploaded|Upload failed' >/dev/null; SM2=$(msgof r12-fmts2 'Uploaded|Upload failed')
+    else ARMED=no; SM2=$SM; fi
+    UP=$(echo "$SM2" | grep -c 'Uploaded')
     F1=$(grep -cE '^ +return 1' /home/qa/f.ts 2>/dev/null || true)
-    res R12-FORMAT "unformatted f.ts (body at column 1) -> Alt+Shift+F: toast 'Formatted'=$FT -> Ctrl+S: the server file now indents the body (${F1:-0} indented line)" $([ "$FT" -ge 1 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
+    res R12-FORMAT "unformatted f.ts (body at column 1) -> Alt+Shift+F (toast='$FM', seen=$FT) -> Ctrl+S (save toast='$SM2', overwrite guard armed=$ARMED): the server file now indents the body (${F1:-0} indented line)" $([ "$FT" = 1 ] && [ "$UP" -ge 1 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
   fi
 
   # ===== R12-COMP: member completion for a typed object comes from the server (the same probe accept_rows uses:
