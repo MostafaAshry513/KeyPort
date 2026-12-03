@@ -515,6 +515,6 @@ class LspClient(
         fun stripCodeFences(s: String): String =
             s.lineSequence().filterNot { FENCE_LINE.matches(it.trim()) }.joinToString("\n").trim()
 
-        private val FENCE_LINE = Regex("^```\\w*$")
+        private val FENCE_LINE = Regex("^```[^`\\s]*$")
     }
 }
