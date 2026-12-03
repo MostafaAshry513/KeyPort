@@ -13,6 +13,12 @@ class HoverFenceTest {
         assertEquals("```ts add(a)```", LspClient.parseHover(mapOf("contents" to "```ts add(a)```"))?.text)
     }
 
+    @Test fun fenceTagsWithSymbolsAreDropped() {
+        for (tag in listOf("c++", "objective-c", "c#", "")) {
+            assertEquals("int f()", LspClient.parseHover(mapOf("contents" to "```" + tag + "\nint f()\n```"))?.text)
+        }
+    }
+
     @Test fun plainTextIsUnchanged() {
         assertEquals("x: int", LspClient.parseHover(mapOf("contents" to "x: int"))?.text)
     }
