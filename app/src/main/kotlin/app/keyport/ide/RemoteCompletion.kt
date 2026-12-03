@@ -20,7 +20,15 @@ class RemoteCompletionLanguage(
     private val base: TextMateLanguage,
     private val client: () -> LspClient?,
     private val uri: String,
+    private val sync: (String) -> Unit,
 ) : Language by base {
+
+    private companion object { const val MAX_SOURCE = 500_000 }
+
+    // Diagnostics sync (lintTask) is debounced 800 ms, so the server's copy can lag the keystroke that
+    // triggered completion; send the current text first. Requests and notifications share one stream,
+    // so the completion below always sees this text. Deduped so normal typing does not resend.
+    @Volatile private var lastSynced: String? = null
 
     override fun requireAutoComplete(
         content: ContentReference,
@@ -30,8 +38,11 @@ class RemoteCompletionLanguage(
     ) {
         val c = runCatching { client() }.getOrNull()
         if (c == null || !c.isRunning) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
-        val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
+        val txt = content.reference.toString()
+        if (txt.length > MAX_SOURCE) { base.requireAutoComplete(content, position, publisher, extraArguments); return }
         try {
+            if (txt != lastSynced) { sync(txt); lastSynced = txt }
+            val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
             for (i in c.completionBlocking(uri, position.line, position.column).take(50)) {
                 publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, plainInsert(i)).kind(kindOf(i.kind)))
             }
