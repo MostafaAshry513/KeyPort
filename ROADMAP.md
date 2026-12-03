@@ -125,7 +125,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R09 | Replace in files, regex search | 1.4 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
 | R10 | Tasks and run configs | 1.9 | v0.28 | - |
 | R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.1 | - | - |
-| R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.1 | - | - |
+| R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.1 | v0.28.5 | - |
 | R13 | Code folding and breadcrumbs | 2.8 | - | - |
 | R14 | Debugging basics | 1.9 | - | - |
 | R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.5 | - | - |

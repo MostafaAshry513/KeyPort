@@ -10,7 +10,7 @@ Verified steps: F01, F03, F04, F05, F09, F10, F11, F15, F16, F18, F19, F21, R01b
 
 Built, waiting for QA: F02, F06, F07, F08, F12, F13, F14, F17, F20, F22, R01a, R03, R04, R10
 
-Not started: R11, R12, R13, R14, R15, R16, R17
+Not started: R11, R13, R14, R15, R16, R17
 
 kp-rtl (R15 part 1): RtlScreenshotTest renders Arabic and mixed Arabic/Latin lines and checks edit commands and caret offsets on them; build.yml keeps the unit-test screenshots as an artifact (unit-screenshots). Build run 46757980671 green. Screenshot reviewed: Arabic letters join and shape correctly, mixed lines keep Latin runs left-to-right and Arabic runs right-to-left, numerals and quotes sit in the right place. Not yet checked on a device: caret movement and selection across direction changes with the arrow keys, and Arabic through the soft keyboard in the palette and find bars.
 
@@ -71,3 +71,4 @@ kp-exits: command palette, find/replace bar and go-to-line bar each have a vecto
 - 2026-12-03: git marks in wrap mode draw one rect per hunk (continuous bar through wrapped rows) - kp-gitmarks-rect; GIT-WRAP frames + perf green (gitmarks 5000-line diff 47ms, drawmarks 2-6ms/frame).
 - 2026-12-03 completion-accept: Enter commits/Esc dismisses/Tab indents + selection guards; QA-signed (accept_rows 17/17 run 47172760385, qa_release 0 FAIL run 47175741289, build 47154745625 @ fd95f96)
 - 2026-12-03 merged kp-completion-flip (QA-signed): completion popup flips above the caret when the IME leaves no room (flush at the caret row top, never under the status bar), below-caret popup never starts above the editor top, popup dismisses on rotation/IME resize, selected row derived from the popup text colour at 20% alpha (contrast in all 4 themes). Gate 47196096497/47199167777/47202142554 on builds 47194682527/47200155520 @ 8765819, accept_rows 17/17 run 47192063394, merge 3198e34
+- 2026-12-04 merged kp-ime-restore2 (QA-signed, gate run 47224598299 on 9e810ac, 9/9 PASS): closing Settings restores the keyboard from an app-observed keyboardUp flag (insets animation ends + editor/terminal tap-shows + both restores), NOT a rootWindowInsets snapshot, which reads full IME height at Settings-open even when the user had it down. By design: palette -> Settings -> close drops the keyboard (the palette bridge raised it, it was not the user's). Accepted trade-offs: a silent showSoftInput failure leaves keyboardUp true until the next cycle; bridgeIme can stay set until the next hide end; restoreShowPending ignores hide ends up to 1 s after a restore. Backlog: palette open + rail Settings + Esc leaves the palette without keyboard (pre-existing); Ctrl+Shift+P is swallowed by the terminal (by contract, own branch).
