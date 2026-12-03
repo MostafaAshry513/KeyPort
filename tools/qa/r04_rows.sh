@@ -57,7 +57,10 @@ adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | 
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
 # runner-side state: a clean home with only .ssh (dir) and our empty r04 dir -> rows: 0=.ssh, 1=r04
-sudo -u qa bash -c 'cd /home/qa && rm -rf .git tracked.txt r04 && mkdir r04'
+# (the runner image pollutes ~ with .cache/.cargo/bin/env... which would push r04 off the visible tree rows;
+# uiautomator only dumps visible rows, so every row we drive must be on screen)
+sudo find /home/qa -mindepth 1 -maxdepth 1 ! -name .ssh -exec rm -rf {} +
+sudo -u qa mkdir -p /home/qa/r04
 R() { sudo test "$1" "$2" && echo 1 || echo 0; }     # R -e / -d path on the runner
 
 # ssh key + target, same as ssh_rows
@@ -78,11 +81,12 @@ waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd
 # T04-OPEN: Alt+E shows the server tree, r04 listed
 rtree; waitdump 'r04' 20; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
+shot r04-open
 res T04-OPEN "Alt+E shows the server tree over SFTP (r04 listed)" $OK "r04 in tree: $([ $PL = 0 ] && echo yes || echo no)"
 
 # T04-NEW: select r04 (row 1), n -> New file -> ra.txt on the server
-top; key j; sleep 1; key n; sleep 1
-texts p1 >/dev/null; grep -q 'New file' "$OUT/p1.xml"; PL=$?
+top; key j; sleep 1; key n
+waitdump 'New file' 5; PL=$?; cp /tmp/wd.txt "$OUT/p1.xml" 2>/dev/null
 txt ra.txt; key enter; sleep 5
 ON=$(R -e /home/qa/r04/ra.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
@@ -97,8 +101,8 @@ OK=0; [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
 res T04-COLLIDE "creating an existing remote name is refused, nothing overwritten" $OK "ra.txt count: $CNT; sentinel intact: $SNT; frame r04-collide.png"
 
 # T04-NEWFOLDER: Shift+N -> New folder -> db on the server
-cshift e; sleep 2; top; key j; sleep 1; adb shell input keycombination $SHIFT ${K[n]}; sleep 1
-texts p2 >/dev/null; grep -q 'New folder' "$OUT/p2.xml"; PL=$?
+cshift e; sleep 2; top; key j; sleep 1; adb shell input keycombination $SHIFT ${K[n]}
+waitdump 'New folder' 5; PL=$?; cp /tmp/wd.txt "$OUT/p2.xml" 2>/dev/null
 txt db; key enter; sleep 5
 ON=$(R -d /home/qa/r04/db)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
@@ -112,24 +116,24 @@ res T04-EXPAND "Right expands the remote folder (db, ra.txt listed)" $OK "childr
 
 # rows now: 0=.ssh, 1=r04, 2=db, 3=ra.txt
 # T04-RENAME: F2 on ra.txt -> rb.txt on the server
-top; key j; key j; key j; sleep 1; adb shell input keyevent 132; sleep 1
-texts p4 >/dev/null; grep -q 'Rename to' "$OUT/p4.xml"; PL=$?
+top; key j; key j; key j; sleep 1; adb shell input keyevent 132
+waitdump 'Rename to' 5; PL=$?; cp /tmp/wd.txt "$OUT/p4.xml" 2>/dev/null
 clearq; txt rb.txt; key enter; sleep 5
 OLD=$(R -e /home/qa/r04/ra.txt); NEW=$(R -e /home/qa/r04/rb.txt)
 OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
 res T04-RENAME "F2 renames the remote file on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); rb.txt there: $NEW"
 
 # T04-DEL: Delete on rb.txt, y -> gone on the server
-cshift e; sleep 2; top; key j; key j; key j; sleep 1; key fdel; sleep 1
-texts p5 >/dev/null; grep -q 'Delete rb.txt' "$OUT/p5.xml"; PL=$?
+cshift e; sleep 2; top; key j; key j; key j; sleep 1; key fdel
+waitdump 'Delete rb.txt' 5; PL=$?; cp /tmp/wd.txt "$OUT/p5.xml" 2>/dev/null
 txt y; key enter; sleep 5
 ON=$(R -e /home/qa/r04/rb.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
 res T04-DEL "Delete asks for y and removes the remote file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); rb.txt gone: $([ "$ON" = 0 ] && echo yes || echo no)"
 
 # T04-DELDIR: Delete on the empty db folder, y -> gone (rows: 0=.ssh, 1=r04, 2=db)
-cshift e; sleep 2; top; key j; key j; sleep 1; key fdel; sleep 1
-texts p6 >/dev/null; grep -q 'Delete db' "$OUT/p6.xml"; PL=$?
+cshift e; sleep 2; top; key j; key j; sleep 1; key fdel
+waitdump 'Delete db' 5; PL=$?; cp /tmp/wd.txt "$OUT/p6.xml" 2>/dev/null
 txt y; key enter; sleep 5
 ON=$(R -d /home/qa/r04/db)
 OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
@@ -140,11 +144,12 @@ sudo -u qa touch /home/qa/r04/rc.txt
 cshift e; sleep 2; key r; sleep 5
 texts p7 >/dev/null; grep -q 'rc.txt' "$OUT/p7.xml"; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
+shot r04-refresh
 res T04-REFRESH "r refreshes the remote tree: externally created rc.txt appears" $OK "rc.txt in tree: $([ $PL = 0 ] && echo yes || echo no)"
 
 # T04-DELCANCEL: Delete answered n keeps the remote file (rows: 0=.ssh, 1=r04, 2=rc.txt)
-cshift e; sleep 2; top; key j; key j; sleep 1; key fdel; sleep 1
-texts p8 >/dev/null; grep -q 'Delete rc.txt' "$OUT/p8.xml"; PL=$?
+cshift e; sleep 2; top; key j; key j; sleep 1; key fdel
+waitdump 'Delete rc.txt' 5; PL=$?; cp /tmp/wd.txt "$OUT/p8.xml" 2>/dev/null
 txt n; key enter; sleep 4
 ON=$(R -e /home/qa/r04/rc.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
