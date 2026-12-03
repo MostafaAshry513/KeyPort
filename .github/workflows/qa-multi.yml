@@ -162,10 +162,6 @@ jobs:
           path: split-out/
           if-no-files-found: warn
 
-      - name: Summary
-        if: always()
-        run: |
-
   merge:
     needs: rows
     if: always()
