@@ -81,10 +81,11 @@ top() { for i in $(seq 1 20); do key k; done; }                       # clamp se
 waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd.txt 2>/dev/null; grep -q "$1" /tmp/wd.txt && return 0; sleep 2; done; return 1; }
 
 # T04-OPEN: the remote tree opens over SFTP and lists the test dir (retry the toggle once: the first SFTP connect can outlive one poll)
+adb shell input tap 60 290; sleep 2; shot r04-searchpanel   # start from a NON-Explorer panel (Search rail icon): the remote tree command must switch the sidebar to Explorer
 rtree
 # one toggle only, generous poll: the first SFTP connect took ~60s in v5 and >135s in v6; a blind retry toggle can cancel a connecting tree
 # NO retry: Alt+E / the palette command is a TOGGLE, a second one closes the tree (the v6-v9 failure)
-waitdump '.aaa' 60; PL=$?
+waitdump 'SFTP /' 120 && waitdump '.aaa' 10; PL=$?
 SFTL=$(adb logcat -d 2>/dev/null | grep 'KeyPort : sftp' | tail -3 | tr '\n' ';')
 shot r04-open
 OK=0; [ $PL = 0 ] && OK=1
@@ -136,7 +137,11 @@ res T04-RENAME "F2 renames the remote file on the server" $OK "prompt: $([ $PL =
 cshift e; sleep 2; top; key j; key j; sleep 1; key fdel
 waitdump 'Delete rb.txt' 5; PL=$?; cp /tmp/wd.txt "$OUT/p5.xml" 2>/dev/null
 txt y; key enter; sleep 5
+# focus returns to the TREE after the prompt (no cshift e): j/k must still move selection, sidebar still open
+shot r04-afterdel; key j; key k; sleep 1; texts afterdel >/dev/null
+grep -q 'SFTP /' "$OUT/afterdel.xml"; SBO=$?
 ON=$(R -e $D/rb.txt)
+res T04-TREEFOCUS "after a remote delete confirm the sidebar tree stays open and keeps focus (SFTP header on screen, j/k sent without refocus)" $([ $SBO = 0 ] && echo 1 || echo 0) "sidebar header present: $([ $SBO = 0 ] && echo yes || echo no); frame r04-afterdel.png"
 OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
 res T04-DEL "Delete asks for y and removes the remote file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); rb.txt gone: $([ "$ON" = 0 ] && echo yes || echo no)"
 
