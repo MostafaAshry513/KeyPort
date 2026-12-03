@@ -44,12 +44,33 @@ class RemoteCompletionLanguage(
         try {
             if (c !== lastClient || txt != lastSynced) { sync(txt); lastSynced = txt; lastClient = c }
             val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
-            for (i in c.completionBlocking(uri, position.line, position.column).take(50)) {
+            // LSP servers return the whole member/global list and expect the client to filter by the
+            // typed prefix, and sora shows provider items unfiltered - publishing the raw list lets
+            // Enter commit an unrelated item over what was typed (e.g. "alpha" over "z"). Keep prefix
+            // matches (label or filterText, case-insensitive) first, then subsequence matches, both in
+            // server order, and cap after filtering so unrelated globals cannot push real hits past 50.
+            // An empty result publishes nothing (the popup closes) rather than the unfiltered list.
+            val p = prefix.toString()
+            val items = c.completionBlocking(uri, position.line, position.column)
+            val pref = items.filter { matchesPrefix(it, p) }
+            val sub = items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) }
+            for (i in (pref + sub).take(50)) {
                 publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, plainInsert(i)).kind(kindOf(i.kind)))
             }
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
+    }
+
+    private fun matchesPrefix(i: app.keyport.ide.CompletionItem, p: String): Boolean =
+        p.isEmpty() || i.label.startsWith(p, true) || i.filterText?.startsWith(p, true) == true
+
+    private fun matchesSubsequence(i: app.keyport.ide.CompletionItem, p: String): Boolean {
+        if (p.isEmpty()) return true
+        val t = i.filterText ?: i.label
+        var k = 0
+        for (ch in t) if (k < p.length && ch.lowercaseChar() == p[k].lowercaseChar()) k++
+        return k == p.length
     }
 
     private fun plainInsert(i: app.keyport.ide.CompletionItem): String {
