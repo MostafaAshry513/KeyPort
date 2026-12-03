@@ -212,6 +212,13 @@ if want FOLD12; then
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; tapt fo_a2 '^Documents$'; tapt fo_b2 '^kpproj$'; tapt fo_c2 'USE THIS FOLDER|Use this folder'; tapt fo_d2 '^ALLOW$|^Allow$'
 tapt tr_fold2 '^ *fold.py$'; want_close
+# the pristine reload ran blind on a slow runner (anrfix gate 47146762509: Welcome tab, every later row lost its keys): verify the fold.py tab, redo the chain up to twice
+for rr in 1 2; do texts fxv | grep -q '^fold.py$' && break
+  echo "fixture reset retry $rr (fold.py tab missing)" >> "$OUT/results.md"
+  adb shell am force-stop com.google.android.documentsui; fresh clear
+  cshift o; tapt fo_a3 '^Documents$'; tapt fo_b3 '^kpproj$'; tapt fo_c3 'USE THIS FOLDER|Use this folder'; tapt fo_d3 '^ALLOW$|^Allow$'
+  tapt tr_fold4 '^ *fold.py$'; want_close
+done
 shot 221z-fixture-reset
 # 12 tap gutter arrow / fold marker (coordinates are provisional: device is ~1080 wide, line 1 at y~252, line pitch ~40, gutter x~15, tree hidden)
 unfoldall; goto 1
