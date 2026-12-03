@@ -35,7 +35,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | R01a large file policy | 2 MB light mode, 12 MB read-only | y | - | - | R01 x2 |
 | R01b windowed viewer | Ctrl+G in a 12 MB file | y | - | - | R01b |
 | R02 completion popup, signature | signature bar for len( | y | - | - | F16 (signature row) |
-| R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | - | - | - | TREE (tap only); keyboard ops not covered |
+| R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03 x10 (kbd ops asserted on disk + dump; toasts judged in frames) |
 | R04 remote tree in sidebar | Alt+E, remote create/rename/delete | y | - | y | F11 (Alt+E only); ops not covered |
 | R05 multiple terminals, copy mode | second terminal, switch, copy, search, close | y | - | - | R05 x3 |
 | R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06 x8 |
