@@ -198,21 +198,21 @@ adb shell input keyevent 111; sleep 1
 adb shell input keycombination $CTRL 123; sleep 1; key enter; key enter
 for i in 1 2 3 4 5 6; do txt "# pad"; key enter; done
 for i in 1 2 3 4 5 6 7; do adb shell input keyevent 19; sleep 0.3; done   # caret up 7: clean empty line, 7 rows above EOF
-adb shell input keyevent 4; sleep 2                                       # IME down AFTER all navigation (the goto dialog raises it)
+imeup && adb shell input keyevent 4; sleep 2                              # IME down AFTER all navigation; press BACK only when the IME is up, else BACK exits the app (run 47196096497 home-screen cascade)
 IMEP0=$(imeup && echo yes || echo no)
 txt "os"; adb shell input keyevent 56; sleep 3                            # tall os. list; input text does not raise the IME
 IMEP1=$(imeup && echo yes || echo no)
 shot side-below-port; LBP=$(stlnr sbp)
 adb shell input keyevent 111; sleep 1
 land; sleep 2
-adb shell input keyevent 4; sleep 2
+imeup && adb shell input keyevent 4; sleep 2
 IMEL0=$(imeup && echo yes || echo no)
 adb shell input keyevent 67; sleep 1; adb shell input keyevent 56; sleep 3  # retype the dot: the layout change dismissed the popup
 IMEL1=$(imeup && echo yes || echo no)
 shot side-below-land
 adb shell input keyevent 111; sleep 1; port; sleep 2
 LB=$(stlnr sbl)
-res ACCEPT-SIDE-BELOW "IME down VERIFIED via dumpsys (port: pre=$IMEP0 at-shot=$IMEP1; land: pre=$IMEL0 at-shot=$IMEL1; expect all no), caret on a clean empty line in the lowest visible rows (7 rows above EOF; status port='$LBP' land-after-rotate-back='$LB'), tall os. list BELOW the caret (side-below-port.png side-below-land.png): the list either flips above the caret or stays INSIDE the editor - bottom edge at or above the status line, never over the IME or the system bar, top never above the editor top (frames judged)" $([ "$IMEP0" = no ] && [ "$IMEP1" = no ] && [ "$IMEL0" = no ] && [ "$IMEL1" = no ] && echo 1 || echo 0) "see side-below-port.png side-below-land.png"
+res ACCEPT-SIDE-BELOW "IME down VERIFIED via dumpsys (port: pre=$IMEP0 at-shot=$IMEP1; land: pre=$IMEL0 at-shot=$IMEL1; expect all no), caret on a clean empty line in the lowest visible rows (7 rows above EOF; status port='$LBP' land-after-rotate-back='$LB', both expect non-empty - an empty read means the app was backgrounded), tall os. list BELOW the caret (side-below-port.png side-below-land.png): the list either flips above the caret or stays INSIDE the editor - bottom edge at or above the status line, never over the IME or the system bar, top never above the editor top (frames judged)" $([ "$IMEP0" = no ] && [ "$IMEP1" = no ] && [ "$IMEL0" = no ] && [ "$IMEL1" = no ] && [ -n "$LBP" ] && [ -n "$LB" ] && echo 1 || echo 0) "see side-below-port.png side-below-land.png"
 
 # ACCEPT-SIDE-RIGHT: follow-cursor mode (landscape editor >= 500dp) with the caret near the right edge:
 # the popup must stay fully on screen (the horizontal clamp is in updateCompletionWindowPosition now
