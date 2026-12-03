@@ -104,9 +104,11 @@ object Syntax {
         else -> "Plain text"
     }
 
-    fun language(scope: String?, filePath: String? = null): Language {
+    fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
         if (scope == null) return EmptyLanguage()
         val base = TextMateLanguage.create(scope, true)
-        return if (scope == "source.python") PythonLanguage(base, filePath) else base
+        if (scope == "source.python") return PythonLanguage(base, filePath)
+        if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
+        return base
     }
 }

@@ -17,9 +17,16 @@ on:
         description: Optional previous Build debug APK run ID (upgrade path OLD apk, used by qa_release.sh)
         required: false
         default: ''
+      shards:
+        description: "fold_rows.sh only: 4 = run rows across 4 parallel jobs and merge; anything else = one serial run"
+        default: '1'
+      rows:
+        description: "fold_rows.sh only, targeted per-edit check: space-separated block tags (e.g. 'FOLD1 FOLD2 FOLD3'), one serial job, no matrix. Empty = every block. Use shards=4 with empty rows for the full per-feature / pre-merge gate."
+        default: ''
 
 jobs:
   split:
+    if: ${{ !(inputs.script == 'fold_rows.sh' && inputs.shards == '4') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -147,6 +154,8 @@ jobs:
 
       - name: Run split rows on pinned APK
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHARD_ROWS: ${{ inputs.rows }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
@@ -168,3 +177,193 @@ jobs:
         if: always()
         run: |
           { echo '## KeyPort Fold QA'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # 4 shards, tested shape: do NOT raise the concurrency (max-parallel) past the shard count.
+  # Every shard is its own runner VM with its own emulator; on a starved runner fleet the emulator
+  # gets input-dispatch ANRs during app start (sharding gate, Dec 3: shard A's app was killed by an
+  # ANR dialog, serial control lost keystrokes to one). fold_rows.sh now taps 'Wait' only, but more
+  # concurrent emulators still raises the odds of a starved runner. If ANR flakes return, cut to 3
+  # shards rather than add more. timeout-minutes is 60 (45 was sized for healthy runners).
+  shard:
+    if: ${{ inputs.script == 'fold_rows.sh' && inputs.shards == '4' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        shard: [A, B, C, D]
+        include:
+          - shard: A
+            rows: "FOLD0 FOLD1 FOLD2 FOLD3 FOLD4 FOLD6"
+          - shard: B
+            rows: "FOLD5 FOLD7 FOLD8 FOLD9"
+          - shard: C
+            rows: "FOLD10 FOLD11 FOLD13 FOLD14"
+          - shard: D
+            rows: "FOLD12"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            const build = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
+              throw new Error(`build run ${runId} is not a successful completed Build debug APK run`);
+            }
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Run fold_rows shard ${{ matrix.shard }} on pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHARD_ROWS: ${{ matrix.rows }}
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/fold_rows.sh apk/app-debug.apk split-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: split-results-${{ matrix.shard }}
+          path: split-out/
+          if-no-files-found: warn
+
+  merge:
+    needs: shard
+    if: always() && inputs.script == 'fold_rows.sh' && inputs.shards == '4'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: split-results-*
+          path: shards
+
+      - name: Union shard rows and assert full coverage
+        run: |
+          mkdir -p split-out
+          python3 - <<'MERGEPY'
+          import glob, os, re, shutil, sys
+          canonical = [("FOLD0",1),("FOLD1",1),("FOLD2",1),("FOLD3",1),("FOLD3",2),("FOLD4",1),
+                       ("FOLD5",1),("FOLD6",1),("FOLD7",1),("FOLD8",1),("FOLD9",1),("FOLD10",1),
+                       ("FOLD11",1),("FOLD12",1),("FOLD12",2),("FOLD12",3),("FOLD12",4),("FOLD12",5),
+                       ("FOLD13",1),("FOLD14",1)]
+          rows = {}      # id -> list of row lines, in shard order A,B,C,D
+          diag = {}      # shard -> diagnostic lines
+          shards_found = []
+          for d in sorted(glob.glob('shards/split-results-*')):
+              sh = d.rsplit('-',1)[-1]
+              rp = os.path.join(d,'results.md')
+              if not os.path.exists(rp):
+                  continue
+              shards_found.append(sh)
+              for line in open(rp, errors='replace'):
+                  line = line.rstrip('\n')
+                  m = re.match(r'^\| (FOLD\d+) \|', line)
+                  if m:
+                      rows.setdefault(m.group(1), []).append(line)
+                  elif line.strip() and not line.startswith('| Step |') and not line.startswith('| --- |'):
+                      diag.setdefault(sh, []).append(line)
+              # evidence files: per-row PNGs are unique across shards; colliding scratch files get the shard suffix
+              for f in os.listdir(d):
+                  src = os.path.join(d, f)
+                  dst = os.path.join('split-out', f)
+                  if f == 'results.md':
+                      continue
+                  if os.path.exists(dst):
+                      base, ext = os.path.splitext(f)
+                      dst = os.path.join('split-out', f'{base}-shard{sh}{ext}')
+                  shutil.copy2(src, dst)
+          out = ['| Step | Feature | Result | Evidence |', '| --- | --- | --- | --- |']
+          missing = 0
+          for rid, occ in canonical:
+              pool = rows.get(rid, [])
+              if len(pool) >= occ:
+                  out.append(pool[occ-1])
+              else:
+                  missing += 1
+                  out.append(f'| MERGE | expected row {rid} (occurrence {occ}) missing from the shard artifacts | FAIL | shard coverage gap: shards present = {",".join(shards_found) or "none"} |')
+          extra = sum(len(v) for v in rows.values()) - (len(canonical) - missing)
+          if extra > 0:
+              out.append(f'| MERGE | {extra} unexpected extra row(s) across shards | FAIL | duplicate or unknown row ids |')
+          out.append('')
+          for sh in sorted(diag):
+              out.append(f'--- shard {sh} diagnostics ---')
+              out.extend(diag[sh])
+          open('split-out/results.md','w').write('\n'.join(out) + '\n')
+          print('\n'.join(out))
+          if missing or extra > 0:
+              sys.exit(1)
+          if any('| FAIL |' in r for r in out):
+              sys.exit(1)
+          MERGEPY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: split-results
+          path: split-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort Fold QA (4 shards, merged)'; echo; echo "APK from build run ${{ inputs.build_run_id }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
