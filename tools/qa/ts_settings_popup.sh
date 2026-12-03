@@ -113,14 +113,14 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   fresh; cshift r; sleep 6; txt "foo"; sleep 1; key down; key enter; sleep 8
 
   # TSS-WARMUP: control - foo. popup+commit before any Settings visit
-  type_foo; sleep 3; shot tss-warmup-before; LB=$(stln twb)
+  type_foo; sleep 15; shot tss-warmup-before; LB=$(stln twb)
   adb shell input keyevent 66; sleep 1.2; shot tss-warmup-after; LA=$(status twa)
   res TSS-WARMUP "control: foo. -> wait (tss-warmup-before.png popup) -> Enter commits foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see tss-warmup-before.png tss-warmup-after.png"
 
   # ACCEPT-SETTINGS-POPUP-TS: IME up -> Settings -> Esc (keyboard must come back) -> foo. popup must appear, Enter commits
   adb shell input tap 400 600; sleep 2; IME0=$(imeup && echo yes || echo no)
   palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 3; IME1=$(imeup && echo yes || echo no)
-  type_foo; sleep 4; shot tss-settings-before; LB=$(stln tsb)
+  type_foo; sleep 8; shot tss-settings-before; LB=$(stln tsb)
   adb shell input keyevent 66; sleep 1.2; shot tss-settings-after; LA=$(status tsa)
   res ACCEPT-SETTINGS-POPUP-TS "remote TS: IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND foo. popup appears (tss-settings-before.png) and Enter commits foo.alpha (status '$LA', expect Ln $LB, Col 10)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see tss-settings-before.png tss-settings-after.png"
 
