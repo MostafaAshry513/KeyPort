@@ -105,6 +105,11 @@ res TS-INSTALL "runner host has node ($NODEV) and typescript-language-server on 
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   fresh; cshift r; sleep 3; sleep 3; txt "foo"; sleep 1; key down; key enter; sleep 8
+  # Prime the TS server: one throwaway foo. on the last (empty) line, wait 5s for the cold tsserver, then
+  # remove it - the first gated row must not race a cold server (run 47169764532: CLEAN/RESTART found no
+  # popup at the 1.5s/3s waits while every later row passed on the same build).
+  adb shell input keycombination $CTRL 123; sleep 1; key f; key o; key o; adb shell input keyevent 56; sleep 5
+  adb shell input keyevent 67; sleep 0.4; adb shell input keyevent 67; sleep 0.4; adb shell input keyevent 67; sleep 0.4; adb shell input keyevent 67; sleep 1
   # Completion-accept repro rows (QA, after the ts-restart-completion frame): every key is logged in the
   # row text and a frame is taken after each step. Status-bar Ln/Col is the hard signal: an Enter that
   # commits a completion keeps the line and moves the column; an Enter that inserts a newline is Ln+1, Col 1.
@@ -122,7 +127,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   PIDB=$(pgrep -f typescript-language-server | sort -n | tr '\n' ','); sudo pkill -f typescript-language-server; sleep 3; PIDK=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56
   for i in $(seq 1 15); do sleep 2; pgrep -f typescript-language-server >/dev/null && break; done
-  adb shell input keyevent 67; sleep 0.6; adb shell input keyevent 56; sleep 3; shot accept-restart-before; LB=$(stln arb)   # retype the dot to retrigger completion - Ctrl+Space is the IME-switch shortcut and can be swallowed
+  adb shell input keyevent 67; sleep 0.6; adb shell input keyevent 56; sleep 6; shot accept-restart-before; LB=$(stln arb)   # retype the dot to retrigger completion - Ctrl+Space is the IME-switch shortcut and can be swallowed
   adb shell input keyevent 66; sleep 1.2; shot accept-restart-after; LA=$(status ara)
   PIDA=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   res ACCEPT-RESTART "server killed (pid before=$PIDB after-kill='$PIDK' restarted=$PIDA), keys Ctrl+End Enter f o o period -> wait for restart -> DEL period (retype the dot to retrigger; Ctrl+Space avoided, it is the IME-switch shortcut) -> Enter: commits foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && [ -n "$PIDA" ] && [ "$PIDB" != "$PIDA" ] && echo 1 || echo 0) "see accept-restart-before.png accept-restart-after.png"
