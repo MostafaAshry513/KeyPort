@@ -186,11 +186,23 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   shot accept-mid-before; LB=$(stln amb)
   adb shell input keyevent 66; sleep 1.2; shot accept-mid-after; LA=$(status ama)
   res ACCEPT-MID "mid-identifier: foo.alpha typed, caret 3 left between al and pha, Ctrl+Space (IME-switch shortcut, may be swallowed - harness caveat) -> wait 2s (accept-mid-before.png) -> Enter: foo.alpha, no doubled letters (status '$LA', expect Ln $LB, Col 10; ACCEPT-FILE greps alphalpha=0)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see accept-mid-before.png accept-mid-after.png"
+  # ACCEPT-MID-OTHER: mid-identifier accept of a DIFFERENT item keeps the old tail (documented limit of the
+  # insert/replace handling). foo.alpha typed, caret moved 4 left to right after the dot (an "al|pha" caret
+  # filters the list to alpha only, so the different item is picked from the dot position), Ctrl+Space,
+  # Down x2 (lands on beta whether the selection started at -1 or 0), Enter: beta inserted, old tail stays.
+  # keys: Ctrl+End, Enter, f o o period a l p h a, Left x4, Ctrl+Space, [wait 2s, frame], Down x2, Enter, [frame]
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; key a; key l; key p; key h; key a
+  adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4
+  adb shell input keycombination $CTRL 62; sleep 2
+  shot accept-midother-before; LB=$(stln amob)
+  adb shell input keyevent 20; sleep 0.5; adb shell input keyevent 20; sleep 0.5
+  adb shell input keyevent 66; sleep 1.2; shot accept-midother-after; LA=$(status amoa)
+  res ACCEPT-MID-OTHER "documentation row - foo.|alpha, Ctrl+Space, Down x2 to beta, Enter: beta inserted and the old tail alpha STAYS (status '$LA', expect Ln $LB, Col 9; ACCEPT-FILE greps foo.betalpha=1)" $(echo "$LA" | grep -q "Ln $LB, Col 9" && echo 1 || echo 0) "see accept-midother-before.png accept-midother-after.png"
   # ACCEPT-FILE: Ctrl+S, then the host file proves the line texts: z survived, no alphafoo artifact,
   # foo.alpha x4 (CLEAN, RESTART, AL, MID), foo.beta x1 (FUZZY), foo. x1 (ESC), foo.zz x1 (ZZ), foo.zz+indent x1 (TAB).
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 5
-  FZ=$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep -c 'alphafoo' /home/qa/foo.ts || true); NG=$(grep -c 'alphalpha' /home/qa/foo.ts || true); NA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts); NB=$(grep -c '^foo\.beta$' /home/qa/foo.ts); ND=$(grep -c '^foo\.$' /home/qa/foo.ts); NZ=$(grep -c '^foo\.zz$' /home/qa/foo.ts); NZT=$(grep -cE '^foo\.zz[ \t]+$' /home/qa/foo.ts)
-  res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect 1), alphafoo-artifact=$FA (expect 0), alphalpha-artifact=$NG (expect 0), foo.alpha=$NA (expect 4: CLEAN+RESTART+AL+MID), foo.beta=$NB (expect 1: FUZZY), foo-dot=$ND (expect 1: ESC), foo.zz=$NZ (expect 1: ZZ), foo.zz+indent=$NZT (expect 1: TAB)" $([ "$FZ" = 1 ] && [ "$FA" = 0 ] && [ "$NG" = 0 ] && [ "$NA" = 4 ] && [ "$NB" = 1 ] && [ "$ND" = 1 ] && [ "$NZ" = 1 ] && [ "$NZT" = 1 ] && echo 1 || echo 0) "tail: $(tail -14 /home/qa/foo.ts | tr '\n' '|')"
+  FZ=$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep -c 'alphafoo' /home/qa/foo.ts || true); NG=$(grep -c 'alphalpha' /home/qa/foo.ts || true); NA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts); NB=$(grep -c '^foo\.beta$' /home/qa/foo.ts); ND=$(grep -c '^foo\.$' /home/qa/foo.ts); NZ=$(grep -c '^foo\.zz$' /home/qa/foo.ts); NZT=$(grep -cE '^foo\.zz[ \t]+$' /home/qa/foo.ts); NBO=$(grep -c '^foo\.betalpha$' /home/qa/foo.ts)
+  res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect 1), alphafoo-artifact=$FA (expect 0), alphalpha-artifact=$NG (expect 0), foo.alpha=$NA (expect 4: CLEAN+RESTART+AL+MID), foo.beta=$NB (expect 1: FUZZY), foo-dot=$ND (expect 1: ESC), foo.zz=$NZ (expect 1: ZZ), foo.zz+indent=$NZT (expect 1: TAB), foo.betalpha=$NBO (expect 1: MID-OTHER)" $([ "$FZ" = 1 ] && [ "$FA" = 0 ] && [ "$NG" = 0 ] && [ "$NA" = 4 ] && [ "$NB" = 1 ] && [ "$ND" = 1 ] && [ "$NZ" = 1 ] && [ "$NZT" = 1 ] && [ "$NBO" = 1 ] && echo 1 || echo 0) "tail: $(tail -16 /home/qa/foo.ts | tr '\n' '|')"
 fi
 
 # ACCEPT-PY: the same accept test on a local Python file as the control (PythonCompletion: jedi, already
