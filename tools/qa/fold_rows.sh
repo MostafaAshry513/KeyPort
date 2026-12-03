@@ -108,6 +108,10 @@ goto()    { # retry the whole chain: a dialog that opens late eats the typed dig
   local n="$1" i
   for i in 1 2 3; do ctrl g; txt "$n"; key enter; [ "$(waitln "$n" 5)" = "$n" ] && return 0; key esc; refocus; done
   return 1; }
+pasteln() { # paste the clipboard into the current tab and echo the settled line count; retries an empty paste
+  local L i
+  for i in 1 2 3; do ctrl v; sleep 0.5; adb shell input keycombination $CTRL 123; L=$(stableln); [ -n "$L" ] && [ "$L" != 1 ] && break; done
+  echo "$L"; }
 unfoldall() { cshift p; sleep 0.5; txt "Unfold All"; waitnode pal 'Unfold All'; key enter; }
 palcmd()  { cshift p; sleep 0.5; txt "$1"; waitnode pal "$1"; key enter; }
 homek()   { adb shell input keyevent 122; }
@@ -131,7 +135,7 @@ if [ -z "$S0" ]; then # the chain ran blind (ANR dialog ate the keys): one full 
 fi
 echo "fixture status: $S0" >> "$OUT/results.md"
 # baseline line count of the fixture via paste into a new tab (used by FOLD4)
-adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; ctrl v; sleep 0.3; adb shell input keycombination $CTRL 123; NL0=$(stableln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
+adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; NL0=$(pasteln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
 res FOLD0 "fixture opens and paste baseline works (lines after Ctrl+End: $NL0)" $([ -n "$NL0" ] && echo 1 || echo 0) "see 201-baseline-paste.png; if 0 the tab handling (Ctrl+W on a dirty tab asks twice) needs tuning"
 want_open; tapt tr_fold2 '^ *fold.py$'; want_close
 
@@ -147,7 +151,7 @@ res FOLD3 "type at end of fold start line keeps the fold (goto 3, Down x2 expect
 ctrl h; sleep 0.5; txt "b = 2"; key tab; txt "b = 9"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 0.3; goto 4; key down; N=$(waitln 5); shot 213-fold3b
 res FOLD3 "Replace-all inside hidden text opens the fold (Down from line 4 expects Ln 5, got Ln $N)" $([ "$N" = 5 ] && echo 1 || echo 0) "see 213-fold3b.png"
 # 4 select-all + copy includes hidden lines
-unfoldall; goto 4; foldk; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; ctrl v; sleep 0.3; adb shell input keycombination $CTRL 123; N=$(stableln); shot 214-fold4
+unfoldall; goto 4; foldk; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; N=$(pasteln); shot 214-fold4
 res FOLD4 "select-all + copy with a fold copies hidden lines (last Ln $N, baseline $NL0, the typed # adds no line)" $([ -n "$N" ] && [ "$N" = "$NL0" ] && echo 1 || echo 0) "see 214-fold4.png"
 ctrl w; sleep 0.5; ctrl w; sleep 0.3; want_open; tapt tr_fold3 '^ *fold.py$'; want_close
 # 5 search a word only in hidden text
@@ -170,7 +174,7 @@ res FOLD9 "undo/redo across a fold: no crash, status sane (after undo $U, after 
 unfoldall; goto 9; foldk; goto 5; adb shell input keyevent 122
 adb shell input keycombination $CTRL 32; sleep 0.5; adb shell input keycombination $CTRL 32; sleep 0.5; adb shell input keycombination $CTRL 32; sleep 0.5
 B10=$(ST); txt "X"; waitst "$B10" >/dev/null; shot 220-fold10
-key esc; sleep 0.3; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; ctrl v; sleep 0.3
+key esc; sleep 0.3; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; P10=$(pasteln); echo "fold10 pasted lines: $P10" >> "$OUT/results.md"
 ctrl f; sleep 0.5; clrfind; txt "item"; waitnode findc '[0-9]+ */ *[0-9]+'; key enter; sleep 0.5; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 0.3; ctrl w; sleep 0.5; ctrl w; sleep 0.3; want_open; tapt tr_fold10 '^ *fold.py$'; want_close
 res FOLD10 "Ctrl+D x3 with a fold: hidden matches are skipped, no caret edits hidden text (after typing X over the carets, 'item' must still match exactly 2 times: lines 10 and 11; find shows '$FI', expects 1/2)" $([ "$FI" = "1/2" ] || [ "$FI" = "2/2" ] && echo 1 || echo 0) "220-fold10.png (carets at 5, 7, 14 only)"
 # 11 split view: folds are per pane
