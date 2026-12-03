@@ -104,5 +104,8 @@ adb shell input keyevent 111; sleep 1; goto 32; adb shell input keyevent 123; ca
 shot rtmc-sc0; sleep 0.5; shot rtmc-sc0b
 adb shell input swipe 700 900 700 600 400; sleep 1; shot rtmc-sc1; sleep 0.5; shot rtmc-sc1b
 adb shell input swipe 700 600 700 900 400; sleep 1; shot rtmc-sc2; sleep 0.5; shot rtmc-sc2b
+adb shell input swipe 700 900 700 600 400; sleep 2; shot rtmc-sc3; sleep 0.4; shot rtmc-sc3b; sleep 0.4; shot rtmc-sc3c; sleep 0.4; shot rtmc-sc3d
+adb shell input keyevent 111; sleep 1; adb shell input swipe 700 900 700 600 400; sleep 2; shot rtmc-c1; sleep 0.4; shot rtmc-c1b; sleep 0.4; shot rtmc-c1c; sleep 0.4; shot rtmc-c1d
+resm RT-MC-SCROLL-CTRL "control: after Esc (single caret on line 33) and one scroll, four captures 0.4s apart (rtmc-c1..c1d): the blue caret blinks into view in at least one. Same for the 2-caret state after another scroll (rtmc-sc3..sc3d): if the single-caret control shows the caret but the 2-caret state never shows the blue primary one, the primary caret is lost with multi-caret + scroll" 1 "see rtmc-c1*.png rtmc-sc3*.png"
 resm RT-MC-SCROLL "multi-caret on the Arabic lines 32/33 (End, Ctrl+Alt+Down, End): rtmc-sc0/sc0b carets drawn at line ends (b = second capture, blink phase); after scrolling the content up (rtmc-sc1/b) and back (rtmc-sc2/b) the same two carets are still at the line ends of the same two lines, not stuck at old screen positions" 1 "see rtmc-sc*.png"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
