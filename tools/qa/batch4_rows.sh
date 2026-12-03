@@ -105,13 +105,17 @@ tapt t '^ *sp.py$'; sleep 3; want_close
 
 # ===== batch4: rows QA still needed frames/asserts for =====
 adb shell settings put system accelerometer_rotation 0
-rot() { adb shell dumpsys window | grep -m1 -oE 'mCurrentRotation=[0-9]' | cut -d= -f2; }
-land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
-  for i in $(seq 1 12); do case "$(rot)" in 1|3) break;; esac; sleep 1; done
-  case "$(rot)" in 1|3) ;; *) adb shell settings put system user_rotation 1; sleep 4;; esac; sleep 2; }
-port() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
-  for i in $(seq 1 12); do [ "$(rot)" = 0 ] && break; sleep 1; done
-  [ "$(rot)" = 0 ] || { adb shell settings put system user_rotation 0; sleep 4; }; sleep 2; }
+is_land() { adb exec-out screencap -p > /tmp/kpwh.png 2>/dev/null; file /tmp/kpwh.png | grep -oE '[0-9]+ x [0-9]+' | awk -F' x ' '{exit !($1>$2)}'; }
+# settings put user_rotation sometimes silently does nothing on this AVD (v3/v4 first land()); verify with real
+# screencap pixels, retry the setting, then fall back to the emulator console rotate.
+land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2
+  for i in $(seq 1 5); do is_land && { echo "land: settings ok at try $i"; return 0; }; sleep 2; done
+  adb shell settings put system user_rotation 1; sleep 4; is_land && { echo "land: settings retry"; return 0; }
+  adb emu rotate; sleep 3; is_land && echo "land: emu rotate" || echo "land: FAILED"; is_land; }
+port() { adb shell settings put system user_rotation 0; sleep 2
+  for i in $(seq 1 5); do is_land || { echo "port: settings ok at try $i"; return 0; }; sleep 2; done
+  adb shell settings put system user_rotation 0; sleep 4; is_land || { echo "port: settings retry"; return 0; }
+  adb emu rotate; sleep 3; is_land && echo "port: FAILED" || echo "port: emu rotate"; is_land && return 1 || return 0; }
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 
 # fixtures: 200 long lines (wrap makes each take 2-3 rows), and 200 long Arabic lines
@@ -135,7 +139,7 @@ adb shell input tap 900 300; sleep 2; adb shell input tap 900 300; sleep 2.5
 IME1=$(imeup && echo yes || echo no); shot kpinset-ime-before
 palcmd "Settings: Open Settings"; sleep 3
 texts kis >/dev/null; SETA=$(grep -c 'Close settings' $OUT/kis.xml); IME2=$(imeup && echo yes || echo no)
-ROTA=$(rot); shot kpinset-ime-settings                                                    # (a)
+is_land && ROTA=landscape || ROTA=portrait; shot kpinset-ime-settings                                                    # (a)
 port; sleep 3; texts kisp >/dev/null; SETC=$(grep -c 'Close settings' $OUT/kisp.xml); shot kpinset-ime-port   # (c)
 land; sleep 3
 adb shell input keyevent 111; sleep 2                                        # Esc closes Settings (MainActivity.kt:1686)
