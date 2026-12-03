@@ -122,6 +122,12 @@ for m in re.finditer(r'<node [^>]*>',x):
 print(0,0,H)
 PYX
 }
+# ---- portrait: opening the soft keyboard must not move the editor top (only its bottom may shrink) ----
+port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
+shot ux2-kb-port-before; read PT0 PE0 PH0 <<< "$(edbounds kb0)"
+adb shell input tap 400 700; sleep 1.5; adb shell input tap 400 700; sleep 2.5; shot ux2-kb-port-after; read PT1 PE1 PH1 <<< "$(edbounds kb1)"
+res UX2-KBSHIFT "portrait: editor top is ${PT0}px before and ${PT1}px after the soft keyboard opens (must be equal; editor height ${PE0} -> ${PE1}px)" $([ "$PT0" -gt 0 ] && [ "$PT0" = "$PT1" ] && echo 1 || echo 0) "see ux2-kb-port-before.png ux2-kb-port-after.png"
+adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
 shot ux2-chrome-land-noime; read T0 EH0 H0 <<< "$(edbounds ch0)"
 adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; shot ux2-chrome-land-ime; read T1 EH1 H1 <<< "$(edbounds ch1)"
