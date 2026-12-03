@@ -150,6 +150,9 @@ class LspClient(
     /** Called (reader thread) when the connection to the server ends unexpectedly. */
     @Volatile var onDisconnected: (() -> Unit)? = null
 
+    /** Why the last start() failed (the server's own message when it refused to initialize), for the user-facing toast. */
+    @Volatile var lastError: String? = null
+
     /** True between a successful [start] and [stop]/disconnect. */
     @Volatile var isRunning: Boolean = false
         private set
@@ -216,6 +219,7 @@ class LspClient(
             isRunning = true
             true
         } catch (e: Throwable) {
+            lastError = e.message
             closeTransport()
             false
         }
