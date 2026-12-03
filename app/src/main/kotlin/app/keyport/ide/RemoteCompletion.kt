@@ -67,7 +67,14 @@ class RemoteCompletionLanguage(
                 if (te != null) {
                     val r = te.first
                     if (r.start.line != position.line || r.end.line != position.line || r.end.character != position.column || r.start.character > position.column) continue
-                    publisher.addItem(SimpleCompletionItem(i.label, i.kindName, position.column - r.start.character, stripSnippet(te.second, i.isSnippet)).kind(kindOf(i.kind)))
+                    val ct = stripSnippet(te.second, i.isSnippet)
+                    val pl = position.column - r.start.character
+                    val tail = i.replaceEndCol
+                    if (tail != null && tail > position.column) {
+                        publisher.addItem(KpTailCompletionItem(i.label, i.kindName, pl, ct, tail).kind(kindOf(i.kind)))
+                    } else {
+                        publisher.addItem(SimpleCompletionItem(i.label, i.kindName, pl, ct).kind(kindOf(i.kind)))
+                    }
                 } else {
                     publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, stripSnippet(i.insertText, i.isSnippet)).kind(kindOf(i.kind)))
                 }
@@ -100,5 +107,24 @@ class RemoteCompletionLanguage(
         14 -> CompletionItemKind.Keyword
         5, 6, 10 -> CompletionItemKind.Variable
         else -> CompletionItemKind.Text
+    }
+}
+
+/** SimpleCompletionItem that also overtypes the identifier tail after the caret when it already matches
+ *  the rest of the commit text (LSP insert/replace edit, e.g. foo.al|pha -> alpha), so accepting a
+ *  completion mid-identifier never doubles letters. [tailEnd] is the replace range's end column. */
+private class KpTailCompletionItem(
+    label: String, desc: String, prefixLength: Int, commit: String, private val tailEnd: Int,
+) : SimpleCompletionItem(label, desc, prefixLength, commit) {
+    override fun performCompletion(editor: io.github.rosemoe.sora.widget.CodeEditor, text: io.github.rosemoe.sora.text.Content, line: Int, column: Int) {
+        val commit = commitText ?: return
+        var endCol = column
+        if (tailEnd > column) {
+            val tail = commit.substring(prefixLength.coerceAtMost(commit.length))
+            val lineText = text.getLine(line).toString()
+            val want = tail.length.coerceAtMost(lineText.length - column).coerceAtMost(tailEnd - column)
+            if (want > 0 && lineText.regionMatches(column, tail, 0, want)) endCol = column + want
+        }
+        text.replace(line, column - prefixLength, line, endCol, commit)
     }
 }
