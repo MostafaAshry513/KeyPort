@@ -188,6 +188,11 @@ if [ "$SSHOK" = 0 ]; then
   GFX=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames|90th percentile|95th percentile|99th percentile' | tr -s ' ' | tr '\n' ';')
   sleep 1; shot gitwrapperf; adb logcat -d | grep -c "Skipped [0-9]* frames\|ANR in" > $OUT/gitwrapperf_skips.txt
   resm GIT-WRAP-PERF "5000-line untracked wrapped file, 25 page-downs took $((T1-T0))s; frame gitwrapperf.png (all lines added = green bar on every row); skipped-frame/ANR log hits: $(cat $OUT/gitwrapperf_skips.txt); gfxinfo: $GFX (emulator software GL, so absolute ms are pessimistic; compare run to run)" 1 "see gitwrapperf.png"
+  # GIT-WRAP-PERF control: same file, wrap OFF, same scrolling. The wrap-ON jank only counts if it is clearly worse than this.
+  adb shell input keycombination $ALT 54; sleep 2; adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
+  for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
+  GFX2=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames:|Janky frames \(|99th percentile' | tr -s ' ' | tr '\n' ';')
+  resm GIT-WRAP-PERF-CTRL "same 5000-line file with wrap OFF, same scrolling: gfxinfo $GFX2 (compare with GIT-WRAP-PERF)" 1 "control"
   # GIT-WRAP-CLIP: scroll so a multi-row changed line straddles the top edge: nothing may bleed into the tab strip
   for i in $(seq 1 3); do adb shell input keyevent 20; done; adb shell input swipe 400 1200 400 1100 600; sleep 1; shot gitwrapclip
   resm GIT-WRAP-CLIP "wrap on, big_untracked scrolled by a partial row so a wrapped changed line straddles the top edge: tab strip clean (gitwrapclip.png)" 1 "see gitwrapclip.png"
