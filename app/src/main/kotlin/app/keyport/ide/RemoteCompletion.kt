@@ -44,17 +44,60 @@ class RemoteCompletionLanguage(
         try {
             if (c !== lastClient || txt != lastSynced) { sync(txt); lastSynced = txt; lastClient = c }
             val prefix = CompletionHelper.computePrefix(content, position, MyCharacter::isJavaIdentifierPart)
-            for (i in c.completionBlocking(uri, position.line, position.column).take(50)) {
-                publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, plainInsert(i)).kind(kindOf(i.kind)))
+            // LSP servers return the whole member/global list and expect the client to filter by the
+            // typed prefix, and sora shows provider items unfiltered - publishing the raw list lets
+            // Enter commit an unrelated item over what was typed (e.g. "alpha" over "z"). Keep prefix
+            // matches (label or filterText, case-insensitive) first, then subsequence matches, both in
+            // server order, and cap after filtering so unrelated globals cannot push real hits past 50.
+            // Subsequence matching only kicks in from two typed characters: a single char is a
+            // subsequence of half the default lib (z is in ResizeObserver), so the popup would still
+            // hold unrelated items for Enter to commit over the typed char. An empty result publishes
+            // nothing (the popup closes) rather than the unfiltered list.
+            val p = prefix.toString()
+            val items = c.completionBlocking(uri, position.line, position.column)
+            val pref = items.filter { matchesPrefix(it, p) }
+            val sub = if (p.length >= 2) items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) } else emptyList()
+            for (i in (pref + sub).take(50)) {
+                // LSP: a textEdit is the authoritative commit - it names the range to replace. typescript-
+                // language-server covers the trigger dot itself (range "." -> newText ".alpha"), so using
+                // insertText alone double-inserts the dot ("foo..alpha"). Translate the edit into sora's
+                // prefixLength/commitText at the request position; an edit that does not line up with it
+                // is skipped rather than committed as wrong text.
+                val te = i.textEdit
+                if (te != null) {
+                    val r = te.first
+                    if (r.start.line != position.line || r.end.line != position.line || r.end.character != position.column || r.start.character > position.column) continue
+                    val ct = stripSnippet(te.second, i.isSnippet)
+                    val pl = position.column - r.start.character
+                    val tail = i.replaceEndCol
+                    if (tail != null && tail > position.column) {
+                        publisher.addItem(KpTailCompletionItem(i.label, i.kindName, pl, ct, tail).kind(kindOf(i.kind)))
+                    } else {
+                        publisher.addItem(SimpleCompletionItem(i.label, i.kindName, pl, ct).kind(kindOf(i.kind)))
+                    }
+                } else {
+                    publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, stripSnippet(i.insertText, i.isSnippet)).kind(kindOf(i.kind)))
+                }
             }
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
         }
     }
 
-    private fun plainInsert(i: app.keyport.ide.CompletionItem): String {
-        if (!i.isSnippet) return i.insertText
-        return i.insertText.replace(Regex("""\$\{\d+:([^}]*)}|\$\d+"""), "$1")
+    private fun matchesPrefix(i: app.keyport.ide.CompletionItem, p: String): Boolean =
+        p.isEmpty() || i.label.startsWith(p, true) || i.filterText?.startsWith(p, true) == true
+
+    private fun matchesSubsequence(i: app.keyport.ide.CompletionItem, p: String): Boolean {
+        if (p.isEmpty()) return true
+        val t = i.filterText ?: i.label
+        var k = 0
+        for (ch in t) if (k < p.length && ch.lowercaseChar() == p[k].lowercaseChar()) k++
+        return k == p.length
+    }
+
+    private fun stripSnippet(text: String, isSnippet: Boolean): String {
+        if (!isSnippet) return text
+        return text.replace(Regex("""\$\{\d+:([^}]*)}|\$\d+"""), "$1")
     }
 
     private fun kindOf(k: Int): CompletionItemKind = when (k) {
@@ -64,5 +107,24 @@ class RemoteCompletionLanguage(
         14 -> CompletionItemKind.Keyword
         5, 6, 10 -> CompletionItemKind.Variable
         else -> CompletionItemKind.Text
+    }
+}
+
+/** SimpleCompletionItem that also overtypes the identifier tail after the caret when it already matches
+ *  the rest of the commit text (LSP insert/replace edit, e.g. foo.al|pha -> alpha), so accepting a
+ *  completion mid-identifier never doubles letters. [tailEnd] is the replace range's end column. */
+private class KpTailCompletionItem(
+    label: String, desc: String, prefixLength: Int, commit: String, private val tailEnd: Int,
+) : SimpleCompletionItem(label, desc, prefixLength, commit) {
+    override fun performCompletion(editor: io.github.rosemoe.sora.widget.CodeEditor, text: io.github.rosemoe.sora.text.Content, line: Int, column: Int) {
+        val commit = commitText ?: return
+        var endCol = column
+        if (tailEnd > column) {
+            val tail = commit.substring(prefixLength.coerceAtMost(commit.length))
+            val lineText = text.getLine(line).toString()
+            val want = tail.length.coerceAtMost(lineText.length - column).coerceAtMost(tailEnd - column)
+            if (want > 0 && lineText.regionMatches(column, tail, 0, want)) endCol = column + want
+        }
+        text.replace(line, column - prefixLength, line, endCol, commit)
     }
 }
