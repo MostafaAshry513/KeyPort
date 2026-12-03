@@ -70,9 +70,13 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v3-${{ github.ref_name }}-${{ hashFiles('tools/qa/avd_setup.sh') }}
 
-      - name: Create AVD and generate snapshot for caching
+      # snapshot-with-state: the cached snapshot carries a settled boot (settings applied,
+      # fixture tree pushed, media/GMS idle), so a restore boots quiet and fast. The key embeds
+      # the setup script's content hash - edit avd_setup.sh and the cache invalidates; never
+      # bump by date.
+      - name: Create AVD, apply snapshot state, generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -83,7 +87,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
-          script: echo "Generated AVD snapshot for caching."
+          script: bash tools/qa/avd_setup.sh
 
       # The lookup's own post-job save is skipped when the rows fail, and a cache key is reserved
       # repo-wide on first save, so branches whose first run fails would cold-boot forever.
@@ -95,7 +99,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v3-${{ github.ref_name }}-${{ hashFiles('tools/qa/avd_setup.sh') }}
 
       - name: Run split rows on pinned APK
         uses: reactivecircus/android-emulator-runner@v2
