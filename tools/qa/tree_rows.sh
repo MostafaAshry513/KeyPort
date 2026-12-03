@@ -66,71 +66,87 @@ done
 grep -q 'kptree' "$OUT/openchk.xml" || { echo '| T03-OPEN | open kptree via SAF picker | FAIL | folder never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 
 focus_tree() { cshift e; sleep 2; }          # Ctrl+Shift+E: sidebar + Focus.TREE
-selall()    { adb shell input keycombination $CTRL ${K[a]}; sleep 0.5; }
+clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }  # INPUT mode has no select-all: backspace the preset away
+ondisk()   { [ -n "$(adb shell ls "$1" 2>/dev/null)" ] && echo 1 || echo 0; }
 
 # T03-NEW: n creates a file (prompt, name, Enter); on disk + in tree. New file opens in the editor.
 focus_tree; key n; sleep 1
-texts p1 >/dev/null; P1=$?; grep -q 'New file' "$OUT/p1.xml"; PL=$?
+texts p1 >/dev/null; grep -q 'New file' "$OUT/p1.xml"; PL=$?
 txt fa.txt; key enter; sleep 3
-ON=$([ -n "$(adb shell ls $D/fa.txt 2>/dev/null)" ] && echo 1 || echo 0)
-res T03-NEW "n in the tree prompts New file and creates it on disk" $([ $PL = 0 ] && [ $ON = 1 ]) "prompt label found: $([ $PL = 0 ] && echo yes || echo no); fa.txt on disk: $ON"
+ON=$(ondisk $D/fa.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T03-NEW "n in the tree prompts New file and creates it on disk" $OK "prompt label found: $([ $PL = 0 ] && echo yes || echo no); fa.txt on disk: $ON"
 
 # T03-COLLIDE: n with the same name refuses (no overwrite, toast names it)
 focus_tree; key n; sleep 1; txt fa.txt; key enter; sleep 2
 texts col >/dev/null; grep -q 'already exists' "$OUT/col.xml"; CL=$?
-key esc; sleep 1
 CNT=$(adb shell ls $D | grep -c '^fa.txt$')
-res T03-COLLIDE "creating an existing name is refused, nothing overwritten" $([ $CL = 0 ] && [ "$CNT" = 1 ]) "already-exists toast: $([ $CL = 0 ] && echo yes || echo no); fa.txt count: $CNT"
+OK=0; [ $CL = 0 ] && [ "$CNT" = 1 ] && OK=1
+res T03-COLLIDE "creating an existing name is refused, nothing overwritten" $OK "already-exists toast: $([ $CL = 0 ] && echo yes || echo no); fa.txt count: $CNT"
 
 # T03-NEWFOLDER: Shift+N creates a folder
 focus_tree; adb shell input keycombination $SHIFT ${K[n]}; sleep 1
-grep -q 'New folder' <(texts p2); PL=$?
+texts p2 >/dev/null; grep -q 'New folder' "$OUT/p2.xml"; PL=$?
 txt da; key enter; sleep 3
-ON=$([ -n "$(adb shell ls -d $D/da 2>/dev/null)" ] && echo 1 || echo 0)
-res T03-NEWFOLDER "Shift+N in the tree prompts New folder and creates it on disk" $([ $PL = 0 ] && [ $ON = 1 ]) "prompt label found: $([ $PL = 0 ] && echo yes || echo no); da/ on disk: $ON"
+ON=$(ondisk $D/da)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T03-NEWFOLDER "Shift+N in the tree prompts New folder and creates it on disk" $OK "prompt label found: $([ $PL = 0 ] && echo yes || echo no); da/ on disk: $ON"
 
 # rows now: 0=da (dir), 1=fa.txt (file)
-# T03-RENAME: Home, j -> fa.txt, F2, select all, new name, Enter
+# T03-RENAME: Home, j -> fa.txt, F2, clear the preset, new name, Enter
 focus_tree; key home; key j; sleep 1; adb shell input keyevent 132; sleep 1   # F2
-grep -q 'Rename to' <(texts p3); PL=$?
-selall; txt fb.txt; key enter; sleep 3
-OLD=$([ -n "$(adb shell ls $D/fa.txt 2>/dev/null)" ] && echo 1 || echo 0)
-NEW=$([ -n "$(adb shell ls $D/fb.txt 2>/dev/null)" ] && echo 1 || echo 0)
-res T03-RENAME "F2 renames the selected file on disk" $([ $PL = 0 ] && [ $OLD = 0 ] && [ $NEW = 1 ]) "prompt: $([ $PL = 0 ] && echo yes || echo no); fa.txt gone: $([ $OLD = 0 ] && echo yes || echo no); fb.txt there: $NEW"
+texts p3 >/dev/null; grep -q 'Rename to' "$OUT/p3.xml"; PL=$?
+clearq; txt fb.txt; key enter; sleep 3
+OLD=$(ondisk $D/fa.txt); NEW=$(ondisk $D/fb.txt)
+OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
+res T03-RENAME "F2 renames the selected file on disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fa.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); fb.txt there: $NEW"
 
 # T03-COPY: c copies the selected path (toast evidence)
 focus_tree; key home; key j; sleep 1; key c; sleep 1
-grep -q 'Copied /' <(texts p4); PL=$?
-res T03-COPY "c copies the selected path (toast names it)" $([ $PL = 0 ]) "Copied toast: $([ $PL = 0 ] && echo yes || echo no)"
+texts p4 >/dev/null; grep -q 'Copied /' "$OUT/p4.xml"; PL=$?
+OK=0; [ $PL = 0 ] && OK=1
+res T03-COPY "c copies the selected path (toast names it)" $OK "Copied toast: $([ $PL = 0 ] && echo yes || echo no)"
 
 # T03-REFRESH: a file made outside the app shows after r
 adb shell touch $D/fc.txt; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/fc.txt >/dev/null 2>&1; sleep 1
-key r; sleep 3
-grep -q 'fc.txt' <(texts p5); PL=$?
-res T03-REFRESH "r refreshes the tree: externally created fc.txt appears" $([ $PL = 0 ]) "fc.txt in tree: $([ $PL = 0 ] && echo yes || echo no)"
+focus_tree; key r; sleep 3
+texts p5 >/dev/null; grep -q 'fc.txt' "$OUT/p5.xml"; PL=$?
+OK=0; [ $PL = 0 ] && OK=1
+res T03-REFRESH "r refreshes the tree: externally created fc.txt appears" $OK "fc.txt in tree: $([ $PL = 0 ] && echo yes || echo no)"
 
 # rows now: 0=da, 1=fb.txt, 2=fc.txt
 # T03-DEL: Delete on fb.txt asks for y, then removes it from disk
-key home; key j; sleep 1; key fdel; sleep 1
-grep -q 'Delete fb.txt' <(texts p6); PL=$?
+focus_tree; key home; key j; sleep 1; key fdel; sleep 1
+texts p6 >/dev/null; grep -q 'Delete fb.txt' "$OUT/p6.xml"; PL=$?
 txt y; key enter; sleep 3
-ON=$([ -n "$(adb shell ls $D/fb.txt 2>/dev/null)" ] && echo 1 || echo 0)
-res T03-DEL "Delete asks for y and removes the file from disk" $([ $PL = 0 ] && [ $ON = 0 ]) "prompt: $([ $PL = 0 ] && echo yes || echo no); fb.txt gone: $([ $ON = 0 ] && echo yes || echo no)"
+ON=$(ondisk $D/fb.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
+res T03-DEL "Delete asks for y and removes the file from disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fb.txt gone: $([ "$ON" = 0 ] && echo yes || echo no)"
 
 # T03-DELDIR: Delete on the empty folder da removes it (prompt notes folder must be empty)
-key home; sleep 1; key fdel; sleep 1
-grep -q 'Delete da' <(texts p7); PL=$?
+focus_tree; key home; sleep 1; key fdel; sleep 1
+texts p7 >/dev/null; grep -q 'Delete da' "$OUT/p7.xml"; PL=$?
 txt y; key enter; sleep 3
-ON=$([ -n "$(adb shell ls -d $D/da 2>/dev/null)" ] && echo 1 || echo 0)
-res T03-DELDIR "Delete removes an empty folder from disk" $([ $PL = 0 ] && [ $ON = 0 ]) "prompt: $([ $PL = 0 ] && echo yes || echo no); da/ gone: $([ $ON = 0 ] && echo yes || echo no)"
+ON=$(ondisk $D/da)
+OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
+res T03-DELDIR "Delete removes an empty folder from disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); da/ gone: $([ "$ON" = 0 ] && echo yes || echo no)"
+
+# T03-DELCANCEL: Delete answered with anything but y keeps the file
+focus_tree; key home; sleep 1; key fdel; sleep 1   # row 0 is now fc.txt
+texts p7b >/dev/null; grep -q 'Delete fc.txt' "$OUT/p7b.xml"; PL=$?
+txt n; key enter; sleep 2
+ON=$(ondisk $D/fc.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T03-DELCANCEL "Delete answered n keeps the file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fc.txt still there: $ON"
 
 # T03-RECENT: the folder survives an app restart (recents/remembered tree)
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null
 for i in $(seq 1 20); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col|kptree' && break; done
 sleep 2; focus_tree; sleep 1
-grep -q 'kptree' <(texts p8); PL=$?
+texts p8 >/dev/null; grep -q 'kptree' "$OUT/p8.xml"; PL=$?
 shot t03-final
-res T03-RECENT "remembered folder reopens after restart (recents)" $([ $PL = 0 ]) "kptree in tree after restart: $([ $PL = 0 ] && echo yes || echo no)"
+OK=0; [ $PL = 0 ] && OK=1
+res T03-RECENT "remembered folder reopens after restart (recents)" $OK "kptree in tree after restart: $([ $PL = 0 ] && echo yes || echo no)"
 resm T03-VISUAL "final tree frame (t03-final.png): kptree open, fc.txt listed, no debris" 1 "see t03-final.png"
 
 # cleanup
