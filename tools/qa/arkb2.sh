@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# v4: state-driven Gboard add-Arabic, then Arabic soft-keyboard typing in KeyPort.
+# v5: fully state-driven Gboard add-Arabic, then Arabic soft-keyboard typing in KeyPort.
 APK=$1; OUT=${2:-qa-out}; GB=com.google.android.inputmethod.latin; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -8,7 +8,7 @@ adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has() { dump "$1"; grep -q "text=\"$2\"\|content-desc=\"$2\"" "$OUT/$1.xml"; }
-waitfor() { for i in $(seq 1 15); do has "$1" "$2" && return 0; sleep 1; done; return 1; }
+waitfor() { for i in $(seq 1 ${3:-15}); do has "$1" "$2" && return 0; sleep 1; done; return 1; }
 tapt() { dump "$1"; python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[2]
@@ -30,45 +30,42 @@ tap() { local c; c=$(tapt "$1" "$2") && { adb shell input tap $c; echo "tapped '
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed() { grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0; grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
 resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL; echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && adb shell am start -n $PKG/.MainActivity >/dev/null; done; sleep 1; }
 
 # -- add Arabic (state-driven) --
 adb shell am start -n $GB/com.google.android.apps.inputmethod.latin.preference.SettingsActivity >/dev/null 2>&1
 waitfor g0 'Languages' && tap g0t 'Languages'
 waitfor g1 'ADD KEYBOARD' && tap g1t 'ADD KEYBOARD'
-if waitfor g2 'Search'; then
-  tap g2t 'Search'; sleep 1; adb shell 'input text Arabic'; sleep 2
-fi
-if waitfor g3 'Arabic (Egypt)'; then
-  tap g3t 'Arabic'
-fi
-shot pre-pick; waitfor g4 'Done' && { shot picker; tap g4t 'Done'; }
+# enter search mode: tap the search action, then wait for the active search field ('Clear query' appears)
+if waitfor g2 'Search' 8; then tap g2t 'Search'; fi
+waitfor g2f 'Clear query' 10 && echo search-active
+adb shell 'input text Arabic'; sleep 1
+if waitfor g3 'Arabic (Egypt)' 12; then shot filtered; tap g3t 'Arabic'; else echo "filter never applied"; fi
+if waitfor g4 'Done' 10; then shot picker; tap g4t 'Done'; fi
 ADDED=0
-waitfor g5 'Arabic' && shot gb-added && grep -q 'text="Arabic"' "$OUT/gb-added.xml" && ADDED=1
+if waitfor g5 'ADD KEYBOARD' 10; then shot gb-added; dump gb-added; grep -q 'text="Arabic"' "$OUT/gb-added.xml" && ADDED=1; fi
 adb shell dumpsys input_method > "$OUT/dumpsys-after.txt" 2>&1
 grep -ci arabic "$OUT/dumpsys-after.txt" | sed 's/^/arabic hits: /'
 
 # -- KeyPort typing --
-adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
-adb shell am start -n $PKG/.MainActivity >/dev/null
-waitfor k0 'Ln 1, Col 1' || sleep 6
+fresh clear
 shot kb0
-adb shell input tap 540 700; sleep 3
+adb shell input tap 540 700; sleep 4
 dump kb1; shot kb1
-# current subtype?
-adb shell dumpsys input_method | grep -iE 'mCurrentSubtype|Subtype' | head -8 > "$OUT/subtype-at-typing.txt"
-# long-press spacebar to open the language switcher if still English: space is at bottom center of Gboard
-adb shell input swipe 540 2230 540 2230 1500; sleep 2; dump kbsw; shot kbsw
-tap kbswt 'Arabic'
-sleep 2; dump kbkeys; shot kbkeys
-python3 - "$OUT/kbkeys.xml" > "$OUT/keys-found.txt" <<'PYX'
+adb shell dumpsys input_method | grep -iE 'Subtype' | head -8 > "$OUT/subtype-at-typing.txt"
+# detect keyboard: Gboard exposes many content-desc nodes; count them
+python3 - "$OUT/kb1.xml" > "$OUT/kb1-descs.txt" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
 ds=re.findall(r'content-desc="([^"]+)"',x)
-print('\n'.join(dict.fromkeys(ds)))
+print(len(ds)); print('\n'.join(dict.fromkeys(ds)))
 PYX
 for L in 'م' 'ر' 'ح' 'ب' 'ا'; do c=$(tapt kbk "$L") && { adb shell input tap $c; sleep 0.7; }; done
 sleep 1; shot kb2; dump kb2
+grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/kb2.xml" | head -1
 resm ARKB-ADD "Gboard Arabic subtype added via settings UI" $ADDED "see gb-added.png dumpsys-after.txt"
-resm ARKB-TYPE "Arabic soft-keyboard typing in editor" 1 "see kb0..kb2.png kbsw.png keys-found.txt subtype-at-typing.txt"
+resm ARKB-TYPE "Arabic soft-keyboard typing in editor" 1 "see kb0..kb2.png kb1-descs.txt subtype-at-typing.txt"
 kill $LCPID 2>/dev/null
 echo done
