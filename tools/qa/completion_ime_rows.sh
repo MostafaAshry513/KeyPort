@@ -94,27 +94,28 @@ done
 # popup. Verdicts come from committed-text status; frames are the visual proof for QA.
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
+stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
 
 # ACCEPT-IME-MID: IME up, mid-file line with room below: popup appears below the caret, Enter commits a member.
 tapup; IME0=$(imeup && echo yes || echo no)
-goto 15; sleep 1; key enter; adot; sleep 3; shot ime-mid-before; LB=$(stln imb)
+goto 15; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot ime-mid-before; LB=$(stlnr imb)
 adb shell input keyevent 66; sleep 1.2; shot ime-mid-after; LA=$(status ima)
 res ACCEPT-IME-MID "IME up ($IME0, expect yes), mid-file new line, A. -> popup below the caret (ime-mid-before.png) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-mid-before.png ime-mid-after.png"
 
 # ACCEPT-IME-EOF: IME up at end of file, no scroll headroom: the popup must flip above the caret and commit.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-before; LB=$(stln ieb)
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-before; LB=$(stlnr ieb)
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-after; LA=$(status iea)
 res ACCEPT-IME-EOF "IME up, EOF new line, A. -> popup FLIPPED above the caret (ime-eof-before.png; fails before the flip fix) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-eof-before.png ime-eof-after.png"
 
 # ACCEPT-NEG: undefined name with IME up at EOF: no popup, Enter is a plain newline, the a. line is untouched.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stln inb)
+adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stlnr inb)
 adb shell input keyevent 66; sleep 1.2; shot ime-neg-after; LA=$(status ina)
 res ACCEPT-NEG "IME up, EOF, a. (undefined, expect NO popup in ime-neg-before.png) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1), a. line intact" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
 
 # ACCEPT-FLIP-KEYS: Enter/Esc/Tab once each through the flipped popup at EOF with the IME up.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stln ifd)
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)
 adb shell input keyevent 66; sleep 1.2; LD=$(status ifda)
 R1=$(echo "$LD" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
@@ -127,14 +128,14 @@ res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the secon
 
 # ACCEPT-IME-FLUSH: the flipped window's bottom edge must sit flush above the caret row for a SHORT
 # filtered list and for the LONG list (QA review: stale-height placement leaves a gap or overlap).
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stln ifs)
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
 adb shell input keyevent 111; sleep 1
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
 res ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter, ime-flush-short.png) and with the LONG list (A., ime-flush-long.png); a visible gap or the caret row covered = defect (judged)" 2 "see ime-flush-short.png ime-flush-long.png"
 
 # ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
 land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes || echo no)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stln ilb)
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stlnr ilb)
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after; LA=$(status ila)
 port; sleep 2
 res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret, >= 2 items readable, caret row visible, not clipped by IME or tab strip (ime-eof-land-before.png, judged) -> Enter commits (status '$LA', expect Ln $LB, Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png"
