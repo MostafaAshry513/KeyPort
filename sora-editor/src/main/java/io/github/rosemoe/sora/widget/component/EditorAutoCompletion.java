@@ -113,7 +113,12 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      * @param editor Target editor
      */
     public EditorAutoCompletion(@NonNull CodeEditor editor) {
-        super(editor, FEATURE_HIDE_WHEN_FAST_SCROLL);
+        // SHOW_OUTSIDE_VIEW_ALLOWED: the flipped window must be allowed to extend above the editor's
+        // top edge. Landscape with the soft keyboard up leaves ~4-5 editor rows, and two completion
+        // rows can never fit above the caret inside the editor - the window has to draw over the tab
+        // strip (QA: "popup not clipped by the tab strip"). Placement math below still keeps the bottom
+        // edge flush with the caret row top and clamps the height to the space up to the window top.
+        super(editor, FEATURE_HIDE_WHEN_FAST_SCROLL | FEATURE_SHOW_OUTSIDE_VIEW_ALLOWED);
         this.editor = editor;
         adapter = new DefaultCompletionItemAdapter();
         setLayout(new DefaultCompletionLayout());
@@ -288,18 +293,26 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // window overlaps the caret row (frames of run 47180530136). The bottom edge must be flush
         // with the caret row top (QA).
         float aboveY = rightLayoutOffset[0] - editor.getOffsetY() - rowHeight;
+        // Space above the caret the window may really use: the rows above it inside the editor PLUS the
+        // chrome above the editor (tab strip / toolbar) up to the top of the app window. Landscape with
+        // the IME up shows ~4-5 editor rows, so editor-internal space alone can never hold two rows and
+        // the window died in the empty-rect guard (run 47185274531 land frame: no popup at all).
+        int[] locBuf = new int[2];
+        editor.getLocationInWindow(locBuf);
+        float avail = aboveY + locBuf[1];
         if (restY < dp * 100 && aboveY > restY) {
             float curH = getHeight() > 0 ? getHeight() : dp * 200;
             // maxH is about the space above only: clamping it by the current (stale) height shrinks the
             // next list to the previous one's height - a narrowed 1-item list made the following full
-            // list render a single row (same run). The anchor still uses the real height (curH) so the
-            // bottom edge stays flush; the publisher's re-anchor lands the final value after setSize.
-            float maxH = Math.min(dp * 200, aboveY);
+            // list render a single row (run 47180530136). The anchor still uses the real height (curH)
+            // so the bottom edge stays flush; the publisher's re-anchor lands the final value after
+            // setSize.
+            float maxH = Math.min(dp * 200, avail);
             float winH = Math.min(curH, maxH);
             // The minimum is about the space above, not the list height: flip whenever the whole list
             // fits above, or at least two rows do. Judging by list height un-flips a narrowed 1-item
             // list on the re-anchor call and the window dies in the empty-rect guard below (QA).
-            if (aboveY >= curH || aboveY >= dp * 96) {
+            if (avail >= curH || avail >= dp * 96) {
                 flippedAbove = true;
                 restY = maxH;
                 panelY = aboveY - winH;
