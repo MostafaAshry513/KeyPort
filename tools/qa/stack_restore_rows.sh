@@ -110,6 +110,7 @@ port() { adb shell settings put system user_rotation 0; sleep 2
   adb emu rotate; sleep 4; is_land && return 1 || return 0; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }
 
+imeup_wait() { for i in 1 2 3 4 5 6; do imeup && { echo yes; return; }; sleep 1; done; echo no; }
 # ASP-WARMUP: control - EOF popup+commit before any Settings visit
 type_dot; sleep 8; shot asp-warmup-before
 adb shell input keyevent 66; sleep 1.2; shot asp-warmup-after; LA=$(status awa)
@@ -136,11 +137,11 @@ res ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored
 
 # ACCEPT-SETTINGS-POPUP-IMEDOWN: keyboard DOWN -> Settings -> Esc: stays down AND the popup still appears at EOF.
 adb shell input keyevent 4; sleep 2; IME0=$(imeup && echo yes || echo no)
-palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 3; IME1=$(imeup && echo yes || echo no)
+palcmd "Settings: Open Settings"; sleep 1; IMEP=$(imeup && echo yes || echo no); sleep 2; adb shell input keyevent 111; sleep 1; IME1=$(imeup_wait)
 type_dot; sleep 8; shot asp-imedown-before
 adb shell input keyevent 66; sleep 1.2; shot asp-imedown-after; LA=$(status ada)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-res ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no) AND A. popup appears, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = no ] && [ "$IME1" = no ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imedown-before.png asp-imedown-after.png"
+res ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = no ] && [ "$IME1" = no ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imedown-before.png asp-imedown-after.png"
 
 # KPINSET-IME (batch4 block, restore ASSERTED on the stack): (a) IME up in landscape, Settings from the palette:
 # panel full, keyboard hidden by design; (b) Esc closes: caret/focus restored AND the keyboard comes back
@@ -180,7 +181,6 @@ res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, exp
 
 # SETTINGS-IME-TERM (QA pre-review of ime-restore2): the TERMINAL owns focus with the IME up -> Settings -> Esc:
 # the keyboard is restored to the TERMINAL, so typing lands in it and NOT in the open file.
-imeup_wait() { for i in 1 2 3 4 5 6; do imeup && { echo yes; return; }; sleep 1; done; echo no; }   # restore goes through a 50-1800 ms retry chain
 ST0=$(stlnr tia0)                                                       # editor status BEFORE the terminal opens (the terminal panel hides the status bar)
 adb shell input keycombination $CTRL 68; sleep 3                       # Ctrl+` opens/focuses the terminal
 adb shell input tap 400 1300; sleep 2; IMT0=$(imeup_wait); shot term-ime-before
