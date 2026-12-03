@@ -41,15 +41,28 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > app/keyport-ci.jks
           fi
 
-      # One Gradle invocation pays configuration/startup once instead of three times.
-      # The release variant carries no debug flag, and that flag alone decides whether a build takes a link host
-      # from the command line (LinkTerminalActivity), so the release APK stays here as a compile check.
-      - name: Unit tests and debug/release APKs (one Gradle run)
+      # Debug APK first and uploaded at once, so a QA run can start on it while the unit tests and the release compile still run.
+      - name: Debug APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease --stacktrace
+        run: gradle :app:assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeyPort-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      # The release variant carries no debug flag, and that flag alone decides whether a build takes a link host
+      # from the command line (LinkTerminalActivity), so the release APK stays here as a compile check.
+      - name: Unit tests and release compile
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace
 
       - name: Keep unit-test screenshots
         if: always()
@@ -66,12 +79,6 @@ jobs:
           name: unit-test-reports
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: ignore
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: KeyPort-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
