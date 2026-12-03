@@ -92,7 +92,7 @@ done
 # One "A." keystroke in a healthy IME-up session, after an IME hide/show toggle, and after a Settings visit.
 # compdbg MARK lines segment logcat-full.txt; judge with the dbg-*.png frames.
 mark() { adb shell log -p i -t KeyPort "compdbg: MARK $1"; }
-type_adot() { adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; }
+type_adot() { adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }  # capital A (Shift+A): sp.py defines class A; lowercase a is undefined and jedi returns zero items (QA)
 
 tapt t '^ *sp.py$'; sleep 4
 
