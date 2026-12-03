@@ -89,10 +89,18 @@ for try in 1 2 3; do
   texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 tapt t '^ *sp.py$'; sleep 3; want_close
+# warmup: the first jedi call after a cold start can take far longer than a UI wait (chaquopy + jedi
+# import + first parse). Burn one completion first, then remove the probe text. Also proves the popup
+# mechanism before any theme change (popup-warmup.png). No ctrl-p reopen per theme: reopening the same
+# tab is an extra variable; the theme loop stays in the one editor.
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; sleep 10
+shot popup-warmup
+adb shell input keyevent 111; sleep 1; key del; key del; key del; sleep 1
+FIRST=1
 for T in darcula ayu-dark solarized_dark quietlight; do
   palcmd "Settings: Open Settings"; sleep 3; tapt th "^$T\$" || tapt th "$T"; sleep 2; adb shell input keyevent 111; sleep 2
-  ctrl p; sleep 3; txt "sp.py"; sleep 1; key down; key enter; sleep 5
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; sleep 2.5
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56
+  if [ $FIRST = 1 ]; then sleep 10; FIRST=0; else sleep 6; fi
   shot popup-$T
   resm POPUP-THEME-${T} "theme $T: completion popup after typing A. in sp.py (first row selected, more rows below) - the selected row AND the unselected rows must each contrast with their text; the status bar shows the active theme" 1 "see popup-$T.png (judged by QA)"
 done
