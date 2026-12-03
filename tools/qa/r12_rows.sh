@@ -78,6 +78,11 @@ toastpoll() { # $1 dump name, $2 ERE of the outcome; echoes 1 when seen within ~
   echo 0
 }
 msgof() { grep -oE "text=\"[^\"]*($2)[^\"]*\"" "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//;s/"$//'; }
+# A system Toast is its own window and does NOT show up in the uiautomator dump (r12 v2 run 47227562493: the rename
+# and the upload both happened, both toasts read empty). The dump-visible proof of the same two facts is the tab's
+# dirty dot: it appears when the buffer changes and clears when the upload succeeds (MainActivity.kt:4104).
+tabdirty() { # $1 dump name, $2 file name: 1 when THAT file's tab carries the dirty dot
+  texts "$1" >/dev/null 2>&1; grep -cE "text=\"● [^\"]*$2\"" "$OUT/$1.xml"; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 tabtitle(){ texts "$1" >/dev/null 2>&1; grep -oE 'text="(● )?[^"]*\.(ts|py|js|go|kt)"' "$OUT/$1.xml" | sed 's/text="//;s/"$//;s/^● //' | tr '\n' ' '; }
 # sharding: SHARD_ROWS lists the block tags this run executes (empty = every block, the serial default).
@@ -148,18 +153,16 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # design: 'Rename also touches ...; not applied'), then Save: the server file must hold the new name. =====
   if want R12-RENAME; then
     fresh; rfile c.ts; tapup; goto 5; sleep 1
-    adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 0.5
+    adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 3
     RN=$(toastpoll r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); RM=$(msgof r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); shot r12-rename
+    DR=$(tabdirty r12-tabd c.ts)                     # expect >=1: the rename changed the buffer
     # a remote save can need a second Ctrl+S: the first one only arms the overwrite when the server mtime check failed
-    ctrl s; sleep 0.5
-    S1=$(toastpoll r12-rens 'Uploaded|Upload failed|again to overwrite'); SM=$(msgof r12-rens 'Uploaded|Upload failed|again to overwrite')
-    if [ "$S1" = 1 ] && echo "$SM" | grep -q 'again to overwrite'; then
-      ARMED=yes; ctrl s; sleep 0.5; toastpoll r12-rens2 'Uploaded|Upload failed' >/dev/null; SM2=$(msgof r12-rens2 'Uploaded|Upload failed')
-    else ARMED=no; SM2=$SM; fi
-    RUP=$(echo "$SM2" | grep -c 'Uploaded')
+    ctrl s; sleep 2; D1=$(tabdirty r12-tabs c.ts); SM=$(msgof r12-tabs 'Uploaded|Upload failed|again to overwrite')
+    if [ "$D1" -ge 1 ]; then TWICE=yes; ctrl s; sleep 3; D2=$(tabdirty r12-tabs2 c.ts); SM2=$(msgof r12-tabs2 'Uploaded|Upload failed|again to overwrite')
+    else TWICE=no; D2=$D1; SM2=$SM; fi
     R_OLD=$(grep -c 'twice' /home/qa/c.ts 2>/dev/null || true); R_NEW=$(grep -c 'function sum2' /home/qa/c.ts 2>/dev/null || true)
     R_CALL=$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/null || true)
-    res R12-RENAME "F2 on twice(3) in c.ts, rename to sum2 (toast='$RM', seen=$RN) -> Ctrl+S (save toast='$SM2', overwrite guard armed=$ARMED): the file on the server holds function sum2 ($R_NEW) and sum2(3) ($R_CALL), no 'twice' left (count ${R_OLD:-?})" $([ "$RN" = 1 ] && [ "$RUP" -ge 1 ] && [ "${R_NEW:-0}" -ge 1 ] && [ "${R_CALL:-0}" -ge 1 ] && [ "${R_OLD:-1}" = 0 ] && echo 1 || echo 0) "see r12-rename.png; server tail: $(tail -3 /home/qa/c.ts | tr '\n' '|')"
+    res R12-RENAME "F2 on twice(3) in c.ts, rename to sum2: the tab goes dirty (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the file on the server holds function sum2 ($R_NEW) and sum2(3) ($R_CALL), no 'twice' left (count ${R_OLD:-?}). Toasts, evidence only: rename='$RM' (seen=$RN) save='$SM2'" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${R_NEW:-0}" -ge 1 ] && [ "${R_CALL:-0}" -ge 1 ] && [ "${R_OLD:-1}" = 0 ] && echo 1 || echo 0) "see r12-rename.png; server tail: $(tail -3 /home/qa/c.ts | tr '\n' '|')"
   fi
 
   # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
@@ -172,17 +175,16 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
 
   # ===== R12-FORMAT: Alt+Shift+F on the unformatted f.ts, then Save: the server file is re-indented =====
   if want R12-FORMAT; then
-    fresh; rfile f.ts; tapup; shot r12-fmt-before
-    ashift f; sleep 0.5
-    FT=$(toastpoll r12-fmtx 'Formatted|Nothing to format|Failed: |Language features work'); FM=$(msgof r12-fmtx 'Formatted|Nothing to format|Failed: |Language features work'); shot r12-fmt
-    ctrl s; sleep 0.5
-    S1=$(toastpoll r12-fmts 'Uploaded|Upload failed|again to overwrite'); SM=$(msgof r12-fmts 'Uploaded|Upload failed|again to overwrite')
-    if [ "$S1" = 1 ] && echo "$SM" | grep -q 'again to overwrite'; then
-      ARMED=yes; ctrl s; sleep 0.5; toastpoll r12-fmts2 'Uploaded|Upload failed' >/dev/null; SM2=$(msgof r12-fmts2 'Uploaded|Upload failed')
-    else ARMED=no; SM2=$SM; fi
-    UP=$(echo "$SM2" | grep -c 'Uploaded')
+    fresh; rfile f.ts; tapup; shot r12-fmt-before; D0=$(tabdirty r12-fmt0 f.ts)
+    ashift f; sleep 3
+    FT=$(toastpoll r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); FM=$(msgof r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); shot r12-fmt
+    DR=$(tabdirty r12-fmtd f.ts)                     # expect >=1: the format produced edits in the buffer
+    ctrl s; sleep 2; D1=$(tabdirty r12-fmts f.ts); SM=$(msgof r12-fmts 'Uploaded|Upload failed|again to overwrite')
+    if [ "$D1" -ge 1 ]; then TWICE=yes; ctrl s; sleep 3; D2=$(tabdirty r12-fmts2 f.ts); SM2=$(msgof r12-fmts2 'Uploaded|Upload failed|again to overwrite')
+    else TWICE=no; D2=$D1; SM2=$SM; fi
+    WINT=$(adb shell dumpsys window windows 2>/dev/null | grep -ci toast || true)
     F1=$(grep -cE '^ +return 1' /home/qa/f.ts 2>/dev/null || true)
-    res R12-FORMAT "unformatted f.ts (body at column 1) -> Alt+Shift+F (toast='$FM', seen=$FT) -> Ctrl+S (save toast='$SM2', overwrite guard armed=$ARMED): the server file now indents the body (${F1:-0} indented line)" $([ "$FT" = 1 ] && [ "$UP" -ge 1 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
+    res R12-FORMAT "unformatted f.ts (body at column 1, dirty tabs before=$D0) -> Alt+Shift+F: the buffer takes the edits (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the server file indents the body (${F1:-0} indented line). Toasts, evidence only: format='$FM' (seen=$FT) save='$SM2'; toast windows in dumpsys=$WINT" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
   fi
 
   # ===== R12-COMP: member completion for a typed object comes from the server (the same probe accept_rows uses:
