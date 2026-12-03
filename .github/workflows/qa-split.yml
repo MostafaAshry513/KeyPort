@@ -13,6 +13,10 @@ on:
         description: Required successful Build debug APK workflow run ID to test
         required: true
         default: ''
+      old_build_run_id:
+        description: Optional previous Build debug APK run ID (upgrade path OLD apk, used by qa_release.sh)
+        required: false
+        default: ''
 
 jobs:
   split:
@@ -44,6 +48,23 @@ jobs:
             fs.writeFileSync('apk.zip', Buffer.from(z.data));
             core.setOutput('run', runId);
       - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Get OLD debug APK for upgrade checks
+        if: ${{ inputs.old_build_run_id != '' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.old_build_run_id);
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            if (!a) throw new Error('KeyPort-debug-apk artifact missing from OLD build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk-old.zip', Buffer.from(z.data));
+      - run: if [ -f apk-old.zip ]; then unzip -o apk-old.zip -d apk-old && ls -la apk-old; fi
 
       - name: Enable KVM
         run: |
@@ -102,7 +123,12 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
+          script: |
+            if [ "${{ inputs.script }}" = "qa_release.sh" ] && [ -f apk-old/app-debug.apk ]; then
+              bash tools/qa/qa_release.sh apk/app-debug.apk apk-old/app-debug.apk split-out emu
+            else
+              bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
+            fi
 
       - uses: actions/upload-artifact@v4
         if: always()
