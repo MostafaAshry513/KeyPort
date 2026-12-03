@@ -15,6 +15,15 @@ import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
  */
 class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
 
+    init {
+        // The activity survives rotation (configChanges), so this window would otherwise stay up at
+        // stale coordinates and can cover the IME keys (QA rotate-popup-land, run 47189600960).
+        // Dismiss on any editor size change (rotation, IME toggle); the next keystroke re-triggers.
+        editor.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) hide()
+        }
+    }
+
     override fun onKeyEvent(event: EditorKeyEvent, unsubscribe: Unsubscribe) {
         // Sora's default Esc only clears the selection and never dismisses this window, so Esc-then-Enter
         // committed the selected item. Ide behaviour: Esc closes the popup and nothing else.

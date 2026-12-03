@@ -72,6 +72,10 @@ object Syntax {
         ThemeRegistry.getInstance().setTheme(name)
     }
 
+    // Note: the completion popup's selected-row colour is derived in the fork's
+    // DefaultCompletionItemAdapter (row = COMPLETION_WND_TEXT_PRIMARY at ~20% alpha, resolved at bind
+    // time) because a scheme-level override here did not survive to the adapter (run 47196096497
+    // frames still showed the 0xffeeeeee default).
     fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
 
     fun scopeFor(fileName: String): String? {
