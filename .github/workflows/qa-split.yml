@@ -156,44 +156,13 @@ jobs:
           - shard: A
             rows: "FOLD0 FOLD1 FOLD2 FOLD3 FOLD4 FOLD6"
           - shard: B
-            rows: "FOLD5 FOLD7 FOLD8 FOLD9"
+            rows: "FOLD5 FOLD7 FOLD8 FOLD9 FOLD13"
           - shard: C
-            rows: "FOLD10 FOLD11 FOLD13 FOLD14"
+            rows: "FOLD10 FOLD11 FOLD14"
           - shard: D
             rows: "FOLD12"
     steps:
       - uses: actions/checkout@v4
-
-      - name: Get debug APK from the build run
-        uses: actions/github-script@v7
-        id: dl
-        with:
-          script: |
-            const fs = require('fs');
-            const runId = Number(context.payload.inputs.build_run_id);
-            if (!runId) throw new Error('build_run_id is required');
-            // The build may still be running (unit tests and the release compile come after the debug APK):
-            // wait for the debug APK artifact, fail fast if the build run already failed.
-            let a = null, build = null;
-            for (let i = 0; i < 120 && !a; i++) {
-              build = await github.rest.actions.getWorkflowRun({
-                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
-              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
-                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
-              }
-              const arts = await github.rest.actions.listWorkflowRunArtifacts({
-                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
-              if (!a) await new Promise(r => setTimeout(r, 5000));
-            }
-            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
-            const z = await github.rest.actions.downloadArtifact({
-              owner: context.repo.owner, repo: context.repo.repo,
-              artifact_id: a.id, archive_format: 'zip' });
-            fs.writeFileSync('apk.zip', Buffer.from(z.data));
-            core.setOutput('run', runId);
-      - run: unzip -o apk.zip -d apk && ls -la apk
 
       - name: Enable KVM
         run: |
@@ -236,6 +205,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SHARD_ROWS: ${{ matrix.rows }}
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
@@ -244,7 +215,8 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/fold_rows.sh apk/app-debug.apk split-out
+          # the emulator boots first; the APK wait and download run after boot, overlapping the build
+          script: bash tools/qa/wait_apk.sh "$BUILD_RUN_ID" apk && bash tools/qa/fold_rows.sh apk/app-debug.apk split-out
 
       - uses: actions/upload-artifact@v4
         if: always()
