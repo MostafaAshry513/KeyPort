@@ -142,6 +142,7 @@ class LspClient(
     private val rootUri: String? = null,
     private val clientName: String = "KeyPort",
     private val requestTimeoutMs: Long = 5_000,
+    private val initializationOptions: Map<String, Any?>? = null,
 ) {
     /** Called on the reader thread whenever the server publishes diagnostics for [uri] (list may be empty = cleared). */
     @Volatile var onDiagnostics: ((uri: String, diagnostics: List<Diagnostic>) -> Unit)? = null
@@ -182,7 +183,7 @@ class LspClient(
             Thread({ readLoop(t) }, "lsp-reader").also { it.isDaemon = true }.start()
             val res = requestBlocking(
                 "initialize",
-                mapOf(
+                (mapOf(
                     "processId" to null,
                     "clientInfo" to mapOf("name" to clientName),
                     "rootUri" to rootUri,
@@ -201,7 +202,7 @@ class LspClient(
                             "publishDiagnostics" to mapOf("relatedInformation" to false),
                         ),
                     ),
-                ),
+                ) + (initializationOptions?.let { mapOf("initializationOptions" to it) } ?: emptyMap())),
                 15_000,
             )
             @Suppress("UNCHECKED_CAST")

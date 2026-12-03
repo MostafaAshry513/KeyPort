@@ -45,12 +45,17 @@ object RemoteLangs {
         return login("d=${q(dir)}; while [ \"\$d\" != / ] && [ -n \"\$d\" ]; do for m in $markers; do [ -e \"\$d/\$m\" ] && { echo \"\$d\"; exit 0; }; done; d=\$(dirname \"\$d\"); done; echo ${q(dir)}")
     }
 
-    fun startCommand(l: RemoteLang, root: String): String {
-        if (l.id != "ts") return login("cd ${q(root)} && exec ${l.bin} ${l.args}".trim())
-        // typescript-language-server aborts with "Could not find a valid TypeScript installation" when the project has no node_modules/typescript,
-        // even if typescript is installed globally. Point it at the global tsserver in that case; a project's own copy (also one hoisted into a parent node_modules) still wins.
-        return login("cd ${q(root)} && set --; node -e \"require.resolve('typescript')\" >/dev/null 2>&1 || { P=\"\$(npm root -g 2>/dev/null)/typescript/lib/tsserver.js\"; [ -f \"\$P\" ] && set -- --tsserver-path \"\$P\"; }; exec ${l.bin} ${l.args} \"\$@\"")
-    }
+    fun startCommand(l: RemoteLang, root: String) = login("cd ${q(root)} && exec ${l.bin} ${l.args}".trim())
+
+    /**
+     * typescript-language-server exits with "Could not find a valid TypeScript installation" when the project has no typescript of its own,
+     * even if it is installed globally. Prints the global tsserver.js to hand over as initializationOptions.tsserver.path, and nothing when the
+     * project resolves its own typescript (a copy hoisted into a parent node_modules counts) or none is installed globally.
+     */
+    fun tsserverPathCommand(root: String) = login("cd ${q(root)} && { node -e \"require.resolve('typescript')\" >/dev/null 2>&1 && exit 0; P=\"\$(npm root -g 2>/dev/null)/typescript/lib/tsserver.js\"; [ -f \"\$P\" ] && echo \"\$P\"; true; }")
+
+    fun initializationOptions(l: RemoteLang, tsserverPath: String?): Map<String, Any?>? =
+        if (l.id == "ts" && !tsserverPath.isNullOrBlank()) mapOf("tsserver" to mapOf("path" to tsserverPath)) else null
 
     /** file:// URI of a server path, percent-encoded per segment. */
     fun fileUri(path: String): String = "file://" + path.split("/").joinToString("/") {
