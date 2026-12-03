@@ -54,6 +54,15 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
     suspend fun format(uri: String, tabSize: Int = 4, insertSpaces: Boolean = true): List<LspTextEdit> =
         edits(call("textDocument/formatting", mapOf("textDocument" to mapOf("uri" to uri), "options" to mapOf("tabSize" to tabSize, "insertSpaces" to insertSpaces))))
 
+    /** Like [format] but keeps a server failure apart from "no formatter": Result.failure carries the server's error. */
+    suspend fun formatChecked(uri: String, tabSize: Int = 4, insertSpaces: Boolean = true): Result<List<LspTextEdit>> = suspendCoroutine { c ->
+        Thread({
+            c.resume(runCatching {
+                edits(rpc.request("textDocument/formatting", mapOf("textDocument" to mapOf("uri" to uri), "options" to mapOf("tabSize" to tabSize, "insertSpaces" to insertSpaces)), timeoutMs))
+            })
+        }, "lsp-format").also { it.isDaemon = true }.start()
+    }
+
     companion object {
         /** Applies non-overlapping edits (any order) to [text]. */
         fun applyEdits(text: String, edits: List<LspTextEdit>): String {
