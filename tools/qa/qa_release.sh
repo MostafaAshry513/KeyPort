@@ -5,6 +5,8 @@
 #    device over adb and are labelled separately. ARMv7 runtime rows are only real on a physical 32-bit device (ABI list has armeabi-v7a
 #    and not arm64); on an emulator they print N/A (packaging only). NEVER uninstall a device with user data before the backup step.
 NEW=$1; OLD=$2; OUT=${3:-release-out}; ENV=${4:-emu}; REL=${5:-}; PKG=app.keyport.ide
+# CI 2-arg form: qa_release.sh NEW.apk out  (OLD auto-detected from the workflow's apk-old/ download)
+if [ $# -le 3 ] && [ ! -f "$OLD" ] && [ -f apk-old/app-debug.apk ]; then OUT=${2:-release-out}; OLD=apk-old/app-debug.apk; ENV=${3:-emu}; REL=; fi
 HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 printf '| ID | Env | Check | Result | Evidence |\n| --- | --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0

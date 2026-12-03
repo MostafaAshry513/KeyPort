@@ -123,12 +123,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: |
-            if [ "${{ inputs.script }}" = "qa_release.sh" ] && [ -f apk-old/app-debug.apk ]; then
-              bash tools/qa/qa_release.sh apk/app-debug.apk apk-old/app-debug.apk split-out emu
-            else
-              bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
-            fi
+          script: bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
 
       - uses: actions/upload-artifact@v4
         if: always()
