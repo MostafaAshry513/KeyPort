@@ -46,12 +46,20 @@ object MultiOps {
 
     fun typed(sels: List<Sel>, s: String): List<Rep> = sels.map { Rep(it.start, it.end, s) }
 
+    /** Offset of the code point before [off] (a surrogate pair counts as one step). */
+    fun prevCp(text: String, off: Int): Int =
+        if (off >= 2 && Character.isLowSurrogate(text[off - 1]) && Character.isHighSurrogate(text[off - 2])) off - 2 else (off - 1).coerceAtLeast(0)
+
+    /** Offset after the code point starting at [off]. */
+    fun nextCp(text: String, off: Int): Int =
+        if (off + 1 < text.length && Character.isHighSurrogate(text[off]) && Character.isLowSurrogate(text[off + 1])) off + 2 else (off + 1).coerceAtMost(text.length)
+
     fun backspace(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
-        if (it.empty) { if (it.start > 0) Sel(it.start - 1, it.start) else it } else it
+        if (it.empty) { if (it.start > 0) Sel(prevCp(text, it.start), it.start) else it } else it
     }).map { Rep(it.start, it.end, "") }
 
     fun deleteForward(text: String, sels: List<Sel>): List<Rep> = normalize(sels.map {
-        if (it.empty) { if (it.end < text.length) Sel(it.start, it.start + 1) else it } else it
+        if (it.empty) { if (it.end < text.length) Sel(it.start, nextCp(text, it.start)) else it } else it
     }).map { Rep(it.start, it.end, "") }
 
     fun lineStart(text: String, off: Int): Int {
@@ -83,8 +91,8 @@ object MultiOps {
 
     fun move(text: String, sels: List<Sel>, key: Char, extend: Boolean): List<Sel> = normalize(sels.map { s ->
         val nh = when (key) {
-            'L' -> if (!extend && !s.empty) s.start else (s.head - 1).coerceAtLeast(0)
-            'R' -> if (!extend && !s.empty) s.end else (s.head + 1).coerceAtMost(text.length)
+            'L' -> if (!extend && !s.empty) s.start else prevCp(text, s.head)
+            'R' -> if (!extend && !s.empty) s.end else nextCp(text, s.head)
             'H' -> lineStart(text, s.head)
             else -> lineEnd(text, s.head)
         }

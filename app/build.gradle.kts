@@ -19,10 +19,12 @@ android {
         applicationId = "app.keyport.ide"
         minSdk = 26
         targetSdk = 35
-        versionCode = 42
+        // CI stamps every build with a higher versionCode (the repo run number on top of the 42 already
+        // installed on users' phones) so an in-place upgrade is always accepted; local builds keep 42.
+        versionCode = 42 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
         versionName = "0.29.1"
         ndk {
-            abiFilters += listOf("arm64-v8a", "x86_64")
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
     }
 
@@ -44,6 +46,8 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Same stable key as the debug build when CI supplied it, so the release APK installs and upgrades in place.
+            if (releaseKs.exists()) signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -61,7 +65,7 @@ android {
 
 chaquopy {
     defaultConfig {
-        version = "3.12"
+        version = "3.11"
         pip {
             install("jedi==0.19.2")
             install("pyflakes")

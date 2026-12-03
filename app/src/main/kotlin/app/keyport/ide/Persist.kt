@@ -9,7 +9,25 @@ import java.io.File
  * never because a file could not be reopened. Pure java.io: JVM-testable.
  */
 object HotStore {
+    /** Line endings of hot-exit tabs (the copy itself is LF text): "id=CRLF" per line, so a restored tab saves with the original endings. */
+    fun eolEncode(m: Map<String, LineEnding>): String = m.filter { it.value != LineEnding.LF }.entries.joinToString("\n") { "${it.key}=${it.value.name}" }
+    fun eolDecode(s: String?): Map<String, LineEnding> = (s ?: "").lines().mapNotNull { l ->
+        val i = l.lastIndexOf('='); if (i <= 0) null else runCatching { l.substring(0, i) to LineEnding.valueOf(l.substring(i + 1)) }.getOrNull()
+    }.toMap()
+
     data class Entry(val id: String, val uri: String, val name: String, val text: String)
+
+    /** Per-tab facts that must survive a kill: the disk mtime the text was based on and, for a remote tab, its server path. */
+    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?)
+    fun metaEncode(m: Map<String, Meta>): String = m.entries.joinToString("\n") { (k, v) ->
+        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}" }
+    fun metaDecode(s: String?): Map<String, Meta> = (s ?: "").lines().mapNotNull { l ->
+        val p = l.split("\t", limit = 4)
+        if (p.size < 4) return@mapNotNull null
+        p[0] to Meta(p[1].toLongOrNull() ?: 0L, p[2].toLongOrNull() ?: 0L, p[3].ifEmpty { null })
+    }.toMap()
+    /** Stable position of a tab across restarts: its file uri, or the id of its hot copy. */
+    fun orderOf(keys: List<String>, key: String): Int = keys.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it }
 
     private const val MANIFEST = "manifest.tsv"
 
@@ -75,6 +93,17 @@ object SaveVerify {
  * VIEW intents that arrive before session restore finished are held and opened after it, so restore cannot
  * overwrite the opened tab or the active index. The intent is only consumed once it is handed out.
  */
+/** Display names of recent files, keyed by uri. Content ids ("1000000020") are not names. */
+object RecentNames {
+    fun put(raw: String?, uri: String, name: String): String {
+        val m = LinkedHashMap<String, String>()
+        (raw ?: "").lines().forEach { l -> val i = l.indexOf('\t'); if (i > 0) m[l.substring(0, i)] = l.substring(i + 1) }
+        m.remove(uri); m[uri] = name.replace('\t', ' ').replace('\n', ' ')
+        return m.entries.toList().takeLast(60).joinToString("\n") { it.key + "\t" + it.value }
+    }
+    fun get(raw: String?, uri: String): String? = (raw ?: "").lines().firstOrNull { it.startsWith("$uri\t") }?.substring(uri.length + 1)?.takeIf { it.isNotBlank() }
+}
+
 class ViewIntentQueue {
     private var restored = false
     private var pending: String? = null
@@ -93,6 +122,10 @@ object AtomicUpload {
         fun rename(from: String, to: String)
         fun remove(path: String)
         fun exists(path: String): Boolean
+        /** Overwrite [path] in place (not atomic). Used only when a temp file cannot be created next to a writable file. */
+        fun putDirect(path: String, bytes: ByteArray) = put(path, bytes)
+        /** True only for "no permission" style failures: a dropped connection must never trigger an in-place overwrite. */
+        fun canWriteInPlace(e: Exception): Boolean = false
     }
 
     fun tmpName(path: String, salt: String) = "$path.kptmp.$salt"
@@ -103,7 +136,10 @@ object AtomicUpload {
             ops.put(tmp, bytes)
         } catch (e: Exception) {
             runCatching { ops.remove(tmp) }
-            throw e
+            // The folder may not be writable although the file is (shared or root-owned folders): write the file in place.
+            if (!ops.canWriteInPlace(e) || !ops.exists(path)) throw e
+            try { ops.putDirect(path, bytes) } catch (_: Exception) { throw e }
+            return
         }
         try {
             ops.rename(tmp, path)
@@ -119,4 +155,9 @@ object AtomicUpload {
 /** Another app changed the file since we read it. Providers without a modified time report 0 and are never in conflict. */
 object ExternalChange {
     fun conflict(recorded: Long, current: Long): Boolean = recorded > 0 && current > 0 && recorded != current
+}
+
+/** Async results computed from a text snapshot are applied only if the document still holds that exact text. */
+object Fresh {
+    fun <T> ifUnchanged(snapshot: String, current: String, apply: () -> T): T? = if (snapshot == current) apply() else null
 }

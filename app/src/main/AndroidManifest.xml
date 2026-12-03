@@ -2,9 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:allowBackup="false"
+        android:extractNativeLibs="true"
         android:label="KeyPort"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
@@ -39,5 +42,13 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".LinkTerminalActivity"
+            android:exported="true"
+            android:label="KeyPort Terminal"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|density|fontScale|locale|layoutDirection|navigation|colorMode"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
     </application>
 </manifest>

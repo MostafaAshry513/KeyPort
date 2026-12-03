@@ -6,6 +6,11 @@ import com.jcraft.jsch.Session
 
 class RemoteEntry(val name: String, val isDir: Boolean)
 
+/** One number that changes when a server file's modification second or its size changes (SFTP mtime has 1 s resolution). Never 0 for a real file. */
+object RemoteStamp {
+    fun of(mtimeSec: Long, size: Long): Long = mtimeSec * 1_000_003L + Math.floorMod(size, 1_000_003L) + 1L
+}
+
 /** SFTP over the same key and pinned host key as the terminal. All methods block: call off the main thread. */
 class RemoteFs(private val vault: SshVault) {
     private var session: Session? = null
@@ -20,10 +25,11 @@ class RemoteFs(private val vault: SshVault) {
         runCatching { sftp?.disconnect(); session?.disconnect() }
         sftp = null; session = null
         val t = vault.lastTarget() ?: error("No server yet. Open the terminal (Ctrl+`) and run: ssh user@host")
-        val user = t.substringBefore("@")
-        val hp = t.substringAfter("@")
-        val host = hp.substringBefore(":")
-        val port = hp.substringAfter(":", "22").toIntOrNull() ?: 22
+        val st = SshTarget.parse(t) ?: error("Saved server address is not valid ($t). Run in the terminal: ssh user@host[:port]")
+        val user = st.user
+        val hp = st.hostPort
+        val host = st.host
+        val port = st.port
         val priv = vault.privateKeyBytes() ?: error("No SSH key. Run 'key' in the terminal.")
         val jsch = JSch()
         jsch.addIdentity("keyport", priv, vault.publicKey()?.toByteArray(), null)
@@ -66,6 +72,9 @@ class RemoteFs(private val vault: SshVault) {
     fun canon(path: String): String = ensure().realpath(path)
 
     @Synchronized
+    fun size(path: String): Long = ensure().stat(path).size
+
+    @Synchronized
     fun read(path: String): String {
         val ch = ensure()
         if (ch.stat(path).size > 2_000_000) error("File larger than 2 MB")
@@ -82,16 +91,29 @@ class RemoteFs(private val vault: SshVault) {
     }
 
     /** Streams a remote file to [dest] (used for the large-file viewer). */
-    @Synchronized
     fun download(path: String, dest: java.io.File) {
-        dest.outputStream().use { ensure().get(path, it) }
+        // A long transfer must not hold the lock that list, save and mtime need: use its own channel on the same session.
+        val ch = openExtraChannel()
+        try { dest.outputStream().use { ch.get(path, it) } } finally { runCatching { ch.disconnect() } }
     }
 
     @Synchronized
-    fun writeBytes(path: String, bytes: ByteArray) {
+    private fun openExtraChannel(): ChannelSftp {
+        ensure()
+        val c = session!!.openChannel("sftp") as ChannelSftp
+        c.connect(10000)
+        return c
+    }
+
+    @Synchronized
+    fun writeBytes(path0: String, bytes: ByteArray) {
         val c = ensure()
+        // A symlink would be replaced by a regular file if we renamed over it: write to what it points at.
+        val path = runCatching { c.realpath(path0) }.getOrDefault(path0)
         val mode = runCatching { c.stat(path).permissions }.getOrNull()
         AtomicUpload.write(object : AtomicUpload.Ops {
+            override fun canWriteInPlace(e: Exception) = (e as? com.jcraft.jsch.SftpException)?.id == ChannelSftp.SSH_FX_PERMISSION_DENIED
+            override fun putDirect(path: String, bytes: ByteArray) { c.put(bytes.inputStream(), path, ChannelSftp.OVERWRITE) }
             override fun put(path: String, bytes: ByteArray) { c.put(bytes.inputStream(), path, ChannelSftp.OVERWRITE); if (mode != null) runCatching { c.chmod(mode and 0xFFF, path) } }
             override fun rename(from: String, to: String) = c.rename(from, to)
             override fun remove(path: String) = c.rm(path)
@@ -103,10 +125,14 @@ class RemoteFs(private val vault: SshVault) {
     fun write(path: String, text: String) = writeBytes(path, text.toByteArray(Charsets.UTF_8))
 
     @Synchronized
-    fun mtime(path: String): Long = ensure().stat(path).mTime.toLong()
+    fun mtime(path: String): Long { val a = ensure().stat(path); return RemoteStamp.of(a.mTime.toLong(), a.size) }
 
     @Synchronized
-    fun mkdir(path: String) = ensure().mkdir(path)
+    fun mkdir(path: String) {
+        val c = ensure()
+        if (runCatching { c.stat(path) }.isSuccess) error("$path already exists")
+        c.mkdir(path)
+    }
 
     @Synchronized
     fun remove(path: String, isDir: Boolean) { val c = ensure(); if (isDir) c.rmdir(path) else c.rm(path) }
@@ -115,7 +141,29 @@ class RemoteFs(private val vault: SshVault) {
     fun rename(from: String, to: String) = ensure().rename(from, to)
 
     @Synchronized
-    fun create(path: String) { ensure().put(ByteArray(0).inputStream(), path, ChannelSftp.OVERWRITE) }
+    fun create(path: String) {
+        val c = ensure()
+        // OVERWRITE would truncate an existing file to 0 bytes
+        if (runCatching { c.stat(path) }.isSuccess) error("$path already exists")
+        c.put(ByteArray(0).inputStream(), path, ChannelSftp.OVERWRITE)
+    }
+
+    /** Starts [cmd] on the server and returns its stdin and stdout as a pipe (a language server speaking LSP over stdio). */
+    fun openStdio(cmd: String): LspTransport {
+        ensure()
+        val s = session ?: error("not connected")
+        val ch = s.openChannel("exec") as com.jcraft.jsch.ChannelExec
+        ch.setCommand(cmd)
+        ch.setErrStream(null)
+        val inp = ch.inputStream
+        val out = ch.outputStream
+        ch.connect(10000)
+        return object : LspTransport {
+            override val input = inp
+            override val output = out
+            override fun close() { runCatching { ch.disconnect() } }
+        }
+    }
 
     /** Runs a shell command on the server (separate exec channel on the same session). */
     fun exec(cmd: String, timeoutMs: Long = 120_000): String {

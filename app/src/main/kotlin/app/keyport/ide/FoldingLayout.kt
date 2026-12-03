@@ -33,7 +33,7 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
     fun rowOfLine(line: Int): Int = st.rowOfLine(line)
     fun lineOfRow(row: Int): Int = st.lineOfRow(row, text.lineCount)
 
-    fun fold(start: Int, end: Int): Boolean { if (!st.fold(start, end, text.lineCount)) return false; changed(); return true }
+    fun fold(start: Int, end: Int): Boolean { if (!st.fold(start, end, text.lineCount)) return false; changed(); (editor as? KpEditor)?.dropHiddenExtras(); return true }
     fun unfoldAt(line: Int): Boolean { if (!st.unfoldAt(line)) return false; changed(); return true }
     fun unfoldAll() { if (st.unfoldAll()) changed() }
     fun reveal(line: Int): Boolean { val r = st.reveal(line); if (r) changed(); return r }
@@ -51,6 +51,7 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
     }
 
     private fun changed() {
+        android.util.Log.i("KeyPort", "fold-changed folds=${st.ranges.size} by=${Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { it.methodName + ":" + it.lineNumber }}")
         editor.postInvalidate()
         val snap = snapshot()
         (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)

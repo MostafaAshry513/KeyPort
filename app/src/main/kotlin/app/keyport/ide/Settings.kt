@@ -13,27 +13,42 @@ package app.keyport.ide
 
 object MiniJson {
     class JsonError(msg: String) : Exception(msg)
+    const val MAX_DEPTH = 64
 
     fun parse(s: String): Any? {
         val p = P(s)
-        p.ws()
-        val v = p.value()
-        p.ws()
-        if (p.i != s.length) throw JsonError("trailing data at ${p.i}")
-        return v
+        try {
+            p.ws()
+            val v = p.value()
+            p.ws()
+            if (p.i != s.length) throw JsonError("trailing data at ${p.i}")
+            return v
+        } catch (e: StackOverflowError) {
+            throw JsonError("nested too deep")
+        }
     }
 
     private class P(val s: String) {
         var i = 0
+        var depth = 0
         fun ws() {
             while (i < s.length) {
                 if (s[i].isWhitespace()) i++
                 else if (s.startsWith("//", i)) { while (i < s.length && s[i] != '\n') i++ } // allow comments
+                else if (s.startsWith("/*", i)) {
+                    val end = s.indexOf("*/", i + 2)
+                    if (end < 0) throw JsonError("unterminated /* comment")
+                    i = end + 2
+                }
                 else break
             }
         }
         fun value(): Any? {
             if (i >= s.length) throw JsonError("unexpected end")
+            if (++depth > MAX_DEPTH) throw JsonError("nested deeper than $MAX_DEPTH levels")
+            try { return valueInner() } finally { depth-- }
+        }
+        private fun valueInner(): Any? {
             return when (val c = s[i]) {
                 '{' -> obj()
                 '[' -> arr()
@@ -137,7 +152,9 @@ data class Settings(
     val theme: String = "darcula",
     val wordWrap: Boolean = false,
     val autosave: AutosaveMode = AutosaveMode.OFF,
-    val autosaveDelayMs: Int = 1000
+    val linkAccess: String = "terminal",
+    val autosaveDelayMs: Int = 1000,
+    val showWelcome: Boolean = true
 ) {
     companion object {
         const val FONT_MIN = 8f
@@ -153,8 +170,9 @@ data class Settings(
     fun sanitized() = copy(
         fontSize = fontSize.coerceIn(FONT_MIN, FONT_MAX).let { if (it.isNaN()) 14f else it },
         tabSize = tabSize.coerceIn(TAB_MIN, TAB_MAX),
-        theme = if (theme.isBlank()) "dark" else theme,
-        autosaveDelayMs = autosaveDelayMs.coerceIn(DELAY_MIN, DELAY_MAX)
+        theme = if (theme in THEMES) theme else THEMES[0],
+        autosaveDelayMs = autosaveDelayMs.coerceIn(DELAY_MIN, DELAY_MAX),
+        linkAccess = if (linkAccess == "full") "full" else "terminal"
     )
 
     fun toJson(): String = buildString {
@@ -165,7 +183,9 @@ data class Settings(
         append("  \"theme\": ").append(MiniJson.quote(theme)).append(",\n")
         append("  \"wordWrap\": $wordWrap,\n")
         append("  \"autosave\": ").append(MiniJson.quote(autosave.id)).append(",\n")
-        append("  \"autosaveDelayMs\": $autosaveDelayMs\n")
+        append("  \"autosaveDelayMs\": $autosaveDelayMs,\n")
+        append("  \"linkAccess\": ").append(MiniJson.quote(linkAccess)).append(",\n")
+        append("  \"showWelcome\": $showWelcome\n")
         append("}\n")
     }
 }
@@ -186,13 +206,15 @@ object SettingsCodec {
                 "fontSize" -> if (v is Number) s = s.copy(fontSize = v.toFloat()) else w.add("fontSize: expected number")
                 "tabSize" -> if (v is Number) s = s.copy(tabSize = v.toInt()) else w.add("tabSize: expected number")
                 "insertSpaces" -> if (v is Boolean) s = s.copy(insertSpaces = v) else w.add("insertSpaces: expected boolean")
-                "theme" -> if (v is String) s = s.copy(theme = v) else w.add("theme: expected string")
+                "theme" -> if (v is String) { if (v in Settings.THEMES) s = s.copy(theme = v) else w.add("theme: unknown '$v', use one of ${Settings.THEMES.joinToString()}") } else w.add("theme: expected string")
                 "wordWrap" -> if (v is Boolean) s = s.copy(wordWrap = v) else w.add("wordWrap: expected boolean")
                 "autosave" -> {
                     val m = AutosaveMode.parse(v as? String)
                     if (m != null) s = s.copy(autosave = m) else w.add("autosave: expected off|afterDelay|onFocusChange")
                 }
                 "autosaveDelayMs" -> if (v is Number) s = s.copy(autosaveDelayMs = v.toInt()) else w.add("autosaveDelayMs: expected number")
+                "linkAccess" -> if (v is String) s = s.copy(linkAccess = v) else w.add("linkAccess: expected string")
+                "showWelcome" -> if (v is Boolean) s = s.copy(showWelcome = v) else w.add("showWelcome: expected boolean")
                 else -> w.add("unknown setting '$k'")
             }
         }
@@ -349,7 +371,7 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
             "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
             "f10" to "debug.next", "f11" to "debug.step", "shift+f11" to "debug.return", "f6" to "debug.continue", "shift+f6" to "debug.quit",
-            "ctrl+shift+g" to "git.status"
+            "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
 
         /**

@@ -14,7 +14,13 @@ object LargeOpen {
             val n = minOf(bytes.size, VIEW_BYTES)
             var end = n
             while (end > 0 && bytes[end - 1].toInt() != 10 && n - end < 200_000) end--
-            data = bytes.copyOf(if (end > 0 && bytes[end - 1].toInt() == 10) end else n)
+            if (end > 0 && bytes[end - 1].toInt() == 10) data = bytes.copyOf(end)
+            else {
+                // No line break to cut at: do not cut a multibyte UTF-8 character in half (Arabic would turn into mojibake).
+                val safe = EncodingTools.utf8SafeEnd(bytes, n)
+                val trimmed = bytes.copyOf(safe)
+                data = if (safe < n && !EncodingTools.isValidUtf8(bytes.copyOf(n)) && EncodingTools.isValidUtf8(trimmed)) trimmed else bytes.copyOf(n)
+            }
             cut = true
         }
         val dec = EncodingTools.decode(data)
@@ -33,6 +39,19 @@ object LargeOpen {
         doc.light = pr.policy.mode != FileMode.NORMAL
         doc.readOnly = !pr.policy.editable
         doc.note = if (doc.light) pr.policy.reason else null
+    }
+
+    /** True when the first [n] bytes look like binary data: a NUL byte, or many control bytes that are not tab/CR/LF/FF/ESC. */
+    fun looksBinary(bytes: ByteArray, n: Int = 8192): Boolean {
+        val m = minOf(n, bytes.size)
+        if (m == 0) return false
+        var ctl = 0
+        for (i in 0 until m) {
+            val b = bytes[i].toInt() and 0xFF
+            if (b == 0) return true
+            if (b < 32 && b != 9 && b != 10 && b != 13 && b != 12 && b != 27) ctl++
+        }
+        return ctl * 100 > m * 10
     }
 
     /** Read at most LIGHT_MAX_BYTES+1 bytes from a stream. */

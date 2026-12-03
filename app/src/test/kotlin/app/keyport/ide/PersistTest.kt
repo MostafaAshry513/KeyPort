@@ -136,3 +136,12 @@ class AtomicUploadTest {
         assertFalse("provider without modified time never blocks", ExternalChange.conflict(1000, 0))
     }
 }
+
+class FreshTest {
+    @Test fun appliesWhenTextIsUnchanged() { assertEquals("ok", Fresh.ifUnchanged("a", "a") { "ok" }) }
+    @Test fun skipsWhenUserTypedMeanwhile() {
+        var ran = false
+        assertNull(Fresh.ifUnchanged("a", "ab") { ran = true })
+        assertFalse(ran)
+    }
+}

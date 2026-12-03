@@ -1,0 +1,75 @@
+package app.keyport.ide
+
+/** A language server that runs on the user's SSH server and talks LSP over the stdio of an exec channel. Pure data and string builders, JVM testable. */
+data class RemoteLang(
+    val id: String,
+    val scopes: Set<String>,
+    val bin: String,
+    val args: String,
+    /** Files that mark a project root, nearest parent folder wins. */
+    val markers: List<String>,
+    /** Shown to the user when the server binary is missing. */
+    val install: String,
+)
+
+object RemoteLangs {
+    val all = listOf(
+        RemoteLang("ts", setOf("source.ts", "source.js"), "typescript-language-server", "--stdio",
+            listOf("tsconfig.json", "jsconfig.json", "package.json", ".git"), "npm install -g typescript typescript-language-server"),
+        RemoteLang("go", setOf("source.go"), "gopls", "",
+            listOf("go.work", "go.mod", ".git"), "go install golang.org/x/tools/gopls@latest"),
+        RemoteLang("kotlin", setOf("source.kotlin"), "kotlin-language-server", "",
+            listOf("settings.gradle.kts", "settings.gradle", "build.gradle.kts", "build.gradle", "pom.xml", ".git"),
+            "download kotlin-language-server from https://github.com/fwcd/kotlin-language-server/releases, unzip it and put its bin folder on PATH"),
+    )
+
+    fun forScope(scope: String?): RemoteLang? = all.firstOrNull { scope in it.scopes }
+
+    fun languageId(scope: String?): String = when (scope) {
+        "source.ts" -> "typescript"; "source.js" -> "javascript"; "source.go" -> "go"; "source.kotlin" -> "kotlin"; else -> "plaintext"
+    }
+
+    private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
+    /** Non-interactive SSH shells often miss the folders where npm, go and cargo put binaries. */
+    private const val PATH_PREFIX = "export PATH=\"\$PATH:\$HOME/go/bin:\$HOME/.local/bin:\$HOME/.npm-global/bin:\$HOME/.cargo/bin:/usr/local/go/bin:/usr/local/bin\"; "
+
+    private fun login(script: String) = "bash -lc " + q(PATH_PREFIX + script)
+
+    /** Prints KP_OK when the server binary is on the PATH, KP_MISSING otherwise. */
+    fun checkCommand(l: RemoteLang) = login("command -v ${q(l.bin)} >/dev/null 2>&1 && echo KP_OK || echo KP_MISSING")
+
+    /** Prints the nearest parent folder of [dir] (itself included) that holds one of the project markers, or [dir] when none does. */
+    fun rootCommand(l: RemoteLang, dir: String): String {
+        val markers = l.markers.joinToString(" ") { q(it) }
+        return login("d=${q(dir)}; while [ \"\$d\" != / ] && [ -n \"\$d\" ]; do for m in $markers; do [ -e \"\$d/\$m\" ] && { echo \"\$d\"; exit 0; }; done; d=\$(dirname \"\$d\"); done; echo ${q(dir)}")
+    }
+
+    fun startCommand(l: RemoteLang, root: String) = login("cd ${q(root)} && exec ${l.bin} ${l.args}".trim())
+
+    /**
+     * typescript-language-server exits with "Could not find a valid TypeScript installation" when the project has no typescript of its own,
+     * even if it is installed globally. Prints the global tsserver.js to hand over as initializationOptions.tsserver.path, and nothing when the
+     * project resolves its own typescript (a copy hoisted into a parent node_modules counts) or none is installed globally.
+     */
+    fun tsserverPathCommand(root: String): String {
+        // The typescript that was installed next to the language server is the best match (npm, nvm and custom prefixes all keep them side by side in node_modules); `npm root -g` is the fallback.
+        val script = "cd ${q(root)} && { node -e \"require.resolve('typescript')\" >/dev/null 2>&1 && exit 0; " +
+            "b=\"\$(readlink -f \"\$(command -v typescript-language-server)\" 2>/dev/null)\"; d=\"\$(dirname \"\$b\")\"; P=; " +
+            "while [ -n \"\$b\" ] && [ \"\$d\" != / ] && [ \"\$d\" != . ]; do if [ \"\$(basename \"\$d\")\" = typescript-language-server ]; then P=\"\$(dirname \"\$d\")/typescript/lib/tsserver.js\"; break; fi; d=\"\$(dirname \"\$d\")\"; done; " +
+            "[ -f \"\$P\" ] || P=\"\$(npm root -g 2>/dev/null)/typescript/lib/tsserver.js\"; " +
+            "[ -f \"\$P\" ] && echo \"\$P\"; true; }"
+        return login(script)
+    }
+
+    fun initializationOptions(l: RemoteLang, tsserverPath: String?): Map<String, Any?>? =
+        if (l.id == "ts" && !tsserverPath.isNullOrBlank()) mapOf("tsserver" to mapOf("path" to tsserverPath)) else null
+
+    /** file:// URI of a server path, percent-encoded per segment. */
+    fun fileUri(path: String): String = "file://" + path.split("/").joinToString("/") {
+        java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
+    }
+
+    fun pathFromUri(uri: String): String? =
+        if (uri.startsWith("file://")) java.net.URLDecoder.decode(uri.removePrefix("file://").replace("+", "%2B"), "UTF-8") else null
+}

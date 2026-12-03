@@ -20,6 +20,9 @@ class Doc(uri: Uri?, name: String, text: String) {
     /** Set after a first Ctrl+W on a dirty tab; a second Ctrl+W then discards. */
     var closeArmed = false
 
+    /** The first tab on a fresh start: shows the Welcome screen instead of an empty file. */
+    var isWelcome = false
+
     /** Provider modified time recorded when the file was read or last written (0 = unknown). */
     var diskMtime: Long = 0
 
@@ -28,6 +31,11 @@ class Doc(uri: Uri?, name: String, text: String) {
 
     /** Absolute path on the SSH server when this tab is a remote file. */
     var remote: String? = null
+    /** HEAD text of this remote file split in lines (null = not loaded or not in a repo) and the load state. */
+    @Volatile var gitBase: List<String>? = null
+    /** Project root on the server that this tab's language server was started in (null = not looked up). */
+    @Volatile var lspRoot: String? = null
+    @Volatile var gitBaseState = 0   // 0 = not tried, 1 = loading, 2 = done
     var isSettings = false
     /** Last caret (0-based), kept so a pane rebuild or tab switch restores it. */
     var caretLine = 0
@@ -56,11 +64,11 @@ class Doc(uri: Uri?, name: String, text: String) {
             override fun afterInsert(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, insertedContent: CharSequence,
-            ) { dirty = true; closeArmed = false; edits++ }
+            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++ }
             override fun afterDelete(
                 content: Content, startLine: Int, startColumn: Int,
                 endLine: Int, endColumn: Int, deletedContent: CharSequence,
-            ) { dirty = true; closeArmed = false; edits++ }
+            ) { if (isWelcome) { isWelcome = false; this@Doc.name = "untitled.txt" }; dirty = true; closeArmed = false; edits++ }
         })
     }
 

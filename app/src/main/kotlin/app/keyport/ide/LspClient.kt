@@ -142,12 +142,16 @@ class LspClient(
     private val rootUri: String? = null,
     private val clientName: String = "KeyPort",
     private val requestTimeoutMs: Long = 5_000,
+    private val initializationOptions: Map<String, Any?>? = null,
 ) {
     /** Called on the reader thread whenever the server publishes diagnostics for [uri] (list may be empty = cleared). */
     @Volatile var onDiagnostics: ((uri: String, diagnostics: List<Diagnostic>) -> Unit)? = null
 
     /** Called (reader thread) when the connection to the server ends unexpectedly. */
     @Volatile var onDisconnected: (() -> Unit)? = null
+
+    /** Why the last start() failed (the server's own message when it refused to initialize), for the user-facing toast. */
+    @Volatile var lastError: String? = null
 
     /** True between a successful [start] and [stop]/disconnect. */
     @Volatile var isRunning: Boolean = false
@@ -182,7 +186,7 @@ class LspClient(
             Thread({ readLoop(t) }, "lsp-reader").also { it.isDaemon = true }.start()
             val res = requestBlocking(
                 "initialize",
-                mapOf(
+                (mapOf(
                     "processId" to null,
                     "clientInfo" to mapOf("name" to clientName),
                     "rootUri" to rootUri,
@@ -201,7 +205,7 @@ class LspClient(
                             "publishDiagnostics" to mapOf("relatedInformation" to false),
                         ),
                     ),
-                ),
+                ) + (initializationOptions?.let { mapOf("initializationOptions" to it) } ?: emptyMap())),
                 15_000,
             )
             @Suppress("UNCHECKED_CAST")
@@ -215,6 +219,7 @@ class LspClient(
             isRunning = true
             true
         } catch (e: Throwable) {
+            lastError = e.message
             closeTransport()
             false
         }
@@ -252,10 +257,12 @@ class LspClient(
      */
     fun didChange(uri: String, version: Int, changes: List<TextChange>) {
         val d = docs[uri] ?: return
-        var t = d.text
-        for (c in changes) t = applyChange(t, c)
-        d.text = t; d.version = version
+        d.version = version
         if (syncKind == 0) return
+        // The text mirror is only needed to send the whole document (full sync). With incremental sync, rebuilding it on
+        // every keystroke would copy the whole file (twice) per edit: skip it, it is replaced by didChangeFull when needed.
+        var t = d.text
+        if (syncKind != 2) { for (c in changes) t = applyChange(t, c); d.text = t }
         val payload: List<Map<String, Any?>> = if (syncKind == 2) {
             changes.map {
                 mapOf(
@@ -499,8 +506,15 @@ class LspClient(
                 is List<*> -> c.mapNotNull { docText(it) }.joinToString("\n\n")
                 else -> docText(c)
             }
-            if (text.isNullOrBlank()) return null
-            return Hover(text, range(m["range"]))
+            val plain = text?.let { stripCodeFences(it) }
+            if (plain.isNullOrBlank()) return null
+            return Hover(plain, range(m["range"]))
         }
+
+        /** The panel shows plain text: drop the lines that are only a markdown ``` fence (with its language tag; an inline fence keeps its code) a server wraps signatures in, keep the code. */
+        fun stripCodeFences(s: String): String =
+            s.lineSequence().filterNot { FENCE_LINE.matches(it.trim()) }.joinToString("\n").trim()
+
+        private val FENCE_LINE = Regex("^```[^`\\s]*$")
     }
 }
