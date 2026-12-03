@@ -111,7 +111,8 @@ is_land() { adb exec-out screencap -p > /tmp/kpwh.png 2>/dev/null; file /tmp/kpw
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2
   for i in $(seq 1 5); do is_land && { echo "land: settings ok at try $i"; return 0; }; sleep 2; done
   adb shell settings put system user_rotation 1; sleep 4; is_land && { echo "land: settings retry"; return 0; }
-  adb emu rotate; sleep 3; is_land && echo "land: emu rotate" || echo "land: FAILED"; is_land; }
+  adb emu rotate; sleep 3; is_land && { echo "land: emu rotate"; return 0; }
+  adb emu rotate; sleep 5; is_land && echo "land: emu rotate retry" || echo "land: FAILED"; is_land; }
 port() { adb shell settings put system user_rotation 0; sleep 2
   for i in $(seq 1 5); do is_land || { echo "port: settings ok at try $i"; return 0; }; sleep 2; done
   adb shell settings put system user_rotation 0; sleep 4; is_land || { echo "port: settings retry"; return 0; }
@@ -144,8 +145,8 @@ port; sleep 3; texts kisp >/dev/null; SETC=$(grep -c 'Close settings' $OUT/kisp.
 adb shell input keyevent 111; sleep 2                                        # Esc closes Settings while still portrait (MainActivity.kt:1686)
 STP=$(status kb2p); shot kpinset-ime-port-after                              # wrong-doc probe: the portrait editor surface right after closing must draw sp.py (import os, class A) matching the status, not another tab's text (rotation/tab render check, QA)
 land; sleep 3
-STB=$(status kb2x); IME3=$(imeup && echo yes || echo no); shot kpinset-ime-after   # (b)
-res KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: $IME1), Settings opened from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (portrait status '$STP', landscape status '$STB'), IME after close: $IME3 (stays down unless the editor is tapped - recorded, not asserted), no stale blank band in kpinset-ime-after.png, portrait-after-close frame kpinset-ime-port-after.png must draw sp.py (import os, class A) matching the status - clears or confirms the rotation/wrong-doc question from the v5 port frame; (c) rotated to portrait with Settings open: panel still full (Close settings node: $SETC, kpinset-ime-port.png)" $([ "$IME1" = yes ] && [ "$SETA" -ge 1 ] && [ -n "$STP" ] && [ -n "$STB" ] && [ "$SETC" -ge 1 ] && echo 1 || echo 0) "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-port-after.png kpinset-ime-after.png (judged by QA)"
+STB=$(status kb2x); IME3=$(imeup && echo yes || echo no); shot kpinset-ime-after   # (b) STB is recorded-only: with the IME restored the landscape dump can catch the IME window and read empty
+res KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: $IME1), Settings opened from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (portrait status '$STP'; landscape status '$STB' recorded-only - the dump can catch the restored IME window), IME after close: $IME3 (stays down unless the editor is tapped - recorded, not asserted), no stale blank band in kpinset-ime-after.png, portrait-after-close frame kpinset-ime-port-after.png must draw sp.py (import os, class A) matching the status - clears or confirms the rotation/wrong-doc question from the v5 port frame; (c) rotated to portrait with Settings open: panel still full (Close settings node: $SETC, kpinset-ime-port.png)" $([ "$IME1" = yes ] && [ "$SETA" -ge 1 ] && [ -n "$STP" ] && [ "$SETC" -ge 1 ] && echo 1 || echo 0) "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-port-after.png kpinset-ime-after.png (judged by QA)"
 port
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

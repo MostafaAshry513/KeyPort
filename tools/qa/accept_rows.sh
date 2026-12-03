@@ -184,11 +184,15 @@ tapt t '^ *sp.py$'; sleep 3; want_close
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; sleep 2
 shot accept-py-before; LB=$(stln apb)
 adb shell input keyevent 66; sleep 1.2; shot accept-py-after; LA=$(status apa)
-res ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s (accept-py-before.png: popup filtered to one/two) -> Enter: commits one, line reads A.one (status '$LA', expect Ln $LB, Col 6)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see accept-py-before.png accept-py-after.png"
+adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
+PYL=$(adb shell grep -cE '^A\.(mro|one)$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+res ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s (accept-py-before.png: popup lists class members in jedi order) -> Enter: commits the selected member, line reads A.mro or A.one (status '$LA', expect Ln $LB, Col 6; saved-file A.mro|A.one lines=$PYL, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYL" = 1 ] && echo 1 || echo 0) "see accept-py-before.png accept-py-after.png"
 # keys: Ctrl+End, Enter, A, period, z, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; adb shell input keyevent 54; sleep 2
 shot accept-pyz-before; LB=$(stln apzb)
 adb shell input keyevent 66; sleep 1.2; shot accept-pyz-after; LA=$(status apza)
-res ACCEPT-PY-Z "python control, keys Ctrl+End Enter A period z -> wait 2s (accept-pyz-before.png: popup empty) -> Enter: plain newline, the A.z line untouched (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see accept-pyz-before.png accept-pyz-after.png"
+adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
+PZL=$(adb shell grep -cE '^A\.z$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+res ACCEPT-PY-Z "python control, keys Ctrl+End Enter A period z -> wait 2s (accept-pyz-before.png: popup may still show the stale A. list while the z request is in flight) -> Enter: plain newline, the A.z line untouched (status '$LA', expect Ln $((LB+1)), Col 1; saved-file A.z lines=$PZL, expect 1)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && [ "$PZL" = 1 ] && echo 1 || echo 0) "see accept-pyz-before.png accept-pyz-after.png"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
