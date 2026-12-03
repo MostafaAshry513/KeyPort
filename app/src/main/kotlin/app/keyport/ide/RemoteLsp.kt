@@ -45,7 +45,12 @@ object RemoteLangs {
         return login("d=${q(dir)}; while [ \"\$d\" != / ] && [ -n \"\$d\" ]; do for m in $markers; do [ -e \"\$d/\$m\" ] && { echo \"\$d\"; exit 0; }; done; d=\$(dirname \"\$d\"); done; echo ${q(dir)}")
     }
 
-    fun startCommand(l: RemoteLang, root: String) = login("cd ${q(root)} && exec ${l.bin} ${l.args}".trim())
+    fun startCommand(l: RemoteLang, root: String): String {
+        if (l.id != "ts") return login("cd ${q(root)} && exec ${l.bin} ${l.args}".trim())
+        // typescript-language-server aborts with "Could not find a valid TypeScript installation" when the project has no node_modules/typescript,
+        // even if typescript is installed globally. Point it at the global tsserver in that case; a project's own copy still wins.
+        return login("cd ${q(root)} && set --; [ -e node_modules/typescript ] || { P=\"\$(npm root -g 2>/dev/null)/typescript/lib/tsserver.js\"; [ -f \"\$P\" ] && set -- --tsserver-path \"\$P\"; }; exec ${l.bin} ${l.args} \"\$@\"")
+    }
 
     /** file:// URI of a server path, percent-encoded per segment. */
     fun fileUri(path: String): String = "file://" + path.split("/").joinToString("/") {
