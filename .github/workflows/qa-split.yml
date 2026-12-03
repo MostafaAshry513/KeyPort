@@ -118,7 +118,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v1
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
       - name: Create AVD and generate snapshot for caching
         if: steps.avd-cache.outputs.cache-hit != 'true'
@@ -132,6 +132,18 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Generated AVD snapshot for caching."
+
+      # The lookup's own post-job save is skipped when the rows fail, and a cache key is reserved
+      # repo-wide on first save, so branches whose first run fails would cold-boot forever.
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
       - name: Run split rows on pinned APK
         uses: reactivecircus/android-emulator-runner@v2
