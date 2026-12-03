@@ -68,6 +68,7 @@ echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmo
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 line exit; sleep 2
+tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2   # return focus to the editor: the terminal swallows every key, including Ctrl+Shift+P
 
 clearq() { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
 rtree() { palcmd "Remote: Server Folder in Sidebar"; sleep 3; }   # palette form: Alt+E only fires with editor focus, and the terminal has focus after the ssh check
