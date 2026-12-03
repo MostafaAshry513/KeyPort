@@ -325,6 +325,16 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
                 panelY = aboveY - winH;
             }
         }
+        if (!flippedAbove && aboveY < 0) {
+            // The caret row is scrolled (partly) above the viewport: a below-caret window anchored to
+            // it would start above the editor's top edge and draw over the tab strip (run 47189600960
+            // side-below-land). Only the flipped-above placement may cross the editor top (QA), so
+            // scroll the caret row back into view and anchor the window right below it.
+            int dy = (int) Math.max(aboveY, -editor.getOffsetY());
+            editor.getScroller().startScroll(editor.getOffsetX(), editor.getOffsetY(), 0, dy, 0);
+            panelY = aboveY - dy + rowHeight * 1.5f;
+            restY = Math.min(editor.getHeight() - panelY, dp * 200);
+        }
         int width;
         if ((editor.getWidth() < 500 * dp && completionWndPosMode == WINDOW_POS_MODE_AUTO) || completionWndPosMode == WINDOW_POS_MODE_FULL_WIDTH_ALWAYS) {
             // center mode
