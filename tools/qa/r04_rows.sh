@@ -85,11 +85,20 @@ adb shell input tap 60 290; sleep 2; shot r04-searchpanel   # start from a NON-E
 rtree
 # one toggle only, generous poll: the first SFTP connect took ~60s in v5 and >135s in v6; a blind retry toggle can cancel a connecting tree
 # NO retry: Alt+E / the palette command is a TOGGLE, a second one closes the tree (the v6-v9 failure)
-waitdump 'SFTP /' 120 && waitdump '.aaa' 10; PL=$?
+sudo -u qa bash -c "echo open-marker-r04 > $D/op.txt"      # the only child of .aaa: row 1 once .aaa is expanded
+SFTL=""; PL=1
+for att in 1 2 3 4; do
+  sleep 30                                                    # first SFTP connect is slow on the emulator
+  cshift e; sleep 2; top; sleep 1; key right; sleep 3; key j; sleep 1; shot r04-open-try$att; key enter
+  waitdump 'open-marker-r04' 15 && { PL=0; break; }
+  top; key left                                               # collapse .aaa so the next attempt starts from the same state
+done
 SFTL=$(adb logcat -d 2>/dev/null | grep 'KeyPort : sftp' | tail -3 | tr '\n' ';')
 shot r04-open
 OK=0; [ $PL = 0 ] && OK=1
-res T04-OPEN "Remote tree opens over SFTP and lists the test dir" $OK ".aaa in tree: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL"
+res T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" $OK "content 'open-marker-r04' in editor: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL"
+sudo rm -f $D/op.txt
+cshift e; sleep 2; top; key left; sleep 1      # collapse .aaa; the rows below assume it starts collapsed and re-lists on expand
 
 # T04-NEW: select .aaa (row 0), n -> New file -> ra.txt on the server
 cshift e; sleep 2
