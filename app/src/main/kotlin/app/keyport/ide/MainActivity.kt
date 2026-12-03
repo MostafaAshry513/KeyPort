@@ -912,7 +912,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         androidx.compose.runtime.DisposableEffect(Unit) {
             // The soft keyboard would leave the panel a sliver of the screen; hide it while the panel is up
             // and bring it back on close if it was up, so a keyboard-first user is not forced to tap the editor.
-            val imeWasUp = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            val rawImeUp = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            // Restore only when BOTH the raw insets and the app's own insets-listener state say the keyboard was up:
+            // run 47208362558 brought the keyboard back after the user had put it down (QA IMEDOWN row).
+            val imeWasUp = rawImeUp && imeShown
+            android.util.Log.i("KeyPort", "settings-ime rawImeUp=$rawImeUp imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus")
             val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             onDispose {
