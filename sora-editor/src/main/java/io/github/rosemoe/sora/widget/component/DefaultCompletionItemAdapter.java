@@ -63,7 +63,12 @@ public final class DefaultCompletionItemAdapter extends EditorCompletionAdapter 
 
         view.setTag(pos);
         if (isCurrentCursorPosition) {
-            view.setBackgroundColor(getThemeColor(EditorColorScheme.COMPLETION_WND_ITEM_CURRENT));
+            // Derive the selected row from the popup's own primary text colour at ~20% alpha, so the
+            // row contrasts with its text in every theme BY CONSTRUCTION (QA HIGH, run 47189600960:
+            // the scheme default 0xffeeeeee left white text on a white row in dark themes). Done at
+            // bind time so a scheme that re-applies its defaults cannot lose the override.
+            int ink = getThemeColor(EditorColorScheme.COMPLETION_WND_TEXT_PRIMARY);
+            view.setBackgroundColor((ink & 0x00FFFFFF) | 0x34000000);
         } else {
             view.setBackgroundColor(0);
         }

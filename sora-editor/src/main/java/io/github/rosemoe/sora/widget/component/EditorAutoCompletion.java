@@ -102,6 +102,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     private CharPosition previousSelection;
     private long requestShow = 0;
     private long requestHide = -1;
+    private boolean flippedAbove = false;
     private boolean enabled = true;
     private boolean loading = false;
     private boolean highlightMatchedLabel = true;
@@ -112,7 +113,12 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
      * @param editor Target editor
      */
     public EditorAutoCompletion(@NonNull CodeEditor editor) {
-        super(editor, FEATURE_HIDE_WHEN_FAST_SCROLL);
+        // SHOW_OUTSIDE_VIEW_ALLOWED: the flipped window must be allowed to extend above the editor's
+        // top edge. Landscape with the soft keyboard up leaves ~4-5 editor rows, and two completion
+        // rows can never fit above the caret inside the editor - the window has to draw over the tab
+        // strip (QA: "popup not clipped by the tab strip"). Placement math below still keeps the bottom
+        // edge flush with the caret row top and clamps the height to the space up to the window top.
+        super(editor, FEATURE_HIDE_WHEN_FAST_SCROLL | FEATURE_SHOW_OUTSIDE_VIEW_ALLOWED);
         this.editor = editor;
         adapter = new DefaultCompletionItemAdapter();
         setLayout(new DefaultCompletionLayout());
@@ -277,6 +283,58 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             }
             editor.getScroller().startScroll(editor.getOffsetX(), editor.getOffsetY(), 0, (int) offset, 0);
         }
+        // No room below the caret and the editor cannot scroll further (e.g. end of file with the soft
+        // keyboard up): flip the window above the caret row. The window never covers the caret row, its
+        // height is clamped to the space above, and at least two rows must fit or the window stays hidden.
+        // Placement is recomputed on every update, so the window flips back below as soon as there is room.
+        flippedAbove = false;
+        // The caret row TOP: rightLayoutOffset[0] is the row bottom (LineBreakLayout.getCharLayoutOffset)
+        // and panelY sits another half row lower, so panelY - rowHeight lands mid-row and the flipped
+        // window overlaps the caret row (frames of run 47180530136). The bottom edge must be flush
+        // with the caret row top (QA).
+        float aboveY = rightLayoutOffset[0] - editor.getOffsetY() - rowHeight;
+        // Space above the caret the window may really use: the rows above it inside the editor PLUS the
+        // chrome above the editor (tab strip / toolbar) up to the top of the app window. Landscape with
+        // the IME up shows ~4-5 editor rows, so editor-internal space alone can never hold two rows and
+        // the window died in the empty-rect guard (run 47185274531 land frame: no popup at all).
+        int[] locBuf = new int[2];
+        editor.getLocationInWindow(locBuf);
+        // The app window is edge-to-edge, so the window top is the physical screen top: never let the
+        // window reach under the status bar icons (QA side-effect check).
+        int statusBar = 0;
+        var rootInsets = editor.getRootWindowInsets();
+        if (rootInsets != null) {
+            statusBar = rootInsets.getSystemWindowInsetTop();
+        }
+        float avail = aboveY + Math.max(0, locBuf[1] - statusBar);
+        if (restY < dp * 100 && aboveY > restY) {
+            float curH = getHeight() > 0 ? getHeight() : dp * 200;
+            // maxH is about the space above only: clamping it by the current (stale) height shrinks the
+            // next list to the previous one's height - a narrowed 1-item list made the following full
+            // list render a single row (run 47180530136). The anchor still uses the real height (curH)
+            // so the bottom edge stays flush; the publisher's re-anchor lands the final value after
+            // setSize.
+            float maxH = Math.min(dp * 200, avail);
+            float winH = Math.min(curH, maxH);
+            // The minimum is about the space above, not the list height: flip whenever the whole list
+            // fits above, or at least two rows do. Judging by list height un-flips a narrowed 1-item
+            // list on the re-anchor call and the window dies in the empty-rect guard below (QA).
+            if (avail >= curH || avail >= dp * 96) {
+                flippedAbove = true;
+                restY = maxH;
+                panelY = aboveY - winH;
+            }
+        }
+        if (!flippedAbove && aboveY < 0) {
+            // The caret row is scrolled (partly) above the viewport: a below-caret window anchored to
+            // it would start above the editor's top edge and draw over the tab strip (run 47189600960
+            // side-below-land). Only the flipped-above placement may cross the editor top (QA), so
+            // scroll the caret row back into view and anchor the window right below it.
+            int dy = (int) Math.max(aboveY, -editor.getOffsetY());
+            editor.getScroller().startScroll(editor.getOffsetX(), editor.getOffsetY(), 0, dy, 0);
+            panelY = aboveY - dy + rowHeight * 1.5f;
+            restY = Math.min(editor.getHeight() - panelY, dp * 200);
+        }
         int width;
         if ((editor.getWidth() < 500 * dp && completionWndPosMode == WINDOW_POS_MODE_AUTO) || completionWndPosMode == WINDOW_POS_MODE_FULL_WIDTH_ALWAYS) {
             // center mode
@@ -287,6 +345,9 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             width = (int) Math.min(300 * dp, editor.getWidth() / 2f);
         }
         int height = getHeight();
+        // SHOW_OUTSIDE_VIEW_ALLOWED skips sora's horizontal clamp: keep the window fully on screen
+        // horizontally in code (follow-cursor mode near the right edge would otherwise overflow).
+        panelX = Math.max(0, Math.min(panelX, editor.getWidth() - width));
         setMaxHeight((int) restY);
         setLocation((int) panelX + editor.getOffsetX(), (int) panelY + editor.getOffsetY());
         setSize(width, height);
@@ -586,6 +647,12 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             }
             updateCompletionWindowPosition();
             setSize(getWidth(), (int) Math.min(newHeight, maxHeight));
+            if (flippedAbove) {
+                // The flip anchors the window by its height, but the final height only lands in setSize
+                // above: re-anchor so the bottom edge stays flush with the caret row top. Not done for the
+                // below-caret path so an in-flight make-room scroll is not disturbed.
+                updateCompletionWindowPosition(false);
+            }
             resetScrollPosition();
             if (!isShowing()) {
                 show();
