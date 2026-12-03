@@ -9,6 +9,9 @@ import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.jcraft.jsch.ChannelShell
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
@@ -206,7 +209,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private var hint = ""
     private val hintPaint = android.graphics.Paint().apply { color = 0xFFE8BF6A.toInt(); textSize = 13f * ctx.resources.displayMetrics.scaledDensity; isAntiAlias = true; typeface = Typeface.MONOSPACE }
     private var reconnectTarget: String? = null
-    @Volatile var title: String = "local"
+    // Compose state: the header strip reads this in MainActivity, and a plain @Volatile var never triggers
+    // recomposition, so the strip kept showing "local" during a live ssh session (SSH-HEADER frame, run 47132515346).
+    var title: String by mutableStateOf("local")
 
     private val out = object : TerminalOutput() {
         override fun write(data: ByteArray, offset: Int, count: Int) {
