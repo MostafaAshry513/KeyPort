@@ -125,6 +125,13 @@ adb shell input keyevent 61; sleep 1.2; shot ime-flip-tab-after; LT=$(status ift
 R3=$(echo "$LT" | grep -qE 'Col ([5-9]|1[0-2])' && echo 1 || echo 0)
 res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1) - Tab inserts indent, commits nothing ($R3; status '$LT', expect Col 5-12)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && [ "$R3" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png ime-flip-tab-before.png ime-flip-tab-after.png"
 
+# ACCEPT-IME-FLUSH: the flipped window's bottom edge must sit flush above the caret row for a SHORT
+# filtered list and for the LONG list (QA review: stale-height placement leaves a gap or overlap).
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stln ifs)
+adb shell input keyevent 111; sleep 1
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
+res ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter, ime-flush-short.png) and with the LONG list (A., ime-flush-long.png); a visible gap or the caret row covered = defect (judged)" 2 "see ime-flush-short.png ime-flush-long.png"
+
 # ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
 land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes || echo no)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stln ilb)
