@@ -226,6 +226,22 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 // Only visible lines: a 20k-line new file must not cost thousands of layout lookups per frame.
                 val kFrom = (visFirst - (h.newStart - 1)).coerceAtLeast(0)
                 val kTo = minOf(h.newCount - 1, visLast - (h.newStart - 1))
+                if (fl == null && kTo >= kFrom) {
+                    // Wrap mode: a hunk's lines are contiguous rows, so one rect from the top of the first
+                    // visible line to the bottom of the last draws the same pixels as per-line rects with
+                    // two layout queries total instead of two per line.
+                    val firstLine = h.newStart - 1 + kFrom
+                    val lastLine = minOf(h.newStart - 1 + kTo, text.lineCount - 1)
+                    if (firstLine <= lastLine) {
+                        val rawTop = wrapRowTop(firstLine) - drawOffY
+                        val rawBottom = wrapRowBottom(lastLine) - drawOffY
+                        if (rawBottom >= 0f && rawTop <= height) {
+                            val top = maxOf(rawTop, 0f); val bottom = minOf(rawBottom, height.toFloat())
+                            if (bottom > top) canvas.drawRect(x, top, x + w, bottom, if (h.oldCount == 0) gmAdd else gmChg)
+                        }
+                    }
+                    continue
+                }
                 for (k in kFrom..kTo) {
                     val line = h.newStart - 1 + k
                     if (line >= text.lineCount) break
