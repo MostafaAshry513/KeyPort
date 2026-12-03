@@ -2475,6 +2475,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun treePrompt(label: String, preset: String, action: (String) -> Unit) {
         promptInput(label, preset, false, false, action)
+        inputReturn = Focus.TREE
         focus = Focus.PALETTE
     }
 
@@ -3549,10 +3550,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var inputAllowEmpty = false
     private var inputFlags = false
     private var inputNoTrim = false
+    /** Where focus goes when an input prompt is submitted or cancelled: the tree for tree prompts, so the user keeps navigating it. */
+    private var inputReturn = Focus.EDITOR
 
     private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, noTrim: Boolean = false, action: (String) -> Unit) {
         inputAllowEmpty = allowEmpty
         inputNoTrim = noTrim
+        inputReturn = Focus.EDITOR
         inputPrompt = label
         inputAction = action
         palMode = PalMode.INPUT
@@ -3828,7 +3832,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (palMode == PalMode.REMOTE && remoteKey(event)) return
         val last = (palRows.size - 1).coerceAtLeast(0)
         when (event.keyCode) {
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(if (palMode == PalMode.INPUT) inputReturn else Focus.EDITOR)
             KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
             KeyEvent.KEYCODE_C -> if (event.isAltPressed && searchFlagsApply()) { caseSens = !caseSens; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_R -> if (event.isAltPressed && searchFlagsApply()) { useRegex = !useRegex; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
@@ -3836,7 +3840,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (palMode == PalMode.INPUT) {
                     val a = inputAction; val allow = inputAllowEmpty; val raw = query
                     val q = if (allow || inputNoTrim) raw else raw.trim()
-                    goFocus(Focus.EDITOR); inputFlags = false
+                    goFocus(inputReturn); inputFlags = false
                     if (q.isNotEmpty() || allow) a(q)
                     return
                 }
