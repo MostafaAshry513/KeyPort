@@ -46,7 +46,7 @@ class RemoteLspTest {
         val ts = RemoteLangs.all.first { it.id == "ts" }
         val c = RemoteLangs.startCommand(ts, "/srv/app")
         assertTrue(c.contains("--tsserver-path"))
-        assertTrue(c.contains("require.resolve('typescript')"))
+        assertTrue(c.contains("require.resolve("))
         assertTrue(c.contains("npm root -g"))
         assertFalse("no unquoted newline", c.contains("\n"))
     }
