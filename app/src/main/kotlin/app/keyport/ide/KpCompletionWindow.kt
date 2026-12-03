@@ -16,6 +16,15 @@ import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
 
     override fun onKeyEvent(event: EditorKeyEvent, unsubscribe: Unsubscribe) {
+        // Sora's default Esc only clears the selection and never dismisses this window, so Esc-then-Enter
+        // committed the selected item. Ide behaviour: Esc closes the popup and nothing else.
+        if (event.eventType == EditorKeyEvent.Type.DOWN && isShowing &&
+            event.keyCode == KeyEvent.KEYCODE_ESCAPE && !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed
+        ) {
+            hide()
+            event.markAsConsumed()
+            return
+        }
         if (event.eventType == EditorKeyEvent.Type.DOWN && isShowing &&
             (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_TAB) &&
             !event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed
