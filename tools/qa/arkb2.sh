@@ -60,10 +60,8 @@ adb shell input keycombination 113 42; sleep 2
 adb shell input tap 540 700; sleep 4
 dump kb1; shot kb-en
 adb shell dumpsys input_method > "$OUT/subtype-at-typing.txt" 2>&1
-if ! grep -qi '"ar"' "$OUT/subtype-at-typing.txt"; then
-  adb shell input swipe 570 2215 570 2215 1200; sleep 2; dump kbsw; shot kbsw
-  tap kbswt 'Arabic'
-  sleep 2
+if ! grep -qiE 'mCurrentSubtype.*Locale.*ar|Subtype.*"ar"' "$OUT/subtype-at-typing.txt"; then
+  adb shell input tap 318 2186; sleep 2; shot kbsw   # globe key switches subtype
 fi
 shot kb-ar; dump kb-ar
 adb shell dumpsys input_method > "$OUT/subtype-final.txt" 2>&1
