@@ -79,17 +79,26 @@ stableln(){ # echo the line number once two consecutive reads agree (paste/undo 
 foldc()   { grep -ac 'fold-changed' "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
 waitfold(){ # wait for one more fold-changed log line than $1
   local c=$1 i; for i in $(seq 1 24); do [ "$(foldc)" -gt "$c" ] && return 0; sleep 0.3; done; return 1; }
+anrwait() { # dismiss an ANR dialog by its Wait button ONLY (never Close app/OK - that kills the run, sharding-gate shard A)
+  local xy; texts anrd >/dev/null; grep -q "isn't responding\|has stopped" "$OUT/anrd.xml" || return 1
+  xy=$(tap_text anrw '^Wait$') && adb shell input tap $xy; sleep 1; return 0; }
+refocus() { anrwait; adb shell input tap 540 900; sleep 0.3; }
 waitnode(){ # wait until dump $1 has a node matching $2 (ERE on text/content-desc)
   local i; for i in $(seq 1 20); do tap_text "$1" "$2" >/dev/null && return 0; sleep 0.3; done; return 1; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 0.3
   adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && return 0; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { xy=$(tap_text anr 'Wait|Close app|OK') && adb shell input tap $xy; adb shell am start -n $PKG/.MainActivity >/dev/null; }; sleep 0.5; done; return 1; }
+  local anr=0 i xy
+  for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && fg_wait "$PKG" >/dev/null && { [ "$anr" = 0 ] && return 0; break; }
+    grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { anr=1; xy=$(tap_text anr '^Wait$') && adb shell input tap $xy; adb shell am start -n $PKG/.MainActivity >/dev/null; }; sleep 0.5; done
+  [ "$anr" = 1 ] && { adb shell am force-stop $PKG; sleep 0.3; adb shell am start -n $PKG/.MainActivity >/dev/null
+    for i in $(seq 1 60); do texts boot2 | grep -qE 'Ln [0-9]+, Col' && fg_wait "$PKG" >/dev/null && return 0; sleep 0.5; done; }
+  return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell am start -n $PKG/.MainActivity >/dev/null
 # v5.0: poll for the first editor frame instead of sleep 20; ANR dialogs are tapped as they appear
-for i in $(seq 1 60); do texts warmup | grep -qE 'Ln [0-9]+, Col' && break; xy=$(tap_text anr0 'Wait|Close app|OK') && adb shell input tap $xy; sleep 0.5; done
+for i in $(seq 1 60); do texts warmup | grep -qE 'Ln [0-9]+, Col' && break; xy=$(tap_text anr0 '^Wait$') && adb shell input tap $xy; sleep 0.5; done
 adb shell input keyevent 3; sleep 1
 
 # helpers (keycodes: [ 71, ] 72, Home 122, End 123, Tab 61, Esc 111)
@@ -97,8 +106,12 @@ foldk()   { local c=$(foldc); adb shell input keycombination $CTRL $SHIFT 71; wa
 unfoldk() { local c=$(foldc); adb shell input keycombination $CTRL $SHIFT 72; waitfold $c; }       # Ctrl+Shift+]
 goto()    { # retry the whole chain: a dialog that opens late eats the typed digits and the caret never moves (run 166)
   local n="$1" i
-  for i in 1 2 3; do ctrl g; txt "$n"; key enter; [ "$(waitln "$n" 5)" = "$n" ] && return 0; key esc; sleep 0.3; done
+  for i in 1 2 3; do ctrl g; txt "$n"; key enter; [ "$(waitln "$n" 5)" = "$n" ] && return 0; key esc; refocus; done
   return 1; }
+pasteln() { # paste the clipboard into the current tab and echo the settled line count; retries an empty paste
+  local L i
+  for i in 1 2 3; do ctrl v; sleep 0.5; adb shell input keycombination $CTRL 123; L=$(stableln); [ -n "$L" ] && [ "$L" != 1 ] && break; done
+  echo "$L"; }
 unfoldall() { cshift p; sleep 0.5; txt "Unfold All"; waitnode pal 'Unfold All'; key enter; }
 palcmd()  { cshift p; sleep 0.5; txt "$1"; waitnode pal "$1"; key enter; }
 homek()   { adb shell input keyevent 122; }
@@ -115,10 +128,17 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'
 tapt tr_fold '^ *fold.py$'; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
-shot 200-fixture; S0=$(ST); echo "fixture status: $S0" >> "$OUT/results.md"
+shot 200-fixture; S0=$(ST)
+if [ -z "$S0" ]; then # the chain ran blind (ANR dialog ate the keys): one full reload before giving up
+  echo "fixture status: (empty after first open; retrying)" >> "$OUT/results.md"
+  adb shell am force-stop com.google.android.documentsui; fresh clear
+  cshift o; tapt fo_ar '^Documents$'; tapt fo_br '^kpproj$'; tapt fo_cr 'USE THIS FOLDER|Use this folder'; tapt fo_dr '^ALLOW$|^Allow$'
+  tapt tr_foldr '^ *fold.py$'; want_close; shot 200b-fixture-retry; S0=$(ST)
+fi
+echo "fixture status: $S0" >> "$OUT/results.md"
 if want FOLD0 || want FOLD4; then
 # baseline line count of the fixture via paste into a new tab (used by FOLD4)
-adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; ctrl v; sleep 0.3; adb shell input keycombination $CTRL 123; NL0=$(stableln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
+adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; NL0=$(pasteln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
 want FOLD0 && res FOLD0 "fixture opens and paste baseline works (lines after Ctrl+End: $NL0)" $([ -n "$NL0" ] && echo 1 || echo 0) "see 201-baseline-paste.png; if 0 the tab handling (Ctrl+W on a dirty tab asks twice) needs tuning"
 want_open; tapt tr_fold2 '^ *fold.py$'; want_close
 fi
@@ -142,7 +162,7 @@ res FOLD3 "Replace-all inside hidden text opens the fold (Down from line 4 expec
 fi
 if want FOLD4; then
 # 4 select-all + copy includes hidden lines
-unfoldall; goto 4; foldk; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; ctrl v; sleep 0.3; adb shell input keycombination $CTRL 123; N=$(stableln); shot 214-fold4
+unfoldall; goto 4; foldk; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; N=$(pasteln); shot 214-fold4
 res FOLD4 "select-all + copy with a fold copies hidden lines (last Ln $N, baseline $NL0, the typed # adds no line)" $([ -n "$N" ] && [ "$N" = "$NL0" ] && echo 1 || echo 0) "see 214-fold4.png"
 ctrl w; sleep 0.5; ctrl w; sleep 0.3; want_open; tapt tr_fold3 '^ *fold.py$'; want_close
 fi
@@ -177,7 +197,7 @@ if want FOLD10; then
 unfoldall; goto 9; foldk; goto 5; adb shell input keyevent 122
 adb shell input keycombination $CTRL 32; sleep 0.5; adb shell input keycombination $CTRL 32; sleep 0.5; adb shell input keycombination $CTRL 32; sleep 0.5
 B10=$(ST); txt "X"; waitst "$B10" >/dev/null; shot 220-fold10
-key esc; sleep 0.3; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; ctrl v; sleep 0.3
+key esc; sleep 0.3; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; P10=$(pasteln); echo "fold10 pasted lines: $P10" >> "$OUT/results.md"
 ctrl f; sleep 0.5; clrfind; txt "item"; waitnode findc '[0-9]+ */ *[0-9]+'; key enter; sleep 0.5; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 0.3; ctrl w; sleep 0.5; ctrl w; sleep 0.3; want_open; tapt tr_fold10 '^ *fold.py$'; want_close
 res FOLD10 "Ctrl+D x3 with a fold: hidden matches are skipped, no caret edits hidden text (after typing X over the carets, 'item' must still match exactly 2 times: lines 10 and 11; find shows '$FI', expects 1/2)" $([ "$FI" = "1/2" ] || [ "$FI" = "2/2" ] && echo 1 || echo 0) "220-fold10.png (carets at 5, 7, 14 only)"
 fi
@@ -209,7 +229,7 @@ res FOLD12 "second gutter tap unfolds it (touch-made fold changes since the firs
 # keys must keep working after a gutter tap: fold by tap, then Down x2 from line 3 skips the folded block
 adb shell input tap 55 $GY4; C2=$(foldc); waitfold $C2; goto 3; G0=$(LN); key down; G1=$(LN); key down; NG=$(waitln 8); echo "fold12 steps after a tap fold: goto3=$G0 down1=$G1 down2=$NG" >> "$OUT/results.md"
 res FOLD12 "after a gutter-tap fold, Down x2 from line 3 expects Ln 8, got Ln $NG (goto $G0, down1 $G1)" $([ "$NG" = 8 ] && echo 1 || echo 0) "fold12 steps line in results.md"
-unfoldall; goto 4; foldk; shot 222c-folded; NM=0; for X in 300 420 540 660 780; do adb shell input tap $X $GY4; sleep 0.5; goto 3; key down; key down; NM=$(waitln 5 3); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
+unfoldall; goto 4; foldk; shot 222c-folded; NM=0; for X in 660 540 780 420 300; do adb shell input tap $X $GY4; sleep 0.5; goto 3; key down; key down; NM=$(waitln 5 3); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
 res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); scans x=300..780 on the folded line; hit x logged" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
 
 # 12b gutter-tap fold with the caret INSIDE the block: caret must move to the fold start line (no caret in a hidden line)
