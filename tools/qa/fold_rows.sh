@@ -90,7 +90,10 @@ adb shell input keyevent 3; sleep 1
 # helpers (keycodes: [ 71, ] 72, Home 122, End 123, Tab 61, Esc 111)
 foldk()   { local c=$(foldc); adb shell input keycombination $CTRL $SHIFT 71; waitfold $c; }       # Ctrl+Shift+[
 unfoldk() { local c=$(foldc); adb shell input keycombination $CTRL $SHIFT 72; waitfold $c; }       # Ctrl+Shift+]
-goto()    { ctrl g; txt "$1"; key enter; waitln "$1" >/dev/null; }
+goto()    { # retry the whole chain: a dialog that opens late eats the typed digits and the caret never moves (run 166)
+  local n="$1" i
+  for i in 1 2 3; do ctrl g; txt "$n"; key enter; [ "$(waitln "$n" 5)" = "$n" ] && return 0; key esc; sleep 0.3; done
+  return 1; }
 unfoldall() { cshift p; sleep 0.5; txt "Unfold All"; waitnode pal 'Unfold All'; key enter; }
 palcmd()  { cshift p; sleep 0.5; txt "$1"; waitnode pal "$1"; key enter; }
 homek()   { adb shell input keyevent 122; }
