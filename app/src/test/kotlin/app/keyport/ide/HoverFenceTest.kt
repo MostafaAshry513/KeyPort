@@ -9,6 +9,10 @@ class HoverFenceTest {
         assertEquals("function add(a: number): number\nAdds.", h?.text)
     }
 
+    @Test fun inlineFenceKeepsItsCode() {
+        assertEquals("```ts add(a)```", LspClient.parseHover(mapOf("contents" to "```ts add(a)```"))?.text)
+    }
+
     @Test fun plainTextIsUnchanged() {
         assertEquals("x: int", LspClient.parseHover(mapOf("contents" to "x: int"))?.text)
     }
