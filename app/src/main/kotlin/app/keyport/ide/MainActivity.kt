@@ -930,7 +930,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val rawImeUp = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
             val imeBottom = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
             val imeWasUp = keyboardUp
-            android.util.Log.i("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme rawImeUp=$rawImeUp imeShown=$imeShown imeBottom=$imeBottom imeWasUp=$imeWasUp focus=$focus")
+            android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme rawImeUp=$rawImeUp imeShown=$imeShown imeBottom=$imeBottom imeWasUp=$imeWasUp focus=$focus")
             val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             keyboardUp = false
@@ -1068,7 +1068,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         applyOrientationBars()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
             val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
-            if (up != imeShown) { imeShown = up; android.util.Log.i("KeyPort", "settings-ime dispatch imeShown=$up") }
+            if (up != imeShown) { imeShown = up; android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up") }
             androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
         }
         androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(window.decorView, object : androidx.core.view.WindowInsetsAnimationCompat.Callback(androidx.core.view.WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
@@ -1077,12 +1077,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (animation.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime() != 0) {
                     val up = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
                     if (up) {
-                        if (bridgeIme) android.util.Log.i("KeyPort", "settings-ime animation-end show suppressed (bridge-owned)")
-                        else { restoreShowPending = false; if (!keyboardUp) { keyboardUp = true; android.util.Log.i("KeyPort", "settings-ime animation-end keyboardUp=true") } }
+                        if (bridgeIme) android.util.Log.d("KeyPort", "settings-ime animation-end show suppressed (bridge-owned)")
+                        else { restoreShowPending = false; if (!keyboardUp) { keyboardUp = true; android.util.Log.d("KeyPort", "settings-ime animation-end keyboardUp=true") } }
                     } else if (restoreShowPending) {
-                        android.util.Log.i("KeyPort", "settings-ime animation-end hide ignored (restore show pending)")
+                        android.util.Log.d("KeyPort", "settings-ime animation-end hide ignored (restore show pending)")
                     } else {
-                        if (keyboardUp || bridgeIme) android.util.Log.i("KeyPort", "settings-ime animation-end keyboardUp=false")
+                        if (keyboardUp || bridgeIme) android.util.Log.d("KeyPort", "settings-ime animation-end keyboardUp=false")
                         keyboardUp = false; bridgeIme = false
                     }
                 }
@@ -3957,7 +3957,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             b.requestFocus()
             imm?.restartInput(b)
             bridgeIme = true   // the overlay's own keyboard: not the user's editor/terminal IME state
-            android.util.Log.i("KeyPort", "settings-ime bridge show (focus=$focus)")
+            android.util.Log.d("KeyPort", "settings-ime bridge show (focus=$focus)")
             b.post { imm?.showSoftInput(b, 0) }
         } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
             // bridgeIme stays set: the bridge's show animation can still be in flight and its end must stay
