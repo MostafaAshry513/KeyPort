@@ -91,9 +91,10 @@ fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; adb shell input ke
 PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot sp12-key
 if [ -n "$PUB" ]; then
   echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
-  markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; shot sp12ssh0; texts sp12ssht >/dev/null; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; shot sp12ssh; line "exit"; sleep 2
+  markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; shot sp12ssh0; texts sp12ssht >/dev/null; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; shot sp12ssh; sleep 1; texts sshhdr >/dev/null; HDR=$(grep -c 'qa@10.0.2.2' $OUT/sshhdr.xml); shot ssh-live-header; line "exit"; sleep 2
 else SSHOK=1; fi
 res SP12pre "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
+resm SSH-HEADER "while the ssh shell is open the terminal header shows user@host (qa@10.0.2.2 nodes $HDR; TerminalPane sets the title on connect and resets to local on exit)" 1 "see ssh-live-header.png"
 if [ "$SSHOK" = 0 ]; then
   fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; key down; key enter; sleep 4
   ctrl bsl; sleep 2; ctrl 1; adb shell input keycombination $CTRL 123; txt "zz"; sleep 1.5; shot sp12; texts sp12x >/dev/null

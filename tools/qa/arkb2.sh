@@ -74,8 +74,12 @@ adb shell input tap 347 1878; sleep 0.6   # ب
 adb shell input tap 539 1878; sleep 0.6   # ا
 sleep 1; shot kb2; dump kb2
 grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/kb2.xml" | head -1
+adb shell input keyevent 4; sleep 2   # dismiss the IME so the editor and caret are fully visible
+shot kb-caret-late; dump kb3
+ST3=$(grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/kb3.xml" | head -1)
 grep -iE 'Subtype' "$OUT/subtype-final.txt" | head -4
 resm ARKB-ADD "Gboard Arabic subtype added via settings UI" $ADDED "see after-add.png dumpsys-after.txt"
 resm ARKB-TYPE "Arabic soft-keyboard typing in editor" 1 "see knew/kb1/kb2.png kb1-descs.txt subtype-at-typing.txt"
+resm ARKB-CARET "later frame after Arabic typing with the IME dismissed: caret visible at the end of the RTL word (status '$ST3'; logical end after 5 chars is Col 6)" 1 "see kb-caret-late.png"
 kill $LCPID 2>/dev/null
 echo done

@@ -166,7 +166,8 @@ if [ "$SSHOK" = 0 ]; then
   ctrl bsl; sleep 2; ctrl 1; adb shell input keycombination $CTRL 123; txt "zz"; sleep 1.5; shot sp12; texts sp12x >/dev/null
   CT=$(grep -o 'line2&#10;zz' $OUT/sp12x.xml | wc -l); ctrl s; sleep 4
   BARE=$(sudo python3 -c "d=open('/home/qa/crlf.txt','rb').read(); print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'))")
-  res SP12 "remote tab in split: typing shows in both panes (line2zz nodes $CT, expect 2) and Ctrl+S writes the server file with CRLF kept (bare LF, CRLF: $BARE) and zz" $([ "$CT" -ge 2 ] && [ "${BARE% *}" = "0" ] && sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "see sp12.png"
+  { echo "wc -c: $(sudo wc -c < /home/qa/crlf.txt)"; sudo od -c /home/qa/crlf.txt; } > "$OUT/sp12-od.txt"; OD=$(head -6 "$OUT/sp12-od.txt" | tr '\n' '|')
+  res SP12 "remote tab in split: typing shows in both panes (line2zz nodes $CT, expect 2) and Ctrl+S writes the server file with CRLF kept (bare LF, CRLF: $BARE) and zz" $([ "$CT" -ge 2 ] && [ "${BARE% *}" = "0" ] && sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "see sp12.png; server bytes: $OD"
   ctrl bsl; sleep 1
   fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
   ctrl bsl; sleep 3; shot sp10a
