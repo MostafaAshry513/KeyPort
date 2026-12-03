@@ -68,3 +68,4 @@ kp-exits: command palette, find/replace bar and go-to-line bar each have a vecto
 - terminal header: strip shows user@host during a live ssh session and 'local' again after exit (title is Compose state, was a plain var that never recomposed)
 - remote files: member completion from the server-side language server (TypeScript/JavaScript/Go/Kotlin over SSH), synced before asking, transparent across server restarts
 - 2026-12-03 merged kp-ime-restore: closing Settings restores the IME if it was up when the panel opened (DisposableEffect records the state from root window insets, onDispose posts focus + showSoftInput). Build 47144106503 green; batch4 run 47145090760 kpinset-ime-port-after frame shows the keyboard back over sp.py.
+- 2026-12-03: git marks in wrap mode draw one rect per hunk (continuous bar through wrapped rows) - kp-gitmarks-rect; GIT-WRAP frames + perf green (gitmarks 5000-line diff 47ms, drawmarks 2-6ms/frame).
