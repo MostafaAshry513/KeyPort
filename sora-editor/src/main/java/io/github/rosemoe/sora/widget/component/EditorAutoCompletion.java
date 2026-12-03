@@ -287,7 +287,10 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         if (restY < dp * 100 && aboveY > restY) {
             float curH = getHeight() > 0 ? getHeight() : dp * 200;
             float winH = Math.min(Math.min(curH, dp * 200), aboveY);
-            if (winH >= dp * 96) {
+            // The minimum is about the space above, not the list height: flip whenever the whole list
+            // fits above, or at least two rows do. Judging by list height un-flips a narrowed 1-item
+            // list on the re-anchor call and the window dies in the empty-rect guard below (QA).
+            if (aboveY >= curH || aboveY >= dp * 96) {
                 flippedAbove = true;
                 restY = winH;
                 panelY = aboveY - winH;
