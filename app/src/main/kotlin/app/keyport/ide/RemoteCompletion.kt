@@ -58,7 +58,19 @@ class RemoteCompletionLanguage(
             val pref = items.filter { matchesPrefix(it, p) }
             val sub = if (p.length >= 2) items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) } else emptyList()
             for (i in (pref + sub).take(50)) {
-                publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, plainInsert(i)).kind(kindOf(i.kind)))
+                // LSP: a textEdit is the authoritative commit - it names the range to replace. typescript-
+                // language-server covers the trigger dot itself (range "." -> newText ".alpha"), so using
+                // insertText alone double-inserts the dot ("foo..alpha"). Translate the edit into sora's
+                // prefixLength/commitText at the request position; an edit that does not line up with it
+                // is skipped rather than committed as wrong text.
+                val te = i.textEdit
+                if (te != null) {
+                    val r = te.first
+                    if (r.start.line != position.line || r.end.line != position.line || r.end.character != position.column || r.start.character > position.column) continue
+                    publisher.addItem(SimpleCompletionItem(i.label, i.kindName, position.column - r.start.character, stripSnippet(te.second, i.isSnippet)).kind(kindOf(i.kind)))
+                } else {
+                    publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, stripSnippet(i.insertText, i.isSnippet)).kind(kindOf(i.kind)))
+                }
             }
         } catch (_: Exception) {
             base.requireAutoComplete(content, position, publisher, extraArguments)
@@ -76,9 +88,9 @@ class RemoteCompletionLanguage(
         return k == p.length
     }
 
-    private fun plainInsert(i: app.keyport.ide.CompletionItem): String {
-        if (!i.isSnippet) return i.insertText
-        return i.insertText.replace(Regex("""\$\{\d+:([^}]*)}|\$\d+"""), "$1")
+    private fun stripSnippet(text: String, isSnippet: Boolean): String {
+        if (!isSnippet) return text
+        return text.replace(Regex("""\$\{\d+:([^}]*)}|\$\d+"""), "$1")
     }
 
     private fun kindOf(k: Int): CompletionItemKind = when (k) {
