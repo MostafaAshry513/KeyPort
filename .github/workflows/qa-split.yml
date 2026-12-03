@@ -60,6 +60,7 @@ jobs:
           printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null && sudo chown qa:qa /home/qa/crlf.txt
           sudo npm install -g typescript typescript-language-server >/tmp/npm-lsp.log 2>&1 || tail -5 /tmp/npm-lsp.log
           for b in node npm typescript-language-server tsc; do p=$(command -v $b) && sudo ln -sf "$(readlink -f "$p")" /usr/local/bin/$b; done || true
+          sudo -u qa bash -lc 'b=$(readlink -f "$(command -v typescript-language-server)"); echo "TSPROBE2 bin=$(command -v typescript-language-server) real=$b"; ls -la $(dirname "$b") | head -5; find / -name tsserver.js -path "*typescript/lib*" 2>/dev/null | head -3' || true
           sudo -u qa bash -lc 'cd /home/qa; echo "TSPROBE root=$(npm root -g)"; ls -la "$(npm root -g)/typescript/lib/tsserver.js" 2>&1; node -e "require.resolve(\"typescript\")" >/dev/null 2>&1; echo "TSPROBE resolve_rc=$?"; ls /usr/lib/node_modules /usr/local/lib/node_modules 2>&1 | head' || true
           echo "PATH check as qa: $(sudo -u qa bash -lc 'command -v node typescript-language-server tsc' | tr '\n' ' ')"; sudo -u qa bash -lc 'typescript-language-server --version' || true
           printf 'const n: number = "x";\nfunction add(a: number, b: number) { return a + b; }\nadd(n, 2);\n' | sudo tee /home/qa/a.ts >/dev/null
