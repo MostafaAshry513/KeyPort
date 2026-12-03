@@ -134,5 +134,9 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     sleep 3; done
   alive && A=yes || A=no; crashed && C=yes || C=no; shot ts-after-kill
   res TS-RESTART "pkill typescript-language-server, then Alt+H: hover answered again after a transparent restart (state $HOV2: 1=answer, 2=clean failure text; app alive $A, crash $C), no hang (bounded 75s poll)" $([ -n "$HOV2" ] && [ "$A" = yes ] && [ "$C" = no ] && echo 1 || echo 0) "see ts-after-kill.png (a start-error toast would show in this frame)"
+  # TS-RESTART-COMPLETE: after the restart, completion must work with no edit-wait - type a char, then foo. right away and frame; the members must come from the completion path's own sync (a restarted server has no copy of the text)
+  adb shell input keyevent 111; sleep 1
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key z; adb shell input keyevent 66; key f; key o; key o; adb shell input keyevent 56; sleep 0.3; shot ts-restart-completion; sleep 2; shot ts-restart-completion2
+  resm TS-RESTART-COMPLETE "right after the server restart, a char then foo. with no waiting: the popup lists alpha and beta again (judged from the frames; needs kp-ts-completion with the lastClient dedupe fix)" 1 "see ts-restart-completion.png ts-restart-completion2.png"
 fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
