@@ -23,6 +23,7 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
             // Sora commits the current selection, or the first row when none is selected yet
             // (Tab always, and Enter with selectCompletionItemOnEnterForSoftKbd).
             val pos = if (currentSelection == -1) 0 else currentSelection
+            // A GC'd list (null here) falls through to sora's normal commit - the old behaviour.
             val item = lastAttachedItems?.get()?.getOrNull(pos)
             if (item != null && !matchesTypedPrefix(item.label)) {
                 hide()
@@ -38,7 +39,9 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
         val line = editor.text.getLine(cp.line).toString()
         val end = cp.column.coerceAtMost(line.length)
         var s = end
-        while (s > 0 && (line[s - 1].isLetterOrDigit() || line[s - 1] == '_')) s--
+        // Same word characters as the completion providers (CompletionHelper.computePrefix), so a
+        // typed "$a" legitimately matches the "$a" label instead of being treated as an empty prefix.
+        while (s > 0 && Character.isJavaIdentifierPart(line[s - 1])) s--
         return line.substring(s, end)
     }
 
