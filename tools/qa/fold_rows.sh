@@ -79,17 +79,26 @@ stableln(){ # echo the line number once two consecutive reads agree (paste/undo 
 foldc()   { grep -ac 'fold-changed' "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
 waitfold(){ # wait for one more fold-changed log line than $1
   local c=$1 i; for i in $(seq 1 24); do [ "$(foldc)" -gt "$c" ] && return 0; sleep 0.3; done; return 1; }
+anrwait() { # dismiss an ANR dialog by its Wait button ONLY (never Close app/OK - that kills the run, sharding-gate shard A)
+  local xy; texts anrd >/dev/null; grep -q "isn't responding\|has stopped" "$OUT/anrd.xml" || return 1
+  xy=$(tap_text anrw '^Wait$') && adb shell input tap $xy; sleep 1; return 0; }
+refocus() { anrwait; adb shell input tap 540 900; sleep 0.3; }
 waitnode(){ # wait until dump $1 has a node matching $2 (ERE on text/content-desc)
   local i; for i in $(seq 1 20); do tap_text "$1" "$2" >/dev/null && return 0; sleep 0.3; done; return 1; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 0.3
   adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && return 0; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { xy=$(tap_text anr 'Wait|Close app|OK') && adb shell input tap $xy; adb shell am start -n $PKG/.MainActivity >/dev/null; }; sleep 0.5; done; return 1; }
+  local anr=0 i xy
+  for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && fg_wait "$PKG" >/dev/null && { [ "$anr" = 0 ] && return 0; break; }
+    grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { anr=1; xy=$(tap_text anr '^Wait$') && adb shell input tap $xy; adb shell am start -n $PKG/.MainActivity >/dev/null; }; sleep 0.5; done
+  [ "$anr" = 1 ] && { adb shell am force-stop $PKG; sleep 0.3; adb shell am start -n $PKG/.MainActivity >/dev/null
+    for i in $(seq 1 60); do texts boot2 | grep -qE 'Ln [0-9]+, Col' && fg_wait "$PKG" >/dev/null && return 0; sleep 0.5; done; }
+  return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell am start -n $PKG/.MainActivity >/dev/null
 # v5.0: poll for the first editor frame instead of sleep 20; ANR dialogs are tapped as they appear
-for i in $(seq 1 60); do texts warmup | grep -qE 'Ln [0-9]+, Col' && break; xy=$(tap_text anr0 'Wait|Close app|OK') && adb shell input tap $xy; sleep 0.5; done
+for i in $(seq 1 60); do texts warmup | grep -qE 'Ln [0-9]+, Col' && break; xy=$(tap_text anr0 '^Wait$') && adb shell input tap $xy; sleep 0.5; done
 adb shell input keyevent 3; sleep 1
 
 # helpers (keycodes: [ 71, ] 72, Home 122, End 123, Tab 61, Esc 111)
@@ -97,7 +106,7 @@ foldk()   { local c=$(foldc); adb shell input keycombination $CTRL $SHIFT 71; wa
 unfoldk() { local c=$(foldc); adb shell input keycombination $CTRL $SHIFT 72; waitfold $c; }       # Ctrl+Shift+]
 goto()    { # retry the whole chain: a dialog that opens late eats the typed digits and the caret never moves (run 166)
   local n="$1" i
-  for i in 1 2 3; do ctrl g; txt "$n"; key enter; [ "$(waitln "$n" 5)" = "$n" ] && return 0; key esc; sleep 0.3; done
+  for i in 1 2 3; do ctrl g; txt "$n"; key enter; [ "$(waitln "$n" 5)" = "$n" ] && return 0; key esc; refocus; done
   return 1; }
 unfoldall() { cshift p; sleep 0.5; txt "Unfold All"; waitnode pal 'Unfold All'; key enter; }
 palcmd()  { cshift p; sleep 0.5; txt "$1"; waitnode pal "$1"; key enter; }
@@ -113,7 +122,14 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am force-stop com.google.android.documentsui; fresh clear
 cshift o; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'
 tapt tr_fold '^ *fold.py$'; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
-shot 200-fixture; S0=$(ST); echo "fixture status: $S0" >> "$OUT/results.md"
+shot 200-fixture; S0=$(ST)
+if [ -z "$S0" ]; then # the chain ran blind (ANR dialog ate the keys): one full reload before giving up
+  echo "fixture status: (empty after first open; retrying)" >> "$OUT/results.md"
+  adb shell am force-stop com.google.android.documentsui; fresh clear
+  cshift o; tapt fo_ar '^Documents$'; tapt fo_br '^kpproj$'; tapt fo_cr 'USE THIS FOLDER|Use this folder'; tapt fo_dr '^ALLOW$|^Allow$'
+  tapt tr_foldr '^ *fold.py$'; want_close; shot 200b-fixture-retry; S0=$(ST)
+fi
+echo "fixture status: $S0" >> "$OUT/results.md"
 # baseline line count of the fixture via paste into a new tab (used by FOLD4)
 adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; ctrl v; sleep 0.3; adb shell input keycombination $CTRL 123; NL0=$(stableln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
 res FOLD0 "fixture opens and paste baseline works (lines after Ctrl+End: $NL0)" $([ -n "$NL0" ] && echo 1 || echo 0) "see 201-baseline-paste.png; if 0 the tab handling (Ctrl+W on a dirty tab asks twice) needs tuning"
