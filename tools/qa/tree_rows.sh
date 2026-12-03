@@ -78,12 +78,14 @@ ON=$(ondisk $D/fa.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
 res T03-NEW "n in the tree prompts New file and creates it on disk" $OK "prompt label found: $([ $PL = 0 ] && echo yes || echo no); fa.txt on disk: $ON"
 
-# T03-COLLIDE: n with the same name refuses (no overwrite, toast names it)
-focus_tree; key n; sleep 1; txt fa.txt; key enter
-toast_wait 'already exists'; CL=$?
+# T03-COLLIDE: n with the same name refuses (no overwrite). Toasts are not in uiautomator dumps on API 34,
+# so the assertion is on disk state: sentinel content survives and no second file appears; the toast is judged in the frame.
+adb shell "echo sentinel-t03 > $D/fa.txt"; sleep 1
+focus_tree; key n; sleep 1; txt fa.txt; key enter; sleep 2; shot t03-collide
 CNT=$(adb shell ls $D | grep -c '^fa.txt$')
-OK=0; [ $CL = 0 ] && [ "$CNT" = 1 ] && OK=1
-res T03-COLLIDE "creating an existing name is refused, nothing overwritten" $OK "already-exists toast: $([ $CL = 0 ] && echo yes || echo no); fa.txt count: $CNT"
+SNT=$(adb shell "grep -c sentinel-t03 $D/fa.txt" 2>/dev/null)
+OK=0; [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
+res T03-COLLIDE "creating an existing name is refused, nothing overwritten" $OK "fa.txt count: $CNT; sentinel content intact: $SNT; toast frame: t03-collide.png"
 
 # T03-NEWFOLDER: Shift+N creates a folder
 focus_tree; adb shell input keycombination $SHIFT ${K[n]}; sleep 1
@@ -102,11 +104,12 @@ OLD=$(ondisk $D/fa.txt); NEW=$(ondisk $D/fb.txt)
 OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
 res T03-RENAME "F2 renames the selected file on disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fa.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); fb.txt there: $NEW"
 
-# T03-COPY: c copies the selected path (toast evidence)
-focus_tree; key home; key j; sleep 1; key c
-toast_wait 'Copied /'; PL=$?
+# T03-COPY: c copies the selected path. Assert the clipboard end-to-end: paste into the editor, path text lands.
+focus_tree; key home; key j; sleep 1; key c; sleep 1; shot t03-copy
+key esc; sleep 1; adb shell input keycombination $CTRL 52; sleep 2   # Ctrl+V into the editor
+texts p4 >/dev/null; grep -q 'fb.txt' "$OUT/p4.xml"; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
-res T03-COPY "c copies the selected path (toast names it)" $OK "Copied toast: $([ $PL = 0 ] && echo yes || echo no)"
+res T03-COPY "c copies the selected path (pasted path names fb.txt)" $OK "fb.txt in pasted clipboard text: $([ $PL = 0 ] && echo yes || echo no); toast frame: t03-copy.png"
 
 # T03-REFRESH: a file made outside the app shows after r
 adb shell touch $D/fc.txt; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/fc.txt >/dev/null 2>&1; sleep 1
