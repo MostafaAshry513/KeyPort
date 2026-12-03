@@ -734,9 +734,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     // bridgeIme. The Settings restore reads this once.
     private var keyboardUp = false
     private var bridgeIme = false
-    // Set at each Settings-close restore: an Esc within ~200 ms of the panel opening can deliver the panel's own
-    // pre-close hide animation end AFTER the restore's show end, which would wrongly clear the flag (QA review).
-    private var lastRestoreAt = 0L
+    // A Settings-close restore posts its show; the panel's own pre-close hide end can land before the show end and
+    // must not clear the flag (QA review: a time window was a guess and stamped too late, inside the post).
+    private var restoreShowPending = false   // set in onDispose before the post; cleared by the show end or a 1 s timeout
 
     /** Landscape: hide the status bar for the extra height; portrait: show it. */
     private fun applyOrientationBars() {
@@ -936,12 +936,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             keyboardUp = false
             onDispose {
                 settingsLeftPx = Int.MAX_VALUE
+                if (imeWasUp) {
+                    restoreShowPending = true; keyboardUp = true
+                    window.decorView.postDelayed({ restoreShowPending = false }, 1000)
+                }
                 if (imeWasUp && prevFocus == Focus.TERMINAL && term != null) {
                     goFocus(Focus.TERMINAL)
-                    term?.post { term?.let { t -> t.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(t, 0); keyboardUp = true; lastRestoreAt = android.os.SystemClock.uptimeMillis() } }
+                    term?.post { term?.let { t -> t.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(t, 0); keyboardUp = true } }
                 } else if (imeWasUp) {
                     val v: android.view.View? = editor ?: window.decorView.findFocus()
-                    v?.post { v.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0); keyboardUp = true; lastRestoreAt = android.os.SystemClock.uptimeMillis() }
+                    v?.post { v.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0); keyboardUp = true }
                 }
             }
         }
@@ -1074,9 +1078,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     val up = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
                     if (up) {
                         if (bridgeIme) android.util.Log.i("KeyPort", "settings-ime animation-end show suppressed (bridge-owned)")
-                        else if (!keyboardUp) { keyboardUp = true; android.util.Log.i("KeyPort", "settings-ime animation-end keyboardUp=true") }
-                    } else if (android.os.SystemClock.uptimeMillis() - lastRestoreAt < 500) {
-                        android.util.Log.i("KeyPort", "settings-ime animation-end hide ignored (right after a restore)")
+                        else { restoreShowPending = false; if (!keyboardUp) { keyboardUp = true; android.util.Log.i("KeyPort", "settings-ime animation-end keyboardUp=true") } }
+                    } else if (restoreShowPending) {
+                        android.util.Log.i("KeyPort", "settings-ime animation-end hide ignored (restore show pending)")
                     } else {
                         if (keyboardUp || bridgeIme) android.util.Log.i("KeyPort", "settings-ime animation-end keyboardUp=false")
                         keyboardUp = false; bridgeIme = false
