@@ -154,10 +154,12 @@ resm ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the ca
 
 # ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
 land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes || echo no)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stlnr ilb)
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before
+key o; sleep 2; shot land-narrow-2
+key n; sleep 2; shot land-narrow-1
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
 port; sleep 2; LA=$(status ila)
-res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret, >= 2 items readable, caret row visible, not clipped by IME or tab strip (ime-eof-land-before.png, judged) -> Enter commits (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png"
+res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF: full list (ime-eof-land-before.png, >= 2 items readable, flush with the caret row top, caret row not covered, popup top not above the screen - may cover the tab strip by design), then narrowing to 2 and 1 items stays flipped and flush (land-narrow-2.png land-narrow-1.png, judged) -> Enter commits one (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png"
 
 # saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
 ctrl s; sleep 3
@@ -185,5 +187,41 @@ adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PF1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
 res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one|two lines=$PFN, expect 7)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 7 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
+
+
+# ACCEPT-SIDE-BELOW: with SHOW_OUTSIDE_VIEW_ALLOWED now skipping sora's rect clamp, prove the normal
+# BELOW-caret placement still stops at the editor bottom with the IME down, portrait and landscape,
+# and never extends over the status line, IME or system bar. Judged frames.
+adb shell input keyevent 4; sleep 2
+goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot side-below-port
+adb shell input keyevent 111; sleep 1
+land; sleep 2
+goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot side-below-land
+adb shell input keyevent 111; sleep 1; port; sleep 2
+resm ACCEPT-SIDE-BELOW "IME down, mid-file (goto 12), tall list BELOW the caret, portrait (side-below-port.png) and landscape (side-below-land.png): the bottom edge stops at or above the editor bottom / status line, nothing draws over the IME or system bar (judged)" 1 "see side-below-port.png side-below-land.png"
+
+# ACCEPT-SIDE-RIGHT: follow-cursor mode (landscape editor >= 500dp) with the caret near the right edge:
+# the popup must stay fully on screen (the horizontal clamp is in updateCompletionWindowPosition now
+# that the outside-view flag skips sora's).
+land; sleep 2
+adb shell input keycombination $CTRL 123; sleep 1; key enter
+txt "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=os"; adb shell input keyevent 56; sleep 3; shot side-right-land
+adb shell input keyevent 111; sleep 1; port; sleep 2
+resm ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line): the follow-cursor popup stays fully on screen, right edge visible, not cut off (side-right-land.png, judged)" 1 "see side-right-land.png"
+
+# ACCEPT-ROTATE-POPUP: rotate with the popup open - it must be gone or sanely repositioned, never stuck.
+goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rotate-popup-before
+land; sleep 3; shot rotate-popup-land
+port; sleep 3; shot rotate-popup-port
+adb shell input keyevent 111; sleep 1
+resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rotate-popup-land.png) -> portrait (rotate-popup-port.png): the window is gone or sanely repositioned after each rotation, no stuck window (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-port.png"
+
+# ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
+# the strip would eat the tap and the status would not come back).
+goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3
+adb shell input keyevent 111; sleep 1; shot esctap-closed
+tapt etab '^ *sp.py$' && TAPG=yes || TAPG=no
+LA=$(status esctap)
+res ACCEPT-ESC-TAP "popup open -> Esc: popup closed (esctap-closed.png) -> tap the sp.py tab strip right after (tapped=$TAPG): editor still responds (status '$LA', expect a Ln/Col read), no stuck overlay" $([ "$TAPG" = yes ] && echo "$LA" | grep -q 'Ln ' && echo 1 || echo 0) "see esctap-closed.png"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
