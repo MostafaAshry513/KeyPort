@@ -100,7 +100,7 @@ if [ "$SSHOK" = 0 ]; then
   palcmd "View: Problems"; sleep 3; shot lsp-problems; texts lspx >/dev/null
   DG=$(grep -c -i 'not assignable\|Type .string' $OUT/lspx.xml)
   res R12-DIAG "remote a.ts (const n: number = \"x\") opened over SFTP: the TypeScript server's diagnostic shows in the Problems list (matches $DG)" $([ "$DG" -ge 1 ] && echo 1 || echo 0) "see lsp-problems.png lsp-open.png"
-  key escape; sleep 1; adb shell input tap 400 500; sleep 1; adb shell input keycombination $ALT 36; sleep 6; shot lsp-hover
+  key escape; sleep 1; adb shell input tap 995 246; sleep 1; adb shell input tap 225 412; sleep 1; adb shell input keycombination $ALT 36; sleep 6; shot lsp-hover
   resm R12-HOVER "Alt+H on the identifier in a.ts shows hover docs (type info) from the server" 1 "see lsp-hover.png"
 else
   res R12-DIAG "needs ssh (prereq failed)" 0 "SP12pre failed"
