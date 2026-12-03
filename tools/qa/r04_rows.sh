@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# KeyPort QA rows R04: remote tree in the sidebar (Alt+E, n / Shift+N / F2 / Delete / r over SFTP).
+# Usage: r04_rows.sh app-debug.apk outdir. Runs against the throwaway sshd on the runner (qa@10.0.2.2).
+# Every op is asserted on the runner filesystem and the uiautomator dump.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [e]=33 [j]=38 [k]=39 [n]=42 [o]=43 [p]=44 [r]=46 [s]=47 [y]=53 [enter]=66 [esc]=111 [fdel]=112 [right]=22)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; sleep 1; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+tap_text() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+
+# runner-side state: a clean home with only .ssh (dir) and our empty r04 dir -> rows: 0=.ssh, 1=r04
+sudo -u qa bash -c 'cd /home/qa && rm -rf .git tracked.txt r04 && mkdir r04'
+R() { sudo test "$1" "$2" && echo 1 || echo 0; }     # R -e / -d path on the runner
+
+# ssh key + target, same as ssh_rows
+fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; adb shell input keycombination $CTRL 68; sleep 1
+PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done
+if [ -z "$PUB" ]; then echo '| T04-KEY | ssh key available | FAIL | no pub key |' >> "$OUT/results.md"; kill $LCPID; exit 1; fi
+echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
+logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+line exit; sleep 2
+
+clearq() { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
+rtree() { adb shell input keycombination $ALT ${K[e]}; sleep 3; }      # Alt+E: remote tree
+top() { for i in $(seq 1 20); do key k; done; }                       # clamp selection to row 0
+waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd.txt 2>/dev/null; grep -q "$1" /tmp/wd.txt && return 0; sleep 2; done; return 1; }
+
+# T04-OPEN: Alt+E shows the server tree, r04 listed
+rtree; waitdump 'r04' 20; PL=$?
+OK=0; [ $PL = 0 ] && OK=1
+res T04-OPEN "Alt+E shows the server tree over SFTP (r04 listed)" $OK "r04 in tree: $([ $PL = 0 ] && echo yes || echo no)"
+
+# T04-NEW: select r04 (row 1), n -> New file -> ra.txt on the server
+top; key j; sleep 1; key n; sleep 1
+texts p1 >/dev/null; grep -q 'New file' "$OUT/p1.xml"; PL=$?
+txt ra.txt; key enter; sleep 5
+ON=$(R -e /home/qa/r04/ra.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T04-NEW "n in the remote tree creates a file on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt on server: $ON"
+
+# T04-COLLIDE: same name refused, sentinel survives
+sudo -u qa bash -c 'echo sentinel-r04 > /home/qa/r04/ra.txt'
+cshift e; sleep 2; top; key j; sleep 1; key n; sleep 1; txt ra.txt; key enter; sleep 4; shot r04-collide
+CNT=$(sudo find /home/qa/r04 -name 'ra.txt*' | wc -l)
+SNT=$(sudo grep -c sentinel-r04 /home/qa/r04/ra.txt 2>/dev/null)
+OK=0; [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
+res T04-COLLIDE "creating an existing remote name is refused, nothing overwritten" $OK "ra.txt count: $CNT; sentinel intact: $SNT; frame r04-collide.png"
+
+# T04-NEWFOLDER: Shift+N -> New folder -> db on the server
+cshift e; sleep 2; top; key j; sleep 1; adb shell input keycombination $SHIFT ${K[n]}; sleep 1
+texts p2 >/dev/null; grep -q 'New folder' "$OUT/p2.xml"; PL=$?
+txt db; key enter; sleep 5
+ON=$(R -d /home/qa/r04/db)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T04-NEWFOLDER "Shift+N in the remote tree creates a folder on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); db/ on server: $ON"
+
+# T04-EXPAND: Right on r04 lists db and ra.txt
+cshift e; sleep 2; top; key j; sleep 1; key right; sleep 4
+texts p3 >/dev/null; grep -q 'db' "$OUT/p3.xml" && grep -q 'ra.txt' "$OUT/p3.xml"; PL=$?
+OK=0; [ $PL = 0 ] && OK=1
+res T04-EXPAND "Right expands the remote folder (db, ra.txt listed)" $OK "children listed: $([ $PL = 0 ] && echo yes || echo no)"
+
+# rows now: 0=.ssh, 1=r04, 2=db, 3=ra.txt
+# T04-RENAME: F2 on ra.txt -> rb.txt on the server
+top; key j; key j; key j; sleep 1; adb shell input keyevent 132; sleep 1
+texts p4 >/dev/null; grep -q 'Rename to' "$OUT/p4.xml"; PL=$?
+clearq; txt rb.txt; key enter; sleep 5
+OLD=$(R -e /home/qa/r04/ra.txt); NEW=$(R -e /home/qa/r04/rb.txt)
+OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
+res T04-RENAME "F2 renames the remote file on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); rb.txt there: $NEW"
+
+# T04-DEL: Delete on rb.txt, y -> gone on the server
+cshift e; sleep 2; top; key j; key j; key j; sleep 1; key fdel; sleep 1
+texts p5 >/dev/null; grep -q 'Delete rb.txt' "$OUT/p5.xml"; PL=$?
+txt y; key enter; sleep 5
+ON=$(R -e /home/qa/r04/rb.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
+res T04-DEL "Delete asks for y and removes the remote file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); rb.txt gone: $([ "$ON" = 0 ] && echo yes || echo no)"
+
+# T04-DELDIR: Delete on the empty db folder, y -> gone (rows: 0=.ssh, 1=r04, 2=db)
+cshift e; sleep 2; top; key j; key j; sleep 1; key fdel; sleep 1
+texts p6 >/dev/null; grep -q 'Delete db' "$OUT/p6.xml"; PL=$?
+txt y; key enter; sleep 5
+ON=$(R -d /home/qa/r04/db)
+OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
+res T04-DELDIR "Delete removes an empty remote folder" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); db/ gone: $([ "$ON" = 0 ] && echo yes || echo no)"
+
+# T04-REFRESH: a file made on the server shows after r (expansion kept)
+sudo -u qa touch /home/qa/r04/rc.txt
+cshift e; sleep 2; key r; sleep 5
+texts p7 >/dev/null; grep -q 'rc.txt' "$OUT/p7.xml"; PL=$?
+OK=0; [ $PL = 0 ] && OK=1
+res T04-REFRESH "r refreshes the remote tree: externally created rc.txt appears" $OK "rc.txt in tree: $([ $PL = 0 ] && echo yes || echo no)"
+
+# T04-DELCANCEL: Delete answered n keeps the remote file (rows: 0=.ssh, 1=r04, 2=rc.txt)
+cshift e; sleep 2; top; key j; key j; sleep 1; key fdel; sleep 1
+texts p8 >/dev/null; grep -q 'Delete rc.txt' "$OUT/p8.xml"; PL=$?
+txt n; key enter; sleep 4
+ON=$(R -e /home/qa/r04/rc.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T04-DELCANCEL "Delete answered n keeps the remote file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); rc.txt still there: $ON"
+
+shot r04-final
+resm T04-VISUAL "final remote tree frame (r04-final.png): r04 expanded with rc.txt, no debris" 1 "see r04-final.png"
+
+sudo -u qa rm -rf /home/qa/r04
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
