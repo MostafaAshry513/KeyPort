@@ -208,6 +208,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private fun drawGitMarks(canvas: Canvas) {
         val marks = gitMarks
         if (marks.isEmpty() || !isLineNumberEnabled) return
+        val pt0 = System.nanoTime()
         val rh = rowHeight.toFloat()
         val fl = layout as? FoldingLayout
         val w = resources.displayMetrics.density * 3f
@@ -239,6 +240,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
                 }
             }
         }
+        val pms = (System.nanoTime() - pt0) / 1_000_000
+        if (pms >= 2) android.util.Log.i("KeyPort", "perf: drawmarks ms=$pms lines=${text.lineCount} hunks=${marks.size}")
     }
 
     private var foldableCache: List<FoldRange>? = null
