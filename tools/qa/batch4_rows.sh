@@ -105,8 +105,13 @@ tapt t '^ *sp.py$'; sleep 3; want_close
 
 # ===== batch4: rows QA still needed frames/asserts for =====
 adb shell settings put system accelerometer_rotation 0
-land() { adb shell settings put system user_rotation 1; sleep 3; }
-port() { adb shell settings put system user_rotation 0; sleep 3; }
+rot() { adb shell dumpsys window | grep -m1 -oE 'mCurrentRotation=[0-9]' | cut -d= -f2; }
+land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
+  for i in $(seq 1 12); do case "$(rot)" in 1|3) break;; esac; sleep 1; done
+  case "$(rot)" in 1|3) ;; *) adb shell settings put system user_rotation 1; sleep 4;; esac; sleep 2; }
+port() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
+  for i in $(seq 1 12); do [ "$(rot)" = 0 ] && break; sleep 1; done
+  [ "$(rot)" = 0 ] || { adb shell settings put system user_rotation 0; sleep 4; }; sleep 2; }
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 
 # fixtures: 200 long lines (wrap makes each take 2-3 rows), and 200 long Arabic lines
@@ -130,12 +135,12 @@ adb shell input tap 900 300; sleep 2; adb shell input tap 900 300; sleep 2.5
 IME1=$(imeup && echo yes || echo no); shot kpinset-ime-before
 palcmd "Settings: Open Settings"; sleep 3
 texts kis >/dev/null; SETA=$(grep -c 'Close settings' $OUT/kis.xml); IME2=$(imeup && echo yes || echo no)
-shot kpinset-ime-settings                                                    # (a)
+ROTA=$(rot); shot kpinset-ime-settings                                                    # (a)
 port; sleep 3; texts kisp >/dev/null; SETC=$(grep -c 'Close settings' $OUT/kisp.xml); shot kpinset-ime-port   # (c)
 land; sleep 3
 adb shell input keyevent 111; sleep 2                                        # Esc closes Settings (MainActivity.kt:1686)
 STB=$(status kb2x); IME3=$(imeup && echo yes || echo no); shot kpinset-ime-after   # (b)
-res KPINSET-IME "(a) IME up in the editor (before: $IME1), Settings opened from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (status '$STB'), IME after close: $IME3 (stays down unless the editor is tapped - recorded, not asserted), no stale blank band in kpinset-ime-after.png; (c) rotated to portrait with Settings open: panel still full (Close settings node: $SETC, kpinset-ime-port.png)" $([ "$IME1" = yes ] && [ "$SETA" -ge 1 ] && [ -n "$STB" ] && [ "$SETC" -ge 1 ] && echo 1 || echo 0) "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-after.png (judged by QA)"
+res KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: $IME1), Settings opened from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (status '$STB'), IME after close: $IME3 (stays down unless the editor is tapped - recorded, not asserted), no stale blank band in kpinset-ime-after.png; (c) rotated to portrait with Settings open: panel still full (Close settings node: $SETC, kpinset-ime-port.png)" $([ "$IME1" = yes ] && [ "$SETA" -ge 1 ] && [ -n "$STB" ] && [ "$SETC" -ge 1 ] && echo 1 || echo 0) "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-after.png (judged by QA)"
 port
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
