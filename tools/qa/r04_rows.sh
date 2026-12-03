@@ -72,6 +72,7 @@ echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmo
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 line exit; sleep 2
+adb shell input keycombination $CTRL 38; sleep 2   # Ctrl+J: close the terminal panel - it fills the editor area and hides the sidebar overlay visually (keys still route to the tree, dumps see it, screencaps do not)
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2   # return focus to the editor: the terminal swallows every key, including Ctrl+Shift+P
 
 clearq() { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
@@ -79,13 +80,16 @@ rtree() { palcmd "Remote: Server Folder in Sidebar"; sleep 3; }   # palette form
 top() { for i in $(seq 1 20); do key k; done; }                       # clamp selection to row 0
 waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd.txt 2>/dev/null; grep -q "$1" /tmp/wd.txt && return 0; sleep 2; done; return 1; }
 
-# T04-OPEN: Alt+E shows the server tree, r04 listed
-rtree; waitdump '.aaa' 25; PL=$?
-OK=0; [ $PL = 0 ] && OK=1
+# T04-OPEN: the remote tree opens over SFTP and lists the test dir (retry the toggle once: the first SFTP connect can outlive one poll)
+rtree
+waitdump 'SFTP /home' 45 || { tapt foc '^Welcome$'; rtree; waitdump 'SFTP /home' 45; }
+waitdump '.aaa' 15; PL=$?
 shot r04-open
-res T04-OPEN "Alt+E shows the server tree over SFTP (r04 listed)" $OK "r04 in tree: $([ $PL = 0 ] && echo yes || echo no)"
+OK=0; [ $PL = 0 ] && OK=1
+res T04-OPEN "Remote tree opens over SFTP and lists the test dir" $OK ".aaa in tree: $([ $PL = 0 ] && echo yes || echo no)"
 
 # T04-NEW: select .aaa (row 0), n -> New file -> ra.txt on the server
+cshift e; sleep 2
 top; sleep 1; key n
 waitdump 'New file' 5; PL=$?; cp /tmp/wd.txt "$OUT/p1.xml" 2>/dev/null
 txt ra.txt; key enter; sleep 5
@@ -95,11 +99,13 @@ res T04-NEW "n in the remote tree creates a file on the server" $OK "prompt: $([
 
 # T04-COLLIDE: same name refused, sentinel survives
 sudo -u qa bash -c "echo sentinel-r04 > $D/ra.txt"
-cshift e; sleep 2; top; sleep 1; key n; sleep 1; txt ra.txt; key enter; sleep 4; shot r04-collide
+cshift e; sleep 2; top; sleep 1; key n
+waitdump 'New file' 5; PL=$?; cp /tmp/wd.txt "$OUT/p2b.xml" 2>/dev/null
+txt ra.txt; key enter; sleep 4; shot r04-collide
 CNT=$(sudo find $D -name 'ra.txt*' | wc -l)
 SNT=$(sudo grep -c sentinel-r04 $D/ra.txt 2>/dev/null)
-OK=0; [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
-res T04-COLLIDE "creating an existing remote name is refused, nothing overwritten" $OK "ra.txt count: $CNT; sentinel intact: $SNT; frame r04-collide.png"
+OK=0; [ $PL = 0 ] && [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
+res T04-COLLIDE "creating an existing remote name is refused, nothing overwritten" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt count: $CNT; sentinel intact: $SNT; frame r04-collide.png"
 
 # T04-NEWFOLDER: Shift+N -> New folder -> db on the server
 cshift e; sleep 2; top; sleep 1; adb shell input keycombination $SHIFT ${K[n]}
