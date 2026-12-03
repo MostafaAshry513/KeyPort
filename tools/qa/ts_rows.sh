@@ -119,9 +119,12 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   shot ts-hover; HT=$(grep -o 'text="[^"]*(Esc closes)"' $OUT/tsh.xml | head -1 | cut -c1-120)
   res TS-HOVER "Alt+H on greet in the remote ts file: hover shows the type ($HT)" $([ "$HOV" = 1 ] && echo 1 || echo 0) "see ts-hover.png"
   adb shell input keyevent 111; sleep 1
-  # TS-COMPLETE: new line, type foo. : the popup lists the object members (needs kp-ts-completion merged)
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; key period; sleep 4; adb shell input keycombination $CTRL 62; sleep 3; shot ts-completion
-  resm TS-COMPLETE "typing foo. in the remote ts file: the completion popup lists the members alpha and beta (the editor popup is a canvas window, judged from the frame; needs kp-ts-completion merged)" 1 "see ts-completion.png"
+  # TS-COMPLETE-FAST: type foo. and frame ~0.3 s later, before the 800 ms diagnostics tick. With no Ctrl+Space the only completion request is the one the dot triggered, so a popup here proves completion synced the text itself (F1 cannot hide behind the lint delay)
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 0.3; shot ts-completion-fast; sleep 2; shot ts-completion-fast2
+  resm TS-COMPLETE-FAST "foo. typed, framed ~0.3 s later (before the 800 ms lint tick, no Ctrl+Space retrigger): the popup lists alpha and beta - ts-completion-fast.png, and ts-completion-fast2.png 2 s later if the popup landed after the first frame (both judged; needs kp-ts-completion merged)" 1 "see ts-completion-fast.png ts-completion-fast2.png"
+  # TS-COMPLETE: same position after the lint tick, explicit Ctrl+Space
+  sleep 2; adb shell input keycombination $CTRL 62; sleep 3; shot ts-completion
+  resm TS-COMPLETE "after the lint tick, Ctrl+Space right after foo. : the completion popup lists the members alpha and beta (the editor popup is a canvas window, judged from the frame; needs kp-ts-completion merged)" 1 "see ts-completion.png"
   # TS-RESTART: pkill the server; the next hover restarts it (or errors cleanly), no hang or crash
   sudo pkill -f typescript-language-server; sleep 3
   goto 3; for i in $(seq 1 9); do adb shell input keyevent 22; sleep 0.4; done; markl; alt h; sleep 2
