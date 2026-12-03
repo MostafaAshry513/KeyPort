@@ -50,11 +50,7 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
 
     suspend fun signatureHelp(uri: String, line: Int, col: Int): SignatureHelp? = parseSignature(call("textDocument/signatureHelp", pos(uri, line, col)))
 
-    /** Whole-document format edits (pylsp returns them only if black/autopep8/yapf/ruff plugin is installed; else empty). */
-    suspend fun format(uri: String, tabSize: Int = 4, insertSpaces: Boolean = true): List<LspTextEdit> =
-        edits(call("textDocument/formatting", mapOf("textDocument" to mapOf("uri" to uri), "options" to mapOf("tabSize" to tabSize, "insertSpaces" to insertSpaces))))
-
-    /** Like [format] but keeps a server failure apart from "no formatter": Result.failure carries the server's error. */
+        /** Whole-document format edits (pylsp returns them only if black/autopep8/yapf/ruff plugin is installed; else empty). A server failure/timeout is Result.failure, kept apart from "no formatter" (empty list). */
     suspend fun formatChecked(uri: String, tabSize: Int = 4, insertSpaces: Boolean = true): Result<List<LspTextEdit>> = suspendCoroutine { c ->
         Thread({
             c.resume(runCatching {
