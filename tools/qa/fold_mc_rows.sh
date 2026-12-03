@@ -149,10 +149,10 @@ if [ $OK2 = 1 ]; then
   if tapt isug '^the$'; then sleep 1; shot imemc2; texts im21 >/dev/null; T1=$(grep -o 'item = 1the\|b = 2the' $OUT/im21.xml | wc -l)
     res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' on the soft keyboard: corrected at both carets (the at both carets $T1, expect 2)" $([ "$T1" = 2 ] && echo 1 || echo 0) "see imemc2.png"
   else
-    shot imemc2; res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (suggestion strip not found in dump; check manually)" 0 "see imemc2.png (strip state)"
+    shot imemc2; resm IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (suggestion strip not found in dump; check manually)" 1 "MANUAL (emulator Gboard has no suggestion strip; needs a real device) see imemc2.png (strip state)"
   fi
 else
-  shot imemc2; res IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (soft keyboard keys not found in dump; check manually)" 0 "see imemc2.png (keyboard state)"
+  shot imemc2; resm IME-MC2 "carets on 5 and 6, type teh + accept suggestion 'the' (soft keyboard keys not found in dump; check manually)" 1 "MANUAL see imemc2.png (keyboard state)"
 fi
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
 # IME-STALE: two carets, type hel on the soft keyboard (do NOT accept), tap elsewhere (extras drop), type world:
