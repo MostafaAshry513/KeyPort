@@ -25,7 +25,7 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
             val pos = if (currentSelection == -1) 0 else currentSelection
             // A GC'd list (null here) falls through to sora's normal commit - the old behaviour.
             val item = lastAttachedItems?.get()?.getOrNull(pos)
-            if (item != null && !matchesTypedPrefix(item.label)) {
+            if (item != null && !matchesTypedPrefix(item.label.toString())) {
                 hide()
                 return // not consumed: the key reaches the editor as a plain newline/indent
             }
