@@ -201,7 +201,7 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input ke
 shot accept-py-before; LB=$(stln apb)
 adb shell input keyevent 66; sleep 1.2; shot accept-py-after; LA=$(status apa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-PYL=$(adb shell grep -cE '^A\.(mro|one)$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+PYL1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL=$(( ${PYL1:-0} + ${PYL2:-0} ))
 res ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s (accept-py-before.png: popup lists class members in jedi order) -> Enter: commits the selected member, line reads A.mro or A.one (status '$LA', expect Ln $LB, Col 6; saved-file A.mro|A.one lines=$PYL, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYL" = 1 ] && echo 1 || echo 0) "see accept-py-before.png accept-py-after.png"
 # ACCEPT-PY-OK: positive control for the Enter guard - a fresh matching popup must still commit.
 # keys: Ctrl+End, Enter, A, period, [wait 2s, frame], Enter, [frame]
@@ -209,7 +209,7 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input ke
 shot accept-pyok-before; LB=$(stln apokb)
 adb shell input keyevent 66; sleep 1.2; shot accept-pyok-after; LA=$(status apoka)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-PYK=$(adb shell grep -cE '^A\.(mro|one)$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+PYK1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK=$(( ${PYK1:-0} + ${PYK2:-0} ))
 res ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s (accept-pyok-before.png: fresh jedi list) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one lines=$PYK, expect 2)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYK" = 2 ] && echo 1 || echo 0) "see accept-pyok-before.png accept-pyok-after.png"
 # keys: Ctrl+End, Enter, A, period, z, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; adb shell input keyevent 54; sleep 0.15
