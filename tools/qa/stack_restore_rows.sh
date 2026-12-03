@@ -178,4 +178,15 @@ ctrl s; sleep 3
 PYN1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYN2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYN=$(( ${PYN1:-0} + ${PYN2:-0} ))
 res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" $([ "$PYN" = 4 ] && echo 1 || echo 0) "tail of sp.py"
 
+# SETTINGS-IME-TERM (QA pre-review of ime-restore2): the TERMINAL owns focus with the IME up -> Settings -> Esc:
+# the keyboard is restored to the TERMINAL, so typing lands in it and NOT in the open file.
+adb shell input keycombination $CTRL 68; sleep 3                       # Ctrl+` opens/focuses the terminal
+adb shell input tap 400 1300; sleep 2; IMT0=$(imeup && echo yes || echo no); shot term-ime-before
+palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 3; IMT1=$(imeup && echo yes || echo no)
+txt "zqx"; sleep 1.5; shot term-ime-after
+adb shell input keycombination $CTRL 68; sleep 2                       # back to the editor
+adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
+ZQ=$(adb shell grep -c zqx /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+res SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings -> Esc: keyboard restored ($IMT1, expect yes); typed zqx lands in the terminal (term-ime-after.png, judged) and NOT in sp.py (saved-file zqx lines=${ZQ:-0}, expect 0)" $([ "$IMT0" = yes ] && [ "$IMT1" = yes ] && [ "${ZQ:-0}" = 0 ] && echo 1 || echo 0) "see term-ime-before.png term-ime-after.png"
+
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
