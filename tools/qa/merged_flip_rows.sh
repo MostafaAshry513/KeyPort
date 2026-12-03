@@ -127,10 +127,14 @@ R1=$(echo "$LD" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
 adb shell input keyevent 111; sleep 1; SM=$(status ifem); adb shell input keyevent 66; sleep 1.2; LE=$(status ifea)
 R2=$(echo "$SM" | grep -q 'Col 3' && ! echo "$SM" | grep -q 'selected' && echo "$LE" | grep -q 'Col 1' && echo 1 || echo 0)
+res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png"
+
+# ACCEPT-TAB-LIVE (QA): Tab on a LIVE matching flipped popup COMMITS the selected item, like Enter
+# (intended: standard IDE, sora default; the guard only stops stale/non-matching lists so the key does
+# its normal job - that path is ACCEPT-TAB-FLIP).
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-tab-before; LB=$(stlnr iftb)
 adb shell input keyevent 61; sleep 1.2; shot ime-flip-tab-after; LT=$(status ifta)
-R3=$(echo "$LT" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0)
-res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1) - Tab COMMITS the matching selection by design (KpCompletionWindow: sora commits on Tab always, the guard only falls through to indent on a stale/mismatched item - the indent path is proven by ACCEPT-TAB-FLIP) ($R3; status '$LT', expect Ln $LB, Col 6, the A.mro line)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && [ "$R3" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png ime-flip-tab-before.png ime-flip-tab-after.png"
+res ACCEPT-TAB-LIVE "IME up, EOF, A. -> live flipped popup (ime-flip-tab-before.png) -> Tab: COMMITS the selected member (status '$LT', expect Ln $LB, Col 6, the A.mro line)" $(echo "$LT" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-flip-tab-before.png ime-flip-tab-after.png"
 
 # ACCEPT-FLIP-ONE: the single-item case (QA: the most common one). Narrow A. -> A.o -> A.on at EOF with the
 # IME up: the popup must STAY flipped through 3 -> 1 items (the re-anchor must not un-flip a short list),
