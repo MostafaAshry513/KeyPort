@@ -133,8 +133,8 @@ res SP11 "type in the bottom pane, same doc updates in the top pane (MIRRimport 
 ctrl z; sleep 1
 ctrl 1; unfoldall; goto 4; foldk; sleep 1; shot probe3; texts probe3t >/dev/null; unfoldall; echo PROBE3 chip=$(grep -c "\.\.\. 3" $OUT/probe3t.xml) >> $OUT/results.md
 # SP9 split x RTL long line: line 32 of sp.py is a long Arabic line; both panes, wrap off then on
-ctrl 1; goto 32; shot sp9-split-wrapoff; wrapk; goto 32; shot sp9-split-wrapon
-resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
+ctrl 1; goto 32; shot sp9-split-wrapA; wrapk; goto 32; shot sp9-split-wrapB
+resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapA.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapB.png; A and B are the two wrap states, one frame must show the long line wrapped)" 1 "see sp9-*.png"
 wrapk
 
 ctrl 1; unfoldall; goto 4; foldk; sleep 1; shot probe4; texts probe4t >/dev/null; unfoldall; echo PROBE4 chip=$(grep -c "\.\.\. 3" $OUT/probe4t.xml) >> $OUT/results.md
