@@ -915,8 +915,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val rawImeUp = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
             // Restore only when BOTH the raw insets and the app's own insets-listener state say the keyboard was up:
             // run 47208362558 brought the keyboard back after the user had put it down (QA IMEDOWN row).
-            val imeWasUp = rawImeUp && imeShown
-            android.util.Log.i("KeyPort", "settings-ime rawImeUp=$rawImeUp imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus")
+            // Run 47211310757: all three flags read true although dumpsys said the keyboard was down, so also require a
+            // non-zero IME inset height (a hidden IME can still report visible while its inset is 0).
+            val imeBottom = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            val imeWasUp = rawImeUp && imeShown && imeBottom > 0
+            android.util.Log.i("KeyPort", "settings-ime rawImeUp=$rawImeUp imeShown=$imeShown imeBottom=$imeBottom imeWasUp=$imeWasUp focus=$focus")
             val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             onDispose {
