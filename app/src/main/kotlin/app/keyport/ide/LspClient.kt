@@ -511,8 +511,10 @@ class LspClient(
             return Hover(plain, range(m["range"]))
         }
 
-        /** The panel shows plain text: drop the markdown ``` fence lines (with their language tag) a server wraps signatures in, keep the code. */
+        /** The panel shows plain text: drop the lines that are only a markdown ``` fence (with its language tag; an inline fence keeps its code) a server wraps signatures in, keep the code. */
         fun stripCodeFences(s: String): String =
-            s.lineSequence().filterNot { it.trim().startsWith("```") }.joinToString("\n").trim()
+            s.lineSequence().filterNot { FENCE_LINE.matches(it.trim()) }.joinToString("\n").trim()
+
+        private val FENCE_LINE = Regex("^```\\w*$")
     }
 }
