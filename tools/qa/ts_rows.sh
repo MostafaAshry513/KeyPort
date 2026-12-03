@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort TypeScript-over-SSH QA rows (the language server on the CI runner's throwaway sshd). Usage: ts_rows.sh app-debug.apk outdir
-# Rows: TSPRE TS-INSTALL TS-DIAG TS-HOVER TS-COMPLETE-FAST TS-COMPLETE TS-RESTART TS-RESTART-COMPLETE.
+# KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
