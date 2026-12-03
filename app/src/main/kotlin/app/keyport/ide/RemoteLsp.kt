@@ -52,7 +52,15 @@ object RemoteLangs {
      * even if it is installed globally. Prints the global tsserver.js to hand over as initializationOptions.tsserver.path, and nothing when the
      * project resolves its own typescript (a copy hoisted into a parent node_modules counts) or none is installed globally.
      */
-    fun tsserverPathCommand(root: String) = login("cd ${q(root)} && { node -e \"require.resolve('typescript')\" >/dev/null 2>&1 && exit 0; P=\"\$(npm root -g 2>/dev/null)/typescript/lib/tsserver.js\"; [ -f \"\$P\" ] && echo \"\$P\"; true; }")
+    fun tsserverPathCommand(root: String): String {
+        // The typescript that was installed next to the language server is the best match (npm, nvm and custom prefixes all keep them side by side in node_modules); `npm root -g` is the fallback.
+        val script = "cd ${q(root)} && { node -e \"require.resolve('typescript')\" >/dev/null 2>&1 && exit 0; " +
+            "b=\"\$(readlink -f \"\$(command -v typescript-language-server)\" 2>/dev/null)\"; d=\"\$(dirname \"\$b\")\"; P=; " +
+            "while [ -n \"\$b\" ] && [ \"\$d\" != / ] && [ \"\$d\" != . ]; do if [ \"\$(basename \"\$d\")\" = typescript-language-server ]; then P=\"\$(dirname \"\$d\")/typescript/lib/tsserver.js\"; break; fi; d=\"\$(dirname \"\$d\")\"; done; " +
+            "[ -f \"\$P\" ] || P=\"\$(npm root -g 2>/dev/null)/typescript/lib/tsserver.js\"; " +
+            "[ -f \"\$P\" ] && echo \"\$P\"; true; }"
+        return login(script)
+    }
 
     fun initializationOptions(l: RemoteLang, tsserverPath: String?): Map<String, Any?>? =
         if (l.id == "ts" && !tsserverPath.isNullOrBlank()) mapOf("tsserver" to mapOf("path" to tsserverPath)) else null
