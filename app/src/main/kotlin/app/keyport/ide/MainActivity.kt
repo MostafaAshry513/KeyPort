@@ -725,6 +725,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun findApply(f: FindField) { findText = f.text; findFresh = f.fresh }
     /** Soft keyboard visible (landscape layout hides the terminal and status line while it is). */
     private var imeShown by mutableStateOf(false)
+    // App-observed IME state, tracking the USER's keyboard in the editor/terminal, not a rootWindowInsets
+    // snapshot: the palette/find/go-to bridge raises the IME itself while an overlay is open (syncImeFocus),
+    // so at Settings-open time the keyboard is physically up even when the user had put it down, and the
+    // snapshot cannot tell the two apart (run 47214449983: the IMEDOWN row read rawImeUp=true, imeBottom=883,
+    // byte-identical to a real IME-up visit). Updated by the insets-animation callback on the decorView and at
+    // the app's own editor/terminal hide()/showSoftInput call sites; bridge-owned shows are suppressed via
+    // bridgeIme. The Settings restore reads this once.
+    private var keyboardUp = false
+    private var bridgeIme = false
+    // A Settings-close restore posts its show; the panel's own pre-close hide end can land before the show end and
+    // must not clear the flag (QA review: a time window was a guess and stamped too late, inside the post).
+    private var restoreShowPending = false   // set in onDispose before the post; cleared by the show end or a 1 s timeout
 
     /** Landscape: hide the status bar for the extra height; portrait: show it. */
     private fun applyOrientationBars() {
@@ -909,9 +921,33 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun SettingsScreen() {
         // The panel leaves the editor visible (right half in landscape, top part in portrait, no dimming), so a theme or font change is seen as it is made.
-        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { settingsLeftPx = Int.MAX_VALUE } }
-        androidx.compose.runtime.LaunchedEffect(Unit) {   // the soft keyboard would leave the panel a sliver of the screen
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            // The soft keyboard would leave the panel a sliver of the screen; hide it while the panel is up
+            // and bring it back on close if it was up, so a keyboard-first user is not forced to tap the editor.
+            // App-observed state only: the palette's bridge raises the IME on the way here, so the raw snapshot
+            // reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
+            // The raw reads stay in the log for the diagnosis.
+            val rawImeUp = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            val imeBottom = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            val imeWasUp = keyboardUp
+            android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme rawImeUp=$rawImeUp imeShown=$imeShown imeBottom=$imeBottom imeWasUp=$imeWasUp focus=$focus")
+            val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+            keyboardUp = false
+            onDispose {
+                settingsLeftPx = Int.MAX_VALUE
+                if (imeWasUp) {
+                    restoreShowPending = true; keyboardUp = true
+                    window.decorView.postDelayed({ restoreShowPending = false }, 1000)
+                }
+                if (imeWasUp && prevFocus == Focus.TERMINAL && term != null) {
+                    goFocus(Focus.TERMINAL)
+                    term?.post { term?.let { t -> t.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(t, 0); keyboardUp = true } }
+                } else if (imeWasUp) {
+                    val v: android.view.View? = editor ?: window.decorView.findFocus()
+                    v?.post { v.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0); keyboardUp = true }
+                }
+            }
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val land = maxWidth > maxHeight
@@ -1031,9 +1067,28 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }.start()
         applyOrientationBars()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
-            imeShown = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+            val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+            if (up != imeShown) { imeShown = up; android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up") }
             androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
         }
+        androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(window.decorView, object : androidx.core.view.WindowInsetsAnimationCompat.Callback(androidx.core.view.WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            override fun onProgress(insets: androidx.core.view.WindowInsetsCompat, runningAnimations: MutableList<androidx.core.view.WindowInsetsAnimationCompat>): androidx.core.view.WindowInsetsCompat = insets
+            override fun onEnd(animation: androidx.core.view.WindowInsetsAnimationCompat) {
+                if (animation.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime() != 0) {
+                    val up = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+                    if (up) {
+                        if (bridgeIme) android.util.Log.d("KeyPort", "settings-ime animation-end show suppressed (bridge-owned)")
+                        else { restoreShowPending = false; if (!keyboardUp) { keyboardUp = true; android.util.Log.d("KeyPort", "settings-ime animation-end keyboardUp=true") } }
+                    } else if (restoreShowPending) {
+                        android.util.Log.d("KeyPort", "settings-ime animation-end hide ignored (restore show pending)")
+                    } else {
+                        if (keyboardUp || bridgeIme) android.util.Log.d("KeyPort", "settings-ime animation-end keyboardUp=false")
+                        keyboardUp = false; bridgeIme = false
+                    }
+                }
+                super.onEnd(animation)
+            }
+        })
         restoreSession()
         prefs.getString("tree", null)?.let { runCatching { openFolder(Uri.parse(it), remember = false) } }
 
@@ -1233,7 +1288,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ed.onTapped = {
             if (focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR
             if (focus == Focus.EDITOR && !(ed.tag as? Doc)?.readOnly.let { it == true })
-                getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0) } }
+                getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0); keyboardUp = true } }
         }
         ed.terminalOwnsFocus = { focus == Focus.TERMINAL && term != null }
         ed.redirectText = { t -> if (focus == Focus.TERMINAL) term?.let { it.typeText(t); true } ?: false else false }
@@ -2277,7 +2332,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         p.onTapped = {
             if (focus == Focus.EDITOR || focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) {
                 focus = Focus.TERMINAL
-                getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> p.post { imm.showSoftInput(p, 0) } }
+                getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> p.post { imm.showSoftInput(p, 0); keyboardUp = true } }
             }
         }
     }
@@ -3901,8 +3956,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             b.numeric = focus == Focus.GOTO
             b.requestFocus()
             imm?.restartInput(b)
+            bridgeIme = true   // the overlay's own keyboard: not the user's editor/terminal IME state
+            android.util.Log.d("KeyPort", "settings-ime bridge show (focus=$focus)")
             b.post { imm?.showSoftInput(b, 0) }
         } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
+            // bridgeIme stays set: the bridge's show animation can still be in flight and its end must stay
+            // suppressed. A hide animation end clears it; editor/terminal show call sites set keyboardUp directly.
             if (focus == Focus.EDITOR) editor?.requestFocus() else term?.requestFocus()
         }
     }
