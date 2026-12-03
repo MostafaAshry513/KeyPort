@@ -94,6 +94,9 @@ done
 # popup. Verdicts come from committed-text status; frames are the visual proof for QA.
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
+stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
+port() { adb shell settings put system user_rotation 0; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
@@ -153,5 +156,5 @@ res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup
 ctrl s; sleep 3
 G1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null)
 NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
-res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.one=$G2 A.two=$G3 total=$NM, expect 3: IME-MID + IME-EOF + FLIP Down+Enter)" $([ "$NM" = 3 ] && echo 1 || echo 0) "device tail: $(adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr '\n' '|')"
+res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.one=$G2 A.two=$G3 total=$NM, expect 5: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-ONE + LAND)" $([ "$NM" = 5 ] && echo 1 || echo 0) "device tail: $(adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr '\n' '|')"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
