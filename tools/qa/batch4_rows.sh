@@ -124,12 +124,14 @@ for pair in "zzwrap200:mcscroll-wrap" "zzwraprtl:mcscroll-wrap-rtl"; do
   res MC-SCROLL-${T#mcscroll-} "$F with word wrap ON (Alt+Z), goto 150, Ctrl+Alt+Down twice: primary caret on line 152 (status '$ST', expect Ln 152); frame $T.png judges the carets sit on their wrapped lines" $(echo "$ST" | grep -q 'Ln 152,' && echo 1 || echo 0) "see $T.png"
 done
 
-# C-prep none here; D: kp-inset in landscape with the Settings panel open and the IME actually up
-land; fresh; tapt s1 '^Settings$' || true; sleep 2
-adb shell input tap 900 500; sleep 1.5; adb shell input tap 900 500; sleep 2.5
-IME=$(imeup && echo yes || echo no); shot kpinset-ime-settings
-texts kis >/dev/null; SET=$(grep -c 'Settings' $OUT/kis.xml)
-res KPINSET-IME "landscape, Settings panel open, soft keyboard up (IME shown: $IME; Settings nodes $SET): panel and editor stay inside the area above the keyboard" $([ "$IME" = yes ] && echo 1 || echo 0) "see kpinset-ime-settings.png (judged by QA)"
+# D: kp-inset: with the IME up, opening Settings hides the keyboard by design (MainActivity SettingsScreen LaunchedEffect: the keyboard would leave the panel a sliver) and the panel draws in full over the editor
+land; fresh; ctrl p; sleep 3; txt "sp.py"; sleep 1; key down; key enter; sleep 5
+adb shell input tap 900 300; sleep 2; adb shell input tap 900 300; sleep 2.5
+IME1=$(imeup && echo yes || echo no); shot kpinset-ime-before
+palcmd "Settings: Open Settings"; sleep 3
+texts kis >/dev/null; SET=$(grep -c 'Close settings' $OUT/kis.xml); IME2=$(imeup && echo yes || echo no)
+shot kpinset-ime-settings
+res KPINSET-IME "landscape, IME up in the editor (before: $IME1), then Settings opened via the palette: the panel draws in full over the editor (Close settings node: $SET) and the keyboard hides by design (IME after: $IME2) instead of squeezing the panel into a sliver" $([ "$IME1" = yes ] && [ "$SET" -ge 1 ] && [ "$IME2" = no ] && echo 1 || echo 0) "see kpinset-ime-before.png kpinset-ime-settings.png (judged by QA)"
 port
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"

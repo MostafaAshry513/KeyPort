@@ -36,7 +36,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | R01b windowed viewer | Ctrl+G in a 12 MB file | y | - | - | R01b |
 | R02 completion popup, signature | signature bar for len( | y | - | - | F16 (signature row) |
 | R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03 x10 (kbd ops asserted on disk + dump; toasts judged in frames) |
-| R04 remote tree in sidebar | Alt+E, remote create/rename/delete | y | - | y | F11 (Alt+E only); ops not covered |
+| R04 remote tree in sidebar | Alt+E, remote open/create/rename/delete, focus | y | - | y | F11 (Alt+E); T04 x11 (open asserts server content; ops asserted on the server; TREEFOCUS keeps the tree focused) |
 | R05 multiple terminals, copy mode | second terminal, switch, copy, search, close | y | - | - | R05 x3 |
 | R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06 x8 |
 | R07 multi-cursor | Ctrl+Alt+Down, Ctrl+D, undo, Esc | y | - | - | R07 x7 |
@@ -55,7 +55,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 
 - F02 and F13 are visual only: nothing asserts a colour, so a broken theme or grammar would
   pass the automated gate.
-- R03 and R04 keyboard file operations (n, Shift+N, F2, Delete, c, r) have no rows.
+- R03 keyboard file operations (n, Shift+N, F2, Delete, c, r) are covered by T03 x10; R04 remote ops by T04 x11.
 - R10 tasks and R11/R12/R14 are not built.
 - R02 covers the signature bar; the completion popup itself is only covered through F05/F14.
 - The touch rows prove a tap lands and has an effect; they cannot judge whether the result
