@@ -137,8 +137,8 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # keys: Ctrl+G 1, Shift+Right x3 (status must show 3 selected), Esc -> selection cleared
   goto 1
   adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4
-  shot accept-escclosed-before; SB=$(status aecb)
-  adb shell input keyevent 111; sleep 1; shot accept-escclosed-after; SA=$(status aeca)
+  shot accept-escclosed-before; SB=$(texts aecb | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
+  adb shell input keyevent 111; sleep 1; shot accept-escclosed-after; SA=$(texts aeca | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
   res ACCEPT-ESC-CLOSED "no popup: goto 1, Shift+Right x3 (status '$SB', expect '(3 selected)') -> Esc: selection cleared, no other effect (status '$SA', expect no 'selected')" $(echo "$SB" | grep -q '(3 selected)' && echo "$SA" | grep -q 'Ln ' && ! echo "$SA" | grep -q 'selected' && echo 1 || echo 0) "see accept-escclosed-before.png accept-escclosed-after.png"
 
   # ACCEPT-Z: the exact ts-restart-completion reproduction - z then an immediate Enter. With the prefix filter
@@ -189,15 +189,16 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ACCEPT-MID-OTHER: mid-identifier accept of a DIFFERENT item keeps the old tail (documented limit of the
   # insert/replace handling). foo.alpha typed, caret moved 4 left to right after the dot (an "al|pha" caret
   # filters the list to alpha only, so the different item is picked from the dot position), Ctrl+Space,
-  # Down x2 (lands on beta whether the selection started at -1 or 0), Enter: beta inserted, old tail stays.
-  # keys: Ctrl+End, Enter, f o o period a l p h a, Left x4, Ctrl+Space, [wait 2s, frame], Down x2, Enter, [frame]
+  # Down x1 (the foo. list is exactly alpha,beta with alpha pre-selected; x2 would wrap back to alpha -
+  # run 47157929276 committed alpha that way), Enter: beta inserted, old tail stays.
+  # keys: Ctrl+End, Enter, f o o period a l p h a, Left x4, Ctrl+Space, [wait 2s, frame], Down x1, Enter, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; key a; key l; key p; key h; key a
   adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4; adb shell input keyevent 21; sleep 0.4
   adb shell input keycombination $CTRL 62; sleep 2
   shot accept-midother-before; LB=$(stln amob)
-  adb shell input keyevent 20; sleep 0.5; adb shell input keyevent 20; sleep 0.5
+  adb shell input keyevent 20; sleep 0.5
   adb shell input keyevent 66; sleep 1.2; shot accept-midother-after; LA=$(status amoa)
-  res ACCEPT-MID-OTHER "documentation row - foo.|alpha, Ctrl+Space, Down x2 to beta, Enter: beta inserted and the old tail alpha STAYS (status '$LA', expect Ln $LB, Col 9; ACCEPT-FILE greps foo.betalpha=1)" $(echo "$LA" | grep -q "Ln $LB, Col 9" && echo 1 || echo 0) "see accept-midother-before.png accept-midother-after.png"
+  res ACCEPT-MID-OTHER "documentation row - foo.|alpha, Ctrl+Space, Down x1 to beta, Enter: beta inserted and the old tail alpha STAYS (status '$LA', expect Ln $LB, Col 9; ACCEPT-FILE greps foo.betalpha=1)" $(echo "$LA" | grep -q "Ln $LB, Col 9" && echo 1 || echo 0) "see accept-midother-before.png accept-midother-after.png"
   # ACCEPT-FILE: Ctrl+S, then the host file proves the line texts: z survived, no alphafoo artifact,
   # foo.alpha x4 (CLEAN, RESTART, AL, MID), foo.beta x1 (FUZZY), foo. x1 (ESC), foo.zz x1 (ZZ), foo.zz+indent x1 (TAB).
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 5
