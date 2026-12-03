@@ -66,3 +66,4 @@ kp-exits: command palette, find/replace bar and go-to-line bar each have a vecto
 - Remote tree (Alt+E, Ctrl+Shift+E) now switches the sidebar to Explorer so the server tree is never hidden behind another panel (kp-remote-explorer, build 47120513650 green).
 - 2026-12-03 merged kp-treeprompt-focus: tree prompts (new, rename, delete, local and remote) return focus to the tree, so the phone-width sidebar stays open and j/k keep working. Build 47124880213 green; r04_rows run 47125891246 T04-TREEFOCUS PASS (frame r04-afterdel).
 - terminal header: strip shows user@host during a live ssh session and 'local' again after exit (title is Compose state, was a plain var that never recomposed)
+- remote files: member completion from the server-side language server (TypeScript/JavaScript/Go/Kotlin over SSH), synced before asking, transparent across server restarts
