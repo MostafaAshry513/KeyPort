@@ -277,6 +277,19 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             }
             editor.getScroller().startScroll(editor.getOffsetX(), editor.getOffsetY(), 0, (int) offset, 0);
         }
+        // No room below the caret and the editor cannot scroll further (e.g. end of file with the soft
+        // keyboard up): flip the window above the caret row. The window never covers the caret row, its
+        // height is clamped to the space above, and at least two rows must fit or the window stays hidden.
+        // Placement is recomputed on every update, so the window flips back below as soon as there is room.
+        float aboveY = panelY - rowHeight;
+        if (restY < dp * 100 && aboveY > restY) {
+            float curH = getHeight() > 0 ? getHeight() : dp * 200;
+            float winH = Math.min(Math.min(curH, dp * 200), aboveY);
+            if (winH >= dp * 96) {
+                restY = winH;
+                panelY = aboveY - winH;
+            }
+        }
         int width;
         if ((editor.getWidth() < 500 * dp && completionWndPosMode == WINDOW_POS_MODE_AUTO) || completionWndPosMode == WINDOW_POS_MODE_FULL_WIDTH_ALWAYS) {
             // center mode
