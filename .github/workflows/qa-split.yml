@@ -59,7 +59,7 @@ jobs:
           sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
           printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null && sudo chown qa:qa /home/qa/crlf.txt
           sudo npm install -g typescript typescript-language-server >/tmp/npm-lsp.log 2>&1 || tail -5 /tmp/npm-lsp.log
-          sudo npm install -g typescript >>/tmp/npm-lsp.log 2>&1 || true; echo "NPMLOG $(tail -3 /tmp/npm-lsp.log | tr '\n' '|')"; ls /usr/local/lib/node_modules | tr '\n' ' '; echo; ls /usr/local/lib/node_modules/typescript/lib/tsserver.js || true
+          sudo npm install -g typescript@5 >>/tmp/npm-lsp.log 2>&1 || true; echo "NPMLOG $(tail -3 /tmp/npm-lsp.log | tr '\n' '|')"; ls /usr/local/lib/node_modules | tr '\n' ' '; echo; ls /usr/local/lib/node_modules/typescript/lib/tsserver.js || true
           for b in node npm typescript-language-server tsc; do p=$(command -v $b) && sudo ln -sf "$(readlink -f "$p")" /usr/local/bin/$b; done || true
           echo "TSP prefix=$(sudo npm prefix -g) me=$(npm prefix -g)"; echo "TSP ls=$(ls /usr/local/lib/node_modules | tr '\n' ' ')"; echo "TSP tlsdeps=$(ls /usr/local/lib/node_modules/typescript-language-server/node_modules 2>&1 | tr '\n' ' ')"; echo "TSP find=$(sudo find / -name tsserver.js -not -path '*/hostedtoolcache/*' 2>/dev/null | head -5 | tr '\n' ' ')"; echo "TSP node=$(which -a node | tr '\n' ' ')"; echo "TSP ver=$(npm ls -g --depth=0 2>&1 | tr '\n' ' ')"
           sudo -u qa bash -lc 'b=$(readlink -f "$(command -v typescript-language-server)"); echo "TSPROBE2 bin=$(command -v typescript-language-server) real=$b"; ls -la $(dirname "$b") | head -5; find / -name tsserver.js -path "*typescript/lib*" 2>/dev/null | head -3' || true
