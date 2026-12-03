@@ -197,6 +197,30 @@ if [ "$SSHOK" = 0 ]; then
   for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
   GFX2=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames:|Janky frames \(|99th percentile' | tr -s ' ' | tr '\n' ';')
   resm GIT-WRAP-PERF-CTRL "same 5000-line file with wrap OFF, same scrolling: gfxinfo $GFX2 (compare with GIT-WRAP-PERF)" 1 "control"
+  # GIT-WRAP-PERF-FLOOR: renderer floor - same 5000-line file in a NON-git folder, wrap OFF, same scrolling
+  sudo -u qa bash -c 'mkdir -p /home/qa/plain && cp /home/qa/big_untracked.txt /home/qa/plain/big_untracked.txt'
+  fresh; cshift r; sleep 3; sleep 3; txt "plain/big"; sleep 1; key down; key enter; sleep 6   # wrap stays OFF (fresh defaults)
+  adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
+  for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
+  GFX3=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames:|99th percentile' | tr -s ' ' | tr '
+' ';')
+  resm GIT-WRAP-PERF-FLOOR "5000-line file in a NON-git folder, wrap OFF, same scrolling: gfxinfo $GFX3 (renderer floor - if this is ~96% janky the emulator figure is meaningless for any file)" 1 "control"
+  # GIT-WRAP-PERF-1000: same shape, 1000 lines - the scaling half of the O(n^2) check
+  sudo -u qa bash -c 'cd /home/qa && python3 -c "print(chr(10).join((\"row %d \" % i) + \"word \" * 30 for i in range(1000)))" > big1000.txt'
+  fresh; cshift r; sleep 3; sleep 3; txt "big1000"; sleep 1; key down; key enter; sleep 6; adb shell input keycombination $ALT 54; sleep 2   # wrap ON
+  markl; for i in $(seq 1 15); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3; do adb shell input swipe 600 900 600 300 150; done; sleep 2
+  resm GIT-WRAP-PERF-1000 "1000-line untracked wrapped file scrolled the same way (compare the perf: log lines with the 5000-line run)" 1 "logcat perf lines"
+  # GIT-WRAP-PERF-ABS: app-side cost from the debug-build logs (kp-perfdbg): git-mark pass ms and per-frame mark-draw ms, 1000 vs 5000 lines
+  GM5=$(grep 'perf: gitmarks lines=5000' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  GM1=$(grep 'perf: gitmarks lines=1000' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  DM5=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep 'lines=5000' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  DM1=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep 'lines=1000' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  RAT="n/a"; [ -n "$DM5" ] && [ -n "$DM1" ] && [ "$DM1" -gt 0 ] && RAT=$(python3 -c "print(round($DM5/$DM1,1))")
+  OKA=1
+  { [ -n "$GM5" ] || [ -n "$DM5" ]; } || OKA=0                      # instrumentation produced numbers at all
+  [ -n "$DM5" ] && [ "$DM5" -ge 50 ] && OKA=0                      # 5000-line per-frame mark cost under 50 ms
+  [ "$RAT" != "n/a" ] && OK=$(python3 -c "print(0 if $RAT > 12 else 1)") && [ "$OK" = 0 ] && OKA=0   # scaling ~5x, not 25x
+  res GIT-WRAP-PERF-ABS "app-side cost (kp-perfdbg build): git-mark diff max ${GM5:-none}ms (5000) vs ${GM1:-none}ms (1000); mark-draw per frame max ${DM5:-<2}ms (5000) vs ${DM1:-<2}ms (1000), ratio $RAT; bar: 5000-line frame cost < 50ms and scaling ~5x not 25x" $OKA "logcat 'perf:' lines; absolute hardware numbers are emulator-scaled"
   # GIT-WRAP-CLIP: scroll so a multi-row changed line straddles the top edge: nothing may bleed into the tab strip
   for i in $(seq 1 3); do adb shell input keyevent 20; done; adb shell input swipe 400 1200 400 1100 600; sleep 1; shot gitwrapclip
   resm GIT-WRAP-CLIP "wrap on, big_untracked scrolled by a partial row so a wrapped changed line straddles the top edge: tab strip clean (gitwrapclip.png)" 1 "see gitwrapclip.png"
