@@ -1,0 +1,223 @@
+name: KeyPort multi-script QA
+
+# Runs several tools/qa row scripts in parallel, one emulator job per script, rows unchanged.
+# Dispatch with scripts="accept_rows.sh completion_ime_rows.sh merged_flip_rows.sh" (space separated).
+# Same APK handling as qa-split: the build may still be running, the run fails if the build ends red.
+# Keep the script count at 4 or fewer: every script is its own runner VM with its own emulator.
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+      scripts:
+        description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4)
+        required: true
+        default: 'accept_rows.sh completion_ime_rows.sh merged_flip_rows.sh'
+      build_run_id:
+        description: Build debug APK workflow run ID to test (may still be running)
+        required: true
+        default: ''
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        run: |
+          python3 - <<'PYM' >> "$GITHUB_OUTPUT"
+          import json,os,sys
+          s=[x for x in os.environ.get('SCRIPTS','').split() if x]
+          if not s or len(s)>4 or any('/' in x or not x.endswith('.sh') for x in s):
+              sys.exit('scripts must be 1-4 plain *.sh names')
+          print('matrix='+json.dumps(s))
+          PYM
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+
+  rows:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        script: ${{ fromJSON(needs.prep.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            // The build may still be running (unit tests and the release compile come after the debug APK):
+            // wait for the debug APK artifact, fail fast if the build run already failed.
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      # Only scripts with remote rows need this sshd (run_f01_f22.sh, split_rows.sh); local-only scripts skip the install.
+      - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
+        if: >-
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh"]'), matrix.script)
+        run: |
+          sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null && sudo chown qa:qa /home/qa/crlf.txt
+          sudo npm install -g typescript typescript-language-server >/tmp/npm-lsp.log 2>&1 || tail -5 /tmp/npm-lsp.log
+          sudo npm install -g typescript@5 >>/tmp/npm-lsp.log 2>&1 || true; echo "NPMLOG $(tail -3 /tmp/npm-lsp.log | tr '\n' '|')"; ls /usr/local/lib/node_modules | tr '\n' ' '; echo; ls /usr/local/lib/node_modules/typescript/lib/tsserver.js || true
+          for b in node npm typescript-language-server tsc; do p=$(command -v $b) && sudo ln -sf "$(readlink -f "$p")" /usr/local/bin/$b; done || true
+          echo "TSP prefix=$(sudo npm prefix -g) me=$(npm prefix -g)"; echo "TSP ls=$(ls /usr/local/lib/node_modules | tr '\n' ' ')"; echo "TSP tlsdeps=$(ls /usr/local/lib/node_modules/typescript-language-server/node_modules 2>&1 | tr '\n' ' ')"; echo "TSP find=$(sudo find / -name tsserver.js -not -path '*/hostedtoolcache/*' 2>/dev/null | head -5 | tr '\n' ' ')"; echo "TSP node=$(which -a node | tr '\n' ' ')"; echo "TSP ver=$(npm ls -g --depth=0 2>&1 | tr '\n' ' ')"
+          sudo -u qa bash -lc 'b=$(readlink -f "$(command -v typescript-language-server)"); echo "TSPROBE2 bin=$(command -v typescript-language-server) real=$b"; ls -la $(dirname "$b") | head -5; find / -name tsserver.js -path "*typescript/lib*" 2>/dev/null | head -3' || true
+          sudo -u qa bash -lc 'cd /home/qa; echo "TSPROBE root=$(npm root -g)"; ls -la "$(npm root -g)/typescript/lib/tsserver.js" 2>&1; node -e "require.resolve(\"typescript\")" >/dev/null 2>&1; echo "TSPROBE resolve_rc=$?"; ls /usr/lib/node_modules /usr/local/lib/node_modules 2>&1 | head' || true
+          echo "PATH check as qa: $(sudo -u qa bash -lc 'command -v node typescript-language-server tsc' | tr '\n' ' ')"; sudo -u qa bash -lc 'typescript-language-server --version' || true
+          printf 'const n: number = "x";\nfunction add(a: number, b: number) { return a + b; }\nadd(n, 2);\n' | sudo tee /home/qa/a.ts >/dev/null
+          printf '{"compilerOptions":{"strict":true,"target":"es2020"}}\n' | sudo tee /home/qa/tsconfig.json >/dev/null
+          sudo chown qa:qa /home/qa/a.ts /home/qa/tsconfig.json
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      # The lookup's own post-job save is skipped when the rows fail, and a cache key is reserved
+      # repo-wide on first save, so branches whose first run fails would cold-boot forever.
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Run ${{ matrix.script }} on the APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-${{ matrix.script }}
+          path: split-out/
+          if-no-files-found: warn
+
+  merge:
+    needs: rows
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: multi-*
+          path: parts
+      - name: Union rows, fail on any FAIL or missing script
+        run: |
+          python3 - <<'PYU'
+          import glob,os,sys
+          want=os.environ['SCRIPTS'].split()
+          out=['| Step | Feature | Result | Evidence |','| --- | --- | --- | --- |']
+          bad=0
+          for s in want:
+              rp=f'parts/multi-{s}/results.md'
+              if not os.path.exists(rp):
+                  out.append(f'| MULTI | {s} produced no results.md | FAIL | script crashed or was cancelled |'); bad+=1; continue
+              n=0
+              for l in open(rp,errors='replace'):
+                  l=l.rstrip('\n')
+                  if l.startswith('| ') and not l.startswith('| Step |') and not l.startswith('| --- |'):
+                      out.append(l); n+=1
+                      if '| FAIL |' in l: bad+=1
+              if n==0:
+                  out.append(f'| MULTI | {s} wrote no rows | FAIL | empty results |'); bad+=1
+          open('multi-results.md','w').write('\n'.join(out)+'\n')
+          print('\n'.join(out))
+          sys.exit(1 if bad else 0)
+          PYU
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: multi-results
+          path: multi-results.md
+          if-no-files-found: warn
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort multi-script QA'; echo; cat multi-results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build verdict (the build may have still been running when the rows started)
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runId = Number(context.payload.inputs.build_run_id);
+            for (let i = 0; i < 120; i++) {
+              const b = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (b.data.status === 'completed') {
+                if (b.data.conclusion !== 'success') core.setFailed(`build run ${runId} finished ${b.data.conclusion}`);
+                return;
+              }
+              await new Promise(r => setTimeout(r, 5000));
+            }
+            core.setFailed(`build run ${runId} still running after 10 minutes`);
