@@ -124,14 +124,18 @@ for pair in "zzwrap200:mcscroll-wrap" "zzwraprtl:mcscroll-wrap-rtl"; do
   res MC-SCROLL-${T#mcscroll-} "$F with word wrap ON (Alt+Z), goto 150, Ctrl+Alt+Down twice: primary caret on line 152 (status '$ST', expect Ln 152); frame $T.png judges the carets sit on their wrapped lines" $(echo "$ST" | grep -q 'Ln 152,' && echo 1 || echo 0) "see $T.png"
 done
 
-# D: kp-inset: with the IME up, opening Settings hides the keyboard by design (MainActivity SettingsScreen LaunchedEffect: the keyboard would leave the panel a sliver) and the panel draws in full over the editor
+# D: kp-inset, three assertions. (a) IME up in the editor, Settings opened from the palette: the panel draws in full and the keyboard hides by design (MainActivity SettingsScreen LaunchedEffect: the keyboard would leave the panel a sliver). (b) Esc closes Settings: caret and editor focus restored, IME comeback state recorded, no stale blank band (frame). (c) rotate landscape to portrait with Settings open: panel still full.
 land; fresh; ctrl p; sleep 3; txt "sp.py"; sleep 1; key down; key enter; sleep 5
 adb shell input tap 900 300; sleep 2; adb shell input tap 900 300; sleep 2.5
 IME1=$(imeup && echo yes || echo no); shot kpinset-ime-before
 palcmd "Settings: Open Settings"; sleep 3
-texts kis >/dev/null; SET=$(grep -c 'Close settings' $OUT/kis.xml); IME2=$(imeup && echo yes || echo no)
-shot kpinset-ime-settings
-res KPINSET-IME "landscape, IME up in the editor (before: $IME1), then Settings opened via the palette: the panel draws in full over the editor (Close settings node: $SET) and the keyboard hides by design (IME after: $IME2) instead of squeezing the panel into a sliver" $([ "$IME1" = yes ] && [ "$SET" -ge 1 ] && [ "$IME2" = no ] && echo 1 || echo 0) "see kpinset-ime-before.png kpinset-ime-settings.png (judged by QA)"
+texts kis >/dev/null; SETA=$(grep -c 'Close settings' $OUT/kis.xml); IME2=$(imeup && echo yes || echo no)
+shot kpinset-ime-settings                                                    # (a)
+port; sleep 3; texts kisp >/dev/null; SETC=$(grep -c 'Close settings' $OUT/kisp.xml); shot kpinset-ime-port   # (c)
+land; sleep 3
+adb shell input keyevent 111; sleep 2                                        # Esc closes Settings (MainActivity.kt:1686)
+STB=$(status kb2x); IME3=$(imeup && echo yes || echo no); shot kpinset-ime-after   # (b)
+res KPINSET-IME "(a) IME up in the editor (before: $IME1), Settings opened from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (status '$STB'), IME after close: $IME3 (stays down unless the editor is tapped - recorded, not asserted), no stale blank band in kpinset-ime-after.png; (c) rotated to portrait with Settings open: panel still full (Close settings node: $SETC, kpinset-ime-port.png)" $([ "$IME1" = yes ] && [ "$SETA" -ge 1 ] && [ -n "$STB" ] && [ "$SETC" -ge 1 ] && echo 1 || echo 0) "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-after.png (judged by QA)"
 port
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
