@@ -913,10 +913,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             // The soft keyboard would leave the panel a sliver of the screen; hide it while the panel is up
             // and bring it back on close if it was up, so a keyboard-first user is not forced to tap the editor.
             val imeWasUp = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+            val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             onDispose {
                 settingsLeftPx = Int.MAX_VALUE
-                if (imeWasUp) {
+                if (imeWasUp && prevFocus == Focus.TERMINAL && term != null) {
+                    goFocus(Focus.TERMINAL)
+                    term?.post { term?.let { t -> t.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(t, 0) } }
+                } else if (imeWasUp) {
                     val v: android.view.View? = editor ?: window.decorView.findFocus()
                     v?.post { v.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0) }
                 }
