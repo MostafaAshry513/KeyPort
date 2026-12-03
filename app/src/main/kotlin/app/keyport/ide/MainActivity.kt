@@ -2845,9 +2845,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     /** TextMate highlighting; remote tabs (TypeScript/JavaScript/Go/Kotlin on the server) also get LSP member completion. */
-    private fun editorLanguage(doc: Doc) =
-        if (doc.remote != null && RemoteLangs.forScope(doc.scope) != null) Syntax.language(doc.scope, remoteClient = { clientFor(doc) }, remoteUri = lspUri(doc))
-        else Syntax.language(doc.scope)
+    private fun editorLanguage(doc: Doc): io.github.rosemoe.sora.lang.Language {
+        if (doc.remote == null || RemoteLangs.forScope(doc.scope) == null) return Syntax.language(doc.scope)
+        val uri = lspUri(doc)
+        // Passive clientFor everywhere on the completion path: no error toasts and no retry-storm per keystroke.
+        return Syntax.language(doc.scope,
+            remoteClient = { clientFor(doc, false) },
+            remoteUri = uri,
+            remoteSync = { txt -> clientFor(doc, false)?.let { lspSync(it, uri, txt, lspLangId(doc)) } })
+    }
 
     /** Alt+H: pylsp hover (docs/signature) at the cursor, Python tabs only. */
     private fun hoverAtCursor() {
