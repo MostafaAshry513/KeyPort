@@ -283,16 +283,25 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // height is clamped to the space above, and at least two rows must fit or the window stays hidden.
         // Placement is recomputed on every update, so the window flips back below as soon as there is room.
         flippedAbove = false;
-        float aboveY = panelY - rowHeight;
+        // The caret row TOP: rightLayoutOffset[0] is the row bottom (LineBreakLayout.getCharLayoutOffset)
+        // and panelY sits another half row lower, so panelY - rowHeight lands mid-row and the flipped
+        // window overlaps the caret row (frames of run 47180530136). The bottom edge must be flush
+        // with the caret row top (QA).
+        float aboveY = rightLayoutOffset[0] - editor.getOffsetY() - rowHeight;
         if (restY < dp * 100 && aboveY > restY) {
             float curH = getHeight() > 0 ? getHeight() : dp * 200;
-            float winH = Math.min(Math.min(curH, dp * 200), aboveY);
+            // maxH is about the space above only: clamping it by the current (stale) height shrinks the
+            // next list to the previous one's height - a narrowed 1-item list made the following full
+            // list render a single row (same run). The anchor still uses the real height (curH) so the
+            // bottom edge stays flush; the publisher's re-anchor lands the final value after setSize.
+            float maxH = Math.min(dp * 200, aboveY);
+            float winH = Math.min(curH, maxH);
             // The minimum is about the space above, not the list height: flip whenever the whole list
             // fits above, or at least two rows do. Judging by list height un-flips a narrowed 1-item
             // list on the re-anchor call and the window dies in the empty-rect guard below (QA).
             if (aboveY >= curH || aboveY >= dp * 96) {
                 flippedAbove = true;
-                restY = winH;
+                restY = maxH;
                 panelY = aboveY - winH;
             }
         }
