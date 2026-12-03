@@ -65,6 +65,15 @@ if ! grep -qiE 'mCurrentSubtype.*Locale.*ar|Subtype.*"ar"' "$OUT/subtype-at-typi
 fi
 shot kb-ar; dump kb-ar
 adb shell dumpsys input_method > "$OUT/subtype-final.txt" 2>&1
+# type مرحبا on the Arabic layout (coords from kb-ar.png, frame 719x1598 x1.502)
+adb shell input tap 828 1878; sleep 0.6   # م
+adb shell input tap 347 2034; sleep 0.6   # ر
+shot kb-mid                                # composing state mid-word
+adb shell input tap 924 1720; sleep 0.6   # ح
+adb shell input tap 347 1878; sleep 0.6   # ب
+adb shell input tap 539 1878; sleep 0.6   # ا
+sleep 1; shot kb2; dump kb2
+grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/kb2.xml" | head -1
 grep -iE 'Subtype' "$OUT/subtype-final.txt" | head -4
 resm ARKB-ADD "Gboard Arabic subtype added via settings UI" $ADDED "see after-add.png dumpsys-after.txt"
 resm ARKB-TYPE "Arabic soft-keyboard typing in editor" 1 "see knew/kb1/kb2.png kb1-descs.txt subtype-at-typing.txt"
