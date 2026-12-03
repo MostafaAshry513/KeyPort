@@ -74,6 +74,11 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; d
 # helpers
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
 LN()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1 | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+# sharding: SHARD_ROWS lists the block tags this run executes (empty = every block, the serial default).
+# Suggested 4-way split for the multi wrapper (each shard re-runs its own fixture):
+#   SHARD_ROWS="TSPRE TSINSTALL CLEAN RESTART ESC ESCC" / "Z AL FUZZY ZZ TAB" / "MID MIDO FILE" / "PY PYOK PYZ"
+want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*) return 0;; *) return 1;; esac; }
+anywant() { local t; for t in $1; do want "$t" && return 0; done; return 1; }
 foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }
 unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
@@ -87,13 +92,17 @@ fresh clear
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 sudo -u qa bash -c 'cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; printf "one\ntwo\nthree\nfour\n" > tracked.txt; git add tracked.txt; git commit -qm init; printf "one\ntwo changed\nthree\nfour\nfive new\n" > tracked.txt'
+# every ts row (and ACCEPT-FILE's saved-line greps) needs the ssh key, the ts server install and the
+# foo.ts fixture: run the setup when any ts tag is wanted (empty SHARD_ROWS = serial, everything wanted).
+TS_TAGS="TSPRE TSINSTALL CLEAN RESTART ESC ESCC Z AL FUZZY ZZ TAB MID MIDO FILE"
+if anywant "$TS_TAGS"; then
 fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; adb shell input keycombination $CTRL 68; sleep 1
 PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot sp12-key
 if [ -n "$PUB" ]; then
   echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
   markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; shot sp12ssh0; texts sp12ssht >/dev/null; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; shot sp12ssh; sleep 1; texts sshhdr >/dev/null; HDR=$(grep -c 'qa@10.0.2.2' $OUT/sshhdr.xml); shot ssh-live-header; line "exit"; sleep 2
 else SSHOK=1; fi
-res TSPRE "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
+want TSPRE && res TSPRE "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
 
 # ===== ts real-host rows: the TypeScript language server over SSH on the CI runner (a real Linux host, QA-accepted) =====
 # Install for user qa under ~/.npm-global, which the app's ssh login PATH (RemoteLsp PATH_PREFIX) includes; fall back to a system-wide install (/usr/local/bin is on that PATH too).
@@ -101,7 +110,8 @@ sudo -u qa bash -lc 'npm config set prefix ~/.npm-global >/dev/null 2>&1; npm in
 TSBIN=$(sudo -u qa bash -lc 'export PATH="$PATH:$HOME/go/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:/usr/local/go/bin:/usr/local/bin"; command -v typescript-language-server' 2>/dev/null)
 NODEV=$(sudo -u qa bash -lc 'node --version' 2>/dev/null)
 sudo -u qa bash -c 'printf "const foo = { alpha: 1, beta: \"two\" };\nconst bad: number = \"not a number\";\nfunction greet(name: string): string { return \"hi \" + name; }\nconst n: number = greet(\"x\");\nexport {};\n" > /home/qa/foo.ts'   # export {} makes it a module: no global-scope redeclare artifact, one error per line (QA)
-res TS-INSTALL "runner host has node ($NODEV) and typescript-language-server on the qa login PATH ($TSBIN)" $([ -n "$TSBIN" ] && echo 1 || echo 0) "npm.log tail: $(tail -2 $OUT/npm.log | tr '\n' '|')"
+want TSINSTALL && res TS-INSTALL "runner host has node ($NODEV) and typescript-language-server on the qa login PATH ($TSBIN)" $([ -n "$TSBIN" ] && echo 1 || echo 0) "npm.log tail: $(tail -2 $OUT/npm.log | tr '\n' '|')"
+fi
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   fresh; cshift r; sleep 3; sleep 3; txt "foo"; sleep 1; key down; key enter; sleep 8
@@ -114,13 +124,16 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # row text and a frame is taken after each step. Status-bar Ln/Col is the hard signal: an Enter that
   # commits a completion keeps the line and moves the column; an Enter that inserts a newline is Ln+1, Col 1.
 
+  if want CLEAN; then
   # ACCEPT-CLEAN: empty line, type foo., wait for the popup, Enter: expect foo.alpha with the caret after it.
   # keys: Ctrl+End, Enter, f, o, o, period, [wait 1.5s, frame], Enter, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 1.5
   shot accept-clean-before; LB=$(stln acb)
   adb shell input keyevent 66; sleep 1.2; shot accept-clean-after; LA=$(status aca)
   res ACCEPT-CLEAN "keys Ctrl+End Enter f o o period -> wait 1.5s (frame accept-clean-before.png, popup up) -> Enter: accepts the selected member, line reads foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see accept-clean-before.png accept-clean-after.png"
+  fi
 
+  if want RESTART; then
   # ACCEPT-RESTART: kill the server (pid logged before/after, provable without a frame), then the same accept:
   # the completion path restarts the server and Enter still commits foo.alpha.
   # keys: Ctrl+End, Enter, f, o, o, period, [wait for the restarted server], Ctrl+Space, Enter
@@ -131,13 +144,17 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keyevent 66; sleep 1.2; shot accept-restart-after; LA=$(status ara)
   PIDA=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   res ACCEPT-RESTART "server killed (pid before=$PIDB after-kill='$PIDK' restarted=$PIDA), keys Ctrl+End Enter f o o period -> wait for restart -> DEL period (retype the dot to retrigger; Ctrl+Space avoided, it is the IME-switch shortcut) -> Enter: commits foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && [ -n "$PIDA" ] && [ "$PIDB" != "$PIDA" ] && echo 1 || echo 0) "see accept-restart-before.png accept-restart-after.png"
+  fi
 
+  if want ESC; then
   # ACCEPT-ESC: foo., wait, Esc (closes the popup), Enter: a plain newline, the foo. line untouched.
   # keys: Ctrl+End, Enter, f, o, o, period, [wait 1.5s, frame], Esc, Enter, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 1.5
   shot accept-esc-before; LB=$(stln aeb); adb shell input keyevent 111; sleep 1; shot accept-esc-mid; SM=$(status aesm)
   adb shell input keyevent 66; sleep 1.2; shot accept-esc-after; LA=$(status aea)
   res ACCEPT-ESC "keys Ctrl+End Enter f o o period -> wait -> Esc: popup closed, the foo. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 5) -> Enter: a plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 5" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see accept-esc-before.png accept-esc-mid.png accept-esc-after.png"
+  fi
+  if want ESCC; then
   # ACCEPT-ESC-CLOSED: with NO popup open, Esc keeps its plain-editor behaviour: it clears the selection.
   # keys: Ctrl+G 1, Shift+Right x3 (status must show 3 selected), Esc -> selection cleared
   goto 1
@@ -145,7 +162,9 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   shot accept-escclosed-before; SB=$(texts aecb | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
   adb shell input keyevent 111; sleep 1; shot accept-escclosed-after; SA=$(texts aeca | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
   res ACCEPT-ESC-CLOSED "no popup: goto 1, Shift+Right x3 (status '$SB', expect '(3 selected)') -> Esc: selection cleared, no other effect (status '$SA', expect no 'selected')" $(echo "$SB" | grep -q '(3 selected)' && echo "$SA" | grep -q 'Ln ' && ! echo "$SA" | grep -q 'selected' && echo 1 || echo 0) "see accept-escclosed-before.png accept-escclosed-after.png"
+  fi
 
+  if want Z; then
   # ACCEPT-Z: the exact ts-restart-completion reproduction - z then an immediate Enter. With the prefix filter
   # the popup can only hold z-matches (none in foo.ts), so Enter must insert a newline and the z must stay a z.
   # keys: Ctrl+End, Enter, z, [frame ~150ms], [frame ~1.5s], Enter, [frame]
@@ -153,34 +172,44 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keyevent 54; sleep 0.15; shot accept-z-150; sleep 1.4; shot accept-z-1500; LB=$(stln azb)
   adb shell input keyevent 66; sleep 1.2; shot accept-z-after; LA=$(status aza)
   res ACCEPT-Z "keys Ctrl+End Enter z -> frames at ~150ms and ~1.5s (popup empty or z-matches only, never alpha/beta - judged) -> Enter: plain newline, the typed z is NOT rewritten to a completion (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see accept-z-150.png accept-z-1500.png accept-z-after.png"
+  fi
 
+  if want AL; then
   # ACCEPT-AL: a real prefix match must still commit: foo.al -> wait -> Enter gives foo.alpha (prefix replaced).
   # keys: Ctrl+End, Enter, f, o, o, period, a, l, [wait 1.5s, frame], Enter, [frame]
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 29; adb shell input keyevent 40; sleep 1.5
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 29; adb shell input keyevent 40; sleep 4   # 4s: publish missed 1.5s under multi-wrapper load (run 47187109120)
   shot accept-al-before; LB=$(stln aab)
   adb shell input keyevent 66; sleep 1.2; shot accept-al-after; LA=$(status aaa)
-  res ACCEPT-AL "keys Ctrl+End Enter f o o period a l -> wait 1.5s (accept-al-before.png: popup filtered to alpha only) -> Enter: commits alpha with the al prefix replaced, line reads foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see accept-al-before.png accept-al-after.png"
+  res ACCEPT-AL "keys Ctrl+End Enter f o o period a l -> wait 4s (accept-al-before.png: popup filtered to alpha only) -> Enter: commits alpha with the al prefix replaced, line reads foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see accept-al-before.png accept-al-after.png"
+  fi
 
+  if want FUZZY; then
   # ACCEPT-FUZZY: a two-character fuzzy-only prefix must still complete: foo.bt -> wait -> Enter commits beta
   # (no prefix match, subsequence b..t in beta; subsequence matching is on from two typed characters).
-  # keys: Ctrl+End, Enter, f, o, o, period, b, t, [wait 1.5s, frame], Enter, [frame]
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 30; adb shell input keyevent 48; sleep 1.5
+  # keys: Ctrl+End, Enter, f, o, o, period, b, t, [wait 4s, frame], Enter, [frame]
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 30; adb shell input keyevent 48; sleep 4   # 4s: the fuzzy publish missed 1.5s under multi-wrapper load (run 47187109120, accept-fuzzy-before.png showed no popup)
   shot accept-fuzzy-before; LB=$(stln afb)
   adb shell input keyevent 66; sleep 1.2; shot accept-fuzzy-after; LA=$(status afa)
-  res ACCEPT-FUZZY "keys Ctrl+End Enter f o o period b t -> wait 1.5s (accept-fuzzy-before.png: popup holds beta via subsequence b..t) -> Enter: commits beta with the bt prefix replaced, line reads foo.beta (status '$LA', expect Ln $LB, Col 9)" $(echo "$LA" | grep -q "Ln $LB, Col 9" && echo 1 || echo 0) "see accept-fuzzy-before.png accept-fuzzy-after.png"
+  res ACCEPT-FUZZY "keys Ctrl+End Enter f o o period b t -> wait 4s (accept-fuzzy-before.png: popup holds beta via subsequence b..t) -> Enter: commits beta with the bt prefix replaced, line reads foo.beta (status '$LA', expect Ln $LB, Col 9)" $(echo "$LA" | grep -q "Ln $LB, Col 9" && echo 1 || echo 0) "see accept-fuzzy-before.png accept-fuzzy-after.png"
+  fi
 
+  if want ZZ; then
   # ACCEPT-ZZ: foo.zz -> wait -> Enter: no member matches zz, so a plain newline and the foo.zz line untouched.
   # keys: Ctrl+End, Enter, f, o, o, period, z, z, [wait 1.5s, frame], Enter, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 54; adb shell input keyevent 54; sleep 1.5
   shot accept-zz-before; LB=$(stln azb2)
   adb shell input keyevent 66; sleep 1.2; shot accept-zz-after; LA=$(status aza2)
   res ACCEPT-ZZ "keys Ctrl+End Enter f o o period z z -> wait 1.5s (accept-zz-before.png: popup empty) -> Enter: plain newline, the foo.zz line untouched (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see accept-zz-before.png accept-zz-after.png"
+  fi
+  if want TAB; then
   # ACCEPT-TAB: foo.zz typed -> wait -> Tab must NOT commit a stale/mismatched item; it inserts indent.
   # keys: Ctrl+End, Enter, f, o, o, period, z, z, [wait 1.5s, frame], Tab, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 54; adb shell input keyevent 54; sleep 1.5
   shot accept-tab-before; LB=$(stln atbb)
   adb shell input keyevent 61; sleep 1; shot accept-tab-after; LA=$(status atab)
   res ACCEPT-TAB "keys Ctrl+End Enter f o o period z z -> wait 1.5s (accept-tab-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 8-12; ACCEPT-FILE greps the trailing-indent foo.zz line)" $(echo "$LA" | grep -qE "Ln $LB, Col (8|9|10|11|12)" && echo 1 || echo 0) "see accept-tab-before.png accept-tab-after.png"
+  fi
+  if want MID; then
   # ACCEPT-MID: mid-identifier accept - foo.alpha typed, caret moved 3 left between al and pha, Ctrl+Space,
   # Enter: the insert/replace edit overtypes the tail, leaving foo.alpha (no doubled letters). Needs the
   # kp-insert-replace build; on older builds the item is skipped or the tail doubles (expected FAIL there).
@@ -191,6 +220,8 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   shot accept-mid-before; LB=$(stln amb)
   adb shell input keyevent 66; sleep 1.2; shot accept-mid-after; LA=$(status ama)
   res ACCEPT-MID "mid-identifier: foo.alpha typed, caret 3 left between al and pha, Ctrl+Space (IME-switch shortcut, may be swallowed - harness caveat) -> wait 2s (accept-mid-before.png) -> Enter: foo.alpha, no doubled letters (status '$LA', expect Ln $LB, Col 10; ACCEPT-FILE greps alphalpha=0)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see accept-mid-before.png accept-mid-after.png"
+  fi
+  if want MIDO; then
   # ACCEPT-MID-OTHER: mid-identifier accept of a DIFFERENT item keeps the old tail (documented limit of the
   # insert/replace handling). foo.alpha typed, caret moved 5 left to right after the dot (an "a|lpha" caret -
   # 4 left - filters the list to alpha only, run 47162948132 evidence, so the different item is picked from
@@ -205,13 +236,21 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keyevent 20; sleep 0.5
   adb shell input keyevent 66; sleep 1.2; shot accept-midother-after; LA=$(status amoa)
   res ACCEPT-MID-OTHER "documentation row - foo.|alpha, Ctrl+Space, Down x1 to beta, Enter: beta inserted and the old tail alpha STAYS (status '$LA', expect Ln $LB, Col 9; ACCEPT-FILE greps foo.betaalpha=1)" $(echo "$LA" | grep -q "Ln $LB, Col 9" && echo 1 || echo 0) "see accept-midother-before.png accept-midother-after.png"
-  # ACCEPT-FILE: Ctrl+S, then the host file proves the line texts: z survived, no alphafoo artifact,
-  # foo.alpha x4 (CLEAN, RESTART, AL, MID), foo.beta x1 (FUZZY), foo. x1 (ESC), foo.zz x1 (ZZ), foo.zz+indent x1 (TAB).
+  fi
+  if want FILE; then
+  # ACCEPT-FILE: Ctrl+S, then the host file proves the line texts. The expectations are computed from
+  # SHARD_ROWS: each count expects only the rows this shard actually ran (serial: all of them).
+  XFZ=0; want Z && XFZ=1
+  XNA=0; for t in CLEAN RESTART AL MID; do want $t && XNA=$((XNA+1)); done
+  XNB=0; want FUZZY && XNB=1; XND=0; want ESC && XND=1; XNZ=0; want ZZ && XNZ=1
+  XNZT=0; want TAB && XNZT=1; XNBO=0; want MIDO && XNBO=1
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 5
   FZ=$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep -c 'alphafoo' /home/qa/foo.ts || true); NG=$(grep -c 'alphalpha' /home/qa/foo.ts || true); NA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts); NB=$(grep -c '^foo\.beta$' /home/qa/foo.ts); ND=$(grep -c '^foo\.$' /home/qa/foo.ts); NZ=$(grep -c '^foo\.zz$' /home/qa/foo.ts); NZT=$(grep -cE '^foo\.zz[ \t]+$' /home/qa/foo.ts); NBO=$(grep -c '^foo\.betaalpha$' /home/qa/foo.ts)
-  res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect 1), alphafoo-artifact=$FA (expect 0), alphalpha-artifact=$NG (expect 0), foo.alpha=$NA (expect 4: CLEAN+RESTART+AL+MID), foo.beta=$NB (expect 1: FUZZY), foo-dot=$ND (expect 1: ESC), foo.zz=$NZ (expect 1: ZZ), foo.zz+indent=$NZT (expect 1: TAB), foo.betaalpha=$NBO (expect 1: MID-OTHER)" $([ "$FZ" = 1 ] && [ "$FA" = 0 ] && [ "$NG" = 0 ] && [ "$NA" = 4 ] && [ "$NB" = 1 ] && [ "$ND" = 1 ] && [ "$NZ" = 1 ] && [ "$NZT" = 1 ] && [ "$NBO" = 1 ] && echo 1 || echo 0) "tail: $(tail -16 /home/qa/foo.ts | tr '\n' '|')"
+  res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect $XFZ: Z), alphafoo-artifact=$FA (expect 0), alphalpha-artifact=$NG (expect 0), foo.alpha=$NA (expect $XNA: CLEAN+RESTART+AL+MID), foo.beta=$NB (expect $XNB: FUZZY), foo-dot=$ND (expect $XND: ESC), foo.zz=$NZ (expect $XNZ: ZZ), foo.zz+indent=$NZT (expect $XNZT: TAB), foo.betaalpha=$NBO (expect $XNBO: MID-OTHER)" $([ "$FZ" = "$XFZ" ] && [ "$FA" = 0 ] && [ "$NG" = 0 ] && [ "$NA" = "$XNA" ] && [ "$NB" = "$XNB" ] && [ "$ND" = "$XND" ] && [ "$NZ" = "$XNZ" ] && [ "$NZT" = "$XNZT" ] && [ "$NBO" = "$XNBO" ] && echo 1 || echo 0) "tail: $(tail -16 /home/qa/foo.ts | tr '\n' '|')"
+  fi
 fi
 
+if anywant "PY PYOK PYZ"; then
 # ACCEPT-PY: the same accept test on a local Python file as the control (PythonCompletion: jedi, already
 # prefix-filtered server-side). A. -> wait -> Enter must give A.one; A.z -> Enter must give a plain newline.
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
@@ -222,6 +261,7 @@ for try in 1 2 3; do
   texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 tapt t '^ *sp.py$'; sleep 3; want_close
+if want PY; then
 # keys: Ctrl+End, Enter, A, period, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; sleep 2
 shot accept-py-before; LB=$(stln apb)
@@ -229,6 +269,8 @@ adb shell input keyevent 66; sleep 1.2; shot accept-py-after; LA=$(status apa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PYL1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL=$(( ${PYL1:-0} + ${PYL2:-0} ))
 res ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s (accept-py-before.png: popup lists class members in jedi order) -> Enter: commits the selected member, line reads A.mro or A.one (status '$LA', expect Ln $LB, Col 6; saved-file A.mro|A.one lines=$PYL, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYL" = 1 ] && echo 1 || echo 0) "see accept-py-before.png accept-py-after.png"
+fi
+if want PYOK; then
 # ACCEPT-PY-OK: positive control for the Enter guard - a fresh matching popup must still commit.
 # keys: Ctrl+End, Enter, A, period, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; sleep 2
@@ -236,7 +278,10 @@ shot accept-pyok-before; LB=$(stln apokb)
 adb shell input keyevent 66; sleep 1.2; shot accept-pyok-after; LA=$(status apoka)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PYK1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK=$(( ${PYK1:-0} + ${PYK2:-0} ))
-res ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s (accept-pyok-before.png: fresh jedi list) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one lines=$PYK, expect 2)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYK" = 2 ] && echo 1 || echo 0) "see accept-pyok-before.png accept-pyok-after.png"
+PYKE=0; want PY && PYKE=$((PYKE+1)); want PYOK && PYKE=$((PYKE+1))   # saved A.mro|A.one lines = the PY rows this shard ran
+res ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s (accept-pyok-before.png: fresh jedi list) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one lines=$PYK, expect $PYKE)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYK" = "$PYKE" ] && echo 1 || echo 0) "see accept-pyok-before.png accept-pyok-after.png"
+fi
+if want PYZ; then
 # keys: Ctrl+End, Enter, A, period, z, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; adb shell input keyevent 54; sleep 0.15
 shot accept-pyz-before; LB=$(stln apzb)
@@ -244,5 +289,8 @@ adb shell input keyevent 66; sleep 1.2; shot accept-pyz-after; LA=$(status apza)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PZL=$(adb shell grep -cE '^A\.z$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
 res ACCEPT-PY-Z "python control, keys Ctrl+End Enter A period z -> wait 0.15s (accept-pyz-before.png: stale A. list or still-loading popup) -> Enter: plain newline, the A.z line untouched (status '$LA', expect Ln $((LB+1)), Col 1; saved-file A.z lines=$PZL, expect 1)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && [ "$PZL" = 1 ] && echo 1 || echo 0) "see accept-pyz-before.png accept-pyz-after.png"
+fi
+
+fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
