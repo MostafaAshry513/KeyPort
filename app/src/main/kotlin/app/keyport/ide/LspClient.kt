@@ -506,8 +506,13 @@ class LspClient(
                 is List<*> -> c.mapNotNull { docText(it) }.joinToString("\n\n")
                 else -> docText(c)
             }
-            if (text.isNullOrBlank()) return null
-            return Hover(text, range(m["range"]))
+            val plain = text?.let { stripCodeFences(it) }
+            if (plain.isNullOrBlank()) return null
+            return Hover(plain, range(m["range"]))
         }
+
+        /** The panel shows plain text: drop the markdown ``` fence lines (with their language tag) a server wraps signatures in, keep the code. */
+        fun stripCodeFences(s: String): String =
+            s.lineSequence().filterNot { it.trim().startsWith("```") }.joinToString("\n").trim()
     }
 }
