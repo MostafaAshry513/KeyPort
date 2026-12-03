@@ -126,6 +126,15 @@ adb shell input keyevent 61; sleep 1.2; shot ime-flip-tab-after; LT=$(status ift
 R3=$(echo "$LT" | grep -qE 'Col ([5-9]|1[0-2])' && echo 1 || echo 0)
 res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1) - Tab inserts indent, commits nothing ($R3; status '$LT', expect Col 5-12)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && [ "$R3" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png ime-flip-tab-before.png ime-flip-tab-after.png"
 
+# ACCEPT-FLIP-ONE: the single-item case (QA: the most common one). Narrow A. -> A.o -> A.on at EOF with the
+# IME up: the popup must STAY flipped through 3 -> 1 items (the re-anchor must not un-flip a short list),
+# the one row flush above the caret, and Enter commits "one".
+adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 2; shot ime-narrow-3
+key o; sleep 2; shot ime-narrow-2
+key n; sleep 2; shot ime-narrow-1; LB=$(stlnr ion)
+adb shell input keyevent 66; sleep 1.2; shot ime-flip-one-after; LA=$(status ioa)
+res ACCEPT-FLIP-ONE "IME up, EOF: narrow A. -> A.o -> A.on, popup stays flipped through 3 -> 1 items (ime-narrow-3/2/1.png: one row visible, flush above the caret, judged) -> Enter commits one (status '$LA', expect Ln $LB, Col 6)" $([ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-narrow-3.png ime-narrow-2.png ime-narrow-1.png ime-flip-one-after.png"
+
 # ACCEPT-IME-FLUSH: the flipped window's bottom edge must sit flush above the caret row for a SHORT
 # filtered list and for the LONG list (QA review: stale-height placement leaves a gap or overlap).
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
