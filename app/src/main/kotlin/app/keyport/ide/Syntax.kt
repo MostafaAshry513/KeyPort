@@ -72,7 +72,14 @@ object Syntax {
         ThemeRegistry.getInstance().setTheme(name)
     }
 
-    fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
+    fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance()).apply {
+        // The popup's selected row must contrast with its text in every theme BY CONSTRUCTION: derive
+        // the row colour from the popup's own primary text colour at ~20% alpha. A fixed light row
+        // (sora default) and the theme selection colour (8c2e7d4) both left white-on-white text in
+        // darcula (QA HIGH, run 47189600960 frames).
+        val ink = getColor(EditorColorScheme.COMPLETION_WND_TEXT_PRIMARY)
+        setColor(EditorColorScheme.COMPLETION_WND_ITEM_CURRENT, (ink and 0x00FFFFFF) or (0x34 shl 24))
+    }
 
     fun scopeFor(fileName: String): String? {
         if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
