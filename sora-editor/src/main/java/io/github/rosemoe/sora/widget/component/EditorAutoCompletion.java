@@ -299,7 +299,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // the window died in the empty-rect guard (run 47185274531 land frame: no popup at all).
         int[] locBuf = new int[2];
         editor.getLocationInWindow(locBuf);
-        float avail = aboveY + locBuf[1];
+        // The app window is edge-to-edge, so the window top is the physical screen top: never let the
+        // window reach under the status bar icons (QA side-effect check).
+        int statusBar = 0;
+        var rootInsets = editor.getRootWindowInsets();
+        if (rootInsets != null) {
+            statusBar = rootInsets.getSystemWindowInsetTop();
+        }
+        float avail = aboveY + Math.max(0, locBuf[1] - statusBar);
         if (restY < dp * 100 && aboveY > restY) {
             float curH = getHeight() > 0 ? getHeight() : dp * 200;
             // maxH is about the space above only: clamping it by the current (stale) height shrinks the
@@ -328,6 +335,9 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             width = (int) Math.min(300 * dp, editor.getWidth() / 2f);
         }
         int height = getHeight();
+        // SHOW_OUTSIDE_VIEW_ALLOWED skips sora's horizontal clamp: keep the window fully on screen
+        // horizontally in code (follow-cursor mode near the right edge would otherwise overflow).
+        panelX = Math.max(0, Math.min(panelX, editor.getWidth() - width));
         setMaxHeight((int) restY);
         setLocation((int) panelX + editor.getOffsetX(), (int) panelY + editor.getOffsetY());
         setSize(width, height);
