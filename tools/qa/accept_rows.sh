@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort completion Enter-accept QA rows (adb on an emulator, remote TypeScript server + local Python control). Usage: accept_rows.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -122,10 +122,10 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   PIDB=$(pgrep -f typescript-language-server | sort -n | tr '\n' ','); sudo pkill -f typescript-language-server; sleep 3; PIDK=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56
   for i in $(seq 1 15); do sleep 2; pgrep -f typescript-language-server >/dev/null && break; done
-  adb shell input keycombination $CTRL 62; sleep 3; shot accept-restart-before; LB=$(stln arb)
+  adb shell input keyevent 67; sleep 0.6; adb shell input keyevent 56; sleep 3; shot accept-restart-before; LB=$(stln arb)   # retype the dot to retrigger completion - Ctrl+Space is the IME-switch shortcut and can be swallowed
   adb shell input keyevent 66; sleep 1.2; shot accept-restart-after; LA=$(status ara)
   PIDA=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
-  res ACCEPT-RESTART "server killed (pid before=$PIDB after-kill='$PIDK' restarted=$PIDA), keys Ctrl+End Enter f o o period -> wait for restart -> Ctrl+Space -> Enter: commits foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && [ -n "$PIDA" ] && [ "$PIDB" != "$PIDA" ] && echo 1 || echo 0) "see accept-restart-before.png accept-restart-after.png"
+  res ACCEPT-RESTART "server killed (pid before=$PIDB after-kill='$PIDK' restarted=$PIDA), keys Ctrl+End Enter f o o period -> wait for restart -> DEL period (retype the dot to retrigger; Ctrl+Space avoided, it is the IME-switch shortcut) -> Enter: commits foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && [ -n "$PIDA" ] && [ "$PIDB" != "$PIDA" ] && echo 1 || echo 0) "see accept-restart-before.png accept-restart-after.png"
 
   # ACCEPT-ESC: foo., wait, Esc (closes the popup), Enter: a plain newline, the foo. line untouched.
   # keys: Ctrl+End, Enter, f, o, o, period, [wait 1.5s, frame], Esc, Enter, [frame]
@@ -149,12 +149,25 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keyevent 66; sleep 1.2; shot accept-al-after; LA=$(status aaa)
   res ACCEPT-AL "keys Ctrl+End Enter f o o period a l -> wait 1.5s (accept-al-before.png: popup filtered to alpha only) -> Enter: commits alpha with the al prefix replaced, line reads foo.alpha (status '$LA', expect Ln $LB, Col 10)" $(echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see accept-al-before.png accept-al-after.png"
 
+  # ACCEPT-FUZZY: a two-character fuzzy-only prefix must still complete: foo.bt -> wait -> Enter commits beta
+  # (no prefix match, subsequence b..t in beta; subsequence matching is on from two typed characters).
+  # keys: Ctrl+End, Enter, f, o, o, period, b, t, [wait 1.5s, frame], Enter, [frame]
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 30; adb shell input keyevent 48; sleep 1.5
+  shot accept-fuzzy-before; LB=$(stln afb)
+  adb shell input keyevent 66; sleep 1.2; shot accept-fuzzy-after; LA=$(status afa)
+  res ACCEPT-FUZZY "keys Ctrl+End Enter f o o period b t -> wait 1.5s (accept-fuzzy-before.png: popup holds beta via subsequence b..t) -> Enter: commits beta with the bt prefix replaced, line reads foo.beta (status '$LA', expect Ln $LB, Col 9)" $(echo "$LA" | grep -q "Ln $LB, Col 9" && echo 1 || echo 0) "see accept-fuzzy-before.png accept-fuzzy-after.png"
+
   # ACCEPT-ZZ: foo.zz -> wait -> Enter: no member matches zz, so a plain newline and the foo.zz line untouched.
   # keys: Ctrl+End, Enter, f, o, o, period, z, z, [wait 1.5s, frame], Enter, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; adb shell input keyevent 54; adb shell input keyevent 54; sleep 1.5
   shot accept-zz-before; LB=$(stln azb2)
   adb shell input keyevent 66; sleep 1.2; shot accept-zz-after; LA=$(status aza2)
   res ACCEPT-ZZ "keys Ctrl+End Enter f o o period z z -> wait 1.5s (accept-zz-before.png: popup empty) -> Enter: plain newline, the foo.zz line untouched (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see accept-zz-before.png accept-zz-after.png"
+  # ACCEPT-FILE: Ctrl+S, then the host file proves the line texts: z survived, no alphafoo artifact,
+  # foo.alpha x3 (CLEAN, RESTART, AL), foo.beta x1 (FUZZY), foo. x1 (ESC), foo.zz x1 (ZZ).
+  adb shell input keyevent 111; sleep 1; ctrl s; sleep 5
+  FZ=$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep -c 'alphafoo' /home/qa/foo.ts || true); NA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts); NB=$(grep -c '^foo\.beta$' /home/qa/foo.ts); ND=$(grep -c '^foo\.$' /home/qa/foo.ts); NZ=$(grep -c '^foo\.zz$' /home/qa/foo.ts)
+  res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect 1), alphafoo-artifact=$FA (expect 0), foo.alpha=$NA (expect 3: CLEAN+RESTART+AL), foo.beta=$NB (expect 1: FUZZY), foo-dot=$ND (expect 1: ESC), foo.zz=$NZ (expect 1: ZZ)" $([ "$FZ" = 1 ] && [ "$FA" = 0 ] && [ "$NA" = 3 ] && [ "$NB" = 1 ] && [ "$ND" = 1 ] && [ "$NZ" = 1 ] && echo 1 || echo 0) "tail: $(tail -12 /home/qa/foo.ts | tr '\n' '|')"
 fi
 
 # ACCEPT-PY: the same accept test on a local Python file as the control (PythonCompletion: jedi, already
