@@ -7,6 +7,7 @@
 NEW=$1; OLD=$2; OUT=${3:-release-out}; ENV=${4:-emu}; REL=${5:-}; PKG=app.keyport.ide
 # CI 2-arg form: qa_release.sh NEW.apk out  (OLD auto-detected from the workflow's apk-old/ download)
 if [ $# -le 3 ] && [ ! -f "$OLD" ] && [ -f apk-old/app-debug.apk ]; then OUT=${2:-release-out}; OLD=apk-old/app-debug.apk; ENV=${3:-emu}; REL=; fi
+[ -z "$REL" ] && REL=$(ls apk-rel/*.apk 2>/dev/null | head -1)
 HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 printf '| ID | Env | Check | Result | Evidence |\n| --- | --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0
