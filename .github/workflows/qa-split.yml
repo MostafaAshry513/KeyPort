@@ -114,6 +114,7 @@ jobs:
           sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
           printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null && sudo chown qa:qa /home/qa/crlf.txt
           sudo npm install -g typescript typescript-language-server >/tmp/npm-lsp.log 2>&1 || tail -5 /tmp/npm-lsp.log
+          sudo npm install -g typescript@5 >>/tmp/npm-lsp.log 2>&1 || true   # FUNCTIONAL (pin typescript 5 for tsserver); wrongly dropped with the diagnostic probes in b2c95e4
           for b in node npm typescript-language-server tsc; do p=$(command -v $b) && sudo ln -sf "$(readlink -f "$p")" /usr/local/bin/$b; done || true
           printf 'const n: number = "x";\nfunction add(a: number, b: number) { return a + b; }\nadd(n, 2);\n' | sudo tee /home/qa/a.ts >/dev/null
           printf '{"compilerOptions":{"strict":true,"target":"es2020"}}\n' | sudo tee /home/qa/tsconfig.json >/dev/null
