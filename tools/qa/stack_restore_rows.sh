@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# KeyPort completion-popup contrast frames: one popup frame per theme (selected + unselected rows) for QA
-# to judge the selected-row contrast (kp-popup-contrast). Usage: popup_themes.sh app-debug.apk outdir
+# KeyPort ime-restore2 stack gate: Settings close restores the IME (editor and terminal), completion popup after Settings, KPINSET-IME, accept guards.
+# Usage: stack_restore_rows.sh app-debug.apk outdir
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
