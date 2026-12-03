@@ -3283,8 +3283,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
-        val edits = kotlinx.coroutines.runBlocking { f.format(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
+        val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
+        val edits = res.getOrNull() ?: emptyList()
+        res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
         runOnUiThread {
+            res.exceptionOrNull()?.let { toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
             if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
                 val out = LspFeatures.applyEdits(text, edits)
