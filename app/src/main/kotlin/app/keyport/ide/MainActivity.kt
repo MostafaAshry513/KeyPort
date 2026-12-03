@@ -3456,8 +3456,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     val base = doc.gitBase ?: run { runOnUiThread { ed.gitMarks = emptyList(); ed.invalidate() }; return@Thread }
                     val dt0 = System.nanoTime()
                     val marks = LineDiff.hunks(base, GitBaseText.lines(snapshot))
-                    android.util.Log.i("KeyPort", "perf: gitmarks lines=${snapshot.count { it == '
-' }} baseMs=$baseMs diffMs=${(System.nanoTime() - dt0) / 1_000_000}")
+                    android.util.Log.i("KeyPort", "perf: gitmarks lines=${snapshot.count { it == '\n' }} baseMs=$baseMs diffMs=${(System.nanoTime() - dt0) / 1_000_000}")
                     runOnUiThread { if (seq == ed.gitSeq.get() && ed.tag === doc) { ed.gitMarks = marks; ed.invalidate() } }
                 } catch (_: Throwable) { doc.gitBaseState = 0 }
             }.start()
