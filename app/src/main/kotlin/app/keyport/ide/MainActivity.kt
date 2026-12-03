@@ -775,6 +775,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
     private fun openMenuBar() { menuSel = 0; openMenu = "File" }
     private var showSettingsUi by mutableStateOf(false)
+    /** Left edge (root px) of the landscape Settings panel while it is open, else Int.MAX_VALUE; the menu bar ends there so its tab is not hidden. */
+    private var settingsLeftPx by androidx.compose.runtime.mutableIntStateOf(Int.MAX_VALUE)
 
     /** Top menu groups: every palette command (and so every shortcut) gets an on-screen entry in a logical place. */
     private val menuGroups = listOf("File", "Settings", "Edit", "Search", "View", "Go", "Code", "Run", "Terminal", "Git", "Remote")
@@ -816,11 +818,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 x + w > barScroll.value + barW -> barScroll.animateScrollTo(x + w - barW)
             }
         }
-        androidx.compose.foundation.layout.BoxWithConstraints {
-        val barMax = maxWidth
+        var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
+        val insetPx = if (settingsLeftPx == Int.MAX_VALUE) 0 else (barRightPx - settingsLeftPx).coerceAtLeast(0)
+        val inset = with(androidx.compose.ui.platform.LocalDensity.current) { insetPx.toDp() }
+        val barMax = maxWidth - inset
         val tabW = (barMax * 0.4f).coerceIn(120.dp, 220.dp)
         Row(
-            Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 4.dp)
+            Modifier.fillMaxWidth().padding(end = inset).background(Color(0xFF2B2D30)).padding(horizontal = 4.dp)
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -904,6 +909,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun SettingsScreen() {
         // The panel leaves the editor visible (right half in landscape, top part in portrait, no dimming), so a theme or font change is seen as it is made.
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { settingsLeftPx = Int.MAX_VALUE } }
         androidx.compose.runtime.LaunchedEffect(Unit) {   // the soft keyboard would leave the panel a sliver of the screen
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
         }
@@ -911,7 +917,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val land = maxWidth > maxHeight
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSettingsUi = false })
             Column(
-                Modifier.align(if (land) Alignment.TopEnd else Alignment.TopCenter).fillMaxWidth(if (land) 0.55f else 1f).heightIn(max = if (land) maxHeight else maxHeight * 0.55f)
+                Modifier.align(if (land) Alignment.TopEnd else Alignment.TopCenter).fillMaxWidth(if (land) 0.55f else 1f).onGloballyPositioned { settingsLeftPx = if (land) it.positionInRoot().x.toInt() else Int.MAX_VALUE }.heightIn(max = if (land) maxHeight else maxHeight * 0.55f)
                     .background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
