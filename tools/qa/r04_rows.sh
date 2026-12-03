@@ -56,11 +56,12 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 
-# runner-side state: a clean home with only .ssh (dir) and our empty r04 dir -> rows: 0=.ssh, 1=r04
-# (the runner image pollutes ~ with .cache/.cargo/bin/env... which would push r04 off the visible tree rows;
-# uiautomator only dumps visible rows, so every row we drive must be on screen)
+# runner-side state: wipe leftovers, then a test dir named .aaa. Dirs sort first by lowercase name and
+# dotdirs win ('.' < alnum), and the ssh session itself recreates ~/.cache after any wipe - so the only
+# deterministic first row is a dotdir that sorts before .cache: .aaa. uiautomator only dumps visible rows.
 sudo find /home/qa -mindepth 1 -maxdepth 1 ! -name .ssh -exec rm -rf {} +
-sudo -u qa mkdir -p /home/qa/r04
+sudo -u qa mkdir -p /home/qa/.aaa
+D=/home/qa/.aaa
 R() { sudo test "$1" "$2" && echo 1 || echo 0; }     # R -e / -d path on the runner
 
 # ssh key + target, same as ssh_rows
@@ -79,84 +80,84 @@ top() { for i in $(seq 1 20); do key k; done; }                       # clamp se
 waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd.txt 2>/dev/null; grep -q "$1" /tmp/wd.txt && return 0; sleep 2; done; return 1; }
 
 # T04-OPEN: Alt+E shows the server tree, r04 listed
-rtree; waitdump 'r04' 20; PL=$?
+rtree; waitdump '.aaa' 25; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
 shot r04-open
 res T04-OPEN "Alt+E shows the server tree over SFTP (r04 listed)" $OK "r04 in tree: $([ $PL = 0 ] && echo yes || echo no)"
 
-# T04-NEW: select r04 (row 1), n -> New file -> ra.txt on the server
-top; key j; sleep 1; key n
+# T04-NEW: select .aaa (row 0), n -> New file -> ra.txt on the server
+top; sleep 1; key n
 waitdump 'New file' 5; PL=$?; cp /tmp/wd.txt "$OUT/p1.xml" 2>/dev/null
 txt ra.txt; key enter; sleep 5
-ON=$(R -e /home/qa/r04/ra.txt)
+ON=$(R -e $D/ra.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
 res T04-NEW "n in the remote tree creates a file on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt on server: $ON"
 
 # T04-COLLIDE: same name refused, sentinel survives
-sudo -u qa bash -c 'echo sentinel-r04 > /home/qa/r04/ra.txt'
-cshift e; sleep 2; top; key j; sleep 1; key n; sleep 1; txt ra.txt; key enter; sleep 4; shot r04-collide
-CNT=$(sudo find /home/qa/r04 -name 'ra.txt*' | wc -l)
-SNT=$(sudo grep -c sentinel-r04 /home/qa/r04/ra.txt 2>/dev/null)
+sudo -u qa bash -c "echo sentinel-r04 > $D/ra.txt"
+cshift e; sleep 2; top; sleep 1; key n; sleep 1; txt ra.txt; key enter; sleep 4; shot r04-collide
+CNT=$(sudo find $D -name 'ra.txt*' | wc -l)
+SNT=$(sudo grep -c sentinel-r04 $D/ra.txt 2>/dev/null)
 OK=0; [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
 res T04-COLLIDE "creating an existing remote name is refused, nothing overwritten" $OK "ra.txt count: $CNT; sentinel intact: $SNT; frame r04-collide.png"
 
 # T04-NEWFOLDER: Shift+N -> New folder -> db on the server
-cshift e; sleep 2; top; key j; sleep 1; adb shell input keycombination $SHIFT ${K[n]}
+cshift e; sleep 2; top; sleep 1; adb shell input keycombination $SHIFT ${K[n]}
 waitdump 'New folder' 5; PL=$?; cp /tmp/wd.txt "$OUT/p2.xml" 2>/dev/null
 txt db; key enter; sleep 5
-ON=$(R -d /home/qa/r04/db)
+ON=$(R -d $D/db)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
 res T04-NEWFOLDER "Shift+N in the remote tree creates a folder on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); db/ on server: $ON"
 
-# T04-EXPAND: Right on r04 lists db and ra.txt
-cshift e; sleep 2; top; key j; sleep 1; key right; sleep 4
+# T04-EXPAND: Right on .aaa lists db and ra.txt
+cshift e; sleep 2; top; sleep 1; key right; sleep 4
 texts p3 >/dev/null; grep -q 'db' "$OUT/p3.xml" && grep -q 'ra.txt' "$OUT/p3.xml"; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
 res T04-EXPAND "Right expands the remote folder (db, ra.txt listed)" $OK "children listed: $([ $PL = 0 ] && echo yes || echo no)"
 
-# rows now: 0=.ssh, 1=r04, 2=db, 3=ra.txt
+# rows now: 0=.aaa, 1=db (dir child), 2=ra.txt (child), then .cache/.ssh...
 # T04-RENAME: F2 on ra.txt -> rb.txt on the server
-top; key j; key j; key j; sleep 1; adb shell input keyevent 132
+top; key j; key j; sleep 1; adb shell input keyevent 132
 waitdump 'Rename to' 5; PL=$?; cp /tmp/wd.txt "$OUT/p4.xml" 2>/dev/null
 clearq; txt rb.txt; key enter; sleep 5
-OLD=$(R -e /home/qa/r04/ra.txt); NEW=$(R -e /home/qa/r04/rb.txt)
+OLD=$(R -e $D/ra.txt); NEW=$(R -e $D/rb.txt)
 OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
 res T04-RENAME "F2 renames the remote file on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); rb.txt there: $NEW"
 
 # T04-DEL: Delete on rb.txt, y -> gone on the server
-cshift e; sleep 2; top; key j; key j; key j; sleep 1; key fdel
+cshift e; sleep 2; top; key j; key j; sleep 1; key fdel
 waitdump 'Delete rb.txt' 5; PL=$?; cp /tmp/wd.txt "$OUT/p5.xml" 2>/dev/null
 txt y; key enter; sleep 5
-ON=$(R -e /home/qa/r04/rb.txt)
+ON=$(R -e $D/rb.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
 res T04-DEL "Delete asks for y and removes the remote file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); rb.txt gone: $([ "$ON" = 0 ] && echo yes || echo no)"
 
-# T04-DELDIR: Delete on the empty db folder, y -> gone (rows: 0=.ssh, 1=r04, 2=db)
-cshift e; sleep 2; top; key j; key j; sleep 1; key fdel
+# T04-DELDIR: Delete on the empty db folder, y -> gone (rows: 0=.aaa, 1=db)
+cshift e; sleep 2; top; key j; sleep 1; key fdel
 waitdump 'Delete db' 5; PL=$?; cp /tmp/wd.txt "$OUT/p6.xml" 2>/dev/null
 txt y; key enter; sleep 5
-ON=$(R -d /home/qa/r04/db)
+ON=$(R -d $D/db)
 OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
 res T04-DELDIR "Delete removes an empty remote folder" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); db/ gone: $([ "$ON" = 0 ] && echo yes || echo no)"
 
 # T04-REFRESH: a file made on the server shows after r (expansion kept)
-sudo -u qa touch /home/qa/r04/rc.txt
+sudo -u qa touch $D/rc.txt
 cshift e; sleep 2; key r; sleep 5
 texts p7 >/dev/null; grep -q 'rc.txt' "$OUT/p7.xml"; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
 shot r04-refresh
 res T04-REFRESH "r refreshes the remote tree: externally created rc.txt appears" $OK "rc.txt in tree: $([ $PL = 0 ] && echo yes || echo no)"
 
-# T04-DELCANCEL: Delete answered n keeps the remote file (rows: 0=.ssh, 1=r04, 2=rc.txt)
-cshift e; sleep 2; top; key j; key j; sleep 1; key fdel
+# T04-DELCANCEL: Delete answered n keeps the remote file (rows: 0=.aaa, 1=rc.txt)
+cshift e; sleep 2; top; key j; sleep 1; key fdel
 waitdump 'Delete rc.txt' 5; PL=$?; cp /tmp/wd.txt "$OUT/p8.xml" 2>/dev/null
 txt n; key enter; sleep 4
-ON=$(R -e /home/qa/r04/rc.txt)
+ON=$(R -e $D/rc.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
 res T04-DELCANCEL "Delete answered n keeps the remote file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); rc.txt still there: $ON"
 
 shot r04-final
 resm T04-VISUAL "final remote tree frame (r04-final.png): r04 expanded with rc.txt, no debris" 1 "see r04-final.png"
 
-sudo -u qa rm -rf /home/qa/r04
+sudo find /home/qa -mindepth 1 -maxdepth 1 ! -name .ssh -exec rm -rf {} +
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
