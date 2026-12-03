@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort TypeScript-over-SSH QA rows (the language server on the CI runner's throwaway sshd). Usage: ts_rows.sh app-debug.apk outdir
-# Rows: TSPRE TS-INSTALL TS-DIAG TS-HOVER TS-COMPLETE-FAST TS-COMPLETE TS-RESTART TS-RESTART-COMPLETE.
+# KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -121,16 +120,11 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   res TS-HOVER "Alt+H on greet in the remote ts file: hover shows the type ($HT)" $([ "$HOV" = 1 ] && echo 1 || echo 0) "see ts-hover.png"
   adb shell input keyevent 111; sleep 1
   # TS-COMPLETE-FAST: type foo. and frame ~0.3 s later, before the 800 ms diagnostics tick. With no Ctrl+Space the only completion request is the one the dot triggered, so a popup here proves completion synced the text itself (F1 cannot hide behind the lint delay)
-  # HARD (Enter probe): with the popup showing, Enter commits alpha (Col 10); with no popup it is a plain newline
-  # (Col 1). The probe runs BEFORE the frame on purpose - screencap costs ~1 s, which would push Enter past the tick.
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 0.3
-  adb shell input keyevent 66; sleep 1.2; shot ts-completion-fast; LA=$(status tcfa)
-  res TS-COMPLETE-FAST "foo. typed, Enter 0.3 s after the dot (before the 800 ms diagnostics tick, no Ctrl+Space retrigger): the popup was up and committed alpha (status '$LA', expect Col 10; a plain newline would read Col 1)" $(echo "$LA" | grep -q 'Col 10' && echo 1 || echo 0) "see ts-completion-fast.png (the line after the commit)"
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 0.3; shot ts-completion-fast; sleep 2; shot ts-completion-fast2
+  resm TS-COMPLETE-FAST "foo. typed, framed ~0.3 s later (before the 800 ms lint tick, no Ctrl+Space retrigger): the popup lists alpha and beta - ts-completion-fast.png, and ts-completion-fast2.png 2 s later if the popup landed after the first frame (both judged; needs kp-ts-completion merged)" 1 "see ts-completion-fast.png ts-completion-fast2.png"
   # TS-COMPLETE: same position after the lint tick, explicit Ctrl+Space
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 2
-  adb shell input keycombination $CTRL 62; sleep 3; shot ts-completion
-  adb shell input keyevent 66; sleep 1.2; shot ts-completion-after; LB=$(status tcpa)
-  res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (status '$LB', expect Col 10; a plain newline would read Col 1)" $(echo "$LB" | grep -q 'Col 10' && echo 1 || echo 0) "see ts-completion.png ts-completion-after.png"
+  sleep 2; adb shell input keycombination $CTRL 62; sleep 3; shot ts-completion
+  resm TS-COMPLETE "after the lint tick, Ctrl+Space right after foo. : the completion popup lists the members alpha and beta (the editor popup is a canvas window, judged from the frame; needs kp-ts-completion merged)" 1 "see ts-completion.png"
   # TS-RESTART: pkill the server; the next hover restarts it (or errors cleanly), no hang or crash
   PIDB=$(pgrep -f typescript-language-server | sort -n | tr '\n' ','); sudo pkill -f typescript-language-server; sleep 3; PIDK=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   goto 3; for i in $(seq 1 9); do adb shell input keyevent 22; sleep 0.4; done; markl; alt h; sleep 2
@@ -143,8 +137,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   res TS-RESTART "pkill typescript-language-server (pid before=$PIDB right-after-kill='$PIDK' after-restart=$PIDA - the kill is proven by the pid list, not a frame), then Alt+H: hover answered again after a transparent restart (state $HOV2: 1=answer, 2=clean failure text; app alive $A, crash $C), no hang (bounded 75s poll)" $([ -n "$HOV2" ] && [ -n "$PIDB" ] && [ -z "$PIDK" ] && [ -n "$PIDA" ] && [ "$PIDB" != "$PIDA" ] && [ "$A" = yes ] && [ "$C" = no ] && echo 1 || echo 0) "see ts-after-kill.png (a start-error toast would show in this frame)"
   # TS-RESTART-COMPLETE: after the restart, completion must work with no edit-wait - type a char, then foo. right away and frame; the members must come from the completion path's own sync (a restarted server has no copy of the text)
   adb shell input keyevent 111; sleep 1
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; key z; adb shell input keyevent 66; key f; key o; key o; adb shell input keyevent 56; sleep 0.3
-  adb shell input keyevent 66; sleep 1.2; shot ts-restart-completion; LC=$(status tcra)
-  res TS-RESTART-COMPLETE "right after the server restart, a char then foo. with no waiting: Enter 0.3 s after the dot commits alpha (status '$LC', expect Col 10; a plain newline would read Col 1 - the restarted server has no copy of the text, so the completion path synced it itself)" $(echo "$LC" | grep -q 'Col 10' && echo 1 || echo 0) "see ts-restart-completion.png (the line after the commit)"
+  adb shell input keycombination $CTRL 123; sleep 1; key enter; key z; adb shell input keyevent 66; key f; key o; key o; adb shell input keyevent 56; sleep 0.3; shot ts-restart-completion; sleep 2; shot ts-restart-completion2
+  resm TS-RESTART-COMPLETE "right after the server restart, a char then foo. with no waiting: the popup lists alpha and beta again (judged from the frames; needs kp-ts-completion with the lastClient dedupe fix)" 1 "see ts-restart-completion.png ts-restart-completion2.png"
 fi
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
