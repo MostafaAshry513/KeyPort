@@ -89,7 +89,10 @@ printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b =
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Documents/kpproj/fold.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
-cshift o; sleep 4; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 5
+for try in 1 2 3; do
+  cshift o; sleep 5; tapt fo_a '^Documents$'; sleep 2; tapt fo_b '^kpproj$'; sleep 2; tapt fo_c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt fo_d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
+done
 tapt tr_fold '^ *fold.py$'; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
 shot 200-fixture; S0=$(ST); echo "fixture status: $S0" >> "$OUT/results.md"
 

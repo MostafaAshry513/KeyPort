@@ -87,7 +87,10 @@ for i in $(seq 1 40); do echo "# tail $i" >> /tmp/sp.py; done   # room below the
 adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
-cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
+for try in 1 2 3; do
+  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
+done
 tapt t '^ *sp.py$'; sleep 3; want_close
 fresh; ctrl p; sleep 1; txt "sp.py"; sleep 1; key enter; sleep 3; want_close
 hide_kb() { adb shell input keyevent 4; sleep 1; }   # Back hides the soft keyboard when it is up

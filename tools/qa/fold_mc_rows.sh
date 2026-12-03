@@ -97,7 +97,10 @@ seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/zzscroll200.py; adb push /tmp/zzs
 python3 -c "print('\n'.join('def f%d():\n    return %d' % (i, i) for i in range(60)))" > /tmp/zzfoldlong.py; adb push /tmp/zzfoldlong.py /sdcard/Documents/kpproj/zzfoldlong.py >/dev/null   # pushed BEFORE the project opens so the file index has them
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
-cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
+for try in 1 2 3; do
+  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
+done
 tapt t '^ *sp.py$'; sleep 3; want_close
 
 ctrl bsl; sleep 2; ctrl 1
