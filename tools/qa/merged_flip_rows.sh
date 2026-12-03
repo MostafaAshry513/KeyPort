@@ -103,6 +103,9 @@ port() { adb shell settings put system user_rotation 0; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
+popup_present() { # best-effort popup presence from the app's window dump: the completion rows are TextViews that
+  # carry the member names. EVIDENCE ONLY for now - no row asserts on it until a run shows the dump sees them.
+  texts "$1" >/dev/null 2>&1; grep -qE 'text="(mro|one|two|alpha|beta)"' "$OUT/$1.xml"; }
 
 # ACCEPT-IME-MID: IME up, mid-file line with room below: popup appears below the caret, Enter commits a member.
 tapup; IME0=$(imeup && echo yes || echo no)
@@ -229,6 +232,30 @@ land; sleep 3; shot rotate-popup-land
 port; sleep 3; shot rotate-popup-port
 adb shell input keyevent 111; sleep 1
 resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rotate-popup-land.png) -> portrait (rotate-popup-port.png): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window; re-triggers only on the next keystroke (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-port.png"
+
+# ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by the Enter probe instead of a frame. With the
+# popup showing, Enter commits (Ln stays, Col 6); with it gone, Enter is a plain newline (Ln+1, Col 1). The negative
+# half is what catches a window that survived the rotation at stale coordinates; the positive half proves the next
+# keystroke re-triggers it. Both directions. The resm row above keeps the visual side.
+port; sleep 2
+goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rot-rt-before
+PP0=$(popup_present rot-rt-before && echo yes || echo no)
+land; sleep 3; shot rot-rt-land; PP1=$(popup_present rot-rt-land && echo yes || echo no)
+adb shell input keyevent 66; sleep 1.2; SA=$(status rot-rt-lae)
+N1=$(echo "$SA" | grep -qE 'Ln [0-9]+, Col 1' && echo 1 || echo 0)
+LA=$(stlnr rot-rt-lal)
+adot; sleep 4; shot rot-rt-retrigger
+adb shell input keyevent 66; sleep 1.2; SB=$(status rot-rt-ret)
+P1=$(echo "$SB" | grep -q "Ln $LA, Col 6" && echo 1 || echo 0)
+port; sleep 3; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-port-before
+land; sleep 3; shot rot-rt-land2
+adb shell input keyevent 66; sleep 1.2; SC=$(status rot-rt-lae2)
+N2=$(echo "$SC" | grep -qE 'Ln [0-9]+, Col 1' && echo 1 || echo 0)
+LC=$(stlnr rot-rt-lal2)
+adot; sleep 4; adb shell input keyevent 66; sleep 1.2; SD=$(status rot-rt-ret2)
+P2=$(echo "$SD" | grep -q "Ln $LC, Col 6" && echo 1 || echo 0)
+port; sleep 2
+res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE ($N1; status '$SA', expect Col 1), the next keystroke re-triggers it ($P1; status '$SB', expect Ln $LA, Col 6) -> popup open -> land again: newline ($N2; status '$SC') then re-trigger ($P2; status '$SD') (dump presence: before=$PP0 after-rotate=$PP1 - evidence only)" $([ "$N1" = 1 ] && [ "$P1" = 1 ] && [ "$N2" = 1 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-port-before.png rot-rt-land2.png"
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).

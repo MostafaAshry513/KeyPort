@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort remote split/SSH QA rows (adb on an emulator). Usage: lsp_rows.sh app-debug.apk outdir
+# Rows: SP12pre R12-DIAG R12-HOVER. The rest of R12 (definition, completion, outline, rename, format) lives in r12_rows.sh.
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
