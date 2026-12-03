@@ -94,7 +94,7 @@ res T04-OPEN "Remote tree opens over SFTP and lists the test dir" $OK ".aaa in t
 cshift e; sleep 2
 top; sleep 1; key n
 waitdump 'New file' 5; PL=$?; cp /tmp/wd.txt "$OUT/p1.xml" 2>/dev/null
-txt ra.txt; key enter; sleep 5
+shot r04-prompt; txt ra.txt; key enter; sleep 5; shot r04-new
 ON=$(R -e $D/ra.txt)
 OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
 res T04-NEW "n in the remote tree creates a file on the server" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); ra.txt on server: $ON"
