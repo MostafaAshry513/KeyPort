@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# v5: fully state-driven Gboard add-Arabic, then Arabic soft-keyboard typing in KeyPort.
+# v7: Gboard add-Arabic (shot-verified steps) + Arabic soft-keyboard typing in KeyPort.
 APK=$1; OUT=${2:-qa-out}; GB=com.google.android.inputmethod.latin; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed |" >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put secure show_ime_with_hard_keyboard 1
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has() { dump "$1"; grep -qF "$2" "$OUT/$1.xml"; }
@@ -16,12 +17,14 @@ x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[2]
 nodes=[]
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0)
+    if 'EditText' in n: continue
     t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not b: continue
     a=list(map(int,b.groups())); cx,cy=(a[0]+a[2])//2,(a[1]+a[3])//2
     txt=(t.group(1) if t else ''); dsc=(d.group(1) if d else '')
     if txt==want or dsc==want: nodes.append((0,cx,cy))
-    elif want in txt or want in dsc: nodes.append((1,cx,cy))
+    elif txt.startswith(want) or dsc.startswith(want): nodes.append((1,cx,cy))
+    elif want in txt or want in dsc: nodes.append((2,cx,cy))
 nodes.sort()
 if nodes: print(nodes[0][1],nodes[0][2]); sys.exit(0)
 sys.exit(1)
@@ -33,40 +36,42 @@ crashed() { grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process
 resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL; echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && adb shell am start -n $PKG/.MainActivity >/dev/null; done; sleep 1; }
+  for i in $(seq 1 30); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" && break; done; sleep 1; }
 
-# -- add Arabic (state-driven) --
+# -- add Arabic --
 adb shell am start -n $GB/com.google.android.apps.inputmethod.latin.preference.SettingsActivity >/dev/null 2>&1
 waitfor g0 'Languages' && tap g0t 'Languages'
 waitfor g1 'ADD KEYBOARD' && tap g1t 'ADD KEYBOARD'
-# enter search mode: tap the search action, then wait for the active search field ('Clear query' appears)
-if waitfor g2 'Search' 8; then tap g2t 'Search'; fi
+waitfor g2 'Search for a language' && tap g2t 'Search'
 waitfor g2f 'Clear query' 10 && echo search-active
 adb shell 'input text Arabic'; sleep 1
-if waitfor g3 'Arabic (Egypt)' 12; then shot filtered; tap g3t 'Arabic'; else echo "filter never applied"; fi
-if waitfor g4 'Done' 10; then shot picker; tap g4t 'Done'; fi
+if waitfor g3 'Arabic (Egypt)' 12; then shot filtered; tap g3t 'Arabic'; fi
+if waitfor g4 'Done' 12; then shot picker; tap g4t 'Done'; fi
 ADDED=0
-if waitfor g5 'ADD KEYBOARD' 10; then shot gb-added; dump gb-added; grep -q 'text="Arabic"' "$OUT/gb-added.xml" && ADDED=1; fi
+if waitfor g5 'ADD KEYBOARD' 12; then shot gb-added; grep -q 'text="Arabic"' "$OUT/g5.xml" && ADDED=1; fi
+shot after-add; dump after-add
 adb shell dumpsys input_method > "$OUT/dumpsys-after.txt" 2>&1
-grep -ci arabic "$OUT/dumpsys-after.txt" | sed 's/^/arabic hits: /'
+echo "arabic hits: $(grep -ci arabic "$OUT/dumpsys-after.txt")"
 
 # -- KeyPort typing --
 fresh clear
-shot kb0
-adb shell input tap 540 700; sleep 4
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 2   # ensure front
+dump kfront; grep -qE 'Ln [0-9]+, Col' "$OUT/kfront.xml" && echo keyport-front
+adb shell input keycombination 113 42; sleep 2                  # Ctrl+N new doc
+dump knew; shot knew
+adb shell input tap 540 700; sleep 4                            # focus editor, raise keyboard
 dump kb1; shot kb1
-adb shell dumpsys input_method | grep -iE 'Subtype' | head -8 > "$OUT/subtype-at-typing.txt"
-# detect keyboard: Gboard exposes many content-desc nodes; count them
 python3 - "$OUT/kb1.xml" > "$OUT/kb1-descs.txt" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
 ds=re.findall(r'content-desc="([^"]+)"',x)
 print(len(ds)); print('\n'.join(dict.fromkeys(ds)))
 PYX
+adb shell dumpsys input_method | grep -i Subtype | head -6 > "$OUT/subtype-at-typing.txt"
 for L in 'م' 'ر' 'ح' 'ب' 'ا'; do c=$(tapt kbk "$L") && { adb shell input tap $c; sleep 0.7; }; done
 sleep 1; shot kb2; dump kb2
 grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/kb2.xml" | head -1
-resm ARKB-ADD "Gboard Arabic subtype added via settings UI" $ADDED "see gb-added.png dumpsys-after.txt"
-resm ARKB-TYPE "Arabic soft-keyboard typing in editor" 1 "see kb0..kb2.png kb1-descs.txt subtype-at-typing.txt"
+resm ARKB-ADD "Gboard Arabic subtype added via settings UI" $ADDED "see after-add.png dumpsys-after.txt"
+resm ARKB-TYPE "Arabic soft-keyboard typing in editor" 1 "see knew/kb1/kb2.png kb1-descs.txt subtype-at-typing.txt"
 kill $LCPID 2>/dev/null
 echo done
