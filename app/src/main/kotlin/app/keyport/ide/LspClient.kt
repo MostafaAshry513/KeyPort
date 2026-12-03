@@ -34,6 +34,8 @@ data class CompletionItem(
     val isSnippet: Boolean,
     /** Preferred edit: replace [LspRange] with newText. Null means insert at the cursor/word start. */
     val textEdit: Pair<LspRange, String>?,
+    /** InsertReplaceEdit only: end column of the replace range (the identifier tail), same line as the edit. */
+    val replaceEndCol: Int? = null,
     val sortText: String?,
     val filterText: String?,
 ) {
@@ -198,6 +200,7 @@ class LspClient(
                             "completion" to mapOf(
                                 "completionItem" to mapOf(
                                     "snippetSupport" to false,
+                                    "insertReplaceSupport" to true,
                                     "documentationFormat" to listOf("markdown", "plaintext"),
                                 ),
                             ),
@@ -482,10 +485,13 @@ class LspClient(
             val label = m["label"] as? String ?: return null
             val te = m["textEdit"] as? Map<*, *>
             val edit = te?.let {
-                val r = range(it["range"] ?: it["replace"] ?: it["insert"])
+                // InsertReplaceEdit: the insert range ends at the caret (fits the commit path); the
+                // replace range covers the whole identifier and is kept separately for tail overtyping.
+                val r = range(it["range"] ?: it["insert"] ?: it["replace"])
                 val nt = it["newText"] as? String
                 if (r != null && nt != null) r to nt else null
             }
+            val rep = te?.get("replace")?.let { range(it) }
             return CompletionItem(
                 label = label,
                 kind = (m["kind"] as? Number)?.toInt() ?: 1,
@@ -494,6 +500,7 @@ class LspClient(
                 insertText = (m["insertText"] as? String) ?: edit?.second ?: label,
                 isSnippet = (m["insertTextFormat"] as? Number)?.toInt() == 2,
                 textEdit = edit,
+                replaceEndCol = if (edit != null && rep != null && rep.end.line == edit.first.start.line) rep.end.character else null,
                 sortText = m["sortText"] as? String,
                 filterText = m["filterText"] as? String,
             )
