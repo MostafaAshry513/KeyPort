@@ -2329,7 +2329,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun focusTree() {
-        sidebar = true
+        sidebar = true; sidePanel = SidePanel.EXPLORER   // the tree lives in the Explorer panel: another open panel would hide it while keys still reach it
         if (workspace == null && !(showRemoteTree && remoteTree != null)) folderLauncher.launch(null) else goFocus(Focus.TREE)
     }
 
@@ -2404,7 +2404,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Alt+E: show the server folder (the folder last browsed with Ctrl+Shift+R, or the home folder) in the sidebar; again to go back to the local tree. */
     private fun toggleRemoteTree() {
         if (showRemoteTree) { showRemoteTree = false; if (focus == Focus.TREE && workspace == null) goFocus(Focus.EDITOR); return }
-        sidebar = true
+        sidebar = true; sidePanel = SidePanel.EXPLORER   // the server tree renders in the Explorer panel only
         toast("Connecting...")
         Thread {
             try {
