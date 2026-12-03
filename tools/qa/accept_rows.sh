@@ -130,9 +130,16 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # ACCEPT-ESC: foo., wait, Esc (closes the popup), Enter: a plain newline, the foo. line untouched.
   # keys: Ctrl+End, Enter, f, o, o, period, [wait 1.5s, frame], Esc, Enter, [frame]
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 1.5
-  shot accept-esc-before; adb shell input keyevent 111; sleep 1; LB=$(stln aeb)
+  shot accept-esc-before; LB=$(stln aeb); adb shell input keyevent 111; sleep 1; shot accept-esc-mid; SM=$(status aesm)
   adb shell input keyevent 66; sleep 1.2; shot accept-esc-after; LA=$(status aea)
-  res ACCEPT-ESC "keys Ctrl+End Enter f o o period -> wait -> Esc -> Enter: Esc closed the popup so Enter inserts a plain newline (status '$LA', expect Ln $((LB+1)), Col 1; the foo. line is untouched in accept-esc-after.png)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see accept-esc-before.png accept-esc-after.png"
+  res ACCEPT-ESC "keys Ctrl+End Enter f o o period -> wait -> Esc: popup closed, the foo. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 5) -> Enter: a plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 5" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see accept-esc-before.png accept-esc-mid.png accept-esc-after.png"
+  # ACCEPT-ESC-CLOSED: with NO popup open, Esc keeps its plain-editor behaviour: it clears the selection.
+  # keys: Ctrl+G 1, Shift+Right x3 (status must show 3 selected), Esc -> selection cleared
+  goto 1
+  adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4
+  shot accept-escclosed-before; SB=$(status aecb)
+  adb shell input keyevent 111; sleep 1; shot accept-escclosed-after; SA=$(status aeca)
+  res ACCEPT-ESC-CLOSED "no popup: goto 1, Shift+Right x3 (status '$SB', expect '(3 selected)') -> Esc: selection cleared, no other effect (status '$SA', expect no 'selected')" $(echo "$SB" | grep -q '(3 selected)' && echo "$SA" | grep -q 'Ln ' && ! echo "$SA" | grep -q 'selected' && echo 1 || echo 0) "see accept-escclosed-before.png accept-escclosed-after.png"
 
   # ACCEPT-Z: the exact ts-restart-completion reproduction - z then an immediate Enter. With the prefix filter
   # the popup can only hold z-matches (none in foo.ts), so Enter must insert a newline and the z must stay a z.
