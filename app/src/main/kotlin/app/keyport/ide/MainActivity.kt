@@ -1699,7 +1699,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (openMenu != null) return menuKey(event)
         if (event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && focus != Focus.PALETTE && focus != Focus.FIND && focus != Focus.GOTO &&
             ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed && !(debugTerm?.let { it.isConnected && DebugKeys.atPdbPrompt(it.recentLines(6)) } == true)) ||
-                (event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }
+                (event.isAltPressed && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }   // Alt+Shift+F is Format Document, not the menu bar
         if (preview != null) {
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
                 KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
@@ -3283,8 +3283,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
-        val edits = kotlinx.coroutines.runBlocking { f.format(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
+        val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
+        val edits = res.getOrNull() ?: emptyList()
+        res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
         runOnUiThread {
+            res.exceptionOrNull()?.let { toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
             if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
                 val out = LspFeatures.applyEdits(text, edits)
