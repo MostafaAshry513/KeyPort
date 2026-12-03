@@ -67,7 +67,8 @@ grep -q 'kptree' "$OUT/openchk.xml" || { echo '| T03-OPEN | open kptree via SAF 
 
 focus_tree() { cshift e; sleep 2; }          # Ctrl+Shift+E: sidebar + Focus.TREE
 clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }  # INPUT mode has no select-all: backspace the preset away
-ondisk()   { [ -n "$(adb shell ls "$1" 2>/dev/null)" ] && echo 1 || echo 0; }
+ondisk()   { [ -n "$(adb shell "[ -e '$1' ] && echo 1" 2>/dev/null)" ] && echo 1 || echo 0; }   # test -e: ls of an empty dir prints nothing
+toast_wait() { local i; for i in $(seq 1 8); do texts "tw$RANDOM" > /tmp/tw.txt 2>/dev/null; grep -q "$1" /tmp/tw.txt && return 0; sleep 1; done; return 1; }
 
 # T03-NEW: n creates a file (prompt, name, Enter); on disk + in tree. New file opens in the editor.
 focus_tree; key n; sleep 1
@@ -78,8 +79,8 @@ OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
 res T03-NEW "n in the tree prompts New file and creates it on disk" $OK "prompt label found: $([ $PL = 0 ] && echo yes || echo no); fa.txt on disk: $ON"
 
 # T03-COLLIDE: n with the same name refuses (no overwrite, toast names it)
-focus_tree; key n; sleep 1; txt fa.txt; key enter; sleep 2
-texts col >/dev/null; grep -q 'already exists' "$OUT/col.xml"; CL=$?
+focus_tree; key n; sleep 1; txt fa.txt; key enter
+toast_wait 'already exists'; CL=$?
 CNT=$(adb shell ls $D | grep -c '^fa.txt$')
 OK=0; [ $CL = 0 ] && [ "$CNT" = 1 ] && OK=1
 res T03-COLLIDE "creating an existing name is refused, nothing overwritten" $OK "already-exists toast: $([ $CL = 0 ] && echo yes || echo no); fa.txt count: $CNT"
@@ -102,8 +103,8 @@ OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
 res T03-RENAME "F2 renames the selected file on disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fa.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); fb.txt there: $NEW"
 
 # T03-COPY: c copies the selected path (toast evidence)
-focus_tree; key home; key j; sleep 1; key c; sleep 1
-texts p4 >/dev/null; grep -q 'Copied /' "$OUT/p4.xml"; PL=$?
+focus_tree; key home; key j; sleep 1; key c
+toast_wait 'Copied /'; PL=$?
 OK=0; [ $PL = 0 ] && OK=1
 res T03-COPY "c copies the selected path (toast names it)" $OK "Copied toast: $([ $PL = 0 ] && echo yes || echo no)"
 
