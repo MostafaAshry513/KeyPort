@@ -72,6 +72,7 @@ echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmo
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 line exit; sleep 2
+adb shell input tap 1006 340; sleep 2   # terminal panel X button (header, right end): closes the panel that hides the sidebar overlay
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2   # return focus to the editor: the terminal swallows every key, including Ctrl+Shift+P
 
 clearq() { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
@@ -84,7 +85,6 @@ rtree
 # one toggle only, generous poll: the first SFTP connect took ~60s in v5 and >135s in v6; a blind retry toggle can cancel a connecting tree
 waitdump 'SFTP /home' 60 || { tapt foc '^Welcome$'; rtree; waitdump 'SFTP /home' 60; }
 waitdump '.aaa' 15; PL=$?
-adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` hides the terminal panel AFTER the tree is listed, so the frame shows the tree
 SFTL=$(adb logcat -d 2>/dev/null | grep 'KeyPort : sftp' | tail -3 | tr '\n' ';')
 shot r04-open
 OK=0; [ $PL = 0 ] && OK=1
