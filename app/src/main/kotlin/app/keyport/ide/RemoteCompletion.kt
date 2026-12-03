@@ -49,11 +49,14 @@ class RemoteCompletionLanguage(
             // Enter commit an unrelated item over what was typed (e.g. "alpha" over "z"). Keep prefix
             // matches (label or filterText, case-insensitive) first, then subsequence matches, both in
             // server order, and cap after filtering so unrelated globals cannot push real hits past 50.
-            // An empty result publishes nothing (the popup closes) rather than the unfiltered list.
+            // Subsequence matching only kicks in from two typed characters: a single char is a
+            // subsequence of half the default lib (z is in ResizeObserver), so the popup would still
+            // hold unrelated items for Enter to commit over the typed char. An empty result publishes
+            // nothing (the popup closes) rather than the unfiltered list.
             val p = prefix.toString()
             val items = c.completionBlocking(uri, position.line, position.column)
             val pref = items.filter { matchesPrefix(it, p) }
-            val sub = items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) }
+            val sub = if (p.length >= 2) items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) } else emptyList()
             for (i in (pref + sub).take(50)) {
                 publisher.addItem(SimpleCompletionItem(i.label, i.kindName, prefix.length, plainInsert(i)).kind(kindOf(i.kind)))
             }
