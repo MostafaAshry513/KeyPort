@@ -102,6 +102,7 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     private CharPosition previousSelection;
     private long requestShow = 0;
     private long requestHide = -1;
+    private boolean flippedAbove = false;
     private boolean enabled = true;
     private boolean loading = false;
     private boolean highlightMatchedLabel = true;
@@ -281,11 +282,13 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         // keyboard up): flip the window above the caret row. The window never covers the caret row, its
         // height is clamped to the space above, and at least two rows must fit or the window stays hidden.
         // Placement is recomputed on every update, so the window flips back below as soon as there is room.
+        flippedAbove = false;
         float aboveY = panelY - rowHeight;
         if (restY < dp * 100 && aboveY > restY) {
             float curH = getHeight() > 0 ? getHeight() : dp * 200;
             float winH = Math.min(Math.min(curH, dp * 200), aboveY);
             if (winH >= dp * 96) {
+                flippedAbove = true;
                 restY = winH;
                 panelY = aboveY - winH;
             }
@@ -599,6 +602,12 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             }
             updateCompletionWindowPosition();
             setSize(getWidth(), (int) Math.min(newHeight, maxHeight));
+            if (flippedAbove) {
+                // The flip anchors the window by its height, but the final height only lands in setSize
+                // above: re-anchor so the bottom edge stays flush with the caret row top. Not done for the
+                // below-caret path so an in-flight make-room scroll is not disturbed.
+                updateCompletionWindowPosition(false);
+            }
             resetScrollPosition();
             if (!isShowing()) {
                 show();
