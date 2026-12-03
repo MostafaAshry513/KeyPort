@@ -44,7 +44,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | R09 replace in files | plan, apply, undo byte-exact | y | - | - | R09 x2 |
 | R10 tasks and run configs | run a command in the terminal | - | - | - | none |
 | R11 git depth | stage, gutter, blame, branches | - | - | - | not built |
-| R12 LSP over SSH | TS/Go/Kotlin servers | - | - | - | not built |
+| R12 LSP over SSH | TS and Go servers on the runner: diagnostics, definition across server files, member completion, outline, rename, format (TS); diagnostics and definition (Go) | y | - | y | R12PRE R12INSTALL R12-DIAG R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT R12-GO-DIAG R12-GO-DEF (R12-HOVER manual) |
 | R13 folding, breadcrumbs | Ctrl+Shift+[ ] | y | - | - | L5 (landscape fold chip), FOLD rows |
 | R14 debugging | pdb, F9 | - | - | - | not built |
 | R15 Arabic, IME, tablet, foldable | Arabic typing, rotate, landscape, fold | y | y | - | HF2, HF3, L1-L9, R15a x11, FOLD0-FOLD14, MA09, MA10 |
@@ -56,7 +56,8 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 - F02 and F13 are visual only: nothing asserts a colour, so a broken theme or grammar would
   pass the automated gate.
 - R03 keyboard file operations (n, Shift+N, F2, Delete, c, r) are covered by T03 x10; R04 remote ops by T04 x11.
-- R10 tasks and R11/R12/R14 are not built.
+- R10 tasks and R11/R14 are not built.
+- R12's Kotlin leg is unproven (kotlin-language-server release zip, JDK, multi-minute index), backlogged.
 - R02 covers the signature bar; the completion popup itself is only covered through F05/F14.
 - The touch rows prove a tap lands and has an effect; they cannot judge whether the result
   looks right (font, spacing, contrast). Those stay MANUAL screenshots.
