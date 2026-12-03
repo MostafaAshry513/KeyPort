@@ -220,7 +220,7 @@ resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rot
 # the strip would eat the tap and the status would not come back).
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3
 adb shell input keyevent 111; sleep 1; shot esctap-closed
-tapt etab '^ *sp.py$' && TAPG=yes || TAPG=no
+tapt etab '^ *(● )?sp\.py$' && TAPG=yes || TAPG=no   # the tab shows a dirty dot when earlier rows left unsaved edits (run 47189600960: tapped=no)
 LA=$(status esctap)
 res ACCEPT-ESC-TAP "popup open -> Esc: popup closed (esctap-closed.png) -> tap the sp.py tab strip right after (tapped=$TAPG): editor still responds (status '$LA', expect a Ln/Col read), no stuck overlay" $([ "$TAPG" = yes ] && echo "$LA" | grep -q 'Ln ' && echo 1 || echo 0) "see esctap-closed.png"
 
