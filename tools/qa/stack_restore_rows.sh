@@ -180,13 +180,16 @@ res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, exp
 
 # SETTINGS-IME-TERM (QA pre-review of ime-restore2): the TERMINAL owns focus with the IME up -> Settings -> Esc:
 # the keyboard is restored to the TERMINAL, so typing lands in it and NOT in the open file.
+imeup_wait() { for i in 1 2 3 4 5 6; do imeup && { echo yes; return; }; sleep 1; done; echo no; }   # restore goes through a 50-1800 ms retry chain
 adb shell input keycombination $CTRL 68; sleep 3                       # Ctrl+` opens/focuses the terminal
-adb shell input tap 400 1300; sleep 2; IMT0=$(imeup && echo yes || echo no); shot term-ime-before
-palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 3; IMT1=$(imeup && echo yes || echo no)
+adb shell input tap 400 1300; sleep 2; IMT0=$(imeup_wait); shot term-ime-before
+palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 1; IMT1=$(imeup_wait)
+ST0=$(stlnr tia0)
 txt "zqx"; sleep 1.5; shot term-ime-after
+ST1=$(stlnr tia1)
 adb shell input keycombination $CTRL 68; sleep 2                       # back to the editor
 adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
 ZQ=$(adb shell grep -c zqx /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
-res SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings -> Esc: keyboard restored ($IMT1, expect yes); typed zqx lands in the terminal (term-ime-after.png, judged) and NOT in sp.py (saved-file zqx lines=${ZQ:-0}, expect 0)" $([ "$IMT0" = yes ] && [ "$IMT1" = yes ] && [ "${ZQ:-0}" = 0 ] && echo 1 || echo 0) "see term-ime-before.png term-ime-after.png"
+res SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0); echo in the terminal judged from term-ime-after.png" $([ "$IMT0" = yes ] && [ "$IMT1" = yes ] && [ -n "$ST0" ] && [ "$ST0" = "$ST1" ] && [ "${ZQ:-0}" = 0 ] && echo 1 || echo 0) "see term-ime-before.png term-ime-after.png"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
