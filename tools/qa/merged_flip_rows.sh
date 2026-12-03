@@ -189,16 +189,30 @@ PF1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | 
 res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one|two lines=$PFN, expect 7)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 7 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
 
 
-# ACCEPT-SIDE-BELOW: with SHOW_OUTSIDE_VIEW_ALLOWED now skipping sora's rect clamp, prove the normal
-# BELOW-caret placement still stops at the editor bottom with the IME down, portrait and landscape,
-# and never extends over the status line, IME or system bar. Judged frames.
-adb shell input keyevent 4; sleep 2
-goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot side-below-port
+# ACCEPT-SIDE-BELOW (real row, QA on run 47189600960): the BELOW-caret placement with the IME DOWN
+# (dumpsys-verified, mInputShown=false) and the caret on a CLEAN line in the LOWEST VISIBLE rows (7 rows
+# above EOF, ~119dp below the caret: no flip, the tall list must clamp). Expectation (QA): the list
+# either flips above the caret or stays INSIDE the editor - bottom edge at or above the status line,
+# never over the IME or the system bar, and the top never above the editor top. Frames judged.
+adb shell input keyevent 111; sleep 1
+adb shell input keycombination $CTRL 123; sleep 1; key enter; key enter
+for i in 1 2 3 4 5 6; do txt "# pad"; key enter; done
+for i in 1 2 3 4 5 6 7; do adb shell input keyevent 19; sleep 0.3; done   # caret up 7: clean empty line, 7 rows above EOF
+adb shell input keyevent 4; sleep 2                                       # IME down AFTER all navigation (the goto dialog raises it)
+IMEP0=$(imeup && echo yes || echo no)
+txt "os"; adb shell input keyevent 56; sleep 3                            # tall os. list; input text does not raise the IME
+IMEP1=$(imeup && echo yes || echo no)
+shot side-below-port; LBP=$(stlnr sbp)
 adb shell input keyevent 111; sleep 1
 land; sleep 2
-goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot side-below-land
+adb shell input keyevent 4; sleep 2
+IMEL0=$(imeup && echo yes || echo no)
+adb shell input keyevent 67; sleep 1; adb shell input keyevent 56; sleep 3  # retype the dot: the layout change dismissed the popup
+IMEL1=$(imeup && echo yes || echo no)
+shot side-below-land
 adb shell input keyevent 111; sleep 1; port; sleep 2
-resm ACCEPT-SIDE-BELOW "IME down, mid-file (goto 12), tall list BELOW the caret, portrait (side-below-port.png) and landscape (side-below-land.png): the bottom edge stops at or above the editor bottom / status line, nothing draws over the IME or system bar (judged)" 1 "see side-below-port.png side-below-land.png"
+LB=$(stlnr sbl)
+res ACCEPT-SIDE-BELOW "IME down VERIFIED via dumpsys (port: pre=$IMEP0 at-shot=$IMEP1; land: pre=$IMEL0 at-shot=$IMEL1; expect all no), caret on a clean empty line in the lowest visible rows (7 rows above EOF; status port='$LBP' land-after-rotate-back='$LB'), tall os. list BELOW the caret (side-below-port.png side-below-land.png): the list either flips above the caret or stays INSIDE the editor - bottom edge at or above the status line, never over the IME or the system bar, top never above the editor top (frames judged)" $([ "$IMEP0" = no ] && [ "$IMEP1" = no ] && [ "$IMEL0" = no ] && [ "$IMEL1" = no ] && echo 1 || echo 0) "see side-below-port.png side-below-land.png"
 
 # ACCEPT-SIDE-RIGHT: follow-cursor mode (landscape editor >= 500dp) with the caret near the right edge:
 # the popup must stay fully on screen (the horizontal clamp is in updateCompletionWindowPosition now
@@ -214,7 +228,7 @@ goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; slee
 land; sleep 3; shot rotate-popup-land
 port; sleep 3; shot rotate-popup-port
 adb shell input keyevent 111; sleep 1
-resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rotate-popup-land.png) -> portrait (rotate-popup-port.png): the window is gone or sanely repositioned after each rotation, no stuck window (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-port.png"
+resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rotate-popup-land.png) -> portrait (rotate-popup-port.png): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window; re-triggers only on the next keystroke (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-port.png"
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).
