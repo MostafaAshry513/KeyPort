@@ -24,6 +24,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     private val selPaint = Paint().apply { color = 0x553574F0; style = Paint.Style.FILL }
 
     init {
+        replaceComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java, KpCompletionWindow(this))
         subscribeAlways(SelectionChangeEvent::class.java) { if (!busy) { clearExtras(); mcComposeReset?.invoke() } }
         subscribeAlways(ContentChangeEvent::class.java) { foldableCache = null; if (!busy) clearExtras() }
     }
