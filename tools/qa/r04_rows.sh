@@ -70,7 +70,7 @@ logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (p
 line exit; sleep 2
 
 clearq() { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
-rtree() { adb shell input keycombination $ALT ${K[e]}; sleep 3; }      # Alt+E: remote tree
+rtree() { palcmd "Remote: Server Folder in Sidebar"; sleep 3; }   # palette form: Alt+E only fires with editor focus, and the terminal has focus after the ssh check
 top() { for i in $(seq 1 20); do key k; done; }                       # clamp selection to row 0
 waitdump() { local i; for i in $(seq 1 ${2:-15}); do texts "wd$RANDOM" > /tmp/wd.txt 2>/dev/null; grep -q "$1" /tmp/wd.txt && return 0; sleep 2; done; return 1; }
 
