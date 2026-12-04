@@ -343,6 +343,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
         Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
         Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
+        Cmd("Edit: Select Enclosing Brackets (repeat to grow)", "Ctrl+Alt+]") { selectEnclosingBrackets() },
+        Cmd("Edit: Toggle Auto-Close Brackets", "") { toggleAutoBrackets() },
         Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
         Cmd("Edit: Line Endings -> LF", "") { setEol(LineEnding.LF) },
         Cmd("Edit: Line Endings -> CRLF", "") { setEol(LineEnding.CRLF) },
@@ -469,7 +471,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
-        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() },
+        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "markdown.preview" to { showPreview() },
@@ -1373,6 +1375,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (focus == Focus.EDITOR && !(ed.tag as? Doc)?.readOnly.let { it == true })
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0); keyboardUp = true } }
         }
+        ed.bracketScope = { docs.getOrNull(active)?.scope }
+        ed.autoBrackets = prefs.getBoolean("autoBrackets", true)
         ed.terminalOwnsFocus = { focus == Focus.TERMINAL && term != null }
         ed.redirectText = { t -> if (focus == Focus.TERMINAL) term?.let { it.typeText(t); true } ?: false else false }
         ed.redirectKey = { ev -> if (focus == Focus.TERMINAL && ev.action == KeyEvent.ACTION_DOWN) term?.let { it.onKey(ev); true } ?: false else false }
@@ -1932,6 +1936,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
+            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
                 if (idx < docs.size) { active = idx }
@@ -3321,6 +3326,25 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             } catch (e: Exception) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
+    }
+
+    private fun selectEnclosingBrackets() {
+        val ed = editor ?: return
+        val str = ed.text.toString()
+        val sc = docs.getOrNull(active)?.scope
+        val p = EditOps.commentPrefix(sc)?.trim()
+        val mask = BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
+        val r = BracketTools.selectEnclosing(str, ed.cursor.left, ed.cursor.right, mask) ?: run { toast("No enclosing brackets"); return }
+        val a = ed.text.indexer.getCharPosition(r.first)
+        val b = ed.text.indexer.getCharPosition(r.second)
+        ed.setSelectionRegion(a.line, a.column, b.line, b.column)
+    }
+
+    private fun toggleAutoBrackets() {
+        val ed = editor as? KpEditor ?: return
+        ed.autoBrackets = !ed.autoBrackets
+        prefs.edit().putBoolean("autoBrackets", ed.autoBrackets).apply()
+        toast("Auto-close brackets " + (if (ed.autoBrackets) "on" else "off"))
     }
 
     private fun jumpBracket() {
