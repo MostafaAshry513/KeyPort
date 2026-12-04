@@ -1214,20 +1214,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                             if (!showTerm) {
                             if (!splitOn) {
-                                Box(Modifier.weight(1f).fillMaxWidth()) {
-                                    EditorPane(Modifier.fillMaxSize(), true, doc, false)
-                                    if (doc != null && Welcome.shouldShow(doc.uri == null && doc.isWelcome, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
-                                        WelcomePanel(recentNames(), Modifier.fillMaxSize(), onNever = { applySettings(settingsFromPrefs().copy(showWelcome = false)); persistSettingsFile(); closeWelcomeTabs(); toast("Welcome hidden. Settings > Show Welcome brings it back") }) { k -> runWelcomeShortcut(k) }
-                                }
+                                PaneWithWelcome(Modifier.weight(1f).fillMaxWidth(), true, doc, false)
                             } else if (wide) {
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                                    EditorPane(Modifier.weight(1f).fillMaxHeight(), true, leftDoc, !fr)
-                                    EditorPane(Modifier.weight(1f).fillMaxHeight(), false, rightDoc, fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxHeight(), true, leftDoc, !fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxHeight(), false, rightDoc, fr)
                                 }
                             } else {
                                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                                    EditorPane(Modifier.weight(1f).fillMaxWidth(), true, leftDoc, !fr)
-                                    EditorPane(Modifier.weight(1f).fillMaxWidth(), false, rightDoc, fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxWidth(), true, leftDoc, !fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxWidth(), false, rightDoc, fr)
                                 }
                             }
                             }
@@ -1354,6 +1350,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     if (focus == Focus.PALETTE) Palette()
                 }
             }
+        }
+    }
+
+    /** An editor pane, with the Welcome content drawn over it when that pane's tab is a Welcome tab (each pane of a split decides for itself). */
+    @androidx.compose.runtime.Composable
+    private fun PaneWithWelcome(modifier: Modifier, primary: Boolean, doc: Doc?, focused: Boolean) {
+        Box(modifier) {
+            EditorPane(Modifier.fillMaxSize(), primary, doc, focused)
+            if (doc != null && Welcome.shouldShow(doc.uri == null && doc.isWelcome, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
+                WelcomePanel(recentNames(), Modifier.fillMaxSize(), onNever = { applySettings(settingsFromPrefs().copy(showWelcome = false)); persistSettingsFile(); closeWelcomeTabs(); toast("Welcome hidden. Settings > Show Welcome brings it back") }) { k -> runWelcomeShortcut(k) }
         }
     }
 
