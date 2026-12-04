@@ -31,6 +31,97 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     val active get() = extras.isNotEmpty()
 
+    /** Bracket helpers (auto-close, type-over, pair backspace, surround, Enter between a pair). Kept apart from the multi-caret and selection-bar code: they only touch the primary caret. */
+    var autoBrackets = true
+    /** Scope of the open file, for knowing which text is a comment. */
+    var bracketScope: () -> String? = { null }
+    private var inBracketOp = false
+
+    /** Text around the primary selection, whole lines, about 2000 chars each side: auto-close and pair backspace only need local context, so a large file is never scanned per keystroke. */
+    private class Win(val s: String, val base: Int, val mask: BooleanArray)
+
+    private fun bracketWin(from: Int, to: Int): Win? {
+        val c = text
+        val n = c.length
+        val lo0 = (from - 2000).coerceAtLeast(0)
+        val hi0 = (to + 2000).coerceAtMost(n)
+        val lp = c.indexer.getCharPosition(lo0)
+        val hp = c.indexer.getCharPosition(hi0)
+        val lo = c.indexer.getCharIndex(lp.line, 0)
+        val hi = c.indexer.getCharIndex(hp.line, c.getColumnCount(hp.line))
+        if (hi - lo > 20_000) return null
+        val str = c.subSequence(lo, hi).toString()
+        val p = EditOps.commentPrefix(bracketScope())?.trim()
+        return Win(str, lo, BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//"))
+    }
+
+    /** True when the caret sits inside a string or comment (both neighbours are not code). */
+    private fun inNonCode(w: Win, caret: Int): Boolean {
+        val before = caret > 0 && !w.mask[caret - 1]
+        val after = caret < w.s.length && !w.mask[caret]
+        return before && after
+    }
+
+    private fun applyBracketEdit(e: TextEdit, base: Int) {
+        inBracketOp = true
+        try {
+            val c = text
+            c.beginBatchEdit()
+            try { c.replace(base + e.start, base + e.end, e.insert) } finally { c.endBatchEdit() }
+            val a = c.indexer.getCharPosition(base + e.selStart)
+            val b = c.indexer.getCharPosition(base + e.selEnd)
+            setSelectionRegion(a.line, a.column, b.line, b.column)
+        } finally { inBracketOp = false }
+    }
+
+    private fun bracketCommit(s: CharSequence): Boolean {
+        if (s.length != 1) return false
+        val ch = s[0]
+        if (ch !in "([{)]}\"'`\n") return false
+        val cur = cursor
+        val a0 = cur.left; val b0 = cur.right
+        val w = bracketWin(a0, b0) ?: return false
+        val a = a0 - w.base; val b = b0 - w.base
+        if (ch == '\n') {
+            if (cur.isSelected()) return false
+            val e = BracketTools.enterBetween(w.s, a, IndentStyle.unit) ?: return false
+            if (inNonCode(w, a)) return false
+            applyBracketEdit(e, w.base); return true
+        }
+        if (cur.isSelected()) {
+            if (inNonCode(w, a) && inNonCode(w, b)) return false
+            val e = BracketTools.surround(w.s, a, b, ch) ?: return false
+            applyBracketEdit(e, w.base); return true
+        }
+        if (inNonCode(w, a)) return false
+        val e = BracketTools.autoClose(w.s, a, ch) ?: return false
+        applyBracketEdit(e, w.base); return true
+    }
+
+    override fun commitText(text: CharSequence, applyAutoIndent: Boolean, applySymbolCompletion: Boolean) {
+        // A chord such as Ctrl+Alt+] can reach the editor as a control character (U+001D) committed by the keyboard: never insert one over the selection.
+        if (text.isNotEmpty() && text.all { it < ' ' && it != '\n' && it != '\t' }) return
+        if (autoBrackets && !active && !inBracketOp && text.isNotEmpty() && bracketCommit(text)) return
+        // Sora's own symbol pairing is off: the bracket helpers above are the only auto-close.
+        super.commitText(text, applyAutoIndent, false)
+    }
+
+    override fun deleteText() {
+        if (autoBrackets && !active && !inBracketOp && !cursor.isSelected()) {
+            val c0 = cursor.left
+            // a pair is two neighbouring chars: skip the window work unless the char before the caret is an opener or quote
+            val prev = if (c0 > 0) this.text[c0 - 1] else ' '
+            if (prev in "([{\"'`") {
+                val w = bracketWin(c0, c0)
+                if (w != null) {
+                    val e = BracketTools.backspace(w.s, c0 - w.base)
+                    if (e != null && !inNonCode(w, c0 - w.base)) { applyBracketEdit(e, w.base); return }
+                }
+            }
+        }
+        super.deleteText()
+    }
+
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
         if (!gainFocus) mcComposeReset?.invoke()

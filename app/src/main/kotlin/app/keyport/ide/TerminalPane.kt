@@ -79,7 +79,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private val early = EarlyInput()
     private val readyCheck = Runnable { markShellReady() }
 
-    private fun writeShell(sh: TerminalSession, s: String) { val b = s.toByteArray(); sh.write(b, 0, b.size) }
+    private val resizeGate = ResizeGate()
+    private fun writeShell(sh: TerminalSession, s: String) { resizeGate.onWrite(s, android.os.SystemClock.uptimeMillis()); val b = s.toByteArray(); sh.write(b, 0, b.size) }
 
     private var holdUntil = 0L
     private var firstTouch = true
@@ -123,17 +124,22 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private var lastRows = 24
     // The soft keyboard animates the view through many sizes. The PTY only gets the settled size, and an unchanged
     // cols/rows never sends SIGWINCH (each one makes ash redraw its prompt on a new line).
-    private var pendCols = 0
-    private var pendRows = 0
     private var appliedCols = -1
     private var appliedRows = -1
-    private val applyResize = Runnable {
-        if (pendCols == appliedCols && pendRows == appliedRows) return@Runnable
-        appliedCols = pendCols; appliedRows = pendRows
-        val sh = shell
-        if (sh != null) sh.updateSize(pendCols, pendRows) else emu?.resize(pendCols, pendRows)
-        val ch = channel
-        if (connected && ch != null) io.execute { runCatching { ch.setPtySize(pendCols, pendRows, 0, 0) } }
+    private val applyResize = object : Runnable {
+        override fun run() {
+            if (!resizeGate.hasPending) return
+            // A partial line is in the shell: SIGWINCH would split it. Retry right after Enter; the gate lets go after 3 s anyway.
+            val sz = (if (shell != null) resizeGate.poll(android.os.SystemClock.uptimeMillis()) else resizeGate.poll(Long.MAX_VALUE))
+            if (sz == null) { ui.postDelayed(this, 100); return }
+            val c = sz[0]; val r = sz[1]
+            if (c == appliedCols && r == appliedRows) return
+            appliedCols = c; appliedRows = r
+            val sh = shell
+            if (sh != null) sh.updateSize(c, r) else emu?.resize(c, r)
+            val ch = channel
+            if (connected && ch != null) io.execute { runCatching { ch.setPtySize(c, r, 0, 0) } }
+        }
     }
     private fun bbPath() = java.io.File(context.applicationInfo.nativeLibraryDir, "libbusybox.so").absolutePath
     private fun appletDir() = java.io.File(context.filesDir.absolutePath, "bin")
@@ -164,7 +170,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
             s.updateSize(cols, rows)
             appliedCols = cols; appliedRows = rows
             val e = s.emulator ?: return false
-            early.reset()
+            early.reset(); resizeGate.reset()
             shell = s; emu = e; title = LocalShell.title(sh)
             ui.postDelayed(readyCheck, 2500)   // fallback when the prompt is never recognised
             true
@@ -337,7 +343,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 prompt()
             }
         } else {
-            pendCols = cols; pendRows = rows
+            resizeGate.request(cols, rows)
             if (shell != null && (ow != w || oh != h)) { firstTouch = false; holdInput(450) }
             ui.removeCallbacks(applyResize)
             if (shell != null) ui.postDelayed(applyResize, 250) else applyResize.run()

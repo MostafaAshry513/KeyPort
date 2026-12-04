@@ -335,7 +335,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
-        Cmd("Settings: Show Welcome on first launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on first launch: " + (if (showWelcomeOn) "on" else "off")) },
+        Cmd("Settings: Grant all-files access (terminal reads /sdcard)", "") { maybeAskAllFiles(true) },
+        Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
         Cmd("File: Show Welcome", "") { showWelcomeTab() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
@@ -343,6 +344,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Edit: Add Cursor Below", "Ctrl+Alt+Down") { (editor as? KpEditor)?.addCaretLine(true) },
         Cmd("Edit: Add Cursor Above", "Ctrl+Alt+Up") { (editor as? KpEditor)?.addCaretLine(false) },
         Cmd("Go: Jump to Matching Bracket", "Ctrl+Shift+\\") { jumpBracket() },
+        Cmd("Edit: Select Enclosing Brackets (repeat to grow)", "Ctrl+Alt+]") { selectEnclosingBrackets() },
+        Cmd("Edit: Toggle Auto-Close Brackets", "") { toggleAutoBrackets() },
         Cmd("Go: Outline (symbols)", "Alt+O") { outline() },
         Cmd("Edit: Line Endings -> LF", "") { setEol(LineEnding.LF) },
         Cmd("Edit: Line Endings -> CRLF", "") { setEol(LineEnding.CRLF) },
@@ -469,7 +472,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
-        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() },
+        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "markdown.preview" to { showPreview() },
@@ -774,6 +777,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var insertSpacesUi by mutableStateOf(true)
     private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
+    private var allFilesOk by mutableStateOf(true)
+    private fun allFilesGranted(): Boolean = android.os.Build.VERSION.SDK_INT < 30 || runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(true)
+    private fun refreshAllFiles() { allFilesOk = allFilesGranted() }
     private var openMenu by mutableStateOf<String?>(null)
     private var menuSel by mutableIntStateOf(0)
     private fun menuItems(g: String) = commands.filter { menuGroupOf(it.name) == g }
@@ -865,7 +871,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val barMax = maxWidth - inset
         val tabW = (barMax * 0.4f).coerceIn(120.dp, 220.dp)
         Row(
-            Modifier.fillMaxWidth().padding(end = inset).background(Color(0xFF2B2D30)).padding(horizontal = 4.dp)
+            Modifier.fillMaxWidth().padding(end = inset).background(Pal.panel).padding(horizontal = 4.dp)
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -884,18 +890,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                   // sit on top of the open group's own label (441-portrait-remote.png showed "Rem" for Remote).
                   if (openMenu == null && barScroll.maxValue in 1 until Int.MAX_VALUE) {
                       val band = 26.dp.toPx()
-                      val top = Color(0xFF2B2D30)
+                      val top = Pal.panel
                       if (barScroll.value < barScroll.maxValue) {
-                          drawRect(Brush.horizontalGradient(listOf(Color(0x002B2D30), top)), topLeft = Offset(size.width - band, 0f), size = Size(band, size.height))
+                          drawRect(Brush.horizontalGradient(listOf(Pal.panel.copy(alpha = 0f), top)), topLeft = Offset(size.width - band, 0f), size = Size(band, size.height))
                           val cx = size.width - band * 0.55f; val cy = size.height / 2f; val r = 4.dp.toPx()
-                          val col = Color(0xFF9DA0A8); val sw = 1.6.dp.toPx()
+                          val col = Pal.dim; val sw = 1.6.dp.toPx()
                           drawLine(col, Offset(cx - r, cy - r), Offset(cx + r, cy), strokeWidth = sw)
                           drawLine(col, Offset(cx - r, cy + r), Offset(cx + r, cy), strokeWidth = sw)
                       }
                       if (barScroll.value > 0) {
-                          drawRect(Brush.horizontalGradient(listOf(top, Color(0x002B2D30))), size = Size(band, size.height))
+                          drawRect(Brush.horizontalGradient(listOf(top, Pal.panel.copy(alpha = 0f))), size = Size(band, size.height))
                           val cx = band * 0.55f; val cy = size.height / 2f; val r = 4.dp.toPx()
-                          val col = Color(0xFF9DA0A8); val sw = 1.6.dp.toPx()
+                          val col = Pal.dim; val sw = 1.6.dp.toPx()
                           drawLine(col, Offset(cx + r, cy - r), Offset(cx - r, cy), strokeWidth = sw)
                           drawLine(col, Offset(cx + r, cy + r), Offset(cx - r, cy), strokeWidth = sw)
                       }
@@ -904,17 +910,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
               .horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
-                    Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
+                    Modifier.background(if (openMenu == g) Pal.line else Color.Transparent)
                         .clickable { menuSel = 0; openMenu = if (openMenu == g) null else g }.heightIn(min = 32.dp).padding(horizontal = 8.dp)
                         .onGloballyPositioned { menuX[g] = it.positionInRoot().x.toInt(); groupPos[g] = intArrayOf(it.positionInParent().x.toInt(), it.size.width) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1)
+                    Text(text = g, color = if (openMenu == g) Pal.hi else Pal.text, fontSize = 12.sp, maxLines = 1)
                 }
             }
           }
           if (tabs != null) Box(Modifier.width(tabW)) { tabs() }
-          if (info != null) Text(info, color = Color(0xFF9DA0A8), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
+          if (info != null) Text(info, color = Pal.dim, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
         }
         }
     }
@@ -935,17 +941,17 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { openMenu = null })
             Column(
                 Modifier.align(Alignment.TopStart).offset { androidx.compose.ui.unit.IntOffset((menuX[g] ?: 0).coerceIn(0, maxX), topPx) }
-                    .width(panelWdp.dp).heightIn(max = minOf(360, fitDp).dp).background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()),
+                    .width(panelWdp.dp).heightIn(max = minOf(360, fitDp).dp).background(Pal.raised).border(1.dp, Pal.line).verticalScroll(rememberScrollState()),
             ) {
                 for ((mi, c) in menuItems(g).withIndex()) {
                     val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
                     androidx.compose.runtime.LaunchedEffect(menuSel, g) { if (mi == menuSel) bring.bringIntoView() }
                     Row(
-                        Modifier.fillMaxWidth().bringIntoViewRequester(bring).background(if (mi == menuSel) Color(0xFF2E436E) else Color.Transparent).clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().bringIntoViewRequester(bring).background(if (mi == menuSel) Pal.sel else Color.Transparent).clickable { openMenu = null; c.run() }.padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1)
-                        if (c.keys.isNotEmpty()) Text(c.keys, color = Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1)
+                        Text(c.name.substringAfter(": "), Modifier.weight(1f), color = Pal.text, fontSize = 13.sp, maxLines = 1)
+                        if (c.keys.isNotEmpty()) Text(c.keys, color = Pal.dim, fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }
@@ -956,15 +962,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     @androidx.compose.runtime.Composable
     private fun SettingsSection(title: String) {
-        Text(title, color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+        Text(title, color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
     }
 
     @androidx.compose.runtime.Composable
     private fun SettingsStepper(label: String, value: String, onStep: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(label, color = Pal.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
             KpIconButton(KpIcons.REMOVE, 18.dp, "Decrease", Modifier) { onStep(-1) }
-            Text(value, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
+            Text(value, color = Pal.hi, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp))
             KpIconButton(KpIcons.ADD, 18.dp, "Increase", Modifier) { onStep(1) }
         }
     }
@@ -972,15 +978,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun SettingsToggle(label: String, on: Boolean, onTap: () -> Unit) {
         Row(Modifier.fillMaxWidth().clickable { onTap() }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text(if (on) "ON" else "OFF", color = if (on) Color(0xFF6A8759) else Color(0xFF9DA0A8), fontSize = 12.sp,
-                modifier = Modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 3.dp))
+            Text(label, color = Pal.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(if (on) "ON" else "OFF", color = if (on) Color(0xFF6A8759) else Pal.dim, fontSize = 12.sp,
+                modifier = Modifier.background(Pal.line, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 3.dp))
         }
     }
 
     @androidx.compose.runtime.Composable
     private fun SettingsScreen() {
-        // The panel leaves the editor visible (right half in landscape, top part in portrait, no dimming), so a theme or font change is seen as it is made.
+        // Full screen page: a theme change repaints the whole app (Pal), and Esc or the close button returns to the editor.
         androidx.compose.runtime.DisposableEffect(Unit) {
             // The soft keyboard would leave the panel a sliver of the screen; hide it while the panel is up
             // and bring it back on close if it was up, so a keyboard-first user is not forced to tap the editor.
@@ -1010,19 +1016,19 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val land = maxWidth > maxHeight
             Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSettingsUi = false })
             Column(
-                Modifier.align(if (land) Alignment.TopEnd else Alignment.TopCenter).fillMaxWidth(if (land) 0.55f else 1f).onGloballyPositioned { settingsLeftPx = if (land) it.positionInRoot().x.toInt() else Int.MAX_VALUE }.heightIn(max = if (land) maxHeight else maxHeight * 0.55f)
-                    .background(Color(0xFF252629)).border(1.dp, Color(0xFF393B40)).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
+                Modifier.fillMaxSize()
+                    .background(Pal.raised).border(1.dp, Pal.line).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Settings", color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text("Settings", color = Pal.hi, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     KpIconButton(KpIcons.CLOSE, 18.dp, "Close settings", Modifier) { showSettingsUi = false }
                 }
                 SettingsSection("Appearance")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Theme", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
+                    Text("Theme", color = Pal.text, fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
                     for (t in Syntax.themes) {
-                        Text(t, color = if (t == themeName) Color.White else Color(0xFF9DA0A8), fontSize = 12.sp,
-                            modifier = Modifier.padding(end = 6.dp).background(if (t == themeName) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(theme = t) } }.padding(horizontal = 8.dp, vertical = 3.dp))
+                        Text(t, color = if (t == themeName) Pal.hi else Pal.dim, fontSize = 12.sp,
+                            modifier = Modifier.padding(end = 6.dp).background(if (t == themeName) Pal.sel else Pal.line, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(theme = t) } }.padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                 }
                 SettingsSection("Editor")
@@ -1030,27 +1036,27 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
                 SettingsToggle("Insert spaces (off = Tab character)", insertSpacesUi) { changeSettings { it.copy(insertSpaces = !it.insertSpaces) } }
                 SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
-                SettingsToggle("Show Welcome on first launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
+                SettingsToggle("Show Welcome on launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
                 SettingsSection("Second-phone link")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    Text("New device access", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
+                    Text("New device access", color = Pal.text, fontSize = 13.sp, modifier = Modifier.padding(end = 10.dp))
                     for (opt in listOf("terminal" to "Terminal", "full" to "Project (same screen as host)")) {
-                        Text(opt.second, color = if (linkAccessDefault == opt.first) Color.White else Color(0xFF9DA0A8), fontSize = 12.sp,
-                            modifier = Modifier.padding(end = 6.dp).background(if (linkAccessDefault == opt.first) Color(0xFF2E436E) else Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(linkAccess = opt.first) } }.padding(horizontal = 8.dp, vertical = 3.dp))
+                        Text(opt.second, color = if (linkAccessDefault == opt.first) Pal.hi else Pal.dim, fontSize = 12.sp,
+                            modifier = Modifier.padding(end = 6.dp).background(if (linkAccessDefault == opt.first) Pal.sel else Pal.line, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { changeSettings { it.copy(linkAccess = opt.first) } }.padding(horizontal = 8.dp, vertical = 3.dp))
                     }
                 }
                 Text("Connections: same Wi-Fi network or a USB cable. Remote server: coming with the KeyPort server (end-to-end encrypted - the server never sees your data).",
-                    color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+                    color = Pal.dim, fontSize = 11.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 SettingsSection("Shortcuts")
                 Row(Modifier.fillMaxWidth().clickable { showSettingsUi = false; openKeybindings() }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Keyboard shortcuts (keybindings.json)", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("Ctrl+K Ctrl+S", color = Color(0xFF9DA0A8), fontSize = 11.sp)
+                    Text("Keyboard shortcuts (keybindings.json)", color = Pal.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("Ctrl+K Ctrl+S", color = Pal.dim, fontSize = 11.sp)
                 }
                 Row(Modifier.fillMaxWidth().clickable { showSettingsUi = false; openSettings() }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Edit settings.json directly", color = Color(0xFFDFE1E5), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                    Text("Ctrl+,", color = Color(0xFF9DA0A8), fontSize = 11.sp)
+                    Text("Edit settings.json directly", color = Pal.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text("Ctrl+,", color = Pal.dim, fontSize = 11.sp)
                 }
             }
         }
@@ -1112,6 +1118,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         fontSize = prefs.getFloat("font", 14f)
         wrap = prefs.getBoolean("wrap", false)
         themeName = prefs.getString("theme", "darcula") ?: "darcula"
+        Pal.name = themeName
         showWelcomeOn = prefs.getBoolean("showWelcome", true)
         linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
         Syntax.init(this, themeName)
@@ -1151,7 +1158,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                val bg = Color(0xFF1E1F22)
+                val bg = Pal.bg
                 val shortH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
                 val cfg = androidx.compose.ui.platform.LocalConfiguration.current
                 val squeezed = Squeeze.squeezed(imeShown, focus == Focus.TERMINAL, cfg.screenHeightDp, cfg.screenWidthDp)
@@ -1213,20 +1220,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                             if (!showTerm) {
                             if (!splitOn) {
-                                Box(Modifier.weight(1f).fillMaxWidth()) {
-                                    EditorPane(Modifier.fillMaxSize(), true, doc, false)
-                                    if (doc != null && Welcome.shouldShow(doc.uri == null && doc.isWelcome, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
-                                        WelcomePanel(recentNames(), Modifier.fillMaxSize(), onNever = { applySettings(settingsFromPrefs().copy(showWelcome = false)); persistSettingsFile(); closeWelcomeTabs(); toast("Welcome hidden. Settings > Show Welcome brings it back") }) { k -> runWelcomeShortcut(k) }
-                                }
+                                PaneWithWelcome(Modifier.weight(1f).fillMaxWidth(), true, doc, false)
                             } else if (wide) {
                                 Row(Modifier.weight(1f).fillMaxWidth()) {
-                                    EditorPane(Modifier.weight(1f).fillMaxHeight(), true, leftDoc, !fr)
-                                    EditorPane(Modifier.weight(1f).fillMaxHeight(), false, rightDoc, fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxHeight(), true, leftDoc, !fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxHeight(), false, rightDoc, fr)
                                 }
                             } else {
                                 Column(Modifier.weight(1f).fillMaxWidth()) {
-                                    EditorPane(Modifier.weight(1f).fillMaxWidth(), true, leftDoc, !fr)
-                                    EditorPane(Modifier.weight(1f).fillMaxWidth(), false, rightDoc, fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxWidth(), true, leftDoc, !fr)
+                                    PaneWithWelcome(Modifier.weight(1f).fillMaxWidth(), false, rightDoc, fr)
                                 }
                             }
                             }
@@ -1234,17 +1237,23 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
                                 Row(
-                                    Modifier.fillMaxWidth().semantics(mergeDescendants = false) { if (focus == Focus.TERMINAL) stateDescription = "focused" }.background(if (focus == Focus.TERMINAL) Color(0xFF2E436E) else Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 2.dp),
+                                    Modifier.fillMaxWidth().semantics(mergeDescendants = false) { if (focus == Focus.TERMINAL) stateDescription = "focused" }.background(if (focus == Focus.TERMINAL) Pal.sel else Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
                                         text = "Terminal ${termIdx + 1}/${terms.size}  ${cur.title}",
-                                        color = if (focus == Focus.TERMINAL) Color.White else Color(0xFF9DA0A8), fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
+                                        color = if (focus == Focus.TERMINAL) Pal.hi else Pal.dim, fontSize = 11.sp, maxLines = 1, fontFamily = FontFamily.Monospace,
                                         modifier = Modifier.weight(1f),
                                     )
                                     KpIconButton(KpIcons.ADD, 16.dp, "New terminal", Modifier) { newTerminal() }
                                     KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
+                                }
+                                if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
+                                    Row(Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Folders look empty: the terminal needs All files access (permission).", color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                        Text("Allow all files access", color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
+                                    }
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -1272,20 +1281,20 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                             if (focus == Focus.FIND) FindBar()
                             if (focus == Focus.GOTO) {
-                                Row(Modifier.fillMaxWidth().background(Color(0xFF393B40)), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().background(Pal.line), verticalAlignment = Alignment.CenterVertically) {
                                     Row(Modifier.weight(1f).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             text = "Go to line: ",
-                                            color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                            color = Pal.hi, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                                         )
                                         Text(
                                             text = gotoText,
-                                            color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
-                                            modifier = Modifier.background(if (gotoSelected) Color(0xFF2E436E) else Color.Transparent),
+                                            color = Pal.hi, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.background(if (gotoSelected) Pal.sel else Color.Transparent),
                                         )
                                         Text(
                                             text = "\u2588   (Enter go)",
-                                            color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                            color = Pal.hi, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                                         )
                                     }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close go to line", Modifier.padding(end = 4.dp)) { goFocus(Focus.EDITOR) }
@@ -1295,22 +1304,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 Text(
                                     text = sigText,
                                     color = Color(0xFFE8BF6A), fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 2,
-                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(horizontal = 8.dp, vertical = 4.dp),
+                                    modifier = Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
                             if (hoverText.isNotEmpty()) {
                                 Text(
                                     text = hoverText + "   (Esc closes)",
-                                    color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                                    color = Pal.hi, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                    modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                                 )
                             }
                             if (!showTerm && !squeezed) Text(
                                 text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
                                 else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
-                                color = Color(0xFFB0B3B8),
+                                color = Pal.text2,
                                 fontSize = 11.sp,
-                                modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30))
+                                modifier = Modifier.fillMaxWidth().background(Pal.panel)
                                     .padding(horizontal = 8.dp, vertical = if (shortH || squeezed) 1.dp else 4.dp)
                                     .onGloballyPositioned { statusTop = it.positionInRoot().y.toInt() },
                                 maxLines = 1,
@@ -1356,6 +1365,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
     }
 
+    /** An editor pane, with the Welcome content drawn over it when that pane's tab is a Welcome tab (each pane of a split decides for itself). */
+    @androidx.compose.runtime.Composable
+    private fun PaneWithWelcome(modifier: Modifier, primary: Boolean, doc: Doc?, focused: Boolean) {
+        Box(modifier) {
+            EditorPane(Modifier.fillMaxSize(), primary, doc, focused)
+            if (doc != null && Welcome.shouldShow(doc.uri == null && doc.isWelcome, doc.remote != null, doc.isSettings || doc.isKeys || doc.isTasks || doc.readOnly, doc.dirty, doc.content.length == 0))
+                WelcomePanel(recentNames(), Modifier.fillMaxSize(), onNever = { applySettings(settingsFromPrefs().copy(showWelcome = false)); persistSettingsFile(); closeWelcomeTabs(); toast("Welcome hidden. Settings > Show Welcome brings it back") }) { k -> runWelcomeShortcut(k) }
+        }
+    }
+
     @androidx.compose.runtime.Composable
     private fun EditorPane(modifier: Modifier, primary: Boolean, doc: Doc?, focused: Boolean) {
         androidx.compose.runtime.DisposableEffect(primary) {
@@ -1373,6 +1392,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (focus == Focus.EDITOR && !(ed.tag as? Doc)?.readOnly.let { it == true })
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0); keyboardUp = true } }
         }
+        ed.bracketScope = { docs.getOrNull(active)?.scope }
+        ed.autoBrackets = prefs.getBoolean("autoBrackets", true)
         ed.terminalOwnsFocus = { focus == Focus.TERMINAL && term != null }
         ed.redirectText = { t -> if (focus == Focus.TERMINAL) term?.let { it.typeText(t); true } ?: false else false }
         ed.redirectKey = { ev -> if (focus == Focus.TERMINAL && ev.action == KeyEvent.ACTION_DOWN) term?.let { it.onKey(ev); true } ?: false else false }
@@ -1431,6 +1452,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             },
             update = { ed ->
             if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
+            if (doc == null && (ed.tag != null || ed.isEditable)) {
+                // No file open: an empty, read-only editor (Ctrl+N or opening a file starts a tab).
+                ed.tag = null
+                ed.setText("")
+                ed.isEditable = false
+            }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
                 if (focused) snippetSession = null
@@ -1458,11 +1485,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun RemoteSidebar(rt: RemoteTree) {
         val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
-        Column(Modifier.width(sw.dp).fillMaxSize().background(Color(0xFF2B2D30))) {
+        Column(Modifier.width(sw.dp).fillMaxSize().background(Pal.panel)) {
             Text(
                 text = "SFTP " + rt.status + if (focus == Focus.TREE) "  \u25C0" else "",
                 color = Color(0xFF8FD18F), fontSize = 12.sp, maxLines = 1,
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
             )
             val state = rememberLazyListState()
             LaunchedEffect(rt.selected) { if (rt.rows.isNotEmpty()) state.animateScrollToItem((rt.selected - 3).coerceAtLeast(0)) }
@@ -1473,15 +1500,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         modifier = Modifier.fillMaxWidth()
                             .semantics(mergeDescendants = true) { stateDescription = if (row.isDir) (if (row.expanded) "folder, expanded" else "folder, collapsed") else "file" }
                             .clickable { rt.selected = i; goFocus(Focus.TREE); activateRemoteTree(i) }
-                            .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
+                            .background(if (sel) Pal.sel else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (row.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp) else Box(Modifier.size(14.dp))
-                        KpIcon(if (row.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.isDir) Color(0xFFE0B85C) else Color(0xFF9DA0A8), 16.dp, Modifier.padding(horizontal = 3.dp))
+                        if (row.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Pal.dim, 14.dp) else Box(Modifier.size(14.dp))
+                        KpIcon(if (row.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.isDir) Color(0xFFE0B85C) else Pal.dim, 16.dp, Modifier.padding(horizontal = 3.dp))
                         Text(
                             text = row.name,
-                            color = if (row.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                            color = if (row.isDir) Pal.text else Pal.text2,
                             fontSize = 13.sp, maxLines = 1,
                         )
                     }
@@ -1496,7 +1523,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** VS Code-style activity bar: the icon strip on the far left that picks the side panel. */
     @androidx.compose.runtime.Composable
     private fun ActivityBar(collapsed: Boolean = false) {
-        Column(Modifier.width(46.dp).fillMaxHeight().background(Color(0xFF252629)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        Column(Modifier.width(46.dp).fillMaxHeight().background(Pal.raised).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
             val items = listOf(
                 Triple("Files", SidePanel.EXPLORER, KpIcons.FOLDER_OPEN),
                 Triple("Search", SidePanel.SEARCH, KpIcons.SEARCH),
@@ -1509,30 +1536,30 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 Column(
                     Modifier.fillMaxWidth()
                         .clickable { if (sidebar && sidePanel == p) toggleSidebar() else showSidePanel(p) }
-                        .background(if (sidebar && sidePanel == p) Color(0xFF2E436E) else Color.Transparent)
+                        .background(if (sidebar && sidePanel == p) Pal.sel else Color.Transparent)
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val on = sidebar && sidePanel == p
-                    KpIcon(icon, if (on) Color.White else Color(0xFF9DA0A8), 22.dp)
-                    Text(label, color = if (on) Color.White else Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                    KpIcon(icon, if (on) Pal.hi else Pal.dim, 22.dp)
+                    Text(label, color = if (on) Pal.hi else Pal.dim, fontSize = 9.sp, maxLines = 1)
                 }
             }
             Column(
                 Modifier.fillMaxWidth().clickable { if (focus == Focus.PALETTE) goFocus(if (palMode == PalMode.INPUT) inputReturn else palReturn); showSettingsUi = true }.padding(vertical = 9.dp),   // the palette must not stay open behind Settings: Esc would close Settings and strand the palette with no keyboard
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
-                Text("Settings", color = Color(0xFF9DA0A8), fontSize = 9.sp, maxLines = 1)
+                KpIcon(KpIcons.SETTINGS, Pal.dim, 22.dp)
+                Text("Settings", color = Pal.dim, fontSize = 9.sp, maxLines = 1)
             }
         }
     }
 
     @androidx.compose.runtime.Composable
     private fun PanelShell(title: String, body: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-        Column(Modifier.width(panelW()).fillMaxHeight().background(Color(0xFF2B2D30))) {
-            Text(title, color = Color.White, fontSize = 12.sp, maxLines = 1,
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp))
+        Column(Modifier.width(panelW()).fillMaxHeight().background(Pal.panel)) {
+            Text(title, color = Pal.hi, fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp))
             body()
         }
     }
@@ -1545,9 +1572,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val sel = focus == Focus.PANEL && panelSel == idx
         val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         androidx.compose.runtime.LaunchedEffect(sel) { if (sel) bring.bringIntoView() }
-        Text(label, color = Color(0xFFDFE1E5), fontSize = 13.sp, maxLines = 1,
-            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bring).background(if (sel) Color(0xFF2E436E) else Color.Transparent).clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
-        if (info.isNotEmpty()) Text(info, color = Color(0xFF9DA0A8), fontSize = 10.sp, maxLines = 1,
+        Text(label, color = Pal.text, fontSize = 13.sp, maxLines = 1,
+            modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bring).background(if (sel) Pal.sel else Color.Transparent).clickable { onTap() }.padding(horizontal = 10.dp, vertical = 6.dp))
+        if (info.isNotEmpty()) Text(info, color = Pal.dim, fontSize = 10.sp, maxLines = 1,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp))
     }
 
@@ -1576,10 +1603,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }.getOrElse { err = "not a git repo (${it.javaClass.simpleName})"; null }
             }
             PanelRow("Refresh") { gitTick++ }
-            if (err.isNotEmpty()) Text(err, color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+            if (err.isNotEmpty()) Text(err, color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
             val list = changes
             if (err.isEmpty() && list != null) {
-                if (list.isEmpty()) Text("Clean working tree", color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                if (list.isEmpty()) Text("Clean working tree", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 PanelRow("Commit staged...", "") {
                     promptInput("Commit message") { msg ->
                         Thread({ runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }; runOnUiThread { gitTick++ } }, "git-commit").start()
@@ -1620,11 +1647,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val tick = linkTick
             PanelRow(if (linkHost.running) "Close the room" else "Pair devices (room code)...", "") { toggleLinkPairing(); linkTick++ }
             if (linkHost.running) {
-                Text("Room code: ${linkHost.code}", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
+                Text("Room code: ${linkHost.code}", color = Pal.hi, fontSize = 14.sp, modifier = Modifier.padding(10.dp))
                 Text("New devices: " + if (linkHost.roomAccess == LinkProtocol.ACCESS_FULL) "Project (same screen as host)" else "Terminal",
-                    color = Color(0xFF9DA0A8), fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                    color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 10.dp))
                 val devs = linkHost.devices()
-                if (devs.isEmpty()) Text("No devices linked yet", color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+                if (devs.isEmpty()) Text("No devices linked yet", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 for ((id, name, level) in devs) {
                     PanelRow("$name - " + if (level == LinkProtocol.ACCESS_FULL) "Project" else "Terminal", "tap to switch mode") {
                         linkHost.setAccess(id, if (level == LinkProtocol.ACCESS_FULL) LinkProtocol.ACCESS_TERMINAL else LinkProtocol.ACCESS_FULL); linkTick++
@@ -1638,14 +1665,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun Sidebar(ws: Workspace?) {
         val sw = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * 0.28f).coerceIn(160f, 360f)
-        Column(Modifier.width(sw.dp).fillMaxSize().background(Color(0xFF2B2D30))) {
+        Column(Modifier.width(sw.dp).fillMaxSize().background(Pal.panel)) {
             Text(
                 text = (ws?.name ?: "No folder") + if (focus == Focus.TREE) "  \u25C0" else "",
-                color = Color.White, fontSize = 12.sp, maxLines = 1,
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                color = Pal.hi, fontSize = 12.sp, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
             )
             if (ws == null) {
-                Text("Ctrl+Shift+O to open a folder", color = Color(0xFF9DA0A8), fontSize = 12.sp, modifier = Modifier.padding(8.dp))
+                Text("Ctrl+Shift+O to open a folder", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
                 return
             }
             val state = rememberLazyListState()
@@ -1657,15 +1684,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         modifier = Modifier.fillMaxWidth()
                             .semantics(mergeDescendants = true) { stateDescription = if (row.entry.isDir) (if (row.expanded) "folder, expanded" else "folder, collapsed") else "file" }
                             .clickable { ws.selected = i; goFocus(Focus.TREE); activateTree(i) }
-                            .background(if (sel) Color(0xFF2E436E) else Color.Transparent)
+                            .background(if (sel) Pal.sel else Color.Transparent)
                             .padding(start = (8 + row.depth * 12).dp, top = 3.dp, bottom = 3.dp, end = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (row.entry.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp) else Box(Modifier.size(14.dp))
-                        KpIcon(if (row.entry.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.entry.isDir) Color(0xFFE0B85C) else Color(0xFF9DA0A8), 16.dp, Modifier.padding(horizontal = 3.dp))
+                        if (row.entry.isDir) KpIcon(if (row.expanded) KpIcons.EXPAND_MORE else KpIcons.CHEVRON_RIGHT, Pal.dim, 14.dp) else Box(Modifier.size(14.dp))
+                        KpIcon(if (row.entry.isDir) (if (row.expanded) KpIcons.FOLDER_OPEN else KpIcons.FOLDER) else KpIcons.FILE, if (row.entry.isDir) Color(0xFFE0B85C) else Pal.dim, 16.dp, Modifier.padding(horizontal = 3.dp))
                         Text(
                             text = row.entry.name,
-                            color = if (row.entry.isDir) Color(0xFFDFE1E5) else Color(0xFFB0B3B8),
+                            color = if (row.entry.isDir) Pal.text else Pal.text2,
                             fontSize = 13.sp, maxLines = 1,
                         )
                     }
@@ -1932,6 +1959,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
+            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
                 if (idx < docs.size) { active = idx }
@@ -2424,6 +2452,24 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return path.takeIf { java.io.File(it).isDirectory }
     }
 
+    private fun openAllFilesSettings() {
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
+            .onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
+    }
+
+    private fun maybeAskAllFiles(force: Boolean) {
+        val granted = allFilesGranted()
+        if (force) { if (granted) toast("All-files access is on") else openAllFilesSettings(); return }
+        if (!AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), prefs.getBoolean("allfiles_asked", false))) return
+        prefs.edit().putBoolean("allfiles_asked", true).apply()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Allow all files access?")
+            .setMessage("So the terminal can read and run the files in your /sdcard project folder, KeyPort needs All files access. You can change this later in Settings.")
+            .setPositiveButton("Allow") { _, _ -> openAllFilesSettings() }
+            .setNegativeButton("Not now", null)
+            .show()
+    }
+
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
         p.projectPathProvider = { projectFsPath() }
         p.onNotice = { toast(it) }
@@ -2498,6 +2544,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ws.loadRoot()
         workspace = ws
         sidebar = true
+        window.decorView.post { maybeAskAllFiles(false) }
         if (remember) {
             prefs.edit().putString("tree", uri.toString()).apply()
             goFocus(Focus.TREE)
@@ -3270,6 +3317,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize); it?.tabWidth = tabSize; it?.setWordwrap(wrap, true, true) }
         if (s.theme != themeName && s.theme in Syntax.themes) {
             themeName = s.theme
+            Pal.name = s.theme
             Syntax.setTheme(s.theme)
             listOfNotNull(ed1, ed2).forEach { ed -> ed.colorScheme = Syntax.colorScheme(); ((ed.tag as? Doc) ?: docs.getOrNull(active))?.let { ed.setEditorLanguage(editorLanguage(it)) } }   // both split panes, live
             prefs.edit().putString("theme", s.theme).apply()
@@ -3321,6 +3369,25 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             } catch (e: Exception) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
+    }
+
+    private fun selectEnclosingBrackets() {
+        val ed = editor ?: return
+        val str = ed.text.toString()
+        val sc = docs.getOrNull(active)?.scope
+        val p = EditOps.commentPrefix(sc)?.trim()
+        val mask = BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
+        val r = BracketTools.selectEnclosing(str, ed.cursor.left, ed.cursor.right, mask) ?: run { toast("No enclosing brackets"); return }
+        val a = ed.text.indexer.getCharPosition(r.first)
+        val b = ed.text.indexer.getCharPosition(r.second)
+        ed.setSelectionRegion(a.line, a.column, b.line, b.column)
+    }
+
+    private fun toggleAutoBrackets() {
+        val ed = editor as? KpEditor ?: return
+        ed.autoBrackets = !ed.autoBrackets
+        prefs.edit().putBoolean("autoBrackets", ed.autoBrackets).apply()
+        toast("Auto-close brackets " + (if (ed.autoBrackets) "on" else "off"))
     }
 
     private fun jumpBracket() {
@@ -4135,9 +4202,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
     }
 
-    /** The first tab of a start with nothing to restore: Welcome once on the very first launch (unless turned off), a blank tab after that. */
+    /** The first tab of a start with nothing to restore: Welcome on every such start unless "Don't show this again" turned it off (showWelcome=false). Closing it never persists anything. */
     private fun startDoc() {
-        if (showWelcomeOn && !prefs.getBoolean("welcomeSeen", false)) { prefs.edit().putBoolean("welcomeSeen", true).apply(); newDoc(true) } else newDoc(false)
+        if (showWelcomeOn) newDoc(true)
+        // Otherwise nothing opens: an empty editor, like any editor with no files.
     }
 
     private fun closeWelcomeTabs() {
@@ -4170,6 +4238,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun cycleTheme() {
         val next = Syntax.themes[(Syntax.themes.indexOf(themeName) + 1) % Syntax.themes.size]
         themeName = next
+        Pal.name = next
         Syntax.setTheme(next)
         editor?.let { ed ->
             ed.colorScheme = Syntax.colorScheme()
@@ -4189,8 +4258,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         snippetSession = null
         lspClose(doc)
         docs.removeAt(active)
-        if (docs.isEmpty()) newDoc(false)   // closing Welcome (or the last tab) leaves a blank tab, never a new Welcome
-        active = active.coerceAtMost(docs.size - 1)
+        // Closing Welcome (or the last tab) leaves an empty editor: no tab is created and none comes back.
+        active = active.coerceAtMost(docs.size - 1).coerceAtLeast(0)
+        if (docs.isEmpty()) { cursorText = ""; crumbs = "" }
         editor?.tag = null // force reload of the new active doc
     }
 
@@ -4480,6 +4550,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     override fun onResume() {
         super.onResume()
+        refreshAllFiles()
         handler.removeCallbacks(hotTick)
         handler.postDelayed(hotTick, 5000)
     }

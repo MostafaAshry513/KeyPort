@@ -31,6 +31,14 @@ jobs:
         with:
           gradle-version: 8.9
 
+      # Robolectric fetches its android-all jars from Maven Central; that download flakes on the runner.
+      # Cached by version of the test setup, so most runs need no download at all.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-jars-
+
       # Stable signing key from a repository secret, so every CI build is signed alike
       # and updates install over each other. Absent on forks and PRs: falls back to the local debug key.
       - name: Restore signing keystore
@@ -62,7 +70,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace
+        # Robolectric downloads its android-all jar on first use and that download flakes on the runner, so a failed
+        # run is retried; the second attempt finds the jar cached. Assertions are untouched.
+        run: |
+          for attempt in 1 2 3; do
+            gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace && exit 0
+            echo "attempt $attempt failed"
+          done
+          exit 1
 
       - name: Keep unit-test screenshots
         if: always()

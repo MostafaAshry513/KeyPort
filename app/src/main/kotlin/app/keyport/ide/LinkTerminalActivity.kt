@@ -52,6 +52,7 @@ class LinkTerminalActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Pal.load(this)
         if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             val h = intent?.getStringExtra("kp_link_host")
             if (!h.isNullOrBlank()) {
@@ -74,23 +75,23 @@ class LinkTerminalActivity : Activity() {
     private fun showPairing(status: String) {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF1E1F22.toInt())
+            setBackgroundColor(Pal.bgI)
             val pad = (24 * resources.displayMetrics.density).toInt()
             setPadding(pad, pad * 2, pad, pad)
         }
-        val title = TextView(this).apply { text = "KeyPort Terminal"; textSize = 20f; setTextColor(0xFFFFFFFF.toInt()) }
-        val statusTv = TextView(this).apply { text = status; textSize = 13f; setTextColor(0xFF9DA0A8.toInt()); setPadding(0, 24, 0, 24) }
+        val title = TextView(this).apply { text = "KeyPort Terminal"; textSize = 20f; setTextColor(Pal.hiI) }
+        val statusTv = TextView(this).apply { text = status; textSize = 13f; setTextColor(Pal.dimI); setPadding(0, 24, 0, 24) }
         statusView = statusTv
         val field = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            hint = "123456"; setHintTextColor(0xFF6B6E73.toInt()); setTextColor(0xFFFFFFFF.toInt())
+            hint = "123456"; setHintTextColor(Pal.dimI); setTextColor(Pal.hiI)
             setText(code)
         }
         // Connection type: Wi-Fi discovery, a USB cable (tethering), or the coming relay server.
         val group = android.widget.RadioGroup(this).apply { orientation = android.widget.RadioGroup.VERTICAL }
-        val wifi = android.widget.RadioButton(this).apply { text = "Same Wi-Fi network"; textSize = 13f; setTextColor(0xFFDFE1E5.toInt()); id = 1 }
-        val usb = android.widget.RadioButton(this).apply { text = "USB cable (USB tethering)"; textSize = 13f; setTextColor(0xFFDFE1E5.toInt()); id = 2 }
-        val remote = android.widget.RadioButton(this).apply { text = "Remote server (coming with the KeyPort server)"; textSize = 13f; setTextColor(0xFF6B6E73.toInt()); id = 3; isEnabled = false }   // not available yet: unselectable
+        val wifi = android.widget.RadioButton(this).apply { text = "Same Wi-Fi network"; textSize = 13f; setTextColor(Pal.textI); id = 1 }
+        val usb = android.widget.RadioButton(this).apply { text = "USB cable (USB tethering)"; textSize = 13f; setTextColor(Pal.textI); id = 2 }
+        val remote = android.widget.RadioButton(this).apply { text = "Remote server (coming with the KeyPort server)"; textSize = 13f; setTextColor(Pal.dimI); id = 3; isEnabled = false }   // not available yet: unselectable
         group.addView(wifi); group.addView(usb); group.addView(remote)
         group.check(1)
         val button = Button(this).apply { text = "Link" }
@@ -104,7 +105,7 @@ class LinkTerminalActivity : Activity() {
         }
         val exit = Button(this).apply { text = "Close"; setOnClickListener { finish() } }   // on-screen exit (hardware Back also works)
         layout.addView(title); layout.addView(statusTv); layout.addView(field); layout.addView(group); layout.addView(button); layout.addView(exit)
-        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true; setBackgroundColor(0xFF1E1F22.toInt()); addView(layout) }   // landscape: the form scrolls instead of clipping
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true; setBackgroundColor(Pal.bgI); addView(layout) }   // landscape: the form scrolls instead of clipping
         setContentView(scroll)
     }
 
@@ -323,7 +324,7 @@ class LinkTerminalActivity : Activity() {
 class LinkTermView(ctx: Context, private val sink: (ByteArray) -> Unit) : View(ctx) {
     private var screen: LinkProtocol.Screen? = null
     private val paint = Paint().apply {
-        color = 0xFFDFE1E5.toInt()
+        color = Pal.textI
         textSize = 14f * ctx.resources.displayMetrics.scaledDensity
         typeface = Fonts.mono(ctx)
         isAntiAlias = true
@@ -332,7 +333,7 @@ class LinkTermView(ctx: Context, private val sink: (ByteArray) -> Unit) : View(c
     val charW = paint.measureText("M").coerceAtLeast(1f)
     val lineH = paint.fontSpacing.coerceAtLeast(1f)
 
-    init { setBackgroundColor(0xFF1E1F22.toInt()) }
+    init { setBackgroundColor(Pal.bgI) }
 
     /** Rotation keeps the activity alive (configChanges), so size changes arrive here: tell the activity. */
     var onResize: ((Int, Int) -> Unit)? = null
@@ -420,7 +421,7 @@ class LinkMirrorView(
     private var bmp: android.graphics.Bitmap? = null
     private val dst = android.graphics.RectF()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-    private val msg = Paint().apply { color = 0xFFDFE1E5.toInt(); textSize = 14f * ctx.resources.displayMetrics.scaledDensity; isAntiAlias = true }
+    private val msg = Paint().apply { color = Pal.textI; textSize = 14f * ctx.resources.displayMetrics.scaledDensity; isAntiAlias = true }
     private var touching = false
 
     init { setBackgroundColor(0xFF000000.toInt()); isFocusable = true; isFocusableInTouchMode = true }
