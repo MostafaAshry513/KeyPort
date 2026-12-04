@@ -31,6 +31,14 @@ jobs:
         with:
           gradle-version: 8.9
 
+      # Robolectric fetches its android-all jars from Maven Central; that download flakes on the runner.
+      # Cached by version of the test setup, so most runs need no download at all.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: robolectric-jars-
+
       # Stable signing key from a repository secret, so every CI build is signed alike
       # and updates install over each other. Absent on forks and PRs: falls back to the local debug key.
       - name: Restore signing keystore
