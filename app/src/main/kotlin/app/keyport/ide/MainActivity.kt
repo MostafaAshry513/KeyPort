@@ -1303,6 +1303,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ed.setTextSize(fontSize)
         ed.tabWidth = tabSize
         ed.props.stickyScroll = true
+        // Re-decide sticky scroll whenever the editor's bounds change (see KpEditor.syncStickyToViewport;
+        // the font size path calls the same check from setTextSize).
+        ed.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> ed.syncStickyToViewport() }
         ed.isHighlightCurrentLine = true
         ed.setWordwrap(wrap, true, true)
         ed.typefaceText = Fonts.mono(this@MainActivity)
