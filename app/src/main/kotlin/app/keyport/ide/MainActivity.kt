@@ -1884,8 +1884,6 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 return true
             }
         }
-        // The release of the select-enclosing chord must not reach the editor (it would commit a control character over the new selection).
-        if (event.action == KeyEvent.ACTION_UP && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && event.isCtrlPressed && event.isAltPressed && !event.isShiftPressed && focus == Focus.EDITOR) return true
         if (event.action == KeyEvent.ACTION_DOWN) {
             val ctrl = event.isCtrlPressed
             val alt = event.isAltPressed
