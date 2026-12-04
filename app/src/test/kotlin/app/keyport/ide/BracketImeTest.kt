@@ -118,4 +118,15 @@ class BracketImeTest {
         ic.deleteSurroundingText(1, 0)
         assertEquals("call (a)", ed.text.toString().takeLast(8))
     }
+
+    @Test fun controlCharacterCommitLeavesTheSelectionAlone() {
+        val ed = build("a[b]c")
+        ed.setSelectionRegion(0, 2, 0, 3)
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("\u001d", 1)
+        assertEquals("a[b]c", ed.text.toString())
+        assertEquals(2, ed.cursor.left); assertEquals(3, ed.cursor.right)
+        ic.commitText("\n", 1)   // newline and tab are still text
+        assertEquals("a[\n]c", ed.text.toString())
+    }
 }

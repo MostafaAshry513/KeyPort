@@ -99,6 +99,8 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     override fun commitText(text: CharSequence, applyAutoIndent: Boolean, applySymbolCompletion: Boolean) {
+        // A chord such as Ctrl+Alt+] can reach the editor as a control character (U+001D) committed by the keyboard: never insert one over the selection.
+        if (text.isNotEmpty() && text.all { it < ' ' && it != '\n' && it != '\t' }) return
         if (autoBrackets && !active && !inBracketOp && text.isNotEmpty() && bracketCommit(text)) return
         // Sora's own symbol pairing is off: the bracket helpers above are the only auto-close.
         super.commitText(text, applyAutoIndent, false)
