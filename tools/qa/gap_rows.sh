@@ -268,6 +268,18 @@ else
   res GAP-FLING-DRAG "caret on Ln 6 (Ctrl+Home, five Down), view flung thousands of px down (frame difference $FM1 and $FM2, expect >= 0.05); then a 100 px drag over 300 ms and over 800 ms (no tap before it, so the caret stays above the viewport); the one tap that follows lands on Ln $FD1 and Ln $FD2, expect >= 40 each. A drag that snaps the view to the caret row (offset 240) lands the tap near Ln 10-15, which is the owner's probe. Must be RED on main (probe: 13 writes from EditorAutoCompletion:336) and green on the merge" $([ "${FD1:-0}" -ge 40 ] && [ "${FD2:-0}" -ge 40 ] && echo 1 || echo 0) "fd1.xml fd2.xml fd*-a*.raw gap-fling-drag.png"
 fi
 
+# ---- GAP-WELCOME-RELAUNCH: a Welcome tab the user closed must not come back after the app restarts -------
+# Fresh install shows Welcome (guard). Ctrl+W closes it; force-stop and relaunch WITHOUT clearing data: no Welcome tab again
+# (his report: it respawned). Status bar must still read Ln 1, Col 1 and the app must be alive.
+fresh clear; sleep 2
+texts wr0 >/dev/null; WR0=$(grep -c 'text="Welcome"' "$OUT/wr0.xml")
+ctrl w; sleep 2
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6
+texts wr1 >/dev/null; WR1=$(grep -c 'text="Welcome"' "$OUT/wr1.xml"); WRU=$(grep -c 'untitled' "$OUT/wr1.xml"); shot gap-welcome-relaunch
+if [ "${WR0:-0}" -lt 1 ]; then resn GAP-WELCOME-RELAUNCH "fresh install showed no Welcome tab (nodes $WR0, expect 1+): setup failed" 0 "wr0.xml"
+else res GAP-WELCOME-RELAUNCH "Welcome shown on first launch (nodes $WR0, expect 1+), closed with Ctrl+W, app force-stopped and relaunched without clearing data: Welcome nodes $WR1 (expect 0), untitled nodes $WRU (expect 0, no auto-created tab), app alive. If the product decision is that Welcome shows on every launch until Don't show again, this row's expectation must change; it follows the settled verdict (empty editor, no auto-created tab, no respawn)" $([ "$WR1" = 0 ] && [ "$WRU" = 0 ] && alive && echo 1 || echo 0) "wr0.xml wr1.xml gap-welcome-relaunch.png"
+fi
+
 # ---- GAP-APK-ABI: the 32-bit build (his Infinix Smart 5 is ARMv7; the first build would not install) ---------
 # Static check on the exact APK, no device: every native lib present for arm64-v8a, armeabi-v7a and x86_64, ELF class and
 # machine match the folder, busybox and the Python runtime present per ABI. Packaging only: runtime on ARMv7 stays MANUAL.
