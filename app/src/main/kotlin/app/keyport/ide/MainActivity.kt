@@ -778,7 +778,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
     private var allFilesOk by mutableStateOf(true)
-    private fun refreshAllFiles() { allFilesOk = android.os.Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager() }
+    private fun allFilesGranted(): Boolean = android.os.Build.VERSION.SDK_INT < 30 || runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(true)
+    private fun refreshAllFiles() { allFilesOk = allFilesGranted() }
     private var openMenu by mutableStateOf<String?>(null)
     private var menuSel by mutableIntStateOf(0)
     private fun menuItems(g: String) = commands.filter { menuGroupOf(it.name) == g }
@@ -2457,7 +2458,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun maybeAskAllFiles(force: Boolean) {
-        val granted = android.os.Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager()
+        val granted = allFilesGranted()
         if (force) { if (granted) toast("All-files access is on") else openAllFilesSettings(); return }
         if (!AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), prefs.getBoolean("allfiles_asked", false))) return
         prefs.edit().putBoolean("allfiles_asked", true).apply()
