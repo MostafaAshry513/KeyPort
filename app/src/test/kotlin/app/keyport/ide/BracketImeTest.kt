@@ -104,4 +104,18 @@ class BracketImeTest {
         ic.commitText("(", 1)
         assertEquals("a(\nb(", ed.text.toString())
     }
+
+    @Test fun largeDocumentStillPairsAtTheCaret() {
+        val big = "x = 1\n".repeat(60_000)   // 360k chars: only the lines around the caret are looked at
+        val ed = build(big + "call ")
+        val end = ed.text.length
+        val p = ed.text.indexer.getCharPosition(end)
+        ed.setSelection(p.line, p.column)
+        val ic = ed.onCreateInputConnection(EditorInfo())!!
+        ic.commitText("(", 1); ic.commitText("a", 1); ic.commitText(")", 1)
+        assertEquals("call (a)".replace("call (", "call ("), ed.text.toString().takeLast(8))
+        ic.commitText("[", 1)
+        ic.deleteSurroundingText(1, 0)
+        assertEquals("call (a)", ed.text.toString().takeLast(8))
+    }
 }
