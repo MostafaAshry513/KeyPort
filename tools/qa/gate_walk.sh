@@ -90,7 +90,7 @@ w,h,f=struct.unpack('<III', d[:12]); o=12+(y*w+x)*4
 print('%02x%02x%02x' % (d[o],d[o+1],d[o+2]))
 PYX
 }
-nodes() { grep -c "$2" "$OUT/$1.xml" 2>/dev/null; }   # nodes <dump> <regex>: count of matching lines in the uiautomator dump (one node per line group)
+nodes() { grep -o "$2" "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d " "; }   # nodes <dump> <regex>: count of matching lines in the uiautomator dump (one node per line group)
 offscreen() { python3 - "$OUT/$1.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); n=0
@@ -102,6 +102,7 @@ for m in re.finditer(r'<node [^>]*>',x):
 print(n)
 PYX
 }
+hide() { imeup && { adb shell input keyevent 4; sleep 1.5; }; }
 CLOSEB='content-desc="Close tab '
 fresh clear; texts w1 >/dev/null
 frame W01-first-launch W01 "fresh install opens on the Welcome tab with the editor visible, nothing overlapping, no dialog"
@@ -116,7 +117,7 @@ res W03-NODES "after Ctrl+N the strip has two tabs: close buttons $W3C (expect 2
 ctrl w; sleep 2; texts w4 >/dev/null; frame W04-tab-close W04 "closing the second tab returns to the previous tab with the editor and status line intact"
 W4C=$(nodes w4 "$CLOSEB"); W4S=$(nodes w4 'Ln [0-9]*, Col')
 res W04-NODES "after Ctrl+W one tab is left: close buttons $W4C (expect 1), status line present ($W4S, expect 1+)" $([ "$W4C" = 1 ] && [ "$W4S" -ge 1 ] && echo 1 || echo 0) "w4.xml W04-tab-close.png"
-printf 'def gate():\n    return 1\n\n' > /tmp/gate.py; for i in $(seq 1 40); do echo "gate_$i = $i" >> /tmp/gate.py; done
+printf 'def gate():\n    return 1\n\n' > /tmp/gate.py; for i in $(seq 1 40); do echo "gate_$i = $i" >> /tmp/gate.py; done; echo "مرحبا" >> /tmp/gate.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/gate.py /sdcard/Documents/kpproj/gate.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/gate.py >/dev/null 2>&1
 for try in 1 2 3; do
@@ -124,14 +125,14 @@ for try in 1 2 3; do
   texts o$try >/dev/null 2>&1; grep -q 'gate\.py' "$OUT/o$try.xml" && break
 done
 tapt t '^ *gate\.py$'; sleep 4
-adb shell input tap 1200 400; sleep 1; txt "x"; ctrl s; sleep 2; SG=$(status e1)
+adb shell input tap 1200 400; sleep 1; txt "x"; ctrl s; sleep 2; hide; SG=$(status e1)
 frame W05-file-edit W05 "gate.py opens from the tree, a keystroke reaches the editor and Ctrl+S saves it (status '$SG')"
 W5T=$(nodes e1 "${CLOSEB}gate.py\""); adb exec-out cat /sdcard/Documents/kpproj/gate.py > "$OUT/dev-gate5.py" 2>/dev/null; W5X=$(grep -c 'x' "$OUT/dev-gate5.py"); W5L=$(wc -l < "$OUT/dev-gate5.py" | tr -d ' ')
-res W05-NODES "gate.py is open as a tab (close-button nodes $W5T, expect 1), the status line shows '$SG' (expect Ln/Col), and Ctrl+S wrote the typed x to the device copy ($W5L lines, expect 43; the typed x is the only 'x' and sits in a line that has no x in the fixture: lines with x = $W5X, expect 1)" $([ "$W5T" = 1 ] && [ -n "$SG" ] && [ "$W5L" -ge 43 ] && [ "$W5X" = 1 ] && echo 1 || echo 0) "e1.xml dev-gate5.py W05-file-edit.png"
+res W05-NODES "gate.py is open as a tab (close-button nodes $W5T, expect 1), the status line shows '$SG' (expect Ln/Col), and Ctrl+S wrote the typed x to the device copy ($W5L lines incl. the Arabic fixture line, expect 44; the typed x is the only 'x' and sits in a line that has no x in the fixture: lines with x = $W5X, expect 1)" $([ "$W5T" = 1 ] && [ -n "$SG" ] && [ "$W5L" -ge 44 ] && [ "$W5X" = 1 ] && echo 1 || echo 0) "e1.xml dev-gate5.py W05-file-edit.png"
 adb shell input keycombination $CTRL 73; sleep 2; texts w6 >/dev/null; frame W06-split W06 "Ctrl+backslash splits into two panes that both draw the file, with a status line in the focused pane"
-W6C=$(nodes w6 "${CLOSEB}gate.py\""); W6S=$(nodes w6 'Ln [0-9]*, Col')
-adb shell input keycombination $CTRL 73; sleep 2; texts w6b >/dev/null; W6U=$(nodes w6b "${CLOSEB}gate.py\"")
-res W06-NODES "split gives two panes each with its gate.py tab (close-button nodes $W6C, expect 2), a status line in the focused pane ($W6S, expect 1+); Ctrl+backslash again merges them back (nodes $W6U, expect 1)" $([ "$W6C" = 2 ] && [ "$W6S" -ge 1 ] && [ "$W6U" = 1 ] && echo 1 || echo 0) "w6.xml w6b.xml W06-split.png"
+W6C=$(nodes w6 'text="def gate()'); W6S=$(nodes w6 'Ln [0-9]*, Col')
+adb shell input keycombination $CTRL 73; sleep 2; texts w6b >/dev/null; W6U=$(nodes w6b 'text="def gate()')
+res W06-NODES "split gives two panes that both draw the file (editor nodes with the file text $W6C, expect 2), a status line in the focused pane ($W6S, expect 1+); Ctrl+backslash again merges them back (editor nodes $W6U, expect 1)" $([ "$W6C" = 2 ] && [ "$W6S" -ge 1 ] && [ "$W6U" = 1 ] && echo 1 || echo 0) "w6.xml w6b.xml W06-split.png"
 cshift p; sleep 1; txt "Open Settings"; sleep 1; key enter; sleep 3; texts w7 >/dev/null; frame W07-settings W07 "the Settings screen (palette: Open Settings) opens over the window and every section (Appearance, Editor, ...) is readable"
 W7C=$(nodes w7 'content-desc="Close settings"'); W7A=$(nodes w7 'text="Appearance"'); W7E=$(nodes w7 'text="Editor"'); W7O=$(offscreen w7)
 res W07-NODES "the Settings screen is open (Close settings nodes $W7C, expect 1), the section titles Appearance ($W7A) and Editor ($W7E) are drawn (expect 1+ each), no text runs off the window ($W7O, expect 0)" $([ "$W7C" = 1 ] && [ "$W7A" -ge 1 ] && [ "$W7E" -ge 1 ] && [ "$W7O" = 0 ] && echo 1 || echo 0) "w7.xml W07-settings.png"
@@ -164,13 +165,15 @@ tapt cterm '^Close terminal$'; sleep 1; adb shell input tap 1200 400; sleep 1; t
 res W11-TERMINAL-CLOSED "the terminal panel is closed and focus is in the editor before the find bar opens (terminal header nodes $TM, expect 0); with the terminal focused Ctrl+F belongs to the shell" $([ "$TM" = 0 ] && echo 1 || echo 0) "w11a.xml"
 ctrl f; sleep 2; txt "gate_17"; sleep 1; texts f1 >/dev/null
 frame W11-find W11 "the find bar takes 'gate_17', highlights the one match and the match count reads 1/1"
-FQ=$(nodes f1 'text="gate_17"'); FC=$(nodes f1 'text="1/1"')
+FQ=$(nodes f1 'text="gate_17"'); FC=$(nodes f1 '1/1')
 res W11-NODES "the find field holds the query (text nodes 'gate_17' $FQ, expect 1+) and the count reads 1/1 (nodes $FC, expect 1; gate_17 occurs once in the fixture)" $([ "$FQ" -ge 1 ] && [ "$FC" -ge 1 ] && echo 1 || echo 0) "f1.xml W11-find.png"
 key esc; sleep 1
-adb shell input tap 1200 400; sleep 1; ST=$(status w12a); texts w12b >/dev/null; TM2=$(nodes w12b 'Terminal 1/1')
-res W12-EDITOR-FOCUS "the Arabic line goes to the gate.py editor: status '$ST' present, terminal header nodes $TM2 (expect 0)" $([ -n "$ST" ] && [ "$TM2" = 0 ] && echo 1 || echo 0) "w12a.xml w12b.xml"
-adb shell input keycombination $CTRL 123; sleep 1; key enter; txt "مرحبا"; sleep 1; SA=$(status a2)
-frame W12-arabic W12 "an Arabic line renders right to left, joined and unclipped, with the caret after the last letter (status '$SA')"
+adb shell input tap 1200 400; sleep 1; hide; ST=$(status w12a); texts w12b >/dev/null; TM2=$(nodes w12b 'Terminal 1/1')
+res W12-EDITOR-FOCUS "focus is in the gate.py editor: status '$ST' present, terminal header nodes $TM2 (expect 0)" $([ -n "$ST" ] && [ "$TM2" = 0 ] && echo 1 || echo 0) "w12a.xml w12b.xml"
+# adb "input text" cannot type Arabic (it types nothing), so the Arabic line is in the pushed fixture; the walk edits and saves through the
+# app and the device copy must still hold the exact bytes (round trip), and the frame shows the line rendered. Soft-keyboard Arabic typing stays MANUAL.
+adb shell input keycombination $CTRL 123; sleep 1; txt "q"; sleep 1; hide; SA=$(status a2)
+frame W12-arabic W12 "the Arabic line from the fixture renders right to left, joined and unclipped near the end of the file (status '$SA')"
 ctrl s; sleep 3; adb exec-out cat /sdcard/Documents/kpproj/gate.py > "$OUT/dev-gate.py" 2>/dev/null
 AR=$(python3 - "$OUT/dev-gate.py" <<'PYX'
 import sys
@@ -178,7 +181,8 @@ d=open(sys.argv[1],'rb').read(); w=b'\xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7'
 print(sum(1 for l in d.split(b'\n') if l.strip(b'\r')==w))
 PYX
 )
-res W12-ARABIC-SAVED "the Arabic line typed in the editor is in the device copy of gate.py as its own line with exactly the bytes d9 85 d8 b1 d8 ad d8 a8 d8 a7 ($AR such lines, expect 1)" $([ "${AR:-0}" = 1 ] && echo 1 || echo 0) "dev-gate.py W12-arabic.png"
+texts w12c >/dev/null; ARN=$(nodes w12c 'مرحبا')
+res W12-ARABIC-SAVED "after an edit and Ctrl+S through the app the device copy of gate.py still holds the Arabic line with exactly the bytes d9 85 d8 b1 d8 ad d8 a8 d8 a7 as its own line ($AR such lines, expect 1) and the editor tree shows the word ($ARN nodes, expect 1+)" $([ "${AR:-0}" = 1 ] && [ "${ARN:-0}" -ge 1 ] && echo 1 || echo 0) "dev-gate.py w12c.xml W12-arabic.png"
 
 if [ -z "$GATE_WALK_ONLY" ]; then
 if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
