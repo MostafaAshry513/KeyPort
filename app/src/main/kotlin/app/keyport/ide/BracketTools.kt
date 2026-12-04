@@ -116,9 +116,9 @@ object BracketTools {
     fun autoClose(text: String, caret: Int, typed: Char): TextEdit? {
         val next = text.getOrNull(caret)
         val prev = text.getOrNull(caret - 1)
-        if (typed in CLOSE && next == typed) return TextEdit(caret, caret + 1, "", caret + 1) // type-over
+        if (typed in CLOSE && next == typed) return TextEdit(caret, caret, "", caret + 1) // type-over
         if (typed in QUOTES) {
-            if (next == typed) return TextEdit(caret, caret + 1, "", caret + 1)
+            if (next == typed) return TextEdit(caret, caret, "", caret + 1)
             if (prev != null && (isWordChar(prev) || prev == typed)) return null // apostrophe / """ start
             if (next != null && isWordChar(next)) return null
             return TextEdit(caret, caret, "$typed$typed", caret + 1)
@@ -158,5 +158,29 @@ object BracketTools {
         val indent = text.substring(ls, caret).takeWhile { it == ' ' || it == '\t' }
         val ins = "\n$indent$indentUnit\n$indent"
         return TextEdit(caret, caret, ins, caret + 1 + indent.length + indentUnit.length)
+    }
+
+    /**
+     * Range to select for "select enclosing brackets", growing on each call: the inside of the innermost pair,
+     * then the pair with its brackets, then the next pair out. Returns (start,end) or null.
+     */
+    fun selectEnclosing(text: String, selStart: Int, selEnd: Int, mask: BooleanArray = codeMask(text)): Pair<Int, Int>? {
+        val (o, c) = enclosingIn(text, selStart, selEnd, mask) ?: return null
+        return if (selStart == o + 1 && selEnd == c) o to c + 1 else o + 1 to c
+    }
+
+    private fun enclosingIn(text: String, caret: Int, end: Int, mask: BooleanArray): Pair<Int, Int>? {
+        val stack = ArrayDeque<Int>()
+        for (i in 0 until minOf(caret, text.length)) {
+            if (!mask[i]) continue
+            if (text[i] in OPEN) stack.addLast(i)
+            else if (text[i] in CLOSE && stack.isNotEmpty() && OPEN.indexOf(text[stack.last()]) == CLOSE.indexOf(text[i])) stack.removeLast()
+        }
+        while (stack.isNotEmpty()) {
+            val o = stack.removeLast()
+            val c = findMatch(text, o, mask)
+            if (c != null && c >= end) return o to c
+        }
+        return null
     }
 }
