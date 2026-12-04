@@ -166,18 +166,18 @@ res BRACKET-SURROUND "landscape, keyboard $IME3 (must be up): the word 'word' se
 at 4 $((${#U}+4))
 adb shell input keycombination $CTRL $ALT 72; sleep 1
 txt "Z"; ctrl s; sleep 2; devfile
-EN1=$(grep -c "^i$U(a\[Z\]c)\$" "$OUT/dev-br.js")
+EN1=$(grep -c "^i$U(a\[Z\]c)\$" "$OUT/dev-br.js"); EL1=$(grep "^i$U" "$OUT/dev-br.js" | head -1)
 for i in 1 2 3; do adb shell input keycombination $CTRL $ALT 72; sleep 1; done
 txt "Y"; ctrl s; sleep 2; devfile
-EN2=$(grep -c "^i$U(Y)\$" "$OUT/dev-br.js"); IME4=$(imeup && echo up || echo down); shot br-enclose
-res BRACKET-ENCLOSE "landscape, keyboard $IME4 (must be up): on 'i$U(a[b]c)' with the caret inside the square pair, Ctrl+Alt+] selects the innermost pair's contents, so typing Z gives 'i$U(a[Z]c)' ($EN1 expect 1); three more presses select Z, then '[Z]', then 'a[Z]c', so typing Y gives 'i$U(Y)' ($EN2 expect 1)" $([ "$EN1" = 1 ] && [ "$EN2" = 1 ] && [ "$IME4" = up ] && echo 1 || echo 0) "host grep of the saved file; br-enclose.png"
+EN2=$(grep -c "^i$U(Y)\$" "$OUT/dev-br.js"); EL2=$(grep "^i$U" "$OUT/dev-br.js" | head -1); IME4=$(imeup && echo up || echo down); shot br-enclose
+res BRACKET-ENCLOSE "landscape, keyboard $IME4 (must be up): on 'i$U(a[b]c)' with the caret inside the square pair, Ctrl+Alt+] selects the innermost pair's contents, so typing Z gives 'i$U(a[Z]c)' ($EN1 expect 1; saved line '$EL1'); three more presses select Z, then '[Z]', then 'a[Z]c', so typing Y gives 'i$U(Y)' ($EN2 expect 1; saved line '$EL2')" $([ "$EN1" = 1 ] && [ "$EN2" = 1 ] && [ "$IME4" = up ] && echo 1 || echo 0) "host grep of the saved file; br-enclose.png"
 
 # ---- NOSTRING: a bracket inside a string or a comment opens no pair ----------------------------------------
 at 2 $((${#U}+10)); txt "("; ctrl s; sleep 2; devfile
 NS1=$(grep -c "^var j$U = \"x(\";\$" "$OUT/dev-br.js")
 at 3 0; adb shell input keyevent 123; sleep 0.3; txt "("; ctrl s; sleep 2; devfile
-NS2=$(grep -c "^// k$U (\$" "$OUT/dev-br.js"); IME5=$(imeup && echo up || echo down)
-res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside the string on the 'j$U' line leaves 'var j$U = \"x(\";' with no closer ($NS1 expect 1), and '(' typed at the end of the comment line 'k$U' leaves '// k$U (' with no closer ($NS2 expect 1). The same two lines would end ')' on an editor that paired inside strings and comments" $([ "$NS1" = 1 ] && [ "$NS2" = 1 ] && [ "$IME5" = up ] && echo 1 || echo 0) "host grep of the saved file"
+NS2=$(grep -c -E "^// k$U( \(|\( ?)\$" "$OUT/dev-br.js"); NSL=$(grep "^// k$U" "$OUT/dev-br.js" | head -1); IME5=$(imeup && echo up || echo down)
+res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside the string on the 'j$U' line leaves 'var j$U = \"x(\";' with no closer ($NS1 expect 1), and '(' typed at the end of the comment line 'k$U' leaves '// k$U (' (the editor may keep the fixture's trailing space after the bracket; the saved line is '$NSL') with no closer ($NS2 expect 1). The same two lines would end ')' on an editor that paired inside strings and comments" $([ "$NS1" = 1 ] && [ "$NS2" = 1 ] && [ "$IME5" = up ] && echo 1 || echo 0) "host grep of the saved file"
 
 resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "hand test, no artifact"
 echo "geo end: $(rotstate)" >> "$OUT/geo.txt"
