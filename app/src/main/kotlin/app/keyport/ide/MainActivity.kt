@@ -335,7 +335,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
-        Cmd("Settings: Show Welcome on first launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on first launch: " + (if (showWelcomeOn) "on" else "off")) },
+        Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
         Cmd("File: Show Welcome", "") { showWelcomeTab() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
@@ -1032,7 +1032,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
                 SettingsToggle("Insert spaces (off = Tab character)", insertSpacesUi) { changeSettings { it.copy(insertSpaces = !it.insertSpaces) } }
                 SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
-                SettingsToggle("Show Welcome on first launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
+                SettingsToggle("Show Welcome on launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
                 SettingsSection("Second-phone link")
