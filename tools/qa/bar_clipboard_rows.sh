@@ -116,6 +116,43 @@ tapup() { adb shell input tap 400 600; sleep 2; }
 #      BAR-CLIP-COPY only needs a clean line, and BAR-GOTO-SEL makes its own seven-line document first.
 # The palette's own header node is matched as '&gt; ' because uiautomator escapes '>' in the dump.
 TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one per line
+# FIELD-SCOPED CHECKS. On 16686e4 the palette field is not exposed as its own node: the text node reads
+# "> zxqjkv" plus a block-caret glyph, so an exact-match check over the whole tree can be satisfied by some other
+# node (measured: the editor's own text node read exactly "zxqjkv" with the palette closed). These two helpers
+# resolve the field by position instead: the topmost text node that contains the string gives the field's row, and
+# every later read looks at that same row, so the editor can never answer for the field.
+fldy() { # $1 = a string the field holds; prints the top y of the topmost text node containing it
+  local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
+  python3 - "$OUT/$f.xml" "$1" <<'PYF'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[2]; best=None
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not (t and b): continue
+    s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
+    if want in s:
+        y=int(b.group(2))
+        if best is None or y<best: best=y
+print(best if best is not None else '')
+PYF
+}
+fldat() { # $1 = a y coordinate; prints the text of the topmost text node on that row, decoded, or NONODE
+  local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
+  python3 - "$OUT/$f.xml" "$1" <<'PYF'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); want=int(sys.argv[2]); best=None
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not (t and b): continue
+    y=int(b.group(2))
+    if abs(y-want)<=8:
+        s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
+        if best is None or y<best[0]: best=(y,s)
+print(best[1] if best else 'NONODE')
+PYF
+}
 hasc() { TX | grep -cF -- "$1"; }             # count of text nodes containing a literal string
 hasex() { TX | grep -cxF -- "$1"; }           # count of text nodes exactly equal to a literal string
 hasexE() { TX | grep -cxE -- "$1"; }          # same, for an ERE
@@ -156,21 +193,21 @@ park
 # Before the branch the query became "zxqjkvb" (the character appended to a query that looked selected).
 palreset
 txt "zxqjkv"; sleep 1
-Q0=$(hasex zxqjkv)
+FY=$(fldy zxqjkv); Q0=$(fldat "$FY")
 ctrl a; sleep 1; txt "b"; sleep 1
-Q1=$(hasex zxqjkv); Q2=$(hasex b)
-res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 'zxqjkv' ($Q0 nodes exactly, expect 1) -> Ctrl+A -> typed 'b': the query is 'b' and 'zxqjkv' is gone (nodes exactly 'zxqjkv'=$Q1 expect 0, nodes exactly 'b'=$Q2 expect 1; an appending app gives 'zxqjkvb' and $Q1 = 1)" $([ "$Q0" = 1 ] && [ "$Q1" = 0 ] && [ "$Q2" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+Q1=$(fldat "$FY")
+res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 'zxqjkv' and the field node itself reads '$Q0' (expect exactly 'zxqjkv' - the field is its own node with no prompt and no caret glyph in it) -> Ctrl+A -> typed 'b': the field reads '$Q1' (expect exactly 'b'; an appending app gives 'zxqjkvb' and a field that never took the text reads '> zxqjkv')" $([ "$Q0" = zxqjkv ] && [ "$Q1" = b ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row"
 
 # BAR-SEL-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the field, and the next character is alone.
 palreset
 txt "zxqjkv"; sleep 1
-P0=$(hasex zxqjkv)
+FY=$(fldy zxqjkv); P0=$(fldat "$FY")
 ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
-B1=$(hasex zxqjkv); B0=$(TX | grep -cxE 'zxqjk|zxqjkv')
+B0=$(fldat "$FY")
 txt "q"; sleep 1
-B2=$(hasex zxqjkv); B3=$(hasex q)
-res BAR-SEL-CTRL-A-BACKSPACE "the palette field holds 'zxqjkv' as exactly one node before the chord (=$P0 expect 1, so the row cannot pass on a field that never received the text) -> Ctrl+A -> Backspace: the field is empty (nodes exactly 'zxqjkv'=$B1 expect 0, no node is 'zxqjk' or 'zxqjkv'=$B0 expect 0) -> typed 'q': the query is 'q' alone (nodes exactly 'zxqjkv'=$B2 expect 0, nodes exactly 'q'=$B3 expect 1; a one-character backspace leaves 'zxqjk' and $B1 = 1)" $([ "$P0" = 1 ] && [ "$B1" = 0 ] && [ "$B0" = 0 ] && [ "$B2" = 0 ] && [ "$B3" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+B1=$(fldat "$FY")
+res BAR-SEL-CTRL-A-BACKSPACE "the palette field's own node reads '$P0' before the chord (expect exactly 'zxqjkv': the field is its own node with no prompt and no block-caret glyph inside it - on 16686e4 the same node read '> zxqjkv' plus the caret glyph) -> Ctrl+A -> Backspace: the field reads '$B0' (expect none of z x q j k v left, so the whole selection went; a one-character Backspace leaving 'zxqjk' fails the row) -> typed 'q': the field reads '$B1' (expect exactly 'q')" $([ "$P0" = zxqjkv ] && ! echo "$B0" | grep -q '[zxqjkv]' && [ "$B1" = q ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row"
 
 # BAR-SEL-DRAWN (MANUAL): the selection has to be VISIBLE. The palette header is now prefix + field + caret,
 # so a selected field draws a highlight behind its glyphs with the block caret after it.
