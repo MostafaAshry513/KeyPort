@@ -108,22 +108,26 @@ res GAP-WELCOME-CLOSE "fresh install shows the Welcome tab ($WT, expect 1+); Ctr
 # Layout signal: on a full-screen page the pixel at one height is the same colour across the whole width; with the 55%
 # panel the left part is the editor. Header text is not used: the rail and the menu bar also say 'Settings' at x0 12.
 fresh clear; sleep 2; ctrl w; sleep 1
-raw th-ed0; EB0=$(px th-ed0 200 1000)
+raw th-ed0; EB0=$(px th-ed0 300 300); SB0=$(px th-ed0 200 1000)
 palcmd "Open Settings"; sleep 3; shot gap-settings; texts s1 >/dev/null
 CS=$(grep -c 'Close settings' "$OUT/s1.xml"); raw s1px
-P1=$(px s1px 200 1000); P2=$(px s1px 700 1000); P3=$(px s1px 1300 1000); P4=$(px s1px 2200 1000)
-UNI=$(printf '%s\n' $P1 $P2 $P3 $P4 | sort -u | wc -l)
-res GAP-SETTINGS-FULLSCREEN "palette 'Open Settings' opens the Settings screen (Close settings nodes $CS, expect 1+, else setup failed); the page must cover the window: pixels at y=1000, x=200/700/1300/2200 are $P1 $P2 $P3 $P4 ($UNI distinct colours, expect 1; the 55% panel leaves the editor colour on the left, so 2) - today it is a 55% panel in landscape with the editor left visible" $([ "${CS:-0}" -ge 1 ] && [ "$UNI" = 1 ] && echo 1 || echo 0) "s1.xml s1px.raw gap-settings.png"
+# 16 samples in the left strip (x 200..500) and 16 in the right strip (x 1800..2200), at four heights chosen away from the
+# status bar (y~1000) and from the setting rows' text; a full-screen page paints the same colour in both strips.
+SAMP_Y="300 450 700 880"; SAMP_L="200 300 400 500"; SAMP_R="1800 1900 2000 2200"
+RC=""; LC=""; for y in $SAMP_Y; do for x in $SAMP_R; do RC="$RC $(px s1px $x $y)"; done; for x in $SAMP_L; do LC="$LC $(px s1px $x $y)"; done; done
+PAN=$(printf '%s\n' $RC | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
+SAME=$(printf '%s\n' $LC | grep -c "^$PAN$")
+res GAP-SETTINGS-FULLSCREEN "palette 'Open Settings' opens the Settings screen (Close settings nodes $CS, expect 1+, else setup failed); the page must cover the window: $SAME of 16 samples in the left strip (x 200-500) have the panel colour $PAN (expect >= 14; the 55% panel leaves the editor on the left, so about 0) - today it is a 55% panel in landscape with the editor left visible" $([ "${CS:-0}" -ge 1 ] && [ "${SAME:-0}" -ge 14 ] && echo 1 || echo 0) "s1.xml s1px.raw gap-settings.png"
 
 # ---- GAP-THEME-APPWIDE: a theme change must repaint the settings page too --------------------------------
 # Settings colours are hard-coded (0xFF252629 / 0xFF393B40 / 0xFFDFE1E5 in SettingsScreen), so the panel pixel stays put.
-# The panel pixel is sampled at (2200,1000), inside the panel in both layouts; the editor pixel is sampled with the
+# The panel pixel is sampled at (2200,300), inside the panel in both layouts; the editor pixel is sampled with the
 # page closed (a full-screen page covers the editor), before the first open (EB0) and after the theme change (EA).
 [ "${CS:-0}" -ge 1 ] || { palcmd "Open Settings"; sleep 3; texts s2 >/dev/null; CS=$(grep -c 'Close settings' "$OUT/s2.xml"); }
-raw th-before; PB=$(px th-before 2200 1000)
-calt t; sleep 2; shot gap-theme-after; raw th-after; PA=$(px th-after 2200 1000)
-key esc; sleep 2; raw th-ed1; EA=$(px th-ed1 200 1000)
-res GAP-THEME-APPWIDE "with the Settings screen open (Close settings nodes $CS, expect 1+), Ctrl+Alt+T must repaint both surfaces: settings pixel $PB -> $PA (must change) and, after closing the page, editor pixel $EB0 -> $EA (must change). A page that keeps its colour is the 'theme editor-only' report" $([ "${CS:-0}" -ge 1 ] && [ "$PB" != "$PA" ] && [ "$EB0" != "$EA" ] && echo 1 || echo 0) "th-before.raw th-after.raw th-ed0.raw th-ed1.raw gap-theme-after.png"
+raw th-before; PB=$(px th-before 2200 300)
+calt t; sleep 2; shot gap-theme-after; raw th-after; PA=$(px th-after 2200 300)
+key esc; sleep 2; raw th-ed1; EA=$(px th-ed1 300 300); SB1=$(px th-ed1 200 1000)
+res GAP-THEME-APPWIDE "with the Settings screen open (Close settings nodes $CS, expect 1+), Ctrl+Alt+T must repaint both surfaces: settings pixel $PB -> $PA (must change), and after closing the page the editor body pixel (300,300) $EB0 -> $EA (must change) and the status-bar pixel (200,1000) $SB0 -> $SB1 (must change; the status bar is shared chrome, the 'theme editor-only' report keeps it grey). A page that keeps its colour is the 'theme editor-only' report" $([ "${CS:-0}" -ge 1 ] && [ "$PB" != "$PA" ] && [ "$EB0" != "$EA" ] && [ "$SB0" != "$SB1" ] && echo 1 || echo 0) "th-before.raw th-after.raw th-ed0.raw th-ed1.raw gap-theme-after.png"
 key esc; sleep 1
 
 # ---- GAP-SPLIT-NONTEXT: split must not leave empty panes on a non-text tab -------------------------------
@@ -146,12 +150,15 @@ done
 tapt t '^ *fl\.py$'; sleep 4
 # setup guard: fl.py must be the active tab, shown in the tab strip, with its first lines on screen
 texts fl0 >/dev/null; FT=$(grep -c 'text="fl.py"' "$OUT/fl0.xml"); FL=$(grep -c 'line_1 = 1\|def f' "$OUT/fl0.xml")
-adb shell input tap 1200 400; sleep 2      # focus the editor
+adb shell input tap 1200 400; sleep 2      # focus the editor (this raises the keyboard)
+adb shell input keyevent 4; sleep 2        # keyboard down: with it up the lower half of the screen is the keyboard, not the editor
+texts fl0b >/dev/null; TR=$(grep -c 'text="kpproj"' "$OUT/fl0b.xml"); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
+FI=$(imeup && echo up || echo down)
 raw fl-before
-adb shell input swipe 1200 900 1200 100 60; sleep 0.3; raw fl-just
+adb shell input swipe 1400 800 1400 250 60; sleep 0.3; raw fl-just
 sleep 3; raw fl-settled; texts fl1 >/dev/null; FL1=$(grep -c 'def f' "$OUT/fl1.xml")
 MOVED=$(diffraw fl-before fl-just); BACK=$(diffraw fl-just fl-settled); shot gap-fling
-res GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; else setup failed); a fast fling (swipe 800 px in 60 ms) must move the view: the frame right after differs from before it ($MOVED of sampled pixels, expect > 0.02) and the first line 'def f' has left the screen ($FL1 nodes, expect 0); 3 s later the frame has not moved back ($BACK, expect <= 0.002; a caret blink is a couple of pixels, a rebound is a whole-content shift)" $(python3 -c "print(1 if $FT>=1 and $FL>=1 and $FL1==0 and float('$MOVED')>0.02 and float('$BACK')<=0.002 else 0)") "fl-before.raw fl-just.raw fl-settled.raw fl0.xml fl1.xml gap-fling.png"
+res GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view: the frame right after differs from before it ($MOVED of sampled pixels, expect > 0.02) and the first line 'def f' has left the screen ($FL1 nodes, expect 0); 3 s later the frame has not moved back ($BACK, expect <= 0.002; a caret blink is a couple of pixels, a rebound is a whole-content shift)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and $FL1==0 and float('$MOVED')>0.02 and float('$BACK')<=0.002 else 0)") "fl-before.raw fl-just.raw fl-settled.raw fl0.xml fl1.xml gap-fling.png"
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
 # Signal: PS1 carries a command substitution, so the shell itself appends one tick per prompt. A stray newline on
