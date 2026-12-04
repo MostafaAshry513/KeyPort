@@ -173,8 +173,11 @@ openf || { safopen; openf; }
 # 632dp against about 507dp of groups, so the row fits and the tab strip follows Remote.
 want_close; sleep 2
 L5=$(lastlay); M1=$(lastmenu); shot 430-land-row; layres landscape; echo "menu row landscape (sidebar closed): $M1" >> "$OUT/results.md"
-CW=$(echo "$M1" | grep -o 'content=[0-9]*' | cut -d= -f2); WW=$(echo "$M1" | grep -o 'w=[0-9]*' | cut -d= -f2)
-res R15MENU-LAND-ROW "landscape 914x411dp with the sidebar closed: one chrome row (chrome=1), all eleven groups fit so the row does not scroll (menu-row overflow=0) and the row wraps its content (w $WW equals content $CW; a filled row would read w larger than content, which is what 47278381739 does); a missing line is a FAIL" $(echo "$L5" | grep -q 'chrome=1' && echo "$M1" | grep -q 'overflow=0' && [ -n "$WW" ] && [ "$WW" = "$CW" ] && echo 1 || echo 0) "layout: ${L5:-MISSING} / menu: ${M1:-MISSING}; 430-land-row.png"
+CW=$(echo "$M1" | grep -o 'content=[0-9]*' | cut -d= -f2); WW=$(echo "$M1" | grep -o ' w=[0-9]*' | cut -d= -f2 | tr -d ' w='); RW=$(echo "$M1" | grep -o 'row=[0-9]*' | cut -d= -f2)
+# content is the eleven groups' own width (each group's x + width inside the row), so w == content means the row
+# wrapped its content and w > content means it filled the cap. row= is the scrollable node's own width, which a
+# scroll container always reports as min(content, cap): diagnosis only, never the thing to compare.
+res R15MENU-LAND-ROW "landscape 914x411dp with the sidebar closed: one chrome row (chrome=1), all eleven groups fit so the row does not scroll (menu-row overflow=0), and the row wrapped its content: content $CW (real group width) equals w $WW, with content at least 400; code that fills the cap reads w larger than content (47278381739-style). row=$RW is the scroll node's own width, for diagnosis only. A missing line is a FAIL" $(echo "$L5" | grep -q 'chrome=1' && echo "$M1" | grep -q 'overflow=0' && [ -n "$WW" ] && [ -n "$CW" ] && [ "$CW" -ge 400 ] && [ "$WW" = "$CW" ] && echo 1 || echo 0) "layout: ${L5:-MISSING} / menu: ${M1:-MISSING}; 430-land-row.png"
 resm R15MENU-LAND-VIS "landscape 914x411dp with the sidebar closed: the tab strip starts straight after the last group (Remote) with no empty band, menu groups whole. With the tree docked at this width the row overflows by design and the right-edge chevron is the correct mark, which is what 401-tablet-tree and the portrait rows cover" 1 "430-land-row.png (REQUIRED)"
 
 # ---- back to the runner's own geometry -----------------------------------------------------
