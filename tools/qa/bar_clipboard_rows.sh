@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# KeyPort bar-field clipboard/selection rows (kp-bar-clipboard). Usage: bar_clipboard_rows.sh app-debug.apk outdir
+
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
+# v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
+# toggle and pressing it blindly inverts the state. Press it only when the tree is not in the wanted state.
+want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
+want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+
+# helpers
+goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
+LN()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1 | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }
+unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+wrapk()   { adb shell input keycombination $ALT 54; sleep 1.5; }        # Alt+Z
+printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3\n        return item\n\ndef tail():\n    return item\n' > /tmp/sp.py
+for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
+python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for i in range(1, 40)))" >> /tmp/sp.py
+python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u0641\u064a \u0643\u064a\u0628\u0648\u0631\u062a']*14))" >> /tmp/sp.py
+adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
+adb shell am force-stop com.google.android.documentsui; fresh clear
+for try in 1 2 3; do
+  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
+done
+# merged_flip_rows: the FLIP-ONLY sign-off set (QA 2026-12-03; trimmed to the unique rows 2026-12-04).
+# The completion rows this script used to repeat - MID, EOF, NEG, FLIP-KEYS, TAB-LIVE, FLIP-ONE, FLUSH,
+# EOF-LAND, EOF-LAND-VIS, IME-FILE - run in completion_ime_rows.sh and are not duplicated here. What stays
+# is the coverage that exists ONLY in the flipped-popup context, on the head with kp-completion-accept merged:
+#   the three accept guards through the flipped popup (ESC-FLIP, TAB-FLIP, PY-OK-FLIP), the IME-down side
+#   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER) and ESC-TAP.
+# Requires the accept-merge build: Esc/Tab verdicts are only meaningful with the guard in.
+# Every row runs with the popup FLIPPED (EOF, soft keyboard up). Verdicts come from committed text and the
+# saved file; frames are the visual proof for QA. 9 rows: 8 PASS + 1 MANUAL (ACCEPT-ROTATE-POPUP: QA
+# 2026-12-04 ruled the behaviour correct from the before/late frames but the row stays MANUAL, since a
+# judgement of two frames is not a machine assertion).
+tapt t '^ *sp.py$'; sleep 4
+imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
+stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }
+port() { adb shell settings put system user_rotation 0; sleep 3; }
+stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
+tapup() { adb shell input tap 400 600; sleep 2; }
+adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
+# bar_clipboard_rows.sh: the bar-field clipboard and selection set (kp-bar-clipboard).
+# What changed: the palette header, the find bar and the go-to bar draw their field as text + a selection
+# highlight, and the three bars take Ctrl+A / Ctrl+C / Ctrl+X / Ctrl+V on their fields. Before this branch the
+# palette header was one string (no place to draw a selection) and a Ctrl+A in a bar did nothing, so a typed
+# character appended to a query the user had just "selected".
+# Every row drives the app through the hardware keyboard path (adb key combinations) except BAR-IME-LAND-SEL,
+# which taps the soft keyboard so the text arrives through ImeBridge.commitText -> imeText - the path an Arabic
+# Gboard user takes and the one the hardware rows never reach.
+# Assertions read the app's own UI tree (uiautomator text nodes) and the editor status bar, never a pixel count;
+# the one MANUAL row is the drawn highlight itself, which only a frame can show.
+# The bars' selection is drawn by Chrome.kt (BarSel) from its own flags (querySelected / findFresh / gotoSelected
+# / replSel). It never touches sora's selection: BAR-EDITOR-SEL-UNTOUCHED is the control for that.
+TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one per line
+hasc() { TX | grep -cF -- "$1"; }             # count of text nodes containing a literal string
+hasex() { TX | grep -cxE -- "$1"; }           # count of text nodes exactly matching an ERE
+palopen() { cshift p; sleep 2; }
+barclose() { adb shell input keyevent 111; sleep 1; }
+
+tapup; sleep 1
+# warmup: one hardware keystroke so focus and the first-keystroke drop are behind us, then clear it.
+adb shell input keycombination $CTRL 123; sleep 1; key enter; txt "warm"; adb shell input keyevent 67; adb shell input keyevent 67; adb shell input keyevent 67; adb shell input keyevent 67; sleep 1
+
+# BAR-SEL-CTRL-A-TYPE: Ctrl+A in the palette selects the query, so the next typed character REPLACES it.
+# Before the branch the query became "zxqjkvb" (the character appended to a query that looked selected).
+palopen; txt "zxqjkv"; sleep 1
+Q0=$(hasc zxqjkv)
+ctrl a; sleep 1; txt "b"; sleep 1
+Q1=$(hasc zxqjkv); Q2=$(hasex 'b')
+res BAR-SEL-CTRL-A-TYPE "palette open, query 'zxqjkv' ($Q0 text nodes, expect >=1) -> Ctrl+A -> typed 'b': the query is 'b' and 'zxqjkv' is gone (nodes with 'zxqjkv'=$Q1 expect 0, nodes exactly 'b'=$Q2 expect >=1; an appending app gives 'zxqjkvb' and $Q1 >=1)" $([ "$Q0" -ge 1 ] && [ "$Q1" = 0 ] && [ "$Q2" -ge 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+
+# BAR-SEL-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the field, and the next character is alone.
+palopen; txt "zxqjkv"; sleep 1; ctrl a; sleep 1
+adb shell input keyevent 67; sleep 1
+B1=$(hasc zxqjkv)
+txt "q"; sleep 1
+B2=$(hasc zxqjkv); B3=$(hasex 'q')
+res BAR-SEL-CTRL-A-BACKSPACE "palette query 'zxqjkv' -> Ctrl+A -> Backspace: the field is empty (nodes with 'zxqjkv'=$B1 expect 0) -> typed 'q': the query is 'q' alone (nodes with 'zxqjkv'=$B2 expect 0, nodes exactly 'q'=$B3 expect >=1; a one-character backspace leaves 'zxqjk' and $B1 >=1)" $([ "$B1" = 0 ] && [ "$B2" = 0 ] && [ "$B3" -ge 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+
+# BAR-SEL-DRAWN (MANUAL): the selection has to be VISIBLE. The palette header is now prefix + field + caret,
+# so a selected field draws a highlight behind its glyphs with the block caret after it.
+palopen; txt "zxqjkv"; sleep 1; ctrl a; sleep 1; shot bar-sel-drawn
+D1=$(hasc zxqjkv)
+resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.png, $D1 text node carries the query): the query glyphs sit on a highlight (Chrome.kt BarSel 0xFF2E436E) and the block caret is drawn AFTER the field, outside the highlight, so a selected field still shows where typing lands; a selected field with no highlight is the defect this row exists for (judged)" 1 "see bar-sel-drawn.png"
+
+# BAR-CLIP-COPY: Ctrl+C in the palette puts the whole query on the system clipboard. Proven by pasting it into
+# the editor, whose paste is sora's own and reads the same clipboard.
+palopen; txt "zxqjkv"; sleep 1; ctrl a; sleep 1; ctrl c; sleep 1
+barclose
+adb shell input keycombination $CTRL 123; sleep 1; key enter; sleep 1          # EOF, clean line
+adb shell input keycombination $CTRL 50; sleep 2                               # Ctrl+V in the editor
+LC=$(status cpv)
+res BAR-CLIP-COPY "palette query 'zxqjkv' -> Ctrl+A -> Ctrl+C -> Esc -> editor at EOF, Ctrl+V: the editor holds the copied query (status '$LC', expect Col 7 for the 6 characters 'zxqjkv' pasted at Col 1; Col 1 means nothing reached the clipboard)" $(echo "$LC" | grep -qE 'Col 7$' && echo 1 || echo 0) "editor status bar"
+
+# BAR-CLIP-PASTE: Ctrl+V in the palette. With the query selected the paste REPLACES it, without a selection it
+# appends. Clipboard content comes from 'cmd clipboard set-text' when the device has it, else from the Ctrl+C above.
+adb shell cmd clipboard set-text 'paste9z' >/dev/null 2>&1
+CL=$(adb shell cmd clipboard get-text 2>/dev/null | tr -d '\r')
+EXP=$CL; [ -z "$EXP" ] && EXP=zxqjkv
+palopen; txt "old"; sleep 1; ctrl a; sleep 1; ctrl v; sleep 1
+P1=$(hasc "$EXP"); P0=$(hasex 'old')
+ctrl v; sleep 1
+P2=$(hasc "${EXP}${EXP}")
+res BAR-CLIP-PASTE "palette query 'old' -> Ctrl+A -> Ctrl+V: the paste replaces the selection, so a text node holds the clipboard text ('$EXP', nodes=$P1 expect >=1) and no node is 'old' alone (=$P0 expect 0) -> Ctrl+V again with no selection appends (node '${EXP}${EXP}', nodes=$P2 expect >=1)" $([ "$P1" -ge 1 ] && [ "$P0" = 0 ] && [ "$P2" -ge 1 ] && echo 1 || echo 0) "uiautomator text nodes; clipboard read '$CL'"
+
+# BAR-FIND-SEL: the find field takes the same chords. Ctrl+A then a typed character replaces the find text,
+# and the search re-runs on the new text instead of the old.
+barclose; tapup; sleep 1
+ctrl f; sleep 2; txt "item"; sleep 1
+ctrl a; sleep 1; txt "b"; sleep 1
+F1=$(hasc item); F2=$(hasex 'b'); FI=$(status fin)
+res BAR-FIND-SEL "find bar, find text 'item' -> Ctrl+A -> typed 'b': the find field holds 'b' (nodes exactly 'b'=$F2 expect >=1) and 'item' is gone (nodes with 'item'=$F1 expect 0; an appending app searches 'itemb'); the editor is still alive with a caret read (status '$FI', expect a Ln/Col read)" $([ "$F1" = 0 ] && [ "$F2" -ge 1 ] && echo "$FI" | grep -q 'Ln ' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
+
+# BAR-FIND-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the find field.
+ctrl f; sleep 1; txt "item"; sleep 1; ctrl a; sleep 1
+adb shell input keyevent 67; sleep 1
+G1=$(hasc item); G2=$(hasex 'b')
+res BAR-FIND-CTRL-A-BACKSPACE "find text 'item' -> Ctrl+A -> Backspace: the find field is empty (nodes with 'item'=$G1 expect 0; a one-character backspace leaves 'ite'), no stale single character left behind (nodes exactly 'b'=$G2 expect 0)" $([ "$G1" = 0 ] && [ "$G2" = 0 ] && echo 1 || echo 0) "uiautomator text nodes"
+barclose
+
+# BAR-GOTO-SEL: the go-to-line field takes the same chords; Ctrl+A then a digit replaces the line number.
+ctrl g; sleep 2
+txt "12"; sleep 1; ctrl a; sleep 1; txt "5"; sleep 1; key enter; sleep 1
+LG=$(status gts)
+res BAR-GOTO-SEL "go-to bar, '12' -> Ctrl+A -> '5' -> Enter: the editor lands on line 5 (status '$LG', expect Ln 5; an appending app goes to line 125 or nowhere)" $(echo "$LG" | grep -q '^Ln 5,' && echo 1 || echo 0) "editor status bar"
+
+# BAR-EDITOR-SEL-UNTOUCHED: the bars' selection must not leak into the editor's own selection code. The caret
+# and line of the editor are identical before and after a Ctrl+A in the palette and in the find bar.
+ctrl g; sleep 1; txt "9"; key enter; sleep 1
+LB=$(status esu0)
+palopen; txt "zzz"; sleep 1; ctrl a; sleep 1; barclose; sleep 1
+LA=$(status esu1)
+ctrl f; sleep 1; txt "zzz"; sleep 1; ctrl a; sleep 1; barclose; sleep 1
+LC2=$(status esu2)
+res BAR-EDITOR-SEL-UNTOUCHED "editor at a known line (status before '$LB'): Ctrl+A in the palette and then in the find bar, each closed with Esc -> the editor caret is unchanged ('$LA' after the palette, '$LC2' after the find bar; all three must read the same Ln and Col and be non-empty). The bars draw their own selection from their own flags and never write to the editor's selection" $([ -n "$LB" ] && [ "$LB" = "$LA" ] && [ "$LA" = "$LC2" ] && echo 1 || echo 0) "editor status bar before/after"
+
+# BAR-IME-LAND-SEL: the ImeBridge path - landscape, soft keyboard UP, palette open, query selected with Ctrl+A,
+# then a tap on the soft keyboard. A keyboard tap can only arrive through commitText -> imeText, which is the
+# path the hardware rows above never reach. The key's position is discovered at run time (the runner's density
+# and keyboard layout are not ours to hardcode): tap a candidate point, read the palette field from the dump,
+# and stop at the first tap that leaves exactly ONE character in the field. One character means the selection
+# was replaced; the old query would still be there otherwise.
+land; sleep 3
+palopen; sleep 1
+IMEL=$(imeup && echo yes || echo no)
+shot bar-ime-land
+txt "zxqjkv"; sleep 1; ctrl a; sleep 1
+HIT=0; HITX=0; HITY=0; QC=""
+for y in 900 820 740 660 580 500; do
+  for x in 300 600 900 1200 1500 1800 2100; do
+    adb shell input swipe $x $y $x $y 60; sleep 0.8
+    if [ "$(hasex '[a-zA-Z]')" -ge 1 ]; then HIT=1; HITX=$x; HITY=$y; QC=$(TX | grep -xE '[a-zA-Z]' | head -1); break 2; fi
+    ctrl a; sleep 0.5
+  done
+done
+QOLD=$(hasc zxqjkv)
+shot bar-ime-land-typed
+barclose; port; sleep 2
+res BAR-IME-LAND-SEL "landscape with the soft keyboard up ($IMEL, expect yes), palette open (bar-ime-land.png: field and rows above the keyboard, keyboard keys fully visible): query 'zxqjkv' -> Ctrl+A -> one soft-keyboard tap at ($HITX,$HITY) (found by probing, hit=$HIT): the field holds exactly one character ('$QC') and the old query is gone (nodes with 'zxqjkv'=$QOLD expect 0) - the tap reached imeText through ImeBridge.commitText, and the selection flag was honoured there (bar-ime-land-typed.png). A miss on every probed point means the soft keyboard was not where the probe looked: that is a harness failure, and the row is red until it is fixed" $([ "$IMEL" = yes ] && [ "$HIT" = 1 ] && [ "${#QC}" = 1 ] && [ "$QOLD" = 0 ] && echo 1 || echo 0) "see bar-ime-land.png bar-ime-land-typed.png; probe hit=$HIT at $HITX,$HITY"
+
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
