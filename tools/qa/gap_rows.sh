@@ -282,6 +282,61 @@ palcmd "Show Welcome"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcom
 relaunch; WC1=$(wnodes wr-c1); shot gap-welcome-relaunch-c
 res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, the Settings toggle 'Show Welcome on first launch' turned back on (toast nodes $WTOAST, expect 1+), then one relaunch: Welcome nodes $WC1, expect 1+ (the toggle is labelled 'first launch' and welcomeSeen stays true, so I expect this RED too)" $([ "${WTOAST:-0}" -ge 1 ] && [ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png"
 
+# ---- GAP-FS-*: all-files access for the terminal (Mostafa chose it 16:08: the shell must read /sdcard project files) ---------
+# Five rows, each red on today's build: the manifest has no MANAGE_EXTERNAL_STORAGE, no prompt, and the shell sees an empty folder.
+# 1 MANIFEST (static)  2 PROMPT (no grant: the app explains and opens the system All-files-access screen)
+# 3 READ (granted: ls shows and cat reads a file another uid wrote)  4 DENIED (no grant: terminal still opens, says so, no crash)
+# 5 REVOKE (grant then revoke at runtime: shell loses access again and the app does not crash)
+FSD=/sdcard/Documents/kpproj; FSF=fsprobe_$RANDOM.txt; printf 'fsprobe-content\n' > /tmp/$FSF
+adb push /tmp/$FSF $FSD/$FSF >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$FSD/$FSF >/dev/null 2>&1
+FSM=$(python3 - "$APK" <<'PYX'
+import subprocess,sys,shutil,glob,os
+bt=sorted(glob.glob(os.path.expandvars("$ANDROID_HOME/build-tools/*"))+glob.glob(os.path.expandvars("$ANDROID_SDK_ROOT/build-tools/*")))
+a2=next((os.path.join(b,"aapt2") for b in reversed(bt) if os.path.exists(os.path.join(b,"aapt2"))),shutil.which("aapt2"))
+o=subprocess.run([a2,"dump","permissions",sys.argv[1]],capture_output=True,text=True).stdout if a2 else ""
+print(o.count("MANAGE_EXTERNAL_STORAGE") if a2 else -1)
+PYX
+)
+res GAP-FS-MANIFEST "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE ($FSM mentions, expect 1+; -1 means aapt2 was not found, no verdict)" $([ "${FSM:--1}" -ge 1 ] && echo 1 || echo 0) "-"
+# Owner's design (kp-allfiles b56ae28): a native dialog on folder pick, once per install, only when not granted. Title
+# "Allow all files access?", buttons "Allow" (system All-files-access screen for this package) and "Not now". Banner in the
+# terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
+# "Allow all files access". Palette: "Settings: Grant all-files access (terminal reads /sdcard)".
+topact() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
+pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
+fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
+FST=$(grep -c 'Allow all files access?' "$OUT/fs-p0.xml"); FSMS=$(grep -c 'terminal can read and run the files' "$OUT/fs-p0.xml"); FSNN=$(grep -c 'Not now' "$OUT/fs-p0.xml"); shot gap-fs-prompt
+tapt fs-p1 '^Allow$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'settings'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
+res GAP-FS-PROMPT "no grant, folder picked: the dialog 'Allow all files access?' shows (title nodes $FST, expect 1; message about the terminal reading and running files: $FSMS, expect 1; 'Not now' button: $FSNN, expect 1); tapping Allow opens the system screen (resumed activity matches settings: $FSSET, expect 1; was: $FSTOP); Back returns to KeyPort ($FSBACK, expect 1). Judge gap-fs-prompt.png for layout in landscape" $([ "$FST" = 1 ] && [ "$FSMS" = 1 ] && [ "$FSNN" = 1 ] && [ "$FSSET" = 1 ] && [ "$FSBACK" = 1 ] && echo 1 || echo 0) "fs-p0.xml gap-fs-prompt.png"
+# PROMPT-ONCE: dismiss with Not now, pick the same folder again: no second dialog (pref allfiles_asked).
+fresh clear; sleep 2; pickfolder; tapt fs-o0 '^Not now$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
+pickfolder; texts fs-o1 >/dev/null; FSO1=$(grep -c 'Allow all files access?' "$OUT/fs-o1.xml")
+res GAP-FS-PROMPT-ONCE "first pick showed no leftover dialog after Not now ($FSO0, expect 0); picking the folder again shows no second dialog (title nodes $FSO1, expect 0, the app asks once)" $([ "$FSO0" = 0 ] && [ "$FSO1" = 0 ] && echo 1 || echo 0) "fs-o0.xml fs-o1.xml"
+# 4 DENIED: Not now was chosen above, so there is no grant. The terminal opens and the banner explains the empty folder.
+ctrl j; sleep 5; texts fs-d0 >/dev/null
+FSALIVE=$(alive && echo 1 || echo 0); FSTERM=$(grep -c 'Terminal [0-9]/[0-9]' "$OUT/fs-d0.xml"); FSBAN=$(grep -c 'Folders look empty' "$OUT/fs-d0.xml"); FSLNK=$(grep -c 'Allow all files access' "$OUT/fs-d0.xml"); shot gap-fs-denied
+tapt fs-d1 'Allow all files access' >/dev/null 2>&1; sleep 3; FSDS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
+res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+), the app is alive ($FSALIVE, expect 1), the banner 'Folders look empty' shows ($FSBAN, expect 1) with a tappable 'Allow all files access' ($FSLNK, expect 1+) that opens the system screen ($FSDS, expect 1)" $([ "${FSTERM:-0}" -ge 1 ] && [ "$FSALIVE" = 1 ] && [ "$FSBAN" = 1 ] && [ "${FSLNK:-0}" -ge 1 ] && [ "$FSDS" = 1 ] && echo 1 || echo 0) "fs-d0.xml gap-fs-denied.png"
+# PALETTE: the touch-reachable path. With no grant the palette command opens the same system screen.
+palcmd "Grant all-files access"; sleep 3; FSPS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
+res GAP-FS-PALETTE "palette 'Settings: Grant all-files access (terminal reads /sdcard)' opens the system All-files-access screen (resumed activity matches settings: $FSPS, expect 1), Back returns, app alive ($(alive && echo 1 || echo 0), expect 1)" $([ "$FSPS" = 1 ] && alive && echo 1 || echo 0) "-"
+# 3 READ: grant, then the shell must see and read the file the harness pushed (owned by another uid).
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; sleep 1
+fresh; ctrl j; sleep 5; hideime
+adb shell "run-as $PKG rm -f files/fs_ls files/fs_cat" 2>/dev/null
+line "ls $FSD > /data/data/$PKG/files/fs_ls 2>&1; cat $FSD/$FSF > /data/data/$PKG/files/fs_cat 2>&1"; sleep 3
+FSLS=$(adb shell "run-as $PKG cat files/fs_ls" 2>/dev/null | grep -c "$FSF"); FSCAT=$(adb shell "run-as $PKG cat files/fs_cat" 2>/dev/null | grep -c fsprobe-content)
+res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF ($FSLS, expect 1) and cat reads it ($FSCAT, expect 1). Today both are 0: Permission denied, and ls shows an empty folder" $([ "$FSLS" = 1 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0) "run-as files/fs_ls fs_cat"
+# 5 REVOKE: take the grant away while the app is running: the shell loses access, and nothing crashes.
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny; sleep 3
+alive || adb shell am start -n $PKG/.MainActivity >/dev/null
+sleep 3; hideime; adb shell "run-as $PKG rm -f files/fs_cat2" 2>/dev/null
+line "cat $FSD/$FSF > /data/data/$PKG/files/fs_cat2 2>&1"; sleep 3
+FSREV=$(adb shell "run-as $PKG cat files/fs_cat2" 2>/dev/null | grep -c fsprobe-content); FSA2=$(alive && echo 1 || echo 0); adb shell pidof $PKG >/dev/null && FSPID=same || FSPID=restarted
+res GAP-FS-REVOKE "grant revoked at runtime: cat no longer reads the file ($FSREV, expect 0), the app is alive afterwards ($FSA2, expect 1; the system may restart the process on revoke: '$FSPID' is recorded, a restart is not a failure, a crash dialog is)" $([ "$FSREV" = 0 ] && [ "$FSA2" = 1 ] && echo 1 || echo 0) "run-as files/fs_cat2"
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE default >/dev/null 2>&1; adb shell rm -f $FSD/$FSF
+
 # ---- GAP-APK-ABI: the 32-bit build (his Infinix Smart 5 is ARMv7; the first build would not install) ---------
 # Static check on the exact APK, no device: every native lib present for arm64-v8a, armeabi-v7a and x86_64, ELF class and
 # machine match the folder, busybox and the Python runtime present per ABI. Packaging only: runtime on ARMv7 stays MANUAL.
