@@ -222,6 +222,27 @@ else
   res GAP-FLING-TWICE "the swipes moved the view (largest frame difference during the glide $PEAK of sampled pixels, expect >= 0.05) and came to rest (frame $S1, $S2, $S3 of 14 each, expect 1..13): after three flings away from the caret line a tap at a fixed point must land on the line that is visible there, so the status bar must read Ln 40 or more (Ln $LNA before the flings, Ln $LNT after the tap; a view that jumped back to the caret line at the top makes the tap land around Ln 15, which is the report); the tap itself must not scroll the view (frame difference $TAPD, expect <= max(0.05, baseline tap on a stationary view $BASE + 0.02)), the view at rest should differ from the view before the flings ($REST of sampled pixels; a snap-back makes them alike); three flings 0.3 s apart come to rest (frame $S4 of 14, expect 1..13); on a probe build the log must hold no 'scroll t=240 old=NNNN' snap lines ($LOGJ, expect 0; 0 on a non-probe build proves nothing, the caret line decides)" $(python3 -c "print(1 if 1<=$S1<=13 and 1<=$S2<=13 and 1<=$S3<=13 and 1<=$S4<=13 and float('$TAPD')<=max(0.05,float('$BASE')+0.02) and ${LNT:-0}>=40 and $LOGJ==0 else 0)") "ft-b0/b1 ft-s1* ft-s2* ft-s3* ft-m1 ft-a0/a1 ft-s4* .raw, ft-b1s.xml ft-a1s.xml, gap-fling-twice.png"
 fi
 
+# ---- GAP-FLING-MIDGLIDE: a touch that lands while the view is still gliding must not throw it back to the caret line ----
+# Owner's run of v9 on main (47333751906): GAP-FLING-TWICE PASSED (tap landed on Ln 195), so resting taps and spaced flings
+# do not reproduce. The probe saw the jump at the START of a swipe/tap (a new touch) that begins while the previous fling
+# is still running. This row makes exactly that: a swipe, then a tap GAP seconds later (inside the glide), for several GAP.
+# Verdict from the app: after Ctrl+Home the caret is on Ln 1; after a fling of ~700 px at speed the view is thousands of
+# px down; a tap at a fixed point then lands on a line far from the top (Ln 40+). A snap back to offset 240 lands it near Ln 15.
+midglide() { local gap=$1 tag=$2 ln
+  adb shell input keycombination $CTRL 122; sleep 1.5; hideime
+  adb shell input swipe 1400 900 1400 200 50; sleep $gap; adb shell input tap 1400 500; sleep 1.5; hideime
+  texts $tag >/dev/null; ln=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/$tag.xml" | head -1 | tr -dc '0-9'); echo ${ln:-0}; }
+MG1=$(midglide 0.10 mg1); MG2=$(midglide 0.20 mg2); MG3=$(midglide 0.30 mg3)
+# a second swipe in the glide, then a tap after both have settled
+adb shell input keycombination $CTRL 122; sleep 1.5; hideime
+adb shell input swipe 1400 900 1400 200 50; sleep 0.2; adb shell input swipe 1400 900 1400 200 50; sleep 4; adb shell input tap 1400 500; sleep 1.5; hideime
+texts mg4 >/dev/null; MG4=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/mg4.xml" | head -1 | tr -dc '0-9'); MG4=${MG4:-0}; shot gap-fling-midglide
+if [ "${FT2:-0}" -lt 1 ]; then
+  resn GAP-FLING-MIDGLIDE "fl.py is not the active tab (tab nodes $FT2, expect 1+); setup failed, no verdict" 0 "ft-tab.xml"
+else
+  res GAP-FLING-MIDGLIDE "after Ctrl+Home (caret on Ln 1) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (each expect >= 40); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; not an assertion until red on main" $(python3 -c "print(1 if min($MG1,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
+fi
+
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
 # Signal: PS1 carries a command substitution, so the shell itself appends one tick per prompt. A stray newline on
 # IME show/hide runs an empty command and adds a tick with no typing in between.
