@@ -1938,7 +1938,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
-            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { selectEnclosingBrackets(); return true }
+            if (ctrl && alt && !shift && event.repeatCount == 0 && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) {
+                // The chord was handled here, so the editor's key tracker never saw a printing key: clear the Alt/Shift state it latched,
+                // or the next typed character is read as Alt+char (a NUL) and lost.
+                selectEnclosingBrackets()
+                (editor as? KpEditor)?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
+                return true
+            }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
                 if (idx < docs.size) { active = idx }
