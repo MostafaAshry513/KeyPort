@@ -880,7 +880,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
           Row(groupRowMod.onSizeChanged { barW = it.width }
               .drawWithContent {
                   drawContent()
-                  if (barScroll.maxValue in 1 until Int.MAX_VALUE) {
+                  // No marks while a menu is open: the dropdown already shows where the work is, and the band would
+                  // sit on top of the open group's own label (441-portrait-remote.png showed "Rem" for Remote).
+                  if (openMenu == null && barScroll.maxValue in 1 until Int.MAX_VALUE) {
                       val band = 26.dp.toPx()
                       val top = Color(0xFF2B2D30)
                       if (barScroll.value < barScroll.maxValue) {
