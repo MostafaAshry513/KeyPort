@@ -121,7 +121,22 @@ object TermKeys {
         ctrl && shift && keyCode == android.view.KeyEvent.KEYCODE_W -> TermKey.CLOSE
         else -> null
     }
+
+    /**
+     * App chords that still work while the terminal has focus. Only chords no terminal program uses: Ctrl+Shift+F, M, Space, C, V and W
+     * stay the terminal's own (copy mode, paste, copy, close); plain Ctrl+letters are shell/readline keys and never leave the terminal.
+     */
+    fun appChord(keyCode: Int, ctrl: Boolean, shift: Boolean, alt: Boolean): TermAppChord? = when {
+        !ctrl || alt -> null
+        shift && keyCode == android.view.KeyEvent.KEYCODE_P -> TermAppChord.COMMANDS
+        shift && keyCode == android.view.KeyEvent.KEYCODE_G -> TermAppChord.GIT
+        shift && keyCode == android.view.KeyEvent.KEYCODE_E -> TermAppChord.EXPLORER
+        !shift && keyCode == android.view.KeyEvent.KEYCODE_COMMA -> TermAppChord.SETTINGS
+        else -> null
+    }
 }
+
+enum class TermAppChord { COMMANDS, GIT, EXPLORER, SETTINGS }
 
 /**
  * Input typed before the shell is ready (it has not printed its prompt yet, so it has not set up the terminal) is held and sent in

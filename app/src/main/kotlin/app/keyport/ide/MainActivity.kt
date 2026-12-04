@@ -1764,6 +1764,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             return true
         }
         if (focus == Focus.TERMINAL) {
+            val ac = TermKeys.appChord(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed)
+            if (ac != null) {
+                if (event.action == KeyEvent.ACTION_DOWN) when (ac) {
+                    TermAppChord.COMMANDS -> openPalette(PalMode.COMMANDS)
+                    TermAppChord.GIT -> openPalette(PalMode.GIT)
+                    TermAppChord.EXPLORER -> focusTree()
+                    TermAppChord.SETTINGS -> { goFocus(Focus.EDITOR); openSettings() }
+                }
+                return true
+            }
+        }
+        if (focus == Focus.TERMINAL) {
             if (event.action == KeyEvent.ACTION_DOWN) term?.onKey(event)
             return true
         }
