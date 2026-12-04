@@ -47,4 +47,12 @@ object Squeeze {
 
     /** Use the one-row find bar. */
     fun compactFind(imeShown: Boolean, heightDp: Int, widthDp: Int): Boolean = heightDp < 480 || (imeShown && widthDp > heightDp)
+
+    /**
+     * Chrome rows for the menu bar and the file tabs: one row when the window is short and wide, else two.
+     * A portrait split-screen window is short as well (height under 480dp and under its width), and there a
+     * single row clipped the menu groups mid-word, so the one-row layout also needs 600dp of width.
+     */
+    fun chromeRows(shortH: Boolean, landscape: Boolean, widthDp: Int): Int =
+        if (shortH && landscape && widthDp >= 600) 1 else 2
 }
