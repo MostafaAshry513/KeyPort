@@ -183,7 +183,11 @@ fi
 # content is the eleven groups' own width (each group's x + width inside the row), so w == content means the row
 # wrapped its content and w > content means it filled the cap. row= is the scrollable node's own width, which a
 # scroll container always reports as min(content, cap): diagnosis only, never the thing to compare.
-res R15MENU-LAND-ROW "landscape 914x411dp with the sidebar closed: one chrome row (chrome=1), all eleven groups fit so the row does not scroll (menu-row overflow=0), and the row wrapped its content: content $CW (real group width) equals w $WW, with content at least 400; code that fills the cap reads w larger than content (47278381739-style). A missing line is a FAIL" $(echo "$L5" | grep -q 'chrome=1' && echo "$M1" | grep -q 'overflow=0' && [ -n "$WW" ] && [ -n "$CW" ] && [ "$CW" -ge 400 ] && [ "$WW" = "$CW" ] && echo 1 || echo 0) "layout: ${L5:-MISSING} / menu: ${M1:-MISSING}; 430-land-row.png"
+# w is the row's measured width and content the groups' own width. A wrapping row keeps them within a few dp of
+# each other (1350 against 1329 px on 47281401931); code that fills the cap reads w about 125dp larger, which is
+# what this row separates. A 40px tolerance covers the measurement detail without weakening that gap.
+DIFF=$(( ${WW:-0} - ${CW:-0} ))
+res R15MENU-LAND-ROW "landscape 914x411dp with the sidebar closed: one chrome row (chrome=1), all eleven groups fit so the row does not scroll (menu-row overflow=0), and the row wrapped its content: content $CW (the groups' real width) against w $WW, a gap of $DIFF px inside 0..40; code that fills the cap reads w about 125dp larger. A missing line is a FAIL" $(echo "$L5" | grep -q 'chrome=1' && echo "$M1" | grep -q 'overflow=0' && [ -n "$WW" ] && [ -n "$CW" ] && [ "$CW" -ge 400 ] && [ "$DIFF" -ge 0 ] && [ "$DIFF" -le 40 ] && echo 1 || echo 0) "layout: ${L5:-MISSING} / menu: ${M1:-MISSING}; 430-land-row.png"
 resm R15MENU-LAND-VIS "landscape 914x411dp with the sidebar closed: the tab strip starts straight after the last group (Remote) with no empty band, menu groups whole. With the tree docked at this width the row overflows by design and the right-edge chevron is the correct mark, which is what 401-tablet-tree and the portrait rows cover" 1 "430-land-row.png (REQUIRED)"
 
 # ---- back to the runner's own geometry -----------------------------------------------------
