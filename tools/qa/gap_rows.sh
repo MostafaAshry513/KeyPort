@@ -305,10 +305,10 @@ adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down)
 adb shell input tap 1200 700; sleep 2; U3=$(imeup && echo up || echo down)
 adb shell input keyevent 4; sleep 2; U4=$(imeup && echo up || echo down)
 adb shell input tap 1200 700; sleep 2; line end; sleep 1.5; adb shell input keycombination 113 32; sleep 1.5; shot gap-pty-ime
-PIN=$(adb shell "run-as $PKG cat files/kp_in" 2>/dev/null | tr -d '\r'); PCT=$(printf '%s' "$PIN" | grep -c .); PBL=$(printf '%s\n' "$PIN" | grep -c '^$')
+PIN=$(adb shell "run-as $PKG cat files/kp_in" 2>/dev/null | tr -d '\r'); printf '%s' "$PIN" | od -c > "$OUT/pty-in.txt"; PHEX=$(printf '%s' "$PIN" | tr '\n' '|' | cut -c1-80); PCT=$(printf '%s' "$PIN" | grep -c .); PBL=$(printf '%s\n' "$PIN" | grep -c '^$')
 PCTL=$(printf '%s' "$PIN" | grep -c '^ctl$'); PEND=$(printf '%s' "$PIN" | grep -c '^end$')
 if [ "$PCTL" != 1 ] || [ "$PEND" != 1 ]; then
-  resn GAP-PTY-IME "positive control failed: typed 'ctl' and 'end' must both reach cat's file (ctl x$PCTL, end x$PEND, expect 1 each; file has $PCT non-empty lines), so the toggle result says nothing (keyboard $U1/$U2/$U3/$U4)" 0 "gap-pty-ime.png; $PF"
+  resn GAP-PTY-IME "positive control failed: typed 'ctl' and 'end' must both reach cat's file (ctl x$PCTL, end x$PEND, expect 1 each; file content '$PHEX', $PCT non-empty lines), so the toggle result says nothing (keyboard $U1/$U2/$U3/$U4)" 0 "gap-pty-ime.png; $PF"
 else
   # printf '%s\n' adds one blank when the file has no final newline, so count blanks only between the two typed words
   PMID=$(printf '%s\n' "$PIN" | sed -n '/^ctl$/,/^end$/p' | grep -c '^$')
@@ -319,12 +319,12 @@ fi
 # He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
 adb shell input tap 1200 700; sleep 2
 adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
-line 'cat /proc/$$/cmdline > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
+line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
 SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tr -d '\r\n')
 hideime; line "seq 1 400"; sleep 3; hideime
 raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
 adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
-res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (shell cmdline = '$SH', expect non-empty; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ -n "$SH" ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; run-as files/kp_sh kp_ok"
+res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; run-as files/kp_sh kp_ok"
 
 echo "geo end: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')" >> "$OUT/geo.txt"
 restorewm
