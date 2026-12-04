@@ -179,6 +179,12 @@ at 3 0; adb shell input keyevent 123; sleep 0.3; txt "("; ctrl s; sleep 2; devfi
 NS2=$(grep -c -E "^// k$U( \(|\( ?)\$" "$OUT/dev-br.js"); NSL=$(grep "^// k$U" "$OUT/dev-br.js" | head -1); IME5=$(imeup && echo up || echo down)
 res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside the string on the 'j$U' line leaves 'var j$U = \"x(\";' with no closer ($NS1 expect 1), and '(' typed at the end of the comment line 'k$U' leaves '// k$U (' (the editor may keep the fixture's trailing space after the bracket; the saved line is '$NSL') with no closer ($NS2 expect 1). The same two lines would end ')' on an editor that paired inside strings and comments" $([ "$NS1" = 1 ] && [ "$NS2" = 1 ] && [ "$IME5" = up ] && echo 1 || echo 0) "host grep of the saved file"
 
+# ---- ONECHAR: a hardware letter typed over a ONE-character selection replaces it (Sora once committed a NUL here) ----
+at 1 0; adb shell input keycombination $SHIFT 22; sleep 0.4
+adb shell input keyevent 45; sleep 0.6; ctrl s; sleep 2; devfile
+OC1=$(grep -c "^q/ bracket fixture $U\$" "$OUT/dev-br.js"); OCL=$(head -1 "$OUT/dev-br.js"); NULS=$(tr -cd '\000' < "$OUT/dev-br.js" | wc -c); IME6=$(imeup && echo up || echo down)
+res BRACKET-ONECHAR "landscape, keyboard $IME6 (must be up): line 1 '// bracket fixture $U', one character selected with Shift+Right, hardware key Q: the saved first line is 'q/ bracket fixture $U' ($OC1 expect 1; saved line '$OCL') and the whole saved file holds no NUL byte ($NULS expect 0). Before the Sora fix the Q was committed as a NUL and lost" $([ "$OC1" = 1 ] && [ "$NULS" = 0 ] && [ "$IME6" = up ] && echo 1 || echo 0) "host grep and byte count of the saved file"
+
 resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "hand test, no artifact"
 echo "geo end: $(rotstate)" >> "$OUT/geo.txt"
 restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
