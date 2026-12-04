@@ -826,6 +826,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val barScroll = rememberScrollState()
         val groupPos = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<String, IntArray>() }
         var barW by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        var rowContentW by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         // Keep the open group on screen: portrait shows only part of the bar, and F10 / Left / Right cycling moves openMenu.
         LaunchedEffect(openMenu, barW) {
             val g = openMenu ?: return@LaunchedEffect
@@ -842,10 +843,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
         // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
         // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
-        LaunchedEffect(barW, barScroll.maxValue) {
+        LaunchedEffect(barW, rowContentW, barScroll.maxValue) {
             if (barW <= 0) return@LaunchedEffect
             val ov = barScroll.maxValue in 1 until Int.MAX_VALUE
-            android.util.Log.w("KeyPort", "menu-row w=$barW max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
+            // w is the Box (the viewport), content is the row's own width: with the row wrapping its content the
+            // two are equal whenever everything fits, which is what separates a wrapping row from a filled one.
+            android.util.Log.w("KeyPort", "menu-row w=$barW content=$rowContentW max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
         }
         var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
@@ -863,7 +866,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
           // the Box, so the open-group scroll maths stays right whether the row wraps its content or is capped.
           val groupRowMod = if (tabs != null) Modifier.widthIn(max = barMax - tabW - 8.dp) else Modifier.weight(1f)
           Box(groupRowMod.onSizeChanged { barW = it.width }) {
-          Row(Modifier.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
+          Row(Modifier.onSizeChanged { rowContentW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
