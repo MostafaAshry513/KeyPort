@@ -115,29 +115,33 @@ adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input k
 # Every row drives the app through the hardware keyboard path (adb key combinations) except BAR-IME-LAND-SEL,
 # which taps the soft keyboard so the text arrives through ImeBridge.commitText -> imeText - the path an Arabic
 # Gboard user takes and the one the hardware rows never reach.
-# Assertions read the app's own UI tree (uiautomator text nodes; the editor exposes its text as a node too) and
-# the editor status bar, never a pixel count; the one MANUAL row is the drawn highlight itself, which only a
-# frame can show.
+# Assertions read the app's own UI tree (uiautomator text nodes) and the editor status bar, never a pixel count;
+# the one MANUAL row is the drawn highlight itself, which only a frame can show.
 # The bars' selection is drawn by Chrome.kt (BarSel) from its own flags (querySelected / findFresh / gotoSelected
 # / replSel). It never touches sora's selection: BAR-EDITOR-SEL-UNTOUCHED is the control for that.
-# The palette keeps its query across openings, so every row clears it first (palreset) and asserts it is empty:
-# a stale query is what made run 47261631987 report three harness reds.
+# Two harness traps this script now handles, both found on run 47261631987 and its re-run 47262845587:
+#   1. The palette keeps its query across openings, so every row clears it first (palreset); a stale query is
+#      what made the copy row read "qzxqjkv" instead of "zxqjkv".
+#   2. Opening the project again through SAF (the retry in BAR-FIXTURE) leaves a blank untitled tab behind, and
+#      the active tab can end up being that one - the editor then reads Ln 1 while the fixture is open in another
+#      tab. ensure_fixture() re-opens sp.py and every editor row asserts it before judging anything.
+# The palette's own header node is matched as '&gt; ' because uiautomator escapes '>' in the dump.
 TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one per line
 hasc() { TX | grep -cF -- "$1"; }             # count of text nodes containing a literal string
 hasex() { TX | grep -cxF -- "$1"; }           # count of text nodes exactly equal to a literal string
 hasexE() { TX | grep -cxE -- "$1"; }          # same, for an ERE
+PALHDR() { TX | grep -cxE -- '(&gt;|>) '; }   # the palette's header prefix node, present only while it is open
 palopen() { cshift p; sleep 2; }
 barclose() { adb shell input keyevent 111; sleep 1; }
-# Open the palette with an EMPTY field. Returns 1 when the field is empty afterwards.
 palreset() { palopen; sleep 1; ctrl a; sleep 0.5; adb shell input keyevent 67; sleep 0.5; }   # Ctrl+A then Backspace
 
 tapup; sleep 1
 # Fixture check. The preamble's project open is the flaky part of this harness: when the SAF picker or the tree
 # tap misses, the editor is a blank document and every editor row reads a line that does not exist. Open the
-# tree, tap sp.py, and require the last line of the opened document to be the fixture's (33 lines + the empty
-# last one); retry the SAF open twice before giving up.
+# tree, tap sp.py, and require the last line of the opened document to be the fixture's; retry the SAF open
+# twice before giving up.
 WANT=$(wc -l < /tmp/sp.py)
-FIX=0
+FIX=0; FL=""
 for try in 1 2 3; do
   want_open; sleep 1
   tapt t '^ *sp.py$' && sleep 3
@@ -149,7 +153,19 @@ for try in 1 2 3; do
 done
 res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times"
 [ "$FIX" = 1 ] || { echo "| BAR-FIXTURE | setup aborted | FAIL | sp.py never opened; the rows below would judge a blank document |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 1; }
-adb shell input keycombination $CTRL 123; sleep 1; key enter; sleep 1     # park on a clean last line
+# Park on a clean last line, then make sure the ACTIVE tab is still sp.py: an extra SAF open in the retry loop
+# can leave a blank untitled tab that the app later activates.
+park() { adb shell input keycombination $CTRL 123; sleep 0.8; key enter; sleep 0.8; }
+ensure_fixture() {
+  adb shell input keycombination $CTRL 123; sleep 0.8
+  local l; l=$(stlnr ef$RANDOM)
+  [ -n "$l" ] && [ "$l" -ge $((WANT - 3)) ] && return 0
+  want_open; sleep 1; tapt efx '^ *sp.py$'; sleep 3
+  adb shell input keycombination $CTRL 123; sleep 0.8
+  l=$(stlnr ef$RANDOM)
+  [ -n "$l" ] && [ "$l" -ge $((WANT - 3)) ]
+}
+park
 
 # BAR-SEL-CTRL-A-TYPE: Ctrl+A in the palette selects the query, so the next typed character REPLACES it.
 # Before the branch the query became "zxqjkvb" (the character appended to a query that looked selected).
@@ -172,8 +188,8 @@ res BAR-SEL-CTRL-A-BACKSPACE "palette query 'zxqjkv' -> Ctrl+A -> Backspace: the
 # BAR-SEL-DRAWN (MANUAL): the selection has to be VISIBLE. The palette header is now prefix + field + caret,
 # so a selected field draws a highlight behind its glyphs with the block caret after it.
 palreset; txt "zxqjkv"; sleep 1; ctrl a; sleep 1; shot bar-sel-drawn
-D1=$(hasex zxqjkv)
-resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.png, $D1 text node carries the query): the query glyphs sit on a highlight (Chrome.kt BarSel 0xFF2E436E) and the block caret is drawn AFTER the field, outside the highlight, so a selected field still shows where typing lands; a selected field with no highlight is the defect this row exists for (judged)" 1 "see bar-sel-drawn.png"
+D1=$(hasex zxqjkv); D2=$(PALHDR)
+resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.png, $D1 text node carries the query, palette header nodes=$D2 expect 1): the query glyphs sit on a highlight (Chrome.kt BarSel 0xFF2E436E) and the block caret is drawn AFTER the field, outside the highlight, so a selected field still shows where typing lands; a selected field with no highlight is the defect this row exists for (judged)" 1 "see bar-sel-drawn.png"
 
 # BAR-CLIP-COPY: Ctrl+C in the palette puts the query on the system clipboard. Proven by pasting it into the
 # editor, whose Ctrl+V reads the same clipboard, and by reading the editor's own text node afterwards.
@@ -181,11 +197,12 @@ palreset; txt "copy6z"; sleep 1
 SRC=$(TX | grep -xF 'copy6z' | head -1)
 ctrl a; sleep 1; ctrl c; sleep 1
 barclose
-adb shell input keycombination $CTRL 123; sleep 1; key enter; sleep 1          # EOF, clean line
+ensure_fixture; EF=$?
+park
 CC0=$(status cpc0)
 adb shell input keycombination $CTRL 50; sleep 2                               # Ctrl+V in the editor
 CC1=$(status cpc1); CC2=$(hasc "$SRC")
-res BAR-CLIP-COPY "palette query '$SRC' -> Ctrl+A -> Ctrl+C -> Esc -> editor at EOF on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the copied query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, and the editor text carries '$SRC': nodes=$CC2 expect >=1; Col 1 after the paste means nothing reached the clipboard)" $(echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$CC2" -ge 1 ] && echo 1 || echo 0) "editor status bar and editor text node"
+res BAR-CLIP-COPY "palette query '$SRC' -> Ctrl+A -> Ctrl+C -> Esc -> sp.py active (fixture=$EF) parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the copied query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, and the editor text carries '$SRC': nodes=$CC2 expect >=1; Col 1 after the paste means nothing reached the clipboard)" $([ "$EF" = 0 ] && echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$CC2" -ge 1 ] && echo 1 || echo 0) "editor status bar and editor text node"
 
 # BAR-CLIP-PASTE: Ctrl+V in the palette. With the query selected the paste REPLACES it, without a selection it
 # appends. The clipboard still holds 'copy6z' from the row above.
@@ -198,7 +215,7 @@ res BAR-CLIP-PASTE "palette query 'old9' -> Ctrl+A -> Ctrl+V: the paste replaces
 
 # BAR-FIND-SEL: the find field takes the same chords. Ctrl+A then a typed character replaces the find text,
 # and the search re-runs on the new text instead of the old.
-barclose; tapup; sleep 1
+barclose; ensure_fixture; EF=$(($? + 0)); tapup; sleep 1
 ctrl f; sleep 2; txt "item"; sleep 1
 ctrl a; sleep 1; txt "b"; sleep 1
 F1=$(hasex item); F2=$(hasex b); FI=$(status fin)
@@ -211,48 +228,57 @@ G1=$(hasex item); G2=$(hasex ite); G3=$(hasex b)
 res BAR-FIND-CTRL-A-BACKSPACE "find text 'item' -> Ctrl+A -> Backspace: the find field is empty (nodes exactly 'item'=$G1 expect 0, and not 'ite'=$G2 expect 0 - a one-character backspace leaves 'ite'), and the previous row's 'b' is not left behind (=$G3 expect 0)" $([ "$G1" = 0 ] && [ "$G2" = 0 ] && [ "$G3" = 0 ] && echo 1 || echo 0) "uiautomator text nodes"
 barclose
 
-# BAR-GOTO-SEL: the go-to-line field takes the same chords; Ctrl+A then a digit replaces the line number.
+# BAR-GOTO-SEL: the go-to-line field takes the same chords; Ctrl+A then a digit replaces the line number. Each
+# step is asserted separately, because a bar that silently failed to open and a bar that ignored Ctrl+A fail the
+# same way at the end (run 47262845587 read Ln 2 with no way to tell which).
+ensure_fixture; EF=$?
 ctrl g; sleep 2
-txt "12"; sleep 1; ctrl a; sleep 1; txt "5"; sleep 1; key enter; sleep 1
+GO=$(TX | grep -cxE 'Go to line: ')
+txt "12"; sleep 1
+GT0=$(hasex 12)
+ctrl a; sleep 1; txt "5"; sleep 1
+GT1=$(hasex 5); GT2=$(hasex 12); GT3=$(hasex 125)
+key enter; sleep 1.5
 LG=$(status gts)
-res BAR-GOTO-SEL "go-to bar, '12' -> Ctrl+A -> '5' -> Enter: the editor lands on line 5 (status '$LG', expect Ln 5; an appending app goes to line 125 or nowhere)" $(echo "$LG" | grep -q '^Ln 5,' && echo 1 || echo 0) "editor status bar"
+res BAR-GOTO-SEL "go-to bar open (nodes 'Go to line: '=$GO expect 1, fixture=$EF): '12' -> the field is '12' (=$GT0 expect 1) -> Ctrl+A -> '5': the field is '5' and not '12' or '125' (=$GT1 expect 1, =$GT2 expect 0, =$GT3 expect 0) -> Enter: the editor lands on line 5 (status '$LG', expect Ln 5; an appending app goes to line 125 or nowhere)" $([ "$GO" = 1 ] && [ "$EF" = 0 ] && [ "$GT0" = 1 ] && [ "$GT1" = 1 ] && [ "$GT2" = 0 ] && [ "$GT3" = 0 ] && echo "$LG" | grep -q '^Ln 5,' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
 
 # BAR-EDITOR-SEL-UNTOUCHED: the bars' selection must not leak into the editor's own selection code. The caret
 # and line of the editor are identical before and after a Ctrl+A in the palette and in the find bar.
+ensure_fixture; EF=$?
 ctrl g; sleep 1; txt "9"; key enter; sleep 1
 LB=$(status esu0)
 palreset; sleep 1; barclose; sleep 1
 LA=$(status esu1)
 ctrl f; sleep 1; txt "zzz"; sleep 1; ctrl a; sleep 1; barclose; sleep 1
 LC2=$(status esu2)
-res BAR-EDITOR-SEL-UNTOUCHED "editor at a known line (status before '$LB'): Ctrl+A in the palette and then in the find bar, each closed with Esc -> the editor caret is unchanged ('$LA' after the palette, '$LC2' after the find bar; all three must read the same Ln and Col and be non-empty). The bars draw their own selection from their own flags and never write to the editor's selection" $([ -n "$LB" ] && [ "$LB" = "$LA" ] && [ "$LA" = "$LC2" ] && echo 1 || echo 0) "editor status bar before/after"
+res BAR-EDITOR-SEL-UNTOUCHED "editor at a known line (fixture=$EF, status before '$LB'): Ctrl+A in the palette and then in the find bar, each closed with Esc -> the editor caret is unchanged ('$LA' after the palette, '$LC2' after the find bar; all three must read the same Ln and Col and be non-empty). The bars draw their own selection from their own flags and never write to the editor's selection" $([ "$EF" = 0 ] && [ -n "$LB" ] && [ "$LB" = "$LA" ] && [ "$LA" = "$LC2" ] && echo 1 || echo 0) "editor status bar before/after"
 
 # BAR-IME-LAND-SEL: the ImeBridge path - landscape, soft keyboard UP, palette open, query selected with Ctrl+A,
 # then a tap on the soft keyboard. A keyboard tap can only arrive through commitText -> imeText, which is the
-# path the hardware rows above never reach. Two things made run 47261631987's version of this row unsafe: the
-# probe started at y=900, inside the palette's own band, so a tap could land on a row or outside the box, and a
-# hit was accepted from any single-letter text node - the find bar's own field counted as a hit. So now every
-# probe point is inside the keyboard band (y >= 600; the keyboard's top edge is about 430 px in landscape here),
-# the palette's own header node ('> ') must be present before a hit counts, and the row fails if the palette
-# closed. The key's position is discovered at run time: the runner's density and layout are not ours to hardcode.
+# path the hardware rows above never reach. Two things made the first version of this row unsafe: the probe
+# started at y=900, inside the palette's own band, so a tap could land on a row or outside the box, and a hit
+# was accepted from any single-letter text node - the find bar's own field counted as a hit. So now every probe
+# point is inside the keyboard band (y >= 600; the keyboard's top edge is about 430 px in landscape here), the
+# palette's own header node must be present before a hit counts, and the row fails if the palette closed. The
+# header is matched as '&gt; ' because uiautomator escapes '>' in the dump.
 land; sleep 3
 barclose; sleep 1
 palreset; sleep 1
 IMEL=$(imeup && echo yes || echo no)
 shot bar-ime-land
-PAL0=$(TX | grep -cxF -- '> ')
+PAL0=$(PALHDR)
 txt "zxqjkv"; sleep 1; ctrl a; sleep 1
 HIT=0; HITX=0; HITY=0; QC=""; PALEND=0
 for y in 600 680 760 840 920; do
   for x in 200 500 800 1100 1400 1700 2000 2300; do
     adb shell input swipe $x $y $x $y 60; sleep 0.8
-    if [ "$(hasexE '[a-zA-Z]')" -ge 1 ] && [ "$(TX | grep -cxF -- '> ')" -ge 1 ]; then
+    if [ "$(hasexE '[a-zA-Z]')" -ge 1 ] && [ "$(PALHDR)" -ge 1 ]; then
       HIT=1; HITX=$x; HITY=$y; QC=$(TX | grep -xE '[a-zA-Z]' | head -1); break 2
     fi
     ctrl a; sleep 0.5
   done
 done
-PALEND=$(TX | grep -cxF -- '> ')
+PALEND=$(PALHDR)
 QOLD=$(hasex zxqjkv)
 shot bar-ime-land-typed
 barclose; port; sleep 2
