@@ -335,7 +335,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
-        Cmd("Settings: Show Welcome on first launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on first launch: " + (if (showWelcomeOn) "on" else "off")) },
+        Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
         Cmd("File: Show Welcome", "") { showWelcomeTab() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
@@ -1032,7 +1032,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
                 SettingsToggle("Insert spaces (off = Tab character)", insertSpacesUi) { changeSettings { it.copy(insertSpaces = !it.insertSpaces) } }
                 SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
-                SettingsToggle("Show Welcome on first launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
+                SettingsToggle("Show Welcome on launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
                 SettingsSection("Second-phone link")
@@ -4173,9 +4173,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
     }
 
-    /** The first tab of a start with nothing to restore: Welcome once on the very first launch (unless turned off), a blank tab after that. */
+    /** The first tab of a start with nothing to restore: Welcome on every such start unless "Don't show this again" turned it off (showWelcome=false). Closing it never persists anything. */
     private fun startDoc() {
-        if (showWelcomeOn && !prefs.getBoolean("welcomeSeen", false)) { prefs.edit().putBoolean("welcomeSeen", true).apply(); newDoc(true) } 
+        if (showWelcomeOn) newDoc(true)
         // Otherwise nothing opens: an empty editor, like any editor with no files.
     }
 
