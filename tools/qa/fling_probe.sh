@@ -114,6 +114,8 @@ raw fl-b0
 mark b-down; for i in 1 2 3 4 5 6; do adb shell input swipe 1400 900 1400 200 60; sleep 0.3; done; sleep 4; shot fl-b-end
 mark b-up; for i in 1 2 3 4 5 6; do adb shell input swipe 1400 200 1400 900 60; sleep 0.3; done; sleep 4; shot fl-b-top
 mark b-rapid; for i in 1 2 3 4; do adb shell input swipe 1400 900 1400 300 50; sleep 0.15; done; sleep 4; shot fl-b-rapid
+# plain tap after a fling has come to rest
+mark tap-after-fling; adb shell input swipe 1400 900 1400 300 60; sleep 4; mark tap; adb shell input tap 1400 600; sleep 2; shot fl-tap
 # (a) scrollbar thumb drag to the end: the thumb sits at the right edge
 mark a-thumb; adb shell input swipe 2385 200 2385 1000 400; sleep 3; shot fl-a-thumb
 mark a-thumb-back; adb shell input swipe 2385 1000 2385 150 400; sleep 3; shot fl-a-thumb-back
