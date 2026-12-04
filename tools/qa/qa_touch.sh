@@ -276,6 +276,7 @@ adb shell dumpsys input_method | grep -q 'mInputShown=true' && alive && { adb sh
 adb shell input tap 300 400; sleep 1.5   # focus the editor while the terminal panel stays open
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # locate the header after the layout settled
 TH=($(termhdr tt2pre)); raw tt2pre; PB=($(panebounds tt2pre)); B2P=$(borderleft tt2pre ${TH[1]} ${TH[2]})
+for k in 1 2 3; do [ "${B2P:-0}" -le 3 ] && break; adb shell input keyevent 136; sleep 1; raw tt2pre; B2P=$(borderleft tt2pre ${TH[1]} ${TH[2]}); done   # F6 cycles focus to the editor when the tap did not take it
 adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; PB=($(panebounds tt2)); B2=$(borderleft tt2 ${TH[1]} ${TH[2]}); shot TT2
 if [ "${B2P:-9}" -gt 3 ]; then resn TT2 "the editor never took focus before the tap (terminal border pixels $B2P of 40, expect <=3): the precondition failed, the row cannot judge" 0 "TT2.png tt2pre.raw"
 else res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 40, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"; fi
