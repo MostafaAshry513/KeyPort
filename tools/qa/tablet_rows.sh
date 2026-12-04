@@ -101,7 +101,7 @@ want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 openf() { want_open; sleep 1; tapt tt '^ *lt\.py$'; sleep 3
   for i in $(seq 1 6); do texts "of$i" >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/of$i.xml" && return 0; sleep 1; done
   return 1; }
-safopen() { cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+safopen() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; }
 splitkey() { adb shell input keycombination $CTRL 73; sleep 2; }
 
