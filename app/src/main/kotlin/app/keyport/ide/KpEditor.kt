@@ -31,6 +31,77 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     val active get() = extras.isNotEmpty()
 
+    /** Bracket helpers (auto-close, type-over, pair backspace, surround, Enter between a pair). Kept apart from the multi-caret and selection-bar code: they only touch the primary caret. */
+    var autoBrackets = true
+    /** Scope of the open file, for knowing which text is a comment. */
+    var bracketScope: () -> String? = { null }
+    private var inBracketOp = false
+
+    private fun bracketMask(str: String): BooleanArray {
+        val p = EditOps.commentPrefix(bracketScope())?.trim()
+        return BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
+    }
+
+    /** True when the caret sits inside a string or comment (both neighbours are not code). */
+    private fun inNonCode(str: String, caret: Int, mask: BooleanArray): Boolean {
+        val before = caret > 0 && !mask[caret - 1]
+        val after = caret < str.length && !mask[caret]
+        return before && after
+    }
+
+    private fun applyBracketEdit(e: TextEdit) {
+        inBracketOp = true
+        try {
+            val c = text
+            c.beginBatchEdit()
+            try { c.replace(e.start, e.end, e.insert) } finally { c.endBatchEdit() }
+            val a = c.indexer.getCharPosition(e.selStart)
+            val b = c.indexer.getCharPosition(e.selEnd)
+            setSelectionRegion(a.line, a.column, b.line, b.column)
+        } finally { inBracketOp = false }
+    }
+
+    private fun bracketCommit(s: CharSequence): Boolean {
+        if (s.length != 1 || text.length > 400_000) return false
+        val str = text.toString()
+        val ch = s[0]
+        val cur = cursor
+        if (ch == '\n') {
+            if (cur.isSelected()) return false
+            val caret = cur.left
+            val e = BracketTools.enterBetween(str, caret, IndentStyle.unit) ?: return false
+            if (inNonCode(str, caret, bracketMask(str))) return false
+            applyBracketEdit(e); return true
+        }
+        val mask = bracketMask(str)
+        if (cur.isSelected()) {
+            val a = cur.left; val b = cur.right
+            if (inNonCode(str, a, mask) && inNonCode(str, b, mask)) return false
+            val e = BracketTools.surround(str, a, b, ch) ?: return false
+            applyBracketEdit(e); return true
+        }
+        val caret = cur.left
+        if (inNonCode(str, caret, mask)) return false
+        val e = BracketTools.autoClose(str, caret, ch) ?: return false
+        applyBracketEdit(e); return true
+    }
+
+    override fun commitText(text: CharSequence, applyAutoIndent: Boolean, applySymbolCompletion: Boolean) {
+        if (autoBrackets && !active && !inBracketOp && text.isNotEmpty() && bracketCommit(text)) return
+        // Sora's own symbol pairing is off: the bracket helpers above are the only auto-close.
+        super.commitText(text, applyAutoIndent, false)
+    }
+
+    override fun deleteText() {
+        if (autoBrackets && !active && !inBracketOp && !cursor.isSelected() && this.text.length <= 400_000) {
+            val str = this.text.toString()
+            val caret = cursor.left
+            val e = BracketTools.backspace(str, caret)
+            if (e != null && !inNonCode(str, caret, bracketMask(str))) { applyBracketEdit(e); return }
+        }
+        super.deleteText()
+    }
+
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: android.graphics.Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
         if (!gainFocus) mcComposeReset?.invoke()
