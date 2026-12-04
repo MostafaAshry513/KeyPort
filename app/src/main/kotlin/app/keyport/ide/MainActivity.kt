@@ -1118,6 +1118,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                         }
                         val overlaySide = cfg.screenWidthDp < 600
+                        // One chrome row only when the window is short AND wide enough to hold the menu groups
+                        // beside the tab strip. A portrait split-screen window is short too (its height is under
+                        // 480dp and under its width), and there the single row clipped the menu groups mid-word.
+                        val oneRow = Squeeze.chromeRows(shortH, landscapeTop, cfg.screenWidthDp) == 1
                         // The icon rail always stays; when the sidebar is closed it shrinks to a narrow icons-only strip.
                         ActivityBar(!sidebar)
                         if (sidebar && !overlaySide) sidePanelBody()
@@ -1125,7 +1129,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             // With the terminal open on a short screen the editor tabs would push the terminal
                             // down for no gain (a tab tap cannot show a document while the terminal fills the
                             // column), so the strip only draws for the editor.
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (shortH && landscapeTop) {
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
                                 MenuBar(if (problems.isNotEmpty()) "${problems.size} problems" else null, if (showTerm) null else ({ TabBar() }))
@@ -1148,7 +1152,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             val layoutPanel = (cfg.screenWidthDp * 0.28f).coerceIn(160f, 360f).toInt()
                             val layoutSide = if (!sidebar) "closed" else if (overlaySide) "float" else "dock"
                             val layoutSplit = if (!splitOn) "none" else if (wide) "side" else "stack"
-                            val layoutChrome = if (shortH && landscapeTop) 1 else 2
+                            val layoutChrome = if (oneRow) 1 else 2
                             androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, squeezed, layoutChrome) {
                                 android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
                             }
