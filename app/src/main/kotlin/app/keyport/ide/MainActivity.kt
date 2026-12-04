@@ -335,6 +335,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
+        Cmd("Settings: Grant all-files access (terminal reads /sdcard)", "") { maybeAskAllFiles(true) },
         Cmd("Settings: Show Welcome on first launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on first launch: " + (if (showWelcomeOn) "on" else "off")) },
         Cmd("File: Show Welcome", "") { showWelcomeTab() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
@@ -2442,6 +2443,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return path.takeIf { java.io.File(it).isDirectory }
     }
 
+    private fun maybeAskAllFiles(force: Boolean) {
+        val granted = android.os.Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager()
+        val asked = prefs.getBoolean("allfiles_asked", false)
+        if (!force && !AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), asked)) return
+        if (granted) { toast("All-files access is on"); return }
+        prefs.edit().putBoolean("allfiles_asked", true).apply()
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
+            .onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
+    }
+
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
         p.projectPathProvider = { projectFsPath() }
         p.onNotice = { toast(it) }
@@ -2516,6 +2527,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ws.loadRoot()
         workspace = ws
         sidebar = true
+        maybeAskAllFiles(false)
         if (remember) {
             prefs.edit().putString("tree", uri.toString()).apply()
             goFocus(Focus.TREE)
