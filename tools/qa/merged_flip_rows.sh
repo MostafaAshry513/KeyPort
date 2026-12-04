@@ -176,20 +176,19 @@ PMARG=$(printf '%s' "$POS" | sed -n 's/.*margin=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
 PINS=$(printf '%s' "$POS" | sed -n 's/.*inset=\([0-9][0-9]*\).*/\1/p')
 PCL=$(printf '%s' "$POS" | sed -n 's/.*clamped=\([a-z]*\).*/\1/p')
 SR=$(stlnr srl)
-SL=$(grep -o 'sticky-rows .*' "$OUT/logcat-full.txt" | tail -1)
-SROW=$(printf '%s' "$SL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
-SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
 PNOTE=""; [ -z "$POS" ] && PNOTE=" [popup-pos line ABSENT on this build: the popup clamp branch is not in it, so this row FAILs by design, not because of a popup defect. Expected red on the kp-sticky-cap-only build, green on the combined gate build and on main once both are merged.]"
-SNOTE=""; [ -z "$SL" ] && SNOTE=" [sticky-rows line ABSENT on this build: the sticky cap branch is not in it, so this row FAILs by design, not because of a sticky defect. Expected red on the kp-popup-clamp-only build, green on the combined gate build and on main once both are merged.]"
 adb shell input keyevent 111; sleep 1; port; sleep 2
-res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn; the app's own clamp reports the unclamped right edge '$PRAW' px against editorW '$PEW' (expect unclamped > editorW, so the clamp had to act, clamped=$PCL) and the clamped right edge '$PR' px with margin '$PMARG' px (expect right = editorW - inset and margin = inset '$PINS', which is 4dp at this density, so >= 12); the clamp insets the left edge by the same 4dp, so a 4dp gap on the left is the clamp and not a regression; logged '$POS' (side-right-land.png, judged)$PNOTE" $([ -n "$SR" ] && [ -n "$PRAW" ] && [ -n "$PEW" ] && [ -n "$PR" ] && [ -n "$PMARG" ] && [ -n "$PINS" ] && [ "$PRAW" -gt "$PEW" ] && [ "$PR" -eq $((PEW - PINS)) ] && [ "$PMARG" -eq "$PINS" ] && [ "$PMARG" -ge 12 ] && [ "$PCL" = true ] && echo 1 || echo 0) "see side-right-land.png"
+res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn; the app's own clamp reports the unclamped right edge '$PRAW' px against editorW '$PEW' (expect unclamped > editorW, so the clamp had to act, clamped=$PCL) and the clamped right edge '$PR' px against editorW - inset = $((PEW - PINS)), margin '$PMARG' px (expect right within 1 px of editorW - inset and margin equal to inset '$PINS' or inset + 1 - the one-pixel allowance is the float-to-int truncation of panelX, not slack; inset >= 8 px is the portability floor for 4dp at density 2 and above, and no density-3 constant belongs here because this script has run at density 3 and at 2.5); the clamp insets the left edge by the same 4dp, so a 4dp gap on the left is the clamp and not a regression; logged '$POS' (side-right-land.png, judged)" $([ -n "$SR" ] && [ -n "$PRAW" ] && [ -n "$PEW" ] && [ -n "$PR" ] && [ -n "$PMARG" ] && [ -n "$PINS" ] && [ "$PRAW" -gt "$PEW" ] && [ "$PINS" -ge 8 ] && [ "$PR" -ge $((PEW - PINS - 1)) ] && [ "$PR" -le $((PEW - PINS + 1)) ] && { [ "$PMARG" -eq "$PINS" ] || [ "$PMARG" -eq $((PINS + 1)) ]; } && [ "$PCL" = true ] && echo 1 || echo 0) "see side-right-land.png"
 
 # ACCEPT-STICKY-ROWS: the readable-row rule for landscape with the IME up (QA 2026-12-04). Sticky scroll pins
 # the enclosing block header as an extra row, which costs one of the ~5.5 rows landscape leaves with the IME
 # up, so the app turns it off below nine visible rows (KpEditor.syncStickyToViewport). The row asserts the
 # app's own decision line rather than a renderer internal: sticky-rows editorH=.. rowH=.. rows=.. sticky=false
-# with rows >= 5, five whole content rows being the floor.
-res ACCEPT-STICKY-ROWS "landscape with the IME up, same frame as ACCEPT-SIDE-RIGHT: the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false and rows >= 5, the floor being five whole content rows between the stack and the IME, a partial row clipped by the IME edge being normal)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see side-right-land.png"
+# with rows >= 5, five whole content rows being the floor. Read in the rotate-popup landscape phase, which is
+# the state with the IME up (editorH 264, 5 rows); the earlier side-right phase is landscape with the IME
+# DOWN (editorH 818, 17 rows), so a stale line from there fails on sticky=true instead of passing silently.
+SL=""
+SLNOTE=" [sticky-rows line ABSENT on this build: the sticky cap branch is not in it, so this row FAILs by design, not because of a sticky defect. Expected red on the kp-popup-clamp-only build, green on the combined gate build and on main once both are merged.]"
 
 # ACCEPT-ROTATE-POPUP: rotate with the popup open - it must be gone or sanely repositioned, never stuck.
 # QA 2026-12-04: the pair has to show the before state too, and each after state twice - one shot as soon as the
@@ -197,7 +196,13 @@ res ACCEPT-STICKY-ROWS "landscape with the IME up, same frame as ACCEPT-SIDE-RIG
 # Run 47250352681: rotate-popup-land.png draws line 9 and line 10 of the folded class A: block with the fold rule
 # cutting across line 10, while the portrait before frame hides 4-10 cleanly, so the late shots decide.
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rotate-popup-before
-land; sleep 3; shot rotate-popup-land; sleep 4; shot rotate-popup-land-late
+land; sleep 3; shot rotate-popup-land
+SL=$(grep -o 'sticky-rows .*' "$OUT/logcat-full.txt" | tail -1)
+SROW=$(printf '%s' "$SL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
+SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
+SNOTE=""; [ -z "$SL" ] && SNOTE="$SLNOTE"
+res ACCEPT-STICKY-ROWS "landscape with the IME up (rotate-popup-land.png: whole content rows between the stack and the IME, caret row whole among them, five of them, one partial row clipped at the IME edge): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 5, the floor being five whole content rows between the stack and the IME; editorH, rowH and rows are in that line)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see rotate-popup-land.png"
+sleep 4; shot rotate-popup-land-late
 port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
 resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate portrait -> landscape (rotate-popup-land.png then rotate-popup-land-late.png 4 s later) -> portrait (rotate-popup-port.png then rotate-popup-port-late.png 4 s later): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window, and the folded class A: block still hides lines 4-10 with no fold rule cutting across a text row; the late shot must match the first (a difference is a transient, a repeat is a layout bug) (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png"
