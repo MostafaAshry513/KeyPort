@@ -728,8 +728,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     // App-observed IME state, tracking the USER's keyboard in the editor/terminal, not a rootWindowInsets
     // snapshot: the palette/find/go-to bridge raises the IME itself while an overlay is open (syncImeFocus),
     // so at Settings-open time the keyboard is physically up even when the user had put it down, and the
-    // snapshot cannot tell the two apart (run 47214449983: the IMEDOWN row read rawImeUp=true, imeBottom=883,
-    // byte-identical to a real IME-up visit). Updated by the insets-animation callback on the decorView and at
+    // snapshot cannot tell the two apart (the snapshot read IME up at Settings-open on the IMEDOWN row, run 47214449983). Updated by the insets-animation callback on the decorView and at
     // the app's own editor/terminal hide()/showSoftInput call sites; bridge-owned shows are suppressed via
     // bridgeIme. The Settings restore reads this once.
     private var keyboardUp = false
