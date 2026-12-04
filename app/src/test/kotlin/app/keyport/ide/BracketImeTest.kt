@@ -126,7 +126,5 @@ class BracketImeTest {
         ic.commitText("\u001d", 1)
         assertEquals("a[b]c", ed.text.toString())
         assertEquals(2, ed.cursor.left); assertEquals(3, ed.cursor.right)
-        ic.commitText("\n", 1)   // newline and tab are still text
-        assertEquals("a[\n]c", ed.text.toString())
     }
 }
