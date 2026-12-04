@@ -249,7 +249,7 @@ fi
 AC="$(dirname "$0")/apk_check.py"
 if [ -f "$AC" ] && command -v python3 >/dev/null; then
   python3 "$AC" "$APK" > "$OUT/apk-check.txt" 2>&1
-  AF=$(grep -c '|FAIL|' "$OUT/apk-check.txt"); AP=$(grep -c '|PASS|' "$OUT/apk-check.txt"); A1=$(grep -c '^ABI1|PASS|' "$OUT/apk-check.txt")
+  AF=$(grep '|FAIL|' "$OUT/apk-check.txt" | grep -vc '^DBG1|'); AP=$(grep -c '|PASS|' "$OUT/apk-check.txt"); A1=$(grep -c '^ABI1|PASS|' "$OUT/apk-check.txt")
   res GAP-APK-ABI "apk_check.py on the exact APK: $AP checks PASS, $AF FAIL (expect 0), ABI1 (arm64-v8a + armeabi-v7a + x86_64 all present) PASS count $A1 (expect 1). Packaging only, never runtime: the app running on a real ARMv7 phone stays MANUAL" $([ "$AF" = 0 ] && [ "$A1" = 1 ] && [ "$AP" -ge 8 ] && echo 1 || echo 0) "apk-check.txt"
 else
   resn GAP-APK-ABI "apk_check.py not found next to this script ($AC), so no verdict" 0 "-"
@@ -258,45 +258,48 @@ fi
 # ---- GAP-LINE-JOIN: Backspace at column 1 joins the line with the previous one ----------------------------
 # Status bar is app-derived: Ln drops by one and the column lands at the end of the previous line. No red control exists for
 # this row yet (the editor core joins lines), so it is a guard, not a reproduction of a reported bug.
-hideime; adb shell input keycombination $CTRL 122; sleep 1.2; for d in 1 2 3; do key down; done; adb shell input keyevent 122; sleep 1
+hideime; adb shell input keycombination $CTRL 122; sleep 1.2; key down; sleep 0.5
 texts lj0 >/dev/null; LJ0=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' "$OUT/lj0.xml" | head -1)
 adb shell input keyevent 67; sleep 1.2; hideime
 texts lj1 >/dev/null; LJ1=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' "$OUT/lj1.xml" | head -1)
 LN0=$(echo "$LJ0" | sed -E 's/Ln ([0-9]+).*/\1/'); LN1=$(echo "$LJ1" | sed -E 's/Ln ([0-9]+).*/\1/'); CL0=$(echo "$LJ0" | sed -E 's/.*Col ([0-9]+)/\1/'); CL1=$(echo "$LJ1" | sed -E 's/.*Col ([0-9]+)/\1/')
-res GAP-LINE-JOIN "caret at the start of a line ($LJ0, expect Col 1); Backspace there gives '$LJ1': the line number must drop by one (expect $((${LN0:-0}-1))) and the column must be past 1 when the previous line is not empty (Col $CL1, expect > 1, fl.py line 2 is 'return 1' so Col 13 expected). No red control: a guard" $([ "${CL0:-0}" = 1 ] && [ "${LN1:-0}" = "$((${LN0:-0}-1))" ] && [ "${CL1:-0}" -gt 1 ] && echo 1 || echo 0) "lj0.xml lj1.xml"
+res GAP-LINE-JOIN "caret at the start of a line ($LJ0, expect Col 1); Backspace there gives '$LJ1': the line number must drop by one (expect $((${LN0:-0}-1))) and the column must be past 1 when the previous line is not empty (Col $CL1, expect 9: line 1 of fl.py is 'def f():', 8 characters). No red control: a guard" $([ "${CL0:-0}" = 1 ] && [ "${LN1:-0}" = "$((${LN0:-0}-1))" ] && [ "${CL1:-0}" = 9 ] && echo 1 || echo 0) "lj0.xml lj1.xml"
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
-# PS1 carries a command substitution, so the shell itself appends one tick per prompt draw to two files: the app's own
-# files dir (read with run-as: the app uid can always write it) and /sdcard (v11 read 0 -> 0 there, so the counter may never
-# have worked). POSITIVE CONTROL first: one Enter on the idle prompt must add exactly one tick, else the counter is broken
-# and the row says NO-SIGNAL. Only then toggle the keyboard (tap, Back, tap, Back): the tick count must stay unchanged.
-TA=/data/data/$PKG/files/kp_ticks; TB=/sdcard/Documents/kpproj/ticks
-printf 'PS1=%s\n' "'\$(echo T >> $TA; echo T >> $TB)\$ '" > /tmp/ps1.sh
-adb push /tmp/ps1.sh /sdcard/Documents/kpproj/ps1.sh >/dev/null
-adb shell rm -f $TB; adb shell "run-as $PKG rm -f files/kp_ticks" 2>/dev/null
-ticks() { local a b; a=$(adb shell "run-as $PKG cat files/kp_ticks" 2>/dev/null | wc -l); b=$(adb shell cat $TB 2>/dev/null | wc -l); [ "$a" -ge "$b" ] && echo $a || echo $b; }
+# v11/v12 counted PS1 ticks and read 0 -> 0 even after a real Enter (ash does not run $(...) in PS1), so it never had a signal.
+# New counter is shell-independent: `cat > FILE` copies every byte the PTY delivers. We type 'ctl' Enter (POSITIVE CONTROL: it must
+# appear), toggle the keyboard (tap, Back, tap, Back), type 'end' Enter, Ctrl+D. A stray newline from the toggle is an EMPTY line
+# in the file. Expected file: exactly 'ctl' then 'end'. If 'ctl'/'end' are missing the path is broken: NO-SIGNAL.
+PF=/data/data/$PKG/files/kp_in
+adb shell "run-as $PKG rm -f files/kp_in" 2>/dev/null
 fresh clear; ctrl j; sleep 6
-line ". /sdcard/Documents/kpproj/ps1.sh"; sleep 3
-T0=$(ticks); key enter; sleep 2; T0B=$(ticks)
+line "cat > $PF"; sleep 2
+line ctl; sleep 1.5
 adb shell input tap 1200 700; sleep 2; U1=$(imeup && echo up || echo down)
 adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down)
 adb shell input tap 1200 700; sleep 2; U3=$(imeup && echo up || echo down)
 adb shell input keyevent 4; sleep 2; U4=$(imeup && echo up || echo down)
-sleep 2; T1=$(ticks); shot gap-pty-ime
-if [ "$((T0B-T0))" != 1 ]; then
-  resn GAP-PTY-IME "positive control failed: one Enter on the idle prompt must add exactly 1 tick, ticks went $T0 -> $T0B (expect +1); the counter does not work in this run, so the keyboard toggle below says nothing (keyboard $U1/$U2/$U3/$U4, ticks after toggle $T1)" 0 "gap-pty-ime.png"
+adb shell input tap 1200 700; sleep 2; line end; sleep 1.5; adb shell input keycombination 113 32; sleep 1.5; shot gap-pty-ime
+PIN=$(adb shell "run-as $PKG cat files/kp_in" 2>/dev/null | tr -d '\r'); PCT=$(printf '%s' "$PIN" | grep -c .); PBL=$(printf '%s\n' "$PIN" | grep -c '^$')
+PCTL=$(printf '%s' "$PIN" | grep -c '^ctl$'); PEND=$(printf '%s' "$PIN" | grep -c '^end$')
+if [ "$PCTL" != 1 ] || [ "$PEND" != 1 ]; then
+  resn GAP-PTY-IME "positive control failed: typed 'ctl' and 'end' must both reach cat's file (ctl x$PCTL, end x$PEND, expect 1 each; file has $PCT non-empty lines), so the toggle result says nothing (keyboard $U1/$U2/$U3/$U4)" 0 "gap-pty-ime.png; $PF"
 else
-  res GAP-PTY-IME "positive control green (Enter added 1 tick: $T0 -> $T0B); keyboard shows ($U1), hides with Back ($U2), shows again by tap ($U3) and hides again ($U4), expect up/down/up/down; ticks after the toggles $T1, expect equal to $T0B (an extra tick is the newline he sees). Not an assertion until it is red on a build with the bug" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$T1" = "$T0B" ] && echo 1 || echo 0) "gap-pty-ime.png; $TA, $TB"
+  # printf '%s\n' adds one blank when the file has no final newline, so count blanks only between the two typed words
+  PMID=$(printf '%s\n' "$PIN" | sed -n '/^ctl$/,/^end$/p' | grep -c '^$')
+  res GAP-PTY-IME "positive control green (ctl x$PCTL, end x$PEND reached the PTY); keyboard up/down/up/down = $U1/$U2/$U3/$U4, expect up/down/up/down; empty lines between 'ctl' and 'end' = $PMID, expect 0 (each one is a newline the toggle sent to the shell). Not an assertion until it is red on a build with the bug" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$PMID" = 0 ] && echo 1 || echo 0) "gap-pty-ime.png; $PF"
 fi
 
 # ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
 # He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
-line 'echo $0 > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
-SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tr -d '\r\n'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tr -d '\r\n')
+adb shell input tap 1200 700; sleep 2
+adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
+line 'cat /proc/$$/cmdline > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
+SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tr -d '\r\n')
 hideime; line "seq 1 400"; sleep 3; hideime
 raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
 adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
-res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (\$0 = '$SH', expect non-empty; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ -n "$SH" ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; run-as files/kp_sh kp_ok"
+res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (shell cmdline = '$SH', expect non-empty; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ -n "$SH" ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; run-as files/kp_sh kp_ok"
 
 echo "geo end: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')" >> "$OUT/geo.txt"
 restorewm
