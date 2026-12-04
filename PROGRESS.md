@@ -1,8 +1,8 @@
 # KeyPort progress
 
-Updated: 2026-12-02
+Updated: 2026-12-04
 
-**Verified (the real bar): [##########----------] 48%**
+**Verified (the real bar): [###########---------] 55%** (R12: TypeScript and Go verified, Kotlin leg unproven)
 
 Built but not yet verified by QA: [######--------------] 28%
 
