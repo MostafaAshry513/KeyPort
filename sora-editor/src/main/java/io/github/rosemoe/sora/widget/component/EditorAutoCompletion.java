@@ -103,6 +103,8 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
     private long requestShow = 0;
     private long requestHide = -1;
     private boolean flippedAbove = false;
+    /** Last popup-pos line written, so the placement log fires on a placement change and not on every frame. */
+    private String lastPosLog = "";
     private boolean enabled = true;
     private boolean loading = false;
     private boolean highlightMatchedLabel = true;
@@ -347,8 +349,25 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         int height = getHeight();
         // SHOW_OUTSIDE_VIEW_ALLOWED skips sora's horizontal clamp: keep the window fully on screen
         // horizontally in code (follow-cursor mode near the right edge would otherwise overflow).
-        panelX = Math.max(0, Math.min(panelX, editor.getWidth() - width));
+        // Both sides keep a 4dp inset: at 0 the card sat flush with the screen edge in landscape and read
+        // as cut off (frame side-right-land.png of run 47250352681, card right edge at x=2398 of 2400).
+        int rawPanelX = (int) panelX;
+        float edgeInset = dp * 4;
+        panelX = Math.max(edgeInset, Math.min(panelX, editor.getWidth() - width - edgeInset));
+        boolean clamped = (int) panelX != rawPanelX;
         setMaxHeight((int) restY);
+        // The clamp above is the whole point of this branch, so the app states the geometry it produced: the
+        // ACCEPT-SIDE-RIGHT row reads the last popup-pos line out of logcat and asserts that the unclamped
+        // right edge would have crossed the editor and that the clamped one sits exactly one inset inside it.
+        // Written on a placement change only: a line per frame floods logcat and buries the crash check.
+        String posMsg = "popup-pos rawRight=" + (rawPanelX + width) + " editorW=" + editor.getWidth()
+                + " clamped=" + clamped + " x=" + (int) panelX + " w=" + width
+                + " right=" + ((int) panelX + width) + " margin=" + (editor.getWidth() - ((int) panelX + width))
+                + " inset=" + (int) edgeInset + " flipped=" + flippedAbove;
+        if (!posMsg.equals(lastPosLog)) {
+            lastPosLog = posMsg;
+            android.util.Log.i("KeyPort", posMsg);
+        }
         setLocation((int) panelX + editor.getOffsetX(), (int) panelY + editor.getOffsetY());
         setSize(width, height);
     }
