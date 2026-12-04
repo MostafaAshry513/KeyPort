@@ -48,11 +48,13 @@ The three `-VIS` rows are MANUAL and unjudged until QA sees the frames, so the v
 
 Standing rule: any gate for a popup or flip change runs `merged_flip_rows.sh` and `completion_ime_rows.sh` together. One script alone no longer covers a popup change.
 
-## Palette over the activity rail (parked)
+## Palette over the activity rail
 
-`kp-pal-rail-settings` is parked as unproven and is not merged. In portrait the palette overlay covers the activity rail: the rail Settings target is a 21px sliver under the overlay, and the palette's own `File: Close File` row covers the tap point, so a rail tap while the palette is open cannot be reached in portrait. Landscape exposes the rail and is being tested. If the palette closes and Settings opens on both builds, the overlay covering the rail is expected behaviour.
+The rail Settings tap now closes an open palette before opening Settings. Before the fix, tapping rail Settings with a palette open left the palette alive behind the Settings panel, and the next Esc closed Settings and handed focus back to a palette whose keyboard was gone. The change is one line in `MainActivity.kt`, merged on main as `f1d6883`.
 
-QA withdrew the PAL-RAIL-SETTINGS row it had added to `stack_restore_rows.sh`. The row failed on Settings nodes 0 because of that tap reachability, a defect of the row rather than of the app. It is gone from `stack_restore_rows.sh` at `kp-qa-work` `9adbd6e`, which returns the script to 11 rows.
+QA ruled it with a paired gate on the fix build and the pre-fix build (gates on build 47247640828): the pre-fix build failed the exact sub-assert QA named, the fix build passed.
+
+How the row exercises it, in portrait: the palette column covers the activity rail except a 21px strip at the left edge, and a tap on that strip does reach rail Settings on both builds. A fixed tap does not work, because `(60,915)` lands on the palette's own `File: Close File` row, which spans `[21,819][1059,924]`, and produces the "Unsaved changes" toast. `tools/qa/pal_rail_rows.sh` therefore derives the target from the UI dump and records the exposed width as evidence. Its two rows are PALRAIL-CTRL (rail Settings with no palette, Esc closes it, typed text lands in the editor) and PALRAIL-ESC (palette open, rail Settings tapped, Settings opens and the palette is gone, Esc returns to the editor, typed text lands, palette still gone).
 
 ## Where the scripts live
 
