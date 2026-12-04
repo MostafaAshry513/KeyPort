@@ -413,7 +413,7 @@ public class EditorKeyEventHandler {
             if (editorCursor.getLeft() + 1 == editorCursor.getRight()) {
                 char base = editorText.charAt(editorCursor.getLeft());
                 var composed = KeyCharacterMap.getDeadChar(base, charCode);
-                if (composed != base && event.getRepeatCount() == 0) {
+                if (composed != 0 && composed != base && event.getRepeatCount() == 0) {   // KeyPort: getDeadChar returns 0 when the pair does not combine; that used to commit a NUL over a one-character selection
                     charCode = composed;
                     dead = false;
                 }
