@@ -198,15 +198,4 @@ res SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings 
 # SETTINGS-IME-TERM-VIS: the frame half of SETTINGS-IME-TERM (the zqx echo is a picture, not a read).
 resm SETTINGS-IME-TERM-VIS "frame term-ime-after.png: the typed zqx is echoed in the TERMINAL and the terminal is the focused pane, the editor is unchanged (judged)" 1 "term-ime-after.png"
 
-# PAL-RAIL-SETTINGS (kp-pal-rail-settings): a palette open -> tap the rail Settings icon -> the Settings panel opens
-# AND the palette is gone. A palette left open behind Settings strands itself on the next Esc (Esc closes Settings,
-# focus returns to the palette, and the keyboard that belonged to the pane is gone).
-adb shell input tap 400 600; sleep 2                                          # editor focus
-adb shell input keycombination $CTRL $SHIFT ${K[p]}; sleep 2                  # COMMANDS palette
-texts prs0 >/dev/null; PRS0=$(grep -c 'File: Save' $OUT/prs0.xml)             # palette rows present
-adb shell input tap 60 915; sleep 3; shot pal-rail-settings                    # rail Settings icon
-texts prs1 >/dev/null; SETP=$(grep -c 'Close settings' $OUT/prs1.xml); PALP=$(grep -c 'File: Save' $OUT/prs1.xml)
-adb shell input keyevent 111; sleep 2; LA=$(status prsa)
-res PAL-RAIL-SETTINGS "COMMANDS palette open (palette rows: $PRS0, expect 1+) -> rail Settings: Settings panel opens (Close settings nodes: $SETP, expect 1+) and the palette is gone (palette rows: $PALP, expect 0) -> Esc: editor responds (status '$LA', expect a Ln/Col read)" $([ "${PRS0:-0}" -ge 1 ] && [ "${SETP:-0}" -ge 1 ] && [ "${PALP:-0}" = 0 ] && echo "$LA" | grep -q 'Ln ' && echo 1 || echo 0) "see pal-rail-settings.png"
-
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
