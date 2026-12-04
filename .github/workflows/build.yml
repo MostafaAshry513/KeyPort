@@ -62,7 +62,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace
+        # Robolectric downloads its android-all jar on first use and that download flakes on the runner, so a failed
+        # run is retried; the second attempt finds the jar cached. Assertions are untouched.
+        run: |
+          for attempt in 1 2 3; do
+            gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace && exit 0
+            echo "attempt $attempt failed"
+          done
+          exit 1
 
       - name: Keep unit-test screenshots
         if: always()
