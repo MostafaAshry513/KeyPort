@@ -111,14 +111,14 @@ res PTY11 "Ctrl+J after closing reopens a fresh shell that runs commands (header
 # PTY12: app chords reach the app while the terminal has focus (Ctrl+Shift+P/G/E, Ctrl+,); shell chords stay the terminal's
 # A leak shows as stray text in the shell: "zqx" typed while the overlay is open must not prefix the next command.
 fresh clear; ctrl j; sleep 3
-texts a0 | grep -q 'Terminal: Copy mode' && P0=1 || P0=0
+texts a0 | grep -q 'View: Toggle Sidebar' && P0=1 || P0=0
 cshift p; sleep 1; shot PTY12-palette; texts a1 > "$OUT/a1.txt"
-grep -q 'Terminal: Copy mode' "$OUT/a1.txt" && P1=1 || P1=0
+grep -q 'View: Toggle Sidebar' "$OUT/a1.txt" && P1=1 || P1=0
 txt zqx; key esc; sleep 1
 rmf pty12a.txt; line 'echo APPCHORD_OK > /sdcard/Download/pty12a.txt'; sleep 3; Z=$(rd pty12a.txt)
 res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0; after: $P1, expect 1), Esc returns to the shell and nothing leaked ('${Z:-nothing}')" $([ "$P0" = 0 ] && [ "$P1" = 1 ] && [ "$Z" = APPCHORD_OK ] && echo 1 || echo 0) "PTY12-palette.png a1.txt /sdcard/Download/pty12a.txt"
 cshift g; sleep 1; shot PTY12-git; texts a2 > "$OUT/a2.txt"
-grep -q 'Terminal: Copy mode' "$OUT/a2.txt" && G1=1 || G1=0
+grep -q 'View: Toggle Sidebar' "$OUT/a2.txt" && G1=1 || G1=0
 txt zqx; key esc; sleep 1
 rmf pty12b.txt; line 'echo GIT_OK > /sdcard/Download/pty12b.txt'; sleep 3; Z=$(rd pty12b.txt)
 res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; screen differs from the shell: judge PTY12-git.png), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png /sdcard/Download/pty12b.txt"

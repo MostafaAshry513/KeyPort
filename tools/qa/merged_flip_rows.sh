@@ -88,13 +88,17 @@ for try in 1 2 3; do
   cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-# merged_flip_rows: the merged-head flip sign-off set (QA 2026-12-03): completion_ime_rows
-# (EOF, MID, LAND, FLUSH, FLIP-ONE, NEG) PLUS the accept guards ACCEPT-ESC / ACCEPT-TAB / ACCEPT-PY-OK
-# run with the popup FLIPPED (EOF, soft keyboard up), on the head with kp-completion-accept merged.
+# merged_flip_rows: the FLIP-ONLY sign-off set (QA 2026-12-03; trimmed to the unique rows 2026-12-04).
+# The completion rows this script used to repeat - MID, EOF, NEG, FLIP-KEYS, TAB-LIVE, FLIP-ONE, FLUSH,
+# EOF-LAND, EOF-LAND-VIS, IME-FILE - run in completion_ime_rows.sh and are not duplicated here. What stays
+# is the coverage that exists ONLY in the flipped-popup context, on the head with kp-completion-accept merged:
+#   the three accept guards through the flipped popup (ESC-FLIP, TAB-FLIP, PY-OK-FLIP), the IME-down side
+#   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER) and ESC-TAP.
 # Requires the accept-merge build: Esc/Tab verdicts are only meaningful with the guard in.
-# The popup must work with the IME visible: mid-file (room below), at EOF (flips above the caret when the
-# editor cannot scroll), landscape EOF, the undefined-name negative, and Enter/Esc/Tab through the flipped
-# popup. Verdicts come from committed-text status; frames are the visual proof for QA.
+# Every row runs with the popup FLIPPED (EOF, soft keyboard up). Verdicts come from committed text and the
+# saved file; frames are the visual proof for QA. 9 rows: 8 PASS + 1 MANUAL (ACCEPT-ROTATE-POPUP: QA
+# 2026-12-04 ruled the behaviour correct from the before/late frames but the row stays MANUAL, since a
+# judgement of two frames is not a machine assertion).
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
@@ -104,71 +108,10 @@ stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; s
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
 
-# ACCEPT-IME-MID: IME up, mid-file line with room below: popup appears below the caret, Enter commits a member.
-tapup; IME0=$(imeup && echo yes || echo no)
-goto 15; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot ime-mid-before; LB=$(stlnr imb)
-adb shell input keyevent 66; sleep 1.2; shot ime-mid-after; LA=$(status ima)
-res ACCEPT-IME-MID "IME up ($IME0, expect yes), mid-file new line, A. -> popup below the caret (ime-mid-before.png) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-mid-before.png ime-mid-after.png"
-
-# ACCEPT-IME-EOF: IME up at end of file, no scroll headroom: the popup must flip above the caret and commit.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-before; LB=$(stlnr ieb)
-adb shell input keyevent 66; sleep 1.2; shot ime-eof-after; LA=$(status iea)
-res ACCEPT-IME-EOF "IME up, EOF new line, A. -> popup FLIPPED above the caret (ime-eof-before.png; fails before the flip fix) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-eof-before.png ime-eof-after.png"
-
-# ACCEPT-NEG: undefined name with IME up at EOF: no popup, Enter is a plain newline, the a. line is untouched.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stlnr inb)
-adb shell input keyevent 66; sleep 1.2; shot ime-neg-after; LA=$(status ina)
-res ACCEPT-NEG "IME up, EOF, a. (undefined, expect NO popup in ime-neg-before.png) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1), a. line intact" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
-
-# ACCEPT-FLIP-KEYS: Enter/Esc/Tab once each through the flipped popup at EOF with the IME up.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)
-adb shell input keyevent 66; sleep 1.2; LD=$(status ifda)
-R1=$(echo "$LD" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
-adb shell input keyevent 111; sleep 1; SM=$(status ifem); adb shell input keyevent 66; sleep 1.2; LE=$(status ifea)
-R2=$(echo "$SM" | grep -q 'Col 3' && ! echo "$SM" | grep -q 'selected' && echo "$LE" | grep -q 'Col 1' && echo 1 || echo 0)
-res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png"
-
-# ACCEPT-TAB-LIVE (QA): Tab on a LIVE matching flipped popup COMMITS the selected item, like Enter
-# (intended: standard IDE, sora default; the guard only stops stale/non-matching lists so the key does
-# its normal job - that path is ACCEPT-TAB-FLIP).
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-tab-before; LB=$(stlnr iftb)
-adb shell input keyevent 61; sleep 1.2; shot ime-flip-tab-after; LT=$(status ifta)
-res ACCEPT-TAB-LIVE "IME up, EOF, A. -> live flipped popup (ime-flip-tab-before.png) -> Tab: COMMITS the selected member (status '$LT', expect Ln $LB, Col 6, the A.mro line)" $(echo "$LT" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-flip-tab-before.png ime-flip-tab-after.png"
-
-# ACCEPT-FLIP-ONE: the single-item case (QA: the most common one). Narrow A. -> A.o -> A.on at EOF with the
-# IME up: the popup must STAY flipped through 3 -> 1 items (the re-anchor must not un-flip a short list),
-# the one row flush above the caret, and Enter commits "one".
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 2; shot ime-narrow-3
-key o; sleep 2; shot ime-narrow-2
-key n; sleep 2; shot ime-narrow-1; LB=$(stlnr ion)
-adb shell input keyevent 66; sleep 1.2; shot ime-flip-one-after; LA=$(status ioa)
-res ACCEPT-FLIP-ONE "IME up, EOF: narrow A. -> A.o -> A.on, popup stays flipped through 3 -> 1 items (ime-narrow-3/2/1.png: one row visible, flush above the caret, judged) -> Enter commits one (status '$LA', expect Ln $LB, Col 6)" $([ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-narrow-3.png ime-narrow-2.png ime-narrow-1.png ime-flip-one-after.png"
-
-# ACCEPT-IME-FLUSH: the flipped window's bottom edge must sit flush above the caret row for a SHORT
-# filtered list and for the LONG list (QA review: stale-height placement leaves a gap or overlap).
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
-adb shell input keyevent 111; sleep 1
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
-resm ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter, ime-flush-short.png) and with the LONG list (A., ime-flush-long.png); a visible gap or the caret row covered = defect (judged)" 1 "see ime-flush-short.png ime-flush-long.png"
-
-# ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
-land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes || echo no)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before
-key o; sleep 2; shot land-narrow-2
-key n; sleep 2; shot land-narrow-1
-adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
-port; sleep 2; LA=$(status ila)
-res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF: full list, then narrowing to 2 and 1 items -> Enter commits one (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frames are judged in ACCEPT-IME-EOF-LAND-VIS)"
-# ACCEPT-IME-EOF-LAND-VIS: the frame half of ACCEPT-IME-EOF-LAND (same split as completion_ime_rows.sh).
-resm ACCEPT-IME-EOF-LAND-VIS "frames ime-eof-land-before.png land-narrow-2.png land-narrow-1.png: the full list sits flush with the caret row top with >= 2 readable items, the caret row is not covered, the popup top is not above the screen (it may cover the tab strip by design), and narrowing to 2 then 1 items stays flipped and flush (judged)" 1 "ime-eof-land-before.png land-narrow-2.png land-narrow-1.png"
-
-# saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
-ctrl s; sleep 3
-G1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null)
-NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
-res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.one=$G2 A.two=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "device tail: $(adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr '\n' '|')"
-
+# warmup: the completion rows that used to run first live in completion_ime_rows.sh. Tap into the editor so
+# focus and caret are set (the first keystroke after opening a file can be dropped) and the IME is up: every
+# row below is a FLIPPED-popup row and only flips with the soft keyboard showing.
+tapup; sleep 1
 # ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, IME up): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
@@ -183,12 +126,13 @@ adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
 res ACCEPT-TAB-FLIP "IME up, EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png"
 
 # ACCEPT-PY-OK-FLIP: the Enter-guard positive control through the FLIPPED popup: a fresh matching flipped
-# popup must still commit on Enter. Saved-file count is cumulative: 6 from ACCEPT-IME-FILE + 1 here = 7.
+# popup must still commit on Enter. Saved-file count: this is the only row in this script that commits a
+# member (the earlier committing rows live in completion_ime_rows.sh), so sp.py must hold exactly 1.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot pyokflip-before; LB=$(stlnr pfb)
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PF1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
-res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one|two lines=$PFN, expect 7)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 7 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
+res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one|two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
 
 
 # ACCEPT-SIDE-BELOW (real row, QA on run 47189600960): the BELOW-caret placement with the IME DOWN
@@ -218,19 +162,50 @@ res ACCEPT-SIDE-BELOW "IME down VERIFIED via dumpsys (port: pre=$IMEP0 at-shot=$
 
 # ACCEPT-SIDE-RIGHT: follow-cursor mode (landscape editor >= 500dp) with the caret near the right edge:
 # the popup must stay fully on screen (the horizontal clamp is in updateCompletionWindowPosition now
-# that the outside-view flag skips sora's).
+# that the outside-view flag skips sora's). QA 2026-12-04: the card used to end flush at x=2398 of 2400 with
+# its rounded corner off screen, so the row now asserts the margin the app itself logs (popup-pos margin=)
+# and keeps the frame as the visual proof of the corner.
 land; sleep 2
 adb shell input keycombination $CTRL 123; sleep 1; key enter
 txt "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=os"; adb shell input keyevent 56; sleep 3; shot side-right-land
+POS=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" | tail -1)
+PRAW=$(printf '%s' "$POS" | sed -n 's/.*rawRight=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+PEW=$(printf '%s' "$POS" | sed -n 's/.*editorW=\([0-9][0-9]*\).*/\1/p')
+PR=$(printf '%s' "$POS" | sed -n 's/.* right=\([0-9][0-9]*\).*/\1/p')
+PMARG=$(printf '%s' "$POS" | sed -n 's/.*margin=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+PINS=$(printf '%s' "$POS" | sed -n 's/.*inset=\([0-9][0-9]*\).*/\1/p')
+PCL=$(printf '%s' "$POS" | sed -n 's/.*clamped=\([a-z]*\).*/\1/p')
+SR=$(stlnr srl)
+PNOTE=""; [ -z "$POS" ] && PNOTE=" [popup-pos line ABSENT on this build: the popup clamp branch is not in it, so this row FAILs by design, not because of a popup defect. Expected red on the kp-sticky-cap-only build, green on the combined gate build and on main once both are merged.]"
 adb shell input keyevent 111; sleep 1; port; sleep 2
-resm ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line): the follow-cursor popup stays fully on screen, right edge visible, not cut off (side-right-land.png, judged)" 1 "see side-right-land.png"
+res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn; the app's own clamp reports the unclamped right edge '$PRAW' px against editorW '$PEW' (expect unclamped > editorW, so the clamp had to act, clamped=$PCL) and the clamped right edge '$PR' px against editorW - inset = $((PEW - PINS)), margin '$PMARG' px (expect right within 1 px of editorW - inset and margin equal to inset '$PINS' or inset + 1 - the one-pixel allowance is the float-to-int truncation of panelX, not slack; inset >= 8 px is the portability floor for 4dp at density 2 and above, and no density-3 constant belongs here because this script has run at density 3 and at 2.5); the clamp insets the left edge by the same 4dp, so a 4dp gap on the left is the clamp and not a regression; logged '$POS' (side-right-land.png, judged)" $([ -n "$SR" ] && [ -n "$PRAW" ] && [ -n "$PEW" ] && [ -n "$PR" ] && [ -n "$PMARG" ] && [ -n "$PINS" ] && [ "$PRAW" -gt "$PEW" ] && [ "$PINS" -ge 8 ] && [ "$PR" -ge $((PEW - PINS - 1)) ] && [ "$PR" -le $((PEW - PINS + 1)) ] && { [ "$PMARG" -eq "$PINS" ] || [ "$PMARG" -eq $((PINS + 1)) ]; } && [ "$PCL" = true ] && echo 1 || echo 0) "see side-right-land.png"
+
+# ACCEPT-STICKY-ROWS: the readable-row rule for landscape with the IME up (QA 2026-12-04). Sticky scroll pins
+# the enclosing block header as an extra row, which costs one of the ~5.5 rows landscape leaves with the IME
+# up, so the app turns it off below nine visible rows (KpEditor.syncStickyToViewport). The row asserts the
+# app's own decision line rather than a renderer internal: sticky-rows editorH=.. rowH=.. rows=.. sticky=false
+# with rows >= 5, five whole content rows being the floor. Read in the rotate-popup landscape phase, which is
+# the state with the IME up (editorH 264, 5 rows); the earlier side-right phase is landscape with the IME
+# DOWN (editorH 818, 17 rows), so a stale line from there fails on sticky=true instead of passing silently.
+SL=""
+SLNOTE=" [sticky-rows line ABSENT on this build: the sticky cap branch is not in it, so this row FAILs by design, not because of a sticky defect. Expected red on the kp-popup-clamp-only build, green on the combined gate build and on main once both are merged.]"
 
 # ACCEPT-ROTATE-POPUP: rotate with the popup open - it must be gone or sanely repositioned, never stuck.
+# QA 2026-12-04: the pair has to show the before state too, and each after state twice - one shot as soon as the
+# rotation settles and one 4 s later - so a relayout transient can be told apart from a layout bug that stays.
+# Run 47250352681: rotate-popup-land.png draws line 9 and line 10 of the folded class A: block with the fold rule
+# cutting across line 10, while the portrait before frame hides 4-10 cleanly, so the late shots decide.
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rotate-popup-before
 land; sleep 3; shot rotate-popup-land
-port; sleep 3; shot rotate-popup-port
+SL=$(grep -o 'sticky-rows .*' "$OUT/logcat-full.txt" | tail -1)
+SROW=$(printf '%s' "$SL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
+SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
+SNOTE=""; [ -z "$SL" ] && SNOTE="$SLNOTE"
+res ACCEPT-STICKY-ROWS "landscape with the IME up (rotate-popup-land.png: whole content rows between the stack and the IME, caret row whole among them, five of them, one partial row clipped at the IME edge): the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false, which can only hold when rows is under nine, and rows >= 5, the floor being five whole content rows between the stack and the IME; editorH, rowH and rows are in that line)$SNOTE" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see rotate-popup-land.png"
+sleep 4; shot rotate-popup-land-late
+port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
-resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rotate-popup-land.png) -> portrait (rotate-popup-port.png): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window; re-triggers only on the next keystroke (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-port.png"
+resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate portrait -> landscape (rotate-popup-land.png then rotate-popup-land-late.png 4 s later) -> portrait (rotate-popup-port.png then rotate-popup-port-late.png 4 s later): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window, and the folded class A: block still hides lines 4-10 with no fold rule cutting across a text row; the late shot must match the first (a difference is a transient, a repeat is a layout bug) (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png"
 
 # ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
 # In landscape with the IME up the dump has no status bar at all (run 47231175848: every read ''), and the popup rows
@@ -238,6 +213,25 @@ resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rot
 # with the popup showing, Enter commits and the line becomes "A.mro"; with the popup gone, Enter is a plain newline
 # and the "A." line stays "A.". Count both line shapes in the saved file before and after each direction: each
 # direction must add exactly one "A." and one "A.mro".
+# The saved file is the signal, so the read has to wait for the save. Run 47283193428 read the counts right after a
+# rotation and got 0 and 0, then the same two edits turned up in the next phase's numbers (+2 and +2): the ctrl+s had
+# not flushed yet. The retry is BOUNDED (15 x 1 s, re-issuing ctrl+s); if the file never moves the counts stay put and
+# the row still fails, so a real zero-commit bug cannot pass. Every phase prints its before/after counts, the retries
+# it took, the 'A.mroA.' grep (must be 0: a window that survived at stale coordinates commits into the A. line), and
+# sp.py's size and mtime after the save.
+acnt()  { adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+mcnt()  { adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+badcnt(){ adb shell grep -c 'A\.mroA\.' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+statline() { adb shell "stat -c '%s %Y' /sdcard/Documents/kpproj/sp.py" 2>/dev/null | tr -d '\r'; }
+savedcnt() { # savedcnt <prevA> <prevM> -> "a m tries"
+  local pa=$1 pm=$2 a m i
+  for i in $(seq 1 15); do
+    a=$(acnt); m=$(mcnt)
+    if [ "${a:-0}" != "$pa" ] || [ "${m:-0}" != "$pm" ]; then echo "${a:-0} ${m:-0} $i"; return; fi
+    ctrl s; sleep 1
+  done
+  echo "${a:-0} ${m:-0} 15"
+}
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
 FA0=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM0=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
@@ -247,7 +241,8 @@ adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain n
 adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
 adb shell input keyevent 66; sleep 1.2                   # commit -> A.mro
 port; sleep 2; ctrl s; sleep 3
-FA1=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+read -r FA1 FM1 TR1 <<< "$(savedcnt "${FA0:-0}" "${FM0:-0}")"
+B1=$(badcnt); ST1=$(statline)
 # other direction: popup up in landscape, rotate to portrait
 land; sleep 2; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-land-before
 port; sleep 3; shot rot-rt-port
@@ -255,9 +250,10 @@ adb shell input keyevent 66; sleep 1.2
 adot; sleep 4; shot rot-rt-port-retrigger
 adb shell input keyevent 66; sleep 1.2
 ctrl s; sleep 3
-FA2=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM2=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+read -r FA2 FM2 TR2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")"
+B2=$(badcnt); ST2=$(statline)
 D1A=$((FA1-FA0)); D1M=$((FM1-FM0)); D2A=$((FA2-FA1)); D2M=$((FM2-FM1))
-res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it - file deltas port->land: 'A.' +$D1A, 'A.mro' +$D1M (expect 1 and 1; a window that survived at stale coordinates commits instead, giving 'A.mroA.' and no new 'A.' line) -> popup open -> port: same two conditions, deltas 'A.' +$D2A, 'A.mro' +$D2M (expect 1 and 1); totals '$FA2' 'A.' and '$FM2' 'A.mro' lines in sp.py" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
+res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; retries $TR2 of 15; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).
