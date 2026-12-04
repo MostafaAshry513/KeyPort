@@ -24,4 +24,8 @@ class AllFilesPromptCopyTest {
     @Test fun stillPointsToSettings() {
         assertTrue(m, m.contains("Settings"))
     }
+
+    @Test fun saysDecliningLeavesThePickedFolderWorking() {
+        assertTrue(m, m.contains("If you decline, KeyPort keeps working in the folder you picked"))
+    }
 }
