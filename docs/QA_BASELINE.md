@@ -28,7 +28,7 @@ The row scripts now carry split MANUAL visual rows, so the next gate reports mor
 | `completion_ime_rows` | 10 | 8 PASS + 2 MANUAL |
 | `merged_flip_rows` | 8 | 6 PASS + 2 MANUAL |
 
-The figures for runs 47239435075 and 47239441607 stay as recorded above (9/9, and 8 PASS / 1 MANUAL / 0 FAIL). These counts are the scripts as they stand on `kp-qa-work` (`997b69b`), except `stack_restore_rows`: QA withdrew its PAL-RAIL-SETTINGS row and it is being removed, which takes that script back to 11 rows. main still carries the pre-trim `merged_flip_rows` (18 rows) until the trim lands. When citing a gate, give the row count and the split: "11 rows, 9 PASS / 2 MANUAL / 0 FAIL".
+The figures for runs 47239435075 and 47239441607 stay as recorded above (9/9, and 8 PASS / 1 MANUAL / 0 FAIL). These counts are the scripts as they stand on `kp-qa-work` (`9adbd6e`), where QA has already dropped the PAL-RAIL-SETTINGS row from `stack_restore_rows`, so that script is 11 rows with KPINSET-IME-VIS and SETTINGS-IME-TERM-VIS as its two MANUAL rows. main still carries the pre-trim `merged_flip_rows` (18 rows), because the trim lives on `kp-qa-work` only. When citing a gate, give the row count and the split: "11 rows, 9 PASS / 2 MANUAL / 0 FAIL".
 
 ## Visual clauses QA has not judged yet
 
@@ -52,7 +52,7 @@ Standing rule: any gate for a popup or flip change runs `merged_flip_rows.sh` an
 
 `kp-pal-rail-settings` is parked as unproven and is not merged. In portrait the palette overlay covers the activity rail: the rail Settings target is a 21px sliver under the overlay, and the palette's own `File: Close File` row covers the tap point, so a rail tap while the palette is open cannot be reached in portrait. Landscape exposes the rail and is being tested. If the palette closes and Settings opens on both builds, the overlay covering the rail is expected behaviour.
 
-QA withdrew the PAL-RAIL-SETTINGS row it had added to `stack_restore_rows.sh`. The row failed on Settings nodes 0 because of that tap reachability, a defect of the row rather than of the app, and it is being removed, which returns the script to 11 rows.
+QA withdrew the PAL-RAIL-SETTINGS row it had added to `stack_restore_rows.sh`. The row failed on Settings nodes 0 because of that tap reachability, a defect of the row rather than of the app. It is gone from `stack_restore_rows.sh` at `kp-qa-work` `9adbd6e`, which returns the script to 11 rows.
 
 ## Where the scripts live
 
