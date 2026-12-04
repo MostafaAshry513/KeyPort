@@ -122,6 +122,8 @@ TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one 
 # resolve the field by position instead: the topmost text node that contains the string gives the field's row, and
 # every later read looks at that same row and left edge (the palette header is prefix, field and caret in one row, so x
 # separates them), so the editor can never answer for the field.
+# palreset closes any open bar first: Ctrl+Shift+P toggles, so opening it while a row left it open would close it and send
+# the next chords to the editor (seen in 47296103712: the editor text node read 'zxqjkv' with the palette closed).
 # NOTE: on 16686e4 the two SEL rows go red because the field node differs there (one node with prompt and caret), which
 # makes them a BUILD DISCRIMINATOR only; they are not proof that the Ctrl+A assertion itself discriminates.
 fldy() { # $1 = a string the field holds; prints "y x1" of the topmost node whose text contains it, or nothing
@@ -134,7 +136,7 @@ for m in re.finditer(r'<node [^>]*>',x):
     t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not (t and b): continue
     s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
-    if want in s:
+    if want in s and int(b.group(2))<290 and int(b.group(1))>=90:   # the header row sits above the list, right of the prompt
         y=int(b.group(2)); x1=int(b.group(1))
         if best is None or y<best[0]: best=(y,x1)
 print('%d %d'%best if best else '')
@@ -167,7 +169,7 @@ hasexE() { TX | grep -cxE -- "$1"; }          # same, for an ERE
 PALHDR() { TX | grep -cxE -- '(&gt;|>) '; }   # the palette's header prefix node, present only while it is open
 palopen() { cshift p; sleep 2; }
 barclose() { adb shell input keyevent 111; sleep 1; }
-palreset() { palopen; sleep 1; ctrl a; sleep 0.5; adb shell input keyevent 67; sleep 0.5; }   # Ctrl+A then Backspace
+palreset() { barclose; palopen; sleep 1; ctrl a; sleep 0.5; adb shell input keyevent 67; sleep 0.5; }   # Ctrl+A then Backspace
 
 tapup; sleep 1
 # Fixture check. The preamble's project open is the flaky part of this harness: when the SAF picker or the tree
