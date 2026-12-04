@@ -4173,9 +4173,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
     }
 
-    /** The first tab of a start with nothing to restore: Welcome once on the very first launch (unless turned off), a blank tab after that. */
+    /** The first tab of a start with nothing to restore: Welcome on every such start unless "Don't show this again" turned it off (showWelcome=false). Closing it never persists anything. */
     private fun startDoc() {
-        if (showWelcomeOn && !prefs.getBoolean("welcomeSeen", false)) { prefs.edit().putBoolean("welcomeSeen", true).apply(); newDoc(true) } 
+        if (showWelcomeOn) newDoc(true)
         // Otherwise nothing opens: an empty editor, like any editor with no files.
     }
 
