@@ -26,7 +26,7 @@ class ChromeScreenshotTest {
     private val rows = (1..14).map { "src/pkg/module_$it.py" }
 
     private fun palette(name: String, sel: Int) {
-        rule.setContent { Box(Modifier.fillMaxSize().background(Color(0xFF1E1F22))) { PaletteView("> mod\u2588", "", rows, sel) } }
+        rule.setContent { Box(Modifier.fillMaxSize().background(Color(0xFF1E1F22))) { PaletteView("> ", "mod", false, "", rows, sel) } }
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screenshots/$name.png")
     }

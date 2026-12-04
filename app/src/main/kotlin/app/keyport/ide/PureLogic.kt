@@ -3,6 +3,7 @@ package app.keyport.ide
 /** Find query with VS Code "selected field" behaviour: after reopening with a query, typing replaces it. */
 class FindField {
     var text = ""
+    /** The whole field is selected: typing, Backspace or a paste replaces it (Ctrl+A sets it, any caret move drops it). */
     var fresh = false
 
     /** Bar opened (Ctrl+F): an existing query counts as selected. */
@@ -13,6 +14,17 @@ class FindField {
 
     fun type(c: Char) { text = (if (fresh) "" else text) + c; fresh = false }
     fun backspace() { text = if (fresh) "" else TextOps.dropLastCodePoint(text); fresh = false }
+
+    /** Ctrl+A: the whole field becomes the selection. */
+    fun selectAll() { fresh = text.isNotEmpty() }
+    /** Any caret move or Esc: nothing selected any more. */
+    fun clearSelection() { fresh = false }
+    /** Ctrl+C: the selection when there is one, otherwise the whole field (the caret sits at its end). */
+    fun copyText(): String = text
+    /** Ctrl+X: copy is the caller's job, the field empties. */
+    fun cut() { text = ""; fresh = false }
+    /** Ctrl+V: paste replaces a selected field and appends otherwise. */
+    fun paste(s: String) { if (s.isEmpty()) return; text = (if (fresh) "" else text) + s; fresh = false }
 }
 
 /** pdb command line for the server terminal. Breakpoints are 0-based lines. */

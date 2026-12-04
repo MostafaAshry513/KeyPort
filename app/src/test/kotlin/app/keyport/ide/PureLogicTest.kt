@@ -26,6 +26,44 @@ class PureLogicTest {
         val f = FindField(); f.open(); assertFalse(f.fresh); f.type('a'); assertEquals("a", f.text)
     }
 
+    @Test fun findCtrlASelectsWholeFieldThenTypingReplaces() {
+        val f = FindField(); f.text = "foo"; f.fresh = false
+        f.selectAll(); assertTrue(f.fresh)
+        f.type('b'); assertEquals("b", f.text); assertFalse(f.fresh)
+    }
+
+    @Test fun findCtrlASelectsThenBackspaceClears() {
+        val f = FindField(); f.text = "foo"; f.selectAll()
+        f.backspace(); assertEquals("", f.text); assertFalse(f.fresh)
+    }
+
+    @Test fun findSelectAllOnEmptyFieldSelectsNothing() {
+        val f = FindField(); f.selectAll(); assertFalse(f.fresh)
+    }
+
+    @Test fun findClearSelectionDropsIt() {
+        val f = FindField(); f.text = "foo"; f.selectAll(); f.clearSelection()
+        assertFalse(f.fresh); f.type('b'); assertEquals("foob", f.text)
+    }
+
+    @Test fun findCopyReturnsWholeField() {
+        val f = FindField(); f.text = "foo"; assertEquals("foo", f.copyText())
+        f.selectAll(); assertEquals("foo", f.copyText())
+    }
+
+    @Test fun findCutEmptiesField() {
+        val f = FindField(); f.text = "foo"; f.selectAll()
+        assertEquals("foo", f.copyText()); f.cut()
+        assertEquals("", f.text); assertFalse(f.fresh)
+    }
+
+    @Test fun findPasteReplacesSelectionOrAppends() {
+        val f = FindField(); f.text = "foo"; f.selectAll()
+        f.paste("bar"); assertEquals("bar", f.text); assertFalse(f.fresh)
+        f.paste("baz"); assertEquals("barbaz", f.text)
+        val g = FindField(); g.text = "foo"; g.paste(""); assertEquals("foo", g.text)
+    }
+
     @Test fun pdbCommandNoBreakpoints() {
         assertEquals("python3 -m pdb '/tmp/a.py'", Pdb.command("/tmp/a.py", emptyList()))
     }
