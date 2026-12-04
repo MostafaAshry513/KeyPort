@@ -120,14 +120,14 @@ fun WelcomePanel(recent: List<String>, modifier: Modifier = Modifier, onNever: (
     }
 }
 
+/** Highlight behind a bar field whose whole text is selected (Ctrl+A). */
+private val BarSel = Color(0xFF2E436E)
+
 /**
  * Palette box. Sizes itself from the space it is given (not the screen), so it also fits above a soft keyboard.
  * Rows scroll and the selected row is kept in view using the measured row height.
  */
 @Composable
-/** Highlight behind a bar field whose whole text is selected (Ctrl+A). */
-private val BarSel = Color(0xFF2E436E)
-
 fun PaletteView(headerPrefix: String, headerText: String, headerSel: Boolean, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}, onClose: (() -> Unit)? = null) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val topPad = if (maxHeight < 480.dp) 4.dp else 48.dp
