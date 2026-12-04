@@ -168,9 +168,14 @@ adb shell am force-stop $PKG; sleep 1
 geo landscape-914x411
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr3 'Wait|Close app|OK' || break; done
 openf || { safopen; openf; }
-sleep 2; shot 430-land-row; L5=$(lastlay); M1=$(lastmenu); layres landscape; echo "menu row landscape: $M1" >> "$OUT/results.md"
-res R15MENU-LAND-ROW "landscape 914x411dp: one chrome row (chrome=1) and the menu row holds all eleven groups (menu-row overflow=0); a missing line is a FAIL" $(echo "$L5" | grep -q 'chrome=1' && echo "$M1" | grep -q 'overflow=0' && echo 1 || echo 0) "layout: ${L5:-MISSING} / menu: ${M1:-MISSING}; 430-land-row.png"
-resm R15MENU-LAND-VIS "landscape one-row chrome: the tab strip starts straight after the last group (Remote) with no empty band between them, menu groups whole" 1 "430-land-row.png (REQUIRED)"
+# The sidebar must be CLOSED here: docked at 914dp it takes 914*0.28 = 255dp, the editor column drops to 613dp and
+# the row overflows by design, which would hide the very band this frame exists to catch. Closed, the cap is
+# 632dp against about 507dp of groups, so the row fits and the tab strip follows Remote.
+want_close; sleep 2
+L5=$(lastlay); M1=$(lastmenu); shot 430-land-row; layres landscape; echo "menu row landscape (sidebar closed): $M1" >> "$OUT/results.md"
+CW=$(echo "$M1" | grep -o 'content=[0-9]*' | cut -d= -f2); WW=$(echo "$M1" | grep -o 'w=[0-9]*' | cut -d= -f2)
+res R15MENU-LAND-ROW "landscape 914x411dp with the sidebar closed: one chrome row (chrome=1), all eleven groups fit so the row does not scroll (menu-row overflow=0) and the row wraps its content (w $WW equals content $CW; a filled row would read w larger than content, which is what 47278381739 does); a missing line is a FAIL" $(echo "$L5" | grep -q 'chrome=1' && echo "$M1" | grep -q 'overflow=0' && [ -n "$WW" ] && [ "$WW" = "$CW" ] && echo 1 || echo 0) "layout: ${L5:-MISSING} / menu: ${M1:-MISSING}; 430-land-row.png"
+resm R15MENU-LAND-VIS "landscape 914x411dp with the sidebar closed: the tab strip starts straight after the last group (Remote) with no empty band, menu groups whole. With the tree docked at this width the row overflows by design and the right-edge chevron is the correct mark, which is what 401-tablet-tree and the portrait rows cover" 1 "430-land-row.png (REQUIRED)"
 
 # ---- back to the runner's own geometry -----------------------------------------------------
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 4
