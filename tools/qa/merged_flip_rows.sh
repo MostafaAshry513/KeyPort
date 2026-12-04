@@ -213,6 +213,20 @@ resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate 
 # with the popup showing, Enter commits and the line becomes "A.mro"; with the popup gone, Enter is a plain newline
 # and the "A." line stays "A.". Count both line shapes in the saved file before and after each direction: each
 # direction must add exactly one "A." and one "A.mro".
+# The saved file is the signal, so the read has to wait for the save. Run 47283193428 read the counts right after a
+# rotation and got 0 and 0, then the same two edits turned up in the next phase's numbers (+2 and +2): the ctrl+s had
+# not flushed yet. savedcnt re-issues ctrl+s and re-reads until a count moves (up to 15 s). The assertions are
+# unchanged - a save that really fails still leaves the deltas at 0 and still fails the row.
+savedcnt() { # savedcnt <prevA> <prevM> -> "a m"
+  local pa=$1 pm=$2 a m i
+  for i in $(seq 1 15); do
+    a=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+    m=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+    if [ "${a:-0}" != "$pa" ] || [ "${m:-0}" != "$pm" ]; then echo "${a:-0} ${m:-0}"; return; fi
+    ctrl s; sleep 1
+  done
+  echo "${a:-0} ${m:-0}"
+}
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
 FA0=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM0=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
@@ -222,7 +236,7 @@ adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain n
 adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
 adb shell input keyevent 66; sleep 1.2                   # commit -> A.mro
 port; sleep 2; ctrl s; sleep 3
-FA1=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+read -r FA1 FM1 <<< "$(savedcnt "${FA0:-0}" "${FM0:-0}")" 
 # other direction: popup up in landscape, rotate to portrait
 land; sleep 2; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-land-before
 port; sleep 3; shot rot-rt-port
@@ -230,7 +244,7 @@ adb shell input keyevent 66; sleep 1.2
 adot; sleep 4; shot rot-rt-port-retrigger
 adb shell input keyevent 66; sleep 1.2
 ctrl s; sleep 3
-FA2=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM2=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+read -r FA2 FM2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")" 
 D1A=$((FA1-FA0)); D1M=$((FM1-FM0)); D2A=$((FA2-FA1)); D2M=$((FM2-FM1))
 res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it - file deltas port->land: 'A.' +$D1A, 'A.mro' +$D1M (expect 1 and 1; a window that survived at stale coordinates commits instead, giving 'A.mroA.' and no new 'A.' line) -> popup open -> port: same two conditions, deltas 'A.' +$D2A, 'A.mro' +$D2M (expect 1 and 1); totals '$FA2' 'A.' and '$FM2' 'A.mro' lines in sp.py" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
 
