@@ -150,6 +150,8 @@ ctrl j; sleep 6; line "cat > $PF"; sleep 2; line ctl; sleep 1.5
 # ctrl j already raises the keyboard; a tap at (1200,700) with it up lands on the Gboard "g" key and types a stray g
 imeup || { adb shell input tap 1200 700; sleep 2; }; U1=$(imeup && echo up || echo down)
 frame W10-terminal-ime W10 "the terminal with the keyboard up: prompt and output readable, nothing clipped by the keyboard (borderline: with the keyboard up only about 4 prompt rows are left and the editor is hidden)"
+dump w10b >/dev/null; W10H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/w10b.xml" | wc -l); W10B=$(grep -o 'Folders look empty\|Allow all files access' "$OUT/w10b.xml" | wc -l)
+res W10-BANNER-IME "terminal open, project folder open with access missing, keyboard up ($U1, expect up): the terminal header is up ($W10H, expect 1+) and the all-files banner is hidden so the pane keeps its rows (banner nodes $W10B, expect 0)" $([ "$U1" = up ] && [ "$W10H" -ge 1 ] && [ "$W10B" = 0 ] && echo 1 || echo 0) "w10b.xml W10-terminal-ime.png"
 adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down)
 adb shell input tap 1200 700; sleep 2; U3=$(imeup && echo up || echo down)
 adb shell input keyevent 4; sleep 2; U4=$(imeup && echo up || echo down)
