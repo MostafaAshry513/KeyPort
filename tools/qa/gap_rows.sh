@@ -171,17 +171,29 @@ resn GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $F
 # log: scroll far away from the caret, wait for rest, tap the editor, and the frame must stay put. A snap-back replaces
 # the whole text area, so the frame difference is large; a tap changes only the caret and the current-line band.
 # BASE: the same tap on a stationary view, so the allowance comes from the app itself, not from a pixel constant.
+# The flings must MOVE the view (MOVE, MOVE3): a view that never moved passes the tap check without testing anything, so
+# those cases report NO-SIGNAL, never PASS. A green run on old code that never scrolled is not a control.
+texts ft-tab >/dev/null; FT2=$(grep -c 'text="fl.py"' "$OUT/ft-tab.xml")
 adb shell input keycombination $CTRL 122; sleep 1.5   # Ctrl+Home: caret and view to the top, so the flings below move away from the caret
 raw ft-b0; adb shell input tap 1400 500; sleep 1.5; raw ft-b1; BASE=$(diffraw ft-b0 ft-b1)
-settle() { local p=$1 prev=0 i d; raw ${p}0; for i in $(seq 1 14); do sleep 0.4; raw $p$i; d=$(diffraw $p$((i-1)) $p$i); python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)" && { echo $i; return; }; done; echo -1; }
+settle() { local p=$1 prev=0 i d; raw ${p}0; for i in $(seq 1 14); do sleep 0.4; raw $p$i; d=$(diffraw ${p}$((i-1)) ${p}$i); python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)" && { echo $i; return; }; done; echo -1; }
 adb shell input swipe 1400 800 1400 250 60; S1=$(settle ft-s1)
 adb shell input swipe 1400 800 1400 250 60; S2=$(settle ft-s2)
+raw ft-m1; MOVE=$(diffraw ft-b1 ft-m1)
 raw ft-a0; adb shell input tap 1400 500; sleep 1.5; raw ft-a1; TAPD=$(diffraw ft-a0 ft-a1)
 # second form: a touch that lands while the view is still gliding must not throw it back either (the rapid case in the probe)
 adb shell input swipe 1400 800 1400 250 60; sleep 0.3; adb shell input swipe 1400 800 1400 250 60; sleep 0.3; adb shell input swipe 1400 800 1400 250 60
-S3=$(settle ft-s3); raw ft-c0; shot gap-fling-twice
+S3=$(settle ft-s3); raw ft-c0; MOVE3=$(diffraw ft-m1 ft-c0); shot gap-fling-twice
 LOGJ=$(grep -c 'probe scroll t=240 old=[0-9]\{4,\}' "$OUT/logcat-full.txt" 2>/dev/null)
-res GAP-FLING-TWICE "fl.py scrolled away from the caret (rest reached after swipe 1: frame $S1, swipe 2: frame $S2, expect 1..13 each): a tap on the resting view changes the frame by $TAPD of sampled pixels (expect <= max(0.05, baseline tap on a stationary view $BASE + 0.02): a snap-back to the caret line shifts the whole text area); three flings 0.3 s apart come to rest (frame $S3, expect 1..13); on a probe build the log must hold no 'scroll t=240 old=NNNN' snap lines ($LOGJ, expect 0; 0 on a non-probe build proves nothing, the frame difference decides)" $(python3 -c "print(1 if 1<=$S1<=13 and 1<=$S2<=13 and 1<=$S3<=13 and float('$TAPD')<=max(0.05,float('$BASE')+0.02) and $LOGJ==0 else 0)") "ft-b0/b1 ft-s1* ft-s2* ft-a0/a1 ft-s3* ft-c0 .raw, gap-fling-twice.png"
+if [ "${FT2:-0}" -lt 1 ]; then
+  resn GAP-FLING-TWICE "fl.py is not the active tab (tab nodes $FT2, expect 1+); the setup failed, so no verdict" 0 "ft-tab.xml"
+elif [ "$(python3 -c "print(1 if float('$MOVE')>=0.20 else 0)")" != 1 ]; then
+  resn GAP-FLING-TWICE "the two flings did not move the view: the frame difference between the stationary view and the view at rest after both flings is $MOVE of sampled pixels (expect >= 0.20). A tap on a view that never moved cannot show a snap-back, so this run says nothing" 0 "ft-b1.raw ft-m1.raw"
+elif [ "$(python3 -c "print(1 if float('$MOVE3')>=0.10 else 0)")" != 1 ]; then
+  resn GAP-FLING-TWICE "the three rapid flings did not move the view further: frame difference $MOVE3 of sampled pixels (expect >= 0.10), so the mid-glide case was not exercised" 0 "ft-m1.raw ft-c0.raw"
+else
+  res GAP-FLING-TWICE "the flings moved the view ($MOVE and $MOVE3 of sampled pixels, expect >= 0.20 and >= 0.10) and came to rest (frame $S1, $S2, $S3 of 14, expect 1..13 each): a tap on the resting view changes the frame by $TAPD (expect <= max(0.05, baseline tap on a stationary view $BASE + 0.02) - a snap-back to the caret line shifts the whole text area); on a probe build the log must hold no 'scroll t=240 old=NNNN' snap lines ($LOGJ, expect 0; 0 on a non-probe build proves nothing, the frame difference decides)" $(python3 -c "print(1 if 1<=$S1<=13 and 1<=$S2<=13 and 1<=$S3<=13 and float('$TAPD')<=max(0.05,float('$BASE')+0.02) and $LOGJ==0 else 0)") "ft-b0/b1 ft-s1* ft-s2* ft-m1 ft-a0/a1 ft-s3* ft-c0 .raw, gap-fling-twice.png"
+fi
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
 # Signal: PS1 carries a command substitution, so the shell itself appends one tick per prompt. A stray newline on
