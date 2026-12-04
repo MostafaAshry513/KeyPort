@@ -843,12 +843,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
         // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
         // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
-        LaunchedEffect(barW, rowContentW, barScroll.maxValue) {
+        LaunchedEffect(barW, groupPos.size, barScroll.maxValue) {
             if (barW <= 0) return@LaunchedEffect
+            // Let the group positions settle before reading them; the effect re-runs when the viewport or the
+            // scroll range changes, which is what a width change does.
+            kotlinx.coroutines.delay(200)
+            // content is the real width of the eleven groups, taken from each group's x and width inside the row
+            // (positionInParent, so the scroll offset does not enter). Measuring the scrollable Row itself would
+            // not do: a scroll container reports min(content, constraint), which is the same number as the Box.
+            // So w == content means the row wrapped its content, and w > content means it filled the cap.
+            val cw = groupPos.values.maxOfOrNull { it[0] + it[1] } ?: 0
             val ov = barScroll.maxValue in 1 until Int.MAX_VALUE
-            // w is the Box (the viewport), content is the row's own width: with the row wrapping its content the
-            // two are equal whenever everything fits, which is what separates a wrapping row from a filled one.
-            android.util.Log.w("KeyPort", "menu-row w=$barW content=$rowContentW max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
+            android.util.Log.w("KeyPort", "menu-row w=$barW content=$cw row=$rowContentW max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
         }
         var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
