@@ -169,6 +169,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
 
+      # The results file is what QA rules on and what the fix owner quotes; without the build it was run
+      # against, a PASS cannot be tied to a build (and after a history rewrite every SHA in the prose moves).
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=split-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -365,6 +373,12 @@ jobs:
           if any('| FAIL |' in r for r in out):
               sys.exit(1)
           MERGEPY
+
+      - name: Anchor the merged results to the tested build
+        if: always()
+        run: |
+          f=split-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ inputs.build_run_id }}" >> "$f"; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
