@@ -23,6 +23,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -834,6 +836,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 x < barScroll.value -> barScroll.animateScrollTo(x)
                 x + w > barScroll.value + barW -> barScroll.animateScrollTo(x + w - barW)
             }
+            // The row reports where it settled, so a QA row can assert that opening a group by keyboard really
+            // brought it on screen instead of judging the pixels by eye.
+            android.util.Log.w("KeyPort", "menu-row-open group=$g off=${barScroll.value} w=$barW max=${barScroll.maxValue}")
+        }
+        // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
+        // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
+        LaunchedEffect(barW, barScroll.maxValue) {
+            if (barW <= 0) return@LaunchedEffect
+            val ov = barScroll.maxValue in 1 until Int.MAX_VALUE
+            android.util.Log.w("KeyPort", "menu-row w=$barW max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
         }
         var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
@@ -846,7 +858,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row((if (tabs != null) Modifier.widthIn(max = barMax - tabW - 8.dp) else Modifier.weight(1f)).onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
+          val groupRowMod = if (tabs != null) Modifier.widthIn(max = barMax - tabW - 8.dp) else Modifier.weight(1f)
+          Box(groupRowMod) {
+          Row(Modifier.fillMaxWidth().onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
@@ -857,6 +871,19 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     Text(text = g, color = if (openMenu == g) Color.White else Color(0xFFDFE1E5), fontSize = 12.sp, maxLines = 1)
                 }
             }
+          }
+          // A group row wider than the bar scrolls. Without a mark on the edge that still has groups, the cut
+          // group reads as a broken bar (411dp portrait shows "Run" sliced and hides Terminal, Git, Remote).
+          // The marks take no input and add no size, so the row does not shift; a keyboard-opened group scrolls
+          // itself into view in the effect above.
+          if (barScroll.maxValue in 1 until Int.MAX_VALUE) {
+              if (barScroll.value < barScroll.maxValue) Box(Modifier.align(Alignment.CenterEnd).width(26.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0x002B2D30), Color(0xFF2B2D30))))) {
+                  KpIcon(KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp, Modifier.align(Alignment.CenterEnd).padding(end = 2.dp))
+              }
+              if (barScroll.value > 0) Box(Modifier.align(Alignment.CenterStart).width(26.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFF2B2D30), Color(0x002B2D30))))) {
+                  KpIcon(KpIcons.CHEVRON_RIGHT, Color(0xFF9DA0A8), 14.dp, Modifier.align(Alignment.CenterStart).padding(start = 2.dp).rotate(180f))
+              }
+          }
           }
           if (tabs != null) Box(Modifier.width(tabW)) { tabs() }
           if (info != null) Text(info, color = Color(0xFF9DA0A8), fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp, end = 6.dp))
