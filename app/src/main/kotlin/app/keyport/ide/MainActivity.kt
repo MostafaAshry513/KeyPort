@@ -1429,7 +1429,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clickable { showSettingsUi = true }.padding(vertical = 9.dp),
+                Modifier.fillMaxWidth().clickable { if (focus == Focus.PALETTE) goFocus(palReturn); showSettingsUi = true }.padding(vertical = 9.dp),   // the palette must not stay open behind Settings: Esc would close Settings and strand the palette with no keyboard
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 KpIcon(KpIcons.SETTINGS, Color(0xFF9DA0A8), 22.dp)
