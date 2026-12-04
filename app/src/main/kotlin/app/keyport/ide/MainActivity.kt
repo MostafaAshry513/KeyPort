@@ -1606,7 +1606,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun FindBar() {
         FindBarView(findText, !inReplField, findInfo, caseSens, useRegex, if (replMode) replText else null,
-            androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) }, findSel = findFresh, onClose = { goFocus(Focus.EDITOR) })
+            androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) }, findSel = findFresh, replSel = inReplField && replSel, onClose = { goFocus(Focus.EDITOR) })
     }
 
     @androidx.compose.runtime.Composable
