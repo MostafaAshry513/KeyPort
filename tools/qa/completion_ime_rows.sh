@@ -154,7 +154,10 @@ land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes ||
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before; LB=$(stlnr ilb)
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
 port; sleep 2; LA=$(status ila)
-res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret, >= 2 items readable, caret row visible, not clipped by IME or tab strip (ime-eof-land-before.png, judged) -> Enter commits (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png"
+res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF, A. -> popup above the caret -> Enter commits (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frame is judged in ACCEPT-IME-EOF-LAND-VIS)"
+# ACCEPT-IME-EOF-LAND-VIS: the frame half of ACCEPT-IME-EOF-LAND, split out so the commit row's PASS rests only
+# on the status read and the placement judgement is visible as MANUAL.
+resm ACCEPT-IME-EOF-LAND-VIS "frame ime-eof-land-before.png: the flipped popup sits above the caret with >= 2 readable items, the caret row is visible, and the popup is not clipped by the IME or the tab strip (judged)" 1 "ime-eof-land-before.png"
 
 # saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
 ctrl s; sleep 3

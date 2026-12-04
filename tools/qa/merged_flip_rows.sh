@@ -159,7 +159,9 @@ key o; sleep 2; shot land-narrow-2
 key n; sleep 2; shot land-narrow-1
 adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
 port; sleep 2; LA=$(status ila)
-res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF: full list (ime-eof-land-before.png, >= 2 items readable, flush with the caret row top, caret row not covered, popup top not above the screen - may cover the tab strip by design), then narrowing to 2 and 1 items stays flipped and flush (land-narrow-2.png land-narrow-1.png, judged) -> Enter commits one (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png"
+res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF: full list, then narrowing to 2 and 1 items -> Enter commits one (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frames are judged in ACCEPT-IME-EOF-LAND-VIS)"
+# ACCEPT-IME-EOF-LAND-VIS: the frame half of ACCEPT-IME-EOF-LAND (same split as completion_ime_rows.sh).
+resm ACCEPT-IME-EOF-LAND-VIS "frames ime-eof-land-before.png land-narrow-2.png land-narrow-1.png: the full list sits flush with the caret row top with >= 2 readable items, the caret row is not covered, the popup top is not above the screen (it may cover the tab strip by design), and narrowing to 2 then 1 items stays flipped and flush (judged)" 1 "ime-eof-land-before.png land-narrow-2.png land-narrow-1.png"
 
 # saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
 ctrl s; sleep 3
