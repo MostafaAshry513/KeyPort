@@ -308,7 +308,7 @@ adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize
 for i in 1 2 3 4 5 6; do line "row $i text"; done
 xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
 ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); [ -n "$ET" ] || ET=$((TY+70))
-adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done; if [ -z "$S1" ]; then adb shell input keyevent 4; sleep 1; S1=$(status g1); fi   # the status line is hidden while the soft keyboard is up   # first text line: just below the editor top, whatever height the tab strip has
+adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done; if [ -z "$S1" ] && adb shell dumpsys input_method | grep -q "mInputShown=true" && alive; then adb shell input keyevent 4; sleep 1; S1=$(status g1); fi   # the status line is hidden while the soft keyboard is up   # first text line: just below the editor top, whatever height the tab strip has
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
