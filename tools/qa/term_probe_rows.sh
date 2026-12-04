@@ -118,7 +118,20 @@ for try in 1 2 3; do
 done
 tapt t '^ *gate\.py$'; sleep 4; adb shell input tap 1200 400; sleep 1; txt "z"; ctrl s; sleep 2
 ctrl j; sleep 6
-line "{ echo whoami; id; echo pwd; pwd; echo HOME=\$HOME; echo ls-dir; ls -ld /sdcard/Documents/kpproj; echo ls; ls /sdcard/Documents/kpproj; echo cat-adb-pushed; cat /sdcard/Documents/kpproj/gate.py; echo cat-rc=\$?; echo write; echo hi > /sdcard/Documents/kpproj/w.txt; echo write-rc=\$?; echo ls-sdcard; ls /sdcard; echo ls-Documents; ls /sdcard/Documents; echo storage-ls; ls /storage/emulated/0/Documents/kpproj; } > $PF/fs.out 2>&1"; sleep 4
+cat > /tmp/fs.sh <<'FSEOF'
+echo whoami; id
+echo pwd; pwd
+echo HOME=$HOME
+echo ls-dir; ls -ld /sdcard/Documents/kpproj
+echo ls; ls /sdcard/Documents/kpproj
+echo cat-adb-pushed; cat /sdcard/Documents/kpproj/gate.py; echo cat-rc=$?
+echo write; echo hi > /sdcard/Documents/kpproj/w.txt; echo write-rc=$?
+echo ls-sdcard; ls /sdcard
+echo ls-Documents; ls /sdcard/Documents
+echo storage-ls; ls /storage/emulated/0/Documents/kpproj
+FSEOF
+adb push /tmp/fs.sh /data/local/tmp/fs.sh >/dev/null; adb shell "run-as $PKG sh -c 'cat /data/local/tmp/fs.sh > files/fs.sh'"
+line "sh $PF/fs.sh > $PF/fs.out 2>&1"; sleep 4
 adb shell "run-as $PKG cat files/fs.out" 2>/dev/null | tr -d '\r' > "$OUT/fs-out.txt"; shot term-fs
 LSRC=$(grep -c '^gate.py$' "$OUT/fs-out.txt"); CATOK=$(grep -c 'return 1' "$OUT/fs-out.txt"); WRC=$(grep -o 'write-rc=[0-9]*' "$OUT/fs-out.txt" | head -1)
 res TERM-FS-READ "from the terminal shell (the app's own process) in the picked project folder /sdcard/Documents/kpproj: ls shows gate.py ($LSRC, expect 1), cat reads its content ($CATOK, expect 1), writing a file gives $WRC (expect write-rc=0). See fs-out.txt for the exact errors (id, pwd, HOME, ls -ld). A FAIL means the shell cannot reach the user's project files" $([ "$LSRC" = 1 ] && [ "$CATOK" = 1 ] && [ "$WRC" = "write-rc=0" ] && echo 1 || echo 0) "fs-out.txt term-fs.png"

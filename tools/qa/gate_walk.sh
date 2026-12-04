@@ -145,7 +145,8 @@ res W08-SETTINGS-CLOSED "Esc closes the Settings screen (Close settings nodes $W
 PF=/data/data/$PKG/files/kp_in
 adb shell "run-as $PKG rm -f files/kp_in" 2>/dev/null
 ctrl j; sleep 6; line "cat > $PF"; sleep 2; line ctl; sleep 1.5
-adb shell input tap 1200 700; sleep 2; U1=$(imeup && echo up || echo down)
+# ctrl j already raises the keyboard; a tap at (1200,700) with it up lands on the Gboard "g" key and types a stray g
+imeup || { adb shell input tap 1200 700; sleep 2; }; U1=$(imeup && echo up || echo down)
 frame W10-terminal-ime W10 "the terminal with the keyboard up: prompt and output readable, nothing clipped by the keyboard (borderline: with the keyboard up only about 4 prompt rows are left and the editor is hidden)"
 adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down)
 adb shell input tap 1200 700; sleep 2; U3=$(imeup && echo up || echo down)
