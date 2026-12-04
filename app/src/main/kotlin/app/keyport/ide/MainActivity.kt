@@ -858,9 +858,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+          // The group row is NOT filled: it measures to min(content, cap), so in the one-row layout the tab strip
+          // sits straight after the last group instead of at the cap edge. barW is the viewport width, measured on
+          // the Box, so the open-group scroll maths stays right whether the row wraps its content or is capped.
           val groupRowMod = if (tabs != null) Modifier.widthIn(max = barMax - tabW - 8.dp) else Modifier.weight(1f)
-          Box(groupRowMod) {
-          Row(Modifier.fillMaxWidth().onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
+          Box(groupRowMod.onSizeChanged { barW = it.width }) {
+          Row(Modifier.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
