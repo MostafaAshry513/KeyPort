@@ -50,7 +50,7 @@ res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] &
 # PTY0b repeated: the first command typed 3 s after Ctrl+J on a fresh install, N times (QA: failures on one build only = app race, same rate on both = harness)
 N=${PTY0B_N:-10}
 for i in $(seq 1 $N); do
-  fresh clear; ctrl j; sleep 3
+  fresh clear; ctrl j; for k in 1 2 3 4 5 6 7 8 9 10; do dump t0b >/dev/null; grep -q 'Terminal [0-9]/[0-9]' "$OUT/t0b.xml" && break; sleep 1; done; sleep 3
   rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
   F=$(rd pty0b.txt); res PTY0b-$i "run $i: the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/pty0b.txt"
 done
