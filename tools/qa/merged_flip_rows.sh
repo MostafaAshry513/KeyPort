@@ -88,13 +88,15 @@ for try in 1 2 3; do
   cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-# merged_flip_rows: the merged-head flip sign-off set (QA 2026-12-03): completion_ime_rows
-# (EOF, MID, LAND, FLUSH, FLIP-ONE, NEG) PLUS the accept guards ACCEPT-ESC / ACCEPT-TAB / ACCEPT-PY-OK
-# run with the popup FLIPPED (EOF, soft keyboard up), on the head with kp-completion-accept merged.
+# merged_flip_rows: the FLIP-ONLY sign-off set (QA 2026-12-03; trimmed to the unique rows 2026-12-04).
+# The completion rows this script used to repeat - MID, EOF, NEG, FLIP-KEYS, TAB-LIVE, FLIP-ONE, FLUSH,
+# EOF-LAND, EOF-LAND-VIS, IME-FILE - run in completion_ime_rows.sh and are not duplicated here. What stays
+# is the coverage that exists ONLY in the flipped-popup context, on the head with kp-completion-accept merged:
+#   the three accept guards through the flipped popup (ESC-FLIP, TAB-FLIP, PY-OK-FLIP), the IME-down side
+#   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER) and ESC-TAP.
 # Requires the accept-merge build: Esc/Tab verdicts are only meaningful with the guard in.
-# The popup must work with the IME visible: mid-file (room below), at EOF (flips above the caret when the
-# editor cannot scroll), landscape EOF, the undefined-name negative, and Enter/Esc/Tab through the flipped
-# popup. Verdicts come from committed-text status; frames are the visual proof for QA.
+# Every row runs with the popup FLIPPED (EOF, soft keyboard up). Verdicts come from committed text and the
+# saved file; frames are the visual proof for QA. 8 rows: 6 PASS + 2 MANUAL.
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
@@ -104,71 +106,10 @@ stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; s
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
 
-# ACCEPT-IME-MID: IME up, mid-file line with room below: popup appears below the caret, Enter commits a member.
-tapup; IME0=$(imeup && echo yes || echo no)
-goto 15; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot ime-mid-before; LB=$(stlnr imb)
-adb shell input keyevent 66; sleep 1.2; shot ime-mid-after; LA=$(status ima)
-res ACCEPT-IME-MID "IME up ($IME0, expect yes), mid-file new line, A. -> popup below the caret (ime-mid-before.png) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-mid-before.png ime-mid-after.png"
-
-# ACCEPT-IME-EOF: IME up at end of file, no scroll headroom: the popup must flip above the caret and commit.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-before; LB=$(stlnr ieb)
-adb shell input keyevent 66; sleep 1.2; shot ime-eof-after; LA=$(status iea)
-res ACCEPT-IME-EOF "IME up, EOF new line, A. -> popup FLIPPED above the caret (ime-eof-before.png; fails before the flip fix) -> Enter commits a member (status '$LA', expect Ln $LB, Col 6)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-eof-before.png ime-eof-after.png"
-
-# ACCEPT-NEG: undefined name with IME up at EOF: no popup, Enter is a plain newline, the a. line is untouched.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; key a; adb shell input keyevent 56; sleep 2; shot ime-neg-before; LB=$(stlnr inb)
-adb shell input keyevent 66; sleep 1.2; shot ime-neg-after; LA=$(status ina)
-res ACCEPT-NEG "IME up, EOF, a. (undefined, expect NO popup in ime-neg-before.png) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1), a. line intact" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see ime-neg-before.png ime-neg-after.png"
-
-# ACCEPT-FLIP-KEYS: Enter/Esc/Tab once each through the flipped popup at EOF with the IME up.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; key down; sleep 0.6; shot ime-flip-down; LB=$(stlnr ifd)
-adb shell input keyevent 66; sleep 1.2; LD=$(status ifda)
-R1=$(echo "$LD" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-esc-before
-adb shell input keyevent 111; sleep 1; SM=$(status ifem); adb shell input keyevent 66; sleep 1.2; LE=$(status ifea)
-R2=$(echo "$SM" | grep -q 'Col 3' && ! echo "$SM" | grep -q 'selected' && echo "$LE" | grep -q 'Col 1' && echo 1 || echo 0)
-res ACCEPT-FLIP-KEYS "flipped popup at EOF, IME up: Down+Enter commits the second member ($R1; status '$LD', expect Col 6) - Esc closes the popup, A. line untouched ($R2; mid '$SM' expect Col 3, after '$LE' expect Col 1)" $([ "$R1" = 1 ] && [ "$R2" = 1 ] && echo 1 || echo 0) "see ime-flip-down.png ime-flip-esc-before.png"
-
-# ACCEPT-TAB-LIVE (QA): Tab on a LIVE matching flipped popup COMMITS the selected item, like Enter
-# (intended: standard IDE, sora default; the guard only stops stale/non-matching lists so the key does
-# its normal job - that path is ACCEPT-TAB-FLIP).
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flip-tab-before; LB=$(stlnr iftb)
-adb shell input keyevent 61; sleep 1.2; shot ime-flip-tab-after; LT=$(status ifta)
-res ACCEPT-TAB-LIVE "IME up, EOF, A. -> live flipped popup (ime-flip-tab-before.png) -> Tab: COMMITS the selected member (status '$LT', expect Ln $LB, Col 6, the A.mro line)" $(echo "$LT" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-flip-tab-before.png ime-flip-tab-after.png"
-
-# ACCEPT-FLIP-ONE: the single-item case (QA: the most common one). Narrow A. -> A.o -> A.on at EOF with the
-# IME up: the popup must STAY flipped through 3 -> 1 items (the re-anchor must not un-flip a short list),
-# the one row flush above the caret, and Enter commits "one".
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 2; shot ime-narrow-3
-key o; sleep 2; shot ime-narrow-2
-key n; sleep 2; shot ime-narrow-1; LB=$(stlnr ion)
-adb shell input keyevent 66; sleep 1.2; shot ime-flip-one-after; LA=$(status ioa)
-res ACCEPT-FLIP-ONE "IME up, EOF: narrow A. -> A.o -> A.on, popup stays flipped through 3 -> 1 items (ime-narrow-3/2/1.png: one row visible, flush above the caret, judged) -> Enter commits one (status '$LA', expect Ln $LB, Col 6)" $([ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see ime-narrow-3.png ime-narrow-2.png ime-narrow-1.png ime-flip-one-after.png"
-
-# ACCEPT-IME-FLUSH: the flipped window's bottom edge must sit flush above the caret row for a SHORT
-# filtered list and for the LONG list (QA review: stale-height placement leaves a gap or overlap).
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; key o; key n; sleep 3; shot ime-flush-short; LB=$(stlnr ifs)
-adb shell input keyevent 111; sleep 1
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-flush-long
-resm ACCEPT-IME-FLUSH "IME up, EOF: flipped popup bottom edge flush above the caret row with a SHORT list (A.on filter, ime-flush-short.png) and with the LONG list (A., ime-flush-long.png); a visible gap or the caret row covered = defect (judged)" 1 "see ime-flush-short.png ime-flush-long.png"
-
-# ACCEPT-IME-EOF-LAND: landscape, IME up, EOF: popup readable above the caret, not clipped by the IME/tab strip.
-land; sleep 2; adb shell input tap 800 300; sleep 2; IME1=$(imeup && echo yes || echo no)
-adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot ime-eof-land-before
-key o; sleep 2; shot land-narrow-2
-key n; sleep 2; shot land-narrow-1
-adb shell input keyevent 66; sleep 1.2; shot ime-eof-land-after
-port; sleep 2; LA=$(status ila)
-res ACCEPT-IME-EOF-LAND "landscape, IME up ($IME1, expect yes), EOF: full list, then narrowing to 2 and 1 items -> Enter commits one (status '$LA' read after rotating back - the landscape dump with the IME up carries no status text - expect Col 6)" $([ "$IME1" = yes ] && echo "$LA" | grep -q "Col 6" && echo 1 || echo 0) "see ime-eof-land-before.png ime-eof-land-after.png (the frames are judged in ACCEPT-IME-EOF-LAND-VIS)"
-# ACCEPT-IME-EOF-LAND-VIS: the frame half of ACCEPT-IME-EOF-LAND (same split as completion_ime_rows.sh).
-resm ACCEPT-IME-EOF-LAND-VIS "frames ime-eof-land-before.png land-narrow-2.png land-narrow-1.png: the full list sits flush with the caret row top with >= 2 readable items, the caret row is not covered, the popup top is not above the screen (it may cover the tab strip by design), and narrowing to 2 then 1 items stays flipped and flush (judged)" 1 "ime-eof-land-before.png land-narrow-2.png land-narrow-1.png"
-
-# saved-file proof: Ctrl+S, then count the committed member lines on the device copy (basic greps summed - ERE alternation is unreliable in toybox)
-ctrl s; sleep 3
-G1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null); G3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null)
-NM=$(( ${G1:-0} + ${G2:-0} + ${G3:-0} ))
-res ACCEPT-IME-FILE "saved sp.py holds the committed member lines (A.mro=$G1 A.one=$G2 A.two=$G3 total=$NM, expect 6: IME-MID + IME-EOF + FLIP-KEYS Down+Enter + FLIP-KEYS Tab-commit + FLIP-ONE + LAND)" $([ "$NM" = 6 ] && echo 1 || echo 0) "device tail: $(adb shell tail -14 /sdcard/Documents/kpproj/sp.py | tr '\n' '|')"
-
+# warmup: the completion rows that used to run first live in completion_ime_rows.sh. Tap into the editor so
+# focus and caret are set (the first keystroke after opening a file can be dropped) and the IME is up: every
+# row below is a FLIPPED-popup row and only flips with the soft keyboard showing.
+tapup; sleep 1
 # ACCEPT-ESC-FLIP: the Esc accept-guard through the FLIPPED popup (EOF, IME up): Esc closes the popup,
 # the A. line is untouched, caret unchanged (Col 3); Enter after is a plain newline.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot escflip-before; LB=$(stlnr efb)
@@ -183,12 +124,13 @@ adb shell input keyevent 61; sleep 1.2; shot tabflip-after; LA=$(status tfa)
 res ACCEPT-TAB-FLIP "IME up, EOF, A.zz -> popup empty/stale (tabflip-before.png) -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see tabflip-before.png tabflip-after.png"
 
 # ACCEPT-PY-OK-FLIP: the Enter-guard positive control through the FLIPPED popup: a fresh matching flipped
-# popup must still commit on Enter. Saved-file count is cumulative: 6 from ACCEPT-IME-FILE + 1 here = 7.
+# popup must still commit on Enter. Saved-file count: this is the only row in this script that commits a
+# member (the earlier committing rows live in completion_ime_rows.sh), so sp.py must hold exactly 1.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot pyokflip-before; LB=$(stlnr pfb)
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PF1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
-res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one|two lines=$PFN, expect 7)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 7 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
+res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one|two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
 
 
 # ACCEPT-SIDE-BELOW (real row, QA on run 47189600960): the BELOW-caret placement with the IME DOWN
