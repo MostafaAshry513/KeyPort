@@ -103,6 +103,8 @@ calt t; sleep 2; frame W08-theme W08 "a theme change repaints the editor AND the
 raw th-after; TMOVED=$(diffraw th-before th-after)
 res W08-THEME-PIXELS "the theme change must alter pixels on screen ($TMOVED of sampled pixels, expect > 0.02); the frame shows whether the settings page changed with it" $(python3 -c "print(1 if float('$TMOVED')>0.02 else 0)") "th-before.raw th-after.raw W08-theme.png"
 key esc; sleep 1
+ctrl w; sleep 2; adb shell input tap 1200 400; sleep 1; SJ=$(texts w9a | grep -c 'settings.json'); GP=$(texts w9b | grep -c 'gate.py')
+res W09-ACTIVE-GATEPY "the fling runs on gate.py: the settings.json tab is closed (nodes $SJ, expect 0) and gate.py is open (nodes $GP, expect 1+); W07 opens settings.json as a tab, Esc leaves it open by design" $([ "$SJ" = 0 ] && [ "$GP" -ge 1 ] && echo 1 || echo 0) "w9a.xml w9b.xml"
 raw fl-before
 adb shell input swipe 1200 800 1200 200 80; sleep 0.3; raw fl-just; sleep 3; raw fl-settled
 MOVED=$(diffraw fl-before fl-just); BACK=$(diffraw fl-just fl-settled)
@@ -117,8 +119,12 @@ frame W10-terminal-ime W10 "the terminal with the keyboard up: prompt and output
 adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down); sleep 2
 T1=$(adb shell cat /sdcard/Documents/kpproj/ticks 2>/dev/null | wc -l)
 res W10-PTY-NONEWLINE "keyboard shows ($U1) and hides ($U2) and the shell receives no newline: prompt ticks $T0 -> $T1, expect equal" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$T0" = "$T1" ] && echo 1 || echo 0) "W10-terminal-ime.png ticks"
+tapt cterm '^Close terminal$'; sleep 1; adb shell input tap 1200 400; sleep 1; TM=$(texts w11a | grep -c 'Terminal 1/1')
+res W11-TERMINAL-CLOSED "the terminal panel is closed and focus is in the editor before the find bar is opened (terminal header nodes $TM, expect 0); with the terminal focused Ctrl+F belongs to the shell" $([ "$TM" = 0 ] && echo 1 || echo 0) "w11a.xml"
 ctrl f; sleep 2; txt "gate"; sleep 1; texts f1 >/dev/null; FQ=$(grep -c 'gate' "$OUT/f1.xml"); frame W11-find W11 "the find bar takes 'gate', highlights the match and the match count is right (field nodes $FQ)"
 key esc; sleep 1
+adb shell input tap 1200 400; sleep 1; ST=$(status w12a); TM2=$(texts w12b | grep -c 'Terminal 1/1')
+res W12-EDITOR-FOCUS "the Arabic line goes to the gate.py editor: status '$ST' present, terminal header nodes $TM2 (expect 0)" $([ -n "$ST" ] && [ "$TM2" = 0 ] && echo 1 || echo 0) "w12a.xml w12b.xml"
 # Arabic goes into the file opened in W05: an untitled tab would need a SAF save dialog, so the saved file is the signal.
 adb shell input keycombination $CTRL 123; sleep 1; key enter; txt "مرحبا"; sleep 1; SA=$(status a2)
 frame W12-arabic W12 "an Arabic line renders right to left, joined and unclipped, with the caret after the last letter (status '$SA')"
