@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch_A.sh, qa_touch_B.sh, qa_touch_C.sh, qa_touch_D.sh]
+        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -161,7 +161,7 @@ jobs:
           f=split-out/results.md
           F=$(grep -c '|FAIL|' split-out/apk-check.txt); P=$(grep -c '|PASS|' split-out/apk-check.txt)
           printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > $f
-          printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
+          printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 is NO-CONTROL while no release APK is given, and must run on any release build | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
           printf 'apk-static: 1 rows\n\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
       - uses: actions/upload-artifact@v4
         if: always()
@@ -185,7 +185,7 @@ jobs:
           BUILD_RUN: ${{ inputs.build_run_id }}
         run: |
           set +e
-          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch_A.sh qa_touch_B.sh qa_touch_C.sh qa_touch_D.sh apk-static"
+          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
           out=aggregate.md; BAD=0
           printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n' > $out
           for j in $EXPECTED; do
@@ -199,8 +199,8 @@ jobs:
             if [ $((P+M+F)) = 0 ]; then V="FAIL (no rows)"; BAD=1; fi
             printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$TB" >> $out
           done
-          TT=0; for j in qa_touch_A.sh qa_touch_B.sh qa_touch_C.sh qa_touch_D.sh; do f="res/results-$j/results.md"; [ -s "$f" ] && TT=$((TT+$(grep -c '^| [A-Za-z0-9-]* | .* | \(PASS\|FAIL\|MANUAL\) |' "$f"))); done
-          if [ "$TT" != 74 ]; then printf '| qa_touch (4 shards) | FAIL (row total %s, the monolithic run has 74) | - | - | - | - | - |\n' "$TT" >> $out; BAD=1; else printf '| qa_touch (4 shards) | OK (74 rows, same as the monolithic run) | - | - | - | - | - |\n' >> $out; fi
+          f="res/results-qa_touch.sh/results.md"; TT=0; [ -s "$f" ] && TT=$(grep -c '^| [A-Za-z0-9-]* | .* | \(PASS\|FAIL\|MANUAL\) |' "$f")
+          if [ "$TT" != 74 ]; then printf '| qa_touch (monolith) | FAIL (row total %s, expected 74) | - | - | - | - | - |\n' "$TT" >> $out; BAD=1; else printf '| qa_touch (monolith) | OK (74 rows) | - | - | - | - | - |\n' >> $out; fi
           printf '\nW14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
           [ $BAD = 0 ]

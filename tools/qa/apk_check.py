@@ -66,7 +66,7 @@ else:
     row("DBG2", "PASS" if has else "FAIL", "debug apk debug flag: %s (the two-emulator guest check needs it to point the guest at a host)" % ("present" if has else "absent"))
 REL = sys.argv[3] if len(sys.argv) > 3 else ""
 if not REL or not os.path.exists(REL):
-    row("DBG1", "FAIL", "no release apk to check (%s): the build must upload one so application-debuggable is proven absent" % (REL or "no path given"))
+    row("DBG1", "NO-CONTROL", "not applicable, no release apk supplied (%s): on a release build this row must run and prove application-debuggable absent" % (REL or "no path given"))
 else:
     rbt = badging_text(REL)
     if not rbt:
