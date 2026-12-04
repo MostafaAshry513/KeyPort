@@ -1,0 +1,208 @@
+name: KeyPort full gate
+
+# One build, every script as its own job on a fresh emulator, gate_walk walk-only (cumulative, one emulator), an APK
+# static check with no device, and an aggregator that PINS the expected job list. W14 = the aggregate.
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+      build_run_id:
+        description: Required successful Build debug APK workflow run ID to test
+        required: true
+        default: ''
+
+jobs:
+  rows:
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            // The build may still be running (unit tests and the release compile come after the debug APK):
+            // wait for the debug APK artifact, fail fast if the build run already failed.
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      # The lookup's own post-job save is skipped when the rows fail, and a cache key is reserved
+      # repo-wide on first save, so branches whose first run fails would cold-boot forever.
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Run split rows on pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GATE_WALK_ONLY: '1'
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
+
+      # The results file is what QA rules on and what the fix owner quotes; without the build it was run
+      # against, a PASS cannot be tied to a build (and after a history rewrite every SHA in the prose moves).
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=split-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.script }}
+          path: split-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## KeyPort full gate: ${{ matrix.script }}'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+
+  apk-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            let a = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              const build = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared');
+            const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', String(runId));
+      - run: unzip -o apk.zip -d apk && mkdir -p split-out && python3 tools/qa/apk_check.py apk/app-debug.apk > split-out/apk-check.txt 2>&1; true
+      - name: Result rows
+        run: |
+          f=split-out/results.md
+          F=$(grep -c '|FAIL|' split-out/apk-check.txt); P=$(grep -c '|PASS|' split-out/apk-check.txt)
+          printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > $f
+          printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
+          printf 'apk-static: 1 rows\n\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-apk-static
+          path: split-out/
+          if-no-files-found: warn
+
+  aggregate:
+    needs: [rows, apk-static]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: res
+          pattern: results-*
+      - name: Aggregate (expected job list is pinned, never discovered)
+        env:
+          BUILD_RUN: ${{ inputs.build_run_id }}
+        run: |
+          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
+          out=aggregate.md; BAD=0
+          printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n' > $out
+          for j in $EXPECTED; do
+            f="res/results-$j/results.md"
+            if [ ! -s "$f" ]; then printf '| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - |\n' "$j" >> $out; BAD=1; continue; fi
+            P=$(grep -c '| PASS |' "$f"); M=$(grep -c '| MANUAL |' "$f"); F=$(grep -c '| FAIL |' "$f"); NC=$(grep '| MANUAL |' "$f" | grep -c 'NO-SIGNAL\|NO-CONTROL')
+            TB=$(grep -o 'Tested build: run [0-9]*' "$f" | tail -1 | grep -o '[0-9]*$')
+            V=OK
+            if [ "$TB" != "$BUILD_RUN" ]; then V="FAIL (tested build '$TB', expected $BUILD_RUN)"; BAD=1; fi
+            if [ "$F" != 0 ]; then V="FAIL"; BAD=1; fi
+            if [ $((P+M+F)) = 0 ]; then V="FAIL (no rows)"; BAD=1; fi
+            printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$TB" >> $out
+          done
+          printf '\nW14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" >> $out
+          cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
+          [ $BAD = 0 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aggregate
+          path: aggregate.md
