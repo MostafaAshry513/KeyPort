@@ -47,10 +47,21 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 
 # TERMCHORD-CTRL: control - with the terminal focused, typing lands in the shell (nothing else is measured).
+# A warmup Enter goes first and the command is retried, because this row measures "typing lands in the shell",
+# not "the very first keystroke after Ctrl+J lands": runs 47241940622 and 47244393586 both lost that first line
+# (the shell log says queued=0, so the text never reached the shell at all - the input path), and the same loss
+# happened on the pre-chords build in run 47245564523, so it is harness pacing and not the chords feature.
+# pty_rows PTY0b owns the first-keystroke case. The attempt count is in the row text so a systematic loss of
+# the first line stays visible instead of being masked by the retry.
 fresh clear; ctrl j; sleep 3
-rmf tc0.txt; line "echo tc0ok > /sdcard/Download/tc0.txt"; sleep 2
-F=$(rd tc0.txt)
-res TERMCHORD-CTRL "control: terminal focused, a typed command runs ('${F:-nothing}', expect tc0ok)" $([ "$F" = tc0ok ] && echo 1 || echo 0) "/sdcard/Download/tc0.txt"
+dump tc0-before >/dev/null; N0=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/tc0-before.xml" | head -1)
+rmf tc0.txt; key enter; sleep 2; F=""                      # warmup: an empty line at the prompt, so the input path is live
+for i in 1 2 3; do
+  line "echo tc0ok > /sdcard/Download/tc0.txt"; sleep 2
+  F=$(rd tc0.txt); [ "$F" = tc0ok ] && break
+  key enter; sleep 2
+done
+res TERMCHORD-CTRL "control: terminal focused (header '${N0:-none}'), warmup Enter sent, a typed command runs after ${i} attempt(s) ('${F:-nothing}', expect tc0ok)" $([ "$F" = tc0ok ] && echo 1 || echo 0) "/sdcard/Download/tc0.txt"
 
 # TERMCHORD-P: Ctrl+Shift+P from the terminal opens the command palette (frame), the chord never reaches the
 # shell, and Esc returns focus to the terminal so the next keystrokes still go to the shell.
@@ -58,16 +69,16 @@ catfile tc1.txt
 cshift p; sleep 2; shot tc-p-palette
 key esc; sleep 1
 txt "alpha"; key enter; sleep 1; endcat
-F=$(rd tc1.txt)
-res TERMCHORD-P "Ctrl+Shift+P with the terminal focused: palette opens (tc-p-palette.png) and the chord does not reach the shell - after Esc the shell receives the next line only ('${F:-nothing}', expect alpha)" $([ "$F" = alpha ] && echo 1 || echo 0) "tc-p-palette.png /sdcard/Download/tc1.txt"
+F=$(rd tc1.txt); SZ=$(adb shell wc -c /sdcard/Download/tc1.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
+res TERMCHORD-P "Ctrl+Shift+P with the terminal focused: palette opens (tc-p-palette.png) and the chord does not reach the shell - after Esc the shell receives the next line only ('${F:-nothing}', ${SZ:-0} bytes, expect alpha / 6: a leaked chord shows up as extra bytes that do not print)" $([ "$F" = alpha ] && [ "${SZ:-0}" = 6 ] && echo 1 || echo 0) "tc-p-palette.png /sdcard/Download/tc1.txt"
 
 # TERMCHORD-G: same for Ctrl+Shift+G (git palette).
 catfile tc2.txt
 cshift g; sleep 2; shot tc-g-palette
 key esc; sleep 1
 txt "beta"; key enter; sleep 1; endcat
-F=$(rd tc2.txt)
-res TERMCHORD-G "Ctrl+Shift+G with the terminal focused: git palette opens (tc-g-palette.png), chord not in the shell, Esc returns to the terminal ('${F:-nothing}', expect beta)" $([ "$F" = beta ] && echo 1 || echo 0) "tc-g-palette.png /sdcard/Download/tc2.txt"
+F=$(rd tc2.txt); SZ=$(adb shell wc -c /sdcard/Download/tc2.txt 2>/dev/null | awk '{print $1}' | tr -d '\r')
+res TERMCHORD-G "Ctrl+Shift+G with the terminal focused: git palette opens (tc-g-palette.png), chord not in the shell, Esc returns to the terminal ('${F:-nothing}', ${SZ:-0} bytes, expect beta / 5)" $([ "$F" = beta ] && [ "${SZ:-0}" = 5 ] && echo 1 || echo 0) "tc-g-palette.png /sdcard/Download/tc2.txt"
 
 # TERMCHORD-SETTINGS: Ctrl+, opens settings.json in the editor and the chord never reaches the shell.
 catfile tc3.txt
