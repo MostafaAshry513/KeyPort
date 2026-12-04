@@ -1764,6 +1764,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             return true
         }
         if (focus == Focus.TERMINAL) {
+            val ac = TermKeys.appChord(event.keyCode, event.isCtrlPressed, event.isShiftPressed, event.isAltPressed)
+            if (ac != null) {
+                if (event.action == KeyEvent.ACTION_DOWN) when (ac) {
+                    TermAppChord.COMMANDS -> openPalette(PalMode.COMMANDS)
+                    TermAppChord.GIT -> openPalette(PalMode.GIT)
+                    TermAppChord.EXPLORER -> focusTree()
+                    TermAppChord.SETTINGS -> { goFocus(Focus.EDITOR); openSettings() }
+                }
+                return true
+            }
+        }
+        if (focus == Focus.TERMINAL) {
             if (event.action == KeyEvent.ACTION_DOWN) term?.onKey(event)
             return true
         }
@@ -2758,6 +2770,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         searchedQuery = ""
         palRows = emptyList()
         updateMatches()
+        // Esc returns to the pane the palette was opened from: a terminal chord (Ctrl+Shift+P/G) must not
+        // leave the next keystrokes in the file. Non-terminal callers keep the editor as before.
+        palReturn = if (focus == Focus.TERMINAL) Focus.TERMINAL else Focus.EDITOR
         focus = Focus.PALETTE
         if (mode == PalMode.REMOTE) remoteCd(remoteFs.cwd.ifEmpty { null })
         if (mode == PalMode.GIT) loadGit()
@@ -3217,6 +3232,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         paletteSel = 0
         palInfo = info
         updateMatches()
+        palReturn = Focus.EDITOR
         focus = Focus.PALETTE
     }
 
@@ -3617,6 +3633,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var inputNoTrim = false
     /** Where focus goes when an input prompt is submitted or cancelled: the tree for tree prompts, so the user keeps navigating it. */
     private var inputReturn = Focus.EDITOR
+    /** Pane a palette returns to on Esc (terminal when a terminal chord opened it, else the editor). */
+    private var palReturn = Focus.EDITOR
 
     private fun promptInput(label: String, preset: String = "", allowEmpty: Boolean = false, noTrim: Boolean = false, action: (String) -> Unit) {
         inputAllowEmpty = allowEmpty
@@ -3897,7 +3915,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (palMode == PalMode.REMOTE && remoteKey(event)) return
         val last = (palRows.size - 1).coerceAtLeast(0)
         when (event.keyCode) {
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(if (palMode == PalMode.INPUT) inputReturn else Focus.EDITOR)
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(if (palMode == PalMode.INPUT) inputReturn else palReturn)
             KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
             KeyEvent.KEYCODE_C -> if (event.isAltPressed && searchFlagsApply()) { caseSens = !caseSens; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_R -> if (event.isAltPressed && searchFlagsApply()) { useRegex = !useRegex; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)

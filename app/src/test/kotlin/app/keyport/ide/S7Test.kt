@@ -42,6 +42,15 @@ class S7Test {
         assertNull(TermKeys.classify(KeyEvent.KEYCODE_PAGE_UP, false, false))
         assertNull(TermKeys.classify(KeyEvent.KEYCODE_PAGE_UP, true, true))
         assertNull(TermKeys.classify(KeyEvent.KEYCODE_W, true, false))
+        assertEquals(TermAppChord.COMMANDS, TermKeys.appChord(KeyEvent.KEYCODE_P, true, true, false))
+        assertEquals(TermAppChord.GIT, TermKeys.appChord(KeyEvent.KEYCODE_G, true, true, false))
+        assertEquals(TermAppChord.EXPLORER, TermKeys.appChord(KeyEvent.KEYCODE_E, true, true, false))
+        assertEquals(TermAppChord.SETTINGS, TermKeys.appChord(KeyEvent.KEYCODE_COMMA, true, false, false))
+        assertNull(TermKeys.appChord(KeyEvent.KEYCODE_P, true, false, false))
+        assertNull(TermKeys.appChord(KeyEvent.KEYCODE_P, false, true, false))
+        assertNull(TermKeys.appChord(KeyEvent.KEYCODE_P, true, true, true))
+        for (k in intArrayOf(KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_V, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_SPACE))
+            assertNull(TermKeys.appChord(k, true, true, false))
     }
 
     private fun key(code: Int, meta: Int = 0) = KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, 0, meta)
