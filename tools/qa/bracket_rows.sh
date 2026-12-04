@@ -182,3 +182,7 @@ res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside t
 resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "hand test, no artifact"
 echo "geo end: $(rotstate)" >> "$OUT/geo.txt"
 restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
+N=$(grep -c '^| BRACKET' "$OUT/results.md"); P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
+echo "bracket_rows: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL" | tee -a "$OUT/results.md"
+kill $LCPID 2>/dev/null
+[ "$F" -eq 0 ]
