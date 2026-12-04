@@ -96,7 +96,7 @@ done
 #   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER) and ESC-TAP.
 # Requires the accept-merge build: Esc/Tab verdicts are only meaningful with the guard in.
 # Every row runs with the popup FLIPPED (EOF, soft keyboard up). Verdicts come from committed text and the
-# saved file; frames are the visual proof for QA. 8 rows: 7 PASS + 1 MANUAL (ACCEPT-ROTATE-POPUP: QA
+# saved file; frames are the visual proof for QA. 9 rows: 8 PASS + 1 MANUAL (ACCEPT-ROTATE-POPUP: QA
 # 2026-12-04 ruled the behaviour correct from the before/late frames but the row stays MANUAL, since a
 # judgement of two frames is not a machine assertion).
 tapt t '^ *sp.py$'; sleep 4
@@ -176,8 +176,18 @@ PMARG=$(printf '%s' "$POS" | sed -n 's/.*margin=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
 PINS=$(printf '%s' "$POS" | sed -n 's/.*inset=\([0-9][0-9]*\).*/\1/p')
 PCL=$(printf '%s' "$POS" | sed -n 's/.*clamped=\([a-z]*\).*/\1/p')
 SR=$(stlnr srl)
+SL=$(grep -o 'sticky-rows .*' "$OUT/logcat-full.txt" | tail -1)
+SROW=$(printf '%s' "$SL" | sed -n 's/.*rows=\([0-9][0-9]*\).*/\1/p')
+SST=$(printf '%s' "$SL" | sed -n 's/.*sticky=\([a-z]*\).*/\1/p')
 adb shell input keyevent 111; sleep 1; port; sleep 2
 res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn; the app's own clamp reports the unclamped right edge '$PRAW' px against editorW '$PEW' (expect unclamped > editorW, so the clamp had to act, clamped=$PCL) and the clamped right edge '$PR' px with margin '$PMARG' px (expect right = editorW - inset and margin = inset '$PINS', which is 4dp at this density, so >= 12); the clamp insets the left edge by the same 4dp, so a 4dp gap on the left is the clamp and not a regression; logged '$POS' (side-right-land.png, judged)" $([ -n "$SR" ] && [ -n "$PRAW" ] && [ -n "$PEW" ] && [ -n "$PR" ] && [ -n "$PMARG" ] && [ -n "$PINS" ] && [ "$PRAW" -gt "$PEW" ] && [ "$PR" -eq $((PEW - PINS)) ] && [ "$PMARG" -eq "$PINS" ] && [ "$PMARG" -ge 12 ] && [ "$PCL" = true ] && echo 1 || echo 0) "see side-right-land.png"
+
+# ACCEPT-STICKY-ROWS: the readable-row rule for landscape with the IME up (QA 2026-12-04). Sticky scroll pins
+# the enclosing block header as an extra row, which costs one of the ~5.5 rows landscape leaves with the IME
+# up, so the app turns it off below nine visible rows (KpEditor.syncStickyToViewport). The row asserts the
+# app's own decision line rather than a renderer internal: sticky-rows editorH=.. rowH=.. rows=.. sticky=false
+# with rows >= 5, five whole content rows being the floor.
+res ACCEPT-STICKY-ROWS "landscape with the IME up, same frame as ACCEPT-SIDE-RIGHT: the app turns sticky scroll off while the viewport is short, so the pinned block header cannot eat a content row; logged '$SL' (expect sticky=false and rows >= 5, the floor being five whole content rows between the stack and the IME, a partial row clipped by the IME edge being normal)" $([ -n "$SL" ] && [ "$SST" = false ] && [ -n "$SROW" ] && [ "$SROW" -ge 5 ] && echo 1 || echo 0) "see side-right-land.png"
 
 # ACCEPT-ROTATE-POPUP: rotate with the popup open - it must be gone or sanely repositioned, never stuck.
 # QA 2026-12-04: the pair has to show the before state too, and each after state twice - one shot as soon as the
