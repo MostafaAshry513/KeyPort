@@ -26,4 +26,12 @@ class AllFilesAccessTest {
         assertEquals(false, AllFilesAccess.needsBanner(34, true, "/storage/emulated/0/Proj"))
         assertEquals(false, AllFilesAccess.needsBanner(29, false, "/storage/emulated/0/Proj"))
     }
+
+    @Test fun bannerHidesWhileKeyboardIsUp() {
+        val p = "/storage/emulated/0/Proj"
+        assertEquals(true, AllFilesAccess.bannerVisible(34, false, p, false))
+        assertEquals(false, AllFilesAccess.bannerVisible(34, false, p, true))
+        assertEquals(false, AllFilesAccess.bannerVisible(34, true, p, false))
+        assertEquals(false, AllFilesAccess.bannerVisible(34, false, null, false))
+    }
 }
