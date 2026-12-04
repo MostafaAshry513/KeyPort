@@ -1431,6 +1431,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             },
             update = { ed ->
             if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
+            if (doc == null && (ed.tag != null || ed.isEditable)) {
+                // No file open: an empty, read-only editor (Ctrl+N or opening a file starts a tab).
+                ed.tag = null
+                ed.setText("")
+                ed.isEditable = false
+            }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
                 if (focused) snippetSession = null
@@ -4137,7 +4143,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** The first tab of a start with nothing to restore: Welcome once on the very first launch (unless turned off), a blank tab after that. */
     private fun startDoc() {
-        if (showWelcomeOn && !prefs.getBoolean("welcomeSeen", false)) { prefs.edit().putBoolean("welcomeSeen", true).apply(); newDoc(true) } else newDoc(false)
+        if (showWelcomeOn && !prefs.getBoolean("welcomeSeen", false)) { prefs.edit().putBoolean("welcomeSeen", true).apply(); newDoc(true) } 
+        // Otherwise nothing opens: an empty editor, like any editor with no files.
     }
 
     private fun closeWelcomeTabs() {
@@ -4189,8 +4196,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         snippetSession = null
         lspClose(doc)
         docs.removeAt(active)
-        if (docs.isEmpty()) newDoc(false)   // closing Welcome (or the last tab) leaves a blank tab, never a new Welcome
-        active = active.coerceAtMost(docs.size - 1)
+        // Closing Welcome (or the last tab) leaves an empty editor: no tab is created and none comes back.
+        active = active.coerceAtMost(docs.size - 1).coerceAtLeast(0)
+        if (docs.isEmpty()) { cursorText = ""; crumbs = "" }
         editor?.tag = null // force reload of the new active doc
     }
 
