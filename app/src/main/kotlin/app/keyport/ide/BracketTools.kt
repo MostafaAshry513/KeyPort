@@ -116,9 +116,9 @@ object BracketTools {
     fun autoClose(text: String, caret: Int, typed: Char): TextEdit? {
         val next = text.getOrNull(caret)
         val prev = text.getOrNull(caret - 1)
-        if (typed in CLOSE && next == typed) return TextEdit(caret, caret + 1, "", caret + 1) // type-over
+        if (typed in CLOSE && next == typed) return TextEdit(caret, caret, "", caret + 1) // type-over
         if (typed in QUOTES) {
-            if (next == typed) return TextEdit(caret, caret + 1, "", caret + 1)
+            if (next == typed) return TextEdit(caret, caret, "", caret + 1)
             if (prev != null && (isWordChar(prev) || prev == typed)) return null // apostrophe / """ start
             if (next != null && isWordChar(next)) return null
             return TextEdit(caret, caret, "$typed$typed", caret + 1)
