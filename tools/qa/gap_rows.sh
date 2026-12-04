@@ -111,9 +111,9 @@ fresh clear; sleep 2; ctrl w; sleep 1
 raw th-ed0; EB0=$(px th-ed0 300 300); SB0=$(px th-ed0 200 1000)
 palcmd "Open Settings"; sleep 3; shot gap-settings; texts s1 >/dev/null
 CS=$(grep -c 'Close settings' "$OUT/s1.xml"); raw s1px
-# 16 samples in the left strip (x 200..500) and 16 in the right strip (x 1800..2200), at four heights chosen away from the
-# status bar (y~1000) and from the setting rows' text; a full-screen page paints the same colour in both strips.
-SAMP_Y="300 450 700 880"; SAMP_L="200 300 400 500"; SAMP_R="1800 1900 2000 2200"
+# 16 samples in the left strip (x 200..500) and 16 in the right strip (x 1800..2200), at four heights chosen between the setting
+# rows (label rows sit at about y 405, 507, 622, 744, 870; theme chips at 250-327), away from the status bar; a full-screen page paints the same colour in both strips.
+SAMP_Y="450 560 690 820"; SAMP_L="200 300 400 500"; SAMP_R="1800 1900 2000 2200"
 RC=""; LC=""; for y in $SAMP_Y; do for x in $SAMP_R; do RC="$RC $(px s1px $x $y)"; done; for x in $SAMP_L; do LC="$LC $(px s1px $x $y)"; done; done
 PAN=$(printf '%s\n' $RC | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
 SAME=$(printf '%s\n' $LC | grep -c "^$PAN$")
@@ -155,10 +155,15 @@ adb shell input keyevent 4; sleep 2        # keyboard down: with it up the lower
 texts fl0b >/dev/null; TR=$(grep -c 'text="kpproj"' "$OUT/fl0b.xml"); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
 FI=$(imeup && echo up || echo down)
 raw fl-before
-adb shell input swipe 1400 800 1400 250 60; sleep 0.3; raw fl-just
-sleep 3; raw fl-settled; texts fl1 >/dev/null; FL1=$(grep -c 'def f' "$OUT/fl1.xml")
-MOVED=$(diffraw fl-before fl-just); BACK=$(diffraw fl-just fl-settled); shot gap-fling
-res GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view: the frame right after differs from before it ($MOVED of sampled pixels, expect > 0.02) and the first line 'def f' has left the screen ($FL1 nodes, expect 0); 3 s later the frame has not moved back ($BACK, expect <= 0.002; a caret blink is a couple of pixels, a rebound is a whole-content shift)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and $FL1==0 and float('$MOVED')>0.02 and float('$BACK')<=0.002 else 0)") "fl-before.raw fl-just.raw fl-settled.raw fl0.xml fl1.xml gap-fling.png"
+adb shell input swipe 1400 800 1400 250 60
+# time series: a frame every 0.4 s for 6 s. A fling glides for a while (frames keep changing), then must stop and stay put.
+# A rebound shows as a change AFTER the view has stopped (two identical frames in a row), or as the last frames differing.
+for i in $(seq 0 14); do raw fl-t$i; sleep 0.4; done
+MOVED=$(diffraw fl-before fl-t0); shot gap-fling
+SETTLE=-1; for i in $(seq 1 14); do d=$(diffraw fl-t$((i-1)) fl-t$i); if [ "$d" = "0.0000" ] || python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)"; then SETTLE=$i; break; fi; done
+LATE=0; if [ "$SETTLE" -ge 0 ]; then for i in $(seq $((SETTLE+1)) 14); do d=$(diffraw fl-t$((SETTLE)) fl-t$i); python3 -c "import sys; sys.exit(0 if float('$d')>0.002 else 1)" && LATE=$((LATE+1)); done; fi
+FLOGS=$(grep -c 'scroll-reversal' "$OUT/logcat-full.txt" 2>/dev/null)
+res GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view (frame right after vs before: $MOVED of sampled pixels, expect > 0.02), must come to rest (first rest at frame $SETTLE of 14, expect 1..13) and then stay put ($LATE later frames differ from the resting frame by > 0.002, expect 0 - a rebound after the stop shows here); logcat 'scroll-reversal' lines: $FLOGS, expect 0 (only a build that logs a scrollY direction change during a fling, such as the kp-fling-probe build, makes this count mean something; on any other build it is 0 and proves nothing, so the row verdict rests on the time series)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and float('$MOVED')>0.02 and 1<=$SETTLE<=13 and $LATE==0 and $FLOGS==0 else 0)") "fl-before.raw fl-t0..14.raw gap-fling.png"
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
 # Signal: PS1 carries a command substitution, so the shell itself appends one tick per prompt. A stray newline on
