@@ -33,7 +33,7 @@ object MdView {
             is MdSpan.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { spans(s.children) }
             is MdSpan.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { spans(s.children) }
             is MdSpan.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { spans(s.children) }
-            is MdSpan.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0xFF393B40))) { append(s.text) }
+            is MdSpan.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = Pal.line)) { append(s.text) }
             is MdSpan.Link -> withStyle(SpanStyle(color = Color(0xFF6CB6FF), textDecoration = TextDecoration.Underline)) { spans(s.children) }
             is MdSpan.Image -> append("[image: ${s.alt}]")
             is MdSpan.LineBreak -> append("\n")
@@ -45,7 +45,7 @@ object MdView {
 
     @Composable
     fun Preview(blocks: List<MdBlock>, scroll: ScrollState, onClose: (() -> Unit)? = null) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF1E1F22))) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Pal.bg)) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp)) {
                 for (b in blocks) Block(b, 0)
             }
@@ -55,14 +55,14 @@ object MdView {
 
     @Composable
     private fun Block(b: MdBlock, depth: Int) {
-        val fg = Color(0xFFDFE1E5)
+        val fg = Pal.text
         when (b) {
-            is MdBlock.Heading -> Text(str(b.spans), color = Color.White,
+            is MdBlock.Heading -> Text(str(b.spans), color = Pal.hi,
                 fontSize = (28 - b.level * 3).coerceAtLeast(14).sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             is MdBlock.Paragraph -> Text(str(b.spans), color = fg, fontSize = 14.sp, modifier = Modifier.padding(vertical = 4.dp))
-            is MdBlock.CodeBlock -> Text(b.code, color = Color(0xFFB0B3B8), fontFamily = FontFamily.Monospace, fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(8.dp))
+            is MdBlock.CodeBlock -> Text(b.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().background(Pal.panel).padding(8.dp))
             is MdBlock.BlockQuote -> Column(Modifier.padding(start = 10.dp).background(Color(0xFF26282B)).padding(6.dp)) {
                 for (c in b.blocks) Block(c, depth + 1)
             }
@@ -81,7 +81,7 @@ object MdView {
                 }
             }
             is MdBlock.Table -> Column(Modifier.padding(vertical = 6.dp)) {
-                Row { for (h in b.header) Text(str(h), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.width(110.dp).padding(2.dp)) }
+                Row { for (h in b.header) Text(str(h), color = Pal.hi, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.width(110.dp).padding(2.dp)) }
                 for (r in b.rows) Row { for (c in r) Text(str(c), color = fg, fontSize = 13.sp, modifier = Modifier.width(110.dp).padding(2.dp)) }
             }
             is MdBlock.ThematicBreak -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63), modifier = Modifier.padding(vertical = 6.dp))
