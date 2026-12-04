@@ -123,8 +123,9 @@ adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input k
 #   1. The palette keeps its query across openings, so every row clears it first (palreset); a stale query is
 #      what made the copy row read "qzxqjkv" instead of "zxqjkv".
 #   2. Opening the project again through SAF (the retry in BAR-FIXTURE) leaves a blank untitled tab behind, and
-#      the active tab can end up being that one - the editor then reads Ln 1 while the fixture is open in another
-#      tab. ensure_fixture() re-opens sp.py and every editor row asserts it before judging anything.
+#      the app can activate it later - the editor then reads Ln 1 while sp.py sits in another tab (run
+#      47264878116: every go-to field assertion green, status Ln 2). So no row gates on the fixture any more:
+#      BAR-CLIP-COPY only needs a clean line, and BAR-GOTO-SEL makes its own seven-line document first.
 # The palette's own header node is matched as '&gt; ' because uiautomator escapes '>' in the dump.
 TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one per line
 hasc() { TX | grep -cF -- "$1"; }             # count of text nodes containing a literal string
@@ -161,15 +162,6 @@ echo "bar_clipboard_rows: $TOT rows, $PS PASS / $MN MANUAL / $FL FAIL"
 # Park on a clean last line, then make sure the ACTIVE tab is still sp.py: an extra SAF open in the retry loop
 # can leave a blank untitled tab that the app later activates.
 park() { adb shell input keycombination $CTRL 123; sleep 0.8; key enter; sleep 0.8; }
-ensure_fixture() {
-  adb shell input keycombination $CTRL 123; sleep 0.8
-  local l; l=$(stlnr ef$RANDOM)
-  [ -n "$l" ] && [ "$l" -ge $((WANT - 3)) ] && return 0
-  want_open; sleep 1; tapt efx '^ *sp.py$'; sleep 3
-  adb shell input keycombination $CTRL 123; sleep 0.8
-  l=$(stlnr ef$RANDOM)
-  [ -n "$l" ] && [ "$l" -ge $((WANT - 3)) ]
-}
 park
 
 # BAR-SEL-CTRL-A-TYPE: Ctrl+A in the palette selects the query, so the next typed character REPLACES it.
@@ -202,12 +194,11 @@ palreset; txt "copy6z"; sleep 1
 SRC=$(TX | grep -xF 'copy6z' | head -1)
 ctrl a; sleep 1; ctrl c; sleep 1
 barclose
-ensure_fixture; EF=$?
 park
 CC0=$(status cpc0)
 adb shell input keycombination $CTRL 50; sleep 2                               # Ctrl+V in the editor
 CC1=$(status cpc1); CC2=$(hasc "$SRC")
-res BAR-CLIP-COPY "palette query '$SRC' -> Ctrl+A -> Ctrl+C -> Esc -> sp.py active (fixture=$EF) parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the copied query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, and the editor text carries '$SRC': nodes=$CC2 expect >=1; Col 1 after the paste means nothing reached the clipboard)" $([ "$EF" = 0 ] && echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$CC2" -ge 1 ] && echo 1 || echo 0) "editor status bar and editor text node"
+res BAR-CLIP-COPY "palette query '$SRC' -> Ctrl+A -> Ctrl+C -> Esc -> parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the copied query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, and the editor text carries '$SRC': nodes=$CC2 expect >=1; Col 1 after the paste means nothing reached the clipboard)" $(echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$CC2" -ge 1 ] && echo 1 || echo 0) "editor status bar and editor text node"
 
 # BAR-CLIP-PASTE: Ctrl+V in the palette. With the query selected the paste REPLACES it, without a selection it
 # appends. The clipboard still holds 'copy6z' from the row above.
@@ -220,7 +211,7 @@ res BAR-CLIP-PASTE "palette query 'old9' -> Ctrl+A -> Ctrl+V: the paste replaces
 
 # BAR-FIND-SEL: the find field takes the same chords. Ctrl+A then a typed character replaces the find text,
 # and the search re-runs on the new text instead of the old.
-barclose; ensure_fixture; EF=$(($? + 0)); tapup; sleep 1
+barclose; tapup; sleep 1
 ctrl f; sleep 2; txt "item"; sleep 1
 ctrl a; sleep 1; txt "b"; sleep 1
 F1=$(hasex item); F2=$(hasex b); FI=$(status fin)
@@ -235,8 +226,12 @@ barclose
 
 # BAR-GOTO-SEL: the go-to-line field takes the same chords; Ctrl+A then a digit replaces the line number. Each
 # step is asserted separately, because a bar that silently failed to open and a bar that ignored Ctrl+A fail the
-# same way at the end (run 47262845587 read Ln 2 with no way to tell which).
-ensure_fixture; EF=$?
+# same way at the end. The row also makes its own document: run 47264878116 had every field assertion green and
+# still read Ln 2, because the active tab was a blank one and there was no line 5 to go to. Six Enters after
+# Ctrl+End give at least seven lines in whatever tab is active, so the row tests the go-to, not the fixture.
+adb shell input keycombination $CTRL 123; sleep 0.8
+for i in 1 2 3 4 5 6; do adb shell input keyevent 66; sleep 0.2; done; sleep 1
+LN0=$(stlnr gl$RANDOM)
 ctrl g; sleep 2
 GO=$(TX | grep -cxE 'Go to line: ')
 txt "12"; sleep 1
@@ -245,18 +240,17 @@ ctrl a; sleep 1; txt "5"; sleep 1
 GT1=$(hasex 5); GT2=$(hasex 12); GT3=$(hasex 125)
 key enter; sleep 1.5
 LG=$(status gts)
-res BAR-GOTO-SEL "go-to bar open (nodes 'Go to line: '=$GO expect 1, fixture=$EF): '12' -> the field is '12' (=$GT0 expect 1) -> Ctrl+A -> '5': the field is '5' and not '12' or '125' (=$GT1 expect 1, =$GT2 expect 0, =$GT3 expect 0) -> Enter: the editor lands on line 5 (status '$LG', expect Ln 5; an appending app goes to line 125 or nowhere)" $([ "$GO" = 1 ] && [ "$EF" = 0 ] && [ "$GT0" = 1 ] && [ "$GT1" = 1 ] && [ "$GT2" = 0 ] && [ "$GT3" = 0 ] && echo "$LG" | grep -q '^Ln 5,' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
+res BAR-GOTO-SEL "a document with at least seven lines (last line after Ctrl+End = '$LN0', expect >= 7): go-to bar open (nodes 'Go to line: '=$GO expect 1): '12' -> the field is '12' (=$GT0 expect 1) -> Ctrl+A -> '5': the field is '5' and not '12' or '125' (=$GT1 expect 1, =$GT2 expect 0, =$GT3 expect 0) -> Enter: the editor lands on line 5 (status '$LG', expect Ln 5; an appending app goes to line 125 or nowhere)" $([ -n "$LN0" ] && [ "$LN0" -ge 7 ] && [ "$GO" = 1 ] && [ "$GT0" = 1 ] && [ "$GT1" = 1 ] && [ "$GT2" = 0 ] && [ "$GT3" = 0 ] && echo "$LG" | grep -q '^Ln 5,' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
 
 # BAR-EDITOR-SEL-UNTOUCHED: the bars' selection must not leak into the editor's own selection code. The caret
 # and line of the editor are identical before and after a Ctrl+A in the palette and in the find bar.
-ensure_fixture; EF=$?
-ctrl g; sleep 1; txt "9"; key enter; sleep 1
+adb shell input keycombination $CTRL 123; sleep 1
 LB=$(status esu0)
 palreset; sleep 1; barclose; sleep 1
 LA=$(status esu1)
 ctrl f; sleep 1; txt "zzz"; sleep 1; ctrl a; sleep 1; barclose; sleep 1
 LC2=$(status esu2)
-res BAR-EDITOR-SEL-UNTOUCHED "editor at a known line (fixture=$EF, status before '$LB'): Ctrl+A in the palette and then in the find bar, each closed with Esc -> the editor caret is unchanged ('$LA' after the palette, '$LC2' after the find bar; all three must read the same Ln and Col and be non-empty). The bars draw their own selection from their own flags and never write to the editor's selection" $([ "$EF" = 0 ] && [ -n "$LB" ] && [ "$LB" = "$LA" ] && [ "$LA" = "$LC2" ] && echo 1 || echo 0) "editor status bar before/after"
+res BAR-EDITOR-SEL-UNTOUCHED "editor parked at a known line (status before '$LB'): Ctrl+A in the palette and then in the find bar, each closed with Esc -> the editor caret is unchanged ('$LA' after the palette, '$LC2' after the find bar; all three must read the same Ln and Col and be non-empty). The bars draw their own selection from their own flags and never write to the editor's selection" $([ -n "$LB" ] && [ "$LB" = "$LA" ] && [ "$LA" = "$LC2" ] && echo 1 || echo 0) "editor status bar before/after"
 
 # BAR-IME-LAND-SEL: the ImeBridge path - landscape, soft keyboard UP, palette open, query selected with Ctrl+A,
 # then a tap on the soft keyboard. A keyboard tap can only arrive through commitText -> imeText, which is the
