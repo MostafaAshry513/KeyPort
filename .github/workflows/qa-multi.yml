@@ -11,7 +11,7 @@ on:
         description: Android API level of the emulator image
         default: '34'
       scripts:
-        description: "Space-separated jobs (max 4). A job is a script under tools/qa, optionally sharded: script.sh@TAG+TAG+TAG sets SHARD_ROWS for that job. Same script may repeat with different tags."
+        description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4)
         required: true
         default: 'accept_rows.sh completion_ime_rows.sh merged_flip_rows.sh'
       build_run_id:
@@ -30,15 +30,9 @@ jobs:
           python3 - <<'PYM' >> "$GITHUB_OUTPUT"
           import json,os,sys
           s=[x for x in os.environ.get('SCRIPTS','').split() if x]
-          if not s or len(s)>4:
-              sys.exit('1-4 jobs only')
-          m=[]
-          for i,x in enumerate(s):
-              name,_,rows=x.partition('@')
-              if '/' in name or not name.endswith('.sh') or not all(c.isalnum() or c in '_-+' for c in rows):
-                  sys.exit('bad job spec '+x)
-              m.append({'script':name,'rows':rows.replace('+',' '),'id':f'{i}-{name}'})
-          print('matrix='+json.dumps(m))
+          if not s or len(s)>4 or any('/' in x or not x.endswith('.sh') for x in s):
+              sys.exit('scripts must be 1-4 plain *.sh names')
+          print('matrix='+json.dumps(s))
           PYM
         env:
           SCRIPTS: ${{ inputs.scripts }}
@@ -51,7 +45,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        job: ${{ fromJSON(needs.prep.outputs.matrix) }}
+        script: ${{ fromJSON(needs.prep.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -94,7 +88,7 @@ jobs:
       # Only scripts with remote rows need this sshd (run_f01_f22.sh, split_rows.sh); local-only scripts skip the install.
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
         if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh"]'), matrix.job.script)
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh"]'), matrix.script)
         run: |
           sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
           sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
@@ -103,8 +97,12 @@ jobs:
           sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
           printf 'line1\r\nline2\r\n' | sudo tee /home/qa/crlf.txt >/dev/null && sudo chown qa:qa /home/qa/crlf.txt
           sudo npm install -g typescript typescript-language-server >/tmp/npm-lsp.log 2>&1 || tail -5 /tmp/npm-lsp.log
-          sudo npm install -g typescript@5 >>/tmp/npm-lsp.log 2>&1 || true
+          sudo npm install -g typescript@5 >>/tmp/npm-lsp.log 2>&1 || true; echo "NPMLOG $(tail -3 /tmp/npm-lsp.log | tr '\n' '|')"; ls /usr/local/lib/node_modules | tr '\n' ' '; echo; ls /usr/local/lib/node_modules/typescript/lib/tsserver.js || true
           for b in node npm typescript-language-server tsc; do p=$(command -v $b) && sudo ln -sf "$(readlink -f "$p")" /usr/local/bin/$b; done || true
+          echo "TSP prefix=$(sudo npm prefix -g) me=$(npm prefix -g)"; echo "TSP ls=$(ls /usr/local/lib/node_modules | tr '\n' ' ')"; echo "TSP tlsdeps=$(ls /usr/local/lib/node_modules/typescript-language-server/node_modules 2>&1 | tr '\n' ' ')"; echo "TSP find=$(sudo find / -name tsserver.js -not -path '*/hostedtoolcache/*' 2>/dev/null | head -5 | tr '\n' ' ')"; echo "TSP node=$(which -a node | tr '\n' ' ')"; echo "TSP ver=$(npm ls -g --depth=0 2>&1 | tr '\n' ' ')"
+          sudo -u qa bash -lc 'b=$(readlink -f "$(command -v typescript-language-server)"); echo "TSPROBE2 bin=$(command -v typescript-language-server) real=$b"; ls -la $(dirname "$b") | head -5; find / -name tsserver.js -path "*typescript/lib*" 2>/dev/null | head -3' || true
+          sudo -u qa bash -lc 'cd /home/qa; echo "TSPROBE root=$(npm root -g)"; ls -la "$(npm root -g)/typescript/lib/tsserver.js" 2>&1; node -e "require.resolve(\"typescript\")" >/dev/null 2>&1; echo "TSPROBE resolve_rc=$?"; ls /usr/lib/node_modules /usr/local/lib/node_modules 2>&1 | head' || true
+          echo "PATH check as qa: $(sudo -u qa bash -lc 'command -v node typescript-language-server tsc' | tr '\n' ' ')"; sudo -u qa bash -lc 'typescript-language-server --version' || true
           printf 'const n: number = "x";\nfunction add(a: number, b: number) { return a + b; }\nadd(n, 2);\n' | sudo tee /home/qa/a.ts >/dev/null
           printf '{"compilerOptions":{"strict":true,"target":"es2020"}}\n' | sudo tee /home/qa/tsconfig.json >/dev/null
           sudo chown qa:qa /home/qa/a.ts /home/qa/tsconfig.json
@@ -144,10 +142,8 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
-      - name: Run ${{ matrix.job.id }} on the APK
+      - name: Run ${{ matrix.script }} on the APK
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          SHARD_ROWS: ${{ matrix.job.rows }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
@@ -156,17 +152,17 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/${{ matrix.job.script }} apk/app-debug.apk split-out
+          script: bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: multi-${{ matrix.job.id }}
+          name: multi-${{ matrix.script }}
           path: split-out/
           if-no-files-found: warn
 
   merge:
-    needs: [prep, rows]
+    needs: rows
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -178,12 +174,10 @@ jobs:
         run: |
           python3 - <<'PYU'
           import glob,os,sys
-          import json
-          want=json.loads(os.environ['MATRIX'])
+          want=os.environ['SCRIPTS'].split()
           out=['| Step | Feature | Result | Evidence |','| --- | --- | --- | --- |']
           bad=0
-          for j in want:
-              s=j['id']
+          for s in want:
               rp=f'parts/multi-{s}/results.md'
               if not os.path.exists(rp):
                   out.append(f'| MULTI | {s} produced no results.md | FAIL | script crashed or was cancelled |'); bad+=1; continue
@@ -200,7 +194,7 @@ jobs:
           sys.exit(1 if bad else 0)
           PYU
         env:
-          MATRIX: ${{ needs.prep.outputs.matrix }}
+          SCRIPTS: ${{ inputs.scripts }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

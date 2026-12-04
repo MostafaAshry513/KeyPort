@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# KeyPort QA rows R03: file-tree keyboard operations (n / Shift+N / F2 / Delete / c / r, recents).
+# Usage: tree_rows.sh app-debug.apk outdir
+# Each op is asserted against the real filesystem (/sdcard/Documents/kptree via SAF) and the uiautomator dump.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [e]=33 [j]=38 [k]=39 [n]=42 [o]=43 [p]=44 [r]=46 [y]=53 [enter]=66 [esc]=111 [home]=122 [end]=123 [fdel]=112)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+tap_text() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+
+# clean, deterministic folder: rows sort dirs first, then files, both alphabetical
+adb shell rm -rf /sdcard/Documents/kptree; adb shell mkdir -p /sdcard/Documents/kptree
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kptree >/dev/null 2>&1
+D=/sdcard/Documents/kptree
+
+adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
+for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+
+# open kptree via the SAF picker (retry: the picker sometimes lands on the locked root)
+for try in 1 2 3; do
+  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'kptree' "$OUT/openchk.xml" && break
+done
+grep -q 'kptree' "$OUT/openchk.xml" || { echo '| T03-OPEN | open kptree via SAF picker | FAIL | folder never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+
+focus_tree() { cshift e; sleep 2; }          # Ctrl+Shift+E: sidebar + Focus.TREE
+clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }  # INPUT mode has no select-all: backspace the preset away
+ondisk()   { [ -n "$(adb shell "[ -e '$1' ] && echo 1" 2>/dev/null)" ] && echo 1 || echo 0; }   # test -e: ls of an empty dir prints nothing
+toast_wait() { local i; for i in $(seq 1 8); do texts "tw$RANDOM" > /tmp/tw.txt 2>/dev/null; grep -q "$1" /tmp/tw.txt && return 0; sleep 1; done; return 1; }
+
+# T03-NEW: n creates a file (prompt, name, Enter); on disk + in tree. New file opens in the editor.
+focus_tree; key n; sleep 1
+texts p1 >/dev/null; grep -q 'New file' "$OUT/p1.xml"; PL=$?
+txt fa.txt; key enter; sleep 3
+ON=$(ondisk $D/fa.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T03-NEW "n in the tree prompts New file and creates it on disk" $OK "prompt label found: $([ $PL = 0 ] && echo yes || echo no); fa.txt on disk: $ON"
+
+# T03-COLLIDE: n with the same name refuses (no overwrite). Toasts are not in uiautomator dumps on API 34,
+# so the assertion is on disk state: sentinel content survives and no second file appears; the toast is judged in the frame.
+adb shell "echo sentinel-t03 > $D/fa.txt"; sleep 1
+focus_tree; key n; sleep 1; txt fa.txt; key enter; sleep 2; shot t03-collide
+CNT=$(adb shell ls $D | grep -c '^fa.txt$')
+SNT=$(adb shell "grep -c sentinel-t03 $D/fa.txt" 2>/dev/null)
+OK=0; [ "$CNT" = 1 ] && [ "$SNT" = 1 ] && OK=1
+res T03-COLLIDE "creating an existing name is refused, nothing overwritten" $OK "fa.txt count: $CNT; sentinel content intact: $SNT; toast frame: t03-collide.png"
+
+# T03-NEWFOLDER: Shift+N creates a folder
+focus_tree; adb shell input keycombination $SHIFT ${K[n]}; sleep 1
+texts p2 >/dev/null; grep -q 'New folder' "$OUT/p2.xml"; PL=$?
+txt da; key enter; sleep 3
+ON=$(ondisk $D/da)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T03-NEWFOLDER "Shift+N in the tree prompts New folder and creates it on disk" $OK "prompt label found: $([ $PL = 0 ] && echo yes || echo no); da/ on disk: $ON"
+
+# rows now: 0=da (dir), 1=fa.txt (file)
+# T03-RENAME: Home, j -> fa.txt, F2, clear the preset, new name, Enter
+focus_tree; key home; key j; sleep 1; adb shell input keyevent 132; sleep 1   # F2
+texts p3 >/dev/null; grep -q 'Rename to' "$OUT/p3.xml"; PL=$?
+clearq; txt fb.txt; key enter; sleep 3
+OLD=$(ondisk $D/fa.txt); NEW=$(ondisk $D/fb.txt)
+OK=0; [ $PL = 0 ] && [ "$OLD" = 0 ] && [ "$NEW" = 1 ] && OK=1
+res T03-RENAME "F2 renames the selected file on disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fa.txt gone: $([ "$OLD" = 0 ] && echo yes || echo no); fb.txt there: $NEW"
+
+# T03-COPY: c copies the selected path. Assert the clipboard end-to-end: paste into the editor, path text lands.
+focus_tree; key home; key j; sleep 1; key c; sleep 1; shot t03-copy
+key esc; sleep 1; adb shell input keycombination $CTRL 52; sleep 2   # Ctrl+V into the editor
+texts p4 >/dev/null; grep -q 'fb.txt' "$OUT/p4.xml"; PL=$?
+OK=0; [ $PL = 0 ] && OK=1
+res T03-COPY "c copies the selected path (pasted path names fb.txt)" $OK "fb.txt in pasted clipboard text: $([ $PL = 0 ] && echo yes || echo no); toast frame: t03-copy.png"
+
+# T03-REFRESH: a file made outside the app shows after r
+adb shell touch $D/fc.txt; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/fc.txt >/dev/null 2>&1; sleep 1
+focus_tree; key r; sleep 3
+texts p5 >/dev/null; grep -q 'fc.txt' "$OUT/p5.xml"; PL=$?
+OK=0; [ $PL = 0 ] && OK=1
+res T03-REFRESH "r refreshes the tree: externally created fc.txt appears" $OK "fc.txt in tree: $([ $PL = 0 ] && echo yes || echo no)"
+
+# rows now: 0=da, 1=fb.txt, 2=fc.txt
+# T03-DEL: Delete on fb.txt asks for y, then removes it from disk
+focus_tree; key home; key j; sleep 1; key fdel; sleep 1
+texts p6 >/dev/null; grep -q 'Delete fb.txt' "$OUT/p6.xml"; PL=$?
+txt y; key enter; sleep 3
+ON=$(ondisk $D/fb.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
+res T03-DEL "Delete asks for y and removes the file from disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fb.txt gone: $([ "$ON" = 0 ] && echo yes || echo no)"
+
+# T03-DELDIR: Delete on the empty folder da removes it (prompt notes folder must be empty)
+focus_tree; key home; sleep 1; key fdel; sleep 1
+texts p7 >/dev/null; grep -q 'Delete da' "$OUT/p7.xml"; PL=$?
+txt y; key enter; sleep 3
+ON=$(ondisk $D/da)
+OK=0; [ $PL = 0 ] && [ "$ON" = 0 ] && OK=1
+res T03-DELDIR "Delete removes an empty folder from disk" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); da/ gone: $([ "$ON" = 0 ] && echo yes || echo no)"
+
+# T03-DELCANCEL: Delete answered with anything but y keeps the file
+focus_tree; key home; sleep 1; key fdel; sleep 1   # row 0 is now fc.txt
+texts p7b >/dev/null; grep -q 'Delete fc.txt' "$OUT/p7b.xml"; PL=$?
+txt n; key enter; sleep 2
+ON=$(ondisk $D/fc.txt)
+OK=0; [ $PL = 0 ] && [ "$ON" = 1 ] && OK=1
+res T03-DELCANCEL "Delete answered n keeps the file" $OK "prompt: $([ $PL = 0 ] && echo yes || echo no); fc.txt still there: $ON"
+
+# T03-RECENT: the folder survives an app restart (recents/remembered tree)
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null
+for i in $(seq 1 20); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col|kptree' && break; done
+sleep 2; focus_tree; sleep 1
+texts p8 >/dev/null; grep -q 'kptree' "$OUT/p8.xml"; PL=$?
+shot t03-final
+OK=0; [ $PL = 0 ] && OK=1
+res T03-RECENT "remembered folder reopens after restart (recents)" $OK "kptree in tree after restart: $([ $PL = 0 ] && echo yes || echo no)"
+resm T03-VISUAL "final tree frame (t03-final.png): kptree open, fc.txt listed, no debris" 1 "see t03-final.png"
+
+# cleanup
+adb shell rm -rf /sdcard/Documents/kptree
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
