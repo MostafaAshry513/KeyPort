@@ -347,7 +347,10 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         int height = getHeight();
         // SHOW_OUTSIDE_VIEW_ALLOWED skips sora's horizontal clamp: keep the window fully on screen
         // horizontally in code (follow-cursor mode near the right edge would otherwise overflow).
-        panelX = Math.max(0, Math.min(panelX, editor.getWidth() - width));
+        // Both sides keep a 4dp inset: at 0 the card sat flush with the screen edge in landscape and read
+        // as cut off (frame side-right-land.png of run 47250352681, card right edge at x=2398 of 2400).
+        float edgeInset = dp * 4;
+        panelX = Math.max(edgeInset, Math.min(panelX, editor.getWidth() - width - edgeInset));
         setMaxHeight((int) restY);
         setLocation((int) panelX + editor.getOffsetX(), (int) panelY + editor.getOffsetY());
         setSize(width, height);
