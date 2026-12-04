@@ -200,7 +200,7 @@ jobs:
             printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$TB" >> $out
           done
           f="res/results-qa_touch.sh/results.md"; TT=0; [ -s "$f" ] && TT=$(grep -c '^| [A-Za-z0-9-]* | .* | \(PASS\|FAIL\|MANUAL\) |' "$f")
-          if [ "$TT" != 74 ]; then printf '| qa_touch (monolith) | FAIL (row total %s, expected 74) | - | - | - | - | - |\n' "$TT" >> $out; BAD=1; else printf '| qa_touch (monolith) | OK (74 rows) | - | - | - | - | - |\n' >> $out; fi
+          if [ "$TT" != 75 ]; then printf '| qa_touch (monolith) | FAIL (row total %s, expected 75) | - | - | - | - | - |\n' "$TT" >> $out; BAD=1; else printf '| qa_touch (monolith) | OK (75 rows) | - | - | - | - | - |\n' >> $out; fi
           printf '\nW14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
           [ $BAD = 0 ]

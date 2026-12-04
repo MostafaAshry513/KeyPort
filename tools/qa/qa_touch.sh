@@ -317,6 +317,7 @@ res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([
 adb shell input tap 300 400; sleep 1; TH=($(termhdr gt5c0)); C0=${TH[0]}
 adb shell input keycombination $CTRL 68; sleep 1.5; TH=($(termhdr gt5c1)); C1=${TH[0]}; raw gt5c1; C1B=$(borderblue gt5c1 ${TH[1]} ${TH[2]} ${TH[3]}); shot GT5c-ctrl-backtick
 res GT5c "Ctrl+backtick opens the terminal focused (header node before $C0 expect 0, after $C1 expect 1; blue border $C1B of 40, expect >=4)" $([ "$C0" = 0 ] && [ "$C1" = 1 ] && [ "${C1B:-0}" -ge 4 ] && echo 1 || echo 0) "GT5c-ctrl-backtick.png gt5c1.xml gt5c1.raw"
+BN=$(grep -o "Folders look empty" "$OUT/gt5c1.xml" | wc -l); res GT5d "terminal opened with no project folder shows no all-files banner (nodes $BN, expect 0; the banner appears only with a shared-storage folder open and no access, GAP-FS-DENIED covers that case)" $([ "$BN" = 0 ] && [ "$C1" = 1 ] && echo 1 || echo 0) "gt5c1.xml"
 adb shell rm -f /sdcard/Download/kp2.txt
 xy=$(tap_text g5 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
 txt 'echo $((20+22)) > /sdcard/Download/kp2.txt'; key enter; sleep 2
