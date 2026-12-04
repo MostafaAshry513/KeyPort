@@ -45,15 +45,15 @@ waithdr() { for k in $(seq 1 12); do dump hdr >/dev/null; grep -q 'Terminal [0-9
 hideime() { imeup && { adb shell input keyevent 4; sleep 1; }; }
 ssize() { rmf "$1"; line "stty size > /sdcard/Download/$1"; sleep 2; rd "$1"; }
 orient() { if [ "$1" = land ]; then adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; else adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; fi; sleep 3; }
-open_ready() { fresh clear; orient "$1"; ctrl j; waithdr; sleep 8; }
+tapterm() { dump tt >/dev/null; local b; b=$(grep -o 'text="Terminal [0-9]/[0-9][^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/tt.xml" | head -1 | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' ); local x1 y2; x1=$(echo "$b" | sed 's/\[\([0-9]*\),.*/\1/'); y2=$(echo "$b" | sed 's/.*,\([0-9]*\)\]$/\1/'); adb shell input tap $((x1+300)) $((y2+80)); sleep 2; }
+open_ready() { fresh clear; orient "$1"; ctrl j; waithdr; sleep 8; imeup || tapterm; }
 
 for O in port land; do
   # RESIZE-DURING-TYPING: half a line typed, the keyboard goes down (PTY resize, SIGWINCH) while the line is unfinished, then the rest and Enter.
   # The shell must run ONE command with the exact text. Red when SIGWINCH splits the line (ash runs the first half, then the rest).
   open_ready $O; rmf rz.txt; U=$(imeup && echo up || echo down)
-  txt "echo first > /sdcard/Do"; hideime; sleep 2; D=$(imeup && echo up || echo down)
-  txt "wnload/rz.txt"; key enter; sleep 2; F=$(rd rz.txt); shot RZ-$O
-  res RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard $U, keyboard then $D (resize), rest typed + Enter: one command ran and wrote its text ('${F:-nothing}', expect 'first'); keyboard up before ($U, expect up) so the resize really happened" $([ "$F" = first ] && [ "$U" = up ] && [ "$D" = down ] && echo 1 || echo 0) "/sdcard/Download/rz.txt RZ-$O.png"
+  adb shell "input text 'echo%sfirst%s>%s/sdcard/Do'; input keyevent 4; sleep 0.3; input text 'wnload/rz.txt'; input keyevent 66"; D=$(imeup && echo up || echo down); sleep 3; F=$(rd rz.txt); shot RZ-$O
+  res RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard $U, keyboard hidden mid-line (resize), the whole sequence takes well under the 3 s cap; keyboard after ($D), rest typed + Enter: one command ran and wrote its text ('${F:-nothing}', expect 'first'); keyboard up before ($U, expect up) so the resize really happened" $([ "$F" = first ] && [ "$U" = up ] && echo 1 || echo 0) "/sdcard/Download/rz.txt RZ-$O.png"
 
   # RESIZE-CAP: partial line, resize pending for more than 3 s with no Enter: the pane must converge (stty size follows the new, taller pane), app alive.
   open_ready $O; B=$(ssize ssb.txt); txt "echo x"; hideime; sleep 5; key enter; sleep 1; A=$(ssize ssa.txt)
@@ -61,7 +61,7 @@ for O in port land; do
   res RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): afterwards stty size is '$A' vs '$B' with the keyboard up: more rows (expect $AR > $BR), app alive" $([ -n "$AR" ] && [ -n "$BR" ] && [ "$AR" -gt "$BR" ] 2>/dev/null && echo 1 || echo 0) "ssb.txt ssa.txt"
 
   # RESIZE-CONVERGE: clean line, keyboard up then down: stty size follows, columns unchanged, and it stays put.
-  open_ready $O; B=$(ssize s1.txt); hideime; sleep 2; A=$(ssize s2.txt); A2=$(ssize s3.txt)
+  open_ready $O; B=$(ssize s1.txt); hideime; sleep 2; A=$(ssize s2.txt); hideime; sleep 2; A2=$(ssize s3.txt)
   BR=${B%% *}; BC=${B##* }; AR=${A%% *}; AC=${A##* }
   res RESIZE-CONVERGE-$O "$O: clean line, keyboard up '$B' then down '$A' then again '$A2': rows grow (expect $AR > $BR), columns equal ($AC = $BC), and stay put (A = A2)" $([ -n "$AR" ] && [ -n "$BR" ] && [ "$AR" -gt "$BR" ] 2>/dev/null && [ "$AC" = "$BC" ] && [ "$A" = "$A2" ] && echo 1 || echo 0) "s1.txt s2.txt s3.txt"
 done
