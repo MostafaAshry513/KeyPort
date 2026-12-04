@@ -126,7 +126,8 @@ TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one 
 # the next chords to the editor (seen in 47296103712: the editor text node read 'zxqjkv' with the palette closed).
 # NOTE: on 16686e4 the two SEL rows go red because the field node differs there (one node with prompt and caret), which
 # makes them a BUILD DISCRIMINATOR only; they are not proof that the Ctrl+A assertion itself discriminates.
-fldy() { # $1 = a string the field holds; prints "y x1" of the topmost node whose text contains it, or nothing
+fldy() { # $1 = a string the field holds; prints the top y of the topmost text node containing it (the header row
+         # sits above the editor, so while the palette is open the editor cannot answer), or nothing
   local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
   python3 - "$OUT/$f.xml" "$1" <<'PYF'
 import re,sys
@@ -136,30 +137,32 @@ for m in re.finditer(r'<node [^>]*>',x):
     t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not (t and b): continue
     s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
-    if want in s and int(b.group(2))<290 and int(b.group(1))>=90:   # the header row sits above the list, right of the prompt
-        y=int(b.group(2)); x1=int(b.group(1))
-        if best is None or y<best[0]: best=(y,x1)
-print('%d %d'%best if best else '')
+    if want in s:
+        y=int(b.group(2))
+        if best is None or y<best: best=y
+print(best if best is not None else '')
 PYF
 }
-fldat() { # $1 = "y x1" from fldy; prints the text of the node on that row whose left edge is at x1 (the prompt, the
-          # field and the caret block share a row and differ in x), or NONODE
+fldat() { # $1 = header-row y from fldy, $2 = the string the field should hold now. On that row (rows are matched by
+          # overlap, no pixel constants beyond the row itself) prints the text of the node that contains $2, whole and
+          # decoded, or NONODE. The prompt and the caret block are separate nodes, so a field that is its own node
+          # reads exactly $2; a header that is one node reads '> ' + $2 + caret and differs.
   local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
   [ -n "$1" ] || { echo NONODE; return; }
-  python3 - "$OUT/$f.xml" "$1" <<'PYF'
+  python3 - "$OUT/$f.xml" "$1" "$2" <<'PYF'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-try: wy,wx=[int(v) for v in sys.argv[2].split()]
+x=open(sys.argv[1],errors='ignore').read(); want=sys.argv[3]
+try: wy=int(sys.argv[2])
 except Exception: print('NONODE'); sys.exit(0)
 best=None
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0)
     t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not (t and b): continue
-    y=int(b.group(2)); x1=int(b.group(1))
-    if abs(y-wy)<=8 and abs(x1-wx)<=6:
-        s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
-        best=s; break
+    y1=int(b.group(2)); y2=int(b.group(4))
+    if not (y1 <= wy < y2): continue            # the node spans the header row
+    s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
+    if want in s: best=s; break
 print(best if best is not None else 'NONODE')
 PYF
 }
@@ -203,21 +206,21 @@ park
 # Before the branch the query became "zxqjkvb" (the character appended to a query that looked selected).
 palreset
 txt "zxqjkv"; sleep 1
-FY=$(fldy zxqjkv); Q0=$(fldat "$FY")
+FY=$(fldy zxqjkv); Q0=$(fldat "$FY" zxqjkv); QH=$(PALHDR)
 ctrl a; sleep 1; txt "b"; sleep 1
-Q1=$(fldat "$FY")
-res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 'zxqjkv' and the field node itself reads '$Q0' (expect exactly 'zxqjkv' - the field is its own node with no prompt and no caret glyph in it) -> Ctrl+A -> typed 'b': the field reads '$Q1' (expect exactly 'b'; an appending app gives 'zxqjkvb' and a field that never took the text reads '> zxqjkv')" $([ "$Q0" = zxqjkv ] && [ "$Q1" = b ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row"
+Q1=$(fldat "$FY" b)
+res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 'zxqjkv' and the field node itself reads '$Q0' (expect exactly 'zxqjkv' - the field is its own node with no prompt and no caret glyph in it) -> Ctrl+A -> typed 'b': the field reads '$Q1' (expect exactly 'b'; an appending app gives 'zxqjkvb' and a field that never took the text reads '> zxqjkv')" $([ "$QH" = 1 ] && [ "$Q0" = zxqjkv ] && [ "$Q1" = b ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row, with the palette header prompt present (so the palette is open)"
 
 # BAR-SEL-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the field, and the next character is alone.
 palreset
 txt "zxqjkv"; sleep 1
-FY=$(fldy zxqjkv); P0=$(fldat "$FY")
+FY=$(fldy zxqjkv); P0=$(fldat "$FY" zxqjkv); PH=$(PALHDR)
 ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
-B0=$(fldat "$FY")
+B0=$(fldat "$FY" zxqjkv)
 txt "q"; sleep 1
-B1=$(fldat "$FY")
-res BAR-SEL-CTRL-A-BACKSPACE "the palette field's own node reads '$P0' before the chord (expect exactly 'zxqjkv': the field is its own node with no prompt and no block-caret glyph inside it - on 16686e4 the same node read '> zxqjkv' plus the caret glyph) -> Ctrl+A -> Backspace: the field reads '$B0' (expect none of z x q j k v left, so the whole selection went; a one-character Backspace leaving 'zxqjk' fails the row) -> typed 'q': the field reads '$B1' (expect exactly 'q')" $([ "$P0" = zxqjkv ] && ! echo "$B0" | grep -q '[zxqjkv]' && [ "$B1" = q ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row"
+B1=$(fldat "$FY" q)
+res BAR-SEL-CTRL-A-BACKSPACE "the palette field's own node reads '$P0' before the chord (expect exactly 'zxqjkv': the field is its own node with no prompt and no block-caret glyph inside it - on 16686e4 the same node read '> zxqjkv' plus the caret glyph) -> Ctrl+A -> Backspace: the field reads '$B0' (expect none of z x q j k v left, so the whole selection went; a one-character Backspace leaving 'zxqjk' fails the row) -> typed 'q': the field reads '$B1' (expect exactly 'q')" $([ "$PH" = 1 ] && [ "$P0" = zxqjkv ] && ! echo "$B0" | grep -q '[zxqjkv]' && [ "$B1" = q ] && echo 1 || echo 0) "the palette field's own text node, resolved by its row, with the palette header prompt present (so the palette is open)"
 
 # BAR-SEL-DRAWN (MANUAL): the selection has to be VISIBLE. The palette header is now prefix + field + caret,
 # so a selected field draws a highlight behind its glyphs with the block caret after it.
