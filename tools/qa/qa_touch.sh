@@ -64,6 +64,22 @@ for m in re.finditer(r'<node [^>]*>',x):
 print('0 0 0 0')
 PYX
 }
+# left edge of the terminal pane, below its header: the pane's own border (the editor's border is above the header). 8 rows x 2 columns = 16 points.
+borderleft() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
+import struct,sys
+d=open(sys.argv[1],'rb').read(); w,h,f=struct.unpack('<III',d[:12])
+hb=int(sys.argv[2]); l=int(sys.argv[3]); n=0
+if hb<=0: print(0); sys.exit()
+for k in range(8):
+    yy=hb+15+k*20
+    if yy>=h: continue
+    for xx in (l+1,l+2):
+        if xx>=w: continue
+        o=12+(yy*w+xx)*4; r,g,b=d[o],d[o+1],d[o+2]
+        if abs(r-0x35)<28 and abs(g-0x74)<28 and abs(b-0xf0)<28: n+=1
+print(n)
+PYX
+}
 # bottom edge of the terminal pane: the pane's own border (the editor's border never touches this row)
 borderbot() { python3 - "$OUT/$1.raw" "$2" "$3" "$4" "$5" <<'PYX'
 import struct,sys
@@ -271,9 +287,9 @@ adb shell input keycombination $CTRL 68; sleep 2   # reopen the terminal for the
 res TT1b "after closing the terminal, tapping the editor moves focus to it (terminal header nodes $G1B, expect 0)" $([ "$G1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png tt1b.xml"
 adb shell input tap 300 400; sleep 1.5   # focus the editor while the terminal panel stays open
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # locate the header after the layout settled
-TH=($(termhdr tt2pre)); raw tt2pre; PB=($(panebounds tt2pre)); B2P=$(borderbot tt2pre ${PB[0]} ${PB[3]} ${PB[2]})
-adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; PB=($(panebounds tt2)); B2=$(borderbot tt2 ${PB[0]} ${PB[3]} ${PB[2]}); shot TT2
-res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane bottom edge with the editor focused $B2P of 15, expect <=3; after the tap $B2, expect >=6; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 6 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"
+TH=($(termhdr tt2pre)); raw tt2pre; PB=($(panebounds tt2pre)); B2P=$(borderleft tt2pre ${TH[1]} ${TH[2]})
+adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; PB=($(panebounds tt2)); B2=$(borderleft tt2 ${TH[1]} ${TH[2]}); shot TT2
+res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 16, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
@@ -292,7 +308,7 @@ adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize
 for i in 1 2 3 4 5 6; do line "row $i text"; done
 xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
 ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); [ -n "$ET" ] || ET=$((TY+70))
-adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done   # first text line: just below the editor top, whatever height the tab strip has
+adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done; if [ -z "$S1" ]; then adb shell input keyevent 4; sleep 1; S1=$(status g1); fi   # the status line is hidden while the soft keyboard is up   # first text line: just below the editor top, whatever height the tab strip has
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
