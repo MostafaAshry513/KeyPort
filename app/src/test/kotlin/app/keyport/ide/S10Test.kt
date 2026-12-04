@@ -57,4 +57,15 @@ class S10Test {
         assertFalse(Squeeze.squeezed(true, true, 360, 802)); assertFalse(Squeeze.squeezed(false, false, 360, 802))
         assertTrue(Squeeze.compactFind(true, 540, 960)); assertFalse(Squeeze.compactFind(false, 540, 960)); assertFalse(Squeeze.compactFind(true, 800, 400))
     }
+
+    @Test fun chromeRowRules() {
+        // short landscape wide enough for the menu groups beside the tabs: one row (914x411dp phone landscape)
+        assertEquals(1, Squeeze.chromeRows(true, true, 914))
+        // a portrait split-screen window is short and wider than tall, but 411dp cannot hold both: two rows
+        assertEquals(2, Squeeze.chromeRows(true, true, 411))
+        // the exact 600dp breakpoint, and a tablet in portrait (not short) keeps two rows
+        assertEquals(1, Squeeze.chromeRows(true, true, 600))
+        assertEquals(2, Squeeze.chromeRows(false, false, 1067))
+        assertEquals(2, Squeeze.chromeRows(false, true, 802))
+    }
 }
