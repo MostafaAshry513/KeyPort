@@ -20,4 +20,5 @@ class AllFilesAccessTest {
         val m = java.io.File("src/main/AndroidManifest.xml").readText()
         assertTrue(m.contains("android.permission.MANAGE_EXTERNAL_STORAGE"))
     }
+    @Test fun bannerWhenNotGrantedOnAndroid11Plus() { assertTrue(AllFilesAccess.needsBanner(34, false)); assertEquals(false, AllFilesAccess.needsBanner(34, true)); assertEquals(false, AllFilesAccess.needsBanner(29, false)) }
 }

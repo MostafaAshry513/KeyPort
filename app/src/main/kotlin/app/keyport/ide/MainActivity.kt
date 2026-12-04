@@ -777,6 +777,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var insertSpacesUi by mutableStateOf(true)
     private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
+    private var allFilesOk by mutableStateOf(true)
+    private fun refreshAllFiles() { allFilesOk = android.os.Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager() }
     private var openMenu by mutableStateOf<String?>(null)
     private var menuSel by mutableIntStateOf(0)
     private fun menuItems(g: String) = commands.filter { menuGroupOf(it.name) == g }
@@ -1245,6 +1247,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     KpIconButton(KpIcons.ADD, 16.dp, "New terminal", Modifier) { newTerminal() }
                                     KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
+                                }
+                                if (AllFilesAccess.needsBanner(android.os.Build.VERSION.SDK_INT, allFilesOk)) {
+                                    Row(Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Folders look empty: the terminal needs All files access (permission).", color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                        Text("Allow all files access", color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
+                                    }
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -2527,7 +2535,6 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ws.loadRoot()
         workspace = ws
         sidebar = true
-        maybeAskAllFiles(false)
         if (remember) {
             prefs.edit().putString("tree", uri.toString()).apply()
             goFocus(Focus.TREE)
@@ -4533,6 +4540,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     override fun onResume() {
         super.onResume()
+        refreshAllFiles()
         handler.removeCallbacks(hotTick)
         handler.postDelayed(hotTick, 5000)
     }
