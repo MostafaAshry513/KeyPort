@@ -37,6 +37,9 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+# resn: a row that cannot yet tell old code from new. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
@@ -54,6 +57,7 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n') | rotation=$(adb shell settings get system user_rotation | tr -d '\r\n')" >> "$OUT/results.md"; }
@@ -93,37 +97,33 @@ geo start
 fresh clear
 texts w1 >/dev/null; WT=$(grep -c 'text="Welcome"' "$OUT/w1.xml")
 ctrl w; sleep 2; shot gap-welcome-close; texts w2 >/dev/null
-W2=$(grep -c 'text="Welcome"' "$OUT/w2.xml"); U2=$(grep -c 'text="untitled.txt"' "$OUT/w2.xml"); S2=$(status w2)
+W2=$(grep -c 'text="Welcome"' "$OUT/w2.xml"); U2=$(grep -ci 'text="untitled' "$OUT/w2.xml"); S2=$(status w2)
 sleep 4; texts w3 >/dev/null
-W3=$(grep -c 'text="Welcome"' "$OUT/w3.xml"); U3=$(grep -c 'text="untitled.txt"' "$OUT/w3.xml"); S3=$(status w3)
+W3=$(grep -c 'text="Welcome"' "$OUT/w3.xml"); U3=$(grep -ci 'text="untitled' "$OUT/w3.xml"); S3=$(status w3)
 res GAP-WELCOME-CLOSE "fresh install shows the Welcome tab ($WT, expect 1+); Ctrl+W on it must leave an empty editor with no new tab and nothing respawning: right after (Welcome x$W2, untitled x$U2, status '$S2') and 4 s later (Welcome x$W3, untitled x$U3, status '$S3') - all three must be 0. Today closeActive() calls newDoc(false) when the last tab closes, so an untitled tab appears by design" $([ "$WT" -ge 1 ] && [ "$U2" = 0 ] && [ "$W2" = 0 ] && [ "$U3" = 0 ] && [ "$W3" = 0 ] && echo 1 || echo 0) "w1.xml w2.xml w3.xml gap-welcome-close.png"
 
 # ---- GAP-SETTINGS-FULLSCREEN: the settings page must cover the window ------------------------------------
-# Today SettingsScreen is a panel: landscape right 55%, portrait top 55%, editor left visible on purpose.
-adb shell input keycombination $CTRL 55; sleep 2; shot gap-settings; texts s1 >/dev/null
-CS=$(grep -c 'Close settings' "$OUT/s1.xml")
-LB=$(python3 - "$OUT/s1.xml" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-root=None; hdr=None
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n); t=re.search(r' text="([^"]*)"',n)
-    if not b: continue
-    a=list(map(int,b.groups()))
-    if root is None: root=a
-    if t and t.group(1)=='Settings' and hdr is None: hdr=a
-print('%d %d %d' % (hdr[0] if hdr else -1, root[0] if root else -1, root[2] if root else -1))
-PYX
-)
-HX=$(echo "$LB" | cut -d' ' -f1); RX=$(echo "$LB" | cut -d' ' -f2); RW=$(echo "$LB" | cut -d' ' -f3)
-res GAP-SETTINGS-FULLSCREEN "Ctrl+, opens Settings (Close settings nodes $CS, expect 1+); the page must cover the window, so the 'Settings' header starts at the left edge (header x0 $HX, expect <= ${RW:-0} * 0.04; root x0 $RX) - today it is a 55% panel in landscape with the editor left visible" $([ "${CS:-0}" -ge 1 ] && [ "$HX" -ge 0 ] && [ "$RW" -gt 0 ] && [ "$HX" -le $((RW/25)) ] && echo 1 || echo 0) "s1.xml gap-settings.png"
+# Ctrl+, is "Open Settings (JSON)" (MainActivity.kt:340), a settings.json tab, NOT the Settings screen. The screen is the
+# palette command "Open Settings" (settings.ui), as ux1_rows.sh does. Setup guard: a 'Close settings' node must exist.
+# Layout signal: on a full-screen page the pixel at one height is the same colour across the whole width; with the 55%
+# panel the left part is the editor. Header text is not used: the rail and the menu bar also say 'Settings' at x0 12.
+fresh clear; sleep 2; ctrl w; sleep 1
+raw th-ed0; EB0=$(px th-ed0 200 1000)
+palcmd "Open Settings"; sleep 3; shot gap-settings; texts s1 >/dev/null
+CS=$(grep -c 'Close settings' "$OUT/s1.xml"); raw s1px
+P1=$(px s1px 200 1000); P2=$(px s1px 700 1000); P3=$(px s1px 1300 1000); P4=$(px s1px 2200 1000)
+UNI=$(printf '%s\n' $P1 $P2 $P3 $P4 | sort -u | wc -l)
+res GAP-SETTINGS-FULLSCREEN "palette 'Open Settings' opens the Settings screen (Close settings nodes $CS, expect 1+, else setup failed); the page must cover the window: pixels at y=1000, x=200/700/1300/2200 are $P1 $P2 $P3 $P4 ($UNI distinct colours, expect 1; the 55% panel leaves the editor colour on the left, so 2) - today it is a 55% panel in landscape with the editor left visible" $([ "${CS:-0}" -ge 1 ] && [ "$UNI" = 1 ] && echo 1 || echo 0) "s1.xml s1px.raw gap-settings.png"
 
 # ---- GAP-THEME-APPWIDE: a theme change must repaint the settings page too --------------------------------
-# Signal: the same pixel inside the settings panel and inside the editor, before and after Ctrl+Alt+T. Settings
-# colours are hard-coded (0xFF252629 / 0xFF393B40 / 0xFFDFE1E5 in SettingsScreen), so the panel pixel stays put.
-raw th-before; PB=$(px th-before $(( HX>0 ? HX+40 : 2200 )) 300); EB=$(px th-before 200 600)
-calt t; sleep 2; shot gap-theme-after; raw th-after; PA=$(px th-after $(( HX>0 ? HX+40 : 2200 )) 300); EA=$(px th-after 200 600)
-res GAP-THEME-APPWIDE "Ctrl+Alt+T while Settings is open must repaint both surfaces: settings panel pixel $PB -> $PA (must change) and editor pixel $EB -> $EA (must change). A panel that keeps its colour is the 'theme editor-only' report" $([ "$PB" != "$PA" ] && [ "$EB" != "$EA" ] && echo 1 || echo 0) "th-before.raw th-after.raw gap-theme-after.png"
+# Settings colours are hard-coded (0xFF252629 / 0xFF393B40 / 0xFFDFE1E5 in SettingsScreen), so the panel pixel stays put.
+# The panel pixel is sampled at (2200,1000), inside the panel in both layouts; the editor pixel is sampled with the
+# page closed (a full-screen page covers the editor), before the first open (EB0) and after the theme change (EA).
+[ "${CS:-0}" -ge 1 ] || { palcmd "Open Settings"; sleep 3; texts s2 >/dev/null; CS=$(grep -c 'Close settings' "$OUT/s2.xml"); }
+raw th-before; PB=$(px th-before 2200 1000)
+calt t; sleep 2; shot gap-theme-after; raw th-after; PA=$(px th-after 2200 1000)
+key esc; sleep 2; raw th-ed1; EA=$(px th-ed1 200 1000)
+res GAP-THEME-APPWIDE "with the Settings screen open (Close settings nodes $CS, expect 1+), Ctrl+Alt+T must repaint both surfaces: settings pixel $PB -> $PA (must change) and, after closing the page, editor pixel $EB0 -> $EA (must change). A page that keeps its colour is the 'theme editor-only' report" $([ "${CS:-0}" -ge 1 ] && [ "$PB" != "$PA" ] && [ "$EB0" != "$EA" ] && echo 1 || echo 0) "th-before.raw th-after.raw th-ed0.raw th-ed1.raw gap-theme-after.png"
 key esc; sleep 1
 
 # ---- GAP-SPLIT-NONTEXT: split must not leave empty panes on a non-text tab -------------------------------
@@ -144,12 +144,14 @@ for try in 1 2 3; do
   texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
 done
 tapt t '^ *fl\.py$'; sleep 4
+# setup guard: fl.py must be the active tab, shown in the tab strip, with its first lines on screen
+texts fl0 >/dev/null; FT=$(grep -c 'text="fl.py"' "$OUT/fl0.xml"); FL=$(grep -c 'line_1 = 1\|def f' "$OUT/fl0.xml")
 adb shell input tap 1200 400; sleep 2      # focus the editor
 raw fl-before
-adb shell input swipe 1200 800 1200 200 80; sleep 0.3; raw fl-just
-sleep 3; raw fl-settled
+adb shell input swipe 1200 900 1200 100 60; sleep 0.3; raw fl-just
+sleep 3; raw fl-settled; texts fl1 >/dev/null; FL1=$(grep -c 'def f' "$OUT/fl1.xml")
 MOVED=$(diffraw fl-before fl-just); BACK=$(diffraw fl-just fl-settled); shot gap-fling
-res GAP-FLING "a fast fling (swipe 600px in 80ms) must move the view and then stay put: the frame right after the fling differs from before it ($MOVED of sampled pixels, expect > 0.02) and the frame 3 s later has not moved back ($BACK, expect <= 0.002; a caret blink is a couple of pixels and stays under that, a rebound is a whole-content shift) - a rebound shows as $BACK well above 0" $(python3 -c "print(1 if float('$MOVED')>0.02 and float('$BACK')<=0.002 else 0)") "fl-before.raw fl-just.raw fl-settled.raw gap-fling.png"
+res GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; else setup failed); a fast fling (swipe 800 px in 60 ms) must move the view: the frame right after differs from before it ($MOVED of sampled pixels, expect > 0.02) and the first line 'def f' has left the screen ($FL1 nodes, expect 0); 3 s later the frame has not moved back ($BACK, expect <= 0.002; a caret blink is a couple of pixels, a rebound is a whole-content shift)" $(python3 -c "print(1 if $FT>=1 and $FL>=1 and $FL1==0 and float('$MOVED')>0.02 and float('$BACK')<=0.002 else 0)") "fl-before.raw fl-just.raw fl-settled.raw fl0.xml fl1.xml gap-fling.png"
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
 # Signal: PS1 carries a command substitution, so the shell itself appends one tick per prompt. A stray newline on
@@ -163,8 +165,12 @@ line "echo READY > /sdcard/Documents/kpproj/ready"; sleep 3
 T0=$(adb shell cat /sdcard/Documents/kpproj/ticks 2>/dev/null | wc -l)
 adb shell input tap 1200 700; sleep 2; U1=$(imeup && echo up || echo down)
 adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down)
+adb shell input tap 1200 700; sleep 2; U3=$(imeup && echo up || echo down)
+adb shell input keyevent 4; sleep 2; U4=$(imeup && echo up || echo down)
 sleep 2; T1=$(adb shell cat /sdcard/Documents/kpproj/ticks 2>/dev/null | wc -l); shot gap-pty-ime
-res GAP-PTY-IME "terminal focused: tapping the screen shows the keyboard ($U1, expect up) and back hides it ($U2, expect down); the shell must receive no newline, so its prompt tick count stays put ($T0 -> $T1, expect equal)" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$T0" = "$T1" ] && echo 1 || echo 0) "gap-pty-ime.png; /sdcard/Documents/kpproj/ticks"
+# NO-SIGNAL: this harness read 0 -> 0 on the old code too, so it does not reproduce Mostafa's newline. The row is tallied
+# as MANUAL until a run shows it red on a build with the bug (the real reopen path: show, hide with Back, show by tap, hide).
+resn GAP-PTY-IME "terminal focused: the keyboard shows ($U1), hides with Back ($U2), shows again by tap ($U3) and hides again ($U4), expect up/down/up/down; prompt ticks $T0 -> $T1, expect equal. Not an assertion until it is red on old code" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$T0" = "$T1" ] && echo 1 || echo 0) "gap-pty-ime.png; /sdcard/Documents/kpproj/ticks"
 
 echo "geo end: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')" >> "$OUT/geo.txt"
 restorewm
