@@ -278,7 +278,7 @@ else res GAP-WELCOME-RELAUNCH-CLOSED "case 1: Welcome shown on first launch (nod
 fresh clear; sleep 2; tapt wr-b0 "Don't show this again"; sleep 1.5; relaunch; WB1=$(wnodes wr-b1)
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; WB2=$(wnodes wr-b2); shot gap-welcome-relaunch-b
 res GAP-WELCOME-RELAUNCH-NEVER "case 2: 'Don't show this again' tapped on a fresh install, then two relaunches with data kept: Welcome nodes $WB1 and $WB2, expect 0 and 0, app alive" $([ "$WB1" = 0 ] && [ "$WB2" = 0 ] && alive && echo 1 || echo 0) "wr-b1.xml wr-b2.xml gap-welcome-relaunch-b.png"
-palcmd "Settings: Show Welcome on first launch (toggle)"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcome on first launch' "$OUT/wr-c0.xml")
+palcmd "Show Welcome"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcome on' "$OUT/wr-c0.xml")
 relaunch; WC1=$(wnodes wr-c1); shot gap-welcome-relaunch-c
 res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, the Settings toggle 'Show Welcome on first launch' turned back on (toast nodes $WTOAST, expect 1+), then one relaunch: Welcome nodes $WC1, expect 1+ (the toggle is labelled 'first launch' and welcomeSeen stays true, so I expect this RED too)" $([ "${WTOAST:-0}" -ge 1 ] && [ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png"
 
