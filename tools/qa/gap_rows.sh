@@ -166,41 +166,60 @@ FLOGS=$(grep -c 'scroll-reversal' "$OUT/logcat-full.txt" 2>/dev/null)
 resn GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view (frame right after vs before: $MOVED of sampled pixels, expect > 0.02), must come to rest (first rest at frame $SETTLE of 14, expect 1..13) and then stay put ($LATE later frames differ from the resting frame by > 0.002, expect 0 - a rebound after the stop shows here); logcat 'scroll-reversal' lines: $FLOGS, expect 0 (only a build that logs a scrollY direction change during a fling, such as the kp-fling-probe build, makes this count mean something; on any other build it is 0 and proves nothing, so the row verdict rests on the time series)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and float('$MOVED')>0.02 and 1<=$SETTLE<=13 and $LATE==0 and $FLOGS==0 else 0)") "fl-before.raw fl-t0..14.raw gap-fling.png"
 
 # ---- GAP-FLING-TWICE: a touch must never scroll the view back to the caret line -----------------------------
-# Probe evidence (kp-fling-probe run, reversals.txt): every new touch, also a plain tap after the fling has come to rest,
-# snapped the view to scroll offset 240 (the caret line at the top), from 7037, 4753, 4157, 2679... The signal needs no
-# log: scroll far away from the caret, wait for rest, tap the editor, and the frame must stay put. A snap-back replaces
-# the whole text area, so the frame difference is large; a tap changes only the caret and the current-line band.
-# BASE: the same tap on a stationary view, so the allowance comes from the app itself, not from a pixel constant.
-# The flings must MOVE the view (MOVE, MOVE3): a view that never moved passes the tap check without testing anything, so
-# those cases report NO-SIGNAL, never PASS. A green run on old code that never scrolled is not a control.
+# The probe run (build 47331781154) shows the fault: every swipe in the editor ends with a jump of thousands of pixels
+# back to scroll offset 240, the caret line at the top, with no ensurePositionVisible or ensureSelectionVisible call
+# near it - it happens in the swipe's own drag path. A plain tap after the fling has come to rest does not jump.
+# So the assertion is positional, not a pixel-fraction: fling far away from the caret line, then tap a fixed point and
+# read which line the caret lands on from the status bar. With ~50 px rows the caret line sits at Ln 1-20 after a
+# snap back to offset 240, and at Ln 60+ when the view stayed where the flings left it, so the row asks for Ln 40+.
+# That number comes from the app, not from a pixel constant. REST and TAPD are the supporting evidence: REST compares the
+# view at rest with the view before the flings (a snap-back makes them alike), TAPD is the tap on a resting view.
+# PEAK is the largest difference seen during the glide, which proves the swipe moved the view at all; without it the row
+# says nothing (NO-SIGNAL), it never reports PASS.
 texts ft-tab >/dev/null; FT2=$(grep -c 'text="fl.py"' "$OUT/ft-tab.xml")
-# A tap focuses the editor and raises the keyboard, which changes most of the screen and swamps the comparison: hide it again
-# after every tap, so both frames of a pair are in the same keyboard state. v6 left it up and the baseline came out at 0.72.
+# A tap focuses the editor and raises the keyboard, which changes most of the screen: hide it again after every tap so
+# both frames of a pair are in the same keyboard state.
 hideime() { imeup && { adb shell input keyevent 4; sleep 1.2; }; }
-adb shell input keycombination $CTRL 122; sleep 1.5   # Ctrl+Home: caret and view to the top, so the flings below move away from the caret
+peak() { python3 - "$OUT" "$1" "$2" <<'PYX'
+import struct,sys,glob,os
+out,ref,pref=sys.argv[1],sys.argv[2],sys.argv[3]
+a=open(os.path.join(out,ref+'.raw'),'rb').read(); best=0.0
+for p in sorted(glob.glob(os.path.join(out,pref+'*.raw'))):
+    b=open(p,'rb').read()
+    if len(a)!=len(b): print('1.0'); raise SystemExit
+    n=d=0
+    for i in range(12, len(a)-4, 4*16):
+        n+=1
+        if abs(a[i]-b[i])>6: d+=1
+    best=max(best, d/max(n,1))
+print('%.4f' % best)
+PYX
+}
+settle() { local p=$1 i d; raw ${p}0; for i in $(seq 1 14); do sleep 0.4; raw $p$i; d=$(diffraw ${p}$((i-1)) ${p}$i); python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)" && { echo $i; return; }; done; echo -1; }
+adb shell input keycombination $CTRL 122; sleep 1.5   # Ctrl+Home: caret and view to the top
 hideime
 raw ft-b0; adb shell input tap 1400 500; sleep 1.2; hideime; raw ft-b1; BASE=$(diffraw ft-b0 ft-b1)
 texts ft-b1s >/dev/null; LNA=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/ft-b1s.xml" | head -1 | tr -dc '0-9')
-settle() { local p=$1 prev=0 i d; raw ${p}0; for i in $(seq 1 14); do sleep 0.4; raw $p$i; d=$(diffraw ${p}$((i-1)) ${p}$i); python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)" && { echo $i; return; }; done; echo -1; }
-adb shell input swipe 1400 800 1400 250 60; S1=$(settle ft-s1)
-adb shell input swipe 1400 800 1400 250 60; S2=$(settle ft-s2)
-raw ft-m1; MOVE=$(diffraw ft-b1 ft-m1)
+adb shell input swipe 1400 900 1400 200 50; S1=$(settle ft-s1)
+adb shell input swipe 1400 900 1400 200 50; S2=$(settle ft-s2)
+adb shell input swipe 1400 900 1400 200 50; S3=$(settle ft-s3)
+raw ft-m1; REST=$(diffraw ft-b1 ft-m1)
+P1=$(peak ft-b1 ft-s1); P2=$(peak ft-b1 ft-s2); P3=$(peak ft-b1 ft-s3)
+PEAK=$(python3 -c "print('%.4f' % max(float('$P1'),float('$P2'),float('$P3')))")
 raw ft-a0; adb shell input tap 1400 500; sleep 1.2; hideime; raw ft-a1; TAPD=$(diffraw ft-a0 ft-a1)
 texts ft-a1s >/dev/null; LNT=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/ft-a1s.xml" | head -1 | tr -dc '0-9')
-# second form: a touch that lands while the view is still gliding must not throw it back either (the rapid case in the probe)
-adb shell input swipe 1400 800 1400 250 60; sleep 0.3; adb shell input swipe 1400 800 1400 250 60; sleep 0.3; adb shell input swipe 1400 800 1400 250 60
-S3=$(settle ft-s3); raw ft-c0; MOVE3=$(diffraw ft-m1 ft-c0); shot gap-fling-twice
+# second form: a touch that lands while the view is still gliding must not throw it back either
+adb shell input swipe 1400 900 1400 300 50; sleep 0.3; adb shell input swipe 1400 900 1400 300 50; sleep 0.3; adb shell input swipe 1400 900 1400 300 50
+S4=$(settle ft-s4); shot gap-fling-twice
 LOGJ=$(grep -c 'probe scroll t=240 old=[0-9]\{4,\}' "$OUT/logcat-full.txt" 2>/dev/null)
 if [ "${FT2:-0}" -lt 1 ]; then
   resn GAP-FLING-TWICE "fl.py is not the active tab (tab nodes $FT2, expect 1+); the setup failed, so no verdict" 0 "ft-tab.xml"
-elif [ "$(python3 -c "print(1 if float('$MOVE')>=0.20 else 0)")" != 1 ]; then
-  resn GAP-FLING-TWICE "the two flings did not move the view: the frame difference between the stationary view and the view at rest after both flings is $MOVE of sampled pixels (expect >= 0.20). A tap on a view that never moved cannot show a snap-back, so this run says nothing" 0 "ft-b1.raw ft-m1.raw"
-elif [ "$(python3 -c "print(1 if float('$MOVE3')>=0.10 else 0)")" != 1 ]; then
-  resn GAP-FLING-TWICE "the three rapid flings did not move the view further: frame difference $MOVE3 of sampled pixels (expect >= 0.10), so the mid-glide case was not exercised" 0 "ft-m1.raw ft-c0.raw"
+elif [ "$(python3 -c "print(1 if float('$PEAK')>=0.05 else 0)")" != 1 ]; then
+  resn GAP-FLING-TWICE "the swipes never moved the view: the largest frame difference during the glide is $PEAK of sampled pixels (expect >= 0.05). Nothing was exercised, so this run says nothing" 0 "ft-b1.raw ft-s1*.raw ft-s2*.raw ft-s3*.raw"
 elif [ "$(python3 -c "print(1 if float('$BASE')<=0.20 else 0)")" != 1 ]; then
   resn GAP-FLING-TWICE "the baseline tap itself moved the view: frame difference $BASE of sampled pixels on a stationary view (expect <= 0.20; v6 measured 0.7254 here because the tap raised the keyboard). The allowance cannot be taken from a tap that scrolled, so this run says nothing" 0 "ft-b0.raw ft-b1.raw"
 else
-  res GAP-FLING-TWICE "the flings moved the view ($MOVE and $MOVE3 of sampled pixels, expect >= 0.20 and >= 0.10) and came to rest (frame $S1, $S2, $S3 of 14, expect 1..13 each): a tap on the resting view changes the frame by $TAPD (expect <= max(0.05, baseline tap on a stationary view $BASE + 0.02) - a snap-back to the caret line shifts the whole text area); the caret lands on the tapped line (Ln $LNA before the tap, Ln $LNT after, expect >= 10: a caret thrown to the document start is the same fault seen from the other side); on a probe build the log must hold no 'scroll t=240 old=NNNN' snap lines ($LOGJ, expect 0; 0 on a non-probe build proves nothing, the frame difference decides)" $(python3 -c "print(1 if 1<=$S1<=13 and 1<=$S2<=13 and 1<=$S3<=13 and float('$TAPD')<=max(0.05,float('$BASE')+0.02) and ${LNT:-0}>=10 and $LOGJ==0 else 0)") "ft-b0/b1 ft-s1* ft-s2* ft-m1 ft-a0/a1 ft-s3* ft-c0 .raw, ft-b1s.xml ft-a1s.xml, gap-fling-twice.png"
+  res GAP-FLING-TWICE "the swipes moved the view (largest frame difference during the glide $PEAK of sampled pixels, expect >= 0.05) and came to rest (frame $S1, $S2, $S3 of 14 each, expect 1..13): after three flings away from the caret line a tap at a fixed point must land on the line that is visible there, so the status bar must read Ln 40 or more (Ln $LNA before the flings, Ln $LNT after the tap; a view that jumped back to the caret line at the top makes the tap land around Ln 15, which is the report); the tap itself must not scroll the view (frame difference $TAPD, expect <= max(0.05, baseline tap on a stationary view $BASE + 0.02)), the view at rest should differ from the view before the flings ($REST of sampled pixels; a snap-back makes them alike); three flings 0.3 s apart come to rest (frame $S4 of 14, expect 1..13); on a probe build the log must hold no 'scroll t=240 old=NNNN' snap lines ($LOGJ, expect 0; 0 on a non-probe build proves nothing, the caret line decides)" $(python3 -c "print(1 if 1<=$S1<=13 and 1<=$S2<=13 and 1<=$S3<=13 and 1<=$S4<=13 and float('$TAPD')<=max(0.05,float('$BASE')+0.02) and ${LNT:-0}>=40 and $LOGJ==0 else 0)") "ft-b0/b1 ft-s1* ft-s2* ft-s3* ft-m1 ft-a0/a1 ft-s4* .raw, ft-b1s.xml ft-a1s.xml, gap-fling-twice.png"
 fi
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
