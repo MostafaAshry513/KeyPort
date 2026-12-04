@@ -131,10 +131,19 @@ echo ls-Documents; ls /sdcard/Documents
 echo storage-ls; ls /storage/emulated/0/Documents/kpproj
 FSEOF
 adb push /tmp/fs.sh /data/local/tmp/fs.sh >/dev/null; adb shell "run-as $PKG sh -c 'cat /data/local/tmp/fs.sh > files/fs.sh'"
-sleep 3; line "cd; sh fs.sh > fs.out 2>&1"; sleep 5
+typec() { local s="$1" i; for ((i=0;i<${#s};i+=4)); do txt "${s:i:4}"; done; }
+sleep 3; typec "cd; sh fs.sh > fs.out 2>&1"; key enter; sleep 5
 adb shell "run-as $PKG cat files/fs.out" 2>/dev/null | tr -d '\r' > "$OUT/fs-out.txt"; shot term-fs
 LSRC=$(grep -c '^gate.py$' "$OUT/fs-out.txt"); CATOK=$(grep -c 'return 1' "$OUT/fs-out.txt"); WRC=$(grep -o 'write-rc=[0-9]*' "$OUT/fs-out.txt" | head -1)
 res TERM-FS-READ "from the terminal shell (the app's own process) in the picked project folder /sdcard/Documents/kpproj: ls shows gate.py ($LSRC, expect 1), cat reads its content ($CATOK, expect 1), writing a file gives $WRC (expect write-rc=0). See fs-out.txt for the exact errors (id, pwd, HOME, ls -ld). A FAIL means the shell cannot reach the user's project files" $([ "$LSRC" = 1 ] && [ "$CATOK" = 1 ] && [ "$WRC" = "write-rc=0" ] && echo 1 || echo 0) "fs-out.txt term-fs.png"
+# typing integrity: `input text` of a 26-char command must reach the PTY unchanged (no newline in the middle)
+INTXT="cd; sh fs.sh > fs.out 2>&1"
+adb shell "run-as $PKG rm -f files/kp_t1 files/kp_t2" 2>/dev/null
+line "cat > $PF/kp_t1"; sleep 2; txt "$INTXT"; adb shell input keycombination 113 32; sleep 1; adb shell input keycombination 113 32; sleep 1.5
+T1=$(adb shell "run-as $PKG cat files/kp_t1" 2>/dev/null | tr -d '\r'); printf '%s' "$T1" | od -c > "$OUT/type-ime-up.txt"
+T1N=$(printf '%s\n' "$T1" | grep -c .); T1OK=$([ "$T1" = "$INTXT" ] && echo 1 || echo 0)
+if [ "$(printf '%s' "$T1" | wc -c)" -lt 3 ]; then resn TERM-TYPE-INTEGRITY "nothing reached cat (positive control failed)" 0 "type-ime-up.txt"
+else res TERM-TYPE-INTEGRITY "typed '$INTXT' with the keyboard up: the PTY received $T1N line(s), identical to the typed text: $T1OK (expect 1 line, identical). A second line means a newline appeared mid-text" "$T1OK" "type-ime-up.txt"; fi
 # (b) bytes the PTY receives for Ctrl+F then typing: through cat so nothing but delivered bytes is recorded
 line "cat > $PF/kp_ctrlf"; sleep 2
 adb shell input keycombination $CTRL ${K[f]}; sleep 1; txt "gate"; sleep 1
