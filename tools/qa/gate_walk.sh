@@ -117,13 +117,14 @@ frame W10-terminal-ime W10 "the terminal with the keyboard up: prompt and output
 adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down); sleep 2
 T1=$(adb shell cat /sdcard/Documents/kpproj/ticks 2>/dev/null | wc -l)
 res W10-PTY-NONEWLINE "keyboard shows ($U1) and hides ($U2) and the shell receives no newline: prompt ticks $T0 -> $T1, expect equal" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$T0" = "$T1" ] && echo 1 || echo 0) "W10-terminal-ime.png ticks"
-cshift f; sleep 2; txt "gate"; sleep 1; texts f1 >/dev/null; FQ=$(grep -c 'gate' "$OUT/f1.xml"); frame W11-find W11 "the find bar takes 'gate', highlights the match and the match count is right (field nodes $FQ)"
+ctrl f; sleep 2; txt "gate"; sleep 1; texts f1 >/dev/null; FQ=$(grep -c 'gate' "$OUT/f1.xml"); frame W11-find W11 "the find bar takes 'gate', highlights the match and the match count is right (field nodes $FQ)"
 key esc; sleep 1
-ctrl n; sleep 1; adb shell input tap 1200 400; sleep 1; txt "مرحبا"; sleep 1; SA=$(status a1)
+# Arabic goes into the file opened in W05: an untitled tab would need a SAF save dialog, so the saved file is the signal.
+adb shell input keycombination $CTRL 123; sleep 1; key enter; txt "مرحبا"; sleep 1; SA=$(status a2)
 frame W12-arabic W12 "an Arabic line renders right to left, joined and unclipped, with the caret after the last letter (status '$SA')"
-adb shell input keycombination $CTRL 47; sleep 2; adb exec-out cat /sdcard/Documents/kpproj/untitled.txt > "$OUT/dev-untitled.txt" 2>/dev/null
-AR=$(grep -c 'مرحبا' "$OUT/dev-untitled.txt" 2>/dev/null)
-res W12-ARABIC-SAVED "the Arabic line typed in the editor is saved intact (device file holds the Arabic word: $AR match, expect 1)" $([ "${AR:-0}" -ge 1 ] && echo 1 || echo 0) "dev-untitled.txt W12-arabic.png"
+ctrl s; sleep 3; adb exec-out cat /sdcard/Documents/kpproj/gate.py > "$OUT/dev-gate.py" 2>/dev/null
+AR=$(grep -c 'مرحبا' "$OUT/dev-gate.py" 2>/dev/null)
+res W12-ARABIC-SAVED "the Arabic line typed in the editor is saved intact (device copy of gate.py holds the Arabic word: $AR match, expect 1)" $([ "${AR:-0}" -ge 1 ] && echo 1 || echo 0) "dev-gate.py W12-arabic.png"
 
 if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
   bash "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap" > "$OUT/gap.log" 2>&1; GRC=$?

@@ -165,12 +165,12 @@ res BRACKET-SURROUND "landscape, keyboard $IME3 (must be up): the word 'word' se
 # ---- ENCLOSE: Ctrl+Alt+] selects the innermost pair, repeating grows ---------------------------------------
 at 4 $((${#U}+4))
 adb shell input keycombination $CTRL $ALT 72; sleep 1
-txt "Z"; ctrl s; sleep 2; devfile
-EN1=$(grep -c "^i$U(a\[Z\]c)\$" "$OUT/dev-br.js"); EL1=$(grep "^i$U" "$OUT/dev-br.js" | head -1)
+key z; ctrl s; sleep 2; devfile
+EN1=$(grep -c "^i$U(a\[z\]c)\$" "$OUT/dev-br.js"); EL1=$(grep "^i$U" "$OUT/dev-br.js" | head -1)
 for i in 1 2 3; do adb shell input keycombination $CTRL $ALT 72; sleep 1; done
-txt "Y"; ctrl s; sleep 2; devfile
-EN2=$(grep -c "^i$U(Y)\$" "$OUT/dev-br.js"); EL2=$(grep "^i$U" "$OUT/dev-br.js" | head -1); IME4=$(imeup && echo up || echo down); shot br-enclose
-res BRACKET-ENCLOSE "landscape, keyboard $IME4 (must be up): on 'i$U(a[b]c)' with the caret inside the square pair, Ctrl+Alt+] selects the innermost pair's contents, so typing Z gives 'i$U(a[Z]c)' ($EN1 expect 1; saved line '$EL1'); three more presses select Z, then '[Z]', then 'a[Z]c', so typing Y gives 'i$U(Y)' ($EN2 expect 1; saved line '$EL2')" $([ "$EN1" = 1 ] && [ "$EN2" = 1 ] && [ "$IME4" = up ] && echo 1 || echo 0) "host grep of the saved file; br-enclose.png"
+key y; ctrl s; sleep 2; devfile
+EN2=$(grep -c "^i$U(y)\$" "$OUT/dev-br.js"); EL2=$(grep "^i$U" "$OUT/dev-br.js" | head -1); IME4=$(imeup && echo up || echo down); shot br-enclose
+res BRACKET-ENCLOSE "landscape, keyboard $IME4 (must be up): on 'i$U(a[b]c)' with the caret inside the square pair, Ctrl+Alt+] selects the innermost pair's contents, so typing z gives 'i$U(a[z]c)' ($EN1 expect 1; saved line '$EL1'); three more presses select z, then '[z]', then 'a[z]c', so typing y gives 'i$U(y)' ($EN2 expect 1; saved line '$EL2')" $([ "$EN1" = 1 ] && [ "$EN2" = 1 ] && [ "$IME4" = up ] && echo 1 || echo 0) "host grep of the saved file; br-enclose.png"
 
 # ---- NOSTRING: a bracket inside a string or a comment opens no pair ----------------------------------------
 at 2 $((${#U}+10)); txt "("; ctrl s; sleep 2; devfile
