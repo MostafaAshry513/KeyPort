@@ -219,6 +219,8 @@ class MainActivity : ComponentActivity() {
     private enum class Focus { EDITOR, TREE, PALETTE, FIND, GOTO, TERMINAL, PANEL }
     private var focus by mutableStateOf(Focus.EDITOR)
     private var query by mutableStateOf("")
+    /** The whole palette query is selected (Ctrl+A): typing, Backspace or a paste replaces it. */
+    private var querySelected by mutableStateOf(false)
     private var paletteSel by mutableIntStateOf(0)
     // Keyboard selection inside the Search / Git / Run / Devices panels. Rows register their action in composition order.
     private var panelSel by mutableIntStateOf(0)
@@ -719,8 +721,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     // Find / replace / go to line
     private var findText by mutableStateOf("")
-    /** True right after the find bar opens with a query: the next typed char or Backspace replaces it (like a selected field). */
-    private var findFresh = false
+    /** True when the find field is selected (Ctrl+A, or right after the bar opens with a query): the next typed char, Backspace or a paste replaces it. State, so the drawn selection follows it. */
+    private var findFresh by mutableStateOf(false)
     private fun findField() = FindField().also { it.text = findText; it.fresh = findFresh }
     private fun findApply(f: FindField) { findText = f.text; findFresh = f.fresh }
     /** Soft keyboard visible (landscape layout hides the terminal and status line while it is). */
@@ -756,6 +758,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var useRegex by mutableStateOf(false)
     private var findInfo by mutableStateOf("")
     private var gotoText by mutableStateOf("")
+    /** The whole go-to-line field is selected (Ctrl+A). */
+    private var gotoSelected by mutableStateOf(false)
+    /** The replace field of the find bar is selected (Ctrl+A); the find field carries the same flag in FindField.fresh. */
+    private var replSel by mutableStateOf(false)
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private var fontSize by mutableStateOf(14f)
@@ -1196,11 +1202,21 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             if (focus == Focus.FIND) FindBar()
                             if (focus == Focus.GOTO) {
                                 Row(Modifier.fillMaxWidth().background(Color(0xFF393B40)), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Go to line: $gotoText\u2588   (Enter go)",
-                                        color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
-                                        modifier = Modifier.weight(1f).padding(8.dp),
-                                    )
+                                    Row(Modifier.weight(1f).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "Go to line: ",
+                                            color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                        )
+                                        Text(
+                                            text = gotoText,
+                                            color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                            modifier = Modifier.background(if (gotoSelected) Color(0xFF2E436E) else Color.Transparent),
+                                        )
+                                        Text(
+                                            text = "\u2588   (Enter go)",
+                                            color = Color.White, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                                        )
+                                    }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close go to line", Modifier.padding(end = 4.dp)) { goFocus(Focus.EDITOR) }
                                 }
                             }
@@ -1590,7 +1606,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     @androidx.compose.runtime.Composable
     private fun FindBar() {
         FindBarView(findText, !inReplField, findInfo, caseSens, useRegex, if (replMode) replText else null,
-            androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) }, onClose = { goFocus(Focus.EDITOR) })
+            androidx.compose.ui.platform.LocalConfiguration.current.let { Squeeze.compactFind(imeShown, it.screenHeightDp, it.screenWidthDp) }, findSel = findFresh, onClose = { goFocus(Focus.EDITOR) })
     }
 
     @androidx.compose.runtime.Composable
@@ -1609,8 +1625,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             palMode == PalMode.COMMANDS && palRows.isEmpty() -> "No command"
             else -> ""
         }
-        val header = (when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }) + query + "\u2588"
-        PaletteView(header, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
+        val headerPrefix = when (palMode) { PalMode.COMMANDS -> "> "; PalMode.SEARCH -> "/ "; PalMode.REMOTE -> "sftp "; PalMode.RFILES -> "rfile "; PalMode.RGREP -> "rgrep "; PalMode.INPUT -> "$inputPrompt: "; PalMode.GIT -> "git "; PalMode.LIST -> "> "; PalMode.PROBLEMS -> "problems "; else -> "" }
+        PaletteView(headerPrefix, query, querySelected, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
             paletteSel = i
             val r = palRows.getOrNull(i)
             if (r != null && r.stay) r.run() else { goFocus(Focus.EDITOR); r?.run?.invoke() }
@@ -2691,17 +2707,30 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val shift = event.isShiftPressed
         val k = event.keyCode
         if (focus == Focus.GOTO) {
+            if (ctrl && !alt) {
+                when (k) {
+                    KeyEvent.KEYCODE_A -> { gotoSelected = gotoText.isNotEmpty(); return true }
+                    KeyEvent.KEYCODE_C -> { if (gotoText.isNotEmpty()) setClipboard(gotoText); return true }
+                    KeyEvent.KEYCODE_X -> { if (gotoText.isNotEmpty()) { setClipboard(gotoText); gotoText = ""; gotoSelected = false }; return true }
+                    KeyEvent.KEYCODE_V -> {
+                        val t = clipboardText().filter { it in '0'..'9' }
+                        if (t.isNotEmpty()) { gotoText = (if (gotoSelected) "" else gotoText) + t; gotoSelected = false }
+                        return true
+                    }
+                }
+            }
             when (k) {
-                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(Focus.EDITOR)
+                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { gotoSelected = false; goFocus(Focus.EDITOR) }
                 KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                     val n = gotoText.toIntOrNull()
+                    gotoSelected = false
                     goFocus(Focus.EDITOR)
                     if (n != null) editor?.let { it.jumpToLine((n - 1).coerceIn(0, it.text.lineCount - 1)) }
                 }
-                KeyEvent.KEYCODE_DEL -> gotoText = gotoText.dropLast(1)
+                KeyEvent.KEYCODE_DEL -> { gotoText = if (gotoSelected) "" else gotoText.dropLast(1); gotoSelected = false }
                 else -> if (!ctrl && !alt) {
                     val c = event.unicodeChar
-                    if (c in '0'.code..'9'.code) gotoText += c.toChar() else return true
+                    if (c in '0'.code..'9'.code) { gotoText = (if (gotoSelected) "" else gotoText) + c.toChar(); gotoSelected = false } else return true
                 } else return false
             }
             return true
@@ -2714,13 +2743,28 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (alt && k == KeyEvent.KEYCODE_C) { caseSens = !caseSens; runSearch(false); return true }
         if (alt && k == KeyEvent.KEYCODE_R) { useRegex = !useRegex; runSearch(false); return true }
         if (ctrl) return when (k) {
+            KeyEvent.KEYCODE_A -> { if (inReplField) replSel = replText.isNotEmpty() else findApply(findField().also { it.selectAll() }); true }
+            KeyEvent.KEYCODE_C -> { setClipboard(if (inReplField) replText else findText); true }
+            KeyEvent.KEYCODE_X -> {
+                setClipboard(if (inReplField) replText else findText)
+                if (inReplField) { replText = ""; replSel = false } else { findApply(findField().also { it.cut() }); runSearch(true) }
+                true
+            }
+            KeyEvent.KEYCODE_V -> {
+                val t = clipboardText().replace("\n", " ")
+                if (t.isNotEmpty()) {
+                    if (inReplField) { replText = (if (replSel) "" else replText) + t; replSel = false }
+                    else { findApply(findField().also { it.paste(t) }); runSearch(true) }
+                }
+                true
+            }
             KeyEvent.KEYCODE_F -> { replMode = false; inReplField = false; true }
             KeyEvent.KEYCODE_H -> { replMode = true; true }
             else -> false // other shortcuts (save, tabs, ...) keep working
         }
         when (k) {
             KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> closeBar()
-            KeyEvent.KEYCODE_TAB -> if (replMode) inReplField = !inReplField
+            KeyEvent.KEYCODE_TAB -> if (replMode) { inReplField = !inReplField; replSel = false }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 val s = editor?.searcher ?: return true
                 runCatching {
@@ -2730,12 +2774,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 handler.postDelayed({ refreshInfo() }, 100)
             }
             KeyEvent.KEYCODE_DEL -> {
-                if (inReplField) replText = TextOps.dropLastCodePoint(replText) else { findApply(findField().also { it.backspace() }); runSearch(true) }
+                if (inReplField) { replText = if (replSel) "" else TextOps.dropLastCodePoint(replText); replSel = false } else { findApply(findField().also { it.backspace() }); runSearch(true) }
             }
             else -> if (!alt) {
                 val c = event.unicodeChar
                 if (c > 31 && c != 127) {
-                    if (inReplField) replText += c.toChar() else { findApply(findField().also { it.type(c.toChar()) }); runSearch(true) }
+                    if (inReplField) { replText = (if (replSel) "" else replText) + c.toChar(); replSel = false } else { findApply(findField().also { it.type(c.toChar()) }); runSearch(true) }
                 }
             }
         }
@@ -3917,8 +3961,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun paletteKey(event: KeyEvent) {
         if (palMode == PalMode.REMOTE && remoteKey(event)) return
         val last = (palRows.size - 1).coerceAtLeast(0)
+        // Ctrl+A/C/X/V on the query itself. These are the only Ctrl chords the palette owns besides Ctrl+P and
+        // Ctrl+N below, so every other Ctrl chord still falls through to the activity (save, tabs, ...).
+        if (event.isCtrlPressed && !event.isAltPressed && !event.isShiftPressed) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_A -> { querySelected = query.isNotEmpty(); return }
+                KeyEvent.KEYCODE_C -> { if (query.isNotEmpty()) setClipboard(query); return }
+                KeyEvent.KEYCODE_X -> { if (query.isNotEmpty()) { setClipboard(query); query = ""; querySelected = false; updateMatches() }; return }
+                KeyEvent.KEYCODE_V -> {
+                    val t = clipboardText().replace("\n", " ")
+                    if (t.isNotEmpty()) { query = (if (querySelected) "" else query) + t; querySelected = false; updateMatches() }
+                    return
+                }
+            }
+        }
         when (event.keyCode) {
-            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> goFocus(if (palMode == PalMode.INPUT) inputReturn else palReturn)
+            KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK -> { querySelected = false; goFocus(if (palMode == PalMode.INPUT) inputReturn else palReturn) }
             KeyEvent.KEYCODE_P -> if (event.isCtrlPressed) goFocus(Focus.EDITOR) else typeChar(event)
             KeyEvent.KEYCODE_C -> if (event.isAltPressed && searchFlagsApply()) { caseSens = !caseSens; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_R -> if (event.isAltPressed && searchFlagsApply()) { useRegex = !useRegex; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
@@ -3937,10 +3995,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 goFocus(Focus.EDITOR)
                 r?.run?.invoke()
             }
-            KeyEvent.KEYCODE_DPAD_DOWN -> paletteSel = (paletteSel + 1).coerceAtMost(last)
-            KeyEvent.KEYCODE_DPAD_UP -> paletteSel = (paletteSel - 1).coerceAtLeast(0)
+            KeyEvent.KEYCODE_DPAD_DOWN -> { querySelected = false; paletteSel = (paletteSel + 1).coerceAtMost(last) }
+            KeyEvent.KEYCODE_DPAD_UP -> { querySelected = false; paletteSel = (paletteSel - 1).coerceAtLeast(0) }
             KeyEvent.KEYCODE_N -> if (event.isCtrlPressed) paletteSel = (paletteSel + 1).coerceAtMost(last) else typeChar(event)
-            KeyEvent.KEYCODE_DEL -> { query = TextOps.dropLastCodePoint(query); updateMatches() }
+            KeyEvent.KEYCODE_DEL -> { query = if (querySelected) "" else TextOps.dropLastCodePoint(query); querySelected = false; updateMatches() }
             else -> typeChar(event)
         }
     }
@@ -3961,9 +4019,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Text from the soft keyboard / IME for whichever bar is open. */
     private fun imeText(t: String) {
         when (focus) {
-            Focus.PALETTE -> { query += t; updateMatches() }
-            Focus.GOTO -> gotoText += gotoDigits(t)
-            Focus.FIND -> if (inReplField) replText += t else { findApply(findField().also { f -> t.forEach { f.type(it) } }); runSearch(true) }
+            Focus.PALETTE -> { query = (if (querySelected) "" else query) + t; querySelected = false; updateMatches() }
+            Focus.GOTO -> {
+                val d = gotoDigits(t)
+                if (d.isNotEmpty()) { gotoText = (if (gotoSelected) "" else gotoText) + d; gotoSelected = false }
+            }
+            Focus.FIND -> if (inReplField) { replText = (if (replSel) "" else replText) + t; replSel = false } else { findApply(findField().also { f -> t.forEach { f.type(it) } }); runSearch(true) }
             else -> {}
         }
     }
@@ -3989,7 +4050,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun typeChar(event: KeyEvent) {
         if (event.isCtrlPressed || event.isAltPressed) return
         val c = event.unicodeChar
-        if (c > 31 && c != 127) { query += c.toChar(); updateMatches() }
+        if (c > 31 && c != 127) { query = (if (querySelected) "" else query) + c.toChar(); querySelected = false; updateMatches() }
+    }
+
+    /** Ctrl+C / Ctrl+X source for the hand-drawn bars: the whole field, since the caret sits at its end. */
+    private fun setClipboard(t: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("KeyPort", t))
+    }
+
+    private fun clipboardText(): String {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        return cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
     }
 
     /** The first tab of a start with nothing to restore: Welcome once on the very first launch (unless turned off), a blank tab after that. */

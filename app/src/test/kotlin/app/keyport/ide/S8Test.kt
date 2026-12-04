@@ -46,14 +46,14 @@ class S8Test {
 
     @Test fun paletteCloseButtonCallsOnClose() {
         var closed = 0
-        rule.setContent { PaletteView("> ", "", listOf("a", "b"), 0, onClose = { closed++ }) }
+        rule.setContent { PaletteView("> ", "", false, "", listOf("a", "b"), 0, onClose = { closed++ }) }
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Close palette").performClick()
         assertEquals(1, closed)
     }
 
     @Test fun paletteRowsAreAtLeast30dpTall() {
-        rule.setContent { PaletteView("> ", "", listOf("alpha", "beta"), 0) }
+        rule.setContent { PaletteView("> ", "", false, "", listOf("alpha", "beta"), 0) }
         rule.waitForIdle()
         val h = rule.onNodeWithText("alpha").getBoundsInRoot().height
         assertTrue("row h=$h", h >= 30.dp)
