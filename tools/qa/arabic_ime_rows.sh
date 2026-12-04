@@ -45,7 +45,8 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 # and the root window to agree; the tokens are printed into the row evidence so a portrait run cannot pass.
 imeup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 curgeom() { adb shell wm size | tr -d '\r' | grep -o '[0-9]\+x[0-9]\+' | tail -1; }
-rootb()  { adb shell uiautomator dump /sdcard/rb.xml >/dev/null 2>&1; adb exec-out cat /sdcard/rb.xml 2>/dev/null | grep -o -m1 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"'; }
+# the dump is one long line, so -m1 would stop only after the whole line: take the first match explicitly.
+rootb()  { adb shell uiautomator dump /sdcard/rb.xml >/dev/null 2>&1; adb exec-out cat /sdcard/rb.xml 2>/dev/null | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1; }
 landof() {
   local g w h rb rw rh wmland=0 rootland=none land=0
   g=$(curgeom); w=${g%x*}; h=${g#*x}
@@ -54,7 +55,9 @@ landof() {
   if [ -n "$rb" ]; then
     rw=$(echo "$rb" | sed -E 's/.*\[[0-9]+,([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\2/')
     rh=$(echo "$rb" | sed -E 's/.*\[[0-9]+,([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\3/')
-    if [ -n "$rw" ] && [ "$rw" -gt "$rh" ]; then rootland=1; else rootland=0; fi
+    # a bounds read that is not a plain number tells us nothing: say so instead of failing a real landscape run.
+    if ! [ "$rw" -ge 0 ] 2>/dev/null || ! [ "$rh" -ge 0 ] 2>/dev/null; then rootland=none
+    elif [ "$rw" -gt "$rh" ]; then rootland=1; else rootland=0; fi
   fi
   if [ "$wmland" = 1 ] && { [ "$rootland" = none ] || [ "$rootland" = 1 ]; }; then land=1; fi
   echo "land=$land wmland=$wmland rootland=$rootland wm=${g:-?} root=${rb:-none}"
@@ -137,6 +140,8 @@ devfile()  { adb exec-out cat /sdcard/Documents/kpproj/sp.py > "$OUT/dev-sp.py" 
 dgrep()    { devfile; grep -c -e "$1" "$OUT/dev-sp.py" 2>/dev/null; }
 imehide()  { local i; for i in 1 2 3; do imeup || return 0; adb shell input keyevent 4; sleep 1; done; return 0; }
 ARDEV=$(dgrep 'مرحبا')
+# the status line is not drawn while the IME squeezes the layout, so read it with the keyboard dismissed here too.
+imehide; sleep 1
 ARST=$(status ar0); ARC=$(texts ar0 | wc -l); ARIME0=$(imeup && echo up || echo down)
 res AR-FIXTURE "NOT THE SOFT-KEYBOARD PATH: the fixture is open (editor status '$ARST', nodes $ARC, IME $ARIME0), the device copy of sp.py carries the Arabic line ($ARDEV matches, expect >=1) and the line sits at $ARLN in the pushed file; a missing status line or a device grep of 0 is a FAIL" $([ -n "$ARST" ] && [ "${ARC:-0}" -ge 1 ] && [ "${ARDEV:-0}" -ge 1 ] && [ -n "$ARLN" ] && echo 1 || echo 0) "editor status bar and a host grep of the file pulled off the device"
 
@@ -144,18 +149,19 @@ res AR-FIXTURE "NOT THE SOFT-KEYBOARD PATH: the fixture is open (editor status '
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 goto $ARLN; sleep 1; imehide; sleep 1
 shot ar-caret-before; C0=$(status arc0); RS1=$(rotstate)
-adb shell input keyevent 22; sleep 0.8; C1=$(status arc1)      # Right
-adb shell input keyevent 22; sleep 0.8; C2=$(status arc2)      # Right
-adb shell input keyevent 21; sleep 0.8; C3=$(status arc3)      # Left
+adb shell input keyevent 22; sleep 0.8; C1=$(status arc1)      # Right, at the visual right edge of an RTL line
+adb shell input keyevent 21; sleep 0.8; C2=$(status arc2)      # Left = the next logical offset
+adb shell input keyevent 21; sleep 0.8; C3=$(status arc3)      # Left again
+adb shell input keyevent 22; sleep 0.8; C4=$(status arc4)      # Right = back one offset
 adb shell input text "x" >/dev/null 2>&1; sleep 1; ctrl s; sleep 2
 ARX=$(dgrep 'مxرحبا')
-res AR-CARET-LAND "NOT THE SOFT-KEYBOARD PATH (the Arabic comes from the fixture, not from a keyboard). Geometry read from the display and the app's own root window before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape), and the Col reads are taken with the IME dismissed because the status line is not drawn while the keyboard squeezes the layout: this row asserts the LOGICAL caret move the app implements - Right takes the next text offset, so Col rises even though the glyphs sit right to left on screen, and a visual move would drop Col instead. Landscape, caret at the start of the Arabic line ('$C0') -> Right then Right move Col by exactly one letter each ('$C1', '$C2') -> Left returns it ('$C3') -> a typed Latin x lands AT the caret, so the saved line reads 'مxرحبا' (device matches $ARX, expect 1; an end-of-line insert leaves the line unchanged)" $(echo "$RS1" | grep -q 'land=1' && echo "$C0" | grep -q 'Col 1$' && echo "$C1" | grep -q 'Col 2$' && echo "$C2" | grep -q 'Col 3$' && echo "$C3" | grep -q 'Col 2$' && [ "${ARX:-0}" -ge 1 ] && echo 1 || echo 0) "editor status bar (IME dismissed) and a host grep of the saved file"
+res AR-CARET-LAND "NOT THE SOFT-KEYBOARD PATH (the Arabic comes from the fixture, not from a keyboard). Geometry read from the display and the app's own root window before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape), and the Col reads are taken with the IME dismissed because the status line is not drawn while the keyboard squeezes the layout. The app moves the caret VISUALLY in right-to-left text, which is what this row asserts: at Col 1 the caret sits at the visual right end of the line, so Right cannot move it ('$C1', expect Col 1 - a logical move would have given Col 2), Left then advances the logical offset one letter per press ('$C2', '$C3', expect Col 2 then Col 3) and Right returns it ('$C4', expect Col 2) - so the two behaviours are told apart by the first press. A typed Latin x lands AT the caret, so the saved line reads 'مxرحبا' (device matches $ARX, expect 1; an end-of-line insert leaves the line unchanged)" $(echo "$RS1" | grep -q 'land=1' && echo "$C0" | grep -q 'Col 1$' && echo "$C1" | grep -q 'Col 1$' && echo "$C2" | grep -q 'Col 2$' && echo "$C3" | grep -q 'Col 3$' && echo "$C4" | grep -q 'Col 2$' && [ "${ARX:-0}" -ge 1 ] && echo 1 || echo 0) "editor status bar (IME dismissed) and a host grep of the saved file"
 adb shell input keycombination $CTRL 54; sleep 1                            # undo the typed x
 ctrl s; sleep 2
 
 # ---- one Backspace removes exactly one Arabic letter ------------------------------------------------------
 goto $ARLN; sleep 1; imehide; sleep 1
-for i in 1 2 3 4 5; do adb shell input keyevent 22; sleep 0.4; done        # to the end of the five letters
+for i in 1 2 3 4 5; do adb shell input keyevent 21; sleep 0.4; done        # Left five times: visual left walks the five letters, so the caret ends after the last one
 B0=$(status arb0); RS2=$(rotstate)
 adb shell input keyevent 67; sleep 1; ctrl s; sleep 2
 B1=$(status arb1); BD1=$(dgrep '^مرحب بكم')
