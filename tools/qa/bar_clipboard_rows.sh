@@ -229,26 +229,33 @@ res BAR-EDITOR-SEL-UNTOUCHED "editor at a known line (status before '$LB'): Ctrl
 
 # BAR-IME-LAND-SEL: the ImeBridge path - landscape, soft keyboard UP, palette open, query selected with Ctrl+A,
 # then a tap on the soft keyboard. A keyboard tap can only arrive through commitText -> imeText, which is the
-# path the hardware rows above never reach. The key's position is discovered at run time (the runner's density
-# and keyboard layout are not ours to hardcode): tap a candidate point, read the palette field from the dump,
-# and stop at the first tap that leaves exactly ONE character in the field. One character means the selection
-# was replaced; the old query would still be there otherwise.
+# path the hardware rows above never reach. Two things made run 47261631987's version of this row unsafe: the
+# probe started at y=900, inside the palette's own band, so a tap could land on a row or outside the box, and a
+# hit was accepted from any single-letter text node - the find bar's own field counted as a hit. So now every
+# probe point is inside the keyboard band (y >= 600; the keyboard's top edge is about 430 px in landscape here),
+# the palette's own header node ('> ') must be present before a hit counts, and the row fails if the palette
+# closed. The key's position is discovered at run time: the runner's density and layout are not ours to hardcode.
 land; sleep 3
+barclose; sleep 1
 palreset; sleep 1
 IMEL=$(imeup && echo yes || echo no)
 shot bar-ime-land
+PAL0=$(TX | grep -cxF -- '> ')
 txt "zxqjkv"; sleep 1; ctrl a; sleep 1
-HIT=0; HITX=0; HITY=0; QC=""
-for y in 900 820 740 660 580 500; do
-  for x in 300 600 900 1200 1500 1800 2100; do
+HIT=0; HITX=0; HITY=0; QC=""; PALEND=0
+for y in 600 680 760 840 920; do
+  for x in 200 500 800 1100 1400 1700 2000 2300; do
     adb shell input swipe $x $y $x $y 60; sleep 0.8
-    if [ "$(hasexE '[a-zA-Z]')" -ge 1 ]; then HIT=1; HITX=$x; HITY=$y; QC=$(TX | grep -xE '[a-zA-Z]' | head -1); break 2; fi
+    if [ "$(hasexE '[a-zA-Z]')" -ge 1 ] && [ "$(TX | grep -cxF -- '> ')" -ge 1 ]; then
+      HIT=1; HITX=$x; HITY=$y; QC=$(TX | grep -xE '[a-zA-Z]' | head -1); break 2
+    fi
     ctrl a; sleep 0.5
   done
 done
+PALEND=$(TX | grep -cxF -- '> ')
 QOLD=$(hasex zxqjkv)
 shot bar-ime-land-typed
 barclose; port; sleep 2
-res BAR-IME-LAND-SEL "landscape with the soft keyboard up ($IMEL, expect yes), palette open (bar-ime-land.png: field and rows above the keyboard, keyboard keys fully visible): query 'zxqjkv' -> Ctrl+A -> one soft-keyboard tap at ($HITX,$HITY) (found by probing, hit=$HIT): the field holds exactly one character ('$QC') and the old query is gone (nodes exactly 'zxqjkv'=$QOLD expect 0) - the tap reached imeText through ImeBridge.commitText, and the selection flag was honoured there (bar-ime-land-typed.png). A miss on every probed point means the soft keyboard was not where the probe looked: that is a harness failure, and the row is red until it is fixed" $([ "$IMEL" = yes ] && [ "$HIT" = 1 ] && [ "${#QC}" = 1 ] && [ "$QOLD" = 0 ] && echo 1 || echo 0) "see bar-ime-land.png bar-ime-land-typed.png; probe hit=$HIT at $HITX,$HITY"
+res BAR-IME-LAND-SEL "landscape with the soft keyboard up ($IMEL, expect yes), palette open (bar-ime-land.png, palette header nodes=$PAL0 expect 1; field and rows above the keyboard, keyboard keys fully visible): query 'zxqjkv' -> Ctrl+A -> one soft-keyboard tap at ($HITX,$HITY) (found by probing, hit=$HIT): the palette is still open (header nodes=$PALEND expect 1, so the hit is the palette's own field and not another bar's) and the field holds exactly one character ('$QC') with the old query gone (nodes exactly 'zxqjkv'=$QOLD expect 0) - the tap reached imeText through ImeBridge.commitText, and the selection flag was honoured there (bar-ime-land-typed.png). A miss on every probed point, or a palette that closed, is a harness failure and the row stays red until it is fixed" $([ "$IMEL" = yes ] && [ "$PAL0" = 1 ] && [ "$HIT" = 1 ] && [ "${#QC}" = 1 ] && [ "$PALEND" = 1 ] && [ "$QOLD" = 0 ] && echo 1 || echo 0) "see bar-ime-land.png bar-ime-land-typed.png; probe hit=$HIT at $HITX,$HITY"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
