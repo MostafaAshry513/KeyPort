@@ -187,8 +187,8 @@ res BRACKET-ONECHAR "landscape, keyboard $IME6 (must be up): line 1 '// bracket 
 
 # ---- PLAINCLOSE: a plain hardware ']' alone (no Ctrl, no Alt) types a ']' and leaves the selection and the text alone ----
 at 6 0; txt "m$U"; adb shell input keyevent 72; sleep 0.6; txt "Y"; ctrl s; sleep 2; devfile
-PC1=$(grep -c "^m$U]Y\$" "$OUT/dev-br.js"); PCL=$(grep "^m$U" "$OUT/dev-br.js" | head -1); IME7=$(imeup && echo up || echo down)
-res BRACKET-PLAINCLOSE "landscape, keyboard $IME7 (must be up): on the empty line 6, typing 'm$U', a plain hardware ']' (keycode 72, no modifiers) and then Y saves 'm$U]Y' ($PC1 expect 1; saved line '$PCL'): the ordinary ']' key still types a character and does not run Select Enclosing Brackets" $([ "$PC1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "host grep of the saved file"
+PC1=$(grep -c "^m$U]Y" "$OUT/dev-br.js"); PCL=$(grep "^m$U" "$OUT/dev-br.js" | head -1); IME7=$(imeup && echo up || echo down)
+res BRACKET-PLAINCLOSE "landscape, keyboard $IME7 (must be up): on line 6 (it already holds the AUTOCLOSE text after the caret), typing 'm$U', a plain hardware ']' (keycode 72, no modifiers) and then Y saves a line that STARTS with 'm$U]Y' ($PC1 expect 1; saved line '$PCL'): the ordinary ']' key still types a character and does not run Select Enclosing Brackets" $([ "$PC1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "host grep of the saved file"
 
 resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "hand test, no artifact"
 echo "geo end: $(rotstate)" >> "$OUT/geo.txt"
