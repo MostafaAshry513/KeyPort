@@ -221,7 +221,7 @@ fun TabStrip(names: List<String>, dirty: List<Boolean>, active: Int, compact: Bo
 
 /** Find / replace bar. [compact] (short windows) uses one tight row per field and no hint line. */
 @Composable
-fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boolean, regex: Boolean, repl: String?, compact: Boolean, findSel: Boolean = false, onClose: (() -> Unit)? = null) {
+fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boolean, regex: Boolean, repl: String?, compact: Boolean, findSel: Boolean = false, replSel: Boolean = false, onClose: (() -> Unit)? = null) {
     val hi = Color.White
     val lo = Color(0xFF9DA0A8)
     val pad = if (compact) 3.dp else 8.dp
@@ -244,10 +244,16 @@ fun FindBarView(find: String, cursorInFind: Boolean, info: String, caseSens: Boo
                 color = if (cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
             )
         }
-        if (repl != null) {
+        if (repl != null) androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Repl: $repl" + (if (!cursorInFind) "\u2588" else ""),
-                color = if (!cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                text = "Repl: ", color = if (!cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+            )
+            Text(
+                text = repl, color = if (!cursorInFind) hi else lo, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                modifier = Modifier.background(if (replSel) BarSel else Color.Transparent),
+            )
+            if (!cursorInFind) Text(
+                text = "\u2588", color = hi, fontSize = if (compact) 12.sp else 13.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
             )
         }
         if (!compact) Text(
