@@ -1140,6 +1140,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             val leftDoc = if (fr) otherDoc else doc
                             val rightDoc = if (fr) doc else otherDoc
                             val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                            // One line per layout decision, so a QA row can assert the geometry from the app's own
+                            // numbers instead of judging a screenshot by eye: w/h in dp, whether the window is short or
+                            // landscape, whether the IME squeezes the editor, whether the sidebar is closed, docked
+                            // beside the editor or floating over it, the panel width, the split direction, and how many
+                            // chrome rows the menu and tab strip take.
+                            val layoutPanel = (cfg.screenWidthDp * 0.28f).coerceIn(160f, 360f).toInt()
+                            val layoutSide = if (!sidebar) "closed" else if (overlaySide) "float" else "dock"
+                            val layoutSplit = if (!splitOn) "none" else if (wide) "side" else "stack"
+                            val layoutChrome = if (shortH && landscapeTop) 1 else 2
+                            androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, squeezed, layoutChrome) {
+                                android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
+                            }
                             if (!showTerm) {
                             if (!splitOn) {
                                 Box(Modifier.weight(1f).fillMaxWidth()) {
