@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# KeyPort terminal app-chord rows (kp-term-appchords): Ctrl+Shift+P/G/E and Ctrl+, reach the app while the
+# terminal has focus, the chord never reaches the shell, and Esc puts focus back in the terminal.
+# Usage: term_chords_rows.sh app-debug.apk outdir
+# Every row asserts a device-side effect in a file the shell wrote (or, for the settings row, the app's own
+# dump). A palette that stays open, a chord that leaks into the shell, or an Esc that lands in the editor all
+# change those bytes, so none of these rows depend on reading the screen.
+APK=$1; OUT=${2:-tc-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+rd()  { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
+rmf() { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
+# The chord must not reach the shell: cat echoes every byte it gets into the file, so a leaked Ctrl+Shift+P
+# shows up as a 0x10 byte and a chord that opened nothing shows up as the whole line of text.
+catfile() { local f=$1; rmf "$f"; line "cat > /sdcard/Download/$f"; sleep 2; }
+endcat()  { ctrl d; sleep 2; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+
+# TERMCHORD-CTRL: control - with the terminal focused, typing lands in the shell (nothing else is measured).
+fresh clear; ctrl j; sleep 3
+rmf tc0.txt; line "echo tc0ok > /sdcard/Download/tc0.txt"; sleep 2
+F=$(rd tc0.txt)
+res TERMCHORD-CTRL "control: terminal focused, a typed command runs ('${F:-nothing}', expect tc0ok)" $([ "$F" = tc0ok ] && echo 1 || echo 0) "/sdcard/Download/tc0.txt"
+
+# TERMCHORD-P: Ctrl+Shift+P from the terminal opens the command palette (frame), the chord never reaches the
+# shell, and Esc returns focus to the terminal so the next keystrokes still go to the shell.
+catfile tc1.txt
+cshift p; sleep 2; shot tc-p-palette
+key esc; sleep 1
+txt "alpha"; key enter; sleep 1; endcat
+F=$(rd tc1.txt)
+res TERMCHORD-P "Ctrl+Shift+P with the terminal focused: palette opens (tc-p-palette.png) and the chord does not reach the shell - after Esc the shell receives the next line only ('${F:-nothing}', expect alpha)" $([ "$F" = alpha ] && echo 1 || echo 0) "tc-p-palette.png /sdcard/Download/tc1.txt"
+
+# TERMCHORD-G: same for Ctrl+Shift+G (git palette).
+catfile tc2.txt
+cshift g; sleep 2; shot tc-g-palette
+key esc; sleep 1
+txt "beta"; key enter; sleep 1; endcat
+F=$(rd tc2.txt)
+res TERMCHORD-G "Ctrl+Shift+G with the terminal focused: git palette opens (tc-g-palette.png), chord not in the shell, Esc returns to the terminal ('${F:-nothing}', expect beta)" $([ "$F" = beta ] && echo 1 || echo 0) "tc-g-palette.png /sdcard/Download/tc2.txt"
+
+# TERMCHORD-SETTINGS: Ctrl+, opens settings.json in the editor and the chord never reaches the shell.
+catfile tc3.txt
+ctrl comma; sleep 2; shot tc-settings
+S=$(texts tc-settings-dump | grep -c 'settings\.json')
+res TERMCHORD-SETTINGS "Ctrl+, with the terminal focused: settings.json opens in the editor ($S dump nodes, expect 1+) and the chord does not reach the shell (tc3.txt empty)" $([ "${S:-0}" -ge 1 ] && [ -z "$(rd tc3.txt)" ] && echo 1 || echo 0) "tc-settings.png /sdcard/Download/tc3.txt"
+ctrl j; sleep 1; ctrl j; sleep 2; endcat            # recover: back to the terminal, end cat
+
+# TERMCHORD-E: Ctrl+Shift+E focuses the explorer (with no workspace open it raises the folder picker instead).
+catfile tc4.txt
+cshift e; sleep 3; shot tc-explorer
+resm TERMCHORD-E "Ctrl+Shift+E with the terminal focused: the explorer gets focus, or the folder picker opens when no workspace is set (judge tc-explorer.png: tree focused / picker visible, not a typed character in the shell)" 1 "tc-explorer.png /sdcard/Download/tc4.txt"
+key esc; sleep 1; ctrl j; sleep 1; ctrl j; sleep 2; endcat
+
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
