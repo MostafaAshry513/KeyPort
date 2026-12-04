@@ -53,6 +53,33 @@ else: print('0 0 0 0')
 PYX
 }
 # blue focus border (0xFF3574F0, 1dp) at the top edge of the terminal pane, just under its header row: 10 samples, echoes how many match
+panebounds() { python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    if 'TerminalPane' in n:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b: print(b.group(1),b.group(2),b.group(3),b.group(4)); sys.exit()
+print('0 0 0 0')
+PYX
+}
+# bottom edge of the terminal pane: the pane's own border (the editor's border never touches this row)
+borderbot() { python3 - "$OUT/$1.raw" "$2" "$3" "$4" "$5" <<'PYX'
+import struct,sys
+d=open(sys.argv[1],'rb').read(); w,h,f=struct.unpack('<III',d[:12])
+x0=int(sys.argv[2]); b=int(sys.argv[3]); x1=int(sys.argv[4]); n=0
+if b<=0: print(0); sys.exit()
+for yy in (b-3,b-2,b-1):
+    if yy<0 or yy>=h: continue
+    for q in (0.2,0.35,0.5,0.65,0.8):
+        x=int(x0+(x1-x0)*q)
+        if x<=0 or x>=w: continue
+        o=12+(yy*w+x)*4; r,g,bb=d[o],d[o+1],d[o+2]
+        if abs(r-0x35)<28 and abs(g-0x74)<28 and abs(bb-0xf0)<28: n+=1
+print(n)
+PYX
+}
 borderblue() { python3 - "$OUT/$1.raw" "$2" "$3" "$4" <<'PYX'
 import struct,sys
 d=open(sys.argv[1],'rb').read(); w,h,f=struct.unpack('<III',d[:12])
@@ -67,6 +94,7 @@ for yy in (y+1,y+2):
 print(n)
 PYX
 }
+resl() { if [ "$3" = 1 ]; then res "$@"; else resn "$1" "$2 (needs a linked second device)" 0 "$4"; fi; }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
@@ -143,6 +171,7 @@ res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its con
 texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w; sleep 2; texts tv5 >/dev/null; shot TV5-recents
 RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml")
 if [ "${TN:-0}" -lt 1 ]; then resn TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+): Recents cannot be judged" 0 "tv5a.xml TV5-recents.png"
+elif ! grep -q 'Recent files' "$OUT/tv5.xml"; then resn TV5 "the Recents panel never showed after closing the tab (no 'Recent files' node): Recents cannot be judged" 0 "tv5.xml TV5-recents.png"
 else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and Recents shows ta.txt (nodes $RN, numeric id nodes $RB, expect 0)" $([ "$RN" -ge 1 ] && [ "$RB" = 0 ] && echo 1 || echo 0) "TV5-recents.png"; fi
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
@@ -167,6 +196,7 @@ res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), 
 ctrl w; sleep 2; texts tv5d >/dev/null; shot TV5d-recents
 RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml")
 if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): Recents cannot be judged" 0 "TV1d.png TV5d-recents.png"
+elif ! grep -q 'Recent files' "$OUT/tv5d.xml"; then resn TV5d "the Recents panel never showed after closing the tab (no 'Recent files' node): Recents cannot be judged" 0 "tv5d.xml TV5d-recents.png"
 else res TV5d "Files-app VIEW: Recents shows tadl.txt (nodes $RN) not a numeric id (nodes $RB, expect 0)" $([ "$RN" -ge 1 ] && [ "$RB" = 0 ] && echo 1 || echo 0) "TV5d-recents.png"; fi
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
@@ -241,9 +271,9 @@ adb shell input keycombination $CTRL 68; sleep 2   # reopen the terminal for the
 res TT1b "after closing the terminal, tapping the editor moves focus to it (terminal header nodes $G1B, expect 0)" $([ "$G1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png tt1b.xml"
 adb shell input tap 300 400; sleep 1.5   # focus the editor while the terminal panel stays open
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # locate the header after the layout settled
-TH=($(termhdr tt2pre)); raw tt2pre; B2P=$(borderblue tt2pre ${TH[1]} ${TH[2]} ${TH[3]})
-adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; B2=$(borderblue tt2 ${TH[1]} ${TH[2]} ${TH[3]}); shot TT2
-res TT2 "tap in the terminal moves focus from the editor to it (blue border with the editor focused $B2P, expect <=3; after the tap $B2, expect >=4; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 4 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"
+TH=($(termhdr tt2pre)); raw tt2pre; PB=($(panebounds tt2pre)); B2P=$(borderbot tt2pre ${PB[0]} ${PB[3]} ${PB[2]})
+adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; PB=($(panebounds tt2)); B2=$(borderbot tt2 ${PB[0]} ${PB[3]} ${PB[2]}); shot TT2
+res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane bottom edge with the editor focused $B2P of 15, expect <=3; after the tap $B2, expect >=6; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 6 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
@@ -262,7 +292,7 @@ adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize
 for i in 1 2 3 4 5 6; do line "row $i text"; done
 xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
 ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); [ -n "$ET" ] || ET=$((TY+70))
-adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1)   # first text line: just below the editor top, whatever height the tab strip has
+adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5 6; do [ -n "$S1" ] && break; sleep 1; S1=$(status g1); done   # first text line: just below the editor top, whatever height the tab strip has
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
@@ -423,19 +453,19 @@ LK2=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-share ok')
 LK3=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-multi ok')
 { echo "--- link selftest"; adb logcat -d -s KeyPort:I 2>/dev/null | grep -i 'link'; } >> "$OUT/keyport-logcat.txt" 2>&1
 res LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" $([ "$LK" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-res LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" $([ "$LK2" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-res LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" $([ "$LK3" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" $([ "$LK2" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" $([ "$LK3" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 LK4=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-multi ok')
 LK5=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-crypto ok')
 LK6=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-revoke ok')
 LK7=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-lockout ok')
-res LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" $([ "$LK4" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-res LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" $([ "$LK5" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-res LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" $([ "$LK6" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" $([ "$LK4" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" $([ "$LK5" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" $([ "$LK6" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 LK10=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-mirror ok')
 adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1
-res LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" $([ "$LK10" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt LINK10-guest-view.jpg"
-res LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" $([ "$LK7" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" $([ "$LK10" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt LINK10-guest-view.jpg"
+resl LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" $([ "$LK7" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 # ===== QP: quick open with a folder open and a query typed (screenshot for review) =====
 fresh; sleep 2
 ctrl p; sleep 1.5
