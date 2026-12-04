@@ -193,7 +193,15 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         val rows = if (rowH > 0) height / rowH else Int.MAX_VALUE
         val want = rows >= 9
         if (props.stickyScroll != want) { props.stickyScroll = want; postInvalidate() }
+        // The QA row asserts this decision from the app's own numbers, so it states them when they change:
+        // no Sora-internal call, and the row fails if the decision stops being taken rather than passing
+        // on a missing log line.
+        val msg = "sticky-rows editorH=$height rowH=$rowH rows=$rows sticky=$want"
+        if (msg != lastStickyLog) { lastStickyLog = msg; android.util.Log.i("KeyPort", msg) }
     }
+
+    /** Last sticky-rows line written, so the decision log fires on a change and not on every layout pass. */
+    private var lastStickyLog = ""
 
     var breakpointProvider: (() -> Set<Int>)? = null
     private val bpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
