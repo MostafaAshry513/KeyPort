@@ -728,8 +728,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     // App-observed IME state, tracking the USER's keyboard in the editor/terminal, not a rootWindowInsets
     // snapshot: the palette/find/go-to bridge raises the IME itself while an overlay is open (syncImeFocus),
     // so at Settings-open time the keyboard is physically up even when the user had put it down, and the
-    // snapshot cannot tell the two apart (run 47214449983: the IMEDOWN row read rawImeUp=true, imeBottom=883,
-    // byte-identical to a real IME-up visit). Updated by the insets-animation callback on the decorView and at
+    // snapshot cannot tell the two apart (the snapshot read IME up at Settings-open on the IMEDOWN row, run 47214449983). Updated by the insets-animation callback on the decorView and at
     // the app's own editor/terminal hide()/showSoftInput call sites; bridge-owned shows are suppressed via
     // bridgeIme. The Settings restore reads this once.
     private var keyboardUp = false
@@ -924,13 +923,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         androidx.compose.runtime.DisposableEffect(Unit) {
             // The soft keyboard would leave the panel a sliver of the screen; hide it while the panel is up
             // and bring it back on close if it was up, so a keyboard-first user is not forced to tap the editor.
-            // App-observed state only: the palette's bridge raises the IME on the way here, so the raw snapshot
-            // reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
-            // The raw reads stay in the log for the diagnosis.
-            val rawImeUp = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
-            val imeBottom = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            // App-observed state only: the palette's bridge raises the IME on the way here, so a rootWindowInsets
+            // snapshot reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
             val imeWasUp = keyboardUp
-            android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme rawImeUp=$rawImeUp imeShown=$imeShown imeBottom=$imeBottom imeWasUp=$imeWasUp focus=$focus")
+            android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus")
             val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
             keyboardUp = false
