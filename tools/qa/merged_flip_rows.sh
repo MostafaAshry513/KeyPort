@@ -169,10 +169,15 @@ land; sleep 2
 adb shell input keycombination $CTRL 123; sleep 1; key enter
 txt "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=os"; adb shell input keyevent 56; sleep 3; shot side-right-land
 POS=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" | tail -1)
+PRAW=$(printf '%s' "$POS" | sed -n 's/.*rawRight=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+PEW=$(printf '%s' "$POS" | sed -n 's/.*editorW=\([0-9][0-9]*\).*/\1/p')
+PR=$(printf '%s' "$POS" | sed -n 's/.* right=\([0-9][0-9]*\).*/\1/p')
 PMARG=$(printf '%s' "$POS" | sed -n 's/.*margin=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+PINS=$(printf '%s' "$POS" | sed -n 's/.*inset=\([0-9][0-9]*\).*/\1/p')
+PCL=$(printf '%s' "$POS" | sed -n 's/.*clamped=\([a-z]*\).*/\1/p')
 SR=$(stlnr srl)
 adb shell input keyevent 111; sleep 1; port; sleep 2
-res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn, the app's own clamp logs the right margin '$PMARG' px (expect >= 12 = 4dp, card never wider than editorW - 4dp); logged '$POS' (side-right-land.png, judged)" $([ -n "$SR" ] && [ -n "$PMARG" ] && [ "$PMARG" -ge 12 ] && echo 1 || echo 0) "see side-right-land.png"
+res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn; the app's own clamp reports the unclamped right edge '$PRAW' px against editorW '$PEW' (expect unclamped > editorW, so the clamp had to act, clamped=$PCL) and the clamped right edge '$PR' px with margin '$PMARG' px (expect right = editorW - inset and margin = inset '$PINS', which is 4dp at this density, so >= 12); logged '$POS' (side-right-land.png, judged)" $([ -n "$SR" ] && [ -n "$PRAW" ] && [ -n "$PEW" ] && [ -n "$PR" ] && [ -n "$PMARG" ] && [ -n "$PINS" ] && [ "$PRAW" -gt "$PEW" ] && [ "$PR" -eq $((PEW - PINS)) ] && [ "$PMARG" -eq "$PINS" ] && [ "$PMARG" -ge 12 ] && [ "$PCL" = true ] && echo 1 || echo 0) "see side-right-land.png"
 
 # ACCEPT-ROTATE-POPUP: rotate with the popup open - it must be gone or sanely repositioned, never stuck.
 # QA 2026-12-04: the pair has to show the before state too, and each after state twice - one shot as soon as the
