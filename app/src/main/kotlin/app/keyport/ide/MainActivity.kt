@@ -1936,6 +1936,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 }
             }
             if (ctrl && alt && event.keyCode == KeyEvent.KEYCODE_T) { cycleTheme(); return true }
+            if (ctrl && alt && !shift && event.keyCode == KeyEvent.KEYCODE_RIGHT_BRACKET && focus == Focus.EDITOR) { android.util.Log.i("KeyPort", "encl-probe branch rc=${event.repeatCount} t=${event.eventTime}"); selectEnclosingBrackets(); return true }
             if (alt && !ctrl && event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
                 val idx = event.keyCode - KeyEvent.KEYCODE_1
                 if (idx < docs.size) { active = idx }
@@ -3333,10 +3334,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val sc = docs.getOrNull(active)?.scope
         val p = EditOps.commentPrefix(sc)?.trim()
         val mask = BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
+        android.util.Log.i("KeyPort", "encl-probe sel=${ed.cursor.left}-${ed.cursor.right}")
         val r = BracketTools.selectEnclosing(str, ed.cursor.left, ed.cursor.right, mask) ?: run { toast("No enclosing brackets"); return }
         val a = ed.text.indexer.getCharPosition(r.first)
         val b = ed.text.indexer.getCharPosition(r.second)
+        android.util.Log.i("KeyPort", "encl-probe result=${r.first}-${r.second}")
         ed.setSelectionRegion(a.line, a.column, b.line, b.column)
+        android.util.Log.i("KeyPort", "encl-probe after=${ed.cursor.left}-${ed.cursor.right}")
     }
 
     private fun toggleAutoBrackets() {

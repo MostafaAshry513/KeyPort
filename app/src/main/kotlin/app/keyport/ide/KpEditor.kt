@@ -99,6 +99,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     }
 
     override fun commitText(text: CharSequence, applyAutoIndent: Boolean, applySymbolCompletion: Boolean) {
+        android.util.Log.i("KeyPort", "encl-probe commit '$text' sel=${cursor.left}-${cursor.right}")
         if (autoBrackets && !active && !inBracketOp && text.isNotEmpty() && bracketCommit(text)) return
         // Sora's own symbol pairing is off: the bracket helpers above are the only auto-close.
         super.commitText(text, applyAutoIndent, false)
