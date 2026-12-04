@@ -32,6 +32,20 @@ class S9Test {
     }
     private val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
 
+    // Android focus is granted on a later traversal than the key dispatch, so asserting hasFocus() right after the
+    // key races the ViewRoot: 4255381 failed here at 12s and the same sha passed two minutes later. This pumps the
+    // looper until the view really holds focus, then gives up; it never calls requestFocus, so a focus bug that
+    // the app does not fix still fails the assertion.
+    private fun awaitFocus(v: android.view.View, ms: Long = 5000): Boolean {
+        val deadline = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < deadline) {
+            if (v.hasFocus()) return true
+            rule.waitForIdle()
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+        }
+        return v.hasFocus()
+    }
+
     @Test fun ctrlBacktickMovesFocusToTerminalAndTextFollows() {
         val a = rule.activity
         rule.waitForIdle()
@@ -40,7 +54,7 @@ class S9Test {
         assertEquals("TERMINAL", focusOf(a))
         @Suppress("UNCHECKED_CAST") val terms = field(a, "terms") as List<TerminalPane>
         assertTrue("terminal pane exists after the panel opens", terms.isNotEmpty())
-        assertTrue("terminal view holds Android focus", terms[0].hasFocus())
+        assertTrue("terminal view holds Android focus", awaitFocus(terms[0]))
         for (c in listOf(KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_O)) key(c)
         assertEquals("echo", terms[0].pendingLine)
         // already open: a second round trip
@@ -48,7 +62,7 @@ class S9Test {
         assertEquals("EDITOR", focusOf(a))
         key(KeyEvent.KEYCODE_GRAVE, CTRL)
         assertEquals("TERMINAL", focusOf(a))
-        assertTrue(terms[0].hasFocus())
+        assertTrue("terminal holds Android focus on the second round trip", awaitFocus(terms[0]))
     }
 }
 
