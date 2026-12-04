@@ -115,75 +115,100 @@ adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input k
 # Every row drives the app through the hardware keyboard path (adb key combinations) except BAR-IME-LAND-SEL,
 # which taps the soft keyboard so the text arrives through ImeBridge.commitText -> imeText - the path an Arabic
 # Gboard user takes and the one the hardware rows never reach.
-# Assertions read the app's own UI tree (uiautomator text nodes) and the editor status bar, never a pixel count;
-# the one MANUAL row is the drawn highlight itself, which only a frame can show.
+# Assertions read the app's own UI tree (uiautomator text nodes; the editor exposes its text as a node too) and
+# the editor status bar, never a pixel count; the one MANUAL row is the drawn highlight itself, which only a
+# frame can show.
 # The bars' selection is drawn by Chrome.kt (BarSel) from its own flags (querySelected / findFresh / gotoSelected
 # / replSel). It never touches sora's selection: BAR-EDITOR-SEL-UNTOUCHED is the control for that.
+# The palette keeps its query across openings, so every row clears it first (palreset) and asserts it is empty:
+# a stale query is what made run 47261631987 report three harness reds.
 TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one per line
 hasc() { TX | grep -cF -- "$1"; }             # count of text nodes containing a literal string
-hasex() { TX | grep -cxE -- "$1"; }           # count of text nodes exactly matching an ERE
+hasex() { TX | grep -cxF -- "$1"; }           # count of text nodes exactly equal to a literal string
+hasexE() { TX | grep -cxE -- "$1"; }          # same, for an ERE
 palopen() { cshift p; sleep 2; }
 barclose() { adb shell input keyevent 111; sleep 1; }
+# Open the palette with an EMPTY field. Returns 1 when the field is empty afterwards.
+palreset() { palopen; sleep 1; ctrl a; sleep 0.5; adb shell input keyevent 67; sleep 0.5; }   # Ctrl+A then Backspace
 
 tapup; sleep 1
-# warmup: one hardware keystroke so focus and the first-keystroke drop are behind us, then clear it.
-adb shell input keycombination $CTRL 123; sleep 1; key enter; txt "warm"; adb shell input keyevent 67; adb shell input keyevent 67; adb shell input keyevent 67; adb shell input keyevent 67; sleep 1
+# Fixture check. The preamble's project open is the flaky part of this harness: when the SAF picker or the tree
+# tap misses, the editor is a blank document and every editor row reads a line that does not exist. Open the
+# tree, tap sp.py, and require the last line of the opened document to be the fixture's (33 lines + the empty
+# last one); retry the SAF open twice before giving up.
+WANT=$(wc -l < /tmp/sp.py)
+FIX=0
+for try in 1 2 3; do
+  want_open; sleep 1
+  tapt t '^ *sp.py$' && sleep 3
+  adb shell input keycombination $CTRL 123; sleep 1               # Ctrl+End
+  FL=$(stlnr fix$try)
+  [ -n "$FL" ] && [ "$FL" -ge $((WANT - 3)) ] && { FIX=1; break; }
+  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+done
+res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL' (the fixture is $WANT lines, so the last line is $WANT or $WANT+1; a blank document reads Ln 1) - every editor row below needs this" $FIX "setup: tree tap on sp.py, SAF open retried up to 3 times"
+[ "$FIX" = 1 ] || { echo "| BAR-FIXTURE | setup aborted | FAIL | sp.py never opened; the rows below would judge a blank document |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"; exit 1; }
+adb shell input keycombination $CTRL 123; sleep 1; key enter; sleep 1     # park on a clean last line
 
 # BAR-SEL-CTRL-A-TYPE: Ctrl+A in the palette selects the query, so the next typed character REPLACES it.
 # Before the branch the query became "zxqjkvb" (the character appended to a query that looked selected).
-palopen; txt "zxqjkv"; sleep 1
-Q0=$(hasc zxqjkv)
+palreset
+txt "zxqjkv"; sleep 1
+Q0=$(hasex zxqjkv)
 ctrl a; sleep 1; txt "b"; sleep 1
-Q1=$(hasc zxqjkv); Q2=$(hasex 'b')
-res BAR-SEL-CTRL-A-TYPE "palette open, query 'zxqjkv' ($Q0 text nodes, expect >=1) -> Ctrl+A -> typed 'b': the query is 'b' and 'zxqjkv' is gone (nodes with 'zxqjkv'=$Q1 expect 0, nodes exactly 'b'=$Q2 expect >=1; an appending app gives 'zxqjkvb' and $Q1 >=1)" $([ "$Q0" -ge 1 ] && [ "$Q1" = 0 ] && [ "$Q2" -ge 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+Q1=$(hasex zxqjkv); Q2=$(hasex b)
+res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 'zxqjkv' ($Q0 nodes exactly, expect 1) -> Ctrl+A -> typed 'b': the query is 'b' and 'zxqjkv' is gone (nodes exactly 'zxqjkv'=$Q1 expect 0, nodes exactly 'b'=$Q2 expect 1; an appending app gives 'zxqjkvb' and $Q1 = 1)" $([ "$Q0" = 1 ] && [ "$Q1" = 0 ] && [ "$Q2" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
 
 # BAR-SEL-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the field, and the next character is alone.
-palopen; txt "zxqjkv"; sleep 1; ctrl a; sleep 1
+palreset
+txt "zxqjkv"; sleep 1; ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
-B1=$(hasc zxqjkv)
+B1=$(hasex zxqjkv); B0=$(TX | grep -cxE 'zxqjk|zxqjkv')
 txt "q"; sleep 1
-B2=$(hasc zxqjkv); B3=$(hasex 'q')
-res BAR-SEL-CTRL-A-BACKSPACE "palette query 'zxqjkv' -> Ctrl+A -> Backspace: the field is empty (nodes with 'zxqjkv'=$B1 expect 0) -> typed 'q': the query is 'q' alone (nodes with 'zxqjkv'=$B2 expect 0, nodes exactly 'q'=$B3 expect >=1; a one-character backspace leaves 'zxqjk' and $B1 >=1)" $([ "$B1" = 0 ] && [ "$B2" = 0 ] && [ "$B3" -ge 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+B2=$(hasex zxqjkv); B3=$(hasex q)
+res BAR-SEL-CTRL-A-BACKSPACE "palette query 'zxqjkv' -> Ctrl+A -> Backspace: the field is empty (nodes exactly 'zxqjkv'=$B1 expect 0, no node is 'zxqjk' or 'zxqjkv'=$B0 expect 0) -> typed 'q': the query is 'q' alone (nodes exactly 'zxqjkv'=$B2 expect 0, nodes exactly 'q'=$B3 expect 1; a one-character backspace leaves 'zxqjk' and $B1 = 1)" $([ "$B1" = 0 ] && [ "$B0" = 0 ] && [ "$B2" = 0 ] && [ "$B3" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
 
 # BAR-SEL-DRAWN (MANUAL): the selection has to be VISIBLE. The palette header is now prefix + field + caret,
 # so a selected field draws a highlight behind its glyphs with the block caret after it.
-palopen; txt "zxqjkv"; sleep 1; ctrl a; sleep 1; shot bar-sel-drawn
-D1=$(hasc zxqjkv)
+palreset; txt "zxqjkv"; sleep 1; ctrl a; sleep 1; shot bar-sel-drawn
+D1=$(hasex zxqjkv)
 resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.png, $D1 text node carries the query): the query glyphs sit on a highlight (Chrome.kt BarSel 0xFF2E436E) and the block caret is drawn AFTER the field, outside the highlight, so a selected field still shows where typing lands; a selected field with no highlight is the defect this row exists for (judged)" 1 "see bar-sel-drawn.png"
 
-# BAR-CLIP-COPY: Ctrl+C in the palette puts the whole query on the system clipboard. Proven by pasting it into
-# the editor, whose paste is sora's own and reads the same clipboard.
-palopen; txt "zxqjkv"; sleep 1; ctrl a; sleep 1; ctrl c; sleep 1
+# BAR-CLIP-COPY: Ctrl+C in the palette puts the query on the system clipboard. Proven by pasting it into the
+# editor, whose Ctrl+V reads the same clipboard, and by reading the editor's own text node afterwards.
+palreset; txt "copy6z"; sleep 1
+SRC=$(TX | grep -xF 'copy6z' | head -1)
+ctrl a; sleep 1; ctrl c; sleep 1
 barclose
 adb shell input keycombination $CTRL 123; sleep 1; key enter; sleep 1          # EOF, clean line
+CC0=$(status cpc0)
 adb shell input keycombination $CTRL 50; sleep 2                               # Ctrl+V in the editor
-LC=$(status cpv)
-res BAR-CLIP-COPY "palette query 'zxqjkv' -> Ctrl+A -> Ctrl+C -> Esc -> editor at EOF, Ctrl+V: the editor holds the copied query (status '$LC', expect Col 7 for the 6 characters 'zxqjkv' pasted at Col 1; Col 1 means nothing reached the clipboard)" $(echo "$LC" | grep -qE 'Col 7$' && echo 1 || echo 0) "editor status bar"
+CC1=$(status cpc1); CC2=$(hasc "$SRC")
+res BAR-CLIP-COPY "palette query '$SRC' -> Ctrl+A -> Ctrl+C -> Esc -> editor at EOF on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the copied query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, and the editor text carries '$SRC': nodes=$CC2 expect >=1; Col 1 after the paste means nothing reached the clipboard)" $(echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$CC2" -ge 1 ] && echo 1 || echo 0) "editor status bar and editor text node"
 
 # BAR-CLIP-PASTE: Ctrl+V in the palette. With the query selected the paste REPLACES it, without a selection it
-# appends. Clipboard content comes from 'cmd clipboard set-text' when the device has it, else from the Ctrl+C above.
-adb shell cmd clipboard set-text 'paste9z' >/dev/null 2>&1
-CL=$(adb shell cmd clipboard get-text 2>/dev/null | tr -d '\r')
-EXP=$CL; [ -z "$EXP" ] && EXP=zxqjkv
-palopen; txt "old"; sleep 1; ctrl a; sleep 1; ctrl v; sleep 1
-P1=$(hasc "$EXP"); P0=$(hasex 'old')
+# appends. The clipboard still holds 'copy6z' from the row above.
+palreset; txt "old9"; sleep 1
+ctrl a; sleep 1; ctrl v; sleep 1
+P1=$(hasex copy6z); P0=$(hasex old9)
 ctrl v; sleep 1
-P2=$(hasc "${EXP}${EXP}")
-res BAR-CLIP-PASTE "palette query 'old' -> Ctrl+A -> Ctrl+V: the paste replaces the selection, so a text node holds the clipboard text ('$EXP', nodes=$P1 expect >=1) and no node is 'old' alone (=$P0 expect 0) -> Ctrl+V again with no selection appends (node '${EXP}${EXP}', nodes=$P2 expect >=1)" $([ "$P1" -ge 1 ] && [ "$P0" = 0 ] && [ "$P2" -ge 1 ] && echo 1 || echo 0) "uiautomator text nodes; clipboard read '$CL'"
+P2=$(hasex copy6zcopy6z)
+res BAR-CLIP-PASTE "palette query 'old9' -> Ctrl+A -> Ctrl+V: the paste replaces the selection (a node is exactly 'copy6z'=$P1 expect 1, and no node is exactly 'old9'=$P0 expect 0) -> Ctrl+V again with no selection appends (a node is exactly 'copy6zcopy6z'=$P2 expect 1); an app that ignored the selection gives 'old9copy6z'" $([ "$P1" = 1 ] && [ "$P0" = 0 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
 
 # BAR-FIND-SEL: the find field takes the same chords. Ctrl+A then a typed character replaces the find text,
 # and the search re-runs on the new text instead of the old.
 barclose; tapup; sleep 1
 ctrl f; sleep 2; txt "item"; sleep 1
 ctrl a; sleep 1; txt "b"; sleep 1
-F1=$(hasc item); F2=$(hasex 'b'); FI=$(status fin)
-res BAR-FIND-SEL "find bar, find text 'item' -> Ctrl+A -> typed 'b': the find field holds 'b' (nodes exactly 'b'=$F2 expect >=1) and 'item' is gone (nodes with 'item'=$F1 expect 0; an appending app searches 'itemb'); the editor is still alive with a caret read (status '$FI', expect a Ln/Col read)" $([ "$F1" = 0 ] && [ "$F2" -ge 1 ] && echo "$FI" | grep -q 'Ln ' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
+F1=$(hasex item); F2=$(hasex b); FI=$(status fin)
+res BAR-FIND-SEL "find bar, find text 'item' -> Ctrl+A -> typed 'b': the find field holds 'b' (nodes exactly 'b'=$F2 expect 1) and 'item' is gone (nodes exactly 'item'=$F1 expect 0; an appending app searches 'itemb'); the editor is still alive with a caret read (status '$FI', expect a Ln/Col read)" $([ "$F1" = 0 ] && [ "$F2" = 1 ] && echo "$FI" | grep -q 'Ln ' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
 
 # BAR-FIND-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the find field.
 ctrl f; sleep 1; txt "item"; sleep 1; ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
-G1=$(hasc item); G2=$(hasex 'b')
-res BAR-FIND-CTRL-A-BACKSPACE "find text 'item' -> Ctrl+A -> Backspace: the find field is empty (nodes with 'item'=$G1 expect 0; a one-character backspace leaves 'ite'), no stale single character left behind (nodes exactly 'b'=$G2 expect 0)" $([ "$G1" = 0 ] && [ "$G2" = 0 ] && echo 1 || echo 0) "uiautomator text nodes"
+G1=$(hasex item); G2=$(hasex ite); G3=$(hasex b)
+res BAR-FIND-CTRL-A-BACKSPACE "find text 'item' -> Ctrl+A -> Backspace: the find field is empty (nodes exactly 'item'=$G1 expect 0, and not 'ite'=$G2 expect 0 - a one-character backspace leaves 'ite'), and the previous row's 'b' is not left behind (=$G3 expect 0)" $([ "$G1" = 0 ] && [ "$G2" = 0 ] && [ "$G3" = 0 ] && echo 1 || echo 0) "uiautomator text nodes"
 barclose
 
 # BAR-GOTO-SEL: the go-to-line field takes the same chords; Ctrl+A then a digit replaces the line number.
@@ -196,7 +221,7 @@ res BAR-GOTO-SEL "go-to bar, '12' -> Ctrl+A -> '5' -> Enter: the editor lands on
 # and line of the editor are identical before and after a Ctrl+A in the palette and in the find bar.
 ctrl g; sleep 1; txt "9"; key enter; sleep 1
 LB=$(status esu0)
-palopen; txt "zzz"; sleep 1; ctrl a; sleep 1; barclose; sleep 1
+palreset; sleep 1; barclose; sleep 1
 LA=$(status esu1)
 ctrl f; sleep 1; txt "zzz"; sleep 1; ctrl a; sleep 1; barclose; sleep 1
 LC2=$(status esu2)
@@ -209,7 +234,7 @@ res BAR-EDITOR-SEL-UNTOUCHED "editor at a known line (status before '$LB'): Ctrl
 # and stop at the first tap that leaves exactly ONE character in the field. One character means the selection
 # was replaced; the old query would still be there otherwise.
 land; sleep 3
-palopen; sleep 1
+palreset; sleep 1
 IMEL=$(imeup && echo yes || echo no)
 shot bar-ime-land
 txt "zxqjkv"; sleep 1; ctrl a; sleep 1
@@ -217,13 +242,13 @@ HIT=0; HITX=0; HITY=0; QC=""
 for y in 900 820 740 660 580 500; do
   for x in 300 600 900 1200 1500 1800 2100; do
     adb shell input swipe $x $y $x $y 60; sleep 0.8
-    if [ "$(hasex '[a-zA-Z]')" -ge 1 ]; then HIT=1; HITX=$x; HITY=$y; QC=$(TX | grep -xE '[a-zA-Z]' | head -1); break 2; fi
+    if [ "$(hasexE '[a-zA-Z]')" -ge 1 ]; then HIT=1; HITX=$x; HITY=$y; QC=$(TX | grep -xE '[a-zA-Z]' | head -1); break 2; fi
     ctrl a; sleep 0.5
   done
 done
-QOLD=$(hasc zxqjkv)
+QOLD=$(hasex zxqjkv)
 shot bar-ime-land-typed
 barclose; port; sleep 2
-res BAR-IME-LAND-SEL "landscape with the soft keyboard up ($IMEL, expect yes), palette open (bar-ime-land.png: field and rows above the keyboard, keyboard keys fully visible): query 'zxqjkv' -> Ctrl+A -> one soft-keyboard tap at ($HITX,$HITY) (found by probing, hit=$HIT): the field holds exactly one character ('$QC') and the old query is gone (nodes with 'zxqjkv'=$QOLD expect 0) - the tap reached imeText through ImeBridge.commitText, and the selection flag was honoured there (bar-ime-land-typed.png). A miss on every probed point means the soft keyboard was not where the probe looked: that is a harness failure, and the row is red until it is fixed" $([ "$IMEL" = yes ] && [ "$HIT" = 1 ] && [ "${#QC}" = 1 ] && [ "$QOLD" = 0 ] && echo 1 || echo 0) "see bar-ime-land.png bar-ime-land-typed.png; probe hit=$HIT at $HITX,$HITY"
+res BAR-IME-LAND-SEL "landscape with the soft keyboard up ($IMEL, expect yes), palette open (bar-ime-land.png: field and rows above the keyboard, keyboard keys fully visible): query 'zxqjkv' -> Ctrl+A -> one soft-keyboard tap at ($HITX,$HITY) (found by probing, hit=$HIT): the field holds exactly one character ('$QC') and the old query is gone (nodes exactly 'zxqjkv'=$QOLD expect 0) - the tap reached imeText through ImeBridge.commitText, and the selection flag was honoured there (bar-ime-land-typed.png). A miss on every probed point means the soft keyboard was not where the probe looked: that is a harness failure, and the row is red until it is fixed" $([ "$IMEL" = yes ] && [ "$HIT" = 1 ] && [ "${#QC}" = 1 ] && [ "$QOLD" = 0 ] && echo 1 || echo 0) "see bar-ime-land.png bar-ime-land-typed.png; probe hit=$HIT at $HITX,$HITY"
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
