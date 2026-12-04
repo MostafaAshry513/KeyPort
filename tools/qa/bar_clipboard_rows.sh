@@ -120,8 +120,11 @@ TX()   { texts "tx$RANDOM"; }                 # text nodes of a fresh dump, one 
 # "> zxqjkv" plus a block-caret glyph, so an exact-match check over the whole tree can be satisfied by some other
 # node (measured: the editor's own text node read exactly "zxqjkv" with the palette closed). These two helpers
 # resolve the field by position instead: the topmost text node that contains the string gives the field's row, and
-# every later read looks at that same row, so the editor can never answer for the field.
-fldy() { # $1 = a string the field holds; prints the top y of the topmost text node containing it
+# every later read looks at that same row and left edge (the palette header is prefix, field and caret in one row, so x
+# separates them), so the editor can never answer for the field.
+# NOTE: on 16686e4 the two SEL rows go red because the field node differs there (one node with prompt and caret), which
+# makes them a BUILD DISCRIMINATOR only; they are not proof that the Ctrl+A assertion itself discriminates.
+fldy() { # $1 = a string the field holds; prints "y x1" of the topmost node whose text contains it, or nothing
   local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
   python3 - "$OUT/$f.xml" "$1" <<'PYF'
 import re,sys
@@ -132,25 +135,30 @@ for m in re.finditer(r'<node [^>]*>',x):
     if not (t and b): continue
     s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
     if want in s:
-        y=int(b.group(2))
-        if best is None or y<best: best=y
-print(best if best is not None else '')
+        y=int(b.group(2)); x1=int(b.group(1))
+        if best is None or y<best[0]: best=(y,x1)
+print('%d %d'%best if best else '')
 PYF
 }
-fldat() { # $1 = a y coordinate; prints the text of the topmost text node on that row, decoded, or NONODE
+fldat() { # $1 = "y x1" from fldy; prints the text of the node on that row whose left edge is at x1 (the prompt, the
+          # field and the caret block share a row and differ in x), or NONODE
   local f="fld$RANDOM"; dump "$f" >/dev/null 2>&1
+  [ -n "$1" ] || { echo NONODE; return; }
   python3 - "$OUT/$f.xml" "$1" <<'PYF'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read(); want=int(sys.argv[2]); best=None
+x=open(sys.argv[1],errors='ignore').read()
+try: wy,wx=[int(v) for v in sys.argv[2].split()]
+except Exception: print('NONODE'); sys.exit(0)
+best=None
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0)
     t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if not (t and b): continue
-    y=int(b.group(2))
-    if abs(y-want)<=8:
+    y=int(b.group(2)); x1=int(b.group(1))
+    if abs(y-wy)<=8 and abs(x1-wx)<=6:
         s=t.group(1).replace('&gt;','>').replace('&lt;','<').replace('&amp;','&')
-        if best is None or y<best[0]: best=(y,s)
-print(best[1] if best else 'NONODE')
+        best=s; break
+print(best if best is not None else 'NONODE')
 PYF
 }
 hasc() { TX | grep -cF -- "$1"; }             # count of text nodes containing a literal string
