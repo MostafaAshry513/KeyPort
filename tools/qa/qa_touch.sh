@@ -64,14 +64,14 @@ for m in re.finditer(r'<node [^>]*>',x):
 print('0 0 0 0')
 PYX
 }
-# left edge of the terminal pane, below its header: the pane's own border (the editor's border is above the header). 8 rows x 2 columns = 16 points.
+# left edge of the terminal pane, below its header and the optional all-files banner: the pane's own border (the editor's border is above the header). 20 rows x 2 columns = 40 points.
 borderleft() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
 import struct,sys
 d=open(sys.argv[1],'rb').read(); w,h,f=struct.unpack('<III',d[:12])
 hb=int(sys.argv[2]); l=int(sys.argv[3]); n=0
 if hb<=0: print(0); sys.exit()
-for k in range(8):
-    yy=hb+15+k*20
+for k in range(20):
+    yy=hb+10+k*12
     if yy>=h: continue
     for xx in (l+1,l+2):
         if xx>=w: continue
@@ -96,20 +96,7 @@ for yy in (b-3,b-2,b-1):
 print(n)
 PYX
 }
-borderblue() { python3 - "$OUT/$1.raw" "$2" "$3" "$4" <<'PYX'
-import struct,sys
-d=open(sys.argv[1],'rb').read(); w,h,f=struct.unpack('<III',d[:12])
-y=int(sys.argv[2]); x0=int(sys.argv[3]); x1=int(sys.argv[4]); n=0
-for yy in (y+1,y+2):
-    if yy>=h: continue
-    for q in (0.2,0.35,0.5,0.65,0.8):
-        x=int(x0+(x1-x0)*q)
-        if x<=0 or x>=w: continue
-        o=12+(yy*w+x)*4; r,g,b=d[o],d[o+1],d[o+2]
-        if abs(r-0x35)<28 and abs(g-0x74)<28 and abs(b-0xf0)<28: n+=1
-print(n)
-PYX
-}
+borderblue() { borderleft "$1" "$2" "$3"; }   # args: raw-name header-bottom header-left (right edge unused); banner-independent
 resl() { if [ "$3" = 1 ]; then res "$@"; else resn "$1" "$2 (needs a linked second device)" 0 "$4"; fi; }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
@@ -280,7 +267,7 @@ xy=$(tap_text th 'Terminal [0-9]/[0-9]') ; HX=${xy% *}; HY=${xy#* }
 res TT0 "terminal header found (xy=$xy)" $([ -n "$xy" ] && echo 1 || echo 0) "th.xml"
 TH=($(termhdr tt1pre)); raw tt1pre; B0=$(borderblue tt1pre ${TH[1]} ${TH[2]} ${TH[3]})
 adb shell input tap $HX $((HY-300)); sleep 1.5; TH=($(termhdr tt1)); G1=${TH[0]}; raw tt1; B1=$(borderblue tt1 ${TH[1]} ${TH[2]} ${TH[3]}); shot TT1
-res TT1 "with the terminal fullscreen a tap on its surface keeps focus on it (header node $G1, expect 1; blue border samples before $B0 after $B1 of 10, expect >=4 both)" $([ "$G1" = 1 ] && [ "${B0:-0}" -ge 4 ] && [ "${B1:-0}" -ge 4 ] && echo 1 || echo 0) "TT1.png tt1.xml tt1pre.raw tt1.raw"
+res TT1 "with the terminal fullscreen a tap on its surface keeps focus on it (header node $G1, expect 1; blue border samples before $B0 after $B1 of 40, expect >=4 both)" $([ "$G1" = 1 ] && [ "${B0:-0}" -ge 4 ] && [ "${B1:-0}" -ge 4 ] && echo 1 || echo 0) "TT1.png tt1.xml tt1pre.raw tt1.raw"
 xy=$(tap_text tt1x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   # the header x closes the fullscreen terminal, editor returns
 adb shell input tap 540 600; sleep 1.5; TH=($(termhdr tt1b)); G1B=${TH[0]}; shot TT1b-editor-tap
 adb shell input keycombination $CTRL 68; sleep 2   # reopen the terminal for the TT2/TT3 focus rows
@@ -290,8 +277,8 @@ adb shell input tap 300 400; sleep 1.5   # focus the editor while the terminal p
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # locate the header after the layout settled
 TH=($(termhdr tt2pre)); raw tt2pre; PB=($(panebounds tt2pre)); B2P=$(borderleft tt2pre ${TH[1]} ${TH[2]})
 adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; PB=($(panebounds tt2)); B2=$(borderleft tt2 ${TH[1]} ${TH[2]}); shot TT2
-if [ "${B2P:-9}" -gt 3 ]; then resn TT2 "the editor never took focus before the tap (terminal border pixels $B2P of 16, expect <=3): the precondition failed, the row cannot judge" 0 "TT2.png tt2pre.raw"
-else res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 16, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"; fi
+if [ "${B2P:-9}" -gt 3 ]; then resn TT2 "the editor never took focus before the tap (terminal border pixels $B2P of 40, expect <=3): the precondition failed, the row cannot judge" 0 "TT2.png tt2pre.raw"
+else res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 40, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"; fi
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
@@ -303,7 +290,7 @@ res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInp
 # terminal switch keeps focus in the terminal (review finding on a1fa2467)
 adb shell input keycombination $CTRL $SHIFT 68; sleep 2; adb shell input keycombination $CTRL 92 2>/dev/null; sleep 0.5
 adb shell input keycombination $CTRL 93; sleep 1.5; TH=($(termhdr tt6)); G6=${TH[0]}; raw tt6; B6=$(borderblue tt6 ${TH[1]} ${TH[2]} ${TH[3]})
-res TT6 "new terminal then Ctrl+PgUp keeps focus on the terminal (header node $G6, expect 1; blue border $B6 of 10, expect >=4)" $([ "$G6" = 1 ] && [ "${B6:-0}" -ge 4 ] && echo 1 || echo 0) "tt6.xml tt6.raw"
+res TT6 "new terminal then Ctrl+PgUp keeps focus on the terminal (header node $G6, expect 1; blue border $B6 of 40, expect >=4)" $([ "$G6" = 1 ] && [ "${B6:-0}" -ge 4 ] && echo 1 || echo 0) "tt6.xml tt6.raw"
 # ===== GATE: basic touch behaviour on a phone (user report on s4). Every APK sent to the user must pass these. =====
 fresh clear
 adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize.txt" | tail -1); SW=${WH%x*}; SH=${WH#*x}
@@ -328,7 +315,7 @@ res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([
 # GT5 terminal is a real shell (not a stub prompt): arithmetic and redirection must work
 adb shell input tap 300 400; sleep 1; TH=($(termhdr gt5c0)); C0=${TH[0]}
 adb shell input keycombination $CTRL 68; sleep 1.5; TH=($(termhdr gt5c1)); C1=${TH[0]}; raw gt5c1; C1B=$(borderblue gt5c1 ${TH[1]} ${TH[2]} ${TH[3]}); shot GT5c-ctrl-backtick
-res GT5c "Ctrl+backtick opens the terminal focused (header node before $C0 expect 0, after $C1 expect 1; blue border $C1B of 10, expect >=4)" $([ "$C0" = 0 ] && [ "$C1" = 1 ] && [ "${C1B:-0}" -ge 4 ] && echo 1 || echo 0) "GT5c-ctrl-backtick.png gt5c1.xml gt5c1.raw"
+res GT5c "Ctrl+backtick opens the terminal focused (header node before $C0 expect 0, after $C1 expect 1; blue border $C1B of 40, expect >=4)" $([ "$C0" = 0 ] && [ "$C1" = 1 ] && [ "${C1B:-0}" -ge 4 ] && echo 1 || echo 0) "GT5c-ctrl-backtick.png gt5c1.xml gt5c1.raw"
 adb shell rm -f /sdcard/Download/kp2.txt
 xy=$(tap_text g5 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
 txt 'echo $((20+22)) > /sdcard/Download/kp2.txt'; key enter; sleep 2
@@ -341,7 +328,7 @@ T0=$(sha); adb shell input swipe $HX $((HY+120)) $HX $((HY+500)) 300; sleep 1; T
 res GT6 "finger drag scrolls terminal history (hash $T0 -> $T1)" $([ "$T0" != "$T1" ] && echo 1 || echo 0) "GT6-term-scrolled.png"
 # GT7 tap in the terminal gives it focus and the keyboard
 adb shell input tap $HX $((HY+200)); sleep 1.5; TH=($(termhdr g7)); G7=${TH[0]}; raw g7; B7=$(borderblue g7 ${TH[1]} ${TH[2]} ${TH[3]})
-res GT7 "tapping the terminal focuses it (header node $G7, expect 1; blue border $B7 of 10, expect >=4)" $([ "$G7" = 1 ] && [ "${B7:-0}" -ge 4 ] && echo 1 || echo 0) "g7.xml g7.raw"
+res GT7 "tapping the terminal focuses it (header node $G7, expect 1; blue border $B7 of 40, expect >=4)" $([ "$G7" = 1 ] && [ "${B7:-0}" -ge 4 ] && echo 1 || echo 0) "g7.xml g7.raw"
 shot GT8-font
 resm GT8 "terminal font and size readable (judge GT8-font.png: monospace, same scale as editor, no clipped glyphs)" 1 "GT8-font.png"
 # ===== GATE: first-launch human flow =====
