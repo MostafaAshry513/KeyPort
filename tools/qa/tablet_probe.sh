@@ -79,16 +79,28 @@ viewopen() { # file mime : explicit component, read grant (flag 1), content URI
   adb shell content read --uri "$u" 2>&1 | head -c 80 | tr '\n' ' ' > "$OUT/provider-read-$1.txt"; echo "provider read $1: $(cat $OUT/provider-read-$1.txt)" >> "$OUT/results.md"
   adb logcat -d -t 400 | grep -iE "KeyPort|app.keyport|Cannot read|Binary file|SecurityException|Permission Denial|FileNotFound" | tail -6 | cut -c1-240 >> "$OUT/view-diag.log"; echo "---- after $1" >> "$OUT/view-diag.log"; }
 # ---------------------------------------------------------------------------------------------
-# tablet_probe.sh - evidence pass for R15 (tablet width and split-screen) BEFORE any code change.
-# Two geometries, both set explicitly so the numbers do not depend on the runner's density:
-#   tablet      1600x2560 px @ density 240  -> 1067 x 1707 dp (comfortably past the 600dp breakpoint)
-#   split-like  1080x1100 px @ density 420  ->  411 x  419 dp (a phone's top half beside another app)
-# Rows are judged on the frames; the assertions only say the app is alive and the status bar is drawn.
+# tablet_probe.sh - evidence pass for R15 (tablet width and split-screen).
+# v2: runs adb root before the VIEW intents (v1 ran as shell, the DocumentsProvider refused the URI,
+# the "tablet" frames were the launcher), falls back to a plain start when VIEW does not land, and
+# prints the app's own "layout" logcat line for each geometry.
+# Geometries, set explicitly so the numbers do not depend on the runner's density:
+#   tablet      1600x2560 px @ density 240  -> 1067 x 1707 dp (well past the 600dp breakpoint)
+#   split-like  1080x1100 px @ density 420  ->  411 x  403 dp (a phone's top half beside another app)
 geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')" >> "$OUT/results.md"; }
-winbounds() { adb shell dumpsys window windows 2>/dev/null | grep -m3 -E "Window\{.*app.keyport" | sed 's/^ *//' | cut -c1-200 >> "$OUT/results.md"; }
+lay() { grep -o 'layout w=[^"]*' "$OUT/logcat-full.txt" | tail -3 | tr '\n' ' '; }   # the app's own layout line
+layres() { echo "layout line(s) $1: $(lay)" >> "$OUT/results.md"; }
+lastlay() { grep -o 'layout w=[^"]*' "$OUT/logcat-full.txt" | tail -1; }
 stcount() { texts "$1" >/dev/null 2>&1; grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/$1.xml" 2>/dev/null | wc -l; }
-tabs() { texts "$1" >/dev/null 2>&1; grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | tr '\n' '|' | cut -c1-300; }
+fg() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -c app.keyport.ide; }
+openf() { # file mime : VIEW when it lands, else a plain start so the frames still show the layout
+  viewopen "$1" "$2"; sleep 1
+  if [ "$(fg)" = 0 ] || ! grep -q "$1" "$OUT/vo.xml" 2>/dev/null; then
+    echo "VIEW did not land at this geometry, starting the activity directly" >> "$OUT/results.md"
+    adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 4
+  fi
+  for i in $(seq 1 10); do sleep 1; [ "$(fg)" = 1 ] && break; done; sleep 1; }
 
+adb root >/dev/null 2>&1; adb wait-for-device; sleep 3; echo "adb uid: $(adb shell id 2>&1 | head -1)" >> "$OUT/results.md"
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
@@ -100,35 +112,39 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; d
 
 # ---- geometry 1: tablet -------------------------------------------------------------------
 adb shell wm size 1600x2560 >/dev/null 2>&1; adb shell wm density 240 >/dev/null 2>&1; sleep 4
-geo tablet; winbounds
-viewopen lt.py text/x-python; sleep 2
-shot 400-tablet-editor; C1=$(stcount s400); echo "tablet editor status nodes: $C1 | texts: $(tabs s400)" >> "$OUT/results.md"
-ctrl b; sleep 2; shot 401-tablet-tree; C2=$(stcount s401); echo "tablet tree open status nodes: $C2 | texts: $(tabs s401)" >> "$OUT/results.md"
+adb shell am force-stop $PKG; sleep 1
+geo tablet
+openf lt.py text/x-python; sleep 2
+shot 400-tablet-editor; C1=$(stcount s400); layres tablet-editor
+ctrl b; sleep 2; shot 401-tablet-tree; C2=$(stcount s401); L1=$(lastlay); layres tablet-tree
 cshift p; sleep 2; shot 402-tablet-palette; key esc; sleep 1
-adb shell input keycombination $CTRL 55; sleep 2; shot 403-tablet-split; C3=$(stcount s403); echo "tablet split status nodes: $C3" >> "$OUT/results.md"
+adb shell input keycombination $CTRL 55; sleep 2; shot 403-tablet-split; C3=$(stcount s403); L2=$(lastlay); layres tablet-split
 adb shell input keycombination $CTRL 55; sleep 1
 adb shell input keycombination $CTRL 56; sleep 2; shot 404-tablet-settings; key esc; sleep 1
-res R15TAB-ALIVE "tablet 1067x1707dp: app alive, editor status bar drawn (nodes $C1), tree open keeps the status bar (nodes $C2), split shows $C3 status lines" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && [ "$C3" -ge 2 ] && echo 1 || echo 0) "400..404 png; layout judged on the frames"
-resm R15TAB-LAYOUT "tablet width: sidebar docked beside the editor (not floating over it), editor keeps most of the width, no clipped tab strip or menu bar, split panes side by side" 1 "400-tablet-editor, 401-tablet-tree, 403-tablet-split, 404-tablet-settings (REQUIRED)"
+echo "tablet status nodes: editor $C1 / tree $C2 / split $C3" >> "$OUT/results.md"
+res R15TAB-DOCK "tablet: sidebar docks beside the editor (layout line says side=dock) and the panel stays under 360dp" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[0-9][0-9]|2[0-9][0-9]|3[0-5][0-9])( |$)' && echo 1 || echo 0) "layout line: $L1"
+res R15TAB-SPLIT "tablet: Ctrl+backslash splits side by side (layout line says split=side), both panes draw a status bar (nodes $C3)" $(echo "$L2" | grep -q 'split=side' && [ "$C3" -ge 2 ] && echo 1 || echo 0) "layout line: $L2; 403-tablet-split.png"
+res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn at every step (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400..404 png"
+resm R15TAB-LAYOUT "tablet width: editor keeps most of the width beside a docked panel, tab strip and menu bar unclipped, palette and settings readable" 1 "400-tablet-editor, 401-tablet-tree, 402-tablet-palette, 403-tablet-split, 404-tablet-settings (REQUIRED)"
 
 # ---- geometry 2: split-screen-like short window --------------------------------------------
 adb shell wm size 1080x1100 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
-geo split-like; winbounds
-adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6
-for i in 1 2 3; do tapt anr1 'Wait|Close app|OK' || break; done
-viewopen lt.py text/x-python; sleep 2
-shot 410-short-editor; C4=$(stcount s410); echo "short editor status nodes: $C4 | texts: $(tabs s410)" >> "$OUT/results.md"
-ctrl b; sleep 2; shot 411-short-tree; C5=$(stcount s411)
+adb shell am force-stop $PKG; sleep 1
+geo split-like
+openf lt.py text/x-python; sleep 2
+shot 410-short-editor; C4=$(stcount s410); L3=$(lastlay); layres short-editor
+ctrl b; sleep 2; shot 411-short-tree; C5=$(stcount s411); layres short-tree
 cshift p; sleep 2; shot 412-short-palette; key esc; sleep 1
-adb shell input keycombination $CTRL 55; sleep 2; shot 413-short-split; C6=$(stcount s413)
+adb shell input keycombination $CTRL 55; sleep 2; shot 413-short-split; C6=$(stcount s413); L4=$(lastlay); layres short-split
 adb shell input keycombination $CTRL 55; sleep 1
-res R15SHORT-ALIVE "split-screen-like 411x419dp: app alive, editor status bar drawn (nodes $C4), tree open keeps it ($C5), split shows $C6 status lines" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
-resm R15SHORT-LAYOUT "short window: menu bar and tabs readable without eating the editor, status bar present, palette and tree usable, nothing clipped off the bottom" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
+res R15SHORT-LINE "short window: the layout line reports the short window (short=1) at this height" $(echo "$L3" | grep -q 'short=1' && echo 1 || echo 0) "layout line: $L3"
+res R15SHORT-ALIVE "short window: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
+resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, status bar present, palette and tree usable, nothing clipped off the bottom" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
 
 # ---- back to the runner's own geometry ------------------------------------------------------
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 4
 geo reset
-shot 420-reset; C7=$(stcount s420)
+shot 420-reset; C7=$(stcount s420); layres reset
 res R15TAB-RESTORE "after wm size/density reset the app still draws the editor (status nodes $C7) and is alive" $([ "$C7" -ge 1 ] && echo 1 || echo 0) "420-reset.png"
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
