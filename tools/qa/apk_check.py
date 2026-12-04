@@ -74,7 +74,7 @@ else:
     else:
         has = "application-debuggable" in rbt
         row("DBG1", "FAIL" if has else "PASS", "release apk debug flag: %s (a debuggable release would take a host address from the command line)" % ("present" if has else "absent"))
-if len(sys.argv) > 2:
+if len(sys.argv) > 2 and sys.argv[2]:
     ob = badge(sys.argv[2]); oc = cert(sys.argv[2])
     row("VER2", "INFO", "old: %s" % ob)
     if nb.get("code") and ob.get("code"):

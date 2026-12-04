@@ -152,7 +152,9 @@ cu() { local id n=0
 # (Files > Download > tap file > Open with KeyPort, Just once). A shell `am start -d content://media/...` does not hand KeyPort a read grant, so it is not used for opens.
 for f in ta.txt tb.txt; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
 viewi() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "files-$1"
-  tapt "vf-$1" "^$1\$" || tapt "vf2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 3
+  tapt "vf-$1" "^$1\$" || tapt "vf2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; CHOOSER_STUCK=0
+  # the system chooser sometimes keeps "Just once" disabled for a moment: tap it up to 3 times, stop when no "Open with" node remains
+  for k in 1 2 3; do tapt vonce '(?i)^just once$'; sleep 2; if texts vchk | grep -qi '^open with$'; then [ "$k" = 3 ] && CHOOSER_STUCK=1; else break; fi; done; sleep 3
   { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 selected() { # $1 dump, $2 name: 1 if the tab with this name exists and the editor shows that file's content (tab nodes carry no selected state)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -171,7 +173,9 @@ echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves
 # TV1: cold VIEW with NO saved session
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
+if [ "$S" != 1 ] && [ "${CHOOSER_STUCK:-0}" = 1 ]; then resn TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (chooser still open after 3 Just once taps, app never launched)" 0 "TV1.png"; else
 res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
+fi
 # TV5: the tab is named ta.txt and Recents shows the same name (close the tab, read the welcome screen)
 texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w; sleep 2; texts tv5 >/dev/null; shot TV5-recents
 RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml")
