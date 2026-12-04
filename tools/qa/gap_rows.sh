@@ -389,6 +389,10 @@ adb shell "run-as $PKG rm -f files/fs_ls files/fs_cat" 2>/dev/null
 line "ls $FSD > /data/data/$PKG/files/fs_ls 2>&1; cat $FSD/$FSF > /data/data/$PKG/files/fs_cat 2>&1"; sleep 3
 FSLS=$(adb shell "run-as $PKG cat files/fs_ls" 2>/dev/null | grep -c "$FSF"); FSCAT=$(adb shell "run-as $PKG cat files/fs_cat" 2>/dev/null | grep -c fsprobe-content)
 res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF ($FSLS, expect 1) and cat reads it ($FSCAT, expect 1). Today both are 0: Permission denied, and ls shows an empty folder" $([ "$FSLS" = 1 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0) "run-as files/fs_ls fs_cat"
+# 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
+FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
+FSBN=$(grep -o 'Folders look empty\|Allow all files access' "$OUT/fsb.xml" | wc -l)
+res GAP-FS-BANNER-GRANTED "access granted, project folder open and readable (cat $FSCAT, expect 1): the terminal header is up ($FSBH, expect 1+) and no all-files banner or Allow link shows (nodes $FSBN, expect 0)" $([ "$FSBH" -ge 1 ] && [ "$FSBN" = 0 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0) "fsb.xml"
 # 5 REVOKE: take the grant away while the app is running: the shell loses access, and nothing crashes.
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny; sleep 3
 alive || adb shell am start -n $PKG/.MainActivity >/dev/null
