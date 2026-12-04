@@ -24,23 +24,24 @@ The row scripts now carry split MANUAL visual rows, so the next gate reports mor
 | --- | --- | --- |
 | `stack_restore_rows` | 11 | 9 PASS + 2 MANUAL |
 | `completion_ime_rows` | 10 | 8 PASS + 2 MANUAL |
+| `merged_flip_rows` | 18 | 14 PASS + 4 MANUAL |
 
 The figures for runs 47239435075 and 47239441607 stay as recorded above (9/9, and 8 PASS / 1 MANUAL / 0 FAIL). When citing the next gate, use the form "11 rows, 9 PASS / 2 MANUAL / 0 FAIL".
 
 ## Visual clauses QA has not judged yet
 
-Three PASS rows carry a visual clause whose frames QA has not seen. QA is splitting each into its own MANUAL row:
+Three PASS rows carried a visual clause whose frames QA has not seen. The clauses are now split into their own MANUAL rows (in this branch's scripts), so each PASS covers only its asserted part and the picture judgement is a separate, unjudged MANUAL row:
 
-| Row | Script | Visual clause |
-| --- | --- | --- |
-| KPINSET-IME | `stack_restore_rows` | no stale blank band in `kpinset-ime-after.png`, and `kpinset-ime-port-after.png` draws sp.py |
-| SETTINGS-IME-TERM | `stack_restore_rows` | the `zqx` echo in the terminal, from `term-ime-after.png` |
-| IME-EOF-LAND | `completion_ime_rows` | popup above the caret with at least two items readable, caret row visible, not clipped by the IME or the tab strip |
+| PASS row | Script | Split-out MANUAL row | Visual clause |
+| --- | --- | --- | --- |
+| KPINSET-IME | `stack_restore_rows` | KPINSET-IME-VIS | no stale blank band in `kpinset-ime-after.png`, `kpinset-ime-port-after.png` draws sp.py, full panel beside a visible editor |
+| SETTINGS-IME-TERM | `stack_restore_rows` | SETTINGS-IME-TERM-VIS | the `zqx` echo in the terminal, from `term-ime-after.png` |
+| IME-EOF-LAND | `completion_ime_rows`, `merged_flip_rows` | ACCEPT-IME-EOF-LAND-VIS | popup above the caret with at least two items readable, caret row visible, not clipped by the IME or the tab strip |
 
-Until the split lands and the frames are judged, those PASSes cover only the asserted part (IME state, caret status, saved-file greps). The visual part is unproven, so none of the three is visual evidence yet.
+The three `-VIS` rows are MANUAL and unjudged until QA sees the frames, so the visual part of those behaviours is still unproven. They never count as Verified.
 
 ## Where the scripts live
 
-`tools/qa/stack_restore_rows.sh`, `tools/qa/completion_ime_rows.sh` and the `Tested build` anchor step in `.github/workflows/qa-split.yml` are on `kp-qa-work`, not on main yet. A gate is dispatched from that branch against an APK built from main, which is what makes the `Tested build` line the only tie between the rows and a commit.
+`tools/qa/stack_restore_rows.sh`, `tools/qa/completion_ime_rows.sh` and the `Tested build` anchor step in `.github/workflows/qa-split.yml` land on main with this branch. Until then they lived on `kp-qa-work` only. A gate is dispatched from the harness branch (or from main once merged) against an APK built from the branch under test, so the run's head is the harness and the `Tested build` line is the tie between the rows and a commit.
 
 MANUAL rows are screenshot judgements and never count as Verified.
