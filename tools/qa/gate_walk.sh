@@ -126,6 +126,7 @@ ctrl s; sleep 3; adb exec-out cat /sdcard/Documents/kpproj/gate.py > "$OUT/dev-g
 AR=$(grep -c 'مرحبا' "$OUT/dev-gate.py" 2>/dev/null)
 res W12-ARABIC-SAVED "the Arabic line typed in the editor is saved intact (device copy of gate.py holds the Arabic word: $AR match, expect 1)" $([ "${AR:-0}" -ge 1 ] && echo 1 || echo 0) "dev-gate.py W12-arabic.png"
 
+if [ -z "$GATE_WALK_ONLY" ]; then
 if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
   bash "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap" > "$OUT/gap.log" 2>&1; GRC=$?
   GF=$(grep -c '| FAIL |' "$OUT/gap/results.md" 2>/dev/null); GP=$(grep -c '| PASS |' "$OUT/gap/results.md" 2>/dev/null); GM=$(grep -c '| MANUAL |' "$OUT/gap/results.md" 2>/dev/null)
@@ -144,6 +145,9 @@ for s in $SCRIPTS; do
   [ "$rc" = 0 ] || REGRC=1
 done
 res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM)" $([ "$REGRC" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log"
+else
+  echo "gate_walk: GATE_WALK_ONLY set, gap_rows (W13) and the regression scripts (W14) run as separate parallel jobs; the aggregator job computes W13/W14" >> "$OUT/frames.txt.note"
+fi
 
 P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
 FR=$(wc -l < "$OUT/frames.txt" | tr -d ' ')
