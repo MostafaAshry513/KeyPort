@@ -1249,7 +1249,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
                                 }
-                                if (AllFilesAccess.needsBanner(android.os.Build.VERSION.SDK_INT, allFilesOk)) {
+                                if (AllFilesAccess.needsBanner(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath())) {
                                     Row(Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Folders look empty: the terminal needs All files access (permission).", color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
                                         Text("Allow all files access", color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
