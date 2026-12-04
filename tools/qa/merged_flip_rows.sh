@@ -215,17 +215,22 @@ resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate 
 # direction must add exactly one "A." and one "A.mro".
 # The saved file is the signal, so the read has to wait for the save. Run 47283193428 read the counts right after a
 # rotation and got 0 and 0, then the same two edits turned up in the next phase's numbers (+2 and +2): the ctrl+s had
-# not flushed yet. savedcnt re-issues ctrl+s and re-reads until a count moves (up to 15 s). The assertions are
-# unchanged - a save that really fails still leaves the deltas at 0 and still fails the row.
-savedcnt() { # savedcnt <prevA> <prevM> -> "a m"
+# not flushed yet. The retry is BOUNDED (15 x 1 s, re-issuing ctrl+s); if the file never moves the counts stay put and
+# the row still fails, so a real zero-commit bug cannot pass. Every phase prints its before/after counts, the retries
+# it took, the 'A.mroA.' grep (must be 0: a window that survived at stale coordinates commits into the A. line), and
+# sp.py's size and mtime after the save.
+acnt()  { adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+mcnt()  { adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+badcnt(){ adb shell grep -c 'A\.mroA\.' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'; }
+statline() { adb shell "stat -c '%s %Y' /sdcard/Documents/kpproj/sp.py" 2>/dev/null | tr -d '\r'; }
+savedcnt() { # savedcnt <prevA> <prevM> -> "a m tries"
   local pa=$1 pm=$2 a m i
   for i in $(seq 1 15); do
-    a=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
-    m=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
-    if [ "${a:-0}" != "$pa" ] || [ "${m:-0}" != "$pm" ]; then echo "${a:-0} ${m:-0}"; return; fi
+    a=$(acnt); m=$(mcnt)
+    if [ "${a:-0}" != "$pa" ] || [ "${m:-0}" != "$pm" ]; then echo "${a:-0} ${m:-0} $i"; return; fi
     ctrl s; sleep 1
   done
-  echo "${a:-0} ${m:-0}"
+  echo "${a:-0} ${m:-0} 15"
 }
 port; sleep 2
 ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
@@ -236,7 +241,8 @@ adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain n
 adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
 adb shell input keyevent 66; sleep 1.2                   # commit -> A.mro
 port; sleep 2; ctrl s; sleep 3
-read -r FA1 FM1 <<< "$(savedcnt "${FA0:-0}" "${FM0:-0}")" 
+read -r FA1 FM1 TR1 <<< "$(savedcnt "${FA0:-0}" "${FM0:-0}")"
+B1=$(badcnt); ST1=$(statline)
 # other direction: popup up in landscape, rotate to portrait
 land; sleep 2; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-land-before
 port; sleep 3; shot rot-rt-port
@@ -244,9 +250,10 @@ adb shell input keyevent 66; sleep 1.2
 adot; sleep 4; shot rot-rt-port-retrigger
 adb shell input keyevent 66; sleep 1.2
 ctrl s; sleep 3
-read -r FA2 FM2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")" 
+read -r FA2 FM2 TR2 <<< "$(savedcnt "${FA1:-0}" "${FM1:-0}")"
+B2=$(badcnt); ST2=$(statline)
 D1A=$((FA1-FA0)); D1M=$((FM1-FM0)); D2A=$((FA2-FA1)); D2M=$((FM2-FM1))
-res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it - file deltas port->land: 'A.' +$D1A, 'A.mro' +$D1M (expect 1 and 1; a window that survived at stale coordinates commits instead, giving 'A.mroA.' and no new 'A.' line) -> popup open -> port: same two conditions, deltas 'A.' +$D2A, 'A.mro' +$D2M (expect 1 and 1); totals '$FA2' 'A.' and '$FM2' 'A.mro' lines in sp.py" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
+res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it. phase 1 port->land: before A.=$FA0 mro=$FM0, after A.=$FA1 mro=$FM1 (deltas +$D1A +$D1M, expect 1 and 1; ctrl+s retries $TR1 of 15; 'A.mroA.' lines $B1, expect 0; sp.py size/mtime '$ST1') -> popup open -> port: before A.=$FA1 mro=$FM1, after A.=$FA2 mro=$FM2 (deltas +$D2A +$D2M, expect 1 and 1; retries $TR2 of 15; 'A.mroA.' lines $B2, expect 0; sp.py size/mtime '$ST2')" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && [ "${B1:-1}" = 0 ] && [ "${B2:-1}" = 0 ] && [ -n "$ST1" ] && [ -n "$ST2" ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).
