@@ -352,6 +352,12 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
         float edgeInset = dp * 4;
         panelX = Math.max(edgeInset, Math.min(panelX, editor.getWidth() - width - edgeInset));
         setMaxHeight((int) restY);
+        // The clamp above is the whole point of this branch, so the app states the resulting geometry: the
+        // ACCEPT-SIDE-RIGHT row reads the last popup-pos line out of logcat and reports the right margin as a
+        // measured number instead of someone measuring pixels in the frame.
+        android.util.Log.i("KeyPort", "popup-pos x=" + (int) panelX + " w=" + width + " editorW=" + editor.getWidth()
+                + " right=" + ((int) panelX + width) + " margin=" + (editor.getWidth() - ((int) panelX + width))
+                + " inset=" + (int) edgeInset + " flipped=" + flippedAbove);
         setLocation((int) panelX + editor.getOffsetX(), (int) panelY + editor.getOffsetY());
         setSize(width, height);
     }
