@@ -131,7 +131,7 @@ echo ls-Documents; ls /sdcard/Documents
 echo storage-ls; ls /storage/emulated/0/Documents/kpproj
 FSEOF
 adb push /tmp/fs.sh /data/local/tmp/fs.sh >/dev/null; adb shell "run-as $PKG sh -c 'cat /data/local/tmp/fs.sh > files/fs.sh'"
-line "sh $PF/fs.sh > $PF/fs.out 2>&1"; sleep 4
+sleep 3; line "cd; sh fs.sh > fs.out 2>&1"; sleep 5
 adb shell "run-as $PKG cat files/fs.out" 2>/dev/null | tr -d '\r' > "$OUT/fs-out.txt"; shot term-fs
 LSRC=$(grep -c '^gate.py$' "$OUT/fs-out.txt"); CATOK=$(grep -c 'return 1' "$OUT/fs-out.txt"); WRC=$(grep -o 'write-rc=[0-9]*' "$OUT/fs-out.txt" | head -1)
 res TERM-FS-READ "from the terminal shell (the app's own process) in the picked project folder /sdcard/Documents/kpproj: ls shows gate.py ($LSRC, expect 1), cat reads its content ($CATOK, expect 1), writing a file gives $WRC (expect write-rc=0). See fs-out.txt for the exact errors (id, pwd, HOME, ls -ld). A FAIL means the shell cannot reach the user's project files" $([ "$LSRC" = 1 ] && [ "$CATOK" = 1 ] && [ "$WRC" = "write-rc=0" ] && echo 1 || echo 0) "fs-out.txt term-fs.png"
