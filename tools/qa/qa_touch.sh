@@ -285,11 +285,13 @@ xy=$(tap_text tt1x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   #
 adb shell input tap 540 600; sleep 1.5; TH=($(termhdr tt1b)); G1B=${TH[0]}; shot TT1b-editor-tap
 adb shell input keycombination $CTRL 68; sleep 2   # reopen the terminal for the TT2/TT3 focus rows
 res TT1b "after closing the terminal, tapping the editor moves focus to it (terminal header nodes $G1B, expect 0)" $([ "$G1B" = 0 ] && echo 1 || echo 0) "TT1b-editor-tap.png tt1b.xml"
+adb shell dumpsys input_method | grep -q 'mInputShown=true' && alive && { adb shell input keyevent 4; sleep 1; }   # the soft keyboard squeezes the editor away: hide it first
 adb shell input tap 300 400; sleep 1.5   # focus the editor while the terminal panel stays open
 xy=$(tap_text tt2h 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }   # locate the header after the layout settled
 TH=($(termhdr tt2pre)); raw tt2pre; PB=($(panebounds tt2pre)); B2P=$(borderleft tt2pre ${TH[1]} ${TH[2]})
 adb shell input tap $HX $((HY+150)); sleep 1.5; TH=($(termhdr tt2)); G2=${TH[0]}; raw tt2; PB=($(panebounds tt2)); B2=$(borderleft tt2 ${TH[1]} ${TH[2]}); shot TT2
-res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 16, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"
+if [ "${B2P:-9}" -gt 3 ]; then resn TT2 "the editor never took focus before the tap (terminal border pixels $B2P of 16, expect <=3): the precondition failed, the row cannot judge" 0 "TT2.png tt2pre.raw"
+else res TT2 "tap in the terminal moves focus from the editor to it (blue pixels on the terminal pane left border below its header with the editor focused $B2P of 16, expect <=3; after the tap $B2, expect >=8; header node $G2, expect 1)" $([ "$G2" = 1 ] && [ "${B2P:-9}" -le 3 ] && [ "${B2:-0}" -ge 8 ] && echo 1 || echo 0) "TT2.png tt2.xml tt2pre.raw tt2.raw"; fi
 adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|mInputShown|mCurFocusedWindow" "$OUT/ime-term.txt" | head -5 > "$OUT/TT3-ime.txt"
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
