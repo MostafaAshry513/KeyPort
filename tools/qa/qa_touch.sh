@@ -325,7 +325,8 @@ res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (e
 # GT6 terminal drag scroll: fill the terminal, then swipe down inside it; the screen must change
 for i in $(seq 1 60); do txt "echo line$i"; key enter; done; sleep 1
 xy=$(tap_text g6 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }
-T0=$(sha); adb shell input swipe $HX $((HY+120)) $HX $((HY+500)) 300; sleep 1; T1=$(sha); shot GT6-term-scrolled
+SY=$((HY+120)); xyb=$(tap_text g6b "Allow all files access") && SY=$((${xyb#* }+60))   # the all-files banner sits under the header: start the swipe below it, inside the pane
+T0=$(sha); adb shell input swipe $HX $SY $HX $((SY+380)) 300; sleep 1; T1=$(sha); shot GT6-term-scrolled
 res GT6 "finger drag scrolls terminal history (hash $T0 -> $T1)" $([ "$T0" != "$T1" ] && echo 1 || echo 0) "GT6-term-scrolled.png"
 # GT7 tap in the terminal gives it focus and the keyboard
 adb shell input tap $HX $((HY+200)); sleep 1.5; TH=($(termhdr g7)); G7=${TH[0]}; raw g7; B7=$(borderblue g7 ${TH[1]} ${TH[2]} ${TH[3]})
