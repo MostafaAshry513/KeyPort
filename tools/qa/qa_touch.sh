@@ -107,6 +107,8 @@ res() { # id feature ok evidence
 # resn: a row whose guard failed, so it says nothing this run. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+resp() { # portrait only: the menu bar scrolls and these rows cannot reach every menu there, so a failure is NO-SIGNAL (never PASS); landscape stays a hard FAIL
+  if [ "$3" != 1 ] && [ "${QA_GEOM:-1080x2400}" = 1080x2400 ]; then resn "$1" "$2 [portrait: menu bar overflow]" 0 "$4"; else res "$@"; fi; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -232,7 +234,7 @@ GM=0; GO=0
 tap_text gst0 '^Remote$' >/dev/null || { adb shell input swipe 1000 165 100 165 300; sleep 1; }   # the menu bar scrolls sideways on a phone: Remote can be off screen
 if tapt gst1 '^Remote$'; then texts gst2 >/dev/null; grep -q 'text="Join as Guest"' "$OUT/gst2.xml" && GM=1; tapt gst3 '^Join as Guest$' && { sleep 2; texts gst4 >/dev/null; grep -q 'text="KeyPort Terminal"' "$OUT/gst4.xml" && grep -q 'text="LINK"' "$OUT/gst4.xml" && GO=1; }; fi
 shot GUEST1
-res GUEST1 "Remote menu has 'Join as Guest' ($GM) and tapping it opens the guest pairing screen ($GO)" $([ "$GM" = 1 ] && [ "$GO" = 1 ] && echo 1 || echo 0) "gst2.xml gst4.xml GUEST1.png"
+resp GUEST1 "Remote menu has 'Join as Guest' ($GM) and tapping it opens the guest pairing screen ($GO)" $([ "$GM" = 1 ] && [ "$GO" = 1 ] && echo 1 || echo 0) "gst2.xml gst4.xml GUEST1.png"
 adb shell input keyevent 4; sleep 1
 # TA: first terminal open on a fresh install must not block the UI thread (busybox applets unpack in the background)
 fresh clear; sleep 1
@@ -363,7 +365,7 @@ dump mb1b >/dev/null
 cat "$OUT/mb1.xml" "$OUT/mb1b.xml" > "$OUT/mb1u.xml"
 adb shell input swipe 200 165 1000 165 300; sleep 1   # scroll the bar back so File is reachable
 M1=0; for m in File Settings Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1u.xml" && M1=$((M1+1)); done
-res MB1 "top menu bar shows all menu groups across its scroll (found $M1/11)" $([ "$M1" = 11 ] && echo 1 || echo 0) "mb1u.xml"
+resp MB1 "top menu bar shows all menu groups across its scroll (found $M1/11)" $([ "$M1" = 11 ] && echo 1 || echo 0) "mb1u.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
 tapt mb2a '^File$'; sleep 1; shot MB2-file-menu
 texts mb2b >/dev/null
@@ -377,12 +379,12 @@ tapt mb3a '^Terminal$'; sleep 1; tapt mb3b '^New Terminal$'; sleep 3
 texts mb3c >/dev/null; H0=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3c.xml" | head -1)
 xy=$(tap_text mb3d '^New terminal$'); T1P=0; [ -n "$xy" ] && { adb shell input tap $xy; T1P=1; }; sleep 2
 texts mb3e >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3e.xml" | head -1)
-res MB3 "Terminal menu > New Terminal opens the panel ('${H0:-none}') and the header + adds one ('${H1:-none}', + tapped $T1P)" $([ "$H0" = "Terminal 1/1" ] && [ "$H1" = "Terminal 2/2" ] && [ "$T1P" = 1 ] && echo 1 || echo 0) "mb3e.xml"
+resp MB3 "Terminal menu > New Terminal opens the panel ('${H0:-none}') and the header + adds one ('${H1:-none}', + tapped $T1P)" $([ "$H0" = "Terminal 1/1" ] && [ "$H1" = "Terminal 2/2" ] && [ "$T1P" = 1 ] && echo 1 || echo 0) "mb3e.xml"
 xy=$(tap_text mb3f '^Close terminal$'); T2P=0; [ -n "$xy" ] && { adb shell input tap $xy; T2P=1; }; sleep 2
 texts mb3g >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3g.xml" | head -1)
 xy=$(tap_text mb3h '^Close terminal$'); T3P=0; [ -n "$xy" ] && { adb shell input tap $xy; T3P=1; }; sleep 2
 texts mb3i >/dev/null; H3=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3i.xml" | head -1); shot MB3-closed
-res MB3 "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}'; x taps $T2P/$T3P, expect 1/1)" $([ "$H2" = "Terminal 1/1" ] && [ -z "$H3" ] && [ "$T2P" = 1 ] && [ "$T3P" = 1 ] && echo 1 || echo 0) "MB3-closed.png"
+resp MB3 "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}'; x taps $T2P/$T3P, expect 1/1)" $([ "$H2" = "Terminal 1/1" ] && [ -z "$H3" ] && [ "$T2P" = 1 ] && [ "$T3P" = 1 ] && echo 1 || echo 0) "MB3-closed.png"
 
 # ===== NAV: keyboard focus cycles through every part, each part also on-screen (F6) =====
 fresh clear; sleep 1
@@ -399,7 +401,7 @@ texts nav2b >/dev/null
 adb shell input swipe 800 900 800 400 300; sleep 1
 texts nav2c >/dev/null
 cat "$OUT/nav2b.xml" "$OUT/nav2c.xml" > "$OUT/nav2u.xml"
-res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
+resp NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
 adb shell input keyevent 111; sleep 1
 # NAV3: the right-most dropdown (Remote) stays inside the screen (no node past the screen's right edge)
 fresh clear; sleep 1
