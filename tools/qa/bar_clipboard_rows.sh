@@ -180,14 +180,15 @@ resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.p
 
 # BAR-CLIP-COPY: Ctrl+C in the palette puts the query on the system clipboard. Proven by pasting it into the
 # editor, whose Ctrl+V reads the same clipboard, and by reading the editor's own text node afterwards.
-# Sentinel first, so a clipboard that already holds 'copy6z' from an earlier run cannot make this row pass: copy the
-# document (which carries 'sent9') with the editor's own Ctrl+A / Ctrl+C, then undo it back out of the document so
-# the sentinel lives only on the clipboard. If the palette copy does nothing, the paste below brings 'sent9' back.
+# Sentinel first, so a clipboard that already holds 'copy6z' from an earlier run cannot make this row pass. It goes
+# on the clipboard through the find field, never through the document: a Ctrl+Z over a typed document line undoes one
+# character at a time and would leave "sent" in the fixture. Esc closes the find bar again, so the document is
+# untouched and must not carry the sentinel. If the palette copy below does nothing, the paste brings 'sent9' back.
 barclose; tapup; sleep 1
-park
+ctrl f; sleep 2
 txt "sent9"; sleep 1
 ctrl a; sleep 1; ctrl c; sleep 1
-ctrl z; sleep 1
+adb shell input keyevent 111; sleep 1
 S0=$(hasc sent9)
 palreset; txt "copy6z"; sleep 1
 SRC=$(hasex copy6z)
