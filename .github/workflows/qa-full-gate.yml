@@ -184,6 +184,7 @@ jobs:
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
         run: |
+          set +e
           EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
           out=aggregate.md; BAD=0
           printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n' > $out
