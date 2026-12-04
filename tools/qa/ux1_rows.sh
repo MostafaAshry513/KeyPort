@@ -102,10 +102,13 @@ resm UX1-MENU "every menu group in landscape/portrait fits above the nav bar (ux
 land; palcmd "Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
 tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
 resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png"
-# UX-WELCOME: first launch shows Welcome once; closing it leaves a blank tab; restart does not bring it back
-fresh clear; sleep 3; shot ux1-welcome-first; ctrl w; sleep 1.5; shot ux1-welcome-closed
+# UX-WELCOME: first launch shows Welcome once; closing it leaves an EMPTY editor (no tab, none created, none respawns); restart does not bring one back
+fresh clear; sleep 3; shot ux1-welcome-first; texts uw0 >/dev/null; W0=$(grep -c 'text="Welcome"' "$OUT/uw0.xml")
+ctrl w; sleep 1.5; shot ux1-welcome-closed; texts uw1 >/dev/null; T1=$(grep -c 'text="untitled.txt"\|text="Welcome"' "$OUT/uw1.xml")
+sleep 4; texts uw2 >/dev/null; T2=$(grep -c 'text="untitled.txt"\|text="Welcome"' "$OUT/uw2.xml"); shot ux1-welcome-closed-4s
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-second-launch
-resm UX1-WELCOME "Welcome on first launch only; ctrl+w closes it to a blank tab; second launch shows none (ux1-welcome-*.png)" 1 "see ux1-welcome-*.png"
+texts uw3 >/dev/null; T3=$(grep -c 'text="untitled.txt"\|text="Welcome"' "$OUT/uw3.xml")
+res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); Ctrl+W then leaves an EMPTY editor: no 'untitled.txt' or 'Welcome' tab node right after ($T1, expect 0) and 4 s later ($T2, expect 0, so nothing respawns); after a restart there is still none ($T3, expect 0)" $([ "${W0:-0}" -ge 1 ] && [ "$T1" = 0 ] && [ "$T2" = 0 ] && [ "$T3" = 0 ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
 # Welcome in landscape: never-show link visible without scrolling; tap it, restart: no Welcome
 fresh clear; land; sleep 4; shot ux1-welcome-land; tapt nv "(?i)show this again|never show|don.t show"; sleep 1.5; shot ux1-welcome-neverTapped
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-after-never
