@@ -62,6 +62,7 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 raw() { adb exec-out screencap > "$OUT/$1.raw"; }
 diffraw() { python3 - "$OUT/$1.raw" "$OUT/$2.raw" <<'PYX'
@@ -113,7 +114,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 fresh clear
 # open the project folder through the picker (the user's real path), edit and save gate.py THROUGH THE APP so one file is app-written
 for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts o$try >/dev/null 2>&1; grep -q 'gate\.py' "$OUT/o$try.xml" && break
 done
 tapt t '^ *gate\.py$'; sleep 4; adb shell input tap 1200 400; sleep 1; txt "z"; ctrl s; sleep 2
