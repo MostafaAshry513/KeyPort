@@ -56,7 +56,7 @@ for O in port land; do
   res RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard $U, keyboard hidden mid-line (resize), the whole sequence takes well under the 3 s cap; keyboard after ($D), rest typed + Enter: one command ran and wrote its text ('${F:-nothing}', expect 'first'); keyboard up before ($U, expect up) so the resize really happened" $([ "$F" = first ] && [ "$U" = up ] && echo 1 || echo 0) "/sdcard/Download/rz.txt RZ-$O.png"
 
   # RESIZE-CAP: partial line, resize pending for more than 3 s with no Enter: the pane must converge (stty size follows the new, taller pane), app alive.
-  open_ready $O; B=$(ssize ssb.txt); txt "echo x"; hideime; sleep 5; key enter; sleep 1; A=$(ssize ssa.txt)
+  open_ready $O; B=$(ssize ssb.txt); txt "echo x"; hideime; sleep 5; key enter; sleep 1; A=$(ssize ssa.txt); shot CAP-$O
   BR=${B%% *}; AR=${A%% *}
   res RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): afterwards stty size is '$A' vs '$B' with the keyboard up: more rows (expect $AR > $BR), app alive" $([ -n "$AR" ] && [ -n "$BR" ] && [ "$AR" -gt "$BR" ] 2>/dev/null && echo 1 || echo 0) "ssb.txt ssa.txt"
 
