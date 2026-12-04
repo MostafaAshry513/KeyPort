@@ -174,6 +174,12 @@ openf || { safopen; openf; }
 want_close; sleep 2
 L5=$(lastlay); M1=$(lastmenu); shot 430-land-row; layres landscape; echo "menu row landscape (sidebar closed): $M1" >> "$OUT/results.md"
 CW=$(echo "$M1" | grep -o 'content=[0-9]*' | cut -d= -f2); WW=$(echo "$M1" | grep -o ' w=[0-9]*' | cut -d= -f2 | tr -d ' w='); RW=$(echo "$M1" | grep -o 'row=[0-9]*' | cut -d= -f2)
+# A cold start can read the line before the groups are positioned, which would leave content empty or 0. That is
+# not a layout failure, so read it once more after the groups have had time to lay out.
+if [ -z "$CW" ] || [ "$CW" = 0 ]; then
+  sleep 2; M1=$(lastmenu); echo "menu row landscape, second read: $M1" >> "$OUT/results.md"
+  CW=$(echo "$M1" | grep -o 'content=[0-9]*' | cut -d= -f2); WW=$(echo "$M1" | grep -o ' w=[0-9]*' | cut -d= -f2 | tr -d ' w='); RW=$(echo "$M1" | grep -o 'row=[0-9]*' | cut -d= -f2)
+fi
 # content is the eleven groups' own width (each group's x + width inside the row), so w == content means the row
 # wrapped its content and w > content means it filled the cap. row= is the scrollable node's own width, which a
 # scroll container always reports as min(content, cap): diagnosis only, never the thing to compare.
