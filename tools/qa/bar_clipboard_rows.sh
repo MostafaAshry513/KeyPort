@@ -218,7 +218,10 @@ F1=$(hasex item); F2=$(hasex b); FI=$(status fin)
 res BAR-FIND-SEL "find bar, find text 'item' -> Ctrl+A -> typed 'b': the find field holds 'b' (nodes exactly 'b'=$F2 expect 1) and 'item' is gone (nodes exactly 'item'=$F1 expect 0; an appending app searches 'itemb'); the editor is still alive with a caret read (status '$FI', expect a Ln/Col read)" $([ "$F1" = 0 ] && [ "$F2" = 1 ] && echo "$FI" | grep -q 'Ln ' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
 
 # BAR-FIND-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the find field.
-ctrl f; sleep 1; txt "item"; sleep 1
+# The find bar keeps its text between rows (BAR-FIND-SEL above leaves 'b' in it), so clear it first: typing 'item'
+# into a field that still holds 'b' gives 'bitem', and the precondition below would fail for the wrong reason.
+ctrl f; sleep 1; ctrl a; sleep 1; adb shell input keyevent 67; sleep 1
+txt "item"; sleep 1
 G0=$(hasex item)
 ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
