@@ -229,18 +229,18 @@ fi
 # Verdict from the app: after Ctrl+Home the caret is on Ln 1; after a fling of ~700 px at speed the view is thousands of
 # px down; a tap at a fixed point then lands on a line far from the top (Ln 40+). A snap back to offset 240 lands it near Ln 15.
 midglide() { local gap=$1 tag=$2 ln
-  adb shell input keycombination $CTRL 122; sleep 1.5; hideime
+  adb shell input keycombination $CTRL 122; sleep 1.2; for d in 1 2 3 4 5; do key down; done; hideime
   adb shell input swipe 1400 900 1400 200 50; sleep $gap; adb shell input tap 1400 500; sleep 1.5; hideime
   texts $tag >/dev/null; ln=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/$tag.xml" | head -1 | tr -dc '0-9'); echo ${ln:-0}; }
 MG1=$(midglide 0.10 mg1); MG2=$(midglide 0.20 mg2); MG3=$(midglide 0.30 mg3)
 # a second swipe in the glide, then a tap after both have settled
-adb shell input keycombination $CTRL 122; sleep 1.5; hideime
+adb shell input keycombination $CTRL 122; sleep 1.2; for d in 1 2 3 4 5; do key down; done; hideime
 adb shell input swipe 1400 900 1400 200 50; sleep 0.2; adb shell input swipe 1400 900 1400 200 50; sleep 4; adb shell input tap 1400 500; sleep 1.5; hideime
 texts mg4 >/dev/null; MG4=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/mg4.xml" | head -1 | tr -dc '0-9'); MG4=${MG4:-0}; shot gap-fling-midglide
 if [ "${FT2:-0}" -lt 1 ]; then
   resn GAP-FLING-MIDGLIDE "fl.py is not the active tab (tab nodes $FT2, expect 1+); setup failed, no verdict" 0 "ft-tab.xml"
 else
-  res GAP-FLING-MIDGLIDE "after Ctrl+Home (caret on Ln 1) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (each expect >= 40); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; not an assertion until red on main" $(python3 -c "print(1 if min($MG1,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
+  res GAP-FLING-MIDGLIDE "after Ctrl+Home and five Down presses (caret on Ln 6, the line the probe's jumps to offset 240 were logged with: 6 rows x 60 px - 2 top rows = 240; v10 had the caret on Ln 1 and passed on main) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (each expect >= 40); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; not an assertion until red on main" $(python3 -c "print(1 if min($MG1,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
 fi
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
