@@ -180,7 +180,7 @@ resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.p
 
 # BAR-CLIP-COPY: Ctrl+C in the palette puts the query on the system clipboard. Proven by pasting it into the
 # editor, whose Ctrl+V reads the same clipboard, and by reading the editor's own text node afterwards.
-# Sentinel first, so a clipboard that already holds 'copy6z' from an earlier run cannot make this row pass. It goes
+# Sentinel first, so a clipboard left over from an earlier run cannot make this row pass. It goes
 # on the clipboard through the find field, never through the document: a Ctrl+Z over a typed document line undoes one
 # character at a time and would leave "sent" in the fixture. Esc closes the find bar again, so the document is
 # untouched and must not carry the sentinel. If the palette copy below does nothing, the paste brings 'sent9' back.
@@ -210,7 +210,7 @@ ctrl a; sleep 1; ctrl v; sleep 1
 P1=$(hasex "$CPQ"); P0=$(hasex old9)
 ctrl v; sleep 1
 P2=$(hasex "$CPQ$CPQ")
-res BAR-CLIP-PASTE "palette query 'old9' -> Ctrl+A -> Ctrl+V: the paste replaces the selection (a node is exactly the clipboard query '$CPQ'=$P1 expect 1, and no node is exactly 'old9'=$P0 expect 0) -> Ctrl+V again with no selection appends (a node is exactly '$CPQ$CPQ'=$P2 expect 1); an app that ignored the selection gives 'old9copy6z'" $([ "$P1" = 1 ] && [ "$P0" = 0 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+res BAR-CLIP-PASTE "palette query 'old9' -> Ctrl+A -> Ctrl+V: the paste replaces the selection (a node is exactly the clipboard query '$CPQ'=$P1 expect 1, and no node is exactly 'old9'=$P0 expect 0) -> Ctrl+V again with no selection appends (a node is exactly '$CPQ$CPQ'=$P2 expect 1); an app that ignored the selection would leave 'old9' followed by the pasted query, 'old9$CPQ'" $([ "$P1" = 1 ] && [ "$P0" = 0 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
 
 # BAR-FIND-SEL: the find field takes the same chords. Ctrl+A then a typed character replaces the find text,
 # and the search re-runs on the new text instead of the old.
