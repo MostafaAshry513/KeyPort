@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# KeyPort R12 remote language-server QA rows (adb on an emulator; the TypeScript server runs on the CI runner's
+# throwaway sshd, a real Linux host with a real node + typescript-language-server - never the user's VPS).
+# Usage: r12_rows.sh app-debug.apk outdir
+# Each step asserts through the accessibility tree (uiautomator dump: tab titles, status bar "Ln x, Col y",
+# toasts) and the server-side file over ssh, and fails if the app died or logcat shows a crash.
+# The fixtures are rewritten on every run (RENAME and FORMAT mutate them), so the rows are re-runnable.
+# Rows: R12PRE R12INSTALL R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT (TypeScript), R12-GO-DIAG R12-GO-DEF (Go).
+# R12-HOVER stays a resm row in lsp_rows.sh. Kotlin (kotlin-language-server) is not covered: see QA_MATRIX R12.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+ashift(){ adb shell input keycombination $ALT $SHIFT ${K[$1]}; sleep 1; }   # Alt+Shift+F: Format Document
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG)
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
+tapup()   { adb shell input tap 400 600; sleep 2; }   # F-keys and Alt chords need focus == EDITOR
+rights()  { for i in $(seq 1 $1); do adb shell input keyevent 22; sleep 0.15; done; }   # caret right, to reach an identifier mid-line
+# toasts are Toast.LENGTH_SHORT (~2 s), so a single dump 6 s later never sees one. Poll the dump and keep the text.
+toastpoll() { # $1 dump name, $2 ERE of the outcome; echoes 1 when seen within ~8 s. Read the text back from
+  # $OUT/$1.xml: a value set inside a command substitution would not survive (msgof below does that read).
+  local i line
+  for i in 1 2 3 4 5 6; do
+    texts "$1" >/dev/null 2>&1
+    line=$(grep -oE "text=\"[^\"]*($2)[^\"]*\"" "$OUT/$1.xml" | head -1)
+    if [ -n "$line" ]; then echo 1; return 0; fi
+    sleep 0.4
+  done
+  echo 0
+}
+msgof() { grep -oE "text=\"[^\"]*($2)[^\"]*\"" "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//;s/"$//'; }
+# A system Toast is its own window and does NOT show up in the uiautomator dump (r12 v2 run 47227562493: the rename
+# and the upload both happened, both toasts read empty). The dump-visible proof of the same two facts is the tab's
+# dirty dot: it appears when the buffer changes and clears when the upload succeeds (MainActivity.kt:4104).
+tabdirty() { # $1 dump name, $2 file name: 1 when THAT file's tab carries the dirty dot
+  texts "$1" >/dev/null 2>&1; grep -cE "text=\"● [^\"]*$2\"" "$OUT/$1.xml"; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+tabtitle(){ texts "$1" >/dev/null 2>&1; grep -oE 'text="(● )?[^"]*\.(ts|py|js|go|kt)"' "$OUT/$1.xml" | sed 's/text="//;s/"$//;s/^● //' | tr '\n' ' '; }
+# sharding: SHARD_ROWS lists the block tags this run executes (empty = every block, the serial default).
+want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*) return 0;; *) return 1;; esac; }
+anywant() { local t; for t in $1; do want "$t" && return 0; done; return 1; }
+TS_TAGS="R12PRE R12INSTALL R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT"
+GO_TAGS="R12-GO-DIAG R12-GO-DEF"
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+
+SSHOK=1; TSBIN=""
+if anywant "$TS_TAGS $GO_TAGS"; then
+  # Fixtures on the runner. a.ts keeps the diagnostic (lsp_rows' R12-DIAG); c.ts is clean so DEF/OUTLINE/RENAME
+  # are not polluted by it; f.ts is deliberately unformatted for R12-FORMAT; b.ts is the cross-file definition target.
+  sudo -u qa bash -c 'printf "function mul(a: number, b: number) { return a * b; }\n" > /home/qa/b.ts
+printf "// R12 fixture: cross-file definition, member completion, outline, single-file rename\nmul(2, 3);\nconst o = { alpha: 1, beta: 2 };\nfunction twice(x: number) { return x * 2; }\ntwice(3);\nconst p = mul(o.alpha, 2);\n" > /home/qa/c.ts
+printf "function g() {\nreturn 1\n}\n" > /home/qa/f.ts
+printf "module qa\n\ngo 1.21\n" > /home/qa/go.mod
+printf "package main\n\nfunc main() {\n\tvar n int = \"x\"\n\ttotal := add(1, 2)\n\t_ = total\n\t_ = n\n}\n" > /home/qa/main.go
+printf "package main\n\nfunc add(a, b int) int { return a + b }\n" > /home/qa/util.go'
+  sudo chown qa:qa /home/qa/b.ts /home/qa/c.ts /home/qa/f.ts /home/qa/go.mod /home/qa/main.go /home/qa/util.go
+  FX=$(ls -l /home/qa/b.ts /home/qa/c.ts /home/qa/f.ts 2>/dev/null | wc -l)
+  GOFX=$(ls -l /home/qa/go.mod /home/qa/main.go /home/qa/util.go 2>/dev/null | wc -l)
+  # Install for user qa under ~/.npm-global, which the app's ssh login PATH (RemoteLsp PATH_PREFIX) includes;
+  # fall back to a system-wide install (/usr/local/bin is on that PATH too).
+  sudo -u qa bash -lc 'npm config set prefix ~/.npm-global >/dev/null 2>&1; npm install -g typescript typescript-language-server' >$OUT/npm.log 2>&1 || sudo npm install -g typescript typescript-language-server >>$OUT/npm.log 2>&1
+  TSBIN=$(sudo -u qa bash -lc 'export PATH="$PATH:$HOME/go/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:/usr/local/go/bin:/usr/local/bin"; command -v typescript-language-server' 2>/dev/null)
+  NODEV=$(sudo -u qa bash -lc 'node --version' 2>/dev/null)
+  # Go leg: gopls installs with the toolchain ubuntu-latest already ships; ~/go/bin is on the app's PATH prefix.
+  if anywant "$GO_TAGS"; then
+    GOVER=$(sudo -u qa bash -lc 'go version' 2>/dev/null)
+    sudo -u qa bash -lc 'cd /home/qa && go install golang.org/x/tools/gopls@latest' >$OUT/gopls.log 2>&1 || true
+  fi
+  GOBIN=$(sudo -u qa bash -lc 'export PATH="$PATH:$HOME/go/bin:$HOME/.local/bin:$HOME/.npm-global/bin:/usr/local/go/bin:/usr/local/bin"; command -v gopls' 2>/dev/null)
+  # SSH key: the app generates it, the runner authorizes it, a terminal SSH connect stores the profile SFTP reuses.
+  fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; adb shell input keycombination $CTRL 68; sleep 1
+  PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot r12-key
+  if [ -n "$PUB" ]; then
+    echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+    LOGMARK=$(wc -l < "$OUT/logcat-full.txt")
+    palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; shot r12-ssh0
+    for i in $(seq 1 30); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "KeyPort : ssh: shell open" && { SSHOK=0; break; }; sleep 1; done
+    shot r12-ssh; line "exit"; sleep 2
+  fi
+  want R12PRE && res R12PRE "runner host: fixtures written ($FX of 3: b.ts c.ts f.ts), ssh key authorized, shell opens (prereq for every R12 row)" $([ "$SSHOK" = 0 ] && [ "$FX" = 3 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no); see r12-key.png r12-ssh.png"
+  want R12INSTALL && res R12INSTALL "runner host has node ($NODEV) and typescript-language-server on the qa login PATH ($TSBIN)" $([ -n "$TSBIN" ] && echo 1 || echo 0) "npm.log tail: $(tail -2 $OUT/npm.log | tr '\n' '|')"
+fi
+
+# Open a remote file over SFTP: Ctrl+Shift+R lists the server folder, the typed name filters it, Down+Enter opens.
+rfile() { cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8; }
+
+if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
+
+  # ===== R12-OUTLINE: documentSymbols from the server for c.ts. The palette is a Compose canvas: its rows show in
+  # the frame but the uiautomator XML carries empty text nodes, so the proof is the JUMP - Enter on the selected
+  # row must move the caret to that symbol's line. c.ts declares o on line 3, twice on 4, p on 6; the first row is
+  # a line-3 symbol whichever of o/alpha/beta tsserver lists first. =====
+  if want R12-OUTLINE; then
+    fresh; rfile c.ts; tapup; goto 6; sleep 1; LB0=$(stlnr r12-ol0)
+    alt o; sleep 5; shot r12-outline
+    adb shell input keyevent 66; sleep 2; shot r12-outline-jumped; LJ=$(stlnr r12-olj)
+    res R12-OUTLINE "remote c.ts, caret parked at Ln $LB0 -> Alt+O lists the server's document symbols (r12-outline.png: the palette rows are the only text evidence) -> Enter on the selected row jumps the editor to that symbol (status '$LJ', expect Ln 3)" $([ "$LB0" = 6 ] && [ "$LJ" = 3 ] && echo 1 || echo 0) "see r12-outline.png r12-outline-jumped.png"
+  fi
+
+  # ===== R12-RENAME: F2 on twice(3) in c.ts, a symbol used only in that file (cross-file rename is refused by
+  # design: 'Rename also touches ...; not applied'), then Save: the server file must hold the new name. =====
+  if want R12-RENAME; then
+    fresh; rfile c.ts; tapup; goto 5; sleep 1
+    adb shell input keyevent 132; sleep 2; txt "sum2"; key enter; sleep 3
+    RN=$(toastpoll r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); RM=$(msgof r12-ren 'Renamed \(|Rename not|Rename also touches|Failed: '); shot r12-rename
+    DR=$(tabdirty r12-tabd c.ts)                     # expect >=1: the rename changed the buffer
+    # a remote save can need a second Ctrl+S: the first one only arms the overwrite when the server mtime check failed
+    ctrl s; sleep 2; D1=$(tabdirty r12-tabs c.ts); SM=$(msgof r12-tabs 'Uploaded|Upload failed|again to overwrite')
+    if [ "$D1" -ge 1 ]; then TWICE=yes; ctrl s; sleep 3; D2=$(tabdirty r12-tabs2 c.ts); SM2=$(msgof r12-tabs2 'Uploaded|Upload failed|again to overwrite')
+    else TWICE=no; D2=$D1; SM2=$SM; fi
+    R_OLD=$(grep -c 'twice' /home/qa/c.ts 2>/dev/null || true); R_NEW=$(grep -c 'function sum2' /home/qa/c.ts 2>/dev/null || true)
+    R_CALL=$(grep -c 'sum2(3)' /home/qa/c.ts 2>/dev/null || true)
+    res R12-RENAME "F2 on twice(3) in c.ts, rename to sum2: the tab goes dirty (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the file on the server holds function sum2 ($R_NEW) and sum2(3) ($R_CALL), no 'twice' left (count ${R_OLD:-?}). Toasts, evidence only: rename='$RM' (seen=$RN) save='$SM2'" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${R_NEW:-0}" -ge 1 ] && [ "${R_CALL:-0}" -ge 1 ] && [ "${R_OLD:-1}" = 0 ] && echo 1 || echo 0) "see r12-rename.png; server tail: $(tail -3 /home/qa/c.ts | tr '\n' '|')"
+  fi
+
+  # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
+  if want R12-DEF; then
+    fresh; rfile c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
+    texts r12-def >/dev/null; DT=$(tabtitle r12-def); DL=$(stlnr r12-defl)
+    DH=$(grep -cE 'text="(● )?b\.ts"' "$OUT/r12-def.xml")
+    res R12-DEF "F12 on mul(2, 3) in c.ts opens b.ts (tabs: '$DT', b.ts tab=$DH) at the definition (status line '$DL', expect 1)" $([ "$DH" -ge 1 ] && [ "$DL" = 1 ] && echo 1 || echo 0) "see r12-def.png"
+  fi
+
+  # ===== R12-FORMAT: Alt+Shift+F on the unformatted f.ts, then Save: the server file is re-indented =====
+  if want R12-FORMAT; then
+    fresh; rfile f.ts; tapup; shot r12-fmt-before; D0=$(tabdirty r12-fmt0 f.ts)
+    ashift f; sleep 3
+    FT=$(toastpoll r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); FM=$(msgof r12-fmtx 'Formatted|Nothing to format|Format failed|Language features work'); shot r12-fmt
+    DR=$(tabdirty r12-fmtd f.ts)                     # expect >=1: the format produced edits in the buffer
+    ctrl s; sleep 2; D1=$(tabdirty r12-fmts f.ts); SM=$(msgof r12-fmts 'Uploaded|Upload failed|again to overwrite')
+    if [ "$D1" -ge 1 ]; then TWICE=yes; ctrl s; sleep 3; D2=$(tabdirty r12-fmts2 f.ts); SM2=$(msgof r12-fmts2 'Uploaded|Upload failed|again to overwrite')
+    else TWICE=no; D2=$D1; SM2=$SM; fi
+    WINT=$(adb shell dumpsys window windows 2>/dev/null | grep -ci toast || true)
+    F1=$(grep -cE '^ +return 1' /home/qa/f.ts 2>/dev/null || true)
+    res R12-FORMAT "unformatted f.ts (body at column 1, dirty tabs before=$D0) -> Alt+Shift+F: the buffer takes the edits (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the server file indents the body (${F1:-0} indented line). Toasts, evidence only: format='$FM' (seen=$FT) save='$SM2'; toast windows in dumpsys=$WINT" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${F1:-0}" -ge 1 ] && echo 1 || echo 0) "see r12-fmt-before.png r12-fmt.png; server: $(tr '\n' '|' < /home/qa/f.ts)"
+  fi
+
+  # ===== R12-COMP: member completion for a typed object comes from the server (the same probe accept_rows uses:
+  # an Enter that commits keeps the line and moves the column; an Enter that inserts a newline is Ln+1, Col 1) =====
+  if want R12-COMP; then
+    fresh; rfile c.ts; tapup
+    # Prime the server: one throwaway o. on the last (empty) line, wait 5s for a cold tsserver, then delete it.
+    adb shell input keycombination $CTRL 123; sleep 1; key enter; key o; adb shell input keyevent 56; sleep 5
+    adb shell input keyevent 67; sleep 0.4; adb shell input keyevent 67; sleep 1
+    adb shell input keycombination $CTRL 123; sleep 1; key enter; key o; adb shell input keyevent 56; key a; key l; sleep 4
+    shot r12-comp-before; LB=$(stlnr r12-cb)
+    adb shell input keyevent 66; sleep 1.5; shot r12-comp-after; LA=$(status r12-ca)
+    res R12-COMP "c.ts, new line, 'o.al' -> popup from the server (r12-comp-before.png) -> Enter commits alpha (status '$LA', expect Ln $LB, Col 8; a plain newline would be Ln $((LB+1)), Col 1)" $(echo "$LA" | grep -q "Ln $LB, Col 8" && echo 1 || echo 0) "see r12-comp-before.png r12-comp-after.png"
+  fi
+else
+  for t in R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT; do want $t && res $t "needs ssh + typescript-language-server (prereq failed)" 0 "R12PRE/R12INSTALL failed"; done
+fi
+# ===== Go leg: the same runner host, gopls instead of typescript-language-server (RemoteLsp.kt:19-20) =====
+if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then
+  # R12-GO-DIAG: gopls starts over SSH, didOpen syncs, the deliberate type error lands in Problems.
+  if want R12-GO-DIAG; then
+    fresh; rfile main.go; tapup
+    GOT=""; for i in $(seq 1 12); do cshift m; sleep 2; texts r12-go >/dev/null
+      if grep -qi 'cannot use' "$OUT/r12-go.xml"; then GOT=1; break; fi
+      adb shell input keyevent 111; sleep 6; done
+    shot r12-go-problems; GD=$(grep -o 'E [0-9]*:[0-9]*  [^"]*' "$OUT/r12-go.xml" | head -1 | cut -c1-90)
+    adb shell input keyevent 111; sleep 1
+    res R12-GO-DIAG "remote main.go (var n int = \"x\") opened over SFTP with gopls ($GOBIN, go $GOVER): the Go diagnostic shows in Problems ('$GD', expect a 'cannot use' entry on line 4)" $([ "$GOT" = 1 ] && echo 1 || echo 0) "see r12-go-problems.png"
+  fi
+  # R12-GO-DEF: F12 on add(1, 2) in main.go opens util.go at the definition (cross-file, same package).
+  if want R12-GO-DEF; then
+    fresh; rfile main.go; tapup; goto 5; rights 10
+    adb shell input keyevent 142; sleep 10; shot r12-go-def      # F12 = 142
+    texts r12-god >/dev/null; GT=$(tabtitle r12-god); GL=$(stlnr r12-godl)
+    GH=$(grep -cE 'text="(● )?util\.go"' "$OUT/r12-god.xml")
+    res R12-GO-DEF "F12 on add(1, 2) in main.go opens util.go (tabs '$GT', util.go tab=$GH) at the definition (status '$GL', expect 3)" $([ "$GH" -ge 1 ] && [ "$GL" = 3 ] && echo 1 || echo 0) "see r12-go-def.png"
+  fi
+else
+  for t in R12-GO-DIAG R12-GO-DEF; do want $t && res $t "needs ssh + gopls on the qa PATH (prereq failed)" 0 "ssh ok=$([ "$SSHOK" = 0 ] && echo yes || echo no) gopls='$GOBIN' go='$GOVER' gofx=$GOFX; see gopls.log"
+  done
+fi
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
