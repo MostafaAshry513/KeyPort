@@ -108,6 +108,30 @@ ctrl j; sleep 3; dump t11c >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT
 rmf pty11.txt; txt "echo pty11ok > /sdcard/Download/pty11.txt"; key enter; sleep 2; R11=$(rd pty11.txt)
 res PTY11 "Ctrl+J after closing reopens a fresh shell that runs commands (header '${H2:-none}', file says '${R11:-nothing}')" $([ -n "$H2" ] && [ "$R11" = pty11ok ] && echo 1 || echo 0) "t11c.xml /sdcard/Download/pty11.txt"; rmf pty11.txt
 
+# PTY12: app chords reach the app while the terminal has focus (Ctrl+Shift+P/G/E, Ctrl+,); shell chords stay the terminal's
+# A leak shows as stray text in the shell: "zqx" typed while the overlay is open must not prefix the next command.
+fresh clear; ctrl j; sleep 3
+texts a0 | grep -q 'Terminal: Copy mode' && P0=1 || P0=0
+cshift p; sleep 1; shot PTY12-palette; texts a1 > "$OUT/a1.txt"
+grep -q 'Terminal: Copy mode' "$OUT/a1.txt" && P1=1 || P1=0
+txt zqx; key esc; sleep 1
+rmf pty12a.txt; line 'echo APPCHORD_OK > /sdcard/Download/pty12a.txt'; sleep 3; Z=$(rd pty12a.txt)
+res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0; after: $P1, expect 1), Esc returns to the shell and nothing leaked ('${Z:-nothing}')" $([ "$P0" = 0 ] && [ "$P1" = 1 ] && [ "$Z" = APPCHORD_OK ] && echo 1 || echo 0) "PTY12-palette.png a1.txt /sdcard/Download/pty12a.txt"
+cshift g; sleep 1; shot PTY12-git; texts a2 > "$OUT/a2.txt"
+grep -q 'Terminal: Copy mode' "$OUT/a2.txt" && G1=1 || G1=0
+txt zqx; key esc; sleep 1
+rmf pty12b.txt; line 'echo GIT_OK > /sdcard/Download/pty12b.txt'; sleep 3; Z=$(rd pty12b.txt)
+res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; screen differs from the shell: judge PTY12-git.png), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png /sdcard/Download/pty12b.txt"
+ctrl comma; sleep 2; shot PTY12-settings; texts a3 > "$OUT/a3.txt"
+grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
+res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
+fresh clear; ctrl j; sleep 3; cshift e; sleep 1; shot PTY12-explorer
+resm PTY12-EXPLORER "Ctrl+Shift+E with the terminal focused moves focus to the file tree (judge PTY12-explorer.png: tree focused, explorer panel visible)" 1 "PTY12-explorer.png"
+# PTY12-KEEP: terminal-owned chords are not stolen: Ctrl+Shift+V still pastes into the shell (copy mode and close covered above and in PTY11)
+fresh clear; ctrl j; sleep 3
+cshift f; sleep 1; shot PTY12-copymode
+resm PTY12-KEEP "Ctrl+Shift+F in the terminal still enters terminal copy mode / find, not project search (judge PTY12-copymode.png)" 1 "PTY12-copymode.png"
+
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"

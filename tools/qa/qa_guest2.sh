@@ -46,7 +46,8 @@ keys() {
       ' ')   args="$args 62";;
       [0-9]) args="$args $(( 7 + c ))";;
       /)     args="$args 76";;
-      _)     args="$args 69";;
+      _|-)   args="$args 69";;   # keycode 69 is minus; an underscore would need shift
+      .)     args="$args 56";;
     esac
   done
   [ -n "$args" ] && gad shell input keyevent $args
@@ -63,8 +64,11 @@ boot_guest() {
     sed -i 's/^hw.keyboard=.*/hw.keyboard=no/' "$HOME/.android/avd/guest.avd/config.ini"
     printf 'avd.ini.encoding=UTF-8\npath=%s/.android/avd/guest.avd\npath.rel=avd/guest.avd\n' "$HOME" > "$HOME/.android/avd/guest.ini"
   fi
-  "$ANDROID_HOME/emulator/emulator" -avd guest -port 5556 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > "$OUT/guest-emulator.log" 2>&1 &
-  adb -s $GUEST wait-for-device >/dev/null 2>&1
+  "$ANDROID_HOME/emulator/emulator" -avd guest -read-only -port 5556 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot > "$OUT/guest-emulator.log" 2>&1 &
+  GPID=$!
+  # the emulator refuses to start (same AVD, no KVM...): fail in seconds instead of waiting for a device that never comes
+  sleep 20; kill -0 $GPID 2>/dev/null || return 1
+  timeout 300 adb -s $GUEST wait-for-device >/dev/null 2>&1 || return 1
   for i in $(seq 1 120); do [ "$(gad shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return 0; sleep 2; done
   return 1
 }
@@ -80,9 +84,14 @@ r G0b "APK installs on both emulators" $([ $HINST = 0 ] && [ $GINST = 0 ] && ech
 had shell pm clear $PKG >/dev/null 2>&1; gad shell pm clear $PKG >/dev/null 2>&1
 had shell am start -n $PKG/.MainActivity >/dev/null; sleep 8
 had logcat -c
+had shell input keycombination 113 30; sleep 2   # Ctrl+B: the rail with Devices only exists while the sidebar is open
 tapt $HOST host-devices '^Devices$' || true
-tapt $HOST host-pair 'Pair devices \(room code\)' || true
-tapt $HOST host-mode 'Terminal: guest types in the host terminal' || true
+sleep 1
+# the panel and the mode list draw a moment after each tap: retry each tap until its row is on screen
+tap_wait() { local n=$1 pat=$2; for t in 1 2 3 4 5 6; do tapt $HOST $n "$pat" && return 0; sleep 2; done; return 1; }
+tap_wait host-pair 'Pair devices \(room code\)' || true
+sleep 2
+tap_wait host-mode 'Terminal: guest types in the host terminal' || true
 sleep 2; hdump host-room; hshot host-room
 CODE=$(grep -o 'Room code: [0-9]\{6\}' "$OUT/host-room.xml" | head -1 | grep -o '[0-9]\{6\}')
 if [ -z "$CODE" ]; then
@@ -105,10 +114,11 @@ else
 fi
 
 # ---- G3: guest keystrokes reach the host shell (proved by a file the host shell creates)
-had shell rm -f /sdcard/kp_guest_g3 >/dev/null 2>&1
-keys "touch /sdcard/kp_guest_g3"; enter; sleep 5
-had shell ls /sdcard/kp_guest_g3 >/dev/null 2>&1
-r G3 "guest keystrokes run in the host shell" $([ $? = 0 ] && echo PASS || echo FAIL) "host /sdcard/kp_guest_g3 after typing 'touch /sdcard/kp_guest_g3' on the guest"
+# the app shell cannot write /sdcard (Operation not permitted), so the proof file goes in the app's own files dir
+had shell run-as $PKG rm -f files/kpg3 >/dev/null 2>&1
+keys "touch /data/data/app.keyport.ide/files/kpg3"; enter; sleep 5
+had shell run-as $PKG ls files/kpg3 >/dev/null 2>&1
+r G3 "guest keystrokes run in the host shell" $([ $? = 0 ] && echo PASS || echo FAIL) "host /sdcard/kp_guest_g3 after typing 'touch /data/data/app.keyport.ide/files/kpg3' on the guest"
 gshot guest-terminal
 
 # ---- G4: Project mode, the host screen reaches the guest and guest keys drive the host

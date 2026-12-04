@@ -63,6 +63,9 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
+# adb root restarts adbd and ends the logcat capture started above (the touch job logcat-full.txt came out empty): capture again, appending
+kill $LCPID 2>/dev/null; adb logcat -v threadtime >> "$OUT/logcat-full.txt" &
+LCPID=$!
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
 printf 'first file\n' > /tmp/ta.txt; printf 'second file\n' > /tmp/tb.txt
 for f in ta.txt tb.txt; do adb push /tmp/$f $D/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/$f >/dev/null 2>&1; done
@@ -127,6 +130,62 @@ res TV5d "Files-app VIEW: Recents shows tadl.txt (nodes $RN) not a numeric id (n
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
 res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
+# WEL/CLOSE/TABX: the Welcome tab, Ctrl+W close, and the per-tab close button
+fresh clear; sleep 1
+texts wel1 >/dev/null
+WT=$(grep -c 'text="Welcome"' "$OUT/wel1.xml"); WN=$(grep -c 'Open file by name' "$OUT/wel1.xml")
+shot WEL1
+res WEL1 "fresh install: the first tab is the Welcome tab (tab text x$WT) and the full shortcut text 'Open file by name' is visible ($WN)" $([ "$WT" -ge 1 ] && [ "$WN" -ge 1 ] && echo 1 || echo 0) "wel1.xml WEL1.png"
+ctrl n; sleep 1
+texts cl1a >/dev/null
+UT=$(grep -c 'text="untitled.txt"' "$OUT/cl1a.xml")
+ctrl w; sleep 1
+texts cl1b >/dev/null
+WB=$(grep -c 'text="Welcome"' "$OUT/cl1b.xml"); UG=$(grep -c 'text="untitled.txt"' "$OUT/cl1b.xml")
+res CLOSE1 "Ctrl+W on a clean tab closes it and returns to Welcome when it was the last (untitled before: $UT, expect >=1; after: Welcome x$WB, untitled x$UG, expect 0)" $([ "$UT" -ge 1 ] && [ "$WB" -ge 1 ] && [ "$UG" = 0 ] && echo 1 || echo 0) "cl1a.xml cl1b.xml"
+ctrl n; sleep 1
+tapt tx1 '^Close tab untitled.txt$'; sleep 1
+texts tx1b >/dev/null
+TW=$(grep -c 'text="Welcome"' "$OUT/tx1b.xml"); TU=$(grep -c 'text="untitled.txt"' "$OUT/tx1b.xml")
+shot TABX1
+res TABX1 "tapping the tab close button of a second tab closes it (after: Welcome x$TW, untitled x$TU, expect 0)" $([ "$TW" -ge 1 ] && [ "$TU" = 0 ] && echo 1 || echo 0) "tx1.xml tx1b.xml TABX1.png"
+# GUEST: one launcher icon; the guest client is reached from Remote > Join as Guest
+adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $PKG > "$OUT/launchers.txt" 2>&1
+LN=$(grep -cE "^ *$PKG/" "$OUT/launchers.txt")
+res GUEST0 "exactly one launcher activity in the manifest (found $LN, expect 1)" $([ "$LN" = 1 ] && echo 1 || echo 0) "launchers.txt"
+fresh clear; sleep 1
+GM=0; GO=0
+tap_text gst0 '^Remote$' >/dev/null || { adb shell input swipe 1000 165 100 165 300; sleep 1; }   # the menu bar scrolls sideways on a phone: Remote can be off screen
+if tapt gst1 '^Remote$'; then texts gst2 >/dev/null; grep -q 'text="Join as Guest"' "$OUT/gst2.xml" && GM=1; tapt gst3 '^Join as Guest$' && { sleep 2; texts gst4 >/dev/null; grep -q 'text="KeyPort Terminal"' "$OUT/gst4.xml" && grep -q 'text="LINK"' "$OUT/gst4.xml" && GO=1; }; fi
+shot GUEST1
+res GUEST1 "Remote menu has 'Join as Guest' ($GM) and tapping it opens the guest pairing screen ($GO)" $([ "$GM" = 1 ] && [ "$GO" = 1 ] && echo 1 || echo 0) "gst2.xml gst4.xml GUEST1.png"
+adb shell input keyevent 4; sleep 1
+# TA: first terminal open on a fresh install must not block the UI thread (busybox applets unpack in the background)
+fresh clear; sleep 1
+adb logcat -c; T0=$(date +%s)
+adb shell input keycombination $CTRL 68; sleep 1
+texts ta1h >/dev/null; TAH=$(grep -c 'Terminal [0-9]/[0-9]' "$OUT/ta1h.xml")
+TAF=0; if tapt ta1f '^File$'; then texts ta1m >/dev/null; TAF=$(grep -c 'text="Save"' "$OUT/ta1m.xml"); adb shell input keyevent 111; sleep 1; else TAF=-1; fi
+T1=$(date +%s); shot TA1-open
+res TA1 "first terminal open on a fresh install keeps the UI responsive (terminal header drawn: $TAH, File menu answered: $TAF (-1 = menu bar not reachable with the terminal open), ${T1}-${T0} s elapsed incl. dumps)" $([ "$TAH" -ge 1 ] && [ "$TAF" != 0 ] && echo 1 || echo 0) "ta1h.xml ta1m.xml TA1-open.png"
+rm -f /tmp/ta1.txt; adb shell rm -f /sdcard/Download/ta1.txt
+TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | grep -q TA1OK && { TAOK=1; break; }; done
+{ echo "--- preparing shell / terminal lines"; adb logcat -d -s KeyPort:V | grep -i 'preparing shell\|python: runtime'; } >> "$OUT/keyport-logcat.txt" 2>&1
+res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "/sdcard/Download/ta1.txt"
+# TERMRESIZE1: the soft keyboard opening/closing must not send a SIGWINCH storm to the shell
+fresh clear; sleep 1
+adb shell rm -f /sdcard/Download/winch.txt
+adb shell input keycombination $CTRL 68; sleep 6
+WS=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); WW=${WS%x*}; WH=${WS#*x}
+line 'trap "echo W >> /sdcard/Download/winch.txt" WINCH'; sleep 2
+adb shell rm -f /sdcard/Download/winch.txt
+for i in 1 2 3; do
+  adb shell input tap $((WW/2)) $((WH/2)); sleep 2
+  adb shell dumpsys input_method | grep -q 'mInputShown=true' && { adb shell input keyevent 4; sleep 2; }
+done
+sleep 2; shot TERMRESIZE1
+WL=$(adb shell cat /sdcard/Download/winch.txt 2>/dev/null | grep -c W)
+res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals (SIGWINCH lines: $WL, expect <= 6)" $([ "$WL" -le 6 ] && echo 1 || echo 0) "/sdcard/Download/winch.txt TERMRESIZE1.png"
 # touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
 fresh clear
 txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
@@ -158,7 +217,8 @@ fresh clear
 adb shell wm size > "$OUT/wmsize.txt"; WH=$(grep -o '[0-9]*x[0-9]*' "$OUT/wmsize.txt" | tail -1); SW=${WH%x*}; SH=${WH#*x}
 for i in 1 2 3 4 5 6; do line "row $i text"; done
 xy=$(tap_text g0 'untitled'); TX=${xy% *}; TY=${xy#* }
-adb shell input tap 300 $((TY+70)); sleep 1; S1=$(status g1)
+ET=$(grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"[^>]*bounds="\[[0-9]*,[0-9]*\]' "$OUT/g0.xml" | grep -o '\[[0-9]*,[0-9]*\]$' | tr -d '[]' | cut -d, -f2); [ -n "$ET" ] || ET=$((TY+70))
+adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1)   # first text line: just below the editor top, whatever height the tab strip has
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
@@ -259,13 +319,21 @@ texts nav2c >/dev/null
 cat "$OUT/nav2b.xml" "$OUT/nav2c.xml" > "$OUT/nav2u.xml"
 res NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
 adb shell input keyevent 111; sleep 1
+# NAV3: the right-most dropdown (Remote) stays inside the screen (no node past the screen's right edge)
+fresh clear; sleep 1
+adb shell input swipe 900 165 100 165 300; sleep 1
+tapt nav3a '^Remote$'; sleep 1
+texts nav3b >/dev/null
+NAV3R=$(grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/nav3b.xml" | sed 's/.*\]\[\([0-9]*\),.*/\1/' | sort -n | tail -1)
+NAV3W=$(grep -o 'bounds="\[0,0\]\[[0-9]*,[0-9]*\]"' "$OUT/nav3b.xml" | head -1 | sed 's/.*\]\[\([0-9]*\),.*/\1/')
+res NAV3 "Remote dropdown stays inside the screen (max node right edge ${NAV3R:-?} <= screen width ${NAV3W:-?})" $([ -n "$NAV3R" ] && [ -n "$NAV3W" ] && [ "$NAV3R" -le "$NAV3W" ] && echo 1 || echo 0) "nav3b.xml"
+adb shell input keyevent 111; sleep 1
 # ===== SET: GUI settings screen from the Settings menu =====
 fresh clear; sleep 1
 tapt set1a '^Settings$'; sleep 1
 tapt set1b '^Open Settings$'; sleep 1.5
 texts set1c >/dev/null
 res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Appearance"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
-adb shell input swipe 540 1000 540 300 300; sleep 1   # the settings panel scrolls; theme chips start below its visible area
 tapt set1d '^quietlight$'; sleep 1.5
 shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>&1
 tapt set1x '^×$'; sleep 1
@@ -301,6 +369,8 @@ tapt linkusbbtn '^LINK$'; sleep 2
 texts linkusb >/dev/null; shot LINKUI-usb
 res LINK9 "USB mode waits for the cable and explains USB tethering" $(grep -q 'USB tethering' "$OUT/linkusb.xml" && echo 1 || echo 0) "LINKUI-usb.png"
 adb shell input keyevent 4; sleep 1
+# USB mode no longer crashes the app, so the client screen stays up: bring the editor to the front explicitly before the palette
+adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
 cshift p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
 key enter; sleep 20
@@ -330,6 +400,15 @@ shot QP-folder-query
 texts qpfq >/dev/null
 adb shell input keyevent 111; sleep 1
 res QP1 "Ctrl+P with a folder open shows matching project files for a typed query" $(grep -q 'text="qa_touch' "$OUT/qpfq.xml" && echo 1 || echo 0) "QP-folder-query.png"
+# ===== DIRTY1: hot-exit restore must not invent an unsaved change (user report) =====
+fresh clear
+cshift p; sleep 1.5; txt "Open Keyboard Shortcuts (JSON)"; sleep 1; key enter; sleep 2
+texts dy1 >/dev/null; K1=$(grep -c 'keybindings.json' "$OUT/dy1.xml"); D1=$(grep -c '●' "$OUT/dy1.xml"); shot DIRTY1-opened
+sleep 6   # let the 5 s hot-exit tick save the tab set
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null
+for i in $(seq 1 20); do sleep 1; texts dy2 >/dev/null; grep -q 'keybindings.json' "$OUT/dy2.xml" && break; done
+sleep 2; texts dy2 >/dev/null; K2=$(grep -c 'keybindings.json' "$OUT/dy2.xml"); D2=$(grep -c '●' "$OUT/dy2.xml"); shot DIRTY1-restored
+res DIRTY1 "hot-exit restore: keybindings.json reopened after a restart with no edits shows no unsaved dot (tab before $K1 / after $K2, dots after restart $D2, expect 0; dots before $D1)" $([ "$K1" -ge 1 ] && [ "$K2" -ge 1 ] && [ "$D2" = 0 ] && echo 1 || echo 0) "DIRTY1-opened.png DIRTY1-restored.png dy2.xml"
 # ===== AB: VS Code-style activity bar and side panels =====
 fresh clear; sleep 1
 adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B

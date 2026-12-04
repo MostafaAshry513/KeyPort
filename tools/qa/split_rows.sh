@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
+# tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
+# v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
+# toggle and pressing it blindly inverts the state. Press it only when the tree is not in the wanted state.
+want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
+want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+
+# helpers
+goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
+LN()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1 | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+foldk()   { adb shell input keycombination $CTRL $SHIFT 71; sleep 1; }
+unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+wrapk()   { adb shell input keycombination $ALT 54; sleep 1.5; }        # Alt+Z
+printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3\n        return item\n\ndef tail():\n    return item\n' > /tmp/sp.py
+for i in $(seq 1 16); do echo "# filler $i" >> /tmp/sp.py; done
+python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for i in range(1, 40)))" >> /tmp/sp.py
+python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u0641\u064a \u0643\u064a\u0628\u0648\u0631\u062a']*14))" >> /tmp/sp.py
+adb shell mkdir -p /sdcard/Documents/kpproj; python3 -c "print('\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645'); print('\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645')" >> /tmp/sp.py
+adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
+adb shell am force-stop com.google.android.documentsui; fresh clear
+for try in 1 2 3; do
+  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
+done
+tapt t '^ *sp.py$'; sleep 3; want_close
+
+# SP1 wrap on, wrap off, then fold must still work (FoldingLayout reinstalled)
+wrapk; wrapk; goto 4; foldk; goto 3; key down; key down; N=$(LN); shot sp1
+res SP1 "wrap on then off, fold still works (Down x2 from line 3 expects Ln 8, got Ln $N)" $([ "$N" = 8 ] && echo 1 || echo 0) "see sp1.png; FAIL with a 'Turn off word wrap' toast means the layout was not reinstalled"
+unfoldall
+# SP2 split mirror: type left, right shows it
+ctrl bsl; sleep 2; ctrl 1; goto 1; adb shell input keyevent 122; txt "ZQ"; sleep 1.5; shot sp2
+CNT=$(texts sp2x | grep -c 'ZQimport os'); res SP2 "split same-doc edit mirror (ZQimport os appears in both panes, got $CNT)" $([ "$CNT" -ge 2 ] && echo 1 || echo 0) "see sp2.png"
+ctrl z; sleep 1
+# SP3 zoom in split: both panes change; compare screenshot band heights via text bounds
+H0=$(dump z0 | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | wc -l); ctrl equals; ctrl equals; ctrl equals; sleep 1.5; shot sp3
+resm SP3 "zoom in split changes both halves (compare sp3.png: left and right glyph size equal)" 1 "see sp3.png"
+# SP4 wrap toggle in split reaches both panes
+wrapk; shot sp4; resm SP4 "word wrap toggle in split applies to both panes (long lines wrap on both sides)" 1 "see sp4.png"; wrapk
+# SP5 fold in each pane keeps its own snapshot
+ctrl 1; goto 4; foldk; ctrl 2; sleep 1; goto 9; foldk; ctrl 1; sleep 1; goto 3; key down; key down; NL=$(LN); shot sp5
+res SP5 "left pane fold survives folding in right pane (Down x2 from 3 in left expects Ln 8, got Ln $NL)" $([ "$NL" = 8 ] && echo 1 || echo 0) "see sp5.png"
+# SP6 Alt+Z twice in split: fold arrows back, Ctrl+Shift+[ folds, no "Turn off word wrap" toast
+ctrl 1; unfoldall; ctrl 2; unfoldall; ctrl 1; wrapk; wrapk; goto 4; foldk; TOAST=$(texts sp6t | grep -c 'Turn off word wrap'); shot sp6
+goto 3; key down; key down; N=$(LN)
+res SP6 "Alt+Z twice in split then fold (Down x2 from 3 expects Ln 8, got Ln $N; 'Turn off word wrap' toast count $TOAST)" $([ "$N" = 8 ] && [ "$TOAST" = 0 ] && echo 1 || echo 0) "see sp6.png (fold arrows on lines 3/4 in both panes)"
+# SP-fold-isolation: fold line 4 in the top pane only, bottom pane stays unfolded
+ctrl 1; unfoldall; ctrl 2; unfoldall; ctrl 1; goto 4; foldk; shot sp7-top
+ctrl 2; sleep 1; goto 3; key down; key down; NB=$(LN); shot sp7-bottom
+res SPISO "fold in top pane only (bottom Down x2 from 3 expects Ln 5 unfolded, got Ln $NB)" $([ "$NB" = 5 ] && echo 1 || echo 0) "see sp7-top.png (folded) and sp7-bottom.png (unfolded)"
+ctrl 1; unfoldall
+# SP4b long line wraps in both panes
+ctrl 1; wrapk; goto 31; ctrl 2; goto 31; shot sp4b; resm SP4b "long line (line 31) wraps onto several rows in both panes with wrap on" 1 "see sp4b.png"
+# SP8 split x multi-cursor: two carets in the top pane, typing shows in both panes
+ctrl 1; unfoldall; goto 5; calt down; txt "Q"; sleep 1.5; shot sp8; texts sp8x >/dev/null
+M1=$(grep -o 'Q        item = 1' $OUT/sp8x.xml | wc -l); M2=$(grep -o 'Q        b = 2' $OUT/sp8x.xml | wc -l)
+res SP8 "split x multi-cursor: Q at column 1 of lines 5 and 6 and mirrored in the other pane (Qitem nodes $M1, Qb nodes $M2, expect 2 each)" $([ "$M1" -ge 2 ] && [ "$M2" -ge 2 ] && echo 1 || echo 0) "see sp8.png"
+key esc; ctrl z; sleep 1.5; shot sp13; texts sp13x >/dev/null
+U1=$(grep -o 'Q        item = 1' $OUT/sp13x.xml | wc -l); U2=$(grep -o '        item = 1' $OUT/sp13x.xml | wc -l)
+V1=$(grep -o 'Q        b = 2' $OUT/sp13x.xml | wc -l)
+res SP13 "Ctrl+Z after SP8 in split reverts both lines in both panes in one undo (Q nodes line5 $U1, line6 $V1 expect 0; original item=1 nodes $U2 expect 2)" $([ "$U1" = 0 ] && [ "$V1" = 0 ] && [ "$U2" -ge 2 ] && echo 1 || echo 0) "see sp13.png"
+# SP11 edit mirror from the bottom pane: type in bottom, top shows it
+ctrl 2; goto 1; adb shell input keyevent 122; txt "MIRR"; sleep 1.5; shot sp11; texts sp11x >/dev/null
+CT=$(grep -o 'MIRRimport os' $OUT/sp11x.xml | wc -l)
+res SP11 "type in the bottom pane, same doc updates in the top pane (MIRRimport os nodes $CT, expect 2)" $([ "$CT" -ge 2 ] && echo 1 || echo 0) "see sp11.png"
+ctrl z; sleep 1
+# SP9 split x RTL long line: line 32 of sp.py is a long Arabic line; both panes, wrap off then on
+ctrl 1; goto 32; shot sp9-split-wrapoff; wrapk; goto 32; shot sp9-split-wrapon
+resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
+wrapk
+
+# SP14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
+wrapk; sleep 1; unfoldall; goto 4; foldk; sleep 0.5; texts t14 >/dev/null; grep -q 'Turn off word wrap' $OUT/t14.xml && { wrapk; sleep 1; goto 4; foldk; }; sleep 1; shot sp14a; calt down; sleep 1; shot sp14; ST=$(status sp14s)
+res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible line 8 (status '$ST', expect Ln 8)" $([ "$ST" = "Ln 8, Col 1" ] || echo "$ST" | grep -q "Ln 8," && echo 1 || echo 0) "see sp14a.png (folded) sp14.png (after)"
+# SP15 carets on 5 and 6, then fold via the palette command, type Z
+key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At Caret"; sleep 1; shot sp15b; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
+Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
+res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
+ctrl z; ctrl z
+# RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
+goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
+resm RT-MC "Arabic line 33, keys: Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 (all hardware, no handles): both highlights span the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
+key esc
+
+# ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
+sudo -u qa bash -c 'cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; printf "one\ntwo\nthree\nfour\n" > tracked.txt; git add tracked.txt; git commit -qm init; printf "one\ntwo changed\nthree\nfour\nfive new\n" > tracked.txt'
+fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; adb shell input keycombination $CTRL 68; sleep 1
+PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot sp12-key
+if [ -n "$PUB" ]; then
+  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+  markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3; shot sp12ssh0; texts sp12ssht >/dev/null; logwait_new "KeyPort : ssh: shell open" 30; SSHOK=$?; shot sp12ssh; line "exit"; sleep 2
+else SSHOK=1; fi
+res SP12pre "ssh key authorized and shell opens (prereq for SP10/SP12)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "pub key found: $([ -n "$PUB" ] && echo yes || echo no)"
+if [ "$SSHOK" = 0 ]; then
+  fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; key down; key enter; sleep 4
+  ctrl bsl; sleep 2; ctrl 1; adb shell input keycombination $CTRL 123; txt "zz"; sleep 1.5; shot sp12; texts sp12x >/dev/null
+  CT=$(grep -o 'line2&#10;zz' $OUT/sp12x.xml | wc -l); ctrl s; sleep 4
+  BARE=$(sudo python3 -c "d=open('/home/qa/crlf.txt','rb').read(); print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'))")
+  { echo "wc -c: $(sudo wc -c < /home/qa/crlf.txt)"; sudo od -c /home/qa/crlf.txt; } > "$OUT/sp12-od.txt"; OD=$(head -6 "$OUT/sp12-od.txt" | tr '\n' '|')
+  res SP12 "remote tab in split: typing shows in both panes (line2zz nodes $CT, expect 2) and Ctrl+S writes the server file with CRLF kept (bare LF, CRLF: $BARE) and zz" $([ "$CT" -ge 2 ] && [ "${BARE% *}" = "0" ] && sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "see sp12.png; server bytes: $OD"
+  ctrl bsl; sleep 1
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
+  ctrl bsl; sleep 3; shot sp10a
+  palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10b
+  palcmd "Git: Toggle Gutter Marks"; sleep 4; shot sp10c
+  resm SP10 "split x git gutter: tracked.txt changed line 2 and added line 5: bars visible in the focused pane (sp10a), gone after one toggle (sp10b), back after the second (sp10c)" 1 "see sp10a/b/c.png"
+  # GIT-SCROLL: scrolled remote file, changed line 60: the git bar must sit ON line 60
+  sudo -u qa bash -c 'cd /home/qa && seq 1 100 | sed "s/.*/line &/" > tracked_long.txt && git add tracked_long.txt && git -c user.name=qa -c user.email=qa@example.com commit -qm long && sed -i "60s/.*/line 60 changed/" tracked_long.txt; git status --short | head -3; git cat-file -e HEAD:tracked_long.txt && echo INHEAD'
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked_long"; sleep 1; key down; key enter; sleep 5
+  goto 60; sleep 2; shot gitscroll; sleep 3; shot gitscroll2; key up; key up; key up; key up; key up; sleep 1; key down; key down; key down; key down; key down; sleep 2; shot gitscroll3
+  resm GIT-SCROLL "scrolled remote file (goto 60), line 60 changed: the git bar sits ON line 60, not at its unscrolled position (gitscroll.png)" 1 "see gitscroll.png"
+  # GIT-WRAP: word wrap ON (default on phone width), tracked.txt changed line 2 + added line 5: bars on those lines
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked.txt"; sleep 1; key enter; sleep 5
+  adb shell input keycombination $ALT 54; sleep 2; shot gitwrap       # wrap is off by default here: Alt+Z turns it ON
+  adb shell input keycombination $ALT 54; sleep 2; shot gitwrap_toggled     # Alt+Z flips wrap: bars must show in both states
+  resm GIT-WRAP "word wrap on and off, tracked.txt changed line 2 and added line 5: git bars on lines 2 and 5 in both states (gitwrap.png = wrap ON, gitwrap_toggled.png = wrap OFF)" 1 "see gitwrap.png gitwrap_toggled.png"
+  # GIT-WRAP-PERF: 5000-line untracked remote file with long lines, wrap on, scroll without stalls
+  sudo -u qa bash -c 'cd /home/qa && python3 -c "print(chr(10).join((\"row %d \" % i) + \"word \" * 30 for i in range(5000)))" > big_untracked.txt'
+  fresh; cshift r; sleep 3; sleep 3; txt "big_untracked"; sleep 1; key down; key enter; sleep 6; adb shell input keycombination $ALT 54; sleep 2   # wrap ON
+  adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
+  T0=$(date +%s); for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done; T1=$(date +%s)
+  GFX=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames|90th percentile|95th percentile|99th percentile' | tr -s ' ' | tr '\n' ';')
+  sleep 1; shot gitwrapperf; adb logcat -d | grep -c "Skipped [0-9]* frames\|ANR in" > $OUT/gitwrapperf_skips.txt
+  resm GIT-WRAP-PERF "5000-line untracked wrapped file, 25 page-downs took $((T1-T0))s; frame gitwrapperf.png (all lines added = green bar on every row); skipped-frame/ANR log hits: $(cat $OUT/gitwrapperf_skips.txt); gfxinfo: $GFX (emulator software GL, so absolute ms are pessimistic; compare run to run)" 1 "see gitwrapperf.png"
+  # GIT-WRAP-PERF control: same file, wrap OFF, same scrolling. The wrap-ON jank only counts if it is clearly worse than this.
+  adb shell input keycombination $ALT 54; sleep 2; adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
+  for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
+  GFX2=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames:|Janky frames \(|99th percentile' | tr -s ' ' | tr '\n' ';')
+  resm GIT-WRAP-PERF-CTRL "same 5000-line file with wrap OFF, same scrolling: gfxinfo $GFX2 (compare with GIT-WRAP-PERF)" 1 "control"
+  # GIT-WRAP-PERF-FLOOR: renderer floor - same 5000-line file in a NON-git folder, wrap OFF, same scrolling
+  sudo -u qa bash -c 'mkdir -p /home/qa/plain && cp /home/qa/big_untracked.txt /home/qa/plain/big_untracked.txt'
+  fresh; cshift r; sleep 3; sleep 3; txt "plain/big"; sleep 1; key down; key enter; sleep 6   # wrap stays OFF (fresh defaults)
+  adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
+  for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
+  GFX3=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames:|99th percentile' | tr -s ' ' | tr '
+' ';')
+  resm GIT-WRAP-PERF-FLOOR "5000-line file in a NON-git folder, wrap OFF, same scrolling: gfxinfo $GFX3 (renderer floor - if this is ~96% janky the emulator figure is meaningless for any file)" 1 "control"
+  # GIT-WRAP-PERF-1000: same shape, 1000 lines - the scaling half of the O(n^2) check
+  sudo -u qa bash -c 'cd /home/qa && python3 -c "print(chr(10).join((\"row %d \" % i) + \"word \" * 30 for i in range(1000)))" > big1000.txt'
+  fresh; cshift r; sleep 3; sleep 3; txt "big1000"; sleep 1; key down; key enter; sleep 6; adb shell input keycombination $ALT 54; sleep 2   # wrap ON
+  markl; for i in $(seq 1 15); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3; do adb shell input swipe 600 900 600 300 150; done; sleep 2
+  resm GIT-WRAP-PERF-1000 "1000-line untracked wrapped file scrolled the same way (compare the perf: log lines with the 5000-line run)" 1 "logcat perf lines"
+  # GIT-WRAP-PERF-ABS: app-side cost from the debug-build logs (kp-perfdbg): git-mark pass ms and per-frame mark-draw ms, 1000 vs 5000 lines
+  GM5=$(grep 'perf: gitmarks lines=5000' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  GM1=$(grep 'perf: gitmarks lines=1000' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  DM5=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep 'lines=5000' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  DM1=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep 'lines=1000' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  RAT="n/a"; [ -n "$DM5" ] && [ -n "$DM1" ] && [ "$DM1" -gt 0 ] && RAT=$(python3 -c "print(round($DM5/$DM1,1))")
+  OKA=1
+  { [ -n "$GM5" ] || [ -n "$DM5" ]; } || OKA=0                      # instrumentation produced numbers at all
+  [ -n "$DM5" ] && [ "$DM5" -ge 50 ] && OKA=0                      # 5000-line per-frame mark cost under 50 ms
+  [ "$RAT" != "n/a" ] && OK=$(python3 -c "print(0 if $RAT > 12 else 1)") && [ "$OK" = 0 ] && OKA=0   # scaling ~5x, not 25x
+  res GIT-WRAP-PERF-ABS "app-side cost (kp-perfdbg build): git-mark diff max ${GM5:-none}ms (5000) vs ${GM1:-none}ms (1000); mark-draw per frame max ${DM5:-<2}ms (5000) vs ${DM1:-<2}ms (1000), ratio $RAT; bar: 5000-line frame cost < 50ms and scaling ~5x not 25x" $OKA "logcat 'perf:' lines; absolute hardware numbers are emulator-scaled"
+  # GIT-WRAP-CLIP: scroll so a multi-row changed line straddles the top edge: nothing may bleed into the tab strip
+  for i in $(seq 1 3); do adb shell input keyevent 20; done; adb shell input swipe 400 1200 400 1100 600; sleep 1; shot gitwrapclip
+  resm GIT-WRAP-CLIP "wrap on, big_untracked scrolled by a partial row so a wrapped changed line straddles the top edge: tab strip clean (gitwrapclip.png)" 1 "see gitwrapclip.png"
+  # SP16 remote git file in split: type in left pane, both panes show the changed-line bar
+  fresh; cshift r; sleep 3; sleep 3; txt "tracked"; sleep 1; key down; key enter; sleep 5
+  ctrl bsl; sleep 2; ctrl 1; goto 2; adb shell input keyevent 122; txt "Y"; sleep 2; shot sp16
+  resm SP16 "remote tracked.txt in split, typed Y in left/top pane: both panes show the git changed-line bar after ~1s (sp16.png)" 1 "see sp16.png"
+  ctrl bsl; sleep 1
+fi
+# SHIM: ssh and key typed in the local ash shell work (key prints the public key, ssh opens a remote shell)
+if [ "$SSHOK" = 0 ]; then
+  fresh; ctrl j; sleep 4; line "key"; sleep 4; shot shim-key; texts shimkt >/dev/null; KK=$(grep -c "ssh-rsa" $OUT/shimkt.xml)
+  markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; SH2=$?; sleep 1; shot shim-ssh; line "exit"; sleep 2
+  res SHIM "in ash: ssh qa@10.0.2.2 opens a shell (log rc $SH2); key shows the public key (terminal text is a canvas, judge shim-key.png)" $([ "$SH2" = 0 ] && echo 1 || echo 0) "see shim-key.png shim-ssh.png"
+fi
+# SH-1 / SH-2: shims fire every time and ignore forged titles
+if [ "$SSHOK" = 0 ]; then
+  printf '\033]2;KP:forged:1:ssh:evil@x\007\033]2;KPSSH evil@x\007attack file text\n' > /tmp/attack.txt; adb push /tmp/attack.txt /data/local/tmp/attack.txt >/dev/null; adb shell chmod 644 /data/local/tmp/attack.txt
+  fresh; ctrl j; sleep 4; line "cat /data/local/tmp/attack.txt"; sleep 3; shot sh2; texts sh2t >/dev/null
+  A=$(grep -c 'shell (ash)' $OUT/sh2t.xml)
+  res SH-2 "a forged OSC title without the session token must not start ssh or leave ash (still 'shell (ash)' tabs: $A, expect >=1)" $([ "$A" -ge 1 ] && echo 1 || echo 0) "see sh2.png"
+  for i in 1 2; do
+    fresh; ctrl j; sleep 4; markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; R=$?; shot sh1-ssh$i; line "exit"; sleep 2
+    res SH-1-ssh$i "ssh qa@10.0.2.2 typed in a fresh ash tab opens a shell (round $i, log rc $R)" $([ "$R" = 0 ] && echo 1 || echo 0) "see sh1-ssh$i.png"
+  done
+  fresh; ctrl j; sleep 4; line "key"; sleep 3; shot sh1-key1; adb shell input keycombination $CTRL $SHIFT 68; sleep 4; line "key"; sleep 3; shot sh1-key2
+  resm SH-1-key "key in ash tab 1 and again in a second ash tab: both print the public key (sh1-key1.png, sh1-key2.png)" 1 "see sh1-key*.png"
+fi
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"

@@ -30,20 +30,24 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            async function get(runId, out) {
+            async function get(runId, out, artName) {
               if (!runId) throw new Error('run id missing for ' + out);
               const build = await github.rest.actions.getWorkflowRun({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
               if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') throw new Error(`run ${runId} is not a successful Build debug APK run`);
               const arts = await github.rest.actions.listWorkflowRunArtifacts({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-              const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
-              if (!a) throw new Error('KeyPort-debug-apk artifact missing from run ' + runId);
+              const a = arts.data.artifacts.find(x => x.name === artName);
+              if (!a) throw new Error(artName + ' artifact missing from run ' + runId);
               const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
               fs.writeFileSync(out + '.zip', Buffer.from(z.data));
             }
-            await get(Number(context.payload.inputs.build_run_id), 'apk');
-            await get(Number(context.payload.inputs.old_build_run_id), 'apkold');
+            await get(Number(context.payload.inputs.build_run_id), 'apk', 'KeyPort-debug-apk');
+            await get(Number(context.payload.inputs.old_build_run_id), 'apkold', 'KeyPort-debug-apk');
+            // The release APK proves the debug flag is absent; a build that does not upload one fails DBG1.
+            try {
+              await get(Number(context.payload.inputs.build_run_id), 'apkrel', 'KeyPort-release-apk');
+            } catch (e) { core.warning(String(e.message || e)); }
             core.setOutput('run', context.payload.inputs.build_run_id);
-      - run: unzip -o apk.zip -d apk && unzip -o apkold.zip -d apkold && ls -la apk apkold
+      - run: unzip -o apk.zip -d apk && unzip -o apkold.zip -d apkold && (unzip -o apkrel.zip -d apkrel || echo 'no release apk artifact') && ls -la apk apkold apkrel
 
       - name: Enable KVM
         run: |
@@ -90,7 +94,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/qa_release.sh apk/app-debug.apk apkold/app-debug.apk release-out emu
+          script: bash tools/qa/qa_release.sh apk/app-debug.apk apkold/app-debug.apk release-out emu "$(ls apkrel/*.apk 2>/dev/null | head -1)"
 
       - uses: actions/upload-artifact@v4
         if: always()
