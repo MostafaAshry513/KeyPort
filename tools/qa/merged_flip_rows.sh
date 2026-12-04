@@ -103,9 +103,6 @@ port() { adb shell settings put system user_rotation 0; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 tapup() { adb shell input tap 400 600; sleep 2; }
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
-popup_present() { # best-effort popup presence from the app's window dump: the completion rows are TextViews that
-  # carry the member names. EVIDENCE ONLY for now - no row asserts on it until a run shows the dump sees them.
-  texts "$1" >/dev/null 2>&1; grep -qE 'text="(mro|one|two|alpha|beta)"' "$OUT/$1.xml"; }
 
 # ACCEPT-IME-MID: IME up, mid-file line with room below: popup appears below the caret, Enter commits a member.
 tapup; IME0=$(imeup && echo yes || echo no)
@@ -233,29 +230,32 @@ port; sleep 3; shot rotate-popup-port
 adb shell input keyevent 111; sleep 1
 resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rotate-popup-land.png) -> portrait (rotate-popup-port.png): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window; re-triggers only on the next keystroke (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-port.png"
 
-# ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by the Enter probe instead of a frame. With the
-# popup showing, Enter commits (Ln stays, Col 6); with it gone, Enter is a plain newline (Ln+1, Col 1). The negative
-# half is what catches a window that survived the rotation at stale coordinates; the positive half proves the next
-# keystroke re-triggers it. Both directions. The resm row above keeps the visual side.
+# ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
+# In landscape with the IME up the dump has no status bar at all (run 47231175848: every read ''), and the popup rows
+# are not in the dump either, so the old probe saw nothing even with the popup up. The file is the signal:
+# with the popup showing, Enter commits and the line becomes "A.mro"; with the popup gone, Enter is a plain newline
+# and the "A." line stays "A.". Count both line shapes in the saved file before and after each direction: each
+# direction must add exactly one "A." and one "A.mro".
 port; sleep 2
+ctrl s; sleep 3                                          # flush what the earlier rows left unsaved
+FA0=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM0=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rot-rt-before
-PP0=$(popup_present rot-rt-before && echo yes || echo no)
-land; sleep 3; shot rot-rt-land; PP1=$(popup_present rot-rt-land && echo yes || echo no)
-adb shell input keyevent 66; sleep 1.2; SA=$(status rot-rt-lae)
-N1=$(echo "$SA" | grep -qE 'Ln [0-9]+, Col 1' && echo 1 || echo 0)
-LA=$(stlnr rot-rt-lal)
-adot; sleep 4; shot rot-rt-retrigger
-adb shell input keyevent 66; sleep 1.2; SB=$(status rot-rt-ret)
-P1=$(echo "$SB" | grep -q "Ln $LA, Col 6" && echo 1 || echo 0)
-port; sleep 3; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-port-before
-land; sleep 3; shot rot-rt-land2
-adb shell input keyevent 66; sleep 1.2; SC=$(status rot-rt-lae2)
-N2=$(echo "$SC" | grep -qE 'Ln [0-9]+, Col 1' && echo 1 || echo 0)
-LC=$(stlnr rot-rt-lal2)
-adot; sleep 4; adb shell input keyevent 66; sleep 1.2; SD=$(status rot-rt-ret2)
-P2=$(echo "$SD" | grep -q "Ln $LC, Col 6" && echo 1 || echo 0)
-port; sleep 2
-res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE ($N1; status '$SA', expect Col 1), the next keystroke re-triggers it ($P1; status '$SB', expect Ln $LA, Col 6) -> popup open -> land again: newline ($N2; status '$SC') then re-trigger ($P2; status '$SD') (dump presence: before=$PP0 after-rotate=$PP1 - evidence only)" $([ "$N1" = 1 ] && [ "$P1" = 1 ] && [ "$N2" = 1 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-port-before.png rot-rt-land2.png"
+land; sleep 3; shot rot-rt-land
+adb shell input keyevent 66; sleep 1.2                   # popup gone: a plain newline, the A. line must stay "A."
+adot; sleep 4; shot rot-rt-retrigger                      # next keystroke must re-trigger the popup
+adb shell input keyevent 66; sleep 1.2                   # commit -> A.mro
+port; sleep 2; ctrl s; sleep 3
+FA1=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+# other direction: popup up in landscape, rotate to portrait
+land; sleep 2; adb shell input keyevent 66; sleep 1; adot; sleep 4; shot rot-rt-land-before
+port; sleep 3; shot rot-rt-port
+adb shell input keyevent 66; sleep 1.2
+adot; sleep 4; shot rot-rt-port-retrigger
+adb shell input keyevent 66; sleep 1.2
+ctrl s; sleep 3
+FA2=$(adb shell grep -c '^A\.$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r'); FM2=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
+D1A=$((FA1-FA0)); D1M=$((FM1-FM0)); D2A=$((FA2-FA1)); D2M=$((FM2-FM1))
+res ACCEPT-ROTATE-POPUP-RETRIGGER "popup open -> land: Enter is a PLAIN NEWLINE and the next keystroke re-triggers it - file deltas port->land: 'A.' +$D1A, 'A.mro' +$D1M (expect 1 and 1; a window that survived at stale coordinates commits instead, giving 'A.mroA.' and no new 'A.' line) -> popup open -> port: same two conditions, deltas 'A.' +$D2A, 'A.mro' +$D2M (expect 1 and 1); totals '$FA2' 'A.' and '$FM2' 'A.mro' lines in sp.py" $([ "$D1A" = 1 ] && [ "$D1M" = 1 ] && [ "$D2A" = 1 ] && [ "$D2M" = 1 ] && echo 1 || echo 0) "see rot-rt-before.png rot-rt-land.png rot-rt-retrigger.png rot-rt-land-before.png rot-rt-port.png rot-rt-port-retrigger.png"
 
 # ACCEPT-ESC-TAP: Esc closes the popup and the tab strip is tappable right after (a stuck window over
 # the strip would eat the tap and the status would not come back).
