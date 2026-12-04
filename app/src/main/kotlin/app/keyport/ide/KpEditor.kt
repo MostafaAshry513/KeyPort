@@ -175,7 +175,33 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
 
     private fun reserveGutterSlot() { if (rowHeight > 0) setDividerMargin(rowHeight * 1.0f, dividerMarginRight) }
 
-    override fun setTextSize(textSize: Float) { super.setTextSize(textSize); reserveGutterSlot() }
+    override fun setTextSize(textSize: Float) { super.setTextSize(textSize); reserveGutterSlot(); syncStickyToViewport() }
+
+    /**
+     * Sticky scroll pins the enclosing block header as an extra row above the content, so it costs one
+     * content row. In landscape with the IME up the viewport holds about five and a half rows and the pinned
+     * header left only four whole content rows (frame side-right-land.png of run 47251911776; QA rule: at
+     * least five whole content rows between the stack and the IME, caret row among them and whole, a partial
+     * row clipped by the IME edge is normal). Turn it off while the viewport is short. Nine visible rows is
+     * QA's cutoff: at eight a full three-row stack leaves five only when the first content row starts exactly
+     * on the stack bottom, and one straddled row costs one of them; at nine a full stack leaves six, which
+     * survives a straddle and still lands five whole. Called from the layout listener and from setTextSize,
+     * because a font size change moves the row height (and so the row count) with the view size unchanged.
+     */
+    fun syncStickyToViewport() {
+        val rowH = rowHeight
+        val rows = if (rowH > 0) height / rowH else Int.MAX_VALUE
+        val want = rows >= 9
+        if (props.stickyScroll != want) { props.stickyScroll = want; postInvalidate() }
+        // The QA row asserts this decision from the app's own numbers, so it states them when they change:
+        // no Sora-internal call, and the row fails if the decision stops being taken rather than passing
+        // on a missing log line.
+        val msg = "sticky-rows editorH=$height rowH=$rowH rows=$rows sticky=$want"
+        if (msg != lastStickyLog) { lastStickyLog = msg; android.util.Log.i("KeyPort", msg) }
+    }
+
+    /** Last sticky-rows line written, so the decision log fires on a change and not on every layout pass. */
+    private var lastStickyLog = ""
 
     var breakpointProvider: (() -> Set<Int>)? = null
     private val bpPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
