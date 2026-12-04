@@ -184,30 +184,33 @@ resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.p
 # on the clipboard through the find field, never through the document: a Ctrl+Z over a typed document line undoes one
 # character at a time and would leave "sent" in the fixture. Esc closes the find bar again, so the document is
 # untouched and must not carry the sentinel. If the palette copy below does nothing, the paste brings 'sent9' back.
+# The palette query is unique per run (QA): a fixed string could still sit on the clipboard from an earlier run of
+# this script, which is exactly how this row used to pass on a build where Ctrl+C in the palette does nothing.
+CPQ="cp$RANDOM"; CPCOL=$(( ${#CPQ} + 1 ))
 barclose; tapup; sleep 1
 ctrl f; sleep 2
 txt "sent9"; sleep 1
 ctrl a; sleep 1; ctrl c; sleep 1
 adb shell input keyevent 111; sleep 1
 S0=$(hasc sent9)
-palreset; txt "copy6z"; sleep 1
-SRC=$(hasex copy6z)
+palreset; txt "$CPQ"; sleep 1
+SRC=$(hasex "$CPQ")
 ctrl a; sleep 1; ctrl c; sleep 1
 barclose
 park
 CC0=$(status cpc0)
 adb shell input keycombination $CTRL 50; sleep 2                               # Ctrl+V in the editor
-CC1=$(status cpc1); CC2=$(hasc copy6z); CC5=$(hasc sent9)
-res BAR-CLIP-COPY "sentinel 'sent9' copied to the clipboard first, then undone out of the document (the document no longer carries it, nodes=$S0 expect 0) -> palette query 'copy6z' held as exactly one node (=$SRC expect 1) -> Ctrl+A -> Ctrl+C -> Esc -> parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the palette query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, nodes carrying 'copy6z'=$CC2 expect >=1) and NOT the sentinel (nodes carrying 'sent9'=$CC5 expect 0; a paste of the sentinel or of the whole document fails here)" $(echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$SRC" = 1 ] && [ "${CC2:-0}" -ge 1 ] && [ "$S0" = 0 ] && [ "${CC5:-1}" = 0 ] && echo 1 || echo 0) "editor status bar and editor text node"
+CC1=$(status cpc1); CC2=$(hasc "$CPQ"); CC5=$(hasc sent9)
+res BAR-CLIP-COPY "sentinel 'sent9' put on the clipboard first, then closed out of the way (the document does not carry it, nodes=$S0 expect 0) -> palette query '$CPQ', unique to this run, held as exactly one node (=$SRC expect 1) -> Ctrl+A -> Ctrl+C -> Esc -> parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds that query (status after '$CC1', expect Col $CPCOL, nodes carrying '$CPQ'=$CC2 expect >=1) and NOT the sentinel (nodes carrying 'sent9'=$CC5 expect 0). Because the query is new every run, a leftover clipboard cannot satisfy it" $(echo "$CC0" | grep -q 'Col 1$' && [ "$(echo "$CC1" | sed -E 's/.*Col ([0-9]+).*/\1/')" = "$CPCOL" ] && [ "$SRC" = 1 ] && [ "${CC2:-0}" -ge 1 ] && [ "$S0" = 0 ] && [ "${CC5:-1}" = 0 ] && echo 1 || echo 0) "editor status bar and editor text node"
 
 # BAR-CLIP-PASTE: Ctrl+V in the palette. With the query selected the paste REPLACES it, without a selection it
-# appends. The clipboard still holds 'copy6z' from the row above.
+# appends. The clipboard holds the unique query the row above copied.
 palreset; txt "old9"; sleep 1
 ctrl a; sleep 1; ctrl v; sleep 1
-P1=$(hasex copy6z); P0=$(hasex old9)
+P1=$(hasex "$CPQ"); P0=$(hasex old9)
 ctrl v; sleep 1
-P2=$(hasex copy6zcopy6z)
-res BAR-CLIP-PASTE "palette query 'old9' -> Ctrl+A -> Ctrl+V: the paste replaces the selection (a node is exactly 'copy6z'=$P1 expect 1, and no node is exactly 'old9'=$P0 expect 0) -> Ctrl+V again with no selection appends (a node is exactly 'copy6zcopy6z'=$P2 expect 1); an app that ignored the selection gives 'old9copy6z'" $([ "$P1" = 1 ] && [ "$P0" = 0 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+P2=$(hasex "$CPQ$CPQ")
+res BAR-CLIP-PASTE "palette query 'old9' -> Ctrl+A -> Ctrl+V: the paste replaces the selection (a node is exactly the clipboard query '$CPQ'=$P1 expect 1, and no node is exactly 'old9'=$P0 expect 0) -> Ctrl+V again with no selection appends (a node is exactly '$CPQ$CPQ'=$P2 expect 1); an app that ignored the selection gives 'old9copy6z'" $([ "$P1" = 1 ] && [ "$P0" = 0 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
 
 # BAR-FIND-SEL: the find field takes the same chords. Ctrl+A then a typed character replaces the find text,
 # and the search re-runs on the new text instead of the old.

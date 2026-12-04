@@ -11,6 +11,11 @@ adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
+# QA: leave the runner's geometry as we found it, on exit as well as at the end of the run, so a later script
+# never inherits 2400x1080.
+ORIGSIZE=$(adb shell wm size | tr -d '\r'); ORIGDENS=$(adb shell wm density | tr -d '\r')
+resetwm() { adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; }
+trap 'resetwm' EXIT
 CTRL=113; SHIFT=59; ALT=57
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
@@ -29,6 +34,8 @@ tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl
 want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+layline() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'layout w=.*' | tail -1; }   # the app's own geometry line
+rotstate() { echo "wm=$(adb shell wm size | tr -d '\r') dens=$(adb shell wm density | tr -d '\r') rotation=$(adb shell settings get system user_rotation | tr -d '\r') ime=$(imeup && echo up || echo down) layout=[$(layline)]"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
   grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
@@ -102,27 +109,27 @@ res AR-FIXTURE "NOT THE SOFT-KEYBOARD PATH: the fixture is open (editor status '
 
 # ---- landscape geometry -----------------------------------------------------------------------------------
 adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
-goto $ARLN; sleep 1; shot ar-caret-before; C0=$(status arc0)
+goto $ARLN; sleep 1; shot ar-caret-before; C0=$(status arc0); RS1=$(rotstate)
 adb shell input keyevent 22; sleep 0.6; C1=$(status arc1)      # Right
 adb shell input keyevent 22; sleep 0.6; C2=$(status arc2)      # Right
 adb shell input keyevent 21; sleep 0.6; C3=$(status arc3)      # Left
 adb shell input text "x" >/dev/null 2>&1; sleep 1; ctrl s; sleep 2
 ARX=$(adb shell grep -c 'مxرحبا' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
-res AR-CARET-LAND "NOT THE SOFT-KEYBOARD PATH (the Arabic comes from the fixture, not from a keyboard): landscape, caret at the start of the Arabic line ('$C0') -> Right then Right move Col by exactly one letter each ('$C1', '$C2') -> Left returns it ('$C3') -> a typed Latin x lands AT the caret, so the saved line reads 'مxرحبا' (device matches $ARX, expect 1; an end-of-line insert leaves the line unchanged)" $(echo "$C0" | grep -q 'Col 1$' && echo "$C1" | grep -q 'Col 2$' && echo "$C2" | grep -q 'Col 3$' && echo "$C3" | grep -q 'Col 2$' && [ "${ARX:-0}" -ge 1 ] && echo 1 || echo 0) "editor status bar and a device grep of the saved file"
+res AR-CARET-LAND "NOT THE SOFT-KEYBOARD PATH (the Arabic comes from the fixture, not from a keyboard). Geometry read from the app itself before the row ($RS1; land=1 required, so a portrait run cannot pass as landscape): this row asserts the LOGICAL caret move the app implements - Right takes the next text offset, so Col rises even though the glyphs sit right to left on screen, and a visual move would drop Col instead. Landscape, caret at the start of the Arabic line ('$C0') -> Right then Right move Col by exactly one letter each ('$C1', '$C2') -> Left returns it ('$C3') -> a typed Latin x lands AT the caret, so the saved line reads 'مxرحبا' (device matches $ARX, expect 1; an end-of-line insert leaves the line unchanged)" $(echo "$RS1" | grep -q 'land=1' && echo "$C0" | grep -q 'Col 1$' && echo "$C1" | grep -q 'Col 2$' && echo "$C2" | grep -q 'Col 3$' && echo "$C3" | grep -q 'Col 2$' && [ "${ARX:-0}" -ge 1 ] && echo 1 || echo 0) "editor status bar and a device grep of the saved file"
 adb shell input keycombination $CTRL 54; sleep 1                            # undo the typed x
 ctrl s; sleep 2
 
 # ---- one Backspace removes exactly one Arabic letter ------------------------------------------------------
 goto $ARLN; sleep 1
 for i in 1 2 3 4 5; do adb shell input keyevent 22; sleep 0.3; done        # to the end of the five letters
-B0=$(status arb0)
+B0=$(status arb0); RS2=$(rotstate)
 adb shell input keyevent 67; sleep 1; ctrl s; sleep 2
 B1=$(status arb1); BD1=$(adb shell grep -c '^مرحب بكم\|^مرحب ' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
 adb shell input keyevent 67; sleep 1; ctrl s; sleep 2
 B2=$(status arb2); BD2=$(adb shell grep -c '^مرح ' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
 adb shell input keycombination $CTRL 54; sleep 1; adb shell input keycombination $CTRL 54; sleep 1; ctrl s; sleep 2
 BD3=$(adb shell grep -c '^مرحبا بكم' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r')
-res AR-BACKSPACE-LAND "NOT THE SOFT-KEYBOARD PATH: landscape, caret after the last letter ('$B0') -> one Backspace drops Col by exactly one and the saved line starts 'مرحب' ($BD1 expect >=1) -> a second leaves 'مرح' ($BD2 expect >=1) -> two undos restore 'مرحبا بكم' ($BD3 expect >=1). A jump of two columns, or a half-deleted letter, fails the row" $(echo "$B0" | grep -q 'Col 6$' && echo "$B1" | grep -q 'Col 5$' && echo "$B2" | grep -q 'Col 4$' && [ "${BD1:-0}" -ge 1 ] && [ "${BD2:-0}" -ge 1 ] && [ "${BD3:-0}" -ge 1 ] && echo 1 || echo 0) "editor status bar and device greps of the saved file"
+res AR-BACKSPACE-LAND "NOT THE SOFT-KEYBOARD PATH. Geometry read from the app itself before the row ($RS2; land=1 required): landscape, caret after the last letter ('$B0') -> one Backspace drops Col by exactly one and the saved line starts 'مرحب' ($BD1 expect >=1) -> a second leaves 'مرح' ($BD2 expect >=1) -> two undos restore 'مرحبا بكم' ($BD3 expect >=1). A jump of two columns, or a half-deleted letter, fails the row" $(echo "$RS2" | grep -q 'land=1' && echo "$B0" | grep -q 'Col 6$' && echo "$B1" | grep -q 'Col 5$' && echo "$B2" | grep -q 'Col 4$' && [ "${BD1:-0}" -ge 1 ] && [ "${BD2:-0}" -ge 1 ] && [ "${BD3:-0}" -ge 1 ] && echo 1 || echo 0) "editor status bar and device greps of the saved file"
 
 # ---- the Arabic line survives a save byte for byte --------------------------------------------------------
 ctrl s; sleep 3
@@ -133,3 +140,4 @@ res AR-SAVE-ARABIC "NOT THE SOFT-KEYBOARD PATH: after Ctrl+S the device file sti
 shot ar-land
 resm AR-LAND-VIS "NOT THE SOFT-KEYBOARD PATH (frame only): ar-land.png, judged - the Arabic line renders right to left with the caret after the last letter, nothing clipped at the keyboard edge, the status bar readable" 1 "ar-land.png (REQUIRED)"
 resm AR-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: Arabic typed on his own device's soft keyboard in landscape and in portrait - the letters land, the caret follows them, one Backspace removes one letter. This row cannot be asserted on the runner: it has only Gboard with no Arabic subtype enabled and adb cannot inject non-ASCII, so the row records his verdict and is the only row that claims the soft keyboard" 1 "hand test, no artifact"
+resetwm; echo "geometry reset: $(adb shell wm size | tr -d '\r') $(adb shell wm density | tr -d '\r')"
