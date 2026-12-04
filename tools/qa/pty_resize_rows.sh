@@ -43,6 +43,8 @@ adb shell settings put global animator_duration_scale 0
 imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
 waithdr() { for k in $(seq 1 12); do dump hdr >/dev/null; grep -q 'Terminal [0-9]/[0-9]' "$OUT/hdr.xml" && return 0; sleep 1; done; return 1; }
 hideime() { imeup && { adb shell input keyevent 4; sleep 1; }; }
+startlive() { rmf live.txt; line 'T=$(tty); while :; do stty size < $T > /sdcard/Download/live.txt; sleep 0.3; done &'; sleep 2; }
+live() { sleep 1; rd live.txt; }
 ssize() { rmf "$1"; line "stty size > /sdcard/Download/$1"; sleep 2; rd "$1"; }
 orient() { if [ "$1" = land ]; then adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; else adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0; fi; sleep 3; }
 tapterm() { dump tt >/dev/null; local b; b=$(grep -o 'text="Terminal [0-9]/[0-9][^"]*"[^>]*bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' "$OUT/tt.xml" | head -1 | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' ); local x1 y2; x1=$(echo "$b" | sed 's/\[\([0-9]*\),.*/\1/'); y2=$(echo "$b" | sed 's/.*,\([0-9]*\)\]$/\1/'); adb shell input tap $((x1+300)) $((y2+80)); sleep 2; }
@@ -56,14 +58,14 @@ for O in port land; do
   res RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard $U, keyboard hidden mid-line (resize), the whole sequence takes well under the 3 s cap; keyboard after ($D), rest typed + Enter: one command ran and wrote its text ('${F:-nothing}', expect 'first'); keyboard up before ($U, expect up) so the resize really happened" $([ "$F" = first ] && [ "$U" = up ] && echo 1 || echo 0) "/sdcard/Download/rz.txt RZ-$O.png"
 
   # RESIZE-CAP: partial line, resize pending for more than 3 s with no Enter: the pane must converge (stty size follows the new, taller pane), app alive.
-  open_ready $O; B=$(ssize ssb.txt); txt "echo x"; hideime; sleep 5; key enter; sleep 1; A=$(ssize ssa.txt); shot CAP-$O
+  open_ready $O; startlive; B=$(live); txt "echo x"; hideime; sleep 5; A=$(live); key enter; sleep 1; shot CAP-$O
   BR=${B%% *}; AR=${A%% *}
-  res RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): afterwards stty size is '$A' vs '$B' with the keyboard up: more rows (expect $AR > $BR), app alive" $([ -n "$AR" ] && [ -n "$BR" ] && [ "$AR" -gt "$BR" ] 2>/dev/null && echo 1 || echo 0) "ssb.txt ssa.txt"
+  res RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): the PTY size read by a background loop that needs no typing is '$A' vs '$B' with the keyboard up: more rows (expect $AR > $BR), app alive" $([ -n "$AR" ] && [ -n "$BR" ] && [ "$AR" -gt "$BR" ] 2>/dev/null && echo 1 || echo 0) "live.txt CAP-$O.png"
 
   # RESIZE-CONVERGE: clean line, keyboard up then down: stty size follows, columns unchanged, and it stays put.
-  open_ready $O; B=$(ssize s1.txt); hideime; sleep 2; A=$(ssize s2.txt); hideime; sleep 2; A2=$(ssize s3.txt)
+  open_ready $O; startlive; B=$(live); hideime; sleep 2; A=$(live); hideime; sleep 2; A2=$(live)
   BR=${B%% *}; BC=${B##* }; AR=${A%% *}; AC=${A##* }
-  res RESIZE-CONVERGE-$O "$O: clean line, keyboard up '$B' then down '$A' then again '$A2': rows grow (expect $AR > $BR), columns equal ($AC = $BC), and stay put (A = A2)" $([ -n "$AR" ] && [ -n "$BR" ] && [ "$AR" -gt "$BR" ] 2>/dev/null && [ "$AC" = "$BC" ] && [ "$A" = "$A2" ] && echo 1 || echo 0) "s1.txt s2.txt s3.txt"
+  res RESIZE-CONVERGE-$O "$O: clean line, keyboard up '$B' then down '$A' then again '$A2': rows grow (expect $AR > $BR), columns equal ($AC = $BC), and stay put (A = A2)" $([ -n "$AR" ] && [ -n "$BR" ] && [ "$AR" -gt "$BR" ] 2>/dev/null && [ "$AC" = "$BC" ] && [ "$A" = "$A2" ] && echo 1 || echo 0) "live.txt"
 done
 kill $LCPID 2>/dev/null
 P=$(grep -c '| PASS |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
