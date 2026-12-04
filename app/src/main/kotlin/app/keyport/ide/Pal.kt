@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 /** The chrome palette (sidebar, menus, tabs, status bar, find bar, settings, viewers). It follows the editor theme, so a theme change repaints the whole app. */
 object Pal {
@@ -27,4 +28,11 @@ object Pal {
     val text: Color get() = Color(p.text)
     val text2: Color get() = Color(p.text2)
     val dim: Color get() = Color(p.dim)
+
+    /** For the View-based screens (the link activity): read the saved theme once, then use the Int forms. */
+    fun load(ctx: android.content.Context) { name = ctx.getSharedPreferences("keyport", android.content.Context.MODE_PRIVATE).getString("theme", "darcula") ?: "darcula" }
+    val bgI: Int get() = bg.toArgb()
+    val hiI: Int get() = hi.toArgb()
+    val textI: Int get() = text.toArgb()
+    val dimI: Int get() = dim.toArgb()
 }
