@@ -73,6 +73,7 @@ settings_open() { texts so$RANDOM >/dev/null 2>&1; grep -q 'Close settings' "$OU
 pal_open()  { local f=po$RANDOM; dump $f >/dev/null; grep -q 'File: Save' "$OUT/$f.xml"; }   # palette rows live in the raw dump (QA's PAL-RAIL-SETTINGS reads the same string)
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
 # PALRAIL-CTRL: control - rail Settings (no palette) -> Esc -> typed text lands in the editor (the rail tap and Esc work at all)
+ctrl n; sleep 2      # a fresh install shows the Welcome tab, which has no caret: open an empty editable doc first
 adb shell input tap 400 600; sleep 1; txt w; sleep 1      # warmup keystroke: the first input after a fresh start can be dropped; the row measures the next two
 C0=$(col c0)
 adb shell input tap 60 915; sleep 2; shot palrail-ctrl-settings
