@@ -366,11 +366,11 @@ topact() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mRes
 pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
 fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
-FST=$(grep -c 'Allow all files access?' "$OUT/fs-p0.xml"); FSMS=$(grep -c 'terminal can read and run the files' "$OUT/fs-p0.xml"); FSNN=$(grep -c 'Not now' "$OUT/fs-p0.xml"); shot gap-fs-prompt
-tapt fs-p1 '^Allow$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'settings'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
+FST=$(grep -c 'Allow all files access?' "$OUT/fs-p0.xml"); FSMS=$(grep -c 'terminal can read and run the files' "$OUT/fs-p0.xml"); FSNN=$(grep -ci 'Not now' "$OUT/fs-p0.xml"); shot gap-fs-prompt
+tapt fs-p1 '^[Aa][Ll][Ll][Oo][Ww]$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'settings'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
 res GAP-FS-PROMPT "no grant, folder picked: the dialog 'Allow all files access?' shows (title nodes $FST, expect 1; message about the terminal reading and running files: $FSMS, expect 1; 'Not now' button: $FSNN, expect 1); tapping Allow opens the system screen (resumed activity matches settings: $FSSET, expect 1; was: $FSTOP); Back returns to KeyPort ($FSBACK, expect 1). Judge gap-fs-prompt.png for layout in landscape" $([ "$FST" = 1 ] && [ "$FSMS" = 1 ] && [ "$FSNN" = 1 ] && [ "$FSSET" = 1 ] && [ "$FSBACK" = 1 ] && echo 1 || echo 0) "fs-p0.xml gap-fs-prompt.png"
 # PROMPT-ONCE: dismiss with Not now, pick the same folder again: no second dialog (pref allfiles_asked).
-fresh clear; sleep 2; pickfolder; tapt fs-o0 '^Not now$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
+fresh clear; sleep 2; pickfolder; tapt fs-o0 '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
 pickfolder; texts fs-o1 >/dev/null; FSO1=$(grep -c 'Allow all files access?' "$OUT/fs-o1.xml")
 res GAP-FS-PROMPT-ONCE "first pick showed no leftover dialog after Not now ($FSO0, expect 0); picking the folder again shows no second dialog (title nodes $FSO1, expect 0, the app asks once)" $([ "$FSO0" = 0 ] && [ "$FSO1" = 0 ] && echo 1 || echo 0) "fs-o0.xml fs-o1.xml"
 # 4 DENIED: Not now was chosen above, so there is no grant. The terminal opens and the banner explains the empty folder.
