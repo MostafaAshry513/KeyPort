@@ -843,11 +843,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
         // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
         // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
+        // No delay in this effect: a suspended delay here keeps a Compose test waiting for idle and stalls every
+        // activity test for a minute (S7/S8/S9 on run 47279509850). It re-runs when the viewport, the group count or
+        // the scroll range changes, which is what a width change does, and a cold start that reads zeros is
+        // covered by the row's own re-read.
         LaunchedEffect(barW, groupPos.size, barScroll.maxValue) {
             if (barW <= 0) return@LaunchedEffect
-            // Let the group positions settle before reading them; the effect re-runs when the viewport or the
-            // scroll range changes, which is what a width change does.
-            kotlinx.coroutines.delay(200)
             // content is the real width of the eleven groups, taken from each group's x and width inside the row
             // (positionInParent, so the scroll offset does not enter). Measuring the scrollable Row itself would
             // not do: a scroll container reports min(content, constraint), which is the same number as the Box.
