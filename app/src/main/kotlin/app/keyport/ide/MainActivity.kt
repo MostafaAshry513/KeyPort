@@ -2464,7 +2464,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         prefs.edit().putBoolean("allfiles_asked", true).apply()
         android.app.AlertDialog.Builder(this)
             .setTitle("Allow all files access?")
-            .setMessage("So the terminal can read and run the files in your /sdcard project folder, KeyPort needs All files access. You can change this later in Settings.")
+            .setMessage(AllFilesAccess.ASK_MESSAGE)
             .setPositiveButton("Allow") { _, _ -> openAllFilesSettings() }
             .setNegativeButton("Not now", null)
             .show()
