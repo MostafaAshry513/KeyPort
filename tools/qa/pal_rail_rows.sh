@@ -70,10 +70,10 @@ adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | 
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 fresh clear; adb shell input keyevent 3; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 settings_open() { texts so$RANDOM >/dev/null 2>&1; grep -q 'Close settings' "$OUT/$1.xml" 2>/dev/null; }
-pal_open()  { texts po$RANDOM | grep -q 'View: Toggle Sidebar'; }
+pal_open()  { local f=po$RANDOM; dump $f >/dev/null; grep -q 'File: Save' "$OUT/$f.xml"; }   # palette rows live in the raw dump (QA's PAL-RAIL-SETTINGS reads the same string)
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
 # PALRAIL-CTRL: control - rail Settings (no palette) -> Esc -> typed text lands in the editor (the rail tap and Esc work at all)
-adb shell input tap 400 600; sleep 1
+adb shell input tap 400 600; sleep 1; txt w; sleep 1      # warmup keystroke: the first input after a fresh start can be dropped; the row measures the next two
 C0=$(col c0)
 adb shell input tap 60 915; sleep 2; shot palrail-ctrl-settings
 texts c1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/c1.xml")
