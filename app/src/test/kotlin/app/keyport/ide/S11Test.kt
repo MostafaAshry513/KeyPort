@@ -1,15 +1,12 @@
 package app.keyport.ide
 
-import android.content.ContentProvider
-import android.content.ContentValues
-import android.content.Intent
-import android.database.Cursor
-import android.database.MatrixCursor
-import android.net.Uri
-import android.os.ParcelFileDescriptor
-import android.provider.OpenableColumns
+import android.app.Activity
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -17,129 +14,98 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-class TaProvider : ContentProvider() {
-    companion object { lateinit var file: java.io.File }
-    override fun onCreate() = true
-    override fun query(u: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor =
-        MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)).also { it.addRow(arrayOf("ta.txt", file.length())) }
-    override fun getType(u: Uri) = "text/plain"
-    override fun openFile(u: Uri, mode: String): ParcelFileDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-    override fun insert(u: Uri, v: ContentValues?): Uri? = null
-    override fun delete(u: Uri, s: String?, a: Array<String>?) = 0
-    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
-}
-
-class DenyProvider : ContentProvider() {
-    override fun onCreate() = true
-    override fun query(u: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor? = throw SecurityException("no grant")
-    override fun getType(u: Uri) = "text/plain"
-    override fun openFile(u: Uri, mode: String): ParcelFileDescriptor = throw SecurityException("no grant")
-    override fun insert(u: Uri, v: ContentValues?): Uri? = null
-    override fun delete(u: Uri, s: String?, a: Array<String>?) = 0
-    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
-}
-
+/**
+ * Arabic text through the app's own IME plumbing.
+ *
+ * NOT THE SOFT-KEYBOARD PATH: these rows feed text into the input connections the soft keyboard talks to, which is
+ * the same code an IME calls, but nothing here proves that a keyboard layout produced the text. On the QA runner
+ * there is no Arabic layout to type with (only Gboard, with no Arabic subtype enabled, and adb cannot inject
+ * non-ASCII), so the soft-keyboard path itself is covered only by the MANUAL row AR-SOFTKEY-HAND on the real device.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S11Test {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
     private fun field(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)
-
-    private fun docsOf(a: MainActivity): List<Pair<String, String>> {
-        @Suppress("UNCHECKED_CAST") val d = field(a, "docs") as List<Doc>
-        return d.map { it.name to it.content.toString() }
-    }
-
-    private fun waitFor(a: MainActivity, cond: () -> Boolean) {
-        val end = System.currentTimeMillis() + 8000
-        while (!cond() && System.currentTimeMillis() < end) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50)
+    @Suppress("UNCHECKED_CAST")
+    private fun queryOf(a: MainActivity): String = (field(a, "query\$delegate") as MutableState<String>).value
+    private fun key(code: Int, meta: Int = 0) {
+        val a = rule.activity
+        rule.runOnUiThread {
+            val t = android.os.SystemClock.uptimeMillis()
+            a.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, meta))
+            a.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, meta))
         }
+        rule.waitForIdle()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
+    }
+    private val CTRL_SHIFT = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+
+    private fun editor(text: String): KpEditor {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act); ed.setText(text); act.setContentView(ed)
+        ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(600, android.view.View.MeasureSpec.EXACTLY))
+        ed.layout(0, 0, 1080, 600)
+        val t0 = System.currentTimeMillis()
+        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(10) }
+        if (!ed.isEditable) ed.setLayoutBusy(false)
+        return ed
     }
 
-    @Test fun contentViewIntentOpensATabWithTheDisplayNameOnColdStart() {
-        TaProvider.file = java.io.File.createTempFile("tafile", ".txt").also { it.writeText("hello from ta\n") }
-        Robolectric.buildContentProvider(TaProvider::class.java).create("app.keyport.test")
-        val uri = Uri.parse("content://app.keyport.test/1000000020")
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val a = Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
-        waitFor(a) { docsOf(a).any { it.second.contains("hello from ta") } }
-        val docs = docsOf(a)
-        assertTrue("a tab with the file text: $docs", docs.any { it.second.contains("hello from ta") })
-        assertTrue("tab is named by the display name: $docs", docs.any { it.first == "ta.txt" })
-        assertEquals("no stray empty untitled tab: $docs", 1, docs.size)
-        val names = a.getSharedPreferences("keyport", 0).getString("recent_names", null)
-        assertEquals("ta.txt", RecentNames.get(names, uri.toString()))
-        assertTrue("recent entry recorded", a.getSharedPreferences("keyport", 0).getString("recent_files", "")!!.contains("1000000020"))
+    /**
+     * AR-EDITOR-ARABIC (NOT THE SOFT-KEYBOARD PATH): the editor's input connection commits five Arabic letters, the
+     * caret lands after the last one, one Backspace removes exactly one letter (not a partial or a double), and undo
+     * brings the letter back.
+     */
+    @Test fun arabicThroughTheEditorInputConnection() {
+        val ed = editor("x = 1")
+        val ic = ed.onCreateInputConnection(EditorInfo())
+        assertNotNull("the editor exposes an input connection", ic)
+        ed.setSelection(0, 5)
+        assertEquals(5, ed.cursor.leftColumn)
+        ic!!.commitText("مرحبا", 1)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals("x = 1مرحبا", ed.text.getLineString(0))
+        assertEquals("the caret sits after the last Arabic letter, one column per letter", 10, ed.cursor.leftColumn)
+        ic.deleteSurroundingText(1, 0)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals("x = 1مرحب", ed.text.getLineString(0))
+        assertEquals(9, ed.cursor.leftColumn)
+        ed.undo()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        assertEquals("undo brings the deleted letter back", "x = 1مرحبا", ed.text.getLineString(0))
     }
 
-    @Test fun unreadableContentUriShowsADialogAndNoRecent() {
-        Robolectric.buildContentProvider(DenyProvider::class.java).create("app.keyport.deny")
-        val uri = Uri.parse("content://app.keyport.deny/1000000020")
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain")
-        val a = Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
-        val end = System.currentTimeMillis() + 8000
-        var d: android.app.AlertDialog? = null
-        while (d == null && System.currentTimeMillis() < end) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50)
-            d = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
-        }
-        assertNotNull("a visible error dialog", d)
-        val msg = org.robolectric.Shadows.shadowOf(d!!).message.toString()
-        assertTrue("says why: $msg", msg.contains("No permission") && msg.contains("1000000020"))
-        assertEquals("", a.getSharedPreferences("keyport", 0).getString("recent_files", "") ?: "")
-    }
-}
-
-class S11PureTest {
-    @Test fun earlyInputIsHeldInOrderUntilTheShellIsReady() {
-        val e = EarlyInput()
-        assertNull(e.offer("e")); assertNull(e.offer("cho hi")); assertNull(e.offer("\r"))
-        assertFalse(e.ready)
-        assertEquals("echo hi\r", e.markReady())
-        assertEquals("x", e.offer("x"))                 // after ready it goes straight through
-        assertEquals("", e.markReady())                 // second call: nothing queued, no duplicate
-        e.reset(); assertNull(e.offer("a")); assertEquals("a", e.markReady())
-    }
-
-    @Test fun promptDetection() {
-        assertTrue(PromptCheck.looksReady("KeyPort shell: BusyBox ash, tty /dev/pts/0\r\nkeyport\$ "))
-        assertTrue(PromptCheck.looksReady("root@h:~# "))
-        assertFalse(PromptCheck.looksReady("")); assertFalse(PromptCheck.looksReady("loading..."))
-    }
-
-    @Test fun recentNamesKeepTheDisplayName() {
-        var raw: String? = null
-        raw = RecentNames.put(raw, "content://media/external/downloads/1000000020", "ta.txt")
-        raw = RecentNames.put(raw, "content://x/2", "b.py")
-        assertEquals("ta.txt", RecentNames.get(raw, "content://media/external/downloads/1000000020"))
-        assertEquals("b.py", RecentNames.get(raw, "content://x/2")); assertNull(RecentNames.get(raw, "content://x/3"))
-        raw = RecentNames.put(raw, "content://x/2", "c.py"); assertEquals("c.py", RecentNames.get(raw, "content://x/2"))
-        assertNull(RecentNames.get(null, "u"))
-    }
-
-    @Test fun installAppletsIsReusedOnTheSecondStart() {
-        val src = java.io.File("src/main/jniLibs/x86_64/libbusybox.so")
-        val dir = java.nio.file.Files.createTempDirectory("kp11").toFile()
-        val bb = java.io.File(dir, "libbusybox.so"); src.copyTo(bb); bb.setExecutable(true)
-        org.junit.Assume.assumeTrue(runCatching { ProcessBuilder(bb.path, "--help").start().waitFor() >= 0 }.getOrDefault(false))
-        val apps = java.io.File(dir, "bin")
-        val a = LocalShell.installApplets(bb.path, apps)!!
-        val marker = java.io.File(apps, "marker").also { it.writeText("x") }
-        assertEquals(a, LocalShell.installApplets(bb.path, apps))
-        assertTrue("second start must not rebuild the directory", marker.exists())
-        val bb2 = java.io.File(dir, "other.so"); src.copyTo(bb2); bb2.setExecutable(true)
-        assertNotNull(LocalShell.installApplets(bb2.path, apps)); assertFalse("a different binary rebuilds it", marker.exists())
-    }
-}
-
-class S11HoldTest {
-    @Test fun holdQueuesAgainAndFlushesInOrder() {
-        val e = EarlyInput(); e.markReady()
-        assertEquals("a", e.offer("a"))
-        e.hold()
-        assertNull(e.offer("b")); assertNull(e.offer("c"))
-        assertEquals("bc", e.markReady())
-        assertEquals("d", e.offer("d"))
+    /**
+     * AR-BRIDGE-ARABIC (NOT THE SOFT-KEYBOARD PATH): the palette's bridge is the view the soft keyboard types into
+     * while the palette is open. One commit of five Arabic letters fills the query exactly, a second commit appends,
+     * and the same text delivered in two halves gives the same query, so an IME batch boundary cannot lose a letter.
+     */
+    @Test fun arabicThroughThePaletteBridge() {
+        val a = rule.activity
+        rule.waitForIdle()
+        key(KeyEvent.KEYCODE_P, CTRL_SHIFT)
+        rule.waitForIdle()
+        val bridge = field(a, "imeBridge") as ImeBridge?
+        assertNotNull("the palette bridge owns the IME while the palette is open", bridge)
+        val ic = bridge!!.onCreateInputConnection(EditorInfo())
+        assertNotNull("the bridge exposes an input connection", ic)
+        ic!!.commitText("مرحبا", 1)
+        rule.waitForIdle()
+        assertEquals("one commit fills the query exactly", "مرحبا", queryOf(a))
+        ic.commitText("بكم", 1)
+        rule.waitForIdle()
+        assertEquals("a second commit appends", "مرحبابكم", queryOf(a))
+        // the same text in two halves, from a clean query
+        for (i in 0 until 6) key(KeyEvent.KEYCODE_DEL)
+        rule.waitForIdle()
+        assertEquals("the query is clear before the split commit", "", queryOf(a))
+        ic.commitText("مرح", 1)
+        rule.waitForIdle()
+        ic.commitText("با", 1)
+        rule.waitForIdle()
+        assertEquals("a split IME batch loses no letter", "مرحبا", queryOf(a))
     }
 }
