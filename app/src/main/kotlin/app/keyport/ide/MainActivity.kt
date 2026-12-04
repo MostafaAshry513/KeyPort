@@ -335,7 +335,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
-        Cmd("Settings: Show Welcome on first launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on first launch: " + (if (showWelcomeOn) "on" else "off")) },
+        Cmd("Settings: Grant all-files access (terminal reads /sdcard)", "") { maybeAskAllFiles(true) },
+        Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
         Cmd("File: Show Welcome", "") { showWelcomeTab() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
         Cmd("Preferences: Open Keyboard Shortcuts (JSON)", "Ctrl+K Ctrl+S") { openKeybindings() },
@@ -776,6 +777,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var insertSpacesUi by mutableStateOf(true)
     private var wrap by mutableStateOf(false)
     private var termOpen by mutableStateOf(false)
+    private var allFilesOk by mutableStateOf(true)
+    private fun allFilesGranted(): Boolean = android.os.Build.VERSION.SDK_INT < 30 || runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(true)
+    private fun refreshAllFiles() { allFilesOk = allFilesGranted() }
     private var openMenu by mutableStateOf<String?>(null)
     private var menuSel by mutableIntStateOf(0)
     private fun menuItems(g: String) = commands.filter { menuGroupOf(it.name) == g }
@@ -1032,7 +1036,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 SettingsStepper("Tab size", "$tabSize") { d -> changeSettings { it.copy(tabSize = it.tabSize + d) } }
                 SettingsToggle("Insert spaces (off = Tab character)", insertSpacesUi) { changeSettings { it.copy(insertSpaces = !it.insertSpaces) } }
                 SettingsToggle("Word wrap", wrap) { changeSettings { it.copy(wordWrap = !it.wordWrap) } }
-                SettingsToggle("Show Welcome on first launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
+                SettingsToggle("Show Welcome on launch", showWelcomeOn) { changeSettings { it.copy(showWelcome = !it.showWelcome) } }
                 SettingsSection("Files")
                 SettingsToggle("Auto save (on focus loss)", autosave) { changeSettings { it.copy(autosave = if (it.autosave == AutosaveMode.OFF) AutosaveMode.ON_FOCUS_CHANGE else AutosaveMode.OFF) } }
                 SettingsSection("Second-phone link")
@@ -1244,6 +1248,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     KpIconButton(KpIcons.ADD, 16.dp, "New terminal", Modifier) { newTerminal() }
                                     KpIconButton(KpIcons.EXPAND_MORE, 16.dp, "Hide terminal panel", Modifier.padding(horizontal = 4.dp)) { togglePanel() }
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
+                                }
+                                if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
+                                    Row(Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Folders look empty: the terminal needs All files access (permission).", color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                        Text("Allow all files access", color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
+                                    }
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -2442,6 +2452,24 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return path.takeIf { java.io.File(it).isDirectory }
     }
 
+    private fun openAllFilesSettings() {
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
+            .onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
+    }
+
+    private fun maybeAskAllFiles(force: Boolean) {
+        val granted = allFilesGranted()
+        if (force) { if (granted) toast("All-files access is on") else openAllFilesSettings(); return }
+        if (!AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), prefs.getBoolean("allfiles_asked", false))) return
+        prefs.edit().putBoolean("allfiles_asked", true).apply()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Allow all files access?")
+            .setMessage("So the terminal can read and run the files in your /sdcard project folder, KeyPort needs All files access. You can change this later in Settings.")
+            .setPositiveButton("Allow") { _, _ -> openAllFilesSettings() }
+            .setNegativeButton("Not now", null)
+            .show()
+    }
+
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
         p.projectPathProvider = { projectFsPath() }
         p.onNotice = { toast(it) }
@@ -2516,6 +2544,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ws.loadRoot()
         workspace = ws
         sidebar = true
+        window.decorView.post { maybeAskAllFiles(false) }
         if (remember) {
             prefs.edit().putString("tree", uri.toString()).apply()
             goFocus(Focus.TREE)
@@ -4173,9 +4202,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
     }
 
-    /** The first tab of a start with nothing to restore: Welcome once on the very first launch (unless turned off), a blank tab after that. */
+    /** The first tab of a start with nothing to restore: Welcome on every such start unless "Don't show this again" turned it off (showWelcome=false). Closing it never persists anything. */
     private fun startDoc() {
-        if (showWelcomeOn && !prefs.getBoolean("welcomeSeen", false)) { prefs.edit().putBoolean("welcomeSeen", true).apply(); newDoc(true) } 
+        if (showWelcomeOn) newDoc(true)
         // Otherwise nothing opens: an empty editor, like any editor with no files.
     }
 
@@ -4521,6 +4550,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     override fun onResume() {
         super.onResume()
+        refreshAllFiles()
         handler.removeCallbacks(hotTick)
         handler.postDelayed(hotTick, 5000)
     }
