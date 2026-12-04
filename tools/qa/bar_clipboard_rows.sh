@@ -88,17 +88,6 @@ for try in 1 2 3; do
   cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
-# merged_flip_rows: the FLIP-ONLY sign-off set (QA 2026-12-03; trimmed to the unique rows 2026-12-04).
-# The completion rows this script used to repeat - MID, EOF, NEG, FLIP-KEYS, TAB-LIVE, FLIP-ONE, FLUSH,
-# EOF-LAND, EOF-LAND-VIS, IME-FILE - run in completion_ime_rows.sh and are not duplicated here. What stays
-# is the coverage that exists ONLY in the flipped-popup context, on the head with kp-completion-accept merged:
-#   the three accept guards through the flipped popup (ESC-FLIP, TAB-FLIP, PY-OK-FLIP), the IME-down side
-#   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER) and ESC-TAP.
-# Requires the accept-merge build: Esc/Tab verdicts are only meaningful with the guard in.
-# Every row runs with the popup FLIPPED (EOF, soft keyboard up). Verdicts come from committed text and the
-# saved file; frames are the visual proof for QA. 9 rows: 8 PASS + 1 MANUAL (ACCEPT-ROTATE-POPUP: QA
-# 2026-12-04 ruled the behaviour correct from the before/late frames but the row stays MANUAL, since a
-# judgement of two frames is not a machine assertion).
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
@@ -106,7 +95,6 @@ land() { adb shell settings put system accelerometer_rotation 0; adb shell setti
 port() { adb shell settings put system user_rotation 0; sleep 3; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
 tapup() { adb shell input tap 400 600; sleep 2; }
-adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }   # "A." (capital: class A is defined)
 # bar_clipboard_rows.sh: the bar-field clipboard and selection set (kp-bar-clipboard).
 # What changed: the palette header, the find bar and the go-to bar draw their field as text + a selection
 # highlight, and the three bars take Ctrl+A / Ctrl+C / Ctrl+X / Ctrl+V on their fields. Before this branch the
@@ -175,12 +163,14 @@ res BAR-SEL-CTRL-A-TYPE "palette field cleared first (Ctrl+A, Backspace), query 
 
 # BAR-SEL-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the field, and the next character is alone.
 palreset
-txt "zxqjkv"; sleep 1; ctrl a; sleep 1
+txt "zxqjkv"; sleep 1
+P0=$(hasex zxqjkv)
+ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
 B1=$(hasex zxqjkv); B0=$(TX | grep -cxE 'zxqjk|zxqjkv')
 txt "q"; sleep 1
 B2=$(hasex zxqjkv); B3=$(hasex q)
-res BAR-SEL-CTRL-A-BACKSPACE "palette query 'zxqjkv' -> Ctrl+A -> Backspace: the field is empty (nodes exactly 'zxqjkv'=$B1 expect 0, no node is 'zxqjk' or 'zxqjkv'=$B0 expect 0) -> typed 'q': the query is 'q' alone (nodes exactly 'zxqjkv'=$B2 expect 0, nodes exactly 'q'=$B3 expect 1; a one-character backspace leaves 'zxqjk' and $B1 = 1)" $([ "$B1" = 0 ] && [ "$B0" = 0 ] && [ "$B2" = 0 ] && [ "$B3" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
+res BAR-SEL-CTRL-A-BACKSPACE "the palette field holds 'zxqjkv' as exactly one node before the chord (=$P0 expect 1, so the row cannot pass on a field that never received the text) -> Ctrl+A -> Backspace: the field is empty (nodes exactly 'zxqjkv'=$B1 expect 0, no node is 'zxqjk' or 'zxqjkv'=$B0 expect 0) -> typed 'q': the query is 'q' alone (nodes exactly 'zxqjkv'=$B2 expect 0, nodes exactly 'q'=$B3 expect 1; a one-character backspace leaves 'zxqjk' and $B1 = 1)" $([ "$P0" = 1 ] && [ "$B1" = 0 ] && [ "$B0" = 0 ] && [ "$B2" = 0 ] && [ "$B3" = 1 ] && echo 1 || echo 0) "uiautomator text nodes"
 
 # BAR-SEL-DRAWN (MANUAL): the selection has to be VISIBLE. The palette header is now prefix + field + caret,
 # so a selected field draws a highlight behind its glyphs with the block caret after it.
@@ -190,15 +180,24 @@ resm BAR-SEL-DRAWN "palette query 'zxqjkv' selected with Ctrl+A (bar-sel-drawn.p
 
 # BAR-CLIP-COPY: Ctrl+C in the palette puts the query on the system clipboard. Proven by pasting it into the
 # editor, whose Ctrl+V reads the same clipboard, and by reading the editor's own text node afterwards.
+# Sentinel first, so a clipboard that already holds 'copy6z' from an earlier run cannot make this row pass: copy the
+# document (which carries 'sent9') with the editor's own Ctrl+A / Ctrl+C, then undo it back out of the document so
+# the sentinel lives only on the clipboard. If the palette copy does nothing, the paste below brings 'sent9' back.
+barclose; tapup; sleep 1
+park
+txt "sent9"; sleep 1
+ctrl a; sleep 1; ctrl c; sleep 1
+ctrl z; sleep 1
+S0=$(hasc sent9)
 palreset; txt "copy6z"; sleep 1
-SRC=$(TX | grep -xF 'copy6z' | head -1)
+SRC=$(hasex copy6z)
 ctrl a; sleep 1; ctrl c; sleep 1
 barclose
 park
 CC0=$(status cpc0)
 adb shell input keycombination $CTRL 50; sleep 2                               # Ctrl+V in the editor
-CC1=$(status cpc1); CC2=$(hasc "$SRC")
-res BAR-CLIP-COPY "palette query '$SRC' -> Ctrl+A -> Ctrl+C -> Esc -> parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the copied query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, and the editor text carries '$SRC': nodes=$CC2 expect >=1; Col 1 after the paste means nothing reached the clipboard)" $(echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$CC2" -ge 1 ] && echo 1 || echo 0) "editor status bar and editor text node"
+CC1=$(status cpc1); CC2=$(hasc copy6z); CC5=$(hasc sent9)
+res BAR-CLIP-COPY "sentinel 'sent9' copied to the clipboard first, then undone out of the document (the document no longer carries it, nodes=$S0 expect 0) -> palette query 'copy6z' held as exactly one node (=$SRC expect 1) -> Ctrl+A -> Ctrl+C -> Esc -> parked on a clean line (status before '$CC0', expect Col 1) -> Ctrl+V: the editor holds the palette query (status after '$CC1', expect Col 7 for the 6 characters at Col 1, nodes carrying 'copy6z'=$CC2 expect >=1) and NOT the sentinel (nodes carrying 'sent9'=$CC5 expect 0; a paste of the sentinel or of the whole document fails here)" $(echo "$CC0" | grep -q 'Col 1$' && echo "$CC1" | grep -q 'Col 7$' && [ "$SRC" = 1 ] && [ "${CC2:-0}" -ge 1 ] && [ "$S0" = 0 ] && [ "${CC5:-1}" = 0 ] && echo 1 || echo 0) "editor status bar and editor text node"
 
 # BAR-CLIP-PASTE: Ctrl+V in the palette. With the query selected the paste REPLACES it, without a selection it
 # appends. The clipboard still holds 'copy6z' from the row above.
@@ -218,10 +217,12 @@ F1=$(hasex item); F2=$(hasex b); FI=$(status fin)
 res BAR-FIND-SEL "find bar, find text 'item' -> Ctrl+A -> typed 'b': the find field holds 'b' (nodes exactly 'b'=$F2 expect 1) and 'item' is gone (nodes exactly 'item'=$F1 expect 0; an appending app searches 'itemb'); the editor is still alive with a caret read (status '$FI', expect a Ln/Col read)" $([ "$F1" = 0 ] && [ "$F2" = 1 ] && echo "$FI" | grep -q 'Ln ' && echo 1 || echo 0) "uiautomator text nodes, editor status bar"
 
 # BAR-FIND-CTRL-A-BACKSPACE: Ctrl+A then Backspace empties the find field.
-ctrl f; sleep 1; txt "item"; sleep 1; ctrl a; sleep 1
+ctrl f; sleep 1; txt "item"; sleep 1
+G0=$(hasex item)
+ctrl a; sleep 1
 adb shell input keyevent 67; sleep 1
 G1=$(hasex item); G2=$(hasex ite); G3=$(hasex b)
-res BAR-FIND-CTRL-A-BACKSPACE "find text 'item' -> Ctrl+A -> Backspace: the find field is empty (nodes exactly 'item'=$G1 expect 0, and not 'ite'=$G2 expect 0 - a one-character backspace leaves 'ite'), and the previous row's 'b' is not left behind (=$G3 expect 0)" $([ "$G1" = 0 ] && [ "$G2" = 0 ] && [ "$G3" = 0 ] && echo 1 || echo 0) "uiautomator text nodes"
+res BAR-FIND-CTRL-A-BACKSPACE "the find field holds 'item' as exactly one node before the chord (=$G0 expect 1, so the row cannot pass on a field that never received the text) -> Ctrl+A -> Backspace: the find field is empty (nodes exactly 'item'=$G1 expect 0, and not 'ite'=$G2 expect 0 - a one-character backspace leaves 'ite'), and the previous row's 'b' is not left behind (=$G3 expect 0)" $([ "$G0" = 1 ] && [ "$G1" = 0 ] && [ "$G2" = 0 ] && [ "$G3" = 0 ] && echo 1 || echo 0) "uiautomator text nodes"
 barclose
 
 # BAR-GOTO-SEL: the go-to-line field takes the same chords; Ctrl+A then a digit replaces the line number. Each
