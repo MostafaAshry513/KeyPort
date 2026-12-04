@@ -80,7 +80,7 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 #     reads side=closed).
 # Geometries, set explicitly so the numbers do not depend on the runner's density:
 #   tablet      1600x2560 px @ density 240  -> 1067 x 1707 dp (well past the 600dp breakpoint)
-#   split-like  1080x1100 px @ density 420  ->  411 x  403 dp (a phone's top half beside another app)
+#   split-like  1080x1100 px @ density 420  ->  411 x  371 dp of app window (a phone's top half beside another app)
 adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
 kill $LCPID 2>/dev/null; sleep 1
 adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
@@ -155,10 +155,10 @@ if lastlay | grep -q 'squeeze=1'; then adb shell input keyevent 4; sleep 2; fi
 layres short-before-split
 splitkey; shot 413-short-split; C6=$(stcount s413); L4=$(lastlay); layres short-split
 splitkey; sleep 1; L4b=$(lastlay); layres short-split-off
-res R15SHORT-LINE "split-screen 411x403dp: the layout line reports the short window (short=1) and two chrome rows (chrome=2), so the menu groups are not clipped; a missing line is a FAIL" $(echo "$L3" | grep -q 'short=1' && echo "$L3" | grep -q 'chrome=2' && echo 1 || echo 0) "layout line: ${L3:-MISSING}; 410-short-editor.png"
-res R15SHORT-SPLIT "split-screen 411x403dp: Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && echo "$L4b" | grep -q 'split=none' && [ "$C6" -ge 1 ] && echo 1 || echo 0) "on: ${L4:-MISSING} / off: ${L4b:-MISSING}; 413-short-split.png"
+res R15SHORT-LINE "split-screen 411x371dp (the layout line is authoritative): the layout line reports the short window (short=1) and two chrome rows (chrome=2), so the menu groups are not clipped (the full line is printed in the evidence column); a missing line is a FAIL" $(echo "$L3" | grep -q 'short=1' && echo "$L3" | grep -q 'chrome=2' && echo 1 || echo 0) "layout line: ${L3:-MISSING}; 410-short-editor.png"
+res R15SHORT-SPLIT "split-screen 411x371dp (the layout line is authoritative): Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && echo "$L4b" | grep -q 'split=none' && [ "$C6" -ge 1 ] && echo 1 || echo 0) "on: ${L4:-MISSING} / off: ${L4b:-MISSING}; 413-short-split.png"
 res R15SHORT-ALIVE "split-screen: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
-resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, status bar present, palette and tree usable, nothing clipped off the bottom" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
+resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, palette and the floating tree usable, nothing clipped off the bottom. chrome= in the layout line describes the NON-squeezed layout: with the IME up the tab strip is skipped and the menu row carries the document name inline, so the one visible chrome row in 413-short-split.png is not a lost row" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
 
 # ---- back to the runner's own geometry -----------------------------------------------------
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 4
