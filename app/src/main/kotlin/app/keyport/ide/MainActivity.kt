@@ -2451,14 +2451,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return path.takeIf { java.io.File(it).isDirectory }
     }
 
-    private fun maybeAskAllFiles(force: Boolean) {
-        val granted = android.os.Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager()
-        val asked = prefs.getBoolean("allfiles_asked", false)
-        if (!force && !AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), asked)) return
-        if (granted) { toast("All-files access is on"); return }
-        prefs.edit().putBoolean("allfiles_asked", true).apply()
+    private fun openAllFilesSettings() {
         runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
             .onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) } }
+    }
+
+    private fun maybeAskAllFiles(force: Boolean) {
+        val granted = android.os.Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager()
+        if (force) { if (granted) toast("All-files access is on") else openAllFilesSettings(); return }
+        if (!AllFilesAccess.shouldAsk(android.os.Build.VERSION.SDK_INT, granted, projectFsPath(), prefs.getBoolean("allfiles_asked", false))) return
+        prefs.edit().putBoolean("allfiles_asked", true).apply()
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Allow all files access?")
+            .setMessage("So the terminal can read and run the files in your /sdcard project folder, KeyPort needs All files access. You can change this later in Settings.")
+            .setPositiveButton("Allow") { _, _ -> openAllFilesSettings() }
+            .setNegativeButton("Not now", null)
+            .show()
     }
 
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
@@ -2535,6 +2543,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ws.loadRoot()
         workspace = ws
         sidebar = true
+        window.decorView.post { maybeAskAllFiles(false) }
         if (remember) {
             prefs.edit().putString("tree", uri.toString()).apply()
             goFocus(Focus.TREE)
