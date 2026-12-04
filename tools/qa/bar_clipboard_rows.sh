@@ -156,7 +156,7 @@ res BAR-FIXTURE "sp.py open in the editor: the last line after Ctrl+End is '$FL'
 [ "$FIX" = 1 ] || { echo "| BAR-FIXTURE | setup aborted | FAIL | sp.py never opened; the rows below would judge a blank document |" >> "$OUT/results.md"; kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 # The job has to carry the verdict: a script that always exits 0 turns a red row into a green tick, and then
 # nobody knows whether the rows were clean without reading the markdown. Print the tally, then fail on any FAIL.
-TOT=$(grep -cE '^\| [A-Z]' "$OUT/results.md"); PS=$(grep -c '| PASS |' "$OUT/results.md"); MN=$(grep -c '| MANUAL |' "$OUT/results.md"); FL=$(grep -c '| FAIL |' "$OUT/results.md")
+TOT=$(grep -E '^\| [A-Z]' "$OUT/results.md" | grep -vc '^| Step |'); PS=$(grep -c '| PASS |' "$OUT/results.md"); MN=$(grep -c '| MANUAL |' "$OUT/results.md"); FL=$(grep -c '| FAIL |' "$OUT/results.md")
 echo "bar_clipboard_rows: $TOT rows, $PS PASS / $MN MANUAL / $FL FAIL"
 [ "$FL" = 0 ]; exit 1; }
 # Park on a clean last line, then make sure the ACTIVE tab is still sp.py: an extra SAF open in the retry loop
@@ -286,6 +286,6 @@ res BAR-IME-LAND-SEL "landscape with the soft keyboard up ($IMEL, expect yes), p
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 # The job has to carry the verdict: a script that always exits 0 turns a red row into a green tick, and then
 # nobody knows whether the rows were clean without reading the markdown. Print the tally, then fail on any FAIL.
-TOT=$(grep -cE '^\| [A-Z]' "$OUT/results.md"); PS=$(grep -c '| PASS |' "$OUT/results.md"); MN=$(grep -c '| MANUAL |' "$OUT/results.md"); FL=$(grep -c '| FAIL |' "$OUT/results.md")
+TOT=$(grep -E '^\| [A-Z]' "$OUT/results.md" | grep -vc '^| Step |'); PS=$(grep -c '| PASS |' "$OUT/results.md"); MN=$(grep -c '| MANUAL |' "$OUT/results.md"); FL=$(grep -c '| FAIL |' "$OUT/results.md")
 echo "bar_clipboard_rows: $TOT rows, $PS PASS / $MN MANUAL / $FL FAIL"
 [ "$FL" = 0 ]
