@@ -42,6 +42,6 @@ The three `-VIS` rows are MANUAL and unjudged until QA sees the frames, so the v
 
 ## Where the scripts live
 
-`tools/qa/stack_restore_rows.sh`, `tools/qa/completion_ime_rows.sh` and the `Tested build` anchor step in `.github/workflows/qa-split.yml` land on main with this branch. Until then they lived on `kp-qa-work` only. A gate is dispatched from the harness branch (or from main once merged) against an APK built from the branch under test, so the run's head is the harness and the `Tested build` line is the tie between the rows and a commit.
+`tools/qa/stack_restore_rows.sh`, `tools/qa/completion_ime_rows.sh`, `tools/qa/merged_flip_rows.sh` and the `Tested build` anchor step in `.github/workflows/qa-split.yml` live on main, having landed with the harness merge `43b2338`. Before that they lived on `kp-qa-work` only. A gate is dispatched from main against an APK built from the branch under test, and the `Tested build` line in `results.md` is what ties each row to that build run.
 
 MANUAL rows are screenshot judgements and never count as Verified.
