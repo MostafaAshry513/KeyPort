@@ -159,6 +159,36 @@ class EarlyInput {
     fun hold() { ready = false }
 }
 
+/**
+ * A PTY resize sends SIGWINCH and ash ends a half-typed line when it arrives (it runs the first half and then the rest as a second
+ * command). So the pane applies a resize only when no partial line has been written to the shell: [onWrite] sees every write,
+ * Enter / Ctrl+C / Ctrl+D clear it, and [capMs] makes sure a stuck line cannot hold a resize back for long.
+ */
+class ResizeGate(private val capMs: Long = 3000) {
+    private var dirtySince = -1L
+
+    fun onWrite(s: String, now: Long) {
+        for (c in s) {
+            if (c == '\r' || c == '\n' || c == '\u0003' || c == '\u0004') dirtySince = -1L
+            else if (dirtySince < 0) dirtySince = now
+        }
+    }
+
+    fun shouldDefer(now: Long): Boolean = dirtySince >= 0 && now - dirtySince < capMs
+
+    /** The newest size the view asked for; [poll] hands it out once, and only when the line is clean (or the cap has passed). */
+    private var pendCols = -1
+    private var pendRows = -1
+    fun request(cols: Int, rows: Int) { pendCols = cols; pendRows = rows }
+    val hasPending: Boolean get() = pendCols >= 0
+    fun poll(now: Long): IntArray? {
+        if (pendCols < 0 || shouldDefer(now)) return null
+        val r = intArrayOf(pendCols, pendRows); pendCols = -1; pendRows = -1; return r
+    }
+
+    fun reset() { dirtySince = -1L; pendCols = -1; pendRows = -1 }
+}
+
 object PromptCheck {
     /** True when the screen text ends in a prompt character, i.e. the shell is waiting for input. */
     fun looksReady(screen: String): Boolean { val t = screen.trimEnd(); return t.isNotEmpty() && (t.endsWith("$") || t.endsWith("#") || t.endsWith("%") || t.endsWith(">")) }

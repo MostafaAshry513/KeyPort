@@ -40,4 +40,30 @@ class ResizeGateTest {
         g.onWrite("abc", 1000); g.reset()
         assertEquals(false, g.shouldDefer(1100))
     }
+    @Test fun cleanResizeIsHandedOutOnceWithTheLatestSize() {
+        val g = ResizeGate()
+        g.request(80, 24); g.request(43, 12)
+        val a = g.poll(1000)!!
+        assertEquals(43, a[0]); assertEquals(12, a[1])
+        assertEquals(null, g.poll(1100))
+    }
+    @Test fun dirtyResizeWaitsThenAppliesOnceWithTheLatestSize() {
+        val g = ResizeGate()
+        g.onWrite("echo fir", 1000)
+        g.request(80, 24)
+        assertEquals(null, g.poll(1100))
+        g.request(43, 12)
+        assertEquals(null, g.poll(1500))
+        g.onWrite("st\r", 1600)
+        val a = g.poll(1700)!!
+        assertEquals(43, a[0]); assertEquals(12, a[1])
+        assertEquals(null, g.poll(1800))
+    }
+    @Test fun dirtyResizeIsAppliedAfterTheCapWithTheLatestSize() {
+        val g = ResizeGate(capMs = 3000)
+        g.onWrite("abc", 1000); g.request(50, 20)
+        assertEquals(null, g.poll(3999))
+        val a = g.poll(4000)!!
+        assertEquals(50, a[0]); assertEquals(20, a[1])
+    }
 }
