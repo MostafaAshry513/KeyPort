@@ -90,6 +90,8 @@ geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | t
 lastlay() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'layout w=.*' | tail -1; }
 layres() { echo "layout line $1: $(lastlay)" >> "$OUT/results.md"; }
 stcount() { texts "$1" >/dev/null 2>&1; grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/$1.xml" 2>/dev/null | wc -l; }
+lastmenu() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'menu-row w=.*' | tail -1; }
+lastmopen() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'menu-row-open .*' | tail -1; }
 hasex() { texts "hx$RANDOM" >/dev/null 2>&1; ls -t "$OUT"/hx*.xml 2>/dev/null | head -1 | xargs -r grep -cxE -- "$1"; }
 # the panel header carries the folder name, the editor's tab strip carries the file name: matching on
 # "lt.py" made the tree look open while it was closed, so Ctrl+B was never pressed (run 47277044216)
@@ -155,10 +157,20 @@ if lastlay | grep -q 'squeeze=1'; then adb shell input keyevent 4; sleep 2; fi
 layres short-before-split
 splitkey; shot 413-short-split; C6=$(stcount s413); L4=$(lastlay); layres short-split
 splitkey; sleep 1; L4b=$(lastlay); layres short-split-off
-res R15SHORT-LINE "split-screen 411x371dp (the layout line is authoritative): the layout line reports the short window (short=1) and two chrome rows (chrome=2), so the menu groups are not clipped (the full line is printed in the evidence column); a missing line is a FAIL" $(echo "$L3" | grep -q 'short=1' && echo "$L3" | grep -q 'chrome=2' && echo 1 || echo 0) "layout line: ${L3:-MISSING}; 410-short-editor.png"
+res R15SHORT-LINE "split-screen 411x371dp (the layout line is authoritative): the layout line reports the short window (short=1) and two chrome rows (chrome=2), so the visible groups are whole and the row marks that more exist (the full line is printed in the evidence column); a missing line is a FAIL" $(echo "$L3" | grep -q 'short=1' && echo "$L3" | grep -q 'chrome=2' && echo 1 || echo 0) "layout line: ${L3:-MISSING}; 410-short-editor.png"
 res R15SHORT-SPLIT "split-screen 411x371dp (the layout line is authoritative): Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && echo "$L4b" | grep -q 'split=none' && [ "$C6" -ge 1 ] && echo 1 || echo 0) "on: ${L4:-MISSING} / off: ${L4b:-MISSING}; 413-short-split.png"
 res R15SHORT-ALIVE "split-screen: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
 resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, palette and the floating tree usable, nothing clipped off the bottom. chrome= in the layout line describes the NON-squeezed layout: with the IME up the tab strip is skipped and the menu row carries the document name inline, so the one visible chrome row in 413-short-split.png is not a lost row" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
+
+# ---- one-row chrome: 914x411dp landscape --------------------------------------------------
+adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
+adb shell am force-stop $PKG; sleep 1
+geo landscape-914x411
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr3 'Wait|Close app|OK' || break; done
+openf || { safopen; openf; }
+sleep 2; shot 430-land-row; L5=$(lastlay); M1=$(lastmenu); layres landscape; echo "menu row landscape: $M1" >> "$OUT/results.md"
+res R15MENU-LAND-ROW "landscape 914x411dp: one chrome row (chrome=1) and the menu row holds all eleven groups (menu-row overflow=0); a missing line is a FAIL" $(echo "$L5" | grep -q 'chrome=1' && echo "$M1" | grep -q 'overflow=0' && echo 1 || echo 0) "layout: ${L5:-MISSING} / menu: ${M1:-MISSING}; 430-land-row.png"
+resm R15MENU-LAND-VIS "landscape one-row chrome: the tab strip starts straight after the last group (Remote) with no empty band between them, menu groups whole" 1 "430-land-row.png (REQUIRED)"
 
 # ---- back to the runner's own geometry -----------------------------------------------------
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 4
@@ -166,6 +178,17 @@ geo reset
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 shot 420-reset; C7=$(stcount s420); layres reset
 res R15TAB-RESTORE "after wm size/density reset the app still draws the editor (status nodes $C7) and is alive" $([ "$C7" -ge 1 ] && echo 1 || echo 0) "420-reset.png"
+# portrait at the runner's own 411x866dp: eleven groups do not fit in the row, so the row scrolls and must say so
+openf || { safopen; openf; }
+sleep 2; M2=$(lastmenu); shot 440-portrait-menu
+alt f; sleep 1
+for i in $(seq 1 10); do adb shell input keyevent 22; sleep 0.4; done
+sleep 1; MO=$(lastmopen); shot 441-portrait-remote
+echo "menu row portrait: $M2" >> "$OUT/results.md"; echo "menu row open: $MO" >> "$OUT/results.md"
+OFF=$(echo "$MO" | grep -o 'off=[0-9]*' | cut -d= -f2)
+res R15MENU-411-OVERFLOW "411dp portrait: the menu row reports overflow=1 (eleven groups, about 365dp of row) and Alt+F then ten Right presses brings the last group on screen (menu-row-open group=Remote, off=${OFF:-none}); a missing line is a FAIL" $(echo "$M2" | grep -q 'overflow=1' && echo "$MO" | grep -q 'group=Remote' && [ "${OFF:-0}" -gt 0 ] && echo 1 || echo 0) "menu: ${M2:-MISSING} / open: ${MO:-MISSING}; 440-portrait-menu.png, 441-portrait-remote.png"
+resm R15MENU-411-VIS "411dp portrait: the right-edge fade and chevron are visible with no menu open, and Remote is fully on screen after the cycling" 1 "440-portrait-menu.png, 441-portrait-remote.png (REQUIRED)"
+key esc
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
