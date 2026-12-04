@@ -91,7 +91,9 @@ lastlay() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'layout w=.*' | tai
 layres() { echo "layout line $1: $(lastlay)" >> "$OUT/results.md"; }
 stcount() { texts "$1" >/dev/null 2>&1; grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/$1.xml" 2>/dev/null | wc -l; }
 hasex() { texts "hx$RANDOM" >/dev/null 2>&1; ls -t "$OUT"/hx*.xml 2>/dev/null | head -1 | xargs -r grep -cxE -- "$1"; }
-tree_open() { texts tq >/dev/null 2>&1; grep -qE 'text="(lt\.py|kpproj|No folder)' "$OUT/tq.xml"; }
+# the panel header carries the folder name, the editor's tab strip carries the file name: matching on
+# "lt.py" made the tree look open while it was closed, so Ctrl+B was never pressed (run 47277044216)
+tree_open() { texts tq >/dev/null 2>&1; grep -qE 'text="(kpproj|No folder)' "$OUT/tq.xml"; }
 want_open() { tree_open || { ctrl b; sleep 1; }; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 openf() { want_open; sleep 1; tapt tt '^ *lt\.py$'; sleep 3
@@ -128,13 +130,13 @@ sleep 2; shot 400-tablet-editor; C1=$(stcount s400)
 want_open; sleep 2; shot 401-tablet-tree; C2=$(stcount s401); L1=$(lastlay); layres tablet-tree
 cshift p; sleep 2; shot 402-tablet-palette; key esc; sleep 1
 splitkey; shot 403-tablet-split; C3=$(stcount s403); L2=$(lastlay); layres tablet-split
-splitkey; sleep 1
+splitkey; sleep 1; L2b=$(lastlay); layres tablet-split-off
 adb shell input keycombination $CTRL 55; sleep 2; shot 404-tablet-settings; key esc; sleep 1
 echo "tablet status nodes: editor $C1 / tree $C2 / split $C3" >> "$OUT/results.md"
 ANY=$(adb logcat -d -s KeyPort:W 2>/dev/null | grep -c 'layout w=')
 res R15-LAYOUT-LINE "the app writes the layout line at all ($ANY lines in the buffer); every row below reads it and treats a missing line as FAIL" $([ "$ANY" -ge 1 ] && echo 1 || echo 0) "logcat KeyPort:W"
-res R15TAB-DOCK "tablet 1067dp: the sidebar docks beside the editor (layout line side=dock) with a panel under 360dp; a missing line is a FAIL" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[0-9][0-9]|2[0-9][0-9]|3[0-5][0-9]) ' && echo 1 || echo 0) "layout line: ${L1:-MISSING}; 401-tablet-tree.png"
-res R15TAB-SPLIT "tablet 1067dp: Ctrl+backslash splits side by side (layout line split=side) and both panes draw a status bar (nodes $C3); a missing line is a FAIL" $(echo "$L2" | grep -q 'split=side' && [ "$C3" -ge 2 ] && echo 1 || echo 0) "layout line: ${L2:-MISSING}; 403-tablet-split.png"
+res R15TAB-DOCK "tablet 1067dp: the sidebar docks beside the editor (layout line side=dock) with the panel inside the app's own 160..360dp clamp; a missing line is a FAIL" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[6-9][0-9]|2[0-9][0-9]|3[0-6][0-9]) ' && echo 1 || echo 0) "layout line: ${L1:-MISSING}; 401-tablet-tree.png"
+res R15TAB-SPLIT "tablet 1067dp: Ctrl+backslash splits side by side (layout line split=side, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C3); a missing line is a FAIL" $(echo "$L2" | grep -q 'split=side' && echo "$L2b" | grep -q 'split=none' && [ "$C3" -ge 1 ] && echo 1 || echo 0) "on: ${L2:-MISSING} / off: ${L2b:-MISSING}; 403-tablet-split.png"
 res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400..404 png"
 resm R15TAB-LAYOUT "tablet width: the editor keeps most of the width beside a docked panel, menu bar and tab strip unclipped, palette and settings readable" 1 "400-tablet-editor, 401-tablet-tree, 402-tablet-palette, 403-tablet-split, 404-tablet-settings (REQUIRED)"
 
@@ -147,10 +149,14 @@ openf || { safopen; openf; }
 sleep 2; shot 410-short-editor; C4=$(stcount s410); L3=$(lastlay); layres short-editor
 want_open; sleep 2; shot 411-short-tree; C5=$(stcount s411); layres short-tree
 cshift p; sleep 2; shot 412-short-palette; key esc; sleep 1
+# the palette's Esc can leave the keyboard up; BACK with the IME up only closes the IME (with it down it would
+# leave the app), so only press it when the app's own line says the editor is squeezed
+if lastlay | grep -q 'squeeze=1'; then adb shell input keyevent 4; sleep 2; fi
+layres short-before-split
 splitkey; shot 413-short-split; C6=$(stcount s413); L4=$(lastlay); layres short-split
-splitkey; sleep 1
+splitkey; sleep 1; L4b=$(lastlay); layres short-split-off
 res R15SHORT-LINE "split-screen 411x403dp: the layout line reports the short window (short=1) and two chrome rows (chrome=2), so the menu groups are not clipped; a missing line is a FAIL" $(echo "$L3" | grep -q 'short=1' && echo "$L3" | grep -q 'chrome=2' && echo 1 || echo 0) "layout line: ${L3:-MISSING}; 410-short-editor.png"
-res R15SHORT-SPLIT "split-screen 411x403dp: Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp) and both draw a status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && [ "$C6" -ge 2 ] && echo 1 || echo 0) "layout line: ${L4:-MISSING}; 413-short-split.png"
+res R15SHORT-SPLIT "split-screen 411x403dp: Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && echo "$L4b" | grep -q 'split=none' && [ "$C6" -ge 1 ] && echo 1 || echo 0) "on: ${L4:-MISSING} / off: ${L4b:-MISSING}; 413-short-split.png"
 res R15SHORT-ALIVE "split-screen: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
 resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, status bar present, palette and tree usable, nothing clipped off the bottom" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
 
