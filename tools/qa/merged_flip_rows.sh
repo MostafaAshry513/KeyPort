@@ -96,7 +96,9 @@ done
 #   placement (SIDE-BELOW, SIDE-RIGHT), rotation (ROTATE-POPUP, ROTATE-POPUP-RETRIGGER) and ESC-TAP.
 # Requires the accept-merge build: Esc/Tab verdicts are only meaningful with the guard in.
 # Every row runs with the popup FLIPPED (EOF, soft keyboard up). Verdicts come from committed text and the
-# saved file; frames are the visual proof for QA. 8 rows: 6 PASS + 2 MANUAL.
+# saved file; frames are the visual proof for QA. 8 rows: 7 PASS + 1 MANUAL (ACCEPT-ROTATE-POPUP: QA
+# 2026-12-04 ruled the behaviour correct from the before/late frames but the row stays MANUAL, since a
+# judgement of two frames is not a machine assertion).
 tapt t '^ *sp.py$'; sleep 4
 imeup() { adb shell dumpsys input_method | grep -q 'mInputShown=true'; }
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
@@ -160,12 +162,17 @@ res ACCEPT-SIDE-BELOW "IME down VERIFIED via dumpsys (port: pre=$IMEP0 at-shot=$
 
 # ACCEPT-SIDE-RIGHT: follow-cursor mode (landscape editor >= 500dp) with the caret near the right edge:
 # the popup must stay fully on screen (the horizontal clamp is in updateCompletionWindowPosition now
-# that the outside-view flag skips sora's).
+# that the outside-view flag skips sora's). QA 2026-12-04: the card used to end flush at x=2398 of 2400 with
+# its rounded corner off screen, so the row now asserts the margin the app itself logs (popup-pos margin=)
+# and keeps the frame as the visual proof of the corner.
 land; sleep 2
 adb shell input keycombination $CTRL 123; sleep 1; key enter
 txt "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=os"; adb shell input keyevent 56; sleep 3; shot side-right-land
+POS=$(grep -o 'popup-pos .*' "$OUT/logcat-full.txt" | tail -1)
+PMARG=$(printf '%s' "$POS" | sed -n 's/.*margin=\(-\{0,1\}[0-9][0-9]*\).*/\1/p')
+SR=$(stlnr srl)
 adb shell input keyevent 111; sleep 1; port; sleep 2
-resm ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line): the follow-cursor popup stays fully on screen, right edge visible, not cut off (side-right-land.png, judged)" 1 "see side-right-land.png"
+res ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line, caret row visible and whole, status '$SR' expect a Ln/Col read): the follow-cursor popup stays fully on screen with its rounded right corner drawn, the app's own clamp logs the right margin '$PMARG' px (expect >= 12 = 4dp, card never wider than editorW - 4dp); logged '$POS' (side-right-land.png, judged)" $([ -n "$SR" ] && [ -n "$PMARG" ] && [ "$PMARG" -ge 12 ] && echo 1 || echo 0) "see side-right-land.png"
 
 # ACCEPT-ROTATE-POPUP: rotate with the popup open - it must be gone or sanely repositioned, never stuck.
 # QA 2026-12-04: the pair has to show the before state too, and each after state twice - one shot as soon as the
