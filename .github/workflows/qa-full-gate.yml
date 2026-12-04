@@ -159,7 +159,7 @@ jobs:
       - name: Result rows
         run: |
           f=split-out/results.md
-          F=$(grep -c '|FAIL|' split-out/apk-check.txt); P=$(grep -c '|PASS|' split-out/apk-check.txt)
+          F=$(grep -c '|FAIL|' split-out/apk-check.txt || true); P=$(grep -c '|PASS|' split-out/apk-check.txt || true)
           printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > $f
           printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 is NO-CONTROL while no release APK is given, and must run on any release build | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
           printf 'apk-static: 1 rows\n\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
