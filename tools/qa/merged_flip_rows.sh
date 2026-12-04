@@ -168,11 +168,15 @@ adb shell input keyevent 111; sleep 1; port; sleep 2
 resm ACCEPT-SIDE-RIGHT "landscape, caret near the right edge (long x...=os. line): the follow-cursor popup stays fully on screen, right edge visible, not cut off (side-right-land.png, judged)" 1 "see side-right-land.png"
 
 # ACCEPT-ROTATE-POPUP: rotate with the popup open - it must be gone or sanely repositioned, never stuck.
+# QA 2026-12-04: the pair has to show the before state too, and each after state twice - one shot as soon as the
+# rotation settles and one 4 s later - so a relayout transient can be told apart from a layout bug that stays.
+# Run 47250352681: rotate-popup-land.png draws line 9 and line 10 of the folded class A: block with the fold rule
+# cutting across line 10, while the portrait before frame hides 4-10 cleanly, so the late shots decide.
 goto 12; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 3; shot rotate-popup-before
-land; sleep 3; shot rotate-popup-land
-port; sleep 3; shot rotate-popup-port
+land; sleep 3; shot rotate-popup-land; sleep 4; shot rotate-popup-land-late
+port; sleep 3; shot rotate-popup-port; sleep 4; shot rotate-popup-port-late
 adb shell input keyevent 111; sleep 1
-resm ACCEPT-ROTATE-POPUP "popup open mid-file, rotate portrait -> landscape (rotate-popup-land.png) -> portrait (rotate-popup-port.png): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window; re-triggers only on the next keystroke (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-port.png"
+resm ACCEPT-ROTATE-POPUP "popup open mid-file (rotate-popup-before.png), rotate portrait -> landscape (rotate-popup-land.png then rotate-popup-land-late.png 4 s later) -> portrait (rotate-popup-port.png then rotate-popup-port-late.png 4 s later): the window is GONE after each rotation (dismissed on the layout change - it used to survive at stale coordinates and cover IME keys, run 47189600960), all IME keys visible, no stuck window, and the folded class A: block still hides lines 4-10 with no fold rule cutting across a text row; the late shot must match the first (a difference is a transient, a repeat is a layout bug) (judged)" 1 "see rotate-popup-before.png rotate-popup-land.png rotate-popup-land-late.png rotate-popup-port.png rotate-popup-port-late.png"
 
 # ACCEPT-ROTATE-POPUP-RETRIGGER (hard): the rotate dismiss proven by what lands in the FILE, not by the status bar.
 # In landscape with the IME up the dump has no status bar at all (run 47231175848: every read ''), and the popup rows
