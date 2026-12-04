@@ -7,6 +7,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed |" >> "$OUT/results.md"; exit 1; }
+if [ -n "$QA_GEOM" ]; then adb shell wm size "$QA_GEOM" >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 3; echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')" >> "$OUT/results.md"; trap 'adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1' EXIT; fi
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
