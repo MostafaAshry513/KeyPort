@@ -127,4 +127,11 @@ class BracketImeTest {
         assertEquals("a[b]c", ed.text.toString())
         assertEquals(2, ed.cursor.left); assertEquals(3, ed.cursor.right)
     }
+
+    @Test fun hardwareLetterReplacesOneCharSelection() {
+        val ed = build("a[b]c")
+        ed.setSelectionRegion(0, 2, 0, 3)
+        ed.onKeyDown(KeyEvent.KEYCODE_Z, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z))
+        assertEquals("a[z]c", ed.text.toString())
+    }
 }
