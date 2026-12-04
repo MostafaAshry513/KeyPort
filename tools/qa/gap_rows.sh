@@ -392,7 +392,10 @@ res GAP-FS-READ "after all-files access is granted: ls in the project folder lis
 # 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
 FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
 FSBN=$(grep -o 'Folders look empty\|Allow all files access' "$OUT/fsb.xml" | wc -l)
-res GAP-FS-BANNER-GRANTED "access granted, project folder open and readable (cat $FSCAT, expect 1): the terminal header is up ($FSBH, expect 1+) and no all-files banner or Allow link shows (nodes $FSBN, expect 0)" $([ "$FSBH" -ge 1 ] && [ "$FSBN" = 0 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0) "fsb.xml"
+FSBOK=$([ "$FSBH" -ge 1 ] && [ "$FSBN" = 0 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0)
+FSBD="access granted, project folder open and readable (cat $FSCAT, expect 1): the terminal header is up ($FSBH, expect 1+) and no all-files banner or Allow link shows (nodes $FSBN, expect 0)"
+# NO-CONTROL: green on the old APK 47361405797 too (it only showed the banner while access was missing), so it cannot tell old from new. Tallied MANUAL, never PASS; a failure is still FAIL.
+if [ "$FSBOK" = 1 ]; then resm GAP-FS-BANNER-GRANTED "$FSBD" 1 "NO-CONTROL: green on the old APK as well; fsb.xml"; else res GAP-FS-BANNER-GRANTED "$FSBD" 0 "fsb.xml"; fi
 # 5 REVOKE: take the grant away while the app is running: the shell loses access, and nothing crashes.
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny; sleep 3
 alive || adb shell am start -n $PKG/.MainActivity >/dev/null
