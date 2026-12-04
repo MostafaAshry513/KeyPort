@@ -240,7 +240,7 @@ texts mg4 >/dev/null; MG4=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/mg4.xml" | head -1 
 if [ "${FT2:-0}" -lt 1 ]; then
   resn GAP-FLING-MIDGLIDE "fl.py is not the active tab (tab nodes $FT2, expect 1+); setup failed, no verdict" 0 "ft-tab.xml"
 else
-  res GAP-FLING-MIDGLIDE "after Ctrl+Home and five Down presses (caret on Ln 6, the line the probe's jumps to offset 240 were logged with: 6 rows x 60 px - 2 top rows = 240; v10 had the caret on Ln 1 and passed on main) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (each expect >= 40); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; not an assertion until red on main" $(python3 -c "print(1 if min($MG1,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
+  res GAP-FLING-MIDGLIDE "after Ctrl+Home and five Down presses (caret on Ln 6, the line the probe's jumps to offset 240 were logged with: 6 rows x 60 px - 2 top rows = 240; v10 had the caret on Ln 1 and passed on main) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (MG2, MG3 expect >= 40; MG1 is the tap 0.10 s into the glide, the view has barely left the top then, so it only needs >= 18; the snap signature is Ln 13-15); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; guard only: never red on main (a tap is not a drag), the assertion is GAP-FLING-DRAG" $(python3 -c "print(1 if min($MG1+22,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
 fi
 
 # ---- GAP-FLING-DRAG: a slow drag after a fling must not snap the view back to the caret row ---------------
@@ -298,13 +298,14 @@ res GAP-LINE-JOIN "caret at the start of a line ($LJ0, expect Col 1); Backspace 
 PF=/data/data/$PKG/files/kp_in
 adb shell "run-as $PKG rm -f files/kp_in" 2>/dev/null
 fresh clear; ctrl j; sleep 6
+tapterm() { imeup || adb shell input tap 1200 700; }
 line "cat > $PF"; sleep 2
 line ctl; sleep 1.5
-adb shell input tap 1200 700; sleep 2; U1=$(imeup && echo up || echo down)
+tapterm; sleep 2; U1=$(imeup && echo up || echo down)
 adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down)
 adb shell input tap 1200 700; sleep 2; U3=$(imeup && echo up || echo down)
 adb shell input keyevent 4; sleep 2; U4=$(imeup && echo up || echo down)
-adb shell input tap 1200 700; sleep 2; line end; sleep 1.5; adb shell input keycombination 113 32; sleep 1.5; shot gap-pty-ime
+tapterm; sleep 2; line end; sleep 1.5; adb shell input keycombination 113 32; sleep 1.5; shot gap-pty-ime
 PIN=$(adb shell "run-as $PKG cat files/kp_in" 2>/dev/null | tr -d '\r'); printf '%s' "$PIN" | od -c > "$OUT/pty-in.txt"; PHEX=$(printf '%s' "$PIN" | tr '\n' '|' | cut -c1-80); PCT=$(printf '%s' "$PIN" | grep -c .); PBL=$(printf '%s\n' "$PIN" | grep -c '^$')
 PCTL=$(printf '%s' "$PIN" | grep -c '^ctl$'); PEND=$(printf '%s' "$PIN" | grep -c '^end$')
 if [ "$PCTL" != 1 ] || [ "$PEND" != 1 ]; then
@@ -317,7 +318,7 @@ fi
 
 # ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
 # He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
-adb shell input tap 1200 700; sleep 2
+tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
 adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
 line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
 SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tr -d '\r\n')
