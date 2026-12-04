@@ -163,7 +163,25 @@ MOVED=$(diffraw fl-before fl-t0); shot gap-fling
 SETTLE=-1; for i in $(seq 1 14); do d=$(diffraw fl-t$((i-1)) fl-t$i); if [ "$d" = "0.0000" ] || python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)"; then SETTLE=$i; break; fi; done
 LATE=0; if [ "$SETTLE" -ge 0 ]; then for i in $(seq $((SETTLE+1)) 14); do d=$(diffraw fl-t$((SETTLE)) fl-t$i); python3 -c "import sys; sys.exit(0 if float('$d')>0.002 else 1)" && LATE=$((LATE+1)); done; fi
 FLOGS=$(grep -c 'scroll-reversal' "$OUT/logcat-full.txt" 2>/dev/null)
-res GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view (frame right after vs before: $MOVED of sampled pixels, expect > 0.02), must come to rest (first rest at frame $SETTLE of 14, expect 1..13) and then stay put ($LATE later frames differ from the resting frame by > 0.002, expect 0 - a rebound after the stop shows here); logcat 'scroll-reversal' lines: $FLOGS, expect 0 (only a build that logs a scrollY direction change during a fling, such as the kp-fling-probe build, makes this count mean something; on any other build it is 0 and proves nothing, so the row verdict rests on the time series)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and float('$MOVED')>0.02 and 1<=$SETTLE<=13 and $LATE==0 and $FLOGS==0 else 0)") "fl-before.raw fl-t0..14.raw gap-fling.png"
+resn GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view (frame right after vs before: $MOVED of sampled pixels, expect > 0.02), must come to rest (first rest at frame $SETTLE of 14, expect 1..13) and then stay put ($LATE later frames differ from the resting frame by > 0.002, expect 0 - a rebound after the stop shows here); logcat 'scroll-reversal' lines: $FLOGS, expect 0 (only a build that logs a scrollY direction change during a fling, such as the kp-fling-probe build, makes this count mean something; on any other build it is 0 and proves nothing, so the row verdict rests on the time series)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and float('$MOVED')>0.02 and 1<=$SETTLE<=13 and $LATE==0 and $FLOGS==0 else 0)") "fl-before.raw fl-t0..14.raw gap-fling.png"
+
+# ---- GAP-FLING-TWICE: a touch must never scroll the view back to the caret line -----------------------------
+# Probe evidence (kp-fling-probe run, reversals.txt): every new touch, also a plain tap after the fling has come to rest,
+# snapped the view to scroll offset 240 (the caret line at the top), from 7037, 4753, 4157, 2679... The signal needs no
+# log: scroll far away from the caret, wait for rest, tap the editor, and the frame must stay put. A snap-back replaces
+# the whole text area, so the frame difference is large; a tap changes only the caret and the current-line band.
+# BASE: the same tap on a stationary view, so the allowance comes from the app itself, not from a pixel constant.
+adb shell input keycombination $CTRL 122; sleep 1.5   # Ctrl+Home: caret and view to the top, so the flings below move away from the caret
+raw ft-b0; adb shell input tap 1400 500; sleep 1.5; raw ft-b1; BASE=$(diffraw ft-b0 ft-b1)
+settle() { local p=$1 prev=0 i d; raw ${p}0; for i in $(seq 1 14); do sleep 0.4; raw $p$i; d=$(diffraw $p$((i-1)) $p$i); python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)" && { echo $i; return; }; done; echo -1; }
+adb shell input swipe 1400 800 1400 250 60; S1=$(settle ft-s1)
+adb shell input swipe 1400 800 1400 250 60; S2=$(settle ft-s2)
+raw ft-a0; adb shell input tap 1400 500; sleep 1.5; raw ft-a1; TAPD=$(diffraw ft-a0 ft-a1)
+# second form: a touch that lands while the view is still gliding must not throw it back either (the rapid case in the probe)
+adb shell input swipe 1400 800 1400 250 60; sleep 0.3; adb shell input swipe 1400 800 1400 250 60; sleep 0.3; adb shell input swipe 1400 800 1400 250 60
+S3=$(settle ft-s3); raw ft-c0; shot gap-fling-twice
+LOGJ=$(grep -c 'probe scroll t=240 old=[0-9]\{4,\}' "$OUT/logcat-full.txt" 2>/dev/null)
+res GAP-FLING-TWICE "fl.py scrolled away from the caret (rest reached after swipe 1: frame $S1, swipe 2: frame $S2, expect 1..13 each): a tap on the resting view changes the frame by $TAPD of sampled pixels (expect <= max(0.05, baseline tap on a stationary view $BASE + 0.02): a snap-back to the caret line shifts the whole text area); three flings 0.3 s apart come to rest (frame $S3, expect 1..13); on a probe build the log must hold no 'scroll t=240 old=NNNN' snap lines ($LOGJ, expect 0; 0 on a non-probe build proves nothing, the frame difference decides)" $(python3 -c "print(1 if 1<=$S1<=13 and 1<=$S2<=13 and 1<=$S3<=13 and float('$TAPD')<=max(0.05,float('$BASE')+0.02) and $LOGJ==0 else 0)") "ft-b0/b1 ft-s1* ft-s2* ft-a0/a1 ft-s3* ft-c0 .raw, gap-fling-twice.png"
 
 # ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
 # Signal: PS1 carries a command substitution, so the shell itself appends one tick per prompt. A stray newline on
