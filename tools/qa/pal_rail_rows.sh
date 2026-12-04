@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # KeyPort palette + rail Settings rows (kp-pal-rail-settings): a palette open when the rail Settings is tapped must not stay open behind Settings.
-# v2: the palette-open row runs in LANDSCAPE and derives its tap from the dump. In portrait the palette column spans
-# the rail (the rail Settings strip is occluded to 21px), so a fixed tap hits a palette row instead of the rail.
+# v3: the palette-open row derives its tap from the dump instead of a constant. A fixed tap lands on a palette row
+# (the palette column spans the rail down to a 21px strip), which is what made the first version read a close-document toast.
 # Usage: pal_rail_rows.sh app-debug.apk outdir
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -108,32 +108,33 @@ adb shell input keyevent 111; sleep 2
 texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
 res PALRAIL-CTRL "control: rail Settings opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
-# PALRAIL-ESC (landscape, dump-derived tap): the rail Settings tapped while the palette is open must close the
+# PALRAIL-ESC (portrait, dump-derived tap): the rail Settings tapped while the palette is open must close the
 # palette and open Settings, and Esc must leave the keyboard on the editor.
-# Portrait cannot test this: the palette column is 420dp wide and spans the rail, so the rail Settings strip is
-# occluded to 21px (run 47248949600 dump po12819.xml: clickable [0,848][21,1017] behind the palette rows
-# [21,819][1059,924] and [21,924][1059,1029]). The old fixed tap (60,915) therefore landed on the palette's own
-# 'File: Close File  Ctrl+W' row, which is where the 'Unsaved changes' toast came from - no row typed Ctrl+W.
-# Landscape widens the palette to 560dp, centred, so the rail strip stays clear. Tap from the dump, never a constant.
-land; sleep 3
-adb shell input tap 700 400; sleep 1; txt w; sleep 1      # editor focused, first keystroke warmed up
-cshift p; sleep 2; shot palrail-land-palette
+# Portrait is the layout that matters and the rail IS reachable there: the palette column covers it except a 21px
+# strip at the left edge, and a tap on that strip reaches the rail Settings on both builds (runs 47250568837 and
+# 47250581286, Close settings nodes 1 in both). What does not work is a fixed tap: (60,915) landed on the palette's
+# own 'File: Close File  Ctrl+W' row (dump po12819.xml: that row spans [21,819][1059,924]) and produced the
+# "Unsaved changes" toast, so the tap is derived from the dump here and the exposed width is recorded as evidence.
+# The first attempt at this row asked for landscape and never rotated - land/port are not defined in this script,
+# both runs stayed 1080x2400 portrait - so there is no rotation here at all.
+adb shell input tap 400 600; sleep 1; txt w; sleep 1      # editor focused, first keystroke warmed up
+cshift p; sleep 2; shot palrail-palette-open2
 P0=$(pal_open && echo yes || echo no)
 RS=$(railset)
 if [ -z "$RS" ]; then
-  res PALRAIL-ESC "landscape, palette open ($P0, expect yes): the rail 'Settings' label is not in the dump, so the tap target cannot be derived" 0 "palrail-land-palette.png"
+  res PALRAIL-ESC "palette open ($P0, expect yes): the rail 'Settings' label is not in the dump, so the tap target cannot be derived" 0 "palrail-palette-open2.png"
 else
   read -r TX TY RW <<< "$RS"
-  adb shell input tap "$TX" "$TY"; sleep 2; shot palrail-land-after-rail
+  adb shell input tap "$TX" "$TY"; sleep 2; shot palrail-after-rail2
   P1=$(pal_open && echo yes || echo no)
   texts r1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/r1.xml")
-  adb shell input keyevent 111; sleep 2; shot palrail-land-after-esc
+  adb shell input keyevent 111; sleep 2; shot palrail-after-esc2
   P2=$(pal_open && echo yes || echo no)
   texts r2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/r2.xml")
-  port; sleep 2; texts r3 >/dev/null; C2=$(col r3); txt yy; sleep 1; texts r4 >/dev/null; C3=$(col r4)
+  texts r3 >/dev/null; C2=$(col r3); txt yy; sleep 1; texts r4 >/dev/null; C3=$(col r4)
   P3=$(pal_open && echo yes || echo no)
   IME=$(adb shell dumpsys input_method | grep -q 'mInputShown=true' && echo yes || echo no)
-  res PALRAIL-ESC "landscape: palette open ($P0, expect yes), rail Settings target $RW px exposed (expect 100+, tapped at $TX,$TY) -> palette closed ($P1, expect no), Settings open (nodes $S1, expect 1+) -> Esc: Settings closed ($S2, expect 0), palette still closed ($P2, expect no), typed 'yy' lands in the editor (Col $C2 -> $C3, expect +2; palette after typing: $P3, expect no); IME after: $IME (recorded)" $([ "$P0" = yes ] && [ "${RW:-0}" -ge 100 ] && [ "${S1:-0}" -ge 1 ] && [ "$P1" = no ] && [ "${S2:-1}" = 0 ] && [ "$P2" = no ] && [ -n "$C2" ] && [ "$C3" = $((C2+2)) ] && [ "$P3" = no ] && echo 1 || echo 0) "palrail-land-palette.png palrail-land-after-rail.png palrail-land-after-esc.png r1.xml r2.xml"
+  res PALRAIL-ESC "palette open ($P0, expect yes), rail Settings target $RW px exposed (recorded, tapped at $TX,$TY) -> tap reaches the rail and opens Settings (nodes $S1, expect 1+) and the palette is gone (palette present $P1, expect no) -> Esc: Settings closed ($S2, expect 0), palette still gone ($P2, expect no) -> typed 'yy' lands in the editor (Col $C2 -> $C3, expect +2; palette after typing: $P3, expect no); IME after: $IME (recorded)" $([ "$P0" = yes ] && [ "${S1:-0}" -ge 1 ] && [ "$P1" = no ] && [ "${S2:-1}" = 0 ] && [ "$P2" = no ] && [ -n "$C2" ] && [ "$C3" = $((C2+2)) ] && [ "$P3" = no ] && echo 1 || echo 0) "palrail-palette-open2.png palrail-after-rail2.png palrail-after-esc2.png r1.xml r2.xml"
 fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
