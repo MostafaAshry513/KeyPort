@@ -115,7 +115,7 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F22 | CI, release flow, license, docs | 1.7 | v0.11 | - |
 | R01a | Large file policy, light mode, capped preview, remote encoding | 0.9 | v0.18 | - |
 | R01b | Windowed viewer for files over 8 MB | 1.5 | v0.19 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R02 | LSP completion popup and signature help | 3.5 | v0.20 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R02 | LSP completion popup and signature help | 3.5 | v0.20 | v0.28.1, QA 2026-11-29 run 46239739273; ACCEPT-ROTATE-POPUP-RETRIGGER verified in run 47233731881 (merged_flip_rows 14 PASS / 3 MANUAL / 0 FAIL; saved-file deltas 'A.' +1 and 'A.mro' +1 in both directions) |
 | R03 | Local tree file operations, recent files and folders | 1.2 | v0.21 | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | v0.22 | - |
 | R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | v0.28.1, QA 2026-11-29 run 46239739273 |
