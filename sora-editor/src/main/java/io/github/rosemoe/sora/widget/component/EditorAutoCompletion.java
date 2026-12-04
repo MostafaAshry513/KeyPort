@@ -211,7 +211,12 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
 
     protected void onEditorScroll(@NonNull ScrollEvent event, @NonNull Unsubscribe unsubscribe) {
         if (event.getCause() == ScrollEvent.CAUSE_USER_DRAG) {
-            updateCompletionWindowPosition(false);
+            // KeyPort: only re-anchor a window that is open. With no window the call below used to run its
+            // "scroll the caret row back into view" branch on every drag step and snapped the editor back to
+            // the caret row (the fling rebound to the caret line, probe runs 47335976944/47336949604).
+            if (isShowing()) {
+                updateCompletionWindowPosition(false);
+            }
         } else if (event.getCause() == ScrollEvent.CAUSE_USER_FLING) {
             float minVe = editor.getDpUnit() * 2000;
             float velocityX = event.getFlingVelocityX(), velocityY = event.getFlingVelocityY();
@@ -332,6 +337,14 @@ public class EditorAutoCompletion extends EditorPopupWindow implements EditorBui
             // it would start above the editor's top edge and draw over the tab strip (run 47189600960
             // side-below-land). Only the flipped-above placement may cross the editor top (QA), so
             // scroll the caret row back into view and anchor the window right below it.
+            if (!scrollEditor) {
+                // KeyPort: this call may not move the editor (drag, re-anchor). The caret row is off screen, so
+                // the window has no place to anchor: close it instead of dragging the editor back.
+                if (isShowing()) {
+                    hide();
+                }
+                return;
+            }
             int dy = (int) Math.max(aboveY, -editor.getOffsetY());
             editor.getScroller().startScroll(editor.getOffsetX(), editor.getOffsetY(), 0, dy, 0);
             panelY = aboveY - dy + rowHeight * 1.5f;

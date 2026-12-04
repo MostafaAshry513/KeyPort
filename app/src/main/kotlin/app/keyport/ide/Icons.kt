@@ -48,8 +48,8 @@ fun KpIcon(icon: ImageVector, tint: Color, size: Dp = 18.dp, modifier: Modifier 
 @Composable
 fun KpIconButton(icon: ImageVector, size: Dp, desc: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.foundation.layout.Box(
-        modifier.background(Color(0xFF393B40), androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+        modifier.background(Pal.line, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
             .clickable { onClick() }.heightIn(min = 32.dp).widthIn(min = 40.dp),
         contentAlignment = androidx.compose.ui.Alignment.Center,
-    ) { Icon(icon, contentDescription = desc, tint = Color(0xFFDFE1E5), modifier = Modifier.size(size)) }
+    ) { Icon(icon, contentDescription = desc, tint = Pal.text, modifier = Modifier.size(size)) }
 }

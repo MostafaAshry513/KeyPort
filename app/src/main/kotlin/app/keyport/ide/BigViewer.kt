@@ -104,16 +104,16 @@ class BigViewerState(val title: String, val file: File) {
 object BigViewer {
     @Composable
     fun Content(s: BigViewerState, onClose: () -> Unit = {}) {
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF1E1F22))) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Pal.bg)) {
             val lineH = 16.dp
             val rows = maxOf(5, ((maxHeight - 56.dp) / lineH).toInt())
             SideEffect { s.rows = rows }
             val idx = s.index
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().background(Color(0xFF2B2D30)).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().background(Pal.panel).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${s.title}   read-only viewer (file is too big to edit)   ${s.status}",
-                        color = Color.White, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = Pal.hi, fontSize = 12.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                     )
                     KpIconButton(KpIcons.CLOSE, 18.dp, "Close viewer", Modifier) { onClose() }   // on-screen exit, same as Esc
@@ -140,8 +140,8 @@ object BigViewer {
                 Text(
                     if (p == "g") "Go to line: ${s.input}\u2588  (Enter, Esc)" else if (p == "f") "Find: ${s.input}\u2588  (Enter, Esc)"
                     else "Up/Down PgUp/PgDn Home/End  Ctrl+G line  / find  n next  Esc close",
-                    color = Color.White, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFF393B40)).padding(8.dp),
+                    color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+                    modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                 )
             }
         }
