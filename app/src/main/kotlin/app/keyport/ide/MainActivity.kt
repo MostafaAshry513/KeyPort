@@ -23,6 +23,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -834,6 +838,25 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 x < barScroll.value -> barScroll.animateScrollTo(x)
                 x + w > barScroll.value + barW -> barScroll.animateScrollTo(x + w - barW)
             }
+            // The row reports where it settled, so a QA row can assert that opening a group by keyboard really
+            // brought it on screen instead of judging the pixels by eye.
+            android.util.Log.w("KeyPort", "menu-row-open group=$g off=${barScroll.value} w=$barW max=${barScroll.maxValue}")
+        }
+        // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
+        // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
+        // No delay in this effect: a suspended delay here keeps a Compose test waiting for idle and stalls every
+        // activity test for a minute (S7/S8/S9 on run 47279509850). It re-runs when the viewport, the group count or
+        // the scroll range changes, which is what a width change does, and a cold start that reads zeros is
+        // covered by the row's own re-read.
+        LaunchedEffect(barW, groupPos.size, barScroll.maxValue) {
+            if (barW <= 0) return@LaunchedEffect
+            // content is the real width of the eleven groups, taken from each group's x and width inside the row
+            // (positionInParent, so the scroll offset does not enter). Measuring the scrollable Row itself would
+            // not do: a scroll container reports min(content, constraint), which is the same number as the Box.
+            // So w == content means the row wrapped its content, and w > content means it filled the cap.
+            val cw = groupPos.values.maxOfOrNull { it[0] + it[1] } ?: 0
+            val ov = barScroll.maxValue in 1 until Int.MAX_VALUE
+            android.util.Log.w("KeyPort", "menu-row w=$barW content=$cw max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
         }
         var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
@@ -846,7 +869,39 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 .onGloballyPositioned { menuBarBottom = it.positionInRoot().y.toInt() + it.size.height },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row((if (tabs != null) Modifier.widthIn(max = barMax - tabW - 8.dp) else Modifier.weight(1f)).onSizeChanged { barW = it.width }.horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
+          // The row is not filled: it measures to min(content, cap), so in the one-row layout the tab strip sits
+          // straight after the last group instead of at the cap edge. barW is that width, which is the viewport
+          // whenever the groups overflow and the content width when they fit.
+          val groupRowMod = if (tabs != null) Modifier.widthIn(max = barMax - tabW - 8.dp) else Modifier.weight(1f)
+          // A group row wider than the bar scrolls. Without a mark on the edge that still has groups the cut group
+          // reads as a broken bar (411dp portrait shows "Run" sliced and hides Terminal, Git and Remote). The marks
+          // are drawn by the row itself inside its own bounds, so they take no input, add no size and cannot shift
+          // the bar; a keyboard-opened group scrolls itself into view in the effect above.
+          Row(groupRowMod.onSizeChanged { barW = it.width }
+              .drawWithContent {
+                  drawContent()
+                  // No marks while a menu is open: the dropdown already shows where the work is, and the band would
+                  // sit on top of the open group's own label (441-portrait-remote.png showed "Rem" for Remote).
+                  if (openMenu == null && barScroll.maxValue in 1 until Int.MAX_VALUE) {
+                      val band = 26.dp.toPx()
+                      val top = Color(0xFF2B2D30)
+                      if (barScroll.value < barScroll.maxValue) {
+                          drawRect(Brush.horizontalGradient(listOf(Color(0x002B2D30), top)), topLeft = Offset(size.width - band, 0f), size = Size(band, size.height))
+                          val cx = size.width - band * 0.55f; val cy = size.height / 2f; val r = 4.dp.toPx()
+                          val col = Color(0xFF9DA0A8); val sw = 1.6.dp.toPx()
+                          drawLine(col, Offset(cx - r, cy - r), Offset(cx + r, cy), strokeWidth = sw)
+                          drawLine(col, Offset(cx - r, cy + r), Offset(cx + r, cy), strokeWidth = sw)
+                      }
+                      if (barScroll.value > 0) {
+                          drawRect(Brush.horizontalGradient(listOf(top, Color(0x002B2D30))), size = Size(band, size.height))
+                          val cx = band * 0.55f; val cy = size.height / 2f; val r = 4.dp.toPx()
+                          val col = Color(0xFF9DA0A8); val sw = 1.6.dp.toPx()
+                          drawLine(col, Offset(cx + r, cy - r), Offset(cx - r, cy), strokeWidth = sw)
+                          drawLine(col, Offset(cx + r, cy + r), Offset(cx - r, cy), strokeWidth = sw)
+                      }
+                  }
+              }
+              .horizontalScroll(barScroll), verticalAlignment = Alignment.CenterVertically) {
             for (g in menuGroups) {
                 Box(
                     Modifier.background(if (openMenu == g) Color(0xFF393B40) else Color.Transparent)
@@ -1118,6 +1173,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             }
                         }
                         val overlaySide = cfg.screenWidthDp < 600
+                        // One chrome row only when the window is short AND wide enough to hold the menu groups
+                        // beside the tab strip. A portrait split-screen window is short too (its height is under
+                        // 480dp and under its width), and there the single row clipped the menu groups mid-word.
+                        val oneRow = Squeeze.chromeRows(shortH, landscapeTop, cfg.screenWidthDp) == 1
                         // The icon rail always stays; when the sidebar is closed it shrinks to a narrow icons-only strip.
                         ActivityBar(!sidebar)
                         if (sidebar && !overlaySide) sidePanelBody()
@@ -1125,7 +1184,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             // With the terminal open on a short screen the editor tabs would push the terminal
                             // down for no gain (a tab tap cannot show a document while the terminal fills the
                             // column), so the strip only draws for the editor.
-                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (shortH && landscapeTop) {
+                            if (!(squeezed && (focus == Focus.FIND || focus == Focus.GOTO))) { if (oneRow) {
                                 // One chrome row in short landscape: menu groups on the left, file tabs fill the rest.
                                 // Menus, tabs, tab close buttons and every on-screen exit stay; only the second row goes.
                                 MenuBar(if (problems.isNotEmpty()) "${problems.size} problems" else null, if (showTerm) null else ({ TabBar() }))
@@ -1140,6 +1199,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             val leftDoc = if (fr) otherDoc else doc
                             val rightDoc = if (fr) doc else otherDoc
                             val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                            // One line per layout decision, so a QA row can assert the geometry from the app's own
+                            // numbers instead of judging a screenshot by eye: w/h in dp, whether the window is short or
+                            // landscape, whether the IME squeezes the editor, whether the sidebar is closed, docked
+                            // beside the editor or floating over it, the panel width, the split direction, and how many
+                            // chrome rows the menu and tab strip take.
+                            val layoutPanel = (cfg.screenWidthDp * 0.28f).coerceIn(160f, 360f).toInt()
+                            val layoutSide = if (!sidebar) "closed" else if (overlaySide) "float" else "dock"
+                            val layoutSplit = if (!splitOn) "none" else if (wide) "side" else "stack"
+                            val layoutChrome = if (oneRow) 1 else 2
+                            androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, squeezed, layoutChrome) {
+                                android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
+                            }
                             if (!showTerm) {
                             if (!splitOn) {
                                 Box(Modifier.weight(1f).fillMaxWidth()) {
