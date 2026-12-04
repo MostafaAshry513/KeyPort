@@ -41,7 +41,8 @@ class S11Test {
         rule.waitForIdle()
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(1))
     }
-    private val CTRL_SHIFT = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+    private val CTRL = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+    private val CTRL_SHIFT = CTRL or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
 
     private fun editor(text: String): KpEditor {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
@@ -98,8 +99,9 @@ class S11Test {
         ic.commitText("بكم", 1)
         rule.waitForIdle()
         assertEquals("a second commit appends", "مرحبابكم", queryOf(a))
-        // the same text in two halves, from a clean query
-        for (i in 0 until 6) key(KeyEvent.KEYCODE_DEL)
+        // the same text in two halves, from a clean query (Ctrl+A then Backspace empties the palette field)
+        key(KeyEvent.KEYCODE_A, CTRL)
+        key(KeyEvent.KEYCODE_DEL)
         rule.waitForIdle()
         assertEquals("the query is clear before the split commit", "", queryOf(a))
         ic.commitText("مرح", 1)
