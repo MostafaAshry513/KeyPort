@@ -243,6 +243,31 @@ else
   res GAP-FLING-MIDGLIDE "after Ctrl+Home and five Down presses (caret on Ln 6, the line the probe's jumps to offset 240 were logged with: 6 rows x 60 px - 2 top rows = 240; v10 had the caret on Ln 1 and passed on main) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (each expect >= 40); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; not an assertion until red on main" $(python3 -c "print(1 if min($MG1,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
 fi
 
+# ---- GAP-FLING-DRAG: a slow drag after a fling must not snap the view back to the caret row ---------------
+# Owner's probe (run 47340443003, build 47336949604): 13 scroller writes from EditorAutoCompletion.updateCompletionWindowPosition:336
+# < onEditorScroll:214 < EditorTouchEventHandler.onScroll:992, each a startScroll to offset 240 (the caret row, Ln 6), then
+# computeScroll copies it ("jump from=3994 to=240"). The writes fire on every USER_DRAG move event while the caret row is above
+# the viewport and the completion window is NOT even open. v9-v12 never saw it: a tap or a second fling after the snap hides it,
+# because the gesture carries the view away again. A DRAG of a few rows has no such cover: before the snap the view sits
+# thousands of px down; after it the view is at offset 240 plus the drag. One tap at the very end (taps move the caret, so only
+# one) must land far from the top. No tap happens before the drag, so the caret stays on Ln 6, above the viewport.
+dragrow() { local dur=$1 tag=$2 ln mv
+  adb shell input keycombination $CTRL 122; sleep 1.2; for d in 1 2 3 4 5; do key down; done; hideime; raw $tag-a0
+  adb shell input swipe 1400 900 1400 200 50; sleep 0.2; adb shell input swipe 1400 900 1400 200 50; sleep 4; raw $tag-a1; mv=$(diffraw $tag-a0 $tag-a1)
+  adb shell input swipe 1400 700 1400 600 $dur; sleep 1.2; raw $tag-a2
+  adb shell input tap 1400 500; sleep 1.5; hideime
+  texts $tag >/dev/null; ln=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/$tag.xml" | head -1 | tr -dc '0-9'); echo "${ln:-0} $mv"; }
+set -- $(dragrow 300 fd1); FD1=$1; FM1=$2
+set -- $(dragrow 800 fd2); FD2=$1; FM2=$2
+shot gap-fling-drag
+if [ "${FT2:-0}" -lt 1 ]; then
+  resn GAP-FLING-DRAG "fl.py is not the active tab (tab nodes $FT2, expect 1+); setup failed, no verdict" 0 "ft-tab.xml"
+elif [ "$(python3 -c "print(1 if min(float('$FM1'),float('$FM2'))>=0.05 else 0)")" != 1 ]; then
+  resn GAP-FLING-DRAG "the setup flings never moved the view (frame difference $FM1 and $FM2, expect >= 0.05 each): nothing was exercised" 0 "fd1-a0.raw fd1-a1.raw fd2-a0.raw fd2-a1.raw"
+else
+  res GAP-FLING-DRAG "caret on Ln 6 (Ctrl+Home, five Down), view flung thousands of px down (frame difference $FM1 and $FM2, expect >= 0.05); then a 100 px drag over 300 ms and over 800 ms (no tap before it, so the caret stays above the viewport); the one tap that follows lands on Ln $FD1 and Ln $FD2, expect >= 40 each. A drag that snaps the view to the caret row (offset 240) lands the tap near Ln 10-15, which is the owner's probe. Must be RED on main (probe: 13 writes from EditorAutoCompletion:336) and green on the merge" $([ "${FD1:-0}" -ge 40 ] && [ "${FD2:-0}" -ge 40 ] && echo 1 || echo 0) "fd1.xml fd2.xml fd*-a*.raw gap-fling-drag.png"
+fi
+
 # ---- GAP-APK-ABI: the 32-bit build (his Infinix Smart 5 is ARMv7; the first build would not install) ---------
 # Static check on the exact APK, no device: every native lib present for arm64-v8a, armeabi-v7a and x86_64, ELF class and
 # machine match the folder, busybox and the Python runtime present per ABI. Packaging only: runtime on ARMv7 stays MANUAL.
