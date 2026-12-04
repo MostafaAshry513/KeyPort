@@ -185,6 +185,11 @@ adb shell input keyevent 45; sleep 0.6; ctrl s; sleep 2; devfile
 OC1=$(grep -c "^q/ bracket fixture $U\$" "$OUT/dev-br.js"); OCL=$(head -1 "$OUT/dev-br.js"); NULS=$(tr -cd '\000' < "$OUT/dev-br.js" | wc -c); IME6=$(imeup && echo up || echo down)
 res BRACKET-ONECHAR "landscape, keyboard $IME6 (must be up): line 1 '// bracket fixture $U', one character selected with Shift+Right, hardware key Q: the saved first line is 'q/ bracket fixture $U' ($OC1 expect 1; saved line '$OCL') and the whole saved file holds no NUL byte ($NULS expect 0). Before the Sora fix the Q was committed as a NUL and lost" $([ "$OC1" = 1 ] && [ "$NULS" = 0 ] && [ "$IME6" = up ] && echo 1 || echo 0) "host grep and byte count of the saved file"
 
+# ---- PLAINCLOSE: a plain hardware ']' alone (no Ctrl, no Alt) types a ']' and leaves the selection and the text alone ----
+at 6 0; txt "m$U"; adb shell input keyevent 72; sleep 0.6; txt "Y"; ctrl s; sleep 2; devfile
+PC1=$(grep -c "^m$U]Y\$" "$OUT/dev-br.js"); PCL=$(grep "^m$U" "$OUT/dev-br.js" | head -1); IME7=$(imeup && echo up || echo down)
+res BRACKET-PLAINCLOSE "landscape, keyboard $IME7 (must be up): on the empty line 6, typing 'm$U', a plain hardware ']' (keycode 72, no modifiers) and then Y saves 'm$U]Y' ($PC1 expect 1; saved line '$PCL'): the ordinary ']' key still types a character and does not run Select Enclosing Brackets" $([ "$PC1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "host grep of the saved file"
+
 resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "hand test, no artifact"
 echo "geo end: $(rotstate)" >> "$OUT/geo.txt"
 restorewm; echo "geometry restored: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
