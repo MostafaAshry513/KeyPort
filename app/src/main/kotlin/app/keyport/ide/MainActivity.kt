@@ -1303,6 +1303,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         ed.setTextSize(fontSize)
         ed.tabWidth = tabSize
         ed.props.stickyScroll = true
+        // Sticky scroll pins the enclosing block header as an extra row above the content, so it costs one
+        // content row. In landscape with the IME up the viewport holds about five and a half rows and the
+        // pinned header left only four whole content rows (frame side-right-land.png of run 47251911776;
+        // QA rule: at least five whole content rows between the stack and the IME, caret row among them and
+        // whole, a partial row clipped by the IME edge is normal). Turn it off while the viewport is short:
+        // eight visible rows is QA's cutoff, since a full three-row stack still leaves five at eight.
+        ed.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val rowH = ed.rowHeight
+            val rows = if (rowH > 0) ed.height / rowH else Int.MAX_VALUE
+            val want = rows >= 8
+            if (ed.props.stickyScroll != want) { ed.props.stickyScroll = want; ed.postInvalidate() }
+        }
         ed.isHighlightCurrentLine = true
         ed.setWordwrap(wrap, true, true)
         ed.typefaceText = Fonts.mono(this@MainActivity)
