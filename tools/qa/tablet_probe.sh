@@ -66,41 +66,34 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
-cu() { local id; id=$(adb shell content query --uri content://media/external/file --projection _id --where "_data=\\'/sdcard/Documents/kpproj/$1\\'" 2>/dev/null | grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
-  if [ -n "$id" ]; then echo "content://media/external/file/$id"; else echo "content://com.android.externalstorage.documents/document/primary%3ADocuments%2Fkpproj%2F$1"; fi; }
-# v4: one ActivityRecord prints on several dumpsys lines (run v3 counted 8); count distinct record ids
-instances() { adb shell dumpsys activity activities | grep -oE "ActivityRecord\{[0-9a-f]+ u0 $PKG/\.MainActivity" | sort -u | wc -l; }
-viewopen() { # file mime : explicit component, read grant (flag 1), content URI
-  local u; u="$(cu $1)"; echo "VIEW uri for $1: $u" >> "$OUT/results.md"
-  adb shell am start -a android.intent.action.VIEW -d "$u" -t "$2" --grant-read-uri-permission -n $PKG/.MainActivity > "$OUT/am-start-$1.raw" 2>&1; cat "$OUT/am-start-$1.raw" >> "$OUT/am-start.log"; grep -m2 -iE "denial|error|exception|Starting" "$OUT/am-start-$1.raw" >> "$OUT/results.md"
-  sleep 1.5; shot "vo-early-$1"
-  for i in $(seq 1 20); do sleep 1; texts vo >/dev/null; grep -q "$1" $OUT/vo.xml && break; done; sleep 1
-  # v4 diagnostics: can the provider serve the URI at all, and what did the app log
-  adb shell content read --uri "$u" 2>&1 | head -c 80 | tr '\n' ' ' > "$OUT/provider-read-$1.txt"; echo "provider read $1: $(cat $OUT/provider-read-$1.txt)" >> "$OUT/results.md"
-  adb logcat -d -t 400 | grep -iE "KeyPort|app.keyport|Cannot read|Binary file|SecurityException|Permission Denial|FileNotFound" | tail -6 | cut -c1-240 >> "$OUT/view-diag.log"; echo "---- after $1" >> "$OUT/view-diag.log"; }
 # ---------------------------------------------------------------------------------------------
 # tablet_probe.sh - evidence pass for R15 (tablet width and split-screen).
-# v2: runs adb root before the VIEW intents (v1 ran as shell, the DocumentsProvider refused the URI,
-# the "tablet" frames were the launcher), falls back to a plain start when VIEW does not land, and
-# prints the app's own "layout" logcat line for each geometry.
+# v3 fixes two harness defects found on runs 47274741396 and 47275554544:
+#   1. the logcat stream started in the preamble dies when `adb root` restarts adbd, so the app's own
+#      "layout" line was never captured (logcat-full.txt was 0 bytes). Root first, then start the stream.
+#   2. the VIEW intent landed but the app refused the URI (SecurityException: the sender did not grant
+#      read access), so the "tablet" frames showed a "Cannot open file" dialog. The project folder is now
+#      opened once through the SAF picker, exactly like the bar rows do, and every geometry reopens the
+#      file by tapping it in the tree.
 # Geometries, set explicitly so the numbers do not depend on the runner's density:
 #   tablet      1600x2560 px @ density 240  -> 1067 x 1707 dp (well past the 600dp breakpoint)
 #   split-like  1080x1100 px @ density 420  ->  411 x  403 dp (a phone's top half beside another app)
+adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
+kill $LCPID 2>/dev/null; sleep 1
+adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+echo "adb uid: $(adb shell id 2>&1 | head -1)" >> "$OUT/results.md"
 geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')" >> "$OUT/results.md"; }
-lay() { grep -o 'layout w=[^"]*' "$OUT/logcat-full.txt" | tail -3 | tr '\n' ' '; }   # the app's own layout line
+lay() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'layout w=.*' | tail -3 | tr '\n' ' '; }
+lastlay() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'layout w=.*' | tail -1; }
 layres() { echo "layout line(s) $1: $(lay)" >> "$OUT/results.md"; }
-lastlay() { grep -o 'layout w=[^"]*' "$OUT/logcat-full.txt" | tail -1; }
 stcount() { texts "$1" >/dev/null 2>&1; grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/$1.xml" 2>/dev/null | wc -l; }
-fg() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -c app.keyport.ide; }
-openf() { # file mime : VIEW when it lands, else a plain start so the frames still show the layout
-  viewopen "$1" "$2"; sleep 1
-  if [ "$(fg)" = 0 ] || ! grep -q "$1" "$OUT/vo.xml" 2>/dev/null; then
-    echo "VIEW did not land at this geometry, starting the activity directly" >> "$OUT/results.md"
-    adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 4
-  fi
-  for i in $(seq 1 10); do sleep 1; [ "$(fg)" = 1 ] && break; done; sleep 1; }
+opened() { texts "op$RANDOM" >/dev/null 2>&1; grep -q 'lt\.py' "$OUT"/op*.xml 2>/dev/null; }
+openf() { # reopen the fixture by tapping it in the tree; the folder grant survives a geometry change
+  ctrl b; sleep 1; tapt tt '^ *lt\.py$'; sleep 3
+  for i in $(seq 1 6); do texts "op$i" >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/op$i.xml" && return 0; sleep 1; done
+  return 1; }
 
-adb root >/dev/null 2>&1; adb wait-for-device; sleep 3; echo "adb uid: $(adb shell id 2>&1 | head -1)" >> "$OUT/results.md"
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 D=/sdcard/Documents/kpproj; adb shell mkdir -p $D
@@ -109,12 +102,22 @@ for i in $(seq 1 30); do echo "# line $i" >> /tmp/lt.py; done
 adb push /tmp/lt.py $D/lt.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/lt.py >/dev/null 2>&1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
+# one SAF open of the fixture folder at the runner's own geometry
+GRANT=0
+for try in 1 2 3; do
+  ctrl b; sleep 1
+  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
+done
+res R15-FIXTURE "the project folder is granted and lt.py is listed in the tree (SAF open retried up to 3 times)" $GRANT "tree dump g1..g3"
 
 # ---- geometry 1: tablet -------------------------------------------------------------------
 adb shell wm size 1600x2560 >/dev/null 2>&1; adb shell wm density 240 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo tablet
-openf lt.py text/x-python; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr1 'Wait|Close app|OK' || break; done
+openf; sleep 2
 shot 400-tablet-editor; C1=$(stcount s400); layres tablet-editor
 ctrl b; sleep 2; shot 401-tablet-tree; C2=$(stcount s401); L1=$(lastlay); layres tablet-tree
 cshift p; sleep 2; shot 402-tablet-palette; key esc; sleep 1
@@ -122,28 +125,30 @@ adb shell input keycombination $CTRL 55; sleep 2; shot 403-tablet-split; C3=$(st
 adb shell input keycombination $CTRL 55; sleep 1
 adb shell input keycombination $CTRL 56; sleep 2; shot 404-tablet-settings; key esc; sleep 1
 echo "tablet status nodes: editor $C1 / tree $C2 / split $C3" >> "$OUT/results.md"
-res R15TAB-DOCK "tablet: sidebar docks beside the editor (layout line says side=dock) and the panel stays under 360dp" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[0-9][0-9]|2[0-9][0-9]|3[0-5][0-9])( |$)' && echo 1 || echo 0) "layout line: $L1"
-res R15TAB-SPLIT "tablet: Ctrl+backslash splits side by side (layout line says split=side), both panes draw a status bar (nodes $C3)" $(echo "$L2" | grep -q 'split=side' && [ "$C3" -ge 2 ] && echo 1 || echo 0) "layout line: $L2; 403-tablet-split.png"
-res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn at every step (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400..404 png"
-resm R15TAB-LAYOUT "tablet width: editor keeps most of the width beside a docked panel, tab strip and menu bar unclipped, palette and settings readable" 1 "400-tablet-editor, 401-tablet-tree, 402-tablet-palette, 403-tablet-split, 404-tablet-settings (REQUIRED)"
+res R15TAB-DOCK "tablet: the sidebar docks beside the editor (layout line says side=dock) with a panel under 360dp" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[0-9][0-9]|2[0-9][0-9]|3[0-5][0-9]) ' && echo 1 || echo 0) "layout line: $L1"
+res R15TAB-SPLIT "tablet: Ctrl+backslash splits side by side (layout line says split=side) and both panes draw a status bar (nodes $C3)" $(echo "$L2" | grep -q 'split=side' && [ "$C3" -ge 2 ] && echo 1 || echo 0) "layout line: $L2; 403-tablet-split.png"
+res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400..404 png"
+resm R15TAB-LAYOUT "tablet width: the editor keeps most of the width beside a docked panel, tab strip and menu bar unclipped, palette and settings readable" 1 "400-tablet-editor, 401-tablet-tree, 402-tablet-palette, 403-tablet-split, 404-tablet-settings (REQUIRED)"
 
 # ---- geometry 2: split-screen-like short window --------------------------------------------
 adb shell wm size 1080x1100 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 4
 adb shell am force-stop $PKG; sleep 1
 geo split-like
-openf lt.py text/x-python; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr2 'Wait|Close app|OK' || break; done
+openf; sleep 2
 shot 410-short-editor; C4=$(stcount s410); L3=$(lastlay); layres short-editor
 ctrl b; sleep 2; shot 411-short-tree; C5=$(stcount s411); layres short-tree
 cshift p; sleep 2; shot 412-short-palette; key esc; sleep 1
 adb shell input keycombination $CTRL 55; sleep 2; shot 413-short-split; C6=$(stcount s413); L4=$(lastlay); layres short-split
 adb shell input keycombination $CTRL 55; sleep 1
-res R15SHORT-LINE "short window: the layout line reports the short window (short=1) at this height" $(echo "$L3" | grep -q 'short=1' && echo 1 || echo 0) "layout line: $L3"
+res R15SHORT-LINE "short window: the layout line reports the short window (short=1)" $(echo "$L3" | grep -q 'short=1' && echo 1 || echo 0) "layout line: $L3"
 res R15SHORT-ALIVE "short window: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
 resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, status bar present, palette and tree usable, nothing clipped off the bottom" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
 
 # ---- back to the runner's own geometry ------------------------------------------------------
 adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 4
 geo reset
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 shot 420-reset; C7=$(stcount s420); layres reset
 res R15TAB-RESTORE "after wm size/density reset the app still draws the editor (status nodes $C7) and is alive" $([ "$C7" -ge 1 ] && echo 1 || echo 0) "420-reset.png"
 
