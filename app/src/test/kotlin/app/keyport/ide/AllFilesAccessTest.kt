@@ -1,0 +1,24 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The terminal reads /sdcard only with all-files access: ask once when a shared-storage folder is picked. */
+class AllFilesAccessTest {
+    @Test fun asksWhenFolderOnSharedStorageAndNotGranted() =
+        assertTrue(AllFilesAccess.shouldAsk(sdk = 34, granted = false, fsPath = "/storage/emulated/0/Proj", alreadyAsked = false))
+    @Test fun silentWhenGranted() =
+        assertEquals(false, AllFilesAccess.shouldAsk(34, true, "/storage/emulated/0/Proj", false))
+    @Test fun silentWhenAlreadyAsked() =
+        assertEquals(false, AllFilesAccess.shouldAsk(34, false, "/storage/emulated/0/Proj", true))
+    @Test fun silentWhenFolderNotOnSharedStorage() =
+        assertEquals(false, AllFilesAccess.shouldAsk(34, false, null, false))
+    @Test fun silentBeforeAndroid11() =
+        assertEquals(false, AllFilesAccess.shouldAsk(29, false, "/storage/emulated/0/Proj", false))
+    @Test fun manifestDeclaresPermission() {
+        val m = java.io.File("src/main/AndroidManifest.xml").readText()
+        assertTrue(m.contains("android.permission.MANAGE_EXTERNAL_STORAGE"))
+    }
+    @Test fun bannerWhenNotGrantedOnAndroid11Plus() { assertTrue(AllFilesAccess.needsBanner(34, false)); assertEquals(false, AllFilesAccess.needsBanner(34, true)); assertEquals(false, AllFilesAccess.needsBanner(29, false)) }
+}
