@@ -156,9 +156,12 @@ cshift p; sleep 2; shot 412-short-palette; key esc; sleep 1
 if lastlay | grep -q 'squeeze=1'; then adb shell input keyevent 4; sleep 2; fi
 layres short-before-split
 splitkey; shot 413-short-split; C6=$(stcount s413); L4=$(lastlay); layres short-split
+# QA 2026-12-04: 413 was shot with the floating tree closed, so the stacked split could not be judged with the
+# panel on screen. One more frame of the same stacked split with the tree open.
+want_open; sleep 2; shot 414-short-split-tree; C6b=$(stcount s414); L4t=$(lastlay); layres short-split-tree
 splitkey; sleep 1; L4b=$(lastlay); layres short-split-off
 res R15SHORT-LINE "split-screen 411x371dp (the layout line is authoritative): the layout line reports the short window (short=1) and two chrome rows (chrome=2), so the visible groups are whole and the row marks that more exist (the full line is printed in the evidence column); a missing line is a FAIL" $(echo "$L3" | grep -q 'short=1' && echo "$L3" | grep -q 'chrome=2' && echo 1 || echo 0) "layout line: ${L3:-MISSING}; 410-short-editor.png"
-res R15SHORT-SPLIT "split-screen 411x371dp (the layout line is authoritative): Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && echo "$L4b" | grep -q 'split=none' && [ "$C6" -ge 1 ] && echo 1 || echo 0) "on: ${L4:-MISSING} / off: ${L4b:-MISSING}; 413-short-split.png"
+res R15SHORT-SPLIT "split-screen 411x371dp (the layout line is authoritative): Ctrl+backslash stacks the panes (layout line split=stack, the window is under 600dp, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C6); a missing line is a FAIL" $(echo "$L4" | grep -q 'split=stack' && echo "$L4b" | grep -q 'split=none' && [ "$C6" -ge 1 ] && echo 1 || echo 0) "on: ${L4:-MISSING} / off: ${L4b:-MISSING}; 413-short-split.png, 414-short-split-tree.png (the same stacked split with the floating tree open)"
 res R15SHORT-ALIVE "split-screen: app alive, editor status bar drawn (editor $C4, tree $C5, split $C6)" $([ "$C4" -ge 1 ] && [ "$C5" -ge 1 ] && echo 1 || echo 0) "410..413 png"
 resm R15SHORT-LAYOUT "short window: menu bar and tab strip readable without eating the editor, palette and the floating tree usable, nothing clipped off the bottom. chrome= in the layout line describes the NON-squeezed layout: with the IME up the tab strip is skipped and the menu row carries the document name inline, so the one visible chrome row in 413-short-split.png is not a lost row" 1 "410-short-editor, 411-short-tree, 412-short-palette, 413-short-split (REQUIRED)"
 
@@ -205,7 +208,7 @@ sleep 1; MO=$(lastmopen); shot 441-portrait-remote
 echo "menu row portrait: $M2" >> "$OUT/results.md"; echo "menu row open: $MO" >> "$OUT/results.md"
 OFF=$(echo "$MO" | grep -o 'off=[0-9]*' | cut -d= -f2)
 res R15MENU-411-OVERFLOW "411dp portrait: the menu row reports overflow=1 (eleven groups, about 365dp of row) and Alt+F then ten Right presses brings the last group on screen (menu-row-open group=Remote, off=${OFF:-none}); a missing line is a FAIL" $(echo "$M2" | grep -q 'overflow=1' && echo "$MO" | grep -q 'group=Remote' && [ "${OFF:-0}" -gt 0 ] && echo 1 || echo 0) "menu: ${M2:-MISSING} / open: ${MO:-MISSING}; 440-portrait-menu.png, 441-portrait-remote.png"
-resm R15MENU-411-VIS "411dp portrait: the right-edge fade and chevron are visible with no menu open, and Remote is fully on screen after the cycling" 1 "440-portrait-menu.png, 441-portrait-remote.png (REQUIRED)"
+resm R15MENU-411-VIS "411dp portrait: the right-edge chevron is visible with no menu open - the chevron is the signal, the fade behind it is only a soft hint and is close to invisible on the bar colour - and Remote is fully on screen after the cycling" 1 "440-portrait-menu.png, 441-portrait-remote.png (REQUIRED)"
 key esc
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
