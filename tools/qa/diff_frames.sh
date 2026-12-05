@@ -112,10 +112,30 @@ res SSH "ssh to the demo server opens a shell (prerequisite for a remote diff)" 
 # Alt+D belongs to the shell while the terminal has focus: the terminal sends ESC d, which readline reads as
 # kill-word forward. The caret goes back to the start of "beta" first (at the end of the line M-d kills nothing),
 # so "beta" never reaches the command line and the shell writes a file that holds only "alpha".
-txt "echo alpha beta"; sleep 1; for i in 1 2 3 4; do key left; done; alt d; sleep 1; txt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump dterm; shot dterm-altd
-ALTDTXT=$(sudo cat /home/qa/altd.txt 2>/dev/null | tr -d '\r\n')
-DOK=1; has 'working tree vs HEAD' dterm && DOK=0; [ "$ALTDTXT" = alpha ] || DOK=0
-res DTERM "NO-CONTROL guard: Alt+D in the terminal is readline kill-word, the shell ran 'echo alpha' and no pane opened" $DOK "frame dterm-altd.png; pane open: $(has 'working tree vs HEAD' dterm && echo yes || echo no); the file the shell wrote holds '$ALTDTXT' (expected 'alpha'); the same row passes on 80454ff, so the terminal already owned Alt+D before the focus guard: a guard, not proof of the guard"
+# slowtxt types one character per adb call, so the order of the keys cannot be reordered by a loaded emulator (the gate run
+# 47580420284 typed "ceho alpha": adb `input text` swapped the first two characters; the frame shows "beta" gone, so Alt+D
+# itself had worked). The terminal draws its buffer and exposes no text node, so the line cannot be verified from a dump;
+# the verdict is read from the file the shell wrote instead:
+#   "alpha"      -> PASS  (kill-word ran, no pane)
+#   pane open, or "alpha beta" (chord did nothing) -> FAIL
+#   anything else (empty file = the shell got a garbled command, file missing without the pane) -> NO-SIGNAL, never PASS or FAIL
+slowtxt() { local s="$1" i c; for ((i=0;i<${#s};i++)); do c="${s:i:1}"; [ "$c" = " " ] && c="%s"; adb shell "input text '$c'"; sleep 0.15; done; sleep 0.5; }
+DTRY=0; DV=NOSIGNAL
+while [ "$DTRY" -lt 2 ] && [ "$DV" = NOSIGNAL ]; do
+  DTRY=$((DTRY+1)); sudo rm -f /home/qa/altd.txt
+  slowtxt "echo alpha beta"; sleep 1; for i in 1 2 3 4; do key left; done; alt d; sleep 1; slowtxt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump dterm; shot dterm-altd
+  ALTDTXT=$(sudo cat /home/qa/altd.txt 2>/dev/null | tr -d '\r\n')
+  if has 'working tree vs HEAD' dterm; then DV=FAIL
+  elif [ "$ALTDTXT" = alpha ]; then DV=PASS
+  elif [ "$ALTDTXT" = "alpha beta" ]; then DV=FAIL
+  else DV=NOSIGNAL; fi
+done
+DDET="frame dterm-altd.png; attempts $DTRY; pane open: $(has 'working tree vs HEAD' dterm && echo yes || echo no); the file the shell wrote holds '$ALTDTXT' (expected 'alpha'); the same row passes on 80454ff, so the terminal already owned Alt+D before the focus guard: a guard, not proof of the guard"
+case "$DV" in
+  PASS) res DTERM "NO-CONTROL guard: Alt+D in the terminal is readline kill-word, the shell ran 'echo alpha' and no pane opened" 1 "$DDET" ;;
+  FAIL) res DTERM "NO-CONTROL guard: Alt+D in the terminal is readline kill-word, the shell ran 'echo alpha' and no pane opened" 0 "$DDET" ;;
+  *) echo "| DTERM | NO-CONTROL guard: Alt+D in the terminal is kill-word | NO-SIGNAL | the typed line did not reach the shell intact in $DTRY attempts, so the chord was not tested; $DDET |" >> "$OUT/results.md"; echo "DTERM NO-SIGNAL" ;;
+esac
 line exit; sleep 2
 palcmd "Terminal: Close Terminal"; sleep 2
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
