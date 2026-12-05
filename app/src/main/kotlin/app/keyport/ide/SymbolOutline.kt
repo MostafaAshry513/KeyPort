@@ -66,7 +66,7 @@ object SymbolOutline {
         return when (lang) {
             "markdown" -> markdown(lines)
             "python" -> python(lines, maxSymbols)
-            "yaml" -> topKeys(lines, "^([A-Za-z0-9_.\"'-]+)\\s*:", "key")
+            "yaml" -> yaml(lines)
             "toml" -> toml(lines)
             else -> generic(lines, when (lang) {
                 "kotlin" -> kotlin; "java" -> java; "js" -> js; "go" -> go; "rust" -> rust
@@ -140,9 +140,46 @@ object SymbolOutline {
         return out
     }
 
-    private fun topKeys(lines: List<String>, re: String, kind: String): List<Symbol> {
-        val r = Regex(re)
-        return lines.mapIndexedNotNull { i, l -> if (l.startsWith("#")) null else r.find(l)?.let { Symbol(it.groupValues[1].trim('"', '\''), kind, i) } }
+    // A key is anything up to the first colon that is followed by a space or the end of the line, so
+    // a plain scalar containing a colon ("8080:80", "http://x") is not a key. The class is not ASCII
+    // on purpose: an Arabic or Greek key is a key.
+    // A quoted key can contain a colon, so it is matched first and as a whole; otherwise the key
+    // runs to the first colon that is followed by a space or the end of the line, which keeps a
+    // colon inside a value ("http://x:8080", "nginx:1.25") from splitting the line twice.
+    private val yamlKey = Regex("^(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^']|'')*'|[^\\s:#][^:#]*?)\\s*:(?=\\s|$)")
+    private val yamlBlockScalar = Regex("^[^\\s:#][^:#]*?\\s*:[ \\t]*[|>](?:[-+][1-9]?|[1-9][-+]?)?[ \\t]*(?:#.*)?$")
+
+    /**
+     * YAML keys, nested by indentation. Unlike [topKeys] this keeps the level, so a nested key is not
+     * flattened onto the top line, and it skips anything inside a block scalar: the lines under
+     * `script: |` look like `key: value` but are text.
+     */
+    private fun yaml(lines: List<String>): List<Symbol> {
+        val out = ArrayList<Symbol>()
+        var blockIndent = -1 // indentation of the key that opened a block scalar, -1 outside one
+        for ((i, raw) in lines.withIndex()) {
+            val l = raw.trimEnd('\r')
+            val indent = l.length - l.trimStart().length
+            val t = l.trim()
+            if (blockIndent >= 0) {
+                if (t.isEmpty() || indent > blockIndent) continue
+                blockIndent = -1
+            }
+            if (t.isEmpty() || t.startsWith("#")) continue
+            val item = t.startsWith("- ")
+            val body = if (item) t.substring(2).trimStart() else t
+            // A key on a "- " line starts after the dash, so its level follows the key, not the dash,
+            // and it lines up with the sibling keys of the same item.
+            val keyIndent = if (item) indent + 2 + (t.substring(2).length - t.substring(2).trimStart().length) else indent
+            yamlKey.find(body)?.let { m ->
+                val raw = m.groupValues[1].trim()
+                val quoted = raw.length >= 2 && (raw.first() == '"' || raw.first() == '\'') && raw.last() == raw.first()
+                val name = if (quoted) raw.substring(1, raw.length - 1) else raw
+                if (name.isNotEmpty()) out.add(Symbol(name, "key", i, minOf(keyIndent / 2, 6)))
+            }
+            if (yamlBlockScalar.matches(t)) blockIndent = indent
+        }
+        return out
     }
 
     private fun toml(lines: List<String>): List<Symbol> {
