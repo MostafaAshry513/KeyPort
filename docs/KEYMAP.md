@@ -120,6 +120,7 @@ The working tree of the open server file against HEAD, as git prints it: context
 | Alt+D | Open the diff view of the active file (opens it again to re-read) |
 | J / K, Down / Up | Scroll one row |
 | PageDown / PageUp, Space | Scroll one page |
+| L / H, Right / Left | Pan a line wider than the screen |
 | Home / End | First / last row |
 | N / Shift+N | Jump to the next / previous change |
 | Ctrl+R | Re-read HEAD without closing the pane |
