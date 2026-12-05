@@ -138,8 +138,6 @@ object DiffView {
             // Row geometry comes from sp, never a fixed dp: 12.sp text in a 16.sp line box inside an 18.sp row, so
             // the descenders of g, p and y fit, and the row grows with the system font scale instead of clipping.
             val lineH = with(LocalDensity.current) { 18.sp.toDp() }
-            val rows = maxOf(5, ((maxHeight - 56.dp) / lineH).toInt())
-            SideEffect { s.rows = rows }
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().background(Pal.panel).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -156,41 +154,48 @@ object DiffView {
                     Text(d.note.ifEmpty { "No changes vs HEAD" }, color = Pal.dim, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.padding(12.dp))
                 } else {
                     val width = d.rows.maxOf { maxOf(it.oldLine ?: 0, it.newLine ?: 0) }.toString().length.coerceAtLeast(3)
-                    Column(Modifier.weight(1f).fillMaxWidth()) {
+                    // The list owns its height (weight 1f), so the row window comes from that height. An allowance
+                    // in fixed dp for the header and footer stops fitting as soon as the text grows with the system
+                    // font scale, and the last row ends up cut in half by the footer.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val rows = maxOf(1, (maxHeight / lineH).toInt())
+                        SideEffect { s.rows = rows }
                         val first = s.top.coerceIn(0, maxOf(0, d.rows.size - 1))
                         val last = (first + rows).coerceAtMost(d.rows.size)
                         val pan = s.col.coerceIn(0, s.maxCol())
                         val block = d.blockAt(first)
-                        for (i in first until last) {
-                            val r = d.rows[i]
-                            val fg = when (r.kind) {
-                                DiffKind.ADDED -> addFg
-                                DiffKind.REMOVED -> delFg
-                                DiffKind.NOTE -> Pal.dim
-                                else -> Pal.text2
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().height(lineH)
-                                    .background(
-                                        when (r.kind) {
-                                            DiffKind.ADDED -> addBg
-                                            DiffKind.REMOVED -> delBg
-                                            else -> Color.Transparent
-                                        },
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                // A thin accent on the left edge of the change the view is on, so n and N show where
-                                // they landed instead of leaving the reader to compare two frames.
-                                Box(Modifier.width(2.dp).fillMaxHeight().background(if (block != null && i in block.rows) curAccent else Color.Transparent))
-                                Text((r.oldLine?.toString() ?: "").padStart(width), color = Pal.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
-                                    textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
-                                Text((r.newLine?.toString() ?: "").padStart(width), color = Pal.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
-                                    textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
-                                Text(r.marker.toString(), color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                                    textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(12.dp))
-                                Text(if (pan > 0) r.text.drop(pan) else r.text, color = fg, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = FontFamily.Monospace,
-                                    maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                        Column(Modifier.fillMaxSize()) {
+                            for (i in first until last) {
+                                val r = d.rows[i]
+                                val fg = when (r.kind) {
+                                    DiffKind.ADDED -> addFg
+                                    DiffKind.REMOVED -> delFg
+                                    DiffKind.NOTE -> Pal.dim
+                                    else -> Pal.text2
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth().height(lineH)
+                                        .background(
+                                            when (r.kind) {
+                                                DiffKind.ADDED -> addBg
+                                                DiffKind.REMOVED -> delBg
+                                                else -> Color.Transparent
+                                            },
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    // A thin accent on the left edge of the change the view is on, so n and N show where
+                                    // they landed instead of leaving the reader to compare two frames.
+                                    Box(Modifier.width(2.dp).fillMaxHeight().background(if (block != null && i in block.rows) curAccent else Color.Transparent))
+                                    Text((r.oldLine?.toString() ?: "").padStart(width), color = Pal.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                                        textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
+                                    Text((r.newLine?.toString() ?: "").padStart(width), color = Pal.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
+                                        textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
+                                    Text(r.marker.toString(), color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                        textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(12.dp))
+                                    Text(if (pan > 0) r.text.drop(pan) else r.text, color = fg, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = FontFamily.Monospace,
+                                        maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                                }
                             }
                         }
                     }
