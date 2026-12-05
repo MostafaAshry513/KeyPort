@@ -78,7 +78,7 @@ sudo -u qa bash -c '
   printf "replaced with plain text\n" > bin.dat
   python3 -c "print(\"0123456789\" * 10 + \"PAN\" + \"x\" * 300)" > long.txt
   for i in $(seq 1 60); do if [ $((i % 3)) = 0 ]; then echo "line $i edited"; else echo "line $i"; fi; done > scroll.txt
-  python3 -c "print('\n'.join('page %03d' % i for i in range(1,61)))" > paging.txt
+  for i in $(seq 1 60); do printf "page %03d\n" $i; done > paging.txt
 '
 # A fixture that did not apply would make every diff empty and every frame wrong for the wrong reason, so the
 # run stops here instead of reporting four confusing failures.
