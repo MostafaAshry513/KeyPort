@@ -279,8 +279,106 @@ class GrammarSmokeTest {
         )
 
         // Python: a docstring must close, or the rest of the file is highlighted as a string.
+        // Look for the import token itself: the last token of a file that ends in a newline is the
+        // empty trailing line, which is plain source.python, and a scope is compared by prefix
+        // ("keyword.control.import.python"), never by equality with "keyword".
         val py = tokenize("source.python", q3 + "doc" + q3 + "\nimport os\n")
-        val importScopes = py.last()
-        assertTrue("import after a docstring scoped as ${importScopes.lastOrNull()}", importScopes.any { it.contains("keyword") })
+        assertTrue(
+            "import after a docstring was not a keyword: $py",
+            py.any { scopes -> scopes.any { it.startsWith("keyword.control.import") } },
+        )
+    }
+
+    /** A docstring that dies takes the rest of the file with it, so each case checks the code after it. */
+    @Test
+    fun pythonDocstringsCloseWhereTheyShould() {
+        Syntax.init(RuntimeEnvironment.getApplication(), "darcula")
+        val cases = listOf(
+            // sample, scope prefix the next line of code must carry, what the case is
+            Triple(q3 + "Doc." + q3 + "\nimport os\n", "keyword.control.import", "module docstring then import"),
+            Triple(
+                "class A:\n    " + q3 + "Doc." + q3 + "\n    def f(self):\n        return 1\n",
+                "storage.type.function",
+                "class docstring then method",
+            ),
+            Triple("s = " + q3 + "text" + q3 + "\nprint(s)\n", "support.function.builtin", "triple-quoted value assigned then used"),
+            Triple("s = " + q3 + "he said \"hi\" and it's fine" + q3 + "\nprint(s)\n", "support.function.builtin", "triple-quoted value containing a quote"),
+            Triple("s = '''text'''\nprint(s)\n", "support.function.builtin", "triple single quotes"),
+        )
+        val bad = StringBuilder()
+        for ((sample, expected, what) in cases) {
+            val tokens = tokenize("source.python", sample)
+            val closed = tokens.any { scopes -> scopes.any { it.startsWith("string.quoted") } }
+            val after = tokens.any { scopes -> scopes.any { it.startsWith(expected) } }
+            if (!closed) bad.append("$what: no string scope at all\n")
+            if (!after) bad.append("$what: code after it is not $expected: $tokens\n")
+        }
+        assertTrue("python docstrings:\n$bad", bad.isEmpty())
+    }
+
+    /**
+     * A missing file or a scopeName that disagrees with the index throws inside GrammarRegistry, and
+     * Syntax.kt wraps the whole load in runCatching, so one bad entry silently drops every grammar
+     * after it in the list. This asserts each declared entry is a real file, declares the scope the
+     * index claims, and actually came back from findGrammar.
+     */
+    @Test
+    fun everyIndexedGrammarLoads() {
+        Syntax.init(RuntimeEnvironment.getApplication(), "darcula")
+        val assets = RuntimeEnvironment.getApplication().assets
+        val problems = StringBuilder()
+
+        // Grammar files are JSON except Kotlin, which is still a plist.
+        fun declaredScope(body: String): String? =
+            if (body.trimStart().startsWith("{")) {
+                org.json.JSONObject(body).optString("scopeName").ifEmpty { null }
+            } else {
+                Regex("<key>scopeName</key>\\s*<string>([^<]+)</string>").find(body)?.groupValues?.get(1)
+            }
+
+        for (index in listOf("textmate/languages.json", "textmate/languages-extra.json")) {
+            val text = assets.open(index).bufferedReader().use { it.readText() }
+            val languages = org.json.JSONObject(text).getJSONArray("languages")
+            if (languages.length() == 0) problems.append("$index: no entries\n")
+            for (i in 0 until languages.length()) {
+                val entry = languages.getJSONObject(i)
+                val path = entry.optString("grammar")
+                val scope = entry.optString("scopeName")
+                val body = try {
+                    assets.open(path).bufferedReader().use { it.readText() }
+                } catch (e: Exception) {
+                    problems.append("$index: $path is listed but missing (${e.message})\n")
+                    continue
+                }
+                val declared = declaredScope(body)
+                if (declared != scope) problems.append("$index: $path declares $declared but the index says $scope\n")
+                if (GrammarRegistry.getInstance().findGrammar(scope) == null) {
+                    problems.append("$index: $scope is listed but findGrammar returned null\n")
+                }
+            }
+        }
+
+        // index.json is the provenance index; its paths are relative to its own basePath.
+        val idxText = assets.open("textmate/languages-extra/index.json").bufferedReader().use { it.readText() }
+        val idx = org.json.JSONObject(idxText)
+        val base = idx.optString("basePath", "textmate/languages-extra")
+        val entries = idx.getJSONArray("languages")
+        if (entries.length() == 0) problems.append("index.json: no entries\n")
+        for (i in 0 until entries.length()) {
+            val entry = entries.getJSONObject(i)
+            val full = "$base/${entry.optString("path")}"
+            val body = try {
+                assets.open(full).bufferedReader().use { it.readText() }
+            } catch (e: Exception) {
+                problems.append("index.json: $full is listed but missing (${e.message})\n")
+                continue
+            }
+            val declared = declaredScope(body)
+            if (declared != entry.optString("scopeName")) {
+                problems.append("index.json: $full declares $declared but the index says ${entry.optString("scopeName")}\n")
+            }
+        }
+
+        assertTrue("index and assets disagree:\n$problems", problems.isEmpty())
     }
 }
