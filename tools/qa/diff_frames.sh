@@ -96,6 +96,7 @@ fi
 # frame below is a landscape frame whatever the emulator's rotation setting does.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
 adb shell wm size 1604x720; adb shell wm density 280; sleep 4
+export KP_DENSITY=280   # read by uirows(): the footer's own 8 dp padding is 8 x density / 160 px
 # No soft keyboard in the frames: the harness types through adb, and an on-screen IME would cover the pane.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 
@@ -173,6 +174,12 @@ for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
     if b: nodes.append((html.unescape(t.group(1)) if t else '',)+tuple(map(int,b.groups())))
 W=max([n[3] for n in nodes] or [0])
+import os
+# The footer Text sits inside padding(8.dp) in a background box that starts where the list ends. uiautomator reports
+# the Text, not the box, so the box top is the Text top minus that padding (8 dp = 8 x density / 160 px, 14 px at 280).
+# Likewise the row Text can be shorter than its row box, centred in it. Measured on the device log: list 70+538, 83+512,
+# 91+496 against footer boxes at 607/594/586, i.e. the padding, not list space, was what read as waste.
+PAD=8.0*float(os.environ.get('KP_DENSITY','280'))/160.0
 rows=[n for n in nodes if re.fullmatch(r'(?:line|page) \d+(?: [^\n]*)?',n[0]) and 0<(n[4]-n[2])<=150]
 rows.sort(key=lambda n:n[2])
 if mode=='count': print(len(rows)); sys.exit(0)
@@ -184,18 +191,21 @@ if mode=='geom':
     h0=[n for n in nodes if 'working tree vs HEAD' in n[0]]
     if len(rows)<4 or not f0 or not h0: print('0 0 0 0 0'); sys.exit(1)
     f0=f0[0]; h0=h0[0]
-    fc=[n for n in nodes if n[2]<=f0[2] and n[4]>=f0[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W]
+    fc=[n for n in nodes if n[2]<=f0[2] and n[4]>=f0[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W and (n[2]<f0[2] or n[4]>f0[4])]
     hc=[n for n in nodes if n[2]<=h0[2] and n[4]>=h0[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W]
     ft=min([n[2] for n in fc] or [f0[2]]); hb=max([n[4] for n in hc] or [h0[4]])
     P=(rows[-1][2]-rows[0][2])/(len(rows)-1); L=ft-rows[0][2]
-    print('%d %d %d %.1f %d' % (hb,ft,L,P,len(rows))); sys.exit(0)
+    hh=sorted(n[4]-n[2] for n in rows)[len(rows)//2]
+    btop=rows[0][2]-max(0.0,P-hh)/2.0
+    fbox=ft-(PAD if not fc else 0)
+    print('%d %d %d %.1f %d %d' % (hb,ft,L,P,len(rows),round(fbox-btop))); sys.exit(0)
 f=[n for n in nodes if 'Esc close' in n[0]]
 if len(rows)<4 or not f:
     print('rows %d, footer %s: not enough to compare' % (len(rows),bool(f))); sys.exit(1)
 f=f[0]
 # the footer container: the widest short node that holds the footer text; its top is where the list must end.
 # The text node alone starts below the container top (padding), which overstated the waste.
-cont=[n for n in nodes if n[2]<=f[2] and n[4]>=f[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W]
+cont=[n for n in nodes if n[2]<=f[2] and n[4]>=f[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W and (n[2]<f[2] or n[4]>f[4])]
 ftop=min([n[2] for n in cont] or [f[2]]); src='container' if cont else 'text node (container not in the dump)'
 pitch=(rows[-1][2]-rows[0][2])/(len(rows)-1)
 tol=max(2.0,0.03*pitch)
@@ -208,10 +218,14 @@ short=[(i+1,n[4]-n[2]) for i,n in enumerate(rows) if (n[4]-n[2])<med-tol]
 # Known blind spot, not a bug: the node is the text box, whose bottom sits about 3 px above the row box bottom, so a row
 # box crossing the list bottom by 1-3 px is not seen here. Negative waste (n x pitch > L) covers that case.
 under=rows[-1][4]>ftop+1
-waste=ftop-rows[0][2]-len(rows)*pitch
+hh=sorted(n[4]-n[2] for n in rows)[len(rows)//2]
+btop=rows[0][2]-max(0.0,pitch-hh)/2.0
+fbox=ftop-(PAD if not cont else 0)
+under=under or (btop+len(rows)*pitch>fbox+1)
+waste=fbox-btop-len(rows)*pitch
 ok=(not short) and (not under) and 0<=waste<pitch
-print('rows %d, pitch %.1fpx, last row bottom %d vs footer top %d (%s), waste %.1fpx, short %s'
-      % (len(rows),pitch,rows[-1][4],ftop,src,waste,short if short else 'none'))
+print('rows %d, pitch %.1fpx, last row bottom %d vs footer box top %d (%s, node top %d), list %d, waste %.1fpx, short %s'
+      % (len(rows),pitch,rows[-1][4],fbox,src,ftop,round(fbox-btop),waste,short if short else 'none'))
 sys.exit(0 if ok else 2)
 PYR
 }
@@ -243,13 +257,14 @@ res DFIT "at font scale 1.0, 1.3 and 1.5 every row the pane draws is whole, the 
 # (footer container top minus the first row top) and P the row pitch, both read from the dump. The chrome (header
 # bottom and footer container top at 1.0) is compared with tools/qa/diff_land_baseline.txt, three integers
 # "header_bottom footer_top list_height" read from a dump of the red build; without that file the row is MANUAL.
-geomline() { local g; g=$(uirows "$OUT/$1.xml" geom) || { echo "0 0 0 0 0"; return; }; echo "$g"; }
-read HB10 FT10 L10 P10 G10 <<<"$(geomline rh10-rows)"
-read HB13 FT13 L13 P13 G13 <<<"$(geomline rh13-rows)"
-read HB15 FT15 L15 P15 G15 <<<"$(geomline rh15-rows)"
+geomline() { local g; g=$(uirows "$OUT/$1.xml" geom) || { echo "0 0 0 0 0 0"; return; }; echo "$g"; }
+read HB10 FT10 L10 P10 G10 LB10 <<<"$(geomline rh10-rows)"
+read HB13 FT13 L13 P13 G13 LB13 <<<"$(geomline rh13-rows)"
+read HB15 FT15 L15 P15 G15 LB15 <<<"$(geomline rh15-rows)"
 fl() { python3 -c "import math,sys; L,P,n=float(sys.argv[1]),float(sys.argv[2]),int(sys.argv[3]); print(1 if P>0 and n==math.floor((L+0.5)/P) else 0)" "$1" "$2" "$3"; }
-GOK=1; for t in "$L10 $P10 $G10" "$L13 $P13 $G13" "$L15 $P15 $G15"; do [ "$(fl $t)" = 1 ] || GOK=0; done
-GEOMTXT="1.0: L=$L10 P=$P10 n=$G10 floor=$(python3 -c "import math;print(math.floor(($L10+0.5)/$P10) if $P10>0 else 0)") | 1.3: L=$L13 P=$P13 n=$G13 | 1.5: L=$L15 P=$P15 n=$G15 | header bottom $HB10, footer top $FT10"
+# n is checked against the list box (footer box top minus row box top), not the footer text node.
+GOK=1; for t in "$LB10 $P10 $G10" "$LB13 $P13 $G13" "$LB15 $P15 $G15"; do [ "$(fl $t)" = 1 ] || GOK=0; done
+GEOMTXT="1.0: list=$LB10 P=$P10 n=$G10 floor=$(python3 -c "import math;print(math.floor(($LB10+0.5)/$P10) if $P10>0 else 0)") | 1.3: list=$LB13 P=$P13 n=$G13 | 1.5: list=$LB15 P=$P15 n=$G15 | (node-based L $L10 / $L13 / $L15 is the baseline measure) | header bottom $HB10, footer top $FT10"
 BASEF=tools/qa/diff_land_baseline.txt
 if [ -f "$BASEF" ]; then
   read BHB BFT BL <<<"$(cat $BASEF)"
@@ -298,6 +313,12 @@ key n; sleep 2; dump d11; shot d11-next2
 res D11 "a second n moves to the second change and the n/N counter reads 2/20" $(has 'change 2/' d11 && echo 1 || echo 0) "frame d11-next2.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d11.xml" | head -1)"
 adb shell input keycombination $SHIFT ${K[n]}; sleep 2; dump d13; shot d13-prev
 res D13 "N goes back one change: the n/N counter reads 1/20 again and the rows are d10's, not d11's" $(has 'change 1/' d13 && has 'working tree vs HEAD' d13 && [ "$(rows d13)" = "$(rows d10)" ] && [ "$(rows d13)" != "$(rows d11)" ] && echo 1 || echo 0) "frame d13-prev.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d13.xml" | head -1); rows back to d10: $([ "$(rows d13)" = "$(rows d10)" ] && echo yes || echo no); differs from d11: $([ "$(rows d13)" != "$(rows d11)" ] && echo yes || echo no)"
+# DJSTEP: a change jump is not a scroll, so n may leave top above the last full window. The next j must still step
+# down by exactly one row, not clamp back up to the last window. Compared on the first row number from real row nodes.
+key n; sleep 2; dump dj0; shot dj0-jump
+key j; sleep 1; dump dj1; shot dj1-step
+J0=$(uirows "$OUT/dj0.xml" nums | tr -d '(),' | awk '{print $1}'); J1=$(uirows "$OUT/dj1.xml" nums | tr -d '(),' | awk '{print $1}')
+res DJSTEP "after n jumps a change into the last window, one j moves the top down by exactly one row (never back up)" $([ -n "$J0" ] && [ -n "$J1" ] && [ "$J0" -gt 0 ] && [ $((J1-J0)) = 1 ] && echo 1 || echo 0) "frames dj0-jump.png, dj1-step.png; first row number before $J0, after $J1; the row is only meaningful if the jump left top above n - rows"
 ctrl r; sleep 5; dump d14; shot d14-refresh
 res D14 "Ctrl+R re-reads HEAD without closing the pane" $(has 'working tree vs HEAD' d14 && echo 1 || echo 0) "frame d14-refresh.png"
 key esc; sleep 2; dump d15; shot d15-closed

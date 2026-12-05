@@ -59,6 +59,7 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 # Landscape: the same pinned phone the diff-pane geometry rows use (802x360 dp at xhdpi).
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
 adb shell wm size 1604x720; adb shell wm density 280; sleep 4
+export KP_DENSITY=280   # viewer_fit.py: the footer's 8 dp padding is 8 x density / 160 px
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 # big12.txt: 400000 lines, the same fixture R01 uses for the read-only viewer.
 python3 -c "open('/tmp/big12.txt','w').write(''.join('line of text %d abcdefghijklmnop\n'%i for i in range(400000)))"
