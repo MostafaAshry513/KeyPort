@@ -118,7 +118,7 @@ res DIMS "the frames are landscape (width > height)" $([ "$W" -gt "$H" ] && echo
 
 # 1. the palette entry, then Alt+G opening the pane, then Esc closing it
 cshift p; sleep 1; txt "Diff View"; sleep 2; dump p0; shot d00-palette
-res D00 "the palette lists the diff view command" $(has 'Git: Diff View' p0 && echo 1 || echo 0) "frame d00-palette.png; entry in the list: $(has 'Git: Diff View' p0 && echo yes || echo no)"
+res D00 "the palette lists the diff view command and shows the key it really has (Alt+D)" $(has 'Git: Diff View' p0 && has 'Alt+D' p0 && echo 1 || echo 0) "frame d00-palette.png; entry in the list: $(has 'Git: Diff View' p0 && echo yes || echo no); Alt+D on the row: $(has 'Alt+D' p0 && echo yes || echo no)"
 key esc; sleep 2; dump p1; shot d01-palette-closed
 res D01 "Esc closes the palette again" $(has 'Git: Diff View' p1 && echo 0 || echo 1) "frame d01-palette-closed.png"
 
