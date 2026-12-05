@@ -70,8 +70,10 @@ object Tasks {
     }
 
     private val pyFile = Regex("""File "([^"]+)", line (\d+)""")
-    private val generic = Regex("""((?:[A-Za-z]:)?[\w.~/\\+-]*[\w-]\.[A-Za-z][A-Za-z0-9]{0,5}):(\d+)(?::(\d+))?""")
-    private val tsParen = Regex("""([\w.~/\\+-]+\.[A-Za-z][A-Za-z0-9]{0,5})\((\d+),(\d+)\)""")
+    // \w is ASCII in Java unless UNICODE_CHARACTER_CLASS is set, and a path in a compiler message can
+    // be Arabic: تقرير.py:12:5 has to become a link like any other path.
+    private val generic = Regex("""((?:[A-Za-z]:)?[\p{L}\p{N}_.~/\\+-]*[\p{L}\p{N}_-]\.[\p{L}][\p{L}\p{N}]{0,5}):(\d+)(?::(\d+))?""")
+    private val tsParen = Regex("""([\p{L}\p{N}_.~/\\+-]+\.[\p{L}][\p{L}\p{N}]{0,5})\((\d+),(\d+)\)""")
 
     /** Locations in [lines] (given top to bottom). Result is newest first, without duplicates. */
     fun errorLocations(lines: List<String>, max: Int = 40): List<ErrLoc> {
