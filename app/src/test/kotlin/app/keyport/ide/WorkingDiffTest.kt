@@ -153,7 +153,7 @@ class WorkingDiffTest {
     }
 
     @Test fun nextChangeWrapsAround() {
-        val r = d("a\nb\nc\nd\ne\nf\ng\n", "a\nB\nc\nd\ne\nf\nG\n", context = 0)
+        val r = d("a\nb\nc\nd\ne\nf\ng\n", "a\nB\nc\nd\ne\nf\nG\n", context = 1)
         val s = r.changeStarts()
         assertEquals(2, s.size)
         assertEquals(s[1], r.nextChange(s[0], true))
