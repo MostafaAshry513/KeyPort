@@ -82,7 +82,9 @@ sudo -u qa bash -c '
 '
 # A fixture that did not apply would make every diff empty and every frame wrong for the wrong reason, so the
 # run stops here instead of reporting four confusing failures.
-STAT=$(sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD')
+# paging.txt is untracked on purpose: a file that is not in HEAD is the whole diff, and git diff --stat does not
+# list untracked files, so the check reads git status as well.
+STAT=$(sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD; git status --porcelain')
 echo "$STAT"
 if echo "$STAT" | grep -q 'long.txt' && echo "$STAT" | grep -q 'scroll.txt' && echo "$STAT" | grep -q 'mod.txt' && echo "$STAT" | grep -q 'paging.txt'; then
   echo '| FIXTURE | the demo repo holds the edits the frames need | PASS | long.txt, scroll.txt, mod.txt and paging.txt are modified |' >> "$OUT/results.md"
