@@ -2,14 +2,130 @@
   "version": 1,
   "basePath": "textmate/languages-extra",
   "languages": [
-    {"id":"c","name":"C","extensions":["c","h"],"scopeName":"source.c","path":"c/c.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/cpp (from jeff-hykin/better-c-syntax)"},
-    {"id":"cpp","name":"C++","extensions":["cpp","cc","cxx","c++","hpp","hh","hxx","h++","ino"],"scopeName":"source.cpp","path":"cpp/cpp.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/cpp (from jeff-hykin/better-cpp-syntax)","dependsOn":["source.c"]},
-    {"id":"go","name":"Go","extensions":["go"],"scopeName":"source.go","path":"go/go.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/go (from worlpaker/go-syntax)"},
-    {"id":"rust","name":"Rust","extensions":["rs"],"scopeName":"source.rust","path":"rust/rust.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/rust (from dustypomerleau/rust-syntax)"},
-    {"id":"typescript","name":"TypeScript","extensions":["ts","mts","cts"],"scopeName":"source.ts","path":"typescript/TypeScript.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/typescript-basics (from microsoft/TypeScript-TmLanguage)"},
-    {"id":"yaml","name":"YAML","extensions":["yaml","yml"],"scopeName":"source.yaml","path":"yaml/yaml.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/yaml (from RedCMD/YAML-Syntax-Highlighter)","extraGrammars":[{"scopeName":"source.yaml.1.0","path":"yaml/yaml-1.0.tmLanguage.json"},{"scopeName":"source.yaml.1.1","path":"yaml/yaml-1.1.tmLanguage.json"},{"scopeName":"source.yaml.1.2","path":"yaml/yaml-1.2.tmLanguage.json"},{"scopeName":"source.yaml.1.3","path":"yaml/yaml-1.3.tmLanguage.json"},{"scopeName":"source.yaml.embedded","path":"yaml/yaml-embedded.tmLanguage.json"}]},
-    {"id":"toml","name":"TOML","extensions":["toml"],"filenames":["Cargo.lock","Pipfile"],"scopeName":"source.toml","path":"toml/toml.tmLanguage.json","license":"MIT","source":"tamasfe/taplo editors/vscode"},
-    {"id":"sql","name":"SQL","extensions":["sql"],"scopeName":"source.sql","path":"sql/sql.tmLanguage.json","license":"MIT","source":"microsoft/vscode extensions/sql (from microsoft/vscode-mssql)"},
-    {"id":"dockerfile","name":"Dockerfile","extensions":["dockerfile"],"filenames":["Dockerfile","Containerfile"],"filenamePrefixes":["Dockerfile."],"scopeName":"source.dockerfile","path":"dockerfile/docker.tmLanguage.json","license":"Apache-2.0 (upstream moby; shipped via MIT vscode)","source":"microsoft/vscode extensions/docker (from moby/moby contrib/syntax)"}
+    {
+      "id": "c",
+      "name": "C",
+      "extensions": [
+        "c",
+        "h"
+      ],
+      "scopeName": "source.c",
+      "path": "c/c.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode extensions/cpp (from jeff-hykin/better-c-syntax)"
+    },
+    {
+      "id": "cpp",
+      "name": "C++",
+      "extensions": [
+        "cpp",
+        "cc",
+        "cxx",
+        "c++",
+        "hpp",
+        "hh",
+        "hxx",
+        "h++",
+        "ino"
+      ],
+      "scopeName": "source.cpp",
+      "path": "cpp/cpp.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode extensions/cpp (from jeff-hykin/better-cpp-syntax)",
+      "dependsOn": [
+        "source.c"
+      ]
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "extensions": [
+        "go"
+      ],
+      "scopeName": "source.go",
+      "path": "go/go.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode extensions/go (from worlpaker/go-syntax)"
+    },
+    {
+      "id": "rust",
+      "name": "Rust",
+      "extensions": [
+        "rs"
+      ],
+      "scopeName": "source.rust",
+      "path": "rust/rust.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode extensions/rust (from dustypomerleau/rust-syntax)"
+    },
+    {
+      "id": "typescript",
+      "name": "TypeScript",
+      "extensions": [
+        "ts",
+        "mts",
+        "cts"
+      ],
+      "scopeName": "source.ts",
+      "path": "typescript/TypeScript.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode extensions/typescript-basics (from microsoft/TypeScript-TmLanguage)"
+    },
+    {
+      "id": "yaml",
+      "name": "YAML",
+      "extensions": [
+        "yaml",
+        "yml"
+      ],
+      "scopeName": "source.yaml",
+      "path": "yaml/yaml.tmLanguage.json",
+      "license": "written for KeyPort (no third-party code)",
+      "source": "KeyPort original"
+    },
+    {
+      "id": "toml",
+      "name": "TOML",
+      "extensions": [
+        "toml"
+      ],
+      "filenames": [
+        "Cargo.lock",
+        "Pipfile"
+      ],
+      "scopeName": "source.toml",
+      "path": "toml/toml.tmLanguage.json",
+      "license": "MIT",
+      "source": "tamasfe/taplo editors/vscode"
+    },
+    {
+      "id": "sql",
+      "name": "SQL",
+      "extensions": [
+        "sql"
+      ],
+      "scopeName": "source.sql",
+      "path": "sql/sql.tmLanguage.json",
+      "license": "MIT",
+      "source": "microsoft/vscode extensions/sql (from microsoft/vscode-mssql)"
+    },
+    {
+      "id": "dockerfile",
+      "name": "Dockerfile",
+      "extensions": [
+        "dockerfile"
+      ],
+      "filenames": [
+        "Dockerfile",
+        "Containerfile"
+      ],
+      "filenamePrefixes": [
+        "Dockerfile."
+      ],
+      "scopeName": "source.dockerfile",
+      "path": "dockerfile/docker.tmLanguage.json",
+      "license": "Apache-2.0 (upstream moby; shipped via MIT vscode)",
+      "source": "microsoft/vscode extensions/docker (from moby/moby contrib/syntax)"
+    }
   ]
 }

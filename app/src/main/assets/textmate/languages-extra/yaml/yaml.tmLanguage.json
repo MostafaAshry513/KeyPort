@@ -1,116 +1,257 @@
 {
-	"information_for_contributors": [
-		"This file has been converted from https://github.com/RedCMD/YAML-Syntax-Highlighter/blob/master/syntaxes/yaml.tmLanguage.json",
-		"If you want to provide a fix or improvement, please create a pull request against the original repository.",
-		"Once accepted there, we are happy to receive an update request."
-	],
-	"version": "https://github.com/RedCMD/YAML-Syntax-Highlighter/commit/c42cf86959ba238dc8a825bdd07bed6f5e97c978",
-	"name": "YAML Ain't Markup Language",
-	"scopeName": "source.yaml",
-	"patterns": [
-		{
-			"comment": "Default to YAML version 1.2",
-			"begin": "\\A",
-			"while": "^",
-			"patterns": [
-				{
-					"include": "source.yaml.1.2"
-				}
-			]
-		},
-		{
-			"comment": "Support legacy FrontMatter integration",
-			"//": "https://github.com/microsoft/vscode-markdown-tm-grammar/pull/162",
-			"begin": "(?<=^-{3,}\\s*+)\\G$",
-			"while": "^(?! {3,0}-{3,}[ \t]*+$|[ \t]*+\\.{3}$)",
-			"patterns": [
-				{
-					"include": "source.yaml.1.2"
-				}
-			]
-		},
-		{
-			"comment": "Basic version for embedding",
-			"include": "source.yaml.embedded"
-		}
-	],
-	"repository": {
-		"parity": {
-			"comment": "Yes... That is right. Due to the changes with \\x2028, \\x2029, \\x85 and 'tags'. This is all the code I was able to reuse between all YAML versions 1.3, 1.2, 1.1 and 1.0"
-		},
-		"block-map-key-single": {
-			"comment": "https://yaml.org/spec/1.2.2/#rule-c-single-quoted (BLOCK-KEY)",
-			"begin": "\\G'",
-			"end": "'(?!')",
-			"beginCaptures": {
-				"0": {
-					"name": "punctuation.definition.string.begin.yaml"
-				}
-			},
-			"endCaptures": {
-				"0": {
-					"name": "punctuation.definition.string.end.yaml"
-				}
-			},
-			"name": "meta.map.key.yaml string.quoted.single.yaml entity.name.tag.yaml",
-			"patterns": [
-				{
-					"match": ".[\t ]*+$",
-					"name": "invalid.illegal.multiline-key.yaml"
-				},
-				{
-					"match": "[^\t -\\x{10FFFF}]++",
-					"name": "invalid.illegal.character.yaml"
-				},
-				{
-					"match": "''",
-					"name": "constant.character.escape.single-quote.yaml"
-				}
-			]
-		},
-		"key-single": {
-			"comment": "https://yaml.org/spec/1.2.2/#rule-c-single-quoted (FLOW-OUT)",
-			"begin": "'",
-			"end": "'(?!')",
-			"beginCaptures": {
-				"0": {
-					"name": "punctuation.definition.string.begin.yaml"
-				}
-			},
-			"endCaptures": {
-				"0": {
-					"name": "punctuation.definition.string.end.yaml"
-				}
-			},
-			"name": "meta.map.key.yaml string.quoted.single.yaml entity.name.tag.yaml",
-			"patterns": [
-				{
-					"match": "[^\r\n\t -\\x{10FFFF}]++",
-					"name": "invalid.illegal.character.yaml"
-				},
-				{
-					"match": "''",
-					"name": "constant.character.escape.single-quote.yaml"
-				}
-			]
-		},
-		"non-printable": {
-			"//": {
-				"85": "",
-				"2028": "",
-				"2029": "",
-				"10000": "𐀀",
-				"A0": " ",
-				"D7FF": "퟿",
-				"E000": "",
-				"FFFD": "�",
-				"FEFF": "﻿",
-				"FFFF": "￿",
-				"10FFFF": "􏿿"
-			},
-			"//match": "[\\p{Cntrl}\\p{Surrogate}\\x{FFFE FFFF}&&[^\t\n\r\\x{85}]]++",
-			"match": "[^\t\n\r -~\\x{85}\\x{A0}-\\x{D7FF}\\x{E000}-\\x{FFFD}\\x{010000}-\\x{10FFFF}]++",
-			"name": "invalid.illegal.non-printable.yaml"
-		}
-	}
+  "name": "YAML",
+  "scopeName": "source.yaml",
+  "fileTypes": [
+    "yml",
+    "yaml"
+  ],
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#document"
+    },
+    {
+      "include": "#directive"
+    },
+    {
+      "include": "#block-scalar"
+    },
+    {
+      "include": "#key"
+    },
+    {
+      "include": "#tag"
+    },
+    {
+      "include": "#anchor"
+    },
+    {
+      "include": "#alias"
+    },
+    {
+      "include": "#sequence"
+    },
+    {
+      "include": "#flow"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#timestamp"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#boolean"
+    },
+    {
+      "include": "#plain-scalar"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "patterns": [
+        {
+          "match": "^(\\s*)(#.*)$",
+          "captures": {
+            "2": {
+              "name": "comment.line.number-sign.yaml"
+            }
+          }
+        },
+        {
+          "match": "(?<=[ \\t])(#.*)$",
+          "captures": {
+            "1": {
+              "name": "comment.line.number-sign.yaml"
+            }
+          }
+        }
+      ]
+    },
+    "document": {
+      "patterns": [
+        {
+          "match": "^---(?=[ \\t]|$)",
+          "name": "entity.other.document.begin.yaml"
+        },
+        {
+          "match": "^\\.\\.\\.(?=[ \\t]|$)",
+          "name": "entity.other.document.end.yaml"
+        }
+      ]
+    },
+    "directive": {
+      "match": "^(%[A-Za-z]+)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.directive.yaml"
+        }
+      }
+    },
+    "block-scalar": {
+      "name": "string.unquoted.block.yaml",
+      "begin": "(?:^|[ \\t])([|>])([-+]?[0-9]?)([-+]?)[ \\t]*(#.*)?$",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.flow.block-scalar.yaml"
+        },
+        "2": {
+          "name": "constant.numeric.indicator.yaml"
+        },
+        "3": {
+          "name": "constant.numeric.indicator.yaml"
+        },
+        "4": {
+          "name": "comment.line.number-sign.yaml"
+        }
+      },
+      "end": "^(?![ \\t]|$)",
+      "patterns": [
+        {
+          "include": "#comment"
+        }
+      ]
+    },
+    "key": {
+      "patterns": [
+        {
+          "match": "^([ \\t]*)(\"(?:[^\"\\\\]|\\\\.)*\")([ \\t]*)(:)(?=[ \\t]|$)",
+          "captures": {
+            "2": {
+              "name": "string.quoted.double.yaml"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.mapping.yaml"
+            }
+          }
+        },
+        {
+          "match": "^([ \\t]*)('(?:[^']|'')*')([ \\t]*)(:)(?=[ \\t]|$)",
+          "captures": {
+            "2": {
+              "name": "string.quoted.single.yaml"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.mapping.yaml"
+            }
+          }
+        },
+        {
+          "match": "^([ \\t]*)(-)([ \\t]+)([^\\s#\\[\\]{},][^:\\n#]*?)([ \\t]*)(:)(?=[ \\t]|$)",
+          "captures": {
+            "2": {
+              "name": "punctuation.definition.sequence.yaml"
+            },
+            "4": {
+              "name": "entity.name.tag.yaml"
+            },
+            "6": {
+              "name": "punctuation.separator.key-value.mapping.yaml"
+            }
+          }
+        },
+        {
+          "match": "^([ \\t]*)([^\\s#\\[\\]{},][^:\\n#]*?)([ \\t]*)(:)(?=[ \\t]|$)",
+          "captures": {
+            "2": {
+              "name": "entity.name.tag.yaml"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.mapping.yaml"
+            }
+          }
+        }
+      ]
+    },
+    "tag": {
+      "match": "(!)(<[^>]*>|[^\\s,\\[\\]{}]*)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.tag.yaml"
+        },
+        "2": {
+          "name": "storage.type.tag.yaml"
+        }
+      }
+    },
+    "anchor": {
+      "match": "(&)([^\\s,\\[\\]{}]+)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.anchor.yaml"
+        },
+        "2": {
+          "name": "entity.name.tag.anchor.yaml"
+        }
+      }
+    },
+    "alias": {
+      "match": "(\\*)([^\\s,\\[\\]{}]+)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.alias.yaml"
+        },
+        "2": {
+          "name": "variable.other.alias.yaml"
+        }
+      }
+    },
+    "sequence": {
+      "patterns": [
+        {
+          "match": "(?:^|[ \\t])(-)(?=[ \\t]|$)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.sequence.yaml"
+            }
+          }
+        },
+        {
+          "match": "(?:^|[ \\t])(\\?)(?=[ \\t]|$)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.key.yaml"
+            }
+          }
+        }
+      ]
+    },
+    "flow": {
+      "match": "[\\[\\]{},]",
+      "name": "punctuation.definition.flow.yaml"
+    },
+    "string": {
+      "patterns": [
+        {
+          "match": "\"(?:[^\"\\\\]|\\\\.)*\"",
+          "name": "string.quoted.double.yaml"
+        },
+        {
+          "match": "'(?:[^']|'')*'",
+          "name": "string.quoted.single.yaml"
+        }
+      ]
+    },
+    "timestamp": {
+      "match": "(?<![\\w-])[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[Tt ][0-9]{2}:[0-9]{2}(?::[0-9]{2})?)?(?![\\w])",
+      "name": "constant.other.timestamp.yaml"
+    },
+    "number": {
+      "match": "(?<![\\w.])(?:0x[0-9a-fA-F]+|[-+]?[0-9]+(?:\\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)(?![\\w])",
+      "name": "constant.numeric.yaml"
+    },
+    "boolean": {
+      "match": "(?<![\\w])(?:true|false|yes|no|on|off|null|~|True|False|Yes|No|On|Off|Null|TRUE|FALSE|YES|NO|ON|OFF|NULL)(?![\\w])",
+      "name": "constant.language.yaml"
+    },
+    "plain-scalar": {
+      "match": "[^\\s#\\[\\]{},:]+",
+      "name": "string.unquoted.yaml"
+    }
+  }
 }
