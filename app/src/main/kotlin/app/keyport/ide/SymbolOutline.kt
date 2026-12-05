@@ -6,7 +6,9 @@ data class Symbol(val name: String, val kind: String, val line: Int, val level: 
 object SymbolOutline {
     private class Rule(val kind: String, val re: Regex, val group: Int = 1)
 
-    private val id = "[A-Za-z_$][A-Za-z0-9_$]*"
+    // \p{L} and \p{N} rather than A-Z/a-z: a Python, Kotlin, Java or Go identifier can be Arabic,
+    // Greek or Cyrillic, and the grammar already colours it, so the outline must see it too.
+    private val id = "[\\p{L}_$][\\p{L}\\p{N}\\p{M}_$]*"
     private val mods = "(?:(?:public|private|protected|internal|open|abstract|final|static|override|suspend|inline|data|sealed|enum|annotation|companion|tailrec|operator|infix|export|default|async|declare|readonly|pub(?:\\([a-z]+\\))?|unsafe|extern|const|synchronized|native)\\s+)*"
 
     private val kotlin = listOf(
@@ -42,7 +44,7 @@ object SymbolOutline {
         Rule("function", Regex("^\\s*function\\s+($id)")),
     )
     private val sql = listOf(
-        Rule("create", Regex("^\\s*create\\s+(?:or\\s+replace\\s+)?(?:unique\\s+)?(?:temp(?:orary)?\\s+)?(?:table|view|function|procedure|index|trigger|type|materialized\\s+view)\\s+(?:if\\s+not\\s+exists\\s+)?([\\w.\"`\\[\\]]+)", RegexOption.IGNORE_CASE)),
+        Rule("create", Regex("^\\s*create\\s+(?:or\\s+replace\\s+)?(?:unique\\s+)?(?:temp(?:orary)?\\s+)?(?:table|view|function|procedure|index|trigger|type|materialized\\s+view)\\s+(?:if\\s+not\\s+exists\\s+)?([\\p{L}\\p{N}_.\"`\\[\\]]+)", RegexOption.IGNORE_CASE)),
     )
     private val docker = listOf(Rule("stage", Regex("^\\s*FROM\\s+\\S+(?:\\s+AS\\s+(\\S+))?", RegexOption.IGNORE_CASE)))
 
@@ -100,7 +102,7 @@ object SymbolOutline {
         return out
     }
 
-    private val pyDef = Regex("^(\\s*)(?:async\\s+)?(def|class)\\s+([A-Za-z_][A-Za-z0-9_]*)")
+    private val pyDef = Regex("^(\\s*)(?:async\\s+)?(def|class)\\s+([\\p{L}_][\\p{L}\\p{N}\\p{M}_]*)")
 
     /** Python: class/def with nesting by indentation (level = number of enclosing class/def). Skips triple-quoted strings. */
     private fun python(lines: List<String>, max: Int): List<Symbol> {
