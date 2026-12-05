@@ -59,4 +59,18 @@ class FuzzySearchTest {
         assertNull(FuzzySearch.match("abcdef", "abc"))
         assertEquals(0, FuzzySearch.match("  ", "abc")!!.first)
     }
+
+    @Test
+    fun backslashPathsGetTheFileNameBoost() {
+        val c = listOf("a\\b\\domain.kt", "a\\b\\main.kt")
+        assertEquals("a\\b\\main.kt", FuzzySearch.filter("main.kt", c, 10).first().text)
+        assertEquals(listOf(4, 5, 6, 7, 8, 9, 10), FuzzySearch.match("main.kt", c[1])!!.second)
+    }
+
+    @Test
+    fun surrogatePairPositionsCoverBothHalves() {
+        val cand = "x/\uD83D\uDE00ab.txt"
+        val pos = FuzzySearch.match("\uD83D\uDE00a", cand)!!.second
+        assertEquals(listOf(2, 3, 4), pos)
+    }
 }
