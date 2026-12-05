@@ -12,7 +12,7 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66 [esc]=111 [up]=19 [down]=20)
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66 [esc]=111 [up]=19 [down]=20 [left]=21 [right]=22)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
@@ -105,9 +105,10 @@ echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmo
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
 res SSH "ssh to the demo server opens a shell (prerequisite for a remote diff)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
-# Alt+D belongs to the shell while the terminal has focus: readline kill-word (ESC d) deletes the word before the
-# caret, so "beta" never reaches the command line and the shell writes a file that holds only "alpha".
-txt "echo alpha beta"; sleep 1; alt d; sleep 1; txt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump dterm; shot dterm-altd
+# Alt+D belongs to the shell while the terminal has focus: the terminal sends ESC d, which readline reads as
+# kill-word forward. The caret goes back to the start of "beta" first (at the end of the line M-d kills nothing),
+# so "beta" never reaches the command line and the shell writes a file that holds only "alpha".
+txt "echo alpha beta"; sleep 1; for i in 1 2 3 4; do key left; done; alt d; sleep 1; txt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump dterm; shot dterm-altd
 ALTDTXT=$(sudo cat /home/qa/altd.txt 2>/dev/null | tr -d '\r\n')
 DOK=1; has 'working tree vs HEAD' dterm && DOK=0; [ "$ALTDTXT" = alpha ] || DOK=0
 res DTERM "Alt+D in the terminal is readline kill-word: the shell ran 'echo alpha', and no pane opened" $DOK "frame dterm-altd.png; pane open: $(has 'working tree vs HEAD' dterm && echo yes || echo no); the file the shell wrote holds '$ALTDTXT' (expected 'alpha')"
