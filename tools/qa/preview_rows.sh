@@ -5,6 +5,9 @@
 # waits for the condition it asserts). A row now costs the time the app actually needs, not a guess.
 # v5.1: root before the logcat capture (a later `adb root` kills the stream), framestats worst frame,
 # a stand-in screenshot burst, and a live app before PV7 (run 47534434224 lost the after-pass logs).
+# v5.2: rows for the lazy rewrite: peak PSS across the five cycles, the scroll keys through the
+# controller, End/Home, close-during-render, a 120-line code block for the slice seams, small-file
+# first content against the 330 KB one.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -114,6 +117,8 @@ out=["# Preview Title\n"]
 # v5.1: soft and hard breaks at the top of the document, so the first screenshot can judge them
 # (the rest of the document is one source line per paragraph and exercises neither).
 out.append("\n## Breaks\n\nsoft break line one of one paragraph\nsoft break line two of the same paragraph\nsoft break line three of the same paragraph\n\nhard break line one  \nhard break line two after a hard break\n")
+# v5.2: a long code block, so the 40-line slices are actually drawn and their seams can be seen
+out.append("```kotlin\n" + "".join("val codeLine%03d = %d\n" % (n, n) for n in range(1, 121)) + "```\n")
 i=0
 while sum(map(len,out))<330000:
     i+=1
@@ -179,8 +184,15 @@ res PV4 "Ctrl+V closes the preview" $([ "$Vc" = 0 ] && echo 1 || echo 0) "pv4b.x
 cshift v; waitpane pv5 'Preview Title' 40; xy=$(tap_text pv5c '^Close preview$') && adb shell input tap $xy; gone pv5b 'Preview Title'; Cc=$?
 res PV5 "the on-screen close button closes the preview" $([ "$Cc" = 0 ] && echo 1 || echo 0) "pv5b.xml"
 # PV6: open and close 5 times quickly: ends closed, no crash, still closed after a pause (a late render must not reopen it)
-for i in 1 2 3 4 5; do cshift v; sleep 0.3; key esc; done; sleep 6; pane pv6 'Preview Title' && R6=1 || R6=0
+# v5.2: sample the process PSS after each cycle; the old shape died here at a 192 MB heap limit
+PEAK=0
+for i in 1 2 3 4 5; do cshift v; sleep 0.3; key esc
+  P=$(adb shell dumpsys meminfo $PKG | awk '/TOTAL PSS/ {print $3; exit}')
+  case "$P" in ''|*[!0-9]*) ;; *) [ "$P" -gt "$PEAK" ] && PEAK=$P ;; esac
+done
+sleep 6; pane pv6 'Preview Title' && R6=1 || R6=0
 res PV6 "5 quick open/close cycles end closed and stay closed (open: $R6)" $([ "$R6" = 0 ] && echo 1 || echo 0) "pv6.xml"
+echo "| PV6m | peak process PSS across the 5 cycles, and OutOfMemoryError count (informational; the old shape OOMed at a 192 MB heap limit) | MEASURE | peak_pss_kb=$PEAK oom_in_log=$(grep -ac OutOfMemoryError "$OUT/logcat-full.txt") |" >> "$OUT/results.md"
 # PV7: the palette entry reaches the preview
 # v5.1: the 330 KB preview can leave the app dead after the PV6 cycles (an OOM in the before build).
 # A dead app must not silently turn PV7/PV8 into "the keys did nothing": restart it and reopen the
@@ -199,6 +211,34 @@ key esc; gone pv7b 'Preview Title' >/dev/null
 # PV8: opening a second time after close shows the pane again (state not stuck)
 cshift v; waitpane pv8 'Preview Title' 40 && P8=1 || P8=0
 res PV8 "second Ctrl+Shift+V after a close opens the preview again" $([ "$P8" = 1 ] && echo 1 || echo 0) "pv8.xml"
+key esc
+# v5.2: the scroll keys now go through the lazy list's controller, so they are the likeliest break
+cshift v; waitpane pv10a 'Preview Title' 40
+S0=$(sha)
+key j; sleep 0.8; S1=$(sha); [ "$S0" != "$S1" ] && J=1 || J=0
+key k; sleep 0.8; S2=$(sha); [ "$S1" != "$S2" ] && K=1 || K=0
+adb shell input keyevent 93; adb shell input keyevent 93; sleep 0.8; S3=$(sha); [ "$S2" != "$S3" ] && PD=1 || PD=0
+adb shell input keyevent 92; adb shell input keyevent 92; sleep 0.8; S4=$(sha); [ "$S3" != "$S4" ] && PU=1 || PU=0
+res PV10 "J, K, page down and page up each move the pane (screen changed: J=$J K=$K pgdn=$PD pgup=$PU)" $([ "$J$K$PD$PU" = 1111 ] && echo 1 || echo 0) "pv10a.xml screens 1-4"
+adb shell input keyevent 123; sleep 1.5; pane pv10e 'Preview Title' && EN=1 || EN=0
+adb shell input keyevent 122; sleep 1.5; pane pv10h 'Preview Title' && HM=1 || HM=0
+res PV11 "End leaves the top of the document and Home returns to it (title shown after End: $EN, after Home: $HM)" $([ "$EN" = 0 ] && [ "$HM" = 1 ] && echo 1 || echo 0) "pv10e.xml pv10h.xml"
+key esc
+# v5.2: closing while the model is still being built must leave the pane closed
+cshift v; sleep 0.2; key esc; sleep 5; pane pv12 'Preview Title' && R12=1 || R12=0
+res PV12 "close during the render leaves the pane closed (still open after 5s: $R12)" $([ "$R12" = 0 ] && echo 1 || echo 0) "pv12.xml"
+# v5.2: the 120-line code block is sliced every 40 lines; screenshots for the seam check
+cshift v; waitpane pv13 'Preview Title' 40
+adb shell input keyevent 93; adb shell input keyevent 93; sleep 1; shot PV13-code1
+adb shell input keyevent 93; sleep 1; shot PV13-code2
+resm PV13 "40-line code slices drawn on the device (screenshots for the seam check)" 1 "PV13-code1.png PV13-code2.png"
+key esc
+# v5.2: first content on a small file against the 330 KB one (PV1): the cost must not track length
+viewdoc small.md; waitnode pv14 'small\.md'
+T0=$(date +%s.%N); cshift v
+F14=0; for i in $(seq 1 40); do texts pv14b >/dev/null; grep -q 'text="Small Title"' "$OUT/pv14b.xml" && { F14=1; break; }; sleep 0.5; done
+T1=$(date +%s.%N); SMALL_S=$(python3 -c "print(round($T1-$T0,1))")
+res PV14 "small file reaches content (reached: $F14, key to content about ${SMALL_S}s; compare PV1 at ${OPEN_S}s on the 330 KB file)" $([ "$F14" = 1 ] && echo 1 || echo 0) "pv14b.xml"
 key esc
 # v5.1: heap after the whole run, the OOM evidence lives here
 alive && { MI=$(adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|TOTAL PSS|TOTAL:" | tr -s ' ' | tr '\n' ';'); echo "| PV9 | heap after the run (informational) | MEASURE | $MI |" >> "$OUT/results.md"; } || echo "| PV9 | heap after the run (informational) | MEASURE | app not running |" >> "$OUT/results.md"
