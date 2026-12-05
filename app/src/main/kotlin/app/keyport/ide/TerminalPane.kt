@@ -731,6 +731,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         else out.write(t)
     }
 
+    /** A link session ended or a new one started: drop any half character the last one left behind. */
+    fun linkInputReset() { linkUtf8.reset() }
+
     /** While a second screen is attached it owns the PTY size (it is the one showing the terminal). */
     fun linkResize(cols: Int, rows: Int) {
         runCatching { shell?.updateSize(cols, rows) }
