@@ -124,32 +124,32 @@ res D01 "Esc closes the palette again" $(has 'Git: Diff View' p1 && echo 0 || ec
 
 # 2. a modified file: additions, deletions and context, opened with Alt+G
 openfile mod.txt; diffopen d02-mod
-res D02 "Alt+D opens the pane on a modified file: header, +/- rows, line numbers" $(has 'working tree vs HEAD' d02 && has 'added' d02 && has 'text="TWO"' d02 && echo 1 || echo 0) "$(grep -o 'mod.txt[^"]*working tree[^"]*' "$OUT/d02.xml" | head -1)"
+res D02 "Alt+D opens the pane on a modified file: header, +/- rows, line numbers" $(has 'working tree vs HEAD' d02-mod && has 'added' d02-mod && has 'text="TWO"' d02-mod && echo 1 || echo 0) "$(grep -o 'mod.txt[^"]*working tree[^"]*' "$OUT/d02-mod.xml" | head -1)"
 key esc; sleep 2; dump d03; shot d03-closed
 res D03 "Esc closes the pane" $(has 'working tree vs HEAD' d03 && echo 0 || echo 1) "frame d03-closed.png (no pane header)"
 
 # 3. a file whose last line has no newline: git's note
 openfile nonl.txt; diffopen d04-nonl
-res D04 "no final newline: the note row shows" $(has 'No newline at end of file' d04 && echo 1 || echo 0) "frame d04-nonl.png"
+res D04 "no final newline: the note row shows" $(has 'No newline at end of file' d04-nonl && echo 1 || echo 0) "frame d04-nonl.png"
 key esc; sleep 2
 
 # 4. a file git still calls binary: the note instead of lines
 openfile bin.dat; diffopen d05-bin
-res D05 "binary diff: the pane says so instead of drawing lines" $(has 'Binary file' d05 && echo 1 || echo 0) "frame d05-bin.png"
+res D05 "binary diff: the pane says so instead of drawing lines" $(has 'Binary file' d05-bin && echo 1 || echo 0) "frame d05-bin.png"
 key esc; sleep 2
 
 # 5. a very long line: how clipping reads
 openfile long.txt; diffopen d06-long
-res D06 "one 400 character line: clipping" $(has 'working tree vs HEAD' d06 && grep -q 'xxxxxxxxxxxxxxxxxxxx' "$OUT/d06.xml" && echo 1 || echo 0) "frame d06-long.png; the long row is in the dump: $(grep -c 'xxxx' "$OUT/d06.xml")"
+res D06 "one 400 character line: clipping" $(has 'working tree vs HEAD' d06-long && grep -q 'xxxxxxxxxxxxxxxxxxxx' "$OUT/d06-long.xml" && echo 1 || echo 0) "frame d06-long.png; the long row is in the dump: $(grep -c 'xxxx' "$OUT/d06-long.xml")"
 key esc; sleep 2
 
 # 6. scrolling with j/k, then n/N between changes (compared on the row text, not on pixels: the clock moves)
 rows() { grep -o 'text="line [0-9][^"]*"' "$OUT/$1.xml" | sort | tr '\n' ' '; }
 openfile scroll.txt; diffopen d07-scroll-top
 for i in 1 2 3 4 5 6 7 8; do key j; done; sleep 1; dump d08; shot d08-scroll-jk
-res D08 "j scrolls the pane (the visible rows change, the pane stays open)" $([ "$(rows d07)" != "$(rows d08)" ] && has 'working tree vs HEAD' d08 && echo 1 || echo 0) "frame d08-scroll-jk.png; rows changed: $([ "$(rows d07)" != "$(rows d08)" ] && echo yes || echo no)"
+res D08 "j scrolls the pane (the visible rows change, the pane stays open)" $([ "$(rows d07-scroll-top)" != "$(rows d08)" ] && has 'working tree vs HEAD' d08 && echo 1 || echo 0) "frame d08-scroll-jk.png; rows changed: $([ "$(rows d07-scroll-top)" != "$(rows d08)" ] && echo yes || echo no)"
 for i in 1 2 3 4 5 6 7 8; do key k; done; sleep 1; dump d09; shot d09-scroll-back
-res D09 "k scrolls back to the top (the first frame's rows are back)" $([ "$(rows d07)" = "$(rows d09)" ] && echo 1 || echo 0) "frame d09-scroll-back.png"
+res D09 "k scrolls back to the top (the first frame's rows are back)" $([ "$(rows d07-scroll-top)" = "$(rows d09)" ] && echo 1 || echo 0) "frame d09-scroll-back.png"
 key n; sleep 2; dump d10; shot d10-next
 res D10 "n jumps to the next change" $([ "$(rows d09)" != "$(rows d10)" ] && has 'working tree vs HEAD' d10 && echo 1 || echo 0) "frame d10-next.png"
 key n; sleep 2; dump d11; shot d11-next2
