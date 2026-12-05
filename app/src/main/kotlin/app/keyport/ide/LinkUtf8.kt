@@ -12,6 +12,7 @@ class LinkUtf8 {
     private var tail = ByteArray(0)
 
     /** Decode [chunk] on top of whatever the last chunk left unfinished. */
+    @Synchronized
     fun decode(chunk: ByteArray): String {
         if (chunk.isEmpty()) return ""
         val all = if (tail.isEmpty()) chunk else tail + chunk
@@ -21,7 +22,9 @@ class LinkUtf8 {
     }
 
     /** Forget a half character held from a stream that ended: the next stream starts on a character boundary. */
+    @Synchronized
     fun reset() {
+        tail = ByteArray(0)
     }
 
     /** Length of the longest prefix of [b] that ends on a character boundary. */

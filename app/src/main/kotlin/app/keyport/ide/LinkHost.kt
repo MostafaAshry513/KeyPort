@@ -205,6 +205,7 @@ class LinkHost(
                         c.secure = LinkCrypto.Secure(w, r, key, true)
                         clients[c.id] = c
                         lastSent = null; imageDirty = true
+                        ui.post { pane()?.linkInputReset() }   // a new session starts on a character boundary
                         say()
                         readLoop(c)
                     }
@@ -269,6 +270,8 @@ class LinkHost(
         if (clients.remove(c.id) == null) return
         runCatching { c.sock.close() }
         lastSent = null
+        // The stream that was mid-character is over: drop its half character before another session can continue it.
+        if (clients.isEmpty()) ui.post { pane()?.linkInputReset() }
         say()
     }
 
