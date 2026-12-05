@@ -383,6 +383,19 @@ tapt fs-d1 '^Allow all files access$' >/dev/null 2>&1; sleep 3; FSDS=$(topact | 
 res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+), the app is alive ($FSALIVE, expect 1), the banner says 'read and write shared storage' ($FSBAN, expect 1), the old 'the terminal needs All files access (permission)' is gone ($FSBOLD, expect 0), and the link matched anchored case-sensitive as exactly 'Allow all files access' ($FSLNK, expect 1) is tappable and opens the system screen ($FSDS, expect 1)" $([ "${FSTERM:-0}" -ge 1 ] && [ "$FSALIVE" = 1 ] && [ "$FSBAN" = 1 ] && [ "$FSBOLD" = 0 ] && [ "$FSLNK" = 1 ] && [ "$FSDS" = 1 ] && echo 1 || echo 0) "fs-d0.xml gap-fs-denied.png"
 adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-dp >/dev/null; shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -c 'read and write shared storage' "$OUT/fs-dp.xml"); DPL=$(grep -c 'text="Allow all files access"' "$OUT/fs-dp.xml"); adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
 resm GAP-FS-DENIED-PORT "portrait view of the denied banner (window while shot: $DPSZ, expect Override size: 1080x2400; banner nodes $DPB, link nodes $DPL, each expect 1): judge gap-fs-denied-port.png for whether the banner wraps or clips; restored to landscape afterwards" 1 "fs-dp.xml gap-fs-denied-port.png"
+PB=$(python3 - "$OUT/fs-dp.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+def box(pat):
+    for m in re.finditer(r'<node [^>]*>',x):
+        n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if t and b and re.search(pat,t.group(1)): return tuple(map(int,b.groups()))
+ban=box(r'read and write shared storage'); hdr=box(r'^Terminal [0-9]/[0-9]'); pan=box(r'^kpproj$')
+if not (ban and hdr and pan): print("MISSING"); sys.exit()
+print("1" if pan[1]>=ban[3] and pan[1]>=hdr[3] else "0", "banner_bottom",ban[3],"header_bottom",hdr[3],"panel_top_node",pan[1])
+PYX
+)
+res GAP-FS-PORT-OVERLAP "portrait, explorer panel open, terminal header and all-files banner on screen: the panel's first node (kpproj) must start at or below the bottom of both the terminal header and the banner text, so neither is covered (bounds from the UI dump, expect 1: $PB)" $([ "${PB%% *}" = 1 ] && echo 1 || echo 0) "fs-dp.xml gap-fs-denied-port.png"
 # PALETTE: the touch-reachable path. With no grant the palette command opens the same system screen.
 cshift p; sleep 1; txt "Grant all-files access"; sleep 1; texts fs-pal >/dev/null; FSPN=$(grep -c 'read and write /sdcard' "$OUT/fs-pal.xml"); FSPO=$(grep -c '(terminal reads /sdcard)' "$OUT/fs-pal.xml"); key enter; sleep 3; FSPS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
 res GAP-FS-PALETTE "palette command 'Settings: Grant all-files access (read and write /sdcard, terminal and files)' lists the new wording ('read and write /sdcard' nodes $FSPN, expect 1), the old '(terminal reads /sdcard)' is gone ($FSPO, expect 0), Enter opens the system All-files-access screen (resumed activity matches settings: $FSPS, expect 1), Back returns, app alive ($(alive && echo 1 || echo 0), expect 1)" $([ "$FSPN" = 1 ] && [ "$FSPO" = 0 ] && [ "$FSPS" = 1 ] && alive && echo 1 || echo 0) "-"
