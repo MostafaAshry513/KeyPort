@@ -17,6 +17,10 @@ on:
         description: Successful Build debug APK run ID to compare against (frame timing)
         required: true
         default: ''
+      apk_artifact:
+        description: Artifact to measure, KeyPort-debug-apk or KeyPort-release-apk
+        required: false
+        default: 'KeyPort-debug-apk'
 
 jobs:
   preview:
@@ -40,8 +44,9 @@ jobs:
             }
             const arts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
-            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const want = context.payload.inputs?.apk_artifact || 'KeyPort-debug-apk';
+            const a = arts.data.artifacts.find(x => x.name === want) || arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
+            if (!a) throw new Error(want + ' artifact missing from build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
@@ -64,8 +69,9 @@ jobs:
             }
             const arts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
-            if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
+            const want = context.payload.inputs?.apk_artifact || 'KeyPort-debug-apk';
+            const a = arts.data.artifacts.find(x => x.name === want) || arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
+            if (!a) throw new Error(want + ' artifact missing from build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
               artifact_id: a.id, archive_format: 'zip' });
