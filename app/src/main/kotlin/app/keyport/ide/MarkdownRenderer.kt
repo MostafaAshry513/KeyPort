@@ -82,6 +82,8 @@ class MarkdownParser {
         for (l in lines) {
             if (reFence.matches(l)) { inFence = !inFence; continue }
             if (inFence) continue
+            // a reference definition always has a label, so skip the regex on the rest
+            if (l.indexOf('[') < 0) continue
             val d = reRefDef.find(l) ?: continue
             val title = listOf(3, 4, 5).map { d.groupValues[it] }.firstOrNull { it.isNotEmpty() }
             val key = d.groupValues[1].lowercase()
