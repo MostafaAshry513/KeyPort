@@ -200,6 +200,16 @@ CLIMB=$(echo "$PSSES" | awk '{if (NF>=2) print $NF-$1; else print "?"}')
 sleep 6; pane pv6 'Preview Title' && R6=1 || R6=0
 res PV6 "5 quick open/close cycles end closed and stay closed (open: $R6)" $([ "$R6" = 0 ] && echo 1 || echo 0) "pv6.xml"
 echo "| PV6m | process PSS across the five open/close cycles: per cycle, peak, and first-to-last climb (informational; the old shape died at 190MB/192MB of a 192 MB heap limit) | MEASURE | per_cycle_kb=${PSSES# } peak_pss_kb=$PEAK climb_kb=$CLIMB oom_in_log=$(grep -ac OutOfMemoryError "$OUT/logcat-full.txt") |" >> "$OUT/results.md"
+# v5.4: a 20-cycle curve, for a leak too slow to show in five cycles
+PEAK20=0; PSSES20=""
+for i in $(seq 1 20); do cshift v; sleep 0.25; key esc
+  P=$(adb shell dumpsys meminfo $PKG | awk '/TOTAL PSS/ {print $3; exit}')
+  case "$P" in ''|*[!0-9]*) P=0 ;; esac
+  PSSES20="$PSSES20 $P"
+  [ "$P" -gt "$PEAK20" ] && PEAK20=$P
+done
+CLIMB20=$(echo "$PSSES20" | awk '{if (NF>=2) print $NF-$1; else print "?"}')
+echo "| PV6b | process PSS across 20 open/close cycles (informational, same session as PV6m) | MEASURE | per_cycle_kb=${PSSES20# } peak_pss_kb=$PEAK20 climb_kb=$CLIMB20 oom_in_log=$(grep -ac OutOfMemoryError "$OUT/logcat-full.txt") |" >> "$OUT/results.md"
 # PV7: the palette entry reaches the preview
 # v5.1: the 330 KB preview can leave the app dead after the PV6 cycles (an OOM in the before build).
 # A dead app must not silently turn PV7/PV8 into "the keys did nothing": restart it and reopen the
@@ -249,6 +259,7 @@ res PV14 "small file reaches content (reached: $F14, key to content about ${SMAL
 key esc
 # v5.1: heap after the whole run, the OOM evidence lives here
 alive && { MI=$(adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|TOTAL PSS|TOTAL:" | tr -s ' ' | tr '\n' ';'); echo "| PV9 | heap after the run (informational) | MEASURE | $MI |" >> "$OUT/results.md"; } || echo "| PV9 | heap after the run (informational) | MEASURE | app not running |" >> "$OUT/results.md"
+echo "| PV15 | preview timing log (informational; only the instrumented trace build prints it) | MEASURE | $(grep -a 'KPPreview' "$OUT/logcat-full.txt" | sed 's/.*KPPreview //' | head -6 | tr '\n' ';') |" >> "$OUT/results.md"
 echo "--- main-thread stalls in logcat (Skipped frames / ANR):" >> "$OUT/results.md"; grep -a "Skipped [0-9]* frames\|ANR in $PKG" "$OUT/logcat-full.txt" | cut -c1-160 | head -10 >> "$OUT/results.md"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then exit 1; fi
