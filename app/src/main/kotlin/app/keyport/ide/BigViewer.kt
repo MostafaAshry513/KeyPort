@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,12 +102,32 @@ class BigViewerState(val title: String, val file: File) {
     }
 }
 
+/**
+ * The row height and the window a big-file view gets for a list of [listPx] pixels. The row comes from sp, so it
+ * follows the system font scale, and is rounded down to whole pixels so a row box never crosses the list bottom. The
+ * window is then as many whole rows as fit, which is what keeps the last line whole instead of clipped.
+ */
+internal object BigViewerGeometry {
+    const val LINE_SP = 16f
+
+    /** The row height in whole pixels for a screen [density] at font scale [fontScale]. */
+    fun rowPx(density: Float, fontScale: Float): Int = (LINE_SP * density * fontScale).toInt().coerceAtLeast(1)
+
+    /** How many whole rows fit in [listPx] pixels of list, never fewer than five so a tiny window still shows text. */
+    fun rows(listPx: Int, rowPx: Int): Int = maxOf(5, listPx / rowPx.coerceAtLeast(1))
+}
+
 object BigViewer {
     @Composable
     fun Content(s: BigViewerState, onClose: () -> Unit = {}) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Pal.bg)) {
-            val lineH = 16.dp
-            val rows = maxOf(5, ((maxHeight - 56.dp) / lineH).toInt())
+            // The row has to follow the system font scale and be a whole number of pixels, and the window has to be
+            // the list height divided by that row height, or the last line is clipped at a scale above 1.0.
+            val density = LocalDensity.current
+            val rowPx = BigViewerGeometry.rowPx(density.density, density.fontScale)
+            val rowH = with(density) { rowPx.toDp() }
+            val listPx = with(density) { (maxHeight - 56.dp).toPx() }.toInt()
+            val rows = BigViewerGeometry.rows(listPx, rowPx)
             SideEffect { s.rows = rows }
             val idx = s.index
             Column(Modifier.fillMaxSize()) {
@@ -130,7 +151,7 @@ object BigViewer {
                                 Text(
                                     (s.top + i + 1).toString().padStart(width) + "  " + l,
                                     color = Color(0xFFBCBEC4), fontSize = 12.sp, fontFamily = FontFamily.Monospace,
-                                    maxLines = 1, softWrap = false, modifier = Modifier.height(lineH),
+                                    maxLines = 1, softWrap = false, modifier = Modifier.height(rowH),
                                 )
                             }
                         }
