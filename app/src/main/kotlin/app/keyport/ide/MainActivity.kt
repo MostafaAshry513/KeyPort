@@ -1253,7 +1253,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 }
                                 if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
                                     Row(Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(AllFilesAccess.BANNER_TEXT, color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                        Text(AllFilesAccess.BANNER_TEXT, color = Pal.dim, fontSize = 11.sp, maxLines = AllFilesAccess.bannerMaxLines(cfg.screenWidthDp), modifier = Modifier.weight(1f))
                                         Text(AllFilesAccess.BANNER_LINK, color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
                                     }
                                 }
