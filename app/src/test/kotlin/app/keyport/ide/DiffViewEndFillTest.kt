@@ -137,10 +137,23 @@ class DiffViewEndFillTest {
             val st = changedState()
             val n = st.diff!!.rows.size
             st.rows = r
-            repeat(6) { st.handleKey(key(KeyEvent.KEYCODE_PAGE_DOWN)) }
+            // Press until the view stops moving rather than a fixed count: the step is rows - 2 and the distance to
+            // the last full window is n - rows, so a fixed count goes stale the moment the fixture or the window
+            // changes.
+            var guard = 0
+            while (guard++ < 40) {
+                val before = st.top
+                st.handleKey(key(KeyEvent.KEYCODE_PAGE_DOWN))
+                if (st.top == before) break
+            }
             assertEquals("rows $r: repeated PgDn stops at the last full window", maxOf(0, n - r), st.top)
-            assertEquals("rows $r: that last screen is full", r, drawn(st))
-            repeat(6) { st.handleKey(key(KeyEvent.KEYCODE_PAGE_UP)) }
+            assertEquals("rows $r: that last screen is full", minOf(r, n), drawn(st))
+            guard = 0
+            while (guard++ < 40) {
+                val before = st.top
+                st.handleKey(key(KeyEvent.KEYCODE_PAGE_UP))
+                if (st.top == before) break
+            }
             assertEquals("rows $r: PgUp from the bottom returns to the first row", 0, st.top)
         }
     }
