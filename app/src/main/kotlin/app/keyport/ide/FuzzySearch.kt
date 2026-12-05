@@ -44,7 +44,9 @@ object FuzzySearch {
     fun match(query: String, candidate: String): Pair<Int, List<Int>>? {
         val full = matchCore(query, candidate) ?: return null
         val slash = maxOf(candidate.lastIndexOf('/'), candidate.lastIndexOf('\\'))
-        if (slash < 0 || query.isBlank()) return full
+        if (query.isBlank()) return full
+        // no directory part: the candidate is a bare file name, so it gets the same boost
+        if (slash < 0) return (full.first + FILENAME_BONUS) to full.second
         // whole query inside the file name: strong boost (VS Code quick-open behaviour)
         val base = matchCore(query, candidate.substring(slash + 1)) ?: return full
         val s = base.first + FILENAME_BONUS
