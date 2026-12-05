@@ -48,6 +48,20 @@ class TasksErrorLocTest {
     }
 
     @Test
+    fun aUrlIsNotAFileLocation() {
+        assertTrue(locs("see https://example.com:80/path for details").isEmpty())
+        assertTrue(locs("http://localhost:8080/x").isEmpty())
+        assertTrue(locs("https://example.com/a/b.js:12:5").isEmpty())
+        assertTrue(locs("https://example.com/app.py:12").isEmpty())
+    }
+
+    @Test
+    fun aWindowsDriveLetterIsStillAPath() {
+        assertEquals(listOf("C:\\Users\\x\\main.py:9:2"), locs("C:\\Users\\x\\main.py:9:2: error"))
+        assertEquals(listOf("C:/Users/x/main.py:9:2"), locs("C:/Users/x/main.py:9:2: error"))
+    }
+
+    @Test
     fun asciiOutputIsUnchanged() {
         assertEquals(listOf("/home/u/app/src/main.py:12:5"), locs("/home/u/app/src/main.py:12:5: SyntaxError: bad"))
         assertEquals(listOf("main.ts:10:4"), locs("main.ts(10,4): error TS1005"))
