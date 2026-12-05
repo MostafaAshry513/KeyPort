@@ -359,7 +359,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
         Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
-        Cmd("Git: Diff View (working tree vs HEAD)", "Alt+G") { openDiffView() },
+        Cmd("Git: Diff View (working tree vs HEAD)", "Alt+D") { openDiffView() },
         Cmd("Git: Commit Staged", "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
         Cmd("Git: Switch Branch...", "") { gitBranches() },
         Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
@@ -1961,6 +1961,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_D -> { openDiffView(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }

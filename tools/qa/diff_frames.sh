@@ -19,8 +19,13 @@ alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
-shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+# The soft keyboard stays up after typing in a palette and covers half the frame; BACK closes it and nothing
+# else while it is shown, so every frame and dump goes through hidekb (off until the app is up, see KBOK).
+KBOK=0
+kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
+hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }
+shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has()   { grep -q "$1" "$OUT/$2.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){
@@ -85,6 +90,7 @@ for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime
 fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
 PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done
 res KEY "the app generated an ssh key for the demo server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
+KBOK=1   # from here on the app is up, so a shown keyboard is safe to dismiss
 echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
@@ -100,8 +106,8 @@ openfile() { # name
   if [ "$CDONE" != 1 ]; then txt "diffdemo"; sleep 1; key enter; sleep 5; CDONE=1; fi
   txt "$1"; sleep 2; key enter; sleep 7
 }
-diffopen() { # frame -> opens the pane with Alt+G
-  alt g; sleep 6; dump "$1"; shot "$1"
+diffopen() { # frame -> opens the pane with Alt+D (Alt+G is already Remote: Search in Files (grep))
+  alt d; sleep 6; dump "$1"; shot "$1"
 }
 
 # 0. the frames are landscape (the display is 1604x720, so width > height)
@@ -113,12 +119,12 @@ res DIMS "the frames are landscape (width > height)" $([ "$W" -gt "$H" ] && echo
 # 1. the palette entry, then Alt+G opening the pane, then Esc closing it
 cshift p; sleep 1; txt "Diff View"; sleep 2; dump p0; shot d00-palette
 res D00 "the palette lists the diff view command" $(has 'Git: Diff View' p0 && echo 1 || echo 0) "frame d00-palette.png; entry in the list: $(has 'Git: Diff View' p0 && echo yes || echo no)"
-key esc; sleep 2; dump p1
+key esc; sleep 2; dump p1; shot d01-palette-closed
 res D01 "Esc closes the palette again" $(has 'Git: Diff View' p1 && echo 0 || echo 1) "frame d01-palette-closed.png"
 
 # 2. a modified file: additions, deletions and context, opened with Alt+G
 openfile mod.txt; diffopen d02-mod
-res D02 "Alt+G opens the pane on a modified file: header, +/- rows, line numbers" $(has 'working tree vs HEAD' d02 && has 'added' d02 && echo 1 || echo 0) "$(grep -o 'mod.txt[^"]*working tree[^"]*' "$OUT/d02.xml" | head -1)"
+res D02 "Alt+D opens the pane on a modified file: header, +/- rows, line numbers" $(has 'working tree vs HEAD' d02 && has 'added' d02 && has 'text="TWO"' d02 && echo 1 || echo 0) "$(grep -o 'mod.txt[^"]*working tree[^"]*' "$OUT/d02.xml" | head -1)"
 key esc; sleep 2; dump d03; shot d03-closed
 res D03 "Esc closes the pane" $(has 'working tree vs HEAD' d03 && echo 0 || echo 1) "frame d03-closed.png (no pane header)"
 
@@ -134,7 +140,7 @@ key esc; sleep 2
 
 # 5. a very long line: how clipping reads
 openfile long.txt; diffopen d06-long
-res D06 "one 400 character line: clipping" $(has 'working tree vs HEAD' d06 && echo 1 || echo 0) "frame d06-long.png"
+res D06 "one 400 character line: clipping" $(has 'working tree vs HEAD' d06 && grep -q 'xxxxxxxxxxxxxxxxxxxx' "$OUT/d06.xml" && echo 1 || echo 0) "frame d06-long.png; the long row is in the dump: $(grep -c 'xxxx' "$OUT/d06.xml")"
 key esc; sleep 2
 
 # 6. scrolling with j/k, then n/N between changes (compared on the row text, not on pixels: the clock moves)
@@ -146,10 +152,10 @@ for i in 1 2 3 4 5 6 7 8; do key k; done; sleep 1; dump d09; shot d09-scroll-bac
 res D09 "k scrolls back to the top (the first frame's rows are back)" $([ "$(rows d07)" = "$(rows d09)" ] && echo 1 || echo 0) "frame d09-scroll-back.png"
 key n; sleep 2; dump d10; shot d10-next
 res D10 "n jumps to the next change" $([ "$(rows d09)" != "$(rows d10)" ] && has 'working tree vs HEAD' d10 && echo 1 || echo 0) "frame d10-next.png"
-key n; sleep 2; shot d11-next2
-key n; sleep 2; shot d12-next3
+key n; sleep 2; dump d11; shot d11-next2
+key n; sleep 2; dump d12; shot d12-next3
 adb shell input keycombination $SHIFT ${K[n]}; sleep 2; dump d13; shot d13-prev
-res D13 "N jumps to the previous change" $(has 'working tree vs HEAD' d13 && echo 1 || echo 0) "frames d11-next2.png, d12-next3.png, d13-prev.png"
+res D13 "N jumps back to the previous change (the rows from d11 are back)" $([ "$(rows d13)" = "$(rows d11)" ] && [ "$(rows d13)" != "$(rows d12)" ] && has 'working tree vs HEAD' d13 && echo 1 || echo 0) "frames d11-next2.png, d12-next3.png, d13-prev.png; back to d11: $([ "$(rows d13)" = "$(rows d11)" ] && echo yes || echo no); differs from d12: $([ "$(rows d13)" != "$(rows d12)" ] && echo yes || echo no)"
 ctrl r; sleep 5; dump d14; shot d14-refresh
 res D14 "Ctrl+R re-reads HEAD without closing the pane" $(has 'working tree vs HEAD' d14 && echo 1 || echo 0) "frame d14-refresh.png"
 key esc; sleep 2; dump d15; shot d15-closed
