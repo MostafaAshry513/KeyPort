@@ -409,6 +409,8 @@ PO_TOP=$([ "$PO_PRE" = 1 ] && [ "$KT" -ge "$HB" ] && [ "$KT" -ge "$BB" ] && echo
 PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" -ge 0 ] && [ "$HR" -le "$SW" ] && echo 1 || echo 0)
 PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
 tapt po-l '^Allow all files access$' >/dev/null 2>&1; sleep 3; PO_SET=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 3
+PO_WRAP=$([ "$PO_PRE" = 1 ] && [ $(( (BB-BT)*2 )) -ge $(( (HB-HT)*3 )) ] && echo 1 || echo 0)
+res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH}: the all-files banner wraps to two lines on a phone width so the whole sentence shows (banner node height $((BB-BT)) px, terminal header node height $((HB-HT)) px; banner >= 1.5 x header: $PO_WRAP, expect 1). The sentence is also the full string in the node ($BC node, expect 1). Red on a build whose banner is one line" $PO_WRAP "fs-dp.xml gap-fs-denied-port.png"
 # guard 1: no terminal showing, drawer open: the drawer top is not pushed down
 texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" '^kpproj')"
 [ "$KC2" = 1 ] && { adb shell input tap $((SW-30)) $((SH-300)); sleep 2; }
