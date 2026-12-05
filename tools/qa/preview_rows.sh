@@ -127,6 +127,10 @@ open('/tmp/big.md','w').write(''.join(out))
 open('/tmp/small.md','w').write("# Small Title\n\nhello **world**\n")
 PYX
 ls -l /tmp/big.md | awk '{print "big.md bytes",$5}' >> "$OUT/results.md"
+# v5.3: the break row is only readable if the document itself still carries the markers. Check the
+# bytes here, so a lost trailing space says "the document lost them" instead of blaming the renderer.
+HB2=$(grep -c 'hard break line one  $' /tmp/big.md); HB1=$(grep -c 'backslash hard break line one\\$' /tmp/big.md)
+echo "| DOC | the generated file itself: lines ending in two spaces: $HB2, lines ending in a backslash: $HB1 (each should be 1) | INFO | /tmp/big.md |" >> "$OUT/results.md"
 for f in big.md small.md; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
 sleep 3
 viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; tapt "vd-$1" "^$1\$" || tapt "vd2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 4; }
@@ -185,14 +189,17 @@ cshift v; waitpane pv5 'Preview Title' 40; xy=$(tap_text pv5c '^Close preview$')
 res PV5 "the on-screen close button closes the preview" $([ "$Cc" = 0 ] && echo 1 || echo 0) "pv5b.xml"
 # PV6: open and close 5 times quickly: ends closed, no crash, still closed after a pause (a late render must not reopen it)
 # v5.2: sample the process PSS after each cycle; the old shape died here at a 192 MB heap limit
-PEAK=0
+PEAK=0; PSSES=""
 for i in 1 2 3 4 5; do cshift v; sleep 0.3; key esc
   P=$(adb shell dumpsys meminfo $PKG | awk '/TOTAL PSS/ {print $3; exit}')
-  case "$P" in ''|*[!0-9]*) ;; *) [ "$P" -gt "$PEAK" ] && PEAK=$P ;; esac
+  case "$P" in ''|*[!0-9]*) P=0 ;; esac
+  PSSES="$PSSES $P"
+  [ "$P" -gt "$PEAK" ] && PEAK=$P
 done
+CLIMB=$(echo "$PSSES" | awk '{if (NF>=2) print $NF-$1; else print "?"}')
 sleep 6; pane pv6 'Preview Title' && R6=1 || R6=0
 res PV6 "5 quick open/close cycles end closed and stay closed (open: $R6)" $([ "$R6" = 0 ] && echo 1 || echo 0) "pv6.xml"
-echo "| PV6m | peak process PSS across the 5 cycles, and OutOfMemoryError count (informational; the old shape OOMed at a 192 MB heap limit) | MEASURE | peak_pss_kb=$PEAK oom_in_log=$(grep -ac OutOfMemoryError "$OUT/logcat-full.txt") |" >> "$OUT/results.md"
+echo "| PV6m | process PSS across the five open/close cycles: per cycle, peak, and first-to-last climb (informational; the old shape died at 190MB/192MB of a 192 MB heap limit) | MEASURE | per_cycle_kb=${PSSES# } peak_pss_kb=$PEAK climb_kb=$CLIMB oom_in_log=$(grep -ac OutOfMemoryError "$OUT/logcat-full.txt") |" >> "$OUT/results.md"
 # PV7: the palette entry reaches the preview
 # v5.1: the 330 KB preview can leave the app dead after the PV6 cycles (an OOM in the before build).
 # A dead app must not silently turn PV7/PV8 into "the keys did nothing": restart it and reopen the
