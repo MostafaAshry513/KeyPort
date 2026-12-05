@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# KeyPort markdown preview rows (PV*): opens a large .md through the Files app, checks the preview pane and measures frames.
+# Usage: preview_rows.sh app-debug.apk out-dir. Run once per APK to compare builds.
+# v5.0: fixed sleeps replaced with adaptive polling (input helpers send keys with no sleep; every read
+# waits for the condition it asserts). A row now costs the time the app actually needs, not a guess.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; }
+key()   { adb shell input keyevent "${K[$1]}"; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }   # single-quoted for the device shell: ( ) & ; < > are literal
+line()  { txt "$1"; key enter; }                                  # type and submit
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl\+Shift\+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
+# v5 (from kp-qa-work): on phone widths a file opened from the tree closes the floating tree by itself, so
+# Ctrl+B is a plain toggle and pressing it blindly inverts the state. Press it only when the tree is not in the wanted state.
+want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
+want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+logwait() { local n=$(( ${2:-40} * 3 )); for i in $(seq 1 $n); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 0.3; done; return 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+# v5.0: tapt retries the dump until the node exists (each dump is a ~1s adb round trip, so the loop self-paces),
+# instead of the caller sleeping a fixed guess before a single-shot tap.
+tapt() { local xy i w; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2")
+    # a "Files isn't responding" dialog sits on top of the picker on a slow runner: the target node is still in the dump, but a tap goes to the dialog's scrim and the chain stalls for minutes (shard D, run 47161032593: 6 min per failed chain). Press Wait, then retry.
+    if grep -q "isn't responding\|has stopped" "$OUT/$1.xml" 2>/dev/null; then w=$(tap_text "$1w" '^Wait$') && adb shell input tap $w; sleep 1; continue; fi
+    [ -n "$xy" ] && { adb shell input tap $xy; return 0; }; sleep 0.3; done; return 1; }
+# v5.0: adaptive state waits
+ST()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+LN()      { ST | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+waitln()  { # echo the status line number, waiting up to ${2:-8}s for it to become $1; returns 1 on timeout
+  local want=$1 n=$(( ${2:-8} * 2 )) i v; for i in $(seq 1 $n); do v=$(LN); [ "$v" = "$want" ] && { echo "$v"; return 0; }; sleep 0.5; done; echo "$v"; return 1; }
+waitst()  { # echo the status, waiting up to ${2:-8}s for it to differ from $1 (a reaction to input)
+  local before=$1 n=$(( ${2:-8} * 2 )) i v; for i in $(seq 1 $n); do v=$(ST); [ -n "$v" ] && [ "$v" != "$before" ] && { echo "$v"; return 0; }; sleep 0.5; done; echo "$v"; return 1; }
+stableln(){ # echo the line number once two consecutive reads agree (paste/undo settling)
+  local i v prev; for i in 1 2 3 4 5 6 7 8; do v=$(LN); [ -n "$v" ] && [ "$v" = "$prev" ] && { echo "$v"; return 0; }; prev=$v; sleep 0.5; done; echo "$v"; return 1; }
+foldc()   { grep -ac 'fold-changed' "$OUT/logcat-full.txt" 2>/dev/null || echo 0; }
+waitfold(){ # wait for one more fold-changed log line than $1
+  local c=$1 i; for i in $(seq 1 24); do [ "$(foldc)" -gt "$c" ] && return 0; sleep 0.3; done; return 1; }
+anrwait() { # dismiss an ANR dialog by its Wait button ONLY (never Close app/OK - that kills the run, sharding-gate shard A)
+  local xy; texts anrd >/dev/null; grep -q "isn't responding\|has stopped" "$OUT/anrd.xml" || return 1
+  xy=$(tap_text anrw '^Wait$') && adb shell input tap $xy; sleep 1; return 0; }
+refocus() { anrwait && { adb shell input tap 540 900; sleep 0.3; }; return 0; }   # tap only after a dialog was dismissed: a blind tap in landscape (FOLD8) hit the Settings rail and opened settings.json, which then stole FOLD10 (sharding gate 47153594924)
+waitnode(){ # wait until dump $1 has a node matching $2 (ERE on text/content-desc)
+  local i; for i in $(seq 1 20); do tap_text "$1" "$2" >/dev/null && return 0; sleep 0.3; done; return 1; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 0.3
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  local anr=0 i xy
+  for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && fg_wait "$PKG" >/dev/null && { [ "$anr" = 0 ] && return 0; break; }
+    grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { anr=1; xy=$(tap_text anr '^Wait$') && adb shell input tap $xy; adb shell am start -n $PKG/.MainActivity >/dev/null; }; sleep 0.5; done
+  [ "$anr" = 1 ] && { adb shell am force-stop $PKG; sleep 0.3; adb shell am start -n $PKG/.MainActivity >/dev/null
+    for i in $(seq 1 60); do texts boot2 | grep -qE 'Ln [0-9]+, Col' && fg_wait "$PKG" >/dev/null && return 0; sleep 0.5; done; }
+  return 1; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+# a few hundred KB of ordinary markdown: headings, paragraphs with inline styles, lists, code, a table
+python3 - <<'PYX'
+import random
+random.seed(7)
+out=["# Preview Title\n"]
+i=0
+while sum(map(len,out))<330000:
+    i+=1
+    out.append("\n## Section %d\n\nSome **bold** and *italic* text with `code` and a [link](http://x.test/%d) and ~~strike~~ words to fill the line number %d.\n\n- item one %d\n- item two with **bold**\n  - nested item\n1. first\n2. second\n\n```kotlin\nfun f%d(x: Int) = x * %d\n```\n\n| a | b |\n|---|---|\n| %d | **%d** |\n"%(i,i,i,i,i,i,i,i))
+open('/tmp/big.md','w').write(''.join(out))
+open('/tmp/small.md','w').write("# Small Title\n\nhello **world**\n")
+PYX
+ls -l /tmp/big.md | awk '{print "big.md bytes",$5}' >> "$OUT/results.md"
+for f in big.md small.md; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
+sleep 3
+viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; tapt "vd-$1" "^$1\$" || tapt "vd2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 4; }
+pane() { texts "$1" | grep -qx "$2"; }                 # exact node text: the rendered heading has no '#', the editor source does
+waitpane() { local i; for i in $(seq 1 ${3:-40}); do pane "$1" "$2" && return 0; sleep 0.5; done; return 1; }
+gone() { local i; for i in $(seq 1 12); do pane "$1" "$2" || return 0; sleep 0.5; done; return 1; }
+gfx() { adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Missed Vsync|Number Slow UI thread" | tr '\n' ';'; }
+adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1
+viewdoc big.md
+waitnode pv0 'big.md' && res PV0 "big.md opened as a tab" 1 "pv0.xml" || res PV0 "big.md opened as a tab" 0 "pv0.xml"
+sleep 2
+# PV1: open with Ctrl+Shift+V. New build: the stand-in (Rendering preview...) may show first, then the full render.
+adb shell dumpsys gfxinfo $PKG reset >/dev/null
+T0=$(date +%s.%N); cshift v
+SEEN_PH=0; FULL=0; for i in $(seq 1 60); do texts pv1 >/dev/null; grep -q 'Rendering preview' "$OUT/pv1.xml" && SEEN_PH=1; if grep -q 'text="Section 1[0-9]*"' "$OUT/pv1.xml" || grep -q 'text="Preview Title"' "$OUT/pv1.xml"; then [ "$SEEN_PH" = 0 ] && PRE=1; fi; grep -q 'text="Preview Title"' "$OUT/pv1.xml" && ! grep -q 'Rendering preview' "$OUT/pv1.xml" && { FULL=1; break; }; sleep 0.5; done
+T1=$(date +%s.%N); shot PV1-open
+OPEN_S=$(python3 -c "print(round($T1-$T0,1))")
+res PV1 "Ctrl+Shift+V opens the full preview of the 330 KB file (stand-in seen: $SEEN_PH, full render reached: $FULL, key to full render about ${OPEN_S}s incl. 1s dump polling)" $([ "$FULL" = 1 ] && echo 1 || echo 0) "PV1-open.png pv1.xml"
+G1=$(gfx); echo "gfx after open: $G1" > "$OUT/gfx-open.txt"; echo "| PV1g | frame stats after opening (informational) | MEASURE | $G1 |" >> "$OUT/results.md"
+# scroll the preview with the keyboard, stats for a scroll over the large model
+adb shell dumpsys gfxinfo $PKG reset >/dev/null
+for i in 1 2 3 4 5 6; do adb shell input keyevent 93; done; sleep 2   # PAGE_DOWN
+G2=$(gfx); echo "gfx after scroll: $G2" > "$OUT/gfx-scroll.txt"; echo "| PV1s | frame stats while paging the preview (informational) | MEASURE | $G2 |" >> "$OUT/results.md"
+# PV2: Esc closes, Q closes, Ctrl+V closes, no self reopen
+key esc; gone pv2 'Preview Title'; E=$?; sleep 4; pane pv2b 'Preview Title' && R=1 || R=0
+res PV2 "Esc closes the preview and it does not reopen by itself after 4s (still open: $R)" $([ "$E" = 0 ] && [ "$R" = 0 ] && echo 1 || echo 0) "pv2.xml pv2b.xml"
+cshift v; waitpane pv3 'Preview Title' 40; adb shell input keyevent 45; gone pv3b 'Preview Title'; Qc=$?
+res PV3 "Q closes the preview" $([ "$Qc" = 0 ] && echo 1 || echo 0) "pv3b.xml"
+cshift v; waitpane pv4 'Preview Title' 40; ctrl v; gone pv4b 'Preview Title'; Vc=$?
+res PV4 "Ctrl+V closes the preview" $([ "$Vc" = 0 ] && echo 1 || echo 0) "pv4b.xml"
+# PV5: the close button
+cshift v; waitpane pv5 'Preview Title' 40; xy=$(tap_text pv5c '^Close preview$') && adb shell input tap $xy; gone pv5b 'Preview Title'; Cc=$?
+res PV5 "the on-screen close button closes the preview" $([ "$Cc" = 0 ] && echo 1 || echo 0) "pv5b.xml"
+# PV6: open and close 5 times quickly: ends closed, no crash, still closed after a pause (a late render must not reopen it)
+for i in 1 2 3 4 5; do cshift v; sleep 0.3; key esc; done; sleep 6; pane pv6 'Preview Title' && R6=1 || R6=0
+res PV6 "5 quick open/close cycles end closed and stay closed (open: $R6)" $([ "$R6" = 0 ] && echo 1 || echo 0) "pv6.xml"
+# PV7: the palette entry reaches the preview
+cshift p; sleep 1; txt "Markdown: Preview"; sleep 1; key enter; waitpane pv7 'Preview Title' 40 && P7=1 || P7=0; shot PV7-palette
+res PV7 "palette 'Markdown: Preview' opens the preview" $([ "$P7" = 1 ] && echo 1 || echo 0) "PV7-palette.png"
+key esc; gone pv7b 'Preview Title' >/dev/null
+# PV8: opening a second time after close shows the pane again (state not stuck)
+cshift v; waitpane pv8 'Preview Title' 40 && P8=1 || P8=0
+res PV8 "second Ctrl+Shift+V after a close opens the preview again" $([ "$P8" = 1 ] && echo 1 || echo 0) "pv8.xml"
+key esc
+echo "--- main-thread stalls in logcat (Skipped frames / ANR):" >> "$OUT/results.md"; grep -a "Skipped [0-9]* frames\|ANR in $PKG" "$OUT/logcat-full.txt" | cut -c1-160 | head -10 >> "$OUT/results.md"
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
+if grep -q "| FAIL |" "$OUT/results.md"; then exit 1; fi
+exit 0
