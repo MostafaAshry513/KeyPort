@@ -419,6 +419,7 @@ if [ "$GDOK" = 1 ]; then resm GAP-FS-PORT-NOTERM "portrait, no terminal showing 
 # guard 2: landscape, panel and terminal side by side
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 4
 texts gl-0 >/dev/null; read LH_C x <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"; [ "$LH_C" = 1 ] || { sleep 4; texts gl-0 >/dev/null; }
+read LK_C x <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; [ "$LK_C" = 1 ] || { tapt gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
 read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"
 LOK=$([ "$LK_C" = 1 ] && [ "$LH_C" = 1 ] && [ "$LK_R" -le "$LH_L" ] && echo 1 || echo 0)
 if [ "$LOK" = 1 ]; then resm GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; kpproj right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" 1 "NO-CONTROL: green on the ship as well; gl-0.xml"; else res GAP-FS-LAND-PANES "landscape 2400x1080: kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B] ($LK_C nodes), terminal header [$LH_L,$LH_T][$LH_R,$LH_B] ($LH_C nodes); kpproj right <= header left ($LOK, expect 1)" 0 "gl-0.xml"; fi
