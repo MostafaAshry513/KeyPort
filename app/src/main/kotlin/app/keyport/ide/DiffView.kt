@@ -175,14 +175,7 @@ object DiffView {
                     // The list owns its height (weight 1f), so the row window comes from that height. An allowance
                     // in fixed dp for the header and footer stops fitting as soon as the text grows with the system
                     // font scale, and the last row ends up cut in half by the footer.
-                    // Where the list box itself sits and how tall it is, so a shortfall against the gap between the
-                    // header and the footer is attributed to the layout instead of guessed at.
-                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()
-                        .onGloballyPositioned { c ->
-                            android.util.Log.i("KeyPortDiff",
-                                "listbox top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                        },
-                    ) {
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         // Whole-pixel rows: 18.sp is a fractional number of pixels at most densities, so a window
                         // of floor(dp height / dp row) rows stacks fractional heights, the last row runs past the
                         // list edge and the footer slices its glyphs. One floor for the row height and one for how
@@ -191,19 +184,7 @@ object DiffView {
                         val rowPx = with(density) { lineH.toPx() }.toInt().coerceAtLeast(1)
                         val rowH = with(density) { rowPx.toDp() }
                         val rows = maxOf(1, listPx / rowPx)
-                        // Instrumentation for the window geometry, so the device reports the numbers instead of us
-                        // deriving them: the list pixels the window divides by, the row height it divides with in both
-                        // dp and px, the window it lands on, and the density and font scale the layout actually has.
-                        var logged by remember { mutableStateOf("") }
-                        val stamp = "$listPx|$rowPx|$rows|${density.fontScale}"
-                        SideEffect {
-                            s.rows = rows
-                            if (logged != stamp) {
-                                logged = stamp
-                                android.util.Log.i("KeyPortDiff",
-                                    "window listPx=$listPx rowPx=$rowPx rows=$rows lineHdp=$lineH lineHpx=${with(density) { lineH.toPx() }} density=${density.density} fontScale=${density.fontScale}")
-                            }
-                        }
+                        SideEffect { s.rows = rows }
                         val first = s.top.coerceIn(0, maxOf(0, d.rows.size - 1))
                         val last = (first + rows).coerceAtMost(d.rows.size)
                         val pan = s.col.coerceIn(0, s.maxCol())
@@ -218,11 +199,7 @@ object DiffView {
                                     else -> Pal.text2
                                 }
                                 Row(
-                                    Modifier.fillMaxWidth().height(rowH).then(
-                                        if (i == first) Modifier.onGloballyPositioned { c ->
-                                            android.util.Log.i("KeyPortDiff", "row0 heightPx=${c.size.height} topPx=${c.positionInParent().y} density=${density.density} fontScale=${density.fontScale}")
-                                        } else Modifier,
-                                    )
+                                    Modifier.fillMaxWidth().height(rowH)
                                         .background(
                                             when (r.kind) {
                                                 DiffKind.ADDED -> addBg
@@ -255,19 +232,7 @@ object DiffView {
                 Text(
                     (if (pos != null) "change ${pos.index}/${pos.count}   " else "") + (if (note.isNotEmpty()) "$note   " else "") + "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
                     color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    // Two nodes, because the footer has two tops. footerbox is the outer box the background paints, so it
-                    // is where the footer really starts; the text node sits 8 dp lower inside the padding, and reading
-                    // that one as the footer top counts the padding as list space.
-                    modifier = Modifier.fillMaxWidth().background(Pal.line)
-                        .onGloballyPositioned { c ->
-                            android.util.Log.i("KeyPortDiff",
-                                "footerbox top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                        }
-                        .padding(8.dp)
-                        .onGloballyPositioned { c ->
-                            android.util.Log.i("KeyPortDiff",
-                                "footer top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                        },
+                    modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                 )
             }
         }

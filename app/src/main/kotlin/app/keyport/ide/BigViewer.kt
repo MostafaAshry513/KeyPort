@@ -150,18 +150,11 @@ object BigViewer {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         val listPx = with(density) { maxHeight.toPx() }.toInt()
                         val rows = BigViewerGeometry.rows(listPx, rowPx)
-                        SideEffect {
-                            s.rows = rows
-                            android.util.Log.i("KeyPortViewer",
-                                "window listPx=$listPx rowPx=$rowPx rows=$rows density=${density.density} fontScale=${density.fontScale}")
-                        }
+                        SideEffect { s.rows = rows }
                         val lines = remember(s.top, rows, idx) { try { idx.readLines(s.top, rows, 400) } catch (_: Throwable) { emptyList() } }
                         val width = idx.lineCount.toString().length
                         Column(
-                            Modifier.fillMaxSize().padding(horizontal = 6.dp).onGloballyPositioned { c ->
-                                android.util.Log.i("KeyPortViewer",
-                                    "listbox top=${c.positionInRoot().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                            },
+                            Modifier.fillMaxSize().padding(horizontal = 6.dp),
                         ) {
                             lines.forEachIndexed { i, l ->
                                 Text(
@@ -179,17 +172,7 @@ object BigViewer {
                     if (p == "g") "Go to line: ${s.input}\u2588  (Enter, Esc)" else if (p == "f") "Find: ${s.input}\u2588  (Enter, Esc)"
                     else "Up/Down PgUp/PgDn Home/End  Ctrl+G line  / find  n next  Esc close",
                     color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
-                    // footerbox is the outer box, the node the background paints; the text sits 8 dp inside it.
-                    modifier = Modifier.fillMaxWidth().background(Pal.line)
-                        .onGloballyPositioned { c ->
-                            android.util.Log.i("KeyPortViewer",
-                                "footerbox top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                        }
-                        .padding(8.dp)
-                        .onGloballyPositioned { c ->
-                            android.util.Log.i("KeyPortViewer",
-                                "footer top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                        },
+                    modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                 )
             }
         }
