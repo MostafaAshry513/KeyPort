@@ -17,6 +17,7 @@ ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+grave() { adb shell input keycombination $CTRL 68; sleep 1; }   # Ctrl+` toggles the terminal
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; sleep 1; }
 # The soft keyboard stays up after typing in a palette and covers half the frame; BACK closes it and nothing
@@ -104,6 +105,11 @@ echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmo
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
 res SSH "ssh to the demo server opens a shell (prerequisite for a remote diff)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
+# Alt+D belongs to the shell while the terminal has focus: readline kill-word (ESC d) deletes the word before the
+# caret, so the pane must not open and "beta" must never reach the pty.
+txt "echo alpha beta"; sleep 1; alt d; sleep 1; key enter; sleep 2; dump dterm; shot dterm-altd
+DOK=1; has 'working tree vs HEAD' dterm && DOK=0; has 'alpha' dterm || DOK=0; has 'beta' dterm && DOK=0
+res DTERM "Alt+D in the terminal goes to the shell (readline kill-word) and no pane opens" $DOK "frame dterm-altd.png; pane open: $(has 'working tree vs HEAD' dterm && echo yes || echo no); shell kept 'alpha': $(has 'alpha' dterm && echo yes || echo no); 'beta' killed: $(has 'beta' dterm && echo no || echo yes)"
 line exit; sleep 2
 palcmd "Terminal: Close Terminal"; sleep 2
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
@@ -136,11 +142,27 @@ openfile mod.txt; diffopen d02-mod
 res D02 "Alt+D opens the pane on a modified file: header, +/- rows, line numbers" $(has 'working tree vs HEAD' d02-mod && has 'added' d02-mod && has 'text="TWO"' d02-mod && echo 1 || echo 0) "$(grep -o 'mod.txt[^"]*working tree[^"]*' "$OUT/d02-mod.xml" | head -1)"
 key esc; sleep 2; dump d03; shot d03-closed
 res D03 "Esc closes the pane" $(has 'working tree vs HEAD' d03 && echo 0 || echo 1) "frame d03-closed.png (no pane header)"
+# Alt+D with the menu bar open: the menu owns the keys, so no pane may open behind it.
+markl; alt f; sleep 2; dump dmenu0
+MOPEN=no; logwait_new "menu-row-open group=" 10 && MOPEN=yes
+alt d; sleep 2; dump dmenu; shot dmenu-altd
+DOK2=1; [ "$MOPEN" = yes ] || DOK2=0; has 'working tree vs HEAD' dmenu && DOK2=0
+res DMENU "Alt+D with the menu open does not open the pane behind it" $DOK2 "frame dmenu-altd.png; menu opened: $MOPEN; pane open: $(has 'working tree vs HEAD' dmenu && echo yes || echo no)"
+key esc; sleep 1
 
 # 3. a file whose last line has no newline: git's note
 openfile nonl.txt; diffopen d04-nonl
 res D04 "no final newline: the note row shows" $(has 'No newline at end of file' d04-nonl && echo 1 || echo 0) "frame d04-nonl.png"
 key esc; sleep 2
+# The same two files at font scale 1.3: the rows have to grow with the text instead of clipping the descenders.
+adb shell settings put system font_scale 1.3; sleep 3
+openfile mod.txt; diffopen d02-fs13
+res DFS13A "font scale 1.3: the modified file's rows are still drawn" $(has 'working tree vs HEAD' d02-fs13 && echo 1 || echo 0) "frame d02-fs13.png"
+key esc; sleep 2
+openfile nonl.txt; diffopen d04-fs13
+res DFS13B "font scale 1.3: the no-newline note still shows" $(has 'No newline at end of file' d04-fs13 && echo 1 || echo 0) "frame d04-fs13.png"
+key esc; sleep 2
+adb shell settings put system font_scale 1.0; sleep 3
 
 # 4. a file git still calls binary: the note instead of lines
 openfile bin.dat; diffopen d05-bin
@@ -173,6 +195,21 @@ ctrl r; sleep 5; dump d14; shot d14-refresh
 res D14 "Ctrl+R re-reads HEAD without closing the pane" $(has 'working tree vs HEAD' d14 && echo 1 || echo 0) "frame d14-refresh.png"
 key esc; sleep 2; dump d15; shot d15-closed
 res D15 "Esc closes the pane and the editor is back" $(has 'working tree vs HEAD' d15 && echo 0 || echo 1) "frame d15-closed.png"
+
+# After the pane closes: typing still reaches the editor (the IME path), the terminal still opens, and the pane
+# survives a rotation and a trip to the background without a crash.
+openfile mod.txt; diffopen dstate-open; key esc; sleep 2
+txt "zz9"; sleep 1; dump dstate-ime; shot dstate-ime
+res DSTATE1 "typing reaches the editor after the pane closed" $(has 'zz9' dstate-ime && echo 1 || echo 0) "frame dstate-ime.png"
+grave; sleep 2; dump dstate-term; shot dstate-term
+res DSTATE2 "the terminal still opens after the pane closed" $(has 'Terminal 1/' dstate-term && echo 1 || echo 0) "frame dstate-term.png"
+grave; sleep 1
+openfile mod.txt; diffopen dstate-rot
+adb shell wm size 720x1604; sleep 4; dump dstate-rot; shot dstate-rot
+res DSTATE3 "a rotation with the pane open keeps or cleanly drops it, with no crash" $( { has 'working tree vs HEAD' dstate-rot || has 'Ln [0-9]*, Col' dstate-rot; } && echo 1 || echo 0) "frame dstate-rot.png; pane: $(has 'working tree vs HEAD' dstate-rot && echo still-open || echo not-drawn)"
+adb shell wm size 1604x720; sleep 4
+adb shell input keyevent 3; sleep 3; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 4; dump dstate-bg; shot dstate-bg
+res DSTATE4 "the app comes back from the background with no crash" $( { has 'working tree vs HEAD' dstate-bg || has 'Ln [0-9]*, Col' dstate-bg; } && echo 1 || echo 0) "frame dstate-bg.png"
 
 kill $LCPID 2>/dev/null
 echo "frames: $(ls "$OUT"/*.png | wc -l)"

@@ -20,6 +20,23 @@ class KeymapTest {
         assertTrue("default bindings with no handler: $dead", dead.isEmpty())
     }
 
+    /** Alt+D opens the diff view in the editor and must not eat the shell's Alt+D (readline kill-word) in the terminal. */
+    @Test fun altDOpensTheDiffViewInTheEditorOnly() {
+        val km = Keymap.load(null)
+        val altD = KeyInput("d", alt = true)
+        val inEditor = KeymapDispatcher(km) { setOf("editorFocus", "notTerminal") }.dispatch(altD)
+        assertEquals("git.diff", (inEditor as DispatchResult.Command).id)
+        val inTerminal = KeymapDispatcher(km) { setOf("terminalFocus") }.dispatch(altD)
+        assertTrue("the terminal keeps Alt+D for the shell, got $inTerminal", inTerminal is DispatchResult.None)
+    }
+
+    /** An explicit user binding on Alt+D wins over the built-in one, so a keymap file can move the diff view. */
+    @Test fun aUserBindingOnAltDBeatsTheDefault() {
+        val km = Keymap.load("""[{"key":"alt+d","command":"edit.undo"}]""")
+        val r = KeymapDispatcher(km) { setOf("editorFocus", "notTerminal") }.dispatch(KeyInput("d", alt = true))
+        assertEquals("edit.undo", (r as DispatchResult.Command).id)
+    }
+
     @Test fun ctrlShiftSIsSaveAs() {
         val b = Keymap.DEFAULTS.single { it.command == "file.saveAs" }
         assertEquals("file.saveAs", b.command)

@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -133,7 +134,9 @@ object DiffView {
     @Composable
     fun Content(s: DiffViewState, onClose: () -> Unit = {}) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Pal.bg)) {
-            val lineH = 16.dp
+            // Row geometry comes from sp, never a fixed dp: 12.sp text in a 16.sp line box inside an 18.sp row, so
+            // the descenders of g, p and y fit, and the row grows with the system font scale instead of clipping.
+            val lineH = with(LocalDensity.current) { 18.sp.toDp() }
             val rows = maxOf(5, ((maxHeight - 56.dp) / lineH).toInt())
             SideEffect { s.rows = rows }
             Column(Modifier.fillMaxSize()) {
@@ -181,7 +184,7 @@ object DiffView {
                                     textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
                                 Text(r.marker.toString(), color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                                     textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(12.dp))
-                                Text(if (pan > 0) r.text.drop(pan) else r.text, color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                Text(if (pan > 0) r.text.drop(pan) else r.text, color = fg, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = FontFamily.Monospace,
                                     maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 4.dp))
                             }
                         }
