@@ -398,7 +398,8 @@ import re,sys
 x=open(sys.argv[1],errors='ignore').read(); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x); print(b.group(3), b.group(4))
 PYX
 }
-read HC HL HT HR HB <<<"$(bx "$OUT/fs-dp.xml" '^Terminal [0-9]/[0-9]')"
+HDRP='^Terminal [0-9]/[0-9]'
+read HC HL HT HR HB <<<"$(bx "$OUT/fs-dp.xml" "$HDRP")"
 read BC BL BT BR BB <<<"$(bx "$OUT/fs-dp.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
 read LC LL LT LR LB <<<"$(bx "$OUT/fs-dp.xml" '^Allow all files access$')"
 read KC KL KT KR KB <<<"$(bx "$OUT/fs-dp.xml" '^kpproj')"
@@ -408,23 +409,30 @@ PO_TOP=$([ "$PO_PRE" = 1 ] && [ "$KT" -ge "$HB" ] && [ "$KT" -ge "$BB" ] && echo
 PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" -ge 0 ] && [ "$HR" -le "$SW" ] && echo 1 || echo 0)
 PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
 tapt po-l '^Allow all files access$' >/dev/null 2>&1; sleep 3; PO_SET=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 3
-texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" '^kpproj')"; [ "$KC2" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; texts po-r >/dev/null; }
+# guard 1: no terminal showing, drawer open: the drawer top is not pushed down
+texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" '^kpproj')"
+[ "$KC2" = 1 ] && { adb shell input tap $((SW-30)) $((SH-300)); sleep 2; }
+ctrl j; sleep 3; tapt gd-f '^Files$' >/dev/null 2>&1; sleep 2; texts gd-0 >/dev/null; read GC0 GL0 GT0 GR0 GB0 <<<"$(bx "$OUT/gd-0.xml" '^kpproj')"; read GH0 x <<<"$(bx "$OUT/gd-0.xml" "$HDRP")"
+adb shell input tap $((SW-30)) $((SH-300)); sleep 2; ctrl j; sleep 3; texts gd-1 >/dev/null; read GH1 x <<<"$(bx "$OUT/gd-1.xml" "$HDRP")"; [ "$GH1" = 1 ] || { ctrl j; sleep 3; }
+GDOK=$([ "$GC0" = 1 ] && [ "$GH0" = 0 ] && [ "$GT0" -lt "$HB" ] && echo 1 || echo 0)
+if [ "$GDOK" = 1 ]; then resm GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1). Same numbers on the ship and the fix" 1 "NO-CONTROL: green on the ship as well; gd-0.xml"; else res GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): drawer top $GT0 vs terminal header bottom $HB ($GDOK, expect 1)" 0 "gd-0.xml"; fi
+# guard 2: landscape, panel and terminal side by side
+adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 4
+texts gl-0 >/dev/null; read LH_C x <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"; [ "$LH_C" = 1 ] || { ctrl j; sleep 3; texts gl-0 >/dev/null; }
+read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"
+LOK=$([ "$LK_C" = 1 ] && [ "$LH_C" = 1 ] && [ "$LK_R" -le "$LH_L" ] && echo 1 || echo 0)
+if [ "$LOK" = 1 ]; then resm GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; kpproj right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" 1 "NO-CONTROL: green on the ship as well; gl-0.xml"; else res GAP-FS-LAND-PANES "landscape 2400x1080: kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B] ($LK_C nodes), terminal header [$LH_L,$LH_T][$LH_R,$LH_B] ($LH_C nodes); kpproj right <= header left ($LOK, expect 1)" 0 "gl-0.xml"; fi
+# drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
+adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
+texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" '^kpproj')"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
 tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(grep -c 'text="fl.py"' "$OUT/po-o.xml"); read PKC x <<<"$(bx "$OUT/po-o.xml" '^kpproj')"
 tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" '^kpproj')"
 adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" '^kpproj')"
 PO_DRW=$([ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
 PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
-res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, kpproj $KC. Then (all from the UI dump): drawer top node kpproj top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; this is the one condition that is red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= kpproj top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer on opening (kpproj after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (kpproj nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
-# Guard rows (NO-CONTROL: they are green on the ship too, they only prove the fix did not move the other cases).
-ctrl j; sleep 3; tapt gd-f '^Files$' >/dev/null 2>&1; sleep 2; texts gd-0 >/dev/null; read GC0 GL0 GT0 GR0 GB0 <<<"$(bx "$OUT/gd-0.xml" '^kpproj')"; read GH0 x <<<"$(bx "$OUT/gd-0.xml" '^Terminal [0-9]/[0-9]')"
-adb shell input tap $((SW-30)) $((SH-300)); sleep 2; ctrl j; sleep 3
-GDOK=$([ "$GC0" = 1 ] && [ "$GH0" = 0 ] && [ "$GT0" -lt "$HB" ] && echo 1 || echo 0)
-if [ "$GDOK" = 1 ]; then resm GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1). Same numbers on the ship and the fix" 1 "NO-CONTROL: green on the ship as well; gd-0.xml"; else res GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1). Same numbers on the ship and the fix" 0 "gd-0.xml"; fi
+res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, kpproj $KC. Then (all from the UI dump): drawer top node kpproj top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= kpproj top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (kpproj after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (kpproj nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
-texts gl-0 >/dev/null; read LH_C x <<<"$(bx "$OUT/gl-0.xml" '^Terminal [0-9]/[0-9]')"; [ "$LH_C" = 1 ] || { ctrl j; sleep 3; texts gl-0 >/dev/null; }; read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" '^Terminal [0-9]/[0-9]')"
-LOK=$([ "$LK_C" = 1 ] && [ "$LH_C" = 1 ] && [ "$LK_R" -le "$LH_L" ] && echo 1 || echo 0)
-if [ "$LOK" = 1 ]; then resm GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; kpproj right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" 1 "NO-CONTROL: green on the ship as well; gl-0.xml"; else res GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; kpproj right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" 0 "gl-0.xml"; fi
-adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
+fresh; sleep 3
 # PALETTE: the touch-reachable path. With no grant the palette command opens the same system screen.
 cshift p; sleep 1; txt "Grant all-files access"; sleep 1; texts fs-pal >/dev/null; FSPN=$(grep -c 'read and write /sdcard' "$OUT/fs-pal.xml"); FSPO=$(grep -c '(terminal reads /sdcard)' "$OUT/fs-pal.xml"); key enter; sleep 3; FSPS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
 res GAP-FS-PALETTE "palette command 'Settings: Grant all-files access (read and write /sdcard, terminal and files)' lists the new wording ('read and write /sdcard' nodes $FSPN, expect 1), the old '(terminal reads /sdcard)' is gone ($FSPO, expect 0), Enter opens the system All-files-access screen (resumed activity matches settings: $FSPS, expect 1), Back returns, app alive ($(alive && echo 1 || echo 0), expect 1)" $([ "$FSPN" = 1 ] && [ "$FSPO" = 0 ] && [ "$FSPS" = 1 ] && alive && echo 1 || echo 0) "-"
