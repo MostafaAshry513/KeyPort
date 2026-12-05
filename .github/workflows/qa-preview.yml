@@ -40,7 +40,7 @@ jobs:
             }
             const arts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
             if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
@@ -64,7 +64,7 @@ jobs:
             }
             const arts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
-            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk');
+            const a = arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
             if (!a) throw new Error('KeyPort-debug-apk artifact missing from build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
@@ -128,4 +128,4 @@ jobs:
         if: always()
         run: |
           { echo '## KeyPort Preview QA (after)'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat preview-after/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
-# run 1796483291 (v5.3 harness: lazy-rewrite rows; after = trace build 47550856180 on c4f536a)
+# run 1796483291 (v5.3 harness: lazy-rewrite rows; after = RELEASE apk of trace build 47550856180 on c4f536a, before = RELEASE apk of 47525850403)
