@@ -91,9 +91,17 @@ class DiffViewState(
 
     private fun clampTop() {
         val n = diff?.rows?.size ?: 0
-        // The last screen has to stay full: the furthest the view may scroll is the top of the last window, so
-        // neither End nor a page step can park the pane with blank rows above the footer.
-        top = top.coerceIn(0, maxOf(0, n - rows.coerceAtLeast(1)))
+        top = top.coerceIn(0, maxOf(0, n - 1))
+    }
+
+    /**
+     * Scrolling stops at the top of the last full window, so the last screen is always full: neither End nor a page
+     * step can park the pane with blank rows above the footer. A change jump ([jump]) is not a scroll: it has to be
+     * able to put the row of a change at the top of the view even when that change sits inside the final window.
+     */
+    private fun scrollTo(row: Int) {
+        val n = diff?.rows?.size ?: 0
+        top = row.coerceIn(0, maxOf(0, n - rows.coerceAtLeast(1)))
     }
 
     fun jump(row: Int) {
@@ -112,12 +120,12 @@ class DiffViewState(
         when (e.keyCode) {
             KeyEvent.KEYCODE_ESCAPE -> closeRequested = true
             KeyEvent.KEYCODE_Q -> if (!e.isCtrlPressed && !e.isAltPressed) closeRequested = true
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> jump(top + 1)
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> jump(top - 1)
-            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> jump(top + page)
-            KeyEvent.KEYCODE_PAGE_UP -> jump(top - page)
-            KeyEvent.KEYCODE_MOVE_HOME -> jump(0)
-            KeyEvent.KEYCODE_MOVE_END -> jump((diff?.rows?.size ?: 1) - rows)
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> scrollTo(top + 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> scrollTo(top - 1)
+            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> scrollTo(top + page)
+            KeyEvent.KEYCODE_PAGE_UP -> scrollTo(top - page)
+            KeyEvent.KEYCODE_MOVE_HOME -> scrollTo(0)
+            KeyEvent.KEYCODE_MOVE_END -> scrollTo((diff?.rows?.size ?: 1) - rows)
             KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_DPAD_RIGHT -> col = (col + 8).coerceAtMost(maxCol())
             KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_DPAD_LEFT -> col = (col - 8).coerceAtLeast(0)
             KeyEvent.KEYCODE_N -> diff?.nextChange(top, forward = !e.isShiftPressed)?.let { jump(it) }

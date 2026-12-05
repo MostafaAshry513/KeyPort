@@ -54,4 +54,24 @@ class DiffViewEndFillTest {
         st.handleKey(end())
         assertEquals("a diff shorter than the window does not scroll", 0, st.top)
     }
+
+    private fun key(code: Int) = KeyEvent(KeyEvent.ACTION_DOWN, code)
+
+    /**
+     * Stopping the scroll at the last full window must not trap the change counter: n/N has to be able to put the
+     * row of a change at the top of the view even when that change sits inside the final window (D10, D11, D13).
+     */
+    @Test fun aChangeJumpReachesAChangeInsideTheFinalWindow() {
+        val base = (1..60).joinToString("\n") { "page %03d".format(it) } + "\n"
+        val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 055\n", "page 055 changed\n")
+        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
+        val deadline = System.currentTimeMillis() + 5000
+        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        val n = st.diff!!.rows.size
+        st.rows = 13
+        st.handleKey(key(KeyEvent.KEYCODE_N))
+        st.handleKey(key(KeyEvent.KEYCODE_N))
+        assertEquals("the jump lands on the second change block", true, st.diff!!.blockAt(st.top) != null)
+        assertEquals("and that block is inside the final window, past the last full scroll", true, st.top > n - st.rows)
+    }
 }
