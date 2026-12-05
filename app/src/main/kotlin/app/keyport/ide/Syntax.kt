@@ -19,6 +19,7 @@ import java.io.FileNotFoundException
 
 /** TextMate syntax highlighting and themes, loaded from assets/textmate. */
 object Syntax {
+    private const val TAG = "KeyPortSyntax"
     private var ready = false
 
     val themes = listOf("darcula", "ayu-dark", "solarized_dark", "quietlight")
@@ -66,18 +67,55 @@ object Syntax {
         FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
         loadTheme(if (initialTheme in themes) initialTheme else themes[0])
         ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
-        // One entry at a time: a broken grammar costs that language only, not every grammar listed
-        // after it in the index.
-        runCatching { loadGrammarIndex("textmate/languages.json") }
-        runCatching { loadGrammarIndex("textmate/languages-extra.json") }
+        loadAllIndexes()
         ready = true
+    }
+
+    /** The grammar indexes the app ships. */
+    private val indexPaths = listOf("textmate/languages.json", "textmate/languages-extra.json")
+
+    /**
+     * Loads both grammar indexes and logs what each one produced.
+     *
+     * The result is the only record of a whole-index failure, so init must read it: a deleted or
+     * truncated index used to leave every language missing with nothing in the log, because the
+     * failure object was thrown away by `runCatching { }`.
+     */
+    fun loadAllIndexes(paths: List<String> = indexPaths) {
+        for (path in paths) {
+            val result = try {
+                loadGrammarIndex(path)
+            } catch (t: Throwable) {
+                Log.e(TAG, "grammar index $path threw: ${t.message}", t)
+                continue
+            }
+            val lost = result.failures.map { "${it.name} (${it.scopeName}) in ${it.grammar}: ${it.reason}" } +
+                result.warnings
+            if (lost.isEmpty()) {
+                Log.i(TAG, "grammar index $path: ${result.loaded.size} grammars loaded")
+            } else {
+                Log.e(
+                    TAG,
+                    "grammar index $path: ${result.loaded.size} loaded, ${result.failures.size} failed, " +
+                        "${result.warnings.size} incomplete: " + lost.joinToString("; "),
+                )
+            }
+        }
     }
 
     /** One index entry that did not load, with enough detail to find it in the index. */
     data class GrammarLoadFailure(val name: String, val scopeName: String, val grammar: String, val reason: String)
 
-    /** What one index load produced: the scopes that registered, and the entries that did not. */
-    data class GrammarLoadResult(val loaded: List<String>, val failures: List<GrammarLoadFailure>)
+    /**
+     * What one index load produced: the scopes that registered, the entries that did not load, and
+     * the entries that loaded without something they need (a language configuration drives folding,
+     * so a grammar without one highlights but does not fold).
+     */
+    data class GrammarLoadResult(
+        val loaded: List<String>,
+        val failures: List<GrammarLoadFailure>,
+        val warnings: List<String> = emptyList(),
+    )
 
     private fun grammarSource(path: String): IGrammarSource {
         val stream = FileProviderRegistry.getInstance().tryGetInputStream(path)
@@ -94,22 +132,37 @@ object Syntax {
     fun loadGrammarIndex(path: String): GrammarLoadResult {
         val text = FileProviderRegistry.getInstance().tryGetInputStream(path)
             ?.use { it.readBytes().toString(Charsets.UTF_8) }
-            ?: return GrammarLoadResult(emptyList(), listOf(GrammarLoadFailure("", "", path, "index file not found")))
-        val root = runCatching { MiniJson.parse(text) }.getOrNull()
+            ?: return indexFailure(path, "index file not found")
+        val parsed = runCatching { MiniJson.parse(text) }
+        val root = parsed.getOrNull()
+            ?: return indexFailure(path, "index is not valid JSON: " + (parsed.exceptionOrNull()?.message ?: parsed.exceptionOrNull().toString()))
         val entries = (root as? Map<*, *>)?.get("languages") as? List<*>
-            ?: return GrammarLoadResult(emptyList(), listOf(GrammarLoadFailure("", "", path, "index has no languages list")))
+            ?: return indexFailure(
+                path,
+                "index has no languages list (top level is " +
+                    (if (root is Map<*, *>) "an object with keys " + root.keys.joinToString(",") else root.javaClass.simpleName) + ")",
+            )
         val loaded = ArrayList<String>()
         val failures = ArrayList<GrammarLoadFailure>()
+        val warnings = ArrayList<String>()
         for (entry in entries) {
             val map = entry as? Map<*, *> ?: continue
             val name = map["name"] as? String ?: "?"
             val scope = map["scopeName"] as? String ?: ""
             val grammar = map["grammar"] as? String ?: ""
-            val config = map["languageConfiguration"] as? String
+            val config = (map["languageConfiguration"] as? String)?.takeIf { it.isNotBlank() }
+            val configPresent = config != null && runCatching {
+                FileProviderRegistry.getInstance().tryGetInputStream(config)?.close()
+            }.getOrNull() != null
+            if (config != null && !configPresent) {
+                val why = "$name ($scope): language configuration $config is missing, so it highlights but does not fold"
+                warnings.add(why)
+                Log.w(TAG, "grammar $name ($scope): language configuration $config is missing, so it highlights but does not fold")
+            }
             try {
                 val source = grammarSource(grammar)
-                val definition = if (config != null) {
-                    DefaultGrammarDefinition.withLanguageConfiguration(source, config, name, scope)
+                val definition = if (configPresent) {
+                    DefaultGrammarDefinition.withLanguageConfiguration(source, config!!, name, scope)
                 } else {
                     DefaultGrammarDefinition.withGrammarSource(source, name, scope)
                 }
@@ -117,10 +170,16 @@ object Syntax {
                 loaded.add(scope)
             } catch (t: Throwable) {
                 failures.add(GrammarLoadFailure(name, scope, grammar, t.toString()))
-                Log.w("KeyPortSyntax", "grammar $name ($scope) from $grammar did not load: ${t.message}", t)
+                Log.w(TAG, "grammar $name ($scope) from $grammar did not load: ${t.message}", t)
             }
         }
-        return GrammarLoadResult(loaded, failures)
+        return GrammarLoadResult(loaded, failures, warnings)
+    }
+
+    /** A whole-index failure: logged here, because the caller that forgets the result must not be the only record. */
+    private fun indexFailure(path: String, reason: String): GrammarLoadResult {
+        Log.e(TAG, "grammar index $path did not load: $reason")
+        return GrammarLoadResult(emptyList(), listOf(GrammarLoadFailure("", "", path, reason)))
     }
 
     fun setTheme(name: String) {
