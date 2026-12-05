@@ -45,7 +45,7 @@ jobs:
             const arts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
             const want = context.payload.inputs?.apk_artifact || 'KeyPort-debug-apk';
-            const a = arts.data.artifacts.find(x => x.name === want) || arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
+            const a = arts.data.artifacts.find(x => x.name === want);
             if (!a) throw new Error(want + ' artifact missing from build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
@@ -70,7 +70,7 @@ jobs:
             const arts = await github.rest.actions.listWorkflowRunArtifacts({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
             const want = context.payload.inputs?.apk_artifact || 'KeyPort-debug-apk';
-            const a = arts.data.artifacts.find(x => x.name === want) || arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk');
+            const a = arts.data.artifacts.find(x => x.name === want);
             if (!a) throw new Error(want + ' artifact missing from build run');
             const z = await github.rest.actions.downloadArtifact({
               owner: context.repo.owner, repo: context.repo.repo,
