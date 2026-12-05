@@ -111,9 +111,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: |
-            bash tools/qa/preview_rows.sh apk/app-debug.apk preview-after; echo "AFTER_RC=$?" >> "$GITHUB_ENV"
+            bash tools/qa/preview_rows.sh "$(ls apk/*.apk | head -1)" preview-after; echo "AFTER_RC=$?" >> "$GITHUB_ENV"
             adb uninstall app.keyport.ide >/dev/null 2>&1
-            bash tools/qa/preview_rows.sh apkb/app-debug.apk preview-before; echo "BEFORE_RC=$?" >> "$GITHUB_ENV"
+            bash tools/qa/preview_rows.sh "$(ls apkb/*.apk | head -1)" preview-before; echo "BEFORE_RC=$?" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         if: always()
