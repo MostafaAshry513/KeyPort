@@ -116,7 +116,7 @@ random.seed(7)
 out=["# Preview Title\n"]
 # v5.1: soft and hard breaks at the top of the document, so the first screenshot can judge them
 # (the rest of the document is one source line per paragraph and exercises neither).
-out.append("\n## Breaks\n\nsoft break line one of one paragraph\nsoft break line two of the same paragraph\nsoft break line three of the same paragraph\n\nhard break line one  \nhard break line two after a hard break\n")
+out.append("\n## Breaks\n\nsoft break line one of one paragraph\nsoft break line two of the same paragraph\nsoft break line three of the same paragraph\n\nhard break line one  \nhard break line two after a hard break\n\nbackslash hard break line one\\\nbackslash hard break line two after a backslash break\n")
 # v5.2: a long code block, so the 40-line slices are actually drawn and their seams can be seen
 out.append("```kotlin\n" + "".join("val codeLine%03d = %d\n" % (n, n) for n in range(1, 121)) + "```\n")
 i=0
