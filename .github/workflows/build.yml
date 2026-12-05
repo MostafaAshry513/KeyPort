@@ -33,11 +33,13 @@ jobs:
 
       # Robolectric fetches its android-all jars from Maven Central; that download flakes on the runner.
       # Cached by version of the test setup, so most runs need no download at all.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-jars-${{ hashFiles('app/build.gradle.kts') }}
-          restore-keys: robolectric-jars-
+          key: robolectric-jars-${{ hashFiles('app/build.gradle.kts') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            robolectric-jars-${{ hashFiles('app/build.gradle.kts') }}-
+            robolectric-jars-
 
       # Stable signing key from a repository secret, so every CI build is signed alike
       # and updates install over each other. Absent on forks and PRs: falls back to the local debug key.
@@ -70,14 +72,24 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
+          JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
         # Robolectric downloads its android-all jar on first use and that download flakes on the runner, so a failed
         # run is retried; the second attempt finds the jar cached. Assertions are untouched.
         run: |
           for attempt in 1 2 3; do
             gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace && exit 0
             echo "attempt $attempt failed"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
           done
           exit 1
+
+      - name: Save Robolectric Maven cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-${{ hashFiles('app/build.gradle.kts') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Keep unit-test screenshots
         if: always()
