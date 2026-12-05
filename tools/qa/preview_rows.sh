@@ -3,10 +3,17 @@
 # Usage: preview_rows.sh app-debug.apk out-dir. Run once per APK to compare builds.
 # v5.0: fixed sleeps replaced with adaptive polling (input helpers send keys with no sleep; every read
 # waits for the condition it asserts). A row now costs the time the app actually needs, not a guess.
+# v5.1: root before the logcat capture (a later `adb root` kills the stream), framestats worst frame,
+# a stand-in screenshot burst, and a live app before PV7 (run 47534434224 lost the after-pass logs).
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
+# v5.1: root BEFORE the capture starts. `adb root` restarts adbd and silently kills a running
+# `adb logcat` stream, so the old order lost every app log from install onwards on the pass that
+# rooted the device (the after pass of run 47534434224): a dead app then looked like a bare
+# "app not running" with no stack trace.
+adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
@@ -119,6 +126,24 @@ pane() { texts "$1" | grep -qx "$2"; }                 # exact node text: the re
 waitpane() { local i; for i in $(seq 1 ${3:-40}); do pane "$1" "$2" && return 0; sleep 0.5; done; return 1; }
 gone() { local i; for i in $(seq 1 12); do pane "$1" "$2" || return 0; sleep 0.5; done; return 1; }
 gfx() { adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Missed Vsync|Number Slow UI thread" | tr '\n' ';'; }
+# v5.1: the percentiles hide the single huge frame; framestats gives it in ms per frame.
+framemax() { adb shell dumpsys gfxinfo $PKG framestats > "$OUT/framestats-$1.txt" 2>/dev/null
+  python3 - "$OUT/framestats-$1.txt" <<'PYX'
+import sys
+L=open(sys.argv[1],errors='ignore').read().splitlines()
+try:
+    i=L.index('---PROFILEDATA---'); j=L.index('---PROFILEDATA---',i+1)
+except ValueError:
+    print('frames=? worst_frame_ms=? over_16ms=?'); sys.exit(0)
+h=[x.strip() for x in L[i+1].split(',')]
+R=[r.split(',') for r in L[i+2:j] if r.strip()]
+if 'IntendedVsync' not in h or 'FrameCompleted' not in h:
+    print('frames=? worst_frame_ms=? over_16ms=?'); sys.exit(0)
+a=h.index('IntendedVsync'); b=h.index('FrameCompleted')
+d=[(int(r[b])-int(r[a]))/1e6 for r in R if len(r)>max(a,b)]
+print('frames=%d worst_frame_ms=%.0f over_16ms=%d' % (len(d), max(d) if d else 0, sum(1 for x in d if x>16.7)))
+PYX
+}
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1
 viewdoc big.md
 waitnode pv0 'big.md' && res PV0 "big.md opened as a tab" 1 "pv0.xml" || res PV0 "big.md opened as a tab" 0 "pv0.xml"
@@ -126,15 +151,20 @@ sleep 2
 # PV1: open with Ctrl+Shift+V. New build: the stand-in (Rendering preview...) may show first, then the full render.
 adb shell dumpsys gfxinfo $PKG reset >/dev/null
 T0=$(date +%s.%N); cshift v
+# v5.1: two quick screenshots right after the key, to catch the stand-in if it draws at all
+B0=$(date +%s.%N); shot PV1-burst1; shot PV1-burst2; B1=$(date +%s.%N)
+BURST_S=$(python3 -c "print(round($B1-$B0,1))")
 SEEN_PH=0; FULL=0; for i in $(seq 1 60); do texts pv1 >/dev/null; grep -q 'Rendering preview' "$OUT/pv1.xml" && SEEN_PH=1; if grep -q 'text="Section 1[0-9]*"' "$OUT/pv1.xml" || grep -q 'text="Preview Title"' "$OUT/pv1.xml"; then [ "$SEEN_PH" = 0 ] && PRE=1; fi; grep -q 'text="Preview Title"' "$OUT/pv1.xml" && ! grep -q 'Rendering preview' "$OUT/pv1.xml" && { FULL=1; break; }; sleep 0.5; done
 T1=$(date +%s.%N); shot PV1-open
 OPEN_S=$(python3 -c "print(round($T1-$T0,1))")
-res PV1 "Ctrl+Shift+V opens the full preview of the 330 KB file (stand-in seen: $SEEN_PH, full render reached: $FULL, key to full render about ${OPEN_S}s incl. 1s dump polling)" $([ "$FULL" = 1 ] && echo 1 || echo 0) "PV1-open.png pv1.xml"
+res PV1 "Ctrl+Shift+V opens the full preview of the 330 KB file (stand-in seen: $SEEN_PH, full render reached: $FULL, key to full render about ${OPEN_S}s incl. ${BURST_S}s of burst shots and 1s dump polling)" $([ "$FULL" = 1 ] && echo 1 || echo 0) "PV1-open.png pv1.xml"
 G1=$(gfx); echo "gfx after open: $G1" > "$OUT/gfx-open.txt"; echo "| PV1g | frame stats after opening (informational) | MEASURE | $G1 |" >> "$OUT/results.md"
+G1F=$(framemax open); echo "| PV1f | worst frame after opening, from framestats (informational) | MEASURE | $G1F |" >> "$OUT/results.md"
 # scroll the preview with the keyboard, stats for a scroll over the large model
 adb shell dumpsys gfxinfo $PKG reset >/dev/null
 for i in 1 2 3 4 5 6; do adb shell input keyevent 93; done; sleep 2   # PAGE_DOWN
 G2=$(gfx); echo "gfx after scroll: $G2" > "$OUT/gfx-scroll.txt"; echo "| PV1s | frame stats while paging the preview (informational) | MEASURE | $G2 |" >> "$OUT/results.md"
+G2F=$(framemax scroll); echo "| PV1t | worst frame while paging, from framestats (informational) | MEASURE | $G2F |" >> "$OUT/results.md"
 # PV2: Esc closes, Q closes, Ctrl+V closes, no self reopen
 key esc; gone pv2 'Preview Title'; E=$?; sleep 4; pane pv2b 'Preview Title' && R=1 || R=0
 res PV2 "Esc closes the preview and it does not reopen by itself after 4s (still open: $R)" $([ "$E" = 0 ] && [ "$R" = 0 ] && echo 1 || echo 0) "pv2.xml pv2b.xml"
@@ -149,6 +179,17 @@ res PV5 "the on-screen close button closes the preview" $([ "$Cc" = 0 ] && echo 
 for i in 1 2 3 4 5; do cshift v; sleep 0.3; key esc; done; sleep 6; pane pv6 'Preview Title' && R6=1 || R6=0
 res PV6 "5 quick open/close cycles end closed and stay closed (open: $R6)" $([ "$R6" = 0 ] && echo 1 || echo 0) "pv6.xml"
 # PV7: the palette entry reaches the preview
+# v5.1: the 330 KB preview can leave the app dead after the PV6 cycles (an OOM in the before build).
+# A dead app must not silently turn PV7/PV8 into "the keys did nothing": restart it and reopen the
+# file, and say so in the results.
+ensure_app() {
+  alive && return 0
+  echo "| note | app was not running after the PV6 cycles; restarted for PV7-PV8 | INFO | restart |" >> "$OUT/results.md"
+  fresh || return 1
+  waitnode eb 'big\.md' && return 0
+  viewdoc big.md; waitnode eb2 'big\.md'
+}
+ensure_app
 cshift p; sleep 1; txt "Markdown: Preview"; sleep 1; key enter; waitpane pv7 'Preview Title' 40 && P7=1 || P7=0; shot PV7-palette
 res PV7 "palette 'Markdown: Preview' opens the preview" $([ "$P7" = 1 ] && echo 1 || echo 0) "PV7-palette.png"
 key esc; gone pv7b 'Preview Title' >/dev/null
