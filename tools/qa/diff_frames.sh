@@ -165,6 +165,24 @@ N10=$(nrows rh10-rows)
 adb shell settings put system font_scale 1.3; sleep 4; dump rh13-rows; shot rh13-rows
 N13=$(nrows rh13-rows)
 res ROWHEIGHT "font scale 1.3 fits fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && has 'working tree vs HEAD' rh10-rows && has 'working tree vs HEAD' rh13-rows && echo 1 || echo 0) "frames rh10-rows.png and rh13-rows.png; rows at scale 1.0: $N10, at 1.3: $N13"
+# Every row the pane draws has to be as tall as the rest: a row that is shorter than the pitch was cut by the
+# footer, which is what a fixed-dp allowance for the header and footer does once the text grows with the scale.
+fitrows() { python3 - "$OUT/$1.xml" <<'PYF'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+b=[(int(y1),int(y2)) for t,x1,y1,x2,y2 in re.findall(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) if re.match(r'line \d',t)]
+if len(b)<4:
+    print('rows %d: not enough to compare' % len(b)); sys.exit(1)
+pitch=(b[-1][0]-b[0][0])/(len(b)-1)
+short=[(i+1,y2-y1) for i,(y1,y2) in enumerate(b) if (y2-y1) < 0.8*pitch]
+print('rows %d, pitch %.1fpx, short %s' % (len(b), pitch, short if short else 'none'))
+sys.exit(2 if short else 0)
+PYF
+}
+F10=$(fitrows rh10-rows); R10=$?
+F13=$(fitrows rh13-rows); R13=$?
+DOK=1; [ "$R10" = 0 ] || DOK=0; [ "$R13" = 0 ] || DOK=0
+res DFIT "every row in the pane is as tall as the rest, at font scale 1.0 and 1.3: no row cut by the footer" $DOK "scale 1.0: $F10; scale 1.3: $F13"
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
 openfile nonl.txt; diffopen d04-fs13-base
