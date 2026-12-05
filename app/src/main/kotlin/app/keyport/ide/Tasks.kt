@@ -75,6 +75,15 @@ object Tasks {
     private val generic = Regex("""((?:[A-Za-z]:)?[\p{L}\p{N}_.~/\\+-]*[\p{L}\p{N}_-]\.[\p{L}][\p{L}\p{N}]{0,5}):(\d+)(?::(\d+))?""")
     private val tsParen = Regex("""([\p{L}\p{N}_.~/\\+-]+\.[\p{L}][\p{L}\p{N}]{0,5})\((\d+),(\d+)\)""")
 
+    /** The whitespace-delimited token of [line] around [start]..[end], so a match inside a URL can be told from a path. */
+    private fun tokenOf(line: String, start: Int, end: Int): String {
+        var a = start
+        while (a > 0 && !line[a - 1].isWhitespace()) a--
+        var b = end
+        while (b < line.length && !line[b].isWhitespace()) b++
+        return line.substring(a, b)
+    }
+
     /** Locations in [lines] (given top to bottom). Result is newest first, without duplicates. */
     fun errorLocations(lines: List<String>, max: Int = 40): List<ErrLoc> {
         val out = ArrayList<ErrLoc>()
@@ -92,6 +101,9 @@ object Tasks {
             for (m in generic.findAll(line)) {
                 val before = line.substring(0, m.range.first)
                 if (before.endsWith("//") || before.endsWith("@")) continue
+                // A URL is not a file location. https://example.com:80 used to come out as
+                // s://example.com:80, because the drive-letter prefix ate the "s:" of "https:".
+                if (tokenOf(line, m.range.first, m.range.last + 1).contains("://")) continue
                 val p = m.groupValues[1]
                 if (p.startsWith("http") || p.count { it == '.' } > 0 && !p.contains('/') && p.matches(Regex("""\d+\.\d+.*"""))) continue
                 if (!p.contains('/') && p.substringAfterLast('.').lowercase() in tlds && m.groupValues[3].isEmpty() && (m.groupValues[2].toIntOrNull() ?: 0) > 31) continue
