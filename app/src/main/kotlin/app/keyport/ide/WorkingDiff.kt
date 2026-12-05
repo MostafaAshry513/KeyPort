@@ -32,6 +32,19 @@ class WorkingDiff(
 ) {
     val empty: Boolean get() = rows.isEmpty()
 
+    /** Where the view sits: the change block under a row, as 1-based (index, count) plus the rows it covers. */
+    data class Block(val index: Int, val count: Int, val rows: IntRange)
+
+    /** The change block under [top], or null when [top] is on context between two blocks. */
+    fun blockAt(top: Int): Block? {
+        val s = changeStarts()
+        val i = s.indexOfLast { it <= top }
+        if (i < 0) return null
+        var end = s[i]
+        while (end + 1 < rows.size && rows[end + 1].changed) end++
+        return if (top <= end) Block(i + 1, s.size, s[i]..end) else null
+    }
+
     /** Index of the first row of every change block, top to bottom: what n and N jump between. */
     fun changeStarts(): List<Int> = rows.indices.filter { i -> rows[i].changed && (i == 0 || !rows[i - 1].changed) }
 

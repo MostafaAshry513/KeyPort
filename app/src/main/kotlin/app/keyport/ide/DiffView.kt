@@ -130,6 +130,7 @@ object DiffView {
     private val delFg = Color(0xFFE5484D)
     private val addBg = Color(0x143FB950)
     private val delBg = Color(0x14E5484D)
+    private val curAccent = Color(0xFF3574F0)   // the change the view is on, same blue the app uses for focus
 
     @Composable
     fun Content(s: DiffViewState, onClose: () -> Unit = {}) {
@@ -159,6 +160,7 @@ object DiffView {
                         val first = s.top.coerceIn(0, maxOf(0, d.rows.size - 1))
                         val last = (first + rows).coerceAtMost(d.rows.size)
                         val pan = s.col.coerceIn(0, s.maxCol())
+                        val block = d.blockAt(first)
                         for (i in first until last) {
                             val r = d.rows[i]
                             val fg = when (r.kind) {
@@ -178,6 +180,9 @@ object DiffView {
                                     ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                // A thin accent on the left edge of the change the view is on, so n and N show where
+                                // they landed instead of leaving the reader to compare two frames.
+                                Box(Modifier.width(2.dp).fillMaxHeight().background(if (block != null && i in block.rows) curAccent else Color.Transparent))
                                 Text((r.oldLine?.toString() ?: "").padStart(width), color = Pal.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
                                     textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
                                 Text((r.newLine?.toString() ?: "").padStart(width), color = Pal.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace,
@@ -193,8 +198,9 @@ object DiffView {
                 // The body already shows the note when there are no rows to draw (a binary file); the footer carries
                 // it only when rows are drawn, where the note is the truncation warning.
                 val note = if (d != null && d.rows.isNotEmpty()) d.note else ""
+                val pos = d?.blockAt(s.top)
                 Text(
-                    (if (note.isNotEmpty()) "$note   " else "") + "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
+                    (if (pos != null) "change ${pos.index}/${pos.count}   " else "") + (if (note.isNotEmpty()) "$note   " else "") + "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
                     color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                 )

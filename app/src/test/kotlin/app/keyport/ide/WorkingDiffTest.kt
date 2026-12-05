@@ -10,6 +10,24 @@ import org.junit.Test
 class WorkingDiffTest {
     private fun d(base: String?, buffer: String, context: Int = 3) = WorkingDiffBuilder.build(base, buffer, context)
 
+    /** The change the view is on: n and N land on a block, and the pane can say which one that is. */
+    @Test fun theBlockUnderTheViewIsTheOneNIsOn() {
+        val diff = d("a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n", "a\nB\nc\nd\ne\nf\ng\nH\ni\nj\n")
+        val starts = diff.changeStarts()
+        assertEquals("two hunks", 2, starts.size)
+        starts.forEachIndexed { i, s ->
+            val b = diff.blockAt(s)
+            assertTrue("a block starts at $s", b != null)
+            assertEquals(i + 1, b!!.index)
+            assertEquals(starts.size, b.count)
+            assertEquals(s, b.rows.first)
+            assertTrue("the block ends on a changed row", diff.rows[b.rows.last].changed)
+        }
+        if (starts[0] > 0) assertNull("context above the first block is not a change", diff.blockAt(starts[0] - 1))
+        val after = diff.blockAt(starts[0])!!.rows.last + 1
+        if (after < starts[1]) assertNull("context between two blocks is not a change", diff.blockAt(after))
+    }
+
     @Test fun identicalFileHasNoRows() {
         val r = d("a\nb\nc\n", "a\nb\nc\n")
         assertTrue(r.empty)
