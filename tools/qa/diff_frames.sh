@@ -106,10 +106,11 @@ markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sl
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
 res SSH "ssh to the demo server opens a shell (prerequisite for a remote diff)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
 # Alt+D belongs to the shell while the terminal has focus: readline kill-word (ESC d) deletes the word before the
-# caret, so the pane must not open and "beta" must never reach the pty.
-txt "echo alpha beta"; sleep 1; alt d; sleep 1; key enter; sleep 2; dump dterm; shot dterm-altd
-DOK=1; has 'working tree vs HEAD' dterm && DOK=0; has 'alpha' dterm || DOK=0; has 'beta' dterm && DOK=0
-res DTERM "Alt+D in the terminal goes to the shell (readline kill-word) and no pane opens" $DOK "frame dterm-altd.png; pane open: $(has 'working tree vs HEAD' dterm && echo yes || echo no); shell kept 'alpha': $(has 'alpha' dterm && echo yes || echo no); 'beta' killed: $(has 'beta' dterm && echo no || echo yes)"
+# caret, so "beta" never reaches the command line and the shell writes a file that holds only "alpha".
+txt "echo alpha beta"; sleep 1; alt d; sleep 1; txt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump dterm; shot dterm-altd
+ALTDTXT=$(sudo cat /home/qa/altd.txt 2>/dev/null | tr -d '\r\n')
+DOK=1; has 'working tree vs HEAD' dterm && DOK=0; [ "$ALTDTXT" = alpha ] || DOK=0
+res DTERM "Alt+D in the terminal is readline kill-word: the shell ran 'echo alpha', and no pane opened" $DOK "frame dterm-altd.png; pane open: $(has 'working tree vs HEAD' dterm && echo yes || echo no); the file the shell wrote holds '$ALTDTXT' (expected 'alpha')"
 line exit; sleep 2
 palcmd "Terminal: Close Terminal"; sleep 2
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
@@ -155,22 +156,26 @@ openfile nonl.txt; diffopen d04-nonl
 res D04 "no final newline: the note row shows" $(has 'No newline at end of file' d04-nonl && echo 1 || echo 0) "frame d04-nonl.png"
 key esc; sleep 2
 # Row height: at font scale 1.3 the row has to grow with the text, so fewer rows fit the same screen. A row height
-# in fixed dp fits the same number at every scale (that was the defect) and clips the descenders.
+# in fixed dp fits the same number at every scale (that was the defect) and clips the descenders. The pane stays
+# open across the change (the manifest handles fontScale), so nothing has to be typed into a palette at 1.3.
 nrows() { grep -o 'text="line [0-9]' "$OUT/$1.xml" | wc -l; }
-openfile scroll.txt; diffopen rh10
-N10=$(nrows rh10)
-adb shell settings put system font_scale 1.3; sleep 3
-openfile scroll.txt; diffopen rh13
-N13=$(nrows rh13)
-res ROWHEIGHT "font scale 1.3 fits fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && has 'working tree vs HEAD' rh10 && has 'working tree vs HEAD' rh13 && echo 1 || echo 0) "frames rh10-rows.png and rh13-rows.png; rows at scale 1.0: $N10, at 1.3: $N13"
-key esc; sleep 2
-openfile nonl.txt; diffopen d04-fs13
+openfile scroll.txt; diffopen rh10-rows
+N10=$(nrows rh10-rows)
+adb shell settings put system font_scale 1.3; sleep 4; dump rh13-rows; shot rh13-rows
+N13=$(nrows rh13-rows)
+res ROWHEIGHT "font scale 1.3 fits fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && has 'working tree vs HEAD' rh10-rows && has 'working tree vs HEAD' rh13-rows && echo 1 || echo 0) "frames rh10-rows.png and rh13-rows.png; rows at scale 1.0: $N10, at 1.3: $N13"
+key esc; sleep 1
+adb shell settings put system font_scale 1.0; sleep 4
+openfile nonl.txt; diffopen d04-fs13-base
+adb shell settings put system font_scale 1.3; sleep 4; dump d04-fs13; shot d04-fs13
 res DFS13B "font scale 1.3: the no-newline note still shows" $(has 'No newline at end of file' d04-fs13 && echo 1 || echo 0) "frame d04-fs13.png"
-key esc; sleep 2
-openfile mod.txt; diffopen d02-fs13
+key esc; sleep 1
+adb shell settings put system font_scale 1.0; sleep 4
+openfile mod.txt; diffopen d02-fs13-base
+adb shell settings put system font_scale 1.3; sleep 4; dump d02-fs13; shot d02-fs13
 res DFS13A "font scale 1.3: the modified file's rows are still drawn" $(has 'working tree vs HEAD' d02-fs13 && echo 1 || echo 0) "frame d02-fs13.png"
-key esc; sleep 2
-adb shell settings put system font_scale 1.0; sleep 3
+key esc; sleep 1
+adb shell settings put system font_scale 1.0; sleep 4
 
 # 4. a file git still calls binary: the note instead of lines
 openfile bin.dat; diffopen d05-bin
