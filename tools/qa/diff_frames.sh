@@ -75,10 +75,19 @@ sudo -u qa bash -c '
   printf "one\nTWO\nthree\nfour\nfive\nsix\nSEVEN\nextra\neight\n" > mod.txt
   printf "alpha\nbeta\ngamma" > nonl.txt
   printf "replaced with plain text\n" > bin.dat
-  python3 -c "print('0123456789' * 10 + 'PAN' + 'x' * 300)" > long.txt
+  python3 -c "print(\"0123456789\" * 10 + \"PAN\" + \"x\" * 300)" > long.txt
   for i in $(seq 1 60); do if [ $((i % 3)) = 0 ]; then echo "line $i edited"; else echo "line $i"; fi; done > scroll.txt
 '
-sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD | tail -6'
+# A fixture that did not apply would make every diff empty and every frame wrong for the wrong reason, so the
+# run stops here instead of reporting four confusing failures.
+STAT=$(sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD')
+echo "$STAT"
+if echo "$STAT" | grep -q 'long.txt' && echo "$STAT" | grep -q 'scroll.txt' && echo "$STAT" | grep -q 'mod.txt'; then
+  echo '| FIXTURE | the demo repo holds the edits the frames need | PASS | long.txt, scroll.txt and mod.txt are modified |' >> "$OUT/results.md"
+else
+  echo '| FIXTURE | the demo repo holds the edits the frames need | FAIL | git diff --stat is missing one of long.txt, scroll.txt, mod.txt |' >> "$OUT/results.md"
+  kill $LCPID 2>/dev/null; exit 1
+fi
 # Landscape: pin the display to the landscape phone the screenshot tests use (802x360 dp at xhdpi), so every
 # frame below is a landscape frame whatever the emulator's rotation setting does.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
