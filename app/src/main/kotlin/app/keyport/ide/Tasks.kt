@@ -77,6 +77,37 @@ object Tasks {
     fun remoteRunName(hotId: String, name: String): String =
         hotId.take(8) + "_" + name.replace(Regex("[^\\p{L}\\p{N}._-]"), "_")
 
+    /** What a shebang line may name as the interpreter, so a file cannot put a shell command in one. */
+    private val shebangInterpreter = Regex("[A-Za-z0-9_./+-]+")
+    private val shebangArg = Regex("[A-Za-z0-9_.,:=/@%+-]+")
+    private val envAssignment = Regex("[A-Za-z_][A-Za-z0-9_]*=.*")
+
+    /**
+     * Runner for a file whose extension is not in [runner]'s map: the interpreter its own first line
+     * names. `#!/usr/bin/env python3 -u` and `#!/usr/local/bin/ruby -w` both work, and the result has
+     * the same shape [runner] returns, so the caller does not care which one produced it.
+     *
+     * Null when the first line is not a shebang, or names something that is not safe to put in a shell
+     * command: the caller refuses rather than guessing an interpreter. An interpreter named here but
+     * missing on the machine is not checked, because the shell says so when it tries to run it.
+     */
+    fun runnerFromShebang(firstLine: String?, path: String): String? {
+        val line = firstLine?.trimEnd() ?: return null
+        if (!line.startsWith("#!")) return null
+        var toks = line.removePrefix("#!").trim().split(' ', '\t').filter { it.isNotEmpty() }
+        if (toks.isEmpty()) return null
+        // /usr/bin/env: skip its options (-S, -i, --, ...) and any VAR=value before the interpreter.
+        if (toks[0].substringAfterLast('/') == "env") {
+            var i = 1
+            while (i < toks.size && (toks[i].startsWith("-") || envAssignment.matches(toks[i]))) i++
+            toks = toks.drop(i)
+        }
+        if (toks.isEmpty()) return null
+        if (!shebangInterpreter.matches(toks[0])) return null
+        if (toks.drop(1).any { !shebangArg.matches(it) }) return null
+        return toks.joinToString(" ") + " " + shellQuote(path)
+    }
+
     private val pyFile = Regex("""File "([^"]+)", line (\d+)""")
     // \w is ASCII in Java unless UNICODE_CHARACTER_CLASS is set, and a path in a compiler message can
     // be Arabic: تقرير.py:12:5 has to become a link like any other path.

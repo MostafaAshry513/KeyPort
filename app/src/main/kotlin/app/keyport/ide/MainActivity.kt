@@ -582,19 +582,33 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val rp = doc.remote
         if (rp != null) {
             if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
-            val cmd = Tasks.runner(rp) ?: run { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
-            runInTerminal(cmd, rp.substringBeforeLast('/', "/").ifEmpty { "/" })
+            val dir = rp.substringBeforeLast('/', "/").ifEmpty { "/" }
+            val known = Tasks.runner(rp)
+            if (known != null) { runInTerminal(known, dir); return }
+            // Unknown extension: the interpreter can only come from the file's first line, and reading
+            // that line is a network round trip, so it does not happen on the main thread.
+            Thread {
+                val first = try { remoteFs.exec("head -n 1 " + Tasks.shellQuote(rp)) } catch (e: Throwable) { "" }
+                val cmd = Tasks.runnerFromShebang(first, rp)
+                runOnUiThread {
+                    if (cmd != null) runInTerminal(cmd, dir)
+                    else toast("No runner for ${doc.name}. Add a task in tasks.json")
+                }
+            }.start()
             return
         }
         val fileName = runFileName(doc)
-        if (Tasks.runner(fileName) == null) { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
         val text = doc.content.toString()
+        val firstLine = text.lineSequence().firstOrNull()
+        if ((Tasks.runner(fileName) ?: Tasks.runnerFromShebang(firstLine, fileName)) == null) {
+            toast("No runner for ${doc.name}. Add a task in tasks.json"); return
+        }
         toast("Copying to the server and running...")
         Thread {
             try {
                 val dir = remoteRunDir()
                 val dest = "$dir/$fileName"
-                val cmd = Tasks.runner(dest) ?: error("No runner for ${doc.name}")
+                val cmd = Tasks.runner(dest) ?: Tasks.runnerFromShebang(firstLine, dest) ?: error("No runner for ${doc.name}")
                 remoteFs.write(dest, text)
                 runOnUiThread { runInTerminal(cmd, dir) }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }
