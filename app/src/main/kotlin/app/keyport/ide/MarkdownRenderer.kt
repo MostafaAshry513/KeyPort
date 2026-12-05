@@ -115,6 +115,11 @@ class MarkdownParser {
     private val reListMarker = Regex("^( {0,3})([-+*]|\\d{1,9}[.)])( +|$)")
     private val reSetext = Regex("^ {0,3}(=+|-+)[ \\t]*$")
     private val reTableDelim = Regex("^ {0,3}\\|?[ \\t]*:?-+:?[ \\t]*(\\|[ \\t]*:?-+:?[ \\t]*)*\\|?[ \\t]*$")
+    private val reWs = Regex("\\s+")
+    private val reUrlAuto = Regex("^[a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\\s<>]*$")
+    private val reMailAuto = Regex("^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$")
+    private val reEntity = Regex("&(#\\d+|#[xX][0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);")
+    private val reUnescape = Regex("\\\\([!-/:-@\\[-`{-~])")
     private val reRefDef = Regex("^ {0,3}\\[([^\\]]+)\\]:[ \\t]*<?([^\\s>]+)>?(?:[ \\t]+(?:\"([^\"]*)\"|'([^']*)'|\\(([^)]*)\\)))?[ \\t]*$")
 
     private fun expandTabs(l: String): String {
@@ -192,7 +197,7 @@ class MarkdownParser {
                 val indent = f.groupValues[1].length
                 val fence = f.groupValues[2]
                 val info = f.groupValues[3].trim()
-                val lang = info.split(Regex("\\s+")).firstOrNull()?.takeIf { it.isNotEmpty() }
+                val lang = info.split(reWs).firstOrNull()?.takeIf { it.isNotEmpty() }
                 val code = ArrayList<String>()
                 i++
                 while (i < lines.size) {
@@ -496,9 +501,9 @@ class MarkdownParser {
                     val close = if (mm != null && i + 1 >= mm.gt) -1 else s.indexOf('>', i + 1)
                     if (close < 0 && mm != null && i + 1 < mm.gt) mm.gt = i + 1
                     val inner = if (close > 0) s.substring(i + 1, close) else ""
-                    if (close > 0 && (Regex("^[a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\\s<>]*$").matches(inner))) {
+                    if (close > 0 && (reUrlAuto.matches(inner))) {
                         flush(); out.add(MdSpan.Link(listOf(MdSpan.Text(inner)), inner)); i = close + 1
-                    } else if (close > 0 && Regex("^[^\\s@<>]+@[^\\s@<>]+\\.[^\\s@<>]+$").matches(inner)) {
+                    } else if (close > 0 && reMailAuto.matches(inner)) {
                         flush(); out.add(MdSpan.Link(listOf(MdSpan.Text(inner)), "mailto:$inner")); i = close + 1
                     } else { buf.append(c); i++ }
                 }
@@ -718,11 +723,11 @@ class MarkdownParser {
         return LinkRes(text, ref.first, ref.second, end)
     }
 
-    private fun unescape(u: String) = u.replace(Regex("\\\\([!-/:-@\\[-`{-~])"), "$1")
+    private fun unescape(u: String) = u.replace(reUnescape, "$1")
 
     private fun decodeEntities(t: String): String {
         if (!t.contains('&')) return t
-        return Regex("&(#\\d+|#[xX][0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);").replace(t) { m ->
+        return reEntity.replace(t) { m ->
             when (val e = m.groupValues[1]) {
                 "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"; "nbsp" -> "\u00a0"
                 else -> {
