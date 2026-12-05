@@ -173,21 +173,11 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: |
-            # head_frames.sh measures the release build: that is the APK the trace lines were added for.
-            apk=apk/app-debug.apk
-            if [ "${{ inputs.script }}" = "head_frames.sh" ]; then apk=apk-rel/app-release.apk; fi
-            bash tools/qa/${{ inputs.script || 'split_rows.sh' }} "$apk" split-out; rc=$?
-            # What the device itself says it installed, while adb still answers: after the emulator is torn
-            # down there is nothing left to ask, and the APK on disk is not proof of what ran.
-            if [ -f split-out/results.md ]; then
-              vc=$(adb shell dumpsys package app.keyport.ide 2>/dev/null | grep -m1 versionCode | tr -d '\r' | sed 's/^ */Installed on the device: /')
-              { echo; echo "${vc:-Installed on the device: versionCode not readable}"; } >> split-out/results.md
-            fi
+          script: >
+            APK=apk/app-debug.apk; if [ "${{ inputs.script }}" = "head_frames.sh" ]; then APK=apk-rel/app-release.apk; fi;
+            bash tools/qa/${{ inputs.script || 'split_rows.sh' }} "$APK" split-out; rc=$?;
+            if [ -f split-out/results.md ]; then adb shell dumpsys package app.keyport.ide 2>/dev/null | grep -m1 versionCode | tr -d '\r' | sed 's/^ */Installed on the device: /' >> split-out/results.md; fi;
             exit $rc
-
-      # The results file is what QA rules on and what the fix owner quotes; without the build it was run
-      # against, a PASS cannot be tied to a build (and after a history rewrite every SHA in the prose moves).
       - name: Anchor the results to the tested build
         if: always()
         run: |
