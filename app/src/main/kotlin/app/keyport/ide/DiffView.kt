@@ -94,6 +94,16 @@ class DiffViewState(
         top = top.coerceIn(0, maxOf(0, n - 1))
     }
 
+    /**
+     * Scrolling stops at the top of the last full window, so the last screen is always full: neither End nor a page
+     * step can park the pane with blank rows above the footer. A change jump ([jump]) is not a scroll: it has to be
+     * able to put the row of a change at the top of the view even when that change sits inside the final window.
+     */
+    private fun scrollTo(row: Int) {
+        val n = diff?.rows?.size ?: 0
+        top = row.coerceIn(0, maxOf(0, n - rows.coerceAtLeast(1)))
+    }
+
     fun jump(row: Int) {
         top = row
         clampTop()
@@ -110,12 +120,12 @@ class DiffViewState(
         when (e.keyCode) {
             KeyEvent.KEYCODE_ESCAPE -> closeRequested = true
             KeyEvent.KEYCODE_Q -> if (!e.isCtrlPressed && !e.isAltPressed) closeRequested = true
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> jump(top + 1)
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> jump(top - 1)
-            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> jump(top + page)
-            KeyEvent.KEYCODE_PAGE_UP -> jump(top - page)
-            KeyEvent.KEYCODE_MOVE_HOME -> jump(0)
-            KeyEvent.KEYCODE_MOVE_END -> jump((diff?.rows?.size ?: 1) - page)
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> scrollTo(top + 1)
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> scrollTo(top - 1)
+            KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> scrollTo(top + page)
+            KeyEvent.KEYCODE_PAGE_UP -> scrollTo(top - page)
+            KeyEvent.KEYCODE_MOVE_HOME -> scrollTo(0)
+            KeyEvent.KEYCODE_MOVE_END -> scrollTo((diff?.rows?.size ?: 1) - rows)
             KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_DPAD_RIGHT -> col = (col + 8).coerceAtMost(maxCol())
             KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_DPAD_LEFT -> col = (col - 8).coerceAtLeast(0)
             KeyEvent.KEYCODE_N -> diff?.nextChange(top, forward = !e.isShiftPressed)?.let { jump(it) }
@@ -137,7 +147,8 @@ object DiffView {
         BoxWithConstraints(Modifier.fillMaxSize().background(Pal.bg)) {
             // Row geometry comes from sp, never a fixed dp: 12.sp text in a 16.sp line box inside an 18.sp row, so
             // the descenders of g, p and y fit, and the row grows with the system font scale instead of clipping.
-            val lineH = with(LocalDensity.current) { 18.sp.toDp() }
+            val density = LocalDensity.current
+            val lineH = with(density) { 18.sp.toDp() }
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().background(Pal.panel).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -158,7 +169,14 @@ object DiffView {
                     // in fixed dp for the header and footer stops fitting as soon as the text grows with the system
                     // font scale, and the last row ends up cut in half by the footer.
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                        val rows = maxOf(1, (maxHeight / lineH).toInt())
+                        // Whole-pixel rows: 18.sp is a fractional number of pixels at most densities, so a window
+                        // of floor(dp height / dp row) rows stacks fractional heights, the last row runs past the
+                        // list edge and the footer slices its glyphs. One floor for the row height and one for how
+                        // many fit leaves the remainder blank at the bottom instead of cutting a row.
+                        val listPx = with(density) { maxHeight.toPx() }.toInt()
+                        val rowPx = with(density) { lineH.toPx() }.toInt().coerceAtLeast(1)
+                        val rowH = with(density) { rowPx.toDp() }
+                        val rows = maxOf(1, listPx / rowPx)
                         SideEffect { s.rows = rows }
                         val first = s.top.coerceIn(0, maxOf(0, d.rows.size - 1))
                         val last = (first + rows).coerceAtMost(d.rows.size)
@@ -174,7 +192,7 @@ object DiffView {
                                     else -> Pal.text2
                                 }
                                 Row(
-                                    Modifier.fillMaxWidth().height(lineH)
+                                    Modifier.fillMaxWidth().height(rowH)
                                         .background(
                                             when (r.kind) {
                                                 DiffKind.ADDED -> addBg
