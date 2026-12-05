@@ -183,13 +183,7 @@ object DiffView {
                         val listPx = with(density) { maxHeight.toPx() }.toInt()
                         val rowPx = with(density) { lineH.toPx() }.toInt().coerceAtLeast(1)
                         val rowH = with(density) { rowPx.toDp() }
-                        // The window divides by the height a row really has, not the height this code computes for it.
-                        // Android's font scaling is nonlinear, so 18.sp is not 18 * fontScale * density px, and a window
-                        // computed from the computed value comes up a row short at every scale above 1.0 (DLAND, DFIT,
-                        // DEND). The first layout falls back to the computed height until a row has been measured.
-                        var measuredRowPx by remember { mutableStateOf(0) }
-                        val unit = if (measuredRowPx > 0) measuredRowPx else rowPx
-                        val rows = maxOf(1, listPx / unit)
+                        val rows = maxOf(1, listPx / rowPx)
                         // Instrumentation for the window geometry, so the device reports the numbers instead of us
                         // deriving them: the list pixels the window divides by, the row height it divides with in both
                         // dp and px, the window it lands on, and the density and font scale the layout actually has.
@@ -200,7 +194,7 @@ object DiffView {
                             if (logged != stamp) {
                                 logged = stamp
                                 android.util.Log.i("KeyPortDiff",
-                                    "window listPx=$listPx rowPx=$rowPx unit=$unit measuredRowPx=$measuredRowPx rows=$rows lineHdp=$lineH lineHpx=${with(density) { lineH.toPx() }} density=${density.density} fontScale=${density.fontScale}")
+                                    "window listPx=$listPx rowPx=$rowPx rows=$rows lineHdp=$lineH lineHpx=${with(density) { lineH.toPx() }} density=${density.density} fontScale=${density.fontScale}")
                             }
                         }
                         val first = s.top.coerceIn(0, maxOf(0, d.rows.size - 1))
@@ -219,7 +213,6 @@ object DiffView {
                                 Row(
                                     Modifier.fillMaxWidth().height(rowH).then(
                                         if (i == first) Modifier.onGloballyPositioned { c ->
-                                            if (c.size.height > 0 && c.size.height != measuredRowPx) measuredRowPx = c.size.height
                                             android.util.Log.i("KeyPortDiff", "row0 heightPx=${c.size.height} topPx=${c.positionInParent().y} density=${density.density} fontScale=${density.fontScale}")
                                         } else Modifier,
                                     )
