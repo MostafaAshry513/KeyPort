@@ -409,8 +409,9 @@ PO_TOP=$([ "$PO_PRE" = 1 ] && [ "$KT" -ge "$HB" ] && [ "$KT" -ge "$BB" ] && echo
 PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" -ge 0 ] && [ "$HR" -le "$SW" ] && echo 1 || echo 0)
 PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
 tapt po-l '^Allow all files access$' >/dev/null 2>&1; sleep 3; PO_SET=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 3
-PO_WRAP=$([ "$PO_PRE" = 1 ] && [ $(( (BB-BT)*2 )) -ge $(( (HB-HT)*3 )) ] && echo 1 || echo 0)
-res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH}: the all-files banner wraps to two lines on a phone width so the whole sentence shows (banner node height $((BB-BT)) px, terminal header node height $((HB-HT)) px; banner >= 1.5 x header: $PO_WRAP, expect 1). The sentence is also the full string in the node ($BC node, expect 1). Red on a build whose banner is one line" $PO_WRAP "fs-dp.xml gap-fs-denied-port.png"
+read LBC LBL LBT LBR LBB <<<"$(bx "$OUT/fs-d0.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
+PO_WRAP=$([ "$PO_PRE" = 1 ] && [ "$LBC" = 1 ] && [ $((BB-BT)) -ge $(( (LBB-LBT)*2 - 2 )) ] && echo 1 || echo 0)
+res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH}: the banner sentence wraps to two lines (banner text node height $((BB-BT)) px, node count $BC, expect 1) against the landscape single-line banner measured in this run (height $((LBB-LBT)) px, count $LBC, expect 1): portrait >= 2 x landscape - 2 px ($PO_WRAP, expect 1). Landscape single-line bounds [$LBL,$LBT][$LBR,$LBB] must equal the ship's. The verdict on the last words 'shared storage.' being visible is the frame gap-fs-denied-port.png" $PO_WRAP "fs-dp.xml fs-d0.xml gap-fs-denied-port.png"
 # guard 1: no terminal showing, drawer open: the drawer top is not pushed down
 texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" '^kpproj')"
 [ "$KC2" = 1 ] && { adb shell input tap $((SW-30)) $((SH-300)); sleep 2; }
@@ -434,6 +435,16 @@ adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read
 PO_DRW=$([ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
 PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
 res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, kpproj $KC. Then (all from the UI dump): drawer top node kpproj top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= kpproj top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (kpproj after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (kpproj nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
+# font scale 1.3 in portrait: the same chrome must stay whole with the drawer open
+adb shell settings put system font_scale 1.3; fresh; sleep 5
+tapt f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-fs-denied-port-f13
+read F3H1 F3HL F3HT F3HR F3HB <<<"$(bx "$OUT/fs-f13.xml" "$HDRP")"
+read F3B1 F3BL F3BT F3BR F3BB <<<"$(bx "$OUT/fs-f13.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
+read F3L1 F3LL F3LT F3LR F3LB <<<"$(bx "$OUT/fs-f13.xml" '^Allow all files access$')"
+read F3K1 F3KL F3KT F3KR F3KB <<<"$(bx "$OUT/fs-f13.xml" '^kpproj')"
+F3OK=$([ "$F3H1" = 1 ] && [ "$F3B1" = 1 ] && [ "$F3L1" = 1 ] && [ "$F3K1" = 1 ] && [ "$F3KT" -ge "$F3HB" ] && [ "$F3KT" -ge "$F3BB" ] && [ "$F3KT" -ge "$F3LB" ] && [ "$F3BL" -ge 0 ] && [ "$F3BR" -le "$SW" ] && [ "$F3LR" -le "$SW" ] && echo 1 || echo 0)
+res GAP-FS-PORT-F13 "portrait at font scale 1.3, drawer open: nodes header $F3H1, banner $F3B1, link $F3L1, kpproj $F3K1 (each expect 1); kpproj top $F3KT >= header bottom $F3HB, banner bottom $F3BB and link bottom $F3LB; banner $F3BL..$F3BR and link ..$F3LR inside 0..$SW ($F3OK, expect 1). Judge gap-fs-denied-port-f13.png for the last words 'shared storage.' and the whole link" $F3OK "fs-f13.xml gap-fs-denied-port-f13.png"
+adb shell settings put system font_scale 1.0; sleep 1
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
 fresh; sleep 3
 # PALETTE: the touch-reachable path. With no grant the palette command opens the same system screen.
