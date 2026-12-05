@@ -183,6 +183,9 @@ PAD=8.0*float(os.environ.get('KP_DENSITY','280'))/160.0
 rows=[n for n in nodes if re.fullmatch(r'(?:line|page) \d+(?: [^\n]*)?',n[0]) and 0<(n[4]-n[2])<=150]
 rows.sort(key=lambda n:n[2])
 if mode=='count': print(len(rows)); sys.exit(0)
+if mode=='texts':
+    for n in rows: print(n[0])
+    sys.exit(0)
 if mode=='nums':
     nn=[int(re.match(r'(?:line|page) (\d+)',n[0]).group(1)) for n in rows]
     print((nn[0],nn[-1],len(nn)) if nn else (0,0,0)); sys.exit(0)
@@ -315,10 +318,34 @@ adb shell input keycombination $SHIFT ${K[n]}; sleep 2; dump d13; shot d13-prev
 res D13 "N goes back one change: the n/N counter reads 1/20 again and the rows are d10's, not d11's" $(has 'change 1/' d13 && has 'working tree vs HEAD' d13 && [ "$(rows d13)" = "$(rows d10)" ] && [ "$(rows d13)" != "$(rows d11)" ] && echo 1 || echo 0) "frame d13-prev.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d13.xml" | head -1); rows back to d10: $([ "$(rows d13)" = "$(rows d10)" ] && echo yes || echo no); differs from d11: $([ "$(rows d13)" != "$(rows d11)" ] && echo yes || echo no)"
 # DJSTEP: a change jump is not a scroll, so n may leave top above the last full window. The next j must still step
 # down by exactly one row, not clamp back up to the last window. Compared on the first row number from real row nodes.
-key n; sleep 2; dump dj0; shot dj0-jump
+# Fixture: walk n to the LAST change (the footer counter reads N/N), so the jump lands near the end of the file and
+# leaves top beyond the last full window. From change 2/20 near the top the clamp has nothing to do and the row cannot fail.
+for i in $(seq 1 30); do key n; sleep 1; dump dj0; grep -o 'change [0-9]*/[0-9]*' "$OUT/dj0.xml" | head -1 | awk -F'[ /]' '{exit !($2==$3)}' && break; done
+shot dj0-jump
 key j; sleep 1; dump dj1; shot dj1-step
-J0=$(uirows "$OUT/dj0.xml" nums | tr -d '(),' | awk '{print $1}'); J1=$(uirows "$OUT/dj1.xml" nums | tr -d '(),' | awk '{print $1}')
-res DJSTEP "after n jumps a change into the last window, one j moves the top down by exactly one row (never back up)" $([ -n "$J0" ] && [ -n "$J1" ] && [ "$J0" -gt 0 ] && [ $((J1-J0)) = 1 ] && echo 1 || echo 0) "frames dj0-jump.png, dj1-step.png; first row number before $J0, after $J1; the row is only meaningful if the jump left top above n - rows"
+# Compared on row TEXT, not on the first row's line number: a diff shows a removed row and an added row with the same
+# line number, so the number can read 6 then 6 although the window moved one row. After one j, dj1 must be dj0 shifted
+# up by one row: dj1[0] == dj0[1], every row of dj1 equals the dj0 row one place later, and dj1[0] != dj0[0].
+# A j that does not move gives dj1 == dj0, a clamp back up gives a different first row; both fail.
+uirows "$OUT/dj0.xml" texts > "$OUT/dj0.rows" 2>/dev/null; uirows "$OUT/dj1.xml" texts > "$OUT/dj1.rows" 2>/dev/null
+JV=$(python3 - "$OUT/dj0.rows" "$OUT/dj1.rows" <<'PYJ'
+import sys
+a=open(sys.argv[1]).read().split('\n'); b=open(sys.argv[2]).read().split('\n')
+a=[x for x in a if x]; b=[x for x in b if x]
+if len(a)<4 or len(b)<3: print('0 too few rows (%d, %d)'%(len(a),len(b))); sys.exit(0)
+if b==a: print('0 no movement, same %d rows'%len(a)); sys.exit(0)
+if b[0]==a[0]: print('0 first row unchanged'); sys.exit(0)
+ok=all(b[i]==a[i+1] for i in range(len(b)) if i+1<len(a)) and b[0]==a[1]
+print('%d %s'%(1 if ok else 0, 'shifted by one row' if ok else 'not a one-row shift: first row before [%s] after [%s]'%(a[0][:30],b[0][:30])))
+PYJ
+)
+DJFULL=$(uirows "$OUT/d10.xml" count 2>/dev/null); DJN=$(grep -c . "$OUT/dj0.rows")
+if [ "${DJN:-0}" -ge "${DJFULL:-0}" ]; then
+  # the jump left a full window: j has nothing to clamp, the row says nothing. Never PASS.
+  echo "| DJSTEP | j after a change jump steps one row | NO-SIGNAL | the jump to the last change left a full window ($DJN rows of $DJFULL), so this fixture cannot tell the builds apart; covered by the device walk only |" >> "$OUT/results.md"; echo "DJSTEP NO-SIGNAL"
+else
+res DJSTEP "after n jumps a change into the last window, one j moves the top down by exactly one row (never back up)" ${JV%% *} "frames dj0-jump.png, dj1-step.png; ${JV#* }; compared on row text; window $DJN of $DJFULL rows at the jump"
+fi
 ctrl r; sleep 5; dump d14; shot d14-refresh
 res D14 "Ctrl+R re-reads HEAD without closing the pane" $(has 'working tree vs HEAD' d14 && echo 1 || echo 0) "frame d14-refresh.png"
 key esc; sleep 2; dump d15; shot d15-closed
