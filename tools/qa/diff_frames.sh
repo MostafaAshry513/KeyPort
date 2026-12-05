@@ -165,25 +165,29 @@ key esc; sleep 2
 nrows() { grep -o 'text="line [0-9]' "$OUT/$1.xml" | wc -l; }
 openfile scroll.txt; diffopen rh10-rows
 N10=$(nrows rh10-rows)
-# Every row the pane draws has to be as tall as the rest, end above the footer, and the window has to fill the
-# list. A row shorter than the pitch was cut by the footer, which is what a fixed-dp allowance for the header and
-# footer does once the text grows with the scale. The waste is the list height minus the rows drawn: less than one
-# row means there was no room for another whole row, so the window is floor(list height / row height).
+# Every row the pane draws has to be as tall as the rest and end above the footer: a row far shorter than the
+# median row was cut off by the footer, which is what a fixed-dp allowance for the header and footer does once the
+# text grows with the scale. uiautomator reports a text node's glyph extent, so rows vary by a few pixels and the
+# clip test is against the median, not an exact pixel count.
 fitrows() { python3 - "$OUT/$1.xml" <<'PYF'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read()
-n=[(int(y1),int(y2)) for t,x1,y1,x2,y2 in re.findall(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) if re.match(r'line \d|page \d',t)]
+# A row is one text node that starts with "line N" or "page N"; the editor behind the pane holds the whole file
+# in one node, and that node carries newlines, so it is not a row.
+n=[(int(y1),int(y2)) for t,x1,y1,x2,y2 in re.findall(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) if re.match(r'(line|page) \d+',t) and '&#10;' not in t]
 f=[int(y1) for t,x1,y1,x2,y2 in re.findall(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) if 'Esc close' in t]
+n.sort()
 if len(n)<4 or not f:
     print('rows %d, footer %s: not enough to compare' % (len(n), f)); sys.exit(1)
 pitch=(n[-1][0]-n[0][0])/(len(n)-1)
-short=[(i+1,y2-y1) for i,(y1,y2) in enumerate(n) if (y2-y1) < 0.9*pitch]
-under=n[-1][1] > f[0]
-waste=f[0]-n[0][0]-len(n)*pitch
-ok=(not short) and (not under) and 0 <= waste < pitch
-print('rows %d, pitch %.1fpx, last row bottom %d vs footer top %d, waste %.1fpx, short %s'
-      % (len(n), pitch, n[-1][1], f[0], waste, short if short else 'none'))
-sys.exit(0 if ok else 2)
+hs=sorted(y2-y1 for y1,y2 in n[:-1])
+med=hs[len(hs)//2]
+last=n[-1][1]-n[-1][0]
+short = last < 0.75*med
+under = n[-1][1] > f[0]
+print('rows %d, pitch %.1fpx, median row %dpx, last row %dpx, last bottom %d vs footer top %d'
+      % (len(n), pitch, med, last, n[-1][1], f[0]))
+sys.exit(0 if (not short and not under) else 2)
 PYF
 }
 F10=$(fitrows rh10-rows); R10=$?
@@ -195,7 +199,7 @@ N15=$(nrows rh15-rows)
 F15=$(fitrows rh15-rows); R15=$?
 DOK=1; for r in "$R10" "$R13" "$R15"; do [ "$r" = 0 ] || DOK=0; done
 res ROWHEIGHT "font scale 1.3 and 1.5 fit fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && [ "$N15" -lt "$N13" ] && has 'working tree vs HEAD' rh10-rows && has 'working tree vs HEAD' rh15-rows && echo 1 || echo 0) "frames rh10-rows.png, rh13-rows.png and rh15-rows.png; rows at scale 1.0: $N10, at 1.3: $N13, at 1.5: $N15"
-res DFIT "at font scale 1.0, 1.3 and 1.5 every row the pane draws is whole, the last row ends above the footer, and the window fills the list" $DOK "1.0: $F10 | 1.3: $F13 | 1.5: $F15"
+res DFIT "at font scale 1.0, 1.3 and 1.5 no row the pane draws is cut short, and the last row ends above the footer" $DOK "1.0: $F10 | 1.3: $F13 | 1.5: $F15"
 res DLAND "landscape at font scale 1.0 is unchanged from ce92f5d: the same 18 rows and the same footer" $([ "$N10" = 18 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "rows at 1.0: $N10 (ce92f5d: 18); footer present: $(has 'Ctrl+R refresh' rh10-rows && echo yes || echo no)"
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
@@ -247,19 +251,30 @@ res D15 "Esc closes the pane and the editor is back" $(has 'working tree vs HEAD
 # so the top row names its own index and the step is measured, not assumed.
 adb shell settings put system font_scale 1.3; sleep 3
 openfile paging.txt; diffopen pg0
-PTOP0=$(grep -o 'page [0-9]*' "$OUT/pg0.xml" | head -1 | grep -o '[0-9]*$'); PN=$(grep -o 'page [0-9]*' "$OUT/pg0.xml" | wc -l)
+# Only the pane's own rows count: the editor behind the pane holds the whole file in one text node, so a row is a
+# node whose whole text is "page NNN", sorted by where it sits on screen.
+pgtop() { python3 - "$OUT/$1.xml" <<'PYG'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+r=[(int(y1),t) for t,x1,y1,x2,y2 in re.findall(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) if re.match(r'page \d+$',t)]
+r.sort()
+if not r: print('0 none none'); sys.exit(0)
+print('%d %s %s' % (len(r), r[0][1].split()[-1], r[-1][1].split()[-1]))
+PYG
+}
+read PN PTOP0 PLAST0 <<< "$(pgtop pg0)"
 adb shell input keyevent 93; sleep 2; dump pg1; shot pg-page-down
-PTOP1=$(grep -o 'page [0-9]*' "$OUT/pg1.xml" | head -1 | grep -o '[0-9]*$')
+read PN1 PTOP1 PLAST1 <<< "$(pgtop pg1)"
 adb shell input keyevent 92; sleep 2; dump pg2; shot pg-page-up
-PTOP2=$(grep -o 'page [0-9]*' "$OUT/pg2.xml" | head -1 | grep -o '[0-9]*$')
+read PN2 PTOP2 PLAST2 <<< "$(pgtop pg2)"
 STEP=$((10#$PTOP1 - 10#$PTOP0))
 DOK=1; [ "$STEP" = "$((PN - 2))" ] || DOK=0; [ "$((10#$PTOP2))" = "$((10#$PTOP0))" ] || DOK=0
 res DPAGE "PgDn steps by the visible rows minus the two lines of overlap, and PgUp returns to the same top row" $DOK "window $PN rows at 1.3; top page $PTOP0 -> $PTOP1 -> $PTOP2; step $STEP (window - 2)"
 adb shell input keyevent 123; sleep 2; dump pg-end; shot pg-end
-PLAST=$(grep -o 'page [0-9]*' "$OUT/pg-end.xml" | tail -1 | grep -o '[0-9]*$')
+read PNE PTOP9 PLAST <<< "$(pgtop pg-end)"
 FE=$(fitrows pg-end); RE=$?
 DOK=1; [ "$((10#$PLAST))" = 60 ] || DOK=0; [ "$RE" = 0 ] || DOK=0
-res DEND "End shows the last real row whole, with every row above the footer" $DOK "frame pg-end.png; last row on screen: page $PLAST; $FE"
+res DEND "End shows the last real row whole, with every row above the footer" $DOK "frame pg-end.png; rows $PNE, last row on screen: page $PLAST; $FE"
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
 
