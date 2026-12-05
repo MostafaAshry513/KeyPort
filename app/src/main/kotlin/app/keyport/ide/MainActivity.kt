@@ -252,7 +252,9 @@ class MainActivity : ComponentActivity() {
 private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
     private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
     private var listAll: List<PRow> = emptyList()
-    private var preview by mutableStateOf<List<MdBlock>?>(null)
+    private var preview by mutableStateOf<MdDisplay?>(null)
+    // Parses and flattens off the UI thread; mainPost is the hop back to it.
+    private val previewLoader = MdPreview.Loader { runOnUiThread(it) }
     private var remoteTree by mutableStateOf<RemoteTree?>(null)
     private var showRemoteTree by mutableStateOf(false)
     private var bigViewer by mutableStateOf<BigViewerState?>(null)
@@ -1357,7 +1359,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                       }
                     }
 
-                    preview?.let { MdView.Preview(it, previewScroll) { preview = null } }
+                    preview?.let { MdPreviewView.Preview(it, previewScroll) { preview = null; previewLoader.cancel() } }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
                     diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
@@ -1823,8 +1825,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 (event.isAltPressed && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }   // Alt+Shift+F is Format Document, not the menu bar
         if (preview != null) {
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
-                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
-                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) preview = null
+                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> { preview = null; previewLoader.cancel() }
+                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) { preview = null; previewLoader.cancel() }
                 KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> previewScroll.dispatchRawDelta(120f)
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> previewScroll.dispatchRawDelta(-120f)
                 KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> previewScroll.dispatchRawDelta(900f)
@@ -3531,7 +3533,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun showPreview() {
         val d = docs.getOrNull(active) ?: return
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
-        preview = Markdown.parse(d.content.toString())
+        // Returns what to draw now (the old pane, or the top of the document on a first preview) and
+        // calls back with the parsed model; a result superseded by a newer preview is dropped.
+        preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }
 
     private fun selectRange(a: Int, b: Int) {
