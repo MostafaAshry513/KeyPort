@@ -154,13 +154,21 @@ key esc; sleep 1
 openfile nonl.txt; diffopen d04-nonl
 res D04 "no final newline: the note row shows" $(has 'No newline at end of file' d04-nonl && echo 1 || echo 0) "frame d04-nonl.png"
 key esc; sleep 2
-# The same two files at font scale 1.3: the rows have to grow with the text instead of clipping the descenders.
+# Row height: at font scale 1.3 the row has to grow with the text, so fewer rows fit the same screen. A row height
+# in fixed dp fits the same number at every scale (that was the defect) and clips the descenders.
+nrows() { grep -o 'text="line [0-9]' "$OUT/$1.xml" | wc -l; }
+openfile scroll.txt; diffopen rh10
+N10=$(nrows rh10)
 adb shell settings put system font_scale 1.3; sleep 3
-openfile mod.txt; diffopen d02-fs13
-res DFS13A "font scale 1.3: the modified file's rows are still drawn" $(has 'working tree vs HEAD' d02-fs13 && echo 1 || echo 0) "frame d02-fs13.png"
+openfile scroll.txt; diffopen rh13
+N13=$(nrows rh13)
+res ROWHEIGHT "font scale 1.3 fits fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && echo 1 || echo 0) "frames rh10-rows.png and rh13-rows.png; rows at scale 1.0: $N10, at 1.3: $N13"
 key esc; sleep 2
 openfile nonl.txt; diffopen d04-fs13
 res DFS13B "font scale 1.3: the no-newline note still shows" $(has 'No newline at end of file' d04-fs13 && echo 1 || echo 0) "frame d04-fs13.png"
+key esc; sleep 2
+openfile mod.txt; diffopen d02-fs13
+res DFS13A "font scale 1.3: the modified file's rows are still drawn" $(has 'working tree vs HEAD' d02-fs13 && echo 1 || echo 0) "frame d02-fs13.png"
 key esc; sleep 2
 adb shell settings put system font_scale 1.0; sleep 3
 
@@ -186,11 +194,11 @@ res D08 "j scrolls the pane (the visible rows change, the pane stays open)" $([ 
 for i in 1 2 3 4 5 6 7 8; do key k; done; sleep 1; dump d09; shot d09-scroll-back
 res D09 "k scrolls back to the top (the first frame's rows are back)" $([ "$(rows d07-scroll-top)" = "$(rows d09)" ] && echo 1 || echo 0) "frame d09-scroll-back.png"
 key n; sleep 2; dump d10; shot d10-next
-res D10 "n jumps to the next change" $([ "$(rows d09)" != "$(rows d10)" ] && has 'working tree vs HEAD' d10 && echo 1 || echo 0) "frame d10-next.png"
+res D10 "n jumps to the first change, and the footer says which change the view is on" $(has 'change 1/' d10 && has 'working tree vs HEAD' d10 && echo 1 || echo 0) "frame d10-next.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d10.xml" | head -1)"
 key n; sleep 2; dump d11; shot d11-next2
-key n; sleep 2; dump d12; shot d12-next3
+res D11 "a second n moves to the second change" $(has 'change 2/' d11 && echo 1 || echo 0) "frame d11-next2.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d11.xml" | head -1)"
 adb shell input keycombination $SHIFT ${K[n]}; sleep 2; dump d13; shot d13-prev
-res D13 "N jumps back to the previous change (the rows from d11 are back)" $([ "$(rows d13)" = "$(rows d11)" ] && [ "$(rows d13)" != "$(rows d12)" ] && has 'working tree vs HEAD' d13 && echo 1 || echo 0) "frames d11-next2.png, d12-next3.png, d13-prev.png; back to d11: $([ "$(rows d13)" = "$(rows d11)" ] && echo yes || echo no); differs from d12: $([ "$(rows d13)" != "$(rows d12)" ] && echo yes || echo no)"
+res D13 "N goes back to the previous change: the footer says 1 again and the rows are d10's" $(has 'change 1/' d13 && has 'working tree vs HEAD' d13 && [ "$(rows d13)" = "$(rows d10)" ] && [ "$(rows d13)" != "$(rows d11)" ] && echo 1 || echo 0) "frame d13-prev.png; footer: $(grep -o 'change [0-9]*/[0-9]*' "$OUT/d13.xml" | head -1); rows back to d10: $([ "$(rows d13)" = "$(rows d10)" ] && echo yes || echo no); differs from d11: $([ "$(rows d13)" != "$(rows d11)" ] && echo yes || echo no)"
 ctrl r; sleep 5; dump d14; shot d14-refresh
 res D14 "Ctrl+R re-reads HEAD without closing the pane" $(has 'working tree vs HEAD' d14 && echo 1 || echo 0) "frame d14-refresh.png"
 key esc; sleep 2; dump d15; shot d15-closed
