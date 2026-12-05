@@ -81,7 +81,7 @@ jobs:
       - run: if [ -f apk-old.zip ]; then unzip -o apk-old.zip -d apk-old && ls -la apk-old; fi
 
       - name: Get release APK for debug-flag checks
-        if: ${{ inputs.script == 'qa_release.sh' }}
+        if: ${{ contains(fromJSON('["qa_release.sh","head_frames.sh"]'), inputs.script) }}
         uses: actions/github-script@v7
         with:
           script: |
@@ -96,6 +96,12 @@ jobs:
               artifact_id: a.id, archive_format: 'zip' });
             fs.writeFileSync('apk-rel.zip', Buffer.from(z.data));
       - run: if [ -f apk-rel.zip ]; then unzip -o apk-rel.zip -d apk-rel && ls -la apk-rel; fi
+
+      - name: ffmpeg and ffprobe for the frame measurement
+        if: ${{ inputs.script == 'head_frames.sh' }}
+        run: |
+          sudo apt-get install -y -qq ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          ffmpeg -version | head -1; ffprobe -version | head -1
 
       - name: Enable KVM
         run: |
@@ -168,7 +174,10 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: |
-            bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out; rc=$?
+            # head_frames.sh measures the release build: that is the APK the trace lines were added for.
+            apk=apk/app-debug.apk
+            if [ "${{ inputs.script }}" = "head_frames.sh" ]; then apk=apk-rel/app-release.apk; fi
+            bash tools/qa/${{ inputs.script || 'split_rows.sh' }} "$apk" split-out; rc=$?
             # What the device itself says it installed, while adb still answers: after the emulator is torn
             # down there is nothing left to ask, and the APK on disk is not proof of what ran.
             if [ -f split-out/results.md ]; then
