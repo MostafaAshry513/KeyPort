@@ -69,6 +69,14 @@ object Tasks {
         }
     }
 
+    /**
+     * Name of the server copy of a local tab: the first eight characters of the tab id keep it unique,
+     * and the file name is kept as written. A non-Latin name used to become underscores, which also
+     * destroyed a non-Latin extension, and [runner] then saw "_" instead of the real extension.
+     */
+    fun remoteRunName(hotId: String, name: String): String =
+        hotId.take(8) + "_" + name.replace(Regex("[^\\p{L}\\p{N}._-]"), "_")
+
     private val pyFile = Regex("""File "([^"]+)", line (\d+)""")
     // \w is ASCII in Java unless UNICODE_CHARACTER_CLASS is set, and a path in a compiler message can
     // be Arabic: تقرير.py:12:5 has to become a link like any other path.

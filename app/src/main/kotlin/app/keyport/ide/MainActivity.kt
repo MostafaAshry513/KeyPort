@@ -704,7 +704,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** F8: list file:line locations in the terminal output, newest first. */
     /** Name of the server copy of a local tab: unique per tab, so two tabs with the same name do not overwrite each other. */
-    private fun runFileName(doc: Doc) = doc.hotId.take(8) + "_" + doc.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    private fun runFileName(doc: Doc) = Tasks.remoteRunName(doc.hotId, doc.name)
 
     /** A private (mode 700) per-user folder on the server for copies of local files to run; /tmp would let other users swap the script. Call off the UI thread. */
     private fun remoteRunDir(): String {
