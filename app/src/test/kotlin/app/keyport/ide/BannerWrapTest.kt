@@ -39,7 +39,10 @@ class BannerWrapTest {
 
     private fun assertWhole(r: TextLayoutResult, maxLines: Int) {
         assertFalse("overflow width", r.didOverflowWidth)
-        assertFalse("overflow height", r.didOverflowHeight)
+        val last = r.lineCount - 1
+        assertFalse("last line ellipsized", r.isLineEllipsized(last))
+        // maxLines clips without a mark, so also require that the laid-out lines reach the end of the sentence
+        assertEquals("sentence cut after ${r.getLineEnd(last, false)} of ${AllFilesAccess.BANNER_TEXT.length} chars on ${r.lineCount} lines", AllFilesAccess.BANNER_TEXT.length, r.getLineEnd(last, false))
         assertTrue("lines ${r.lineCount} > $maxLines", r.lineCount <= maxLines)
         assertEquals(AllFilesAccess.BANNER_TEXT, r.layoutInput.text.text)
     }
