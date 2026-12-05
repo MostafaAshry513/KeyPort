@@ -43,7 +43,7 @@ object IndentCaret {
 object DrawerTop {
     /** Top edge (px, inside the content box) of the phone-width floating sidebar: below the menu and tab strip, and below the terminal header and banner while the terminal shows. */
     fun px(squeezed: Boolean, menuBarBottom: Int, tabBarBottom: Int, termChromeBottom: Int, showTerm: Boolean, contentTop: Int): Int =
-        if (squeezed) 0 else (maxOf(menuBarBottom, tabBarBottom) - contentTop).coerceAtLeast(0)
+        if (squeezed) 0 else (maxOf(menuBarBottom, tabBarBottom, if (showTerm) termChromeBottom else 0) - contentTop).coerceAtLeast(0)
 }
 
 object Squeeze {
