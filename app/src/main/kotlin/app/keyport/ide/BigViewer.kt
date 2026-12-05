@@ -11,6 +11,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -146,12 +147,7 @@ object BigViewer {
                         // The list's height comes from layout, never from subtracting a constant for the header and
                         // footer: such an allowance is only right at one font scale, and under-subtracting it makes the
                         // window taller than the list, which clips the last line exactly as a fixed dp row did.
-                        BoxWithConstraints(
-                            Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { c ->
-                                android.util.Log.i("KeyPortViewer",
-                                    "listbox top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                            },
-                        ) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                         val listPx = with(density) { maxHeight.toPx() }.toInt()
                         val rows = BigViewerGeometry.rows(listPx, rowPx)
                         SideEffect {
@@ -161,7 +157,12 @@ object BigViewer {
                         }
                         val lines = remember(s.top, rows, idx) { try { idx.readLines(s.top, rows, 400) } catch (_: Throwable) { emptyList() } }
                         val width = idx.lineCount.toString().length
-                        Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
+                        Column(
+                            Modifier.fillMaxSize().padding(horizontal = 6.dp).onGloballyPositioned { c ->
+                                android.util.Log.i("KeyPortViewer",
+                                    "listbox top=${c.positionInRoot().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
+                            },
+                        ) {
                             lines.forEachIndexed { i, l ->
                                 Text(
                                     (s.top + i + 1).toString().padStart(width) + "  " + l,

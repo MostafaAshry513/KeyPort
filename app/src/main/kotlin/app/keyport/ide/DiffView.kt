@@ -175,10 +175,10 @@ object DiffView {
                     // The list owns its height (weight 1f), so the row window comes from that height. An allowance
                     // in fixed dp for the header and footer stops fitting as soon as the text grows with the system
                     // font scale, and the last row ends up cut in half by the footer.
-                    BoxWithConstraints(
-                        Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { c ->
-                            // Where the list box itself sits and how tall it is, so a shortfall against the gap
-                            // between the header and the footer is attributed to the layout, not guessed at.
+                    // Where the list box itself sits and how tall it is, so a shortfall against the gap between the
+                    // header and the footer is attributed to the layout instead of guessed at.
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()
+                        .onGloballyPositioned { c ->
                             android.util.Log.i("KeyPortDiff",
                                 "listbox top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
                         },
