@@ -338,6 +338,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Terminal: Local shell (new tab)", "") { newTerminal() },
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
+        Cmd("Python: Code Actions at Cursor (pylsp)", "Alt+.") { lspCodeActions() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
         Cmd(AllFilesAccess.PALETTE_LABEL, "") { maybeAskAllFiles(true) },
         Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
@@ -476,7 +477,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         "settings.open" to { openSettings() }, "settings.ui" to { showSettingsUi = true }, "settings.keybindings" to { openKeybindings() },
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
-        "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
+        "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() }, "lsp.codeActions" to { lspCodeActions() },
         "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
@@ -3203,12 +3204,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         lsp?.let { if (it.isRunning) return it }
         lspOpen.clear()
         android.util.Log.i("KeyPort", "lsp: starting pylsp")
-        val c = LspClient(LspServers.localSocketServer(onError = { android.util.Log.e("KeyPort", "lsp: pylsp crashed", it) }) { port ->
+        val openTransport = LspServers.localSocketServer(onError = { android.util.Log.e("KeyPort", "lsp: pylsp crashed", it) }) { port ->
             synchronized(com.chaquo.python.Python::class.java) {
                 if (!com.chaquo.python.Python.isStarted()) com.chaquo.python.Python.start(com.chaquo.python.android.AndroidPlatform(applicationContext))
             }
             com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
-        }, requestTimeoutMs = 15_000)
+        }
+        // pylsp-rope hands a code action's edit back as a workspace/applyEdit request while the command runs.
+        // Without this wrapper the client answers "applied: false" and the edit is lost.
+        val c = LspClient({ ApplyEditTransport(openTransport()) { e -> caSvc?.applyEditHandler?.invoke(e) ?: false } }, requestTimeoutMs = 15_000)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
         if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
         android.util.Log.i("KeyPort", "lsp: ready")
@@ -3220,12 +3224,26 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
         if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
+        // Code actions are computed against a version: bump only when the text really changed, so an unrelated
+        // hover/format sync does not throw away a request that is still in flight.
+        if (caBridge.text(uri) != text) caBridge.open(uri, languageId, text)
     }
 
     // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----
     private val remoteLsp = HashMap<String, LspClient>()
     private val remoteStartLock = Any()
     private val lspDiags = java.util.concurrent.ConcurrentHashMap<String, List<Diagnostic>>()
+
+    // ---- Code actions (quick fixes, refactors, organize imports) ----
+    /**
+     * Version bookkeeping for the code-action path. It sends nothing (the callbacks are empty; [lspSync] does the
+     * didOpen/didChangeFull) and exists only so LspCodeActions can tell "the document moved" from "it did not":
+     * one bump per real content change, continued across close and reopen.
+     */
+    private val caBridge = LspEditorBridge({ _, _, _, _ -> }, { _, _, _ -> }, { _ -> })
+    private val caLock = Any()
+    @Volatile private var caSvc: LspCodeActions? = null
+    @Volatile private var caSvcFor: LspClient? = null
 
     /** True when features for this tab go through a server-side language server instead of the embedded pylsp. */
     private fun hasLspFor(doc: Doc) = doc.scope == "source.python" || (doc.remote != null && RemoteLangs.forScope(doc.scope) != null)
@@ -3504,6 +3522,99 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             }
             if (applied == null) toast("Not formatted: the file changed while formatting. Run it again")
         }
+    }
+
+    /** The client's code-action service, rebuilt when pylsp is restarted. */
+    private fun codeActionsFor(c: LspClient): LspCodeActions = synchronized(caLock) {
+        val cur = caSvc
+        if (cur != null && caSvcFor === c) return cur
+        val svc = LspCodeActions(c.asRpc(), caBridge, { uri -> lspDiags[uri] ?: emptyList() })
+        caSvc = svc
+        caSvcFor = c
+        svc
+    }
+
+    /**
+     * Code actions at the caret: quick fixes for the diagnostic under it, refactors, organize imports (pylsp-rope).
+     * The range is the selection when there is one, else the word under the caret, else the whole line.
+     * A request that failed says so with the reason; it never looks like an empty menu.
+     */
+    private fun lspCodeActions() {
+        val doc = docs.getOrNull(active) ?: return
+        if (doc.scope != "source.python") { toast("Code actions are Python-only for now"); return }
+        val ed = editor ?: return
+        val text = doc.content.toString()
+        val uri = lspUri(doc)
+        val range = caRange(ed)
+        toast("Asking language server...")
+        Thread {
+            try {
+                val c = clientFor(doc) ?: run { runOnUiThread { toast("Python language server did not start") }; return@Thread }
+                lspSync(c, uri, text, lspLangId(doc))
+                val svc = codeActionsFor(c)
+                when (val r = kotlinx.coroutines.runBlocking { svc.actions(uri, range) }) {
+                    is CodeActionResult.Actions -> runOnUiThread { showCodeActions(doc, text, uri, svc, r.actions) }
+                    CodeActionResult.None -> runOnUiThread { toast("No code actions here") }
+                    is CodeActionResult.Failed -> runOnUiThread { toast("Code actions failed: ${r.message}") }
+                }
+            } catch (t: Throwable) { runOnUiThread { toast("Code actions failed: ${t.message ?: t.javaClass.simpleName}") } }
+        }.start()
+    }
+
+    /** The menu of actions; an empty answer is handled before this, so the list is never empty here. */
+    private fun showCodeActions(doc: Doc, snapshot: String, uri: String, svc: LspCodeActions, acts: List<CodeAction>) {
+        val rows = acts.map { a ->
+            PRow(a.title + (a.kind?.let { k -> "   [" + k.substringAfterLast('.') + "]" } ?: "")) {
+                runCodeAction(doc, snapshot, uri, svc, a)
+            }
+        }
+        showList(rows, "${rows.size} code action" + (if (rows.size == 1) "" else "s"))
+    }
+
+    /** Resolves and applies one action off the UI thread. Other-file and file-operation results are refused like rename. */
+    private fun runCodeAction(doc: Doc, snapshot: String, uri: String, svc: LspCodeActions, action: CodeAction) {
+        Thread {
+            try {
+                val we = kotlinx.coroutines.runBlocking { svc.resolveEdit(uri, action) }
+                val plan = LspFeatures.renamePlan(we, uri)
+                val edits = plan.current
+                runOnUiThread {
+                    if (we == null) { toast("Nothing to apply (or the file changed; run it again)"); return@runOnUiThread }
+                    if (plan.unsupported.isNotEmpty()) { toast("This action needs file operations (${plan.unsupported.first()}); not applied"); return@runOnUiThread }
+                    if (plan.otherFiles.isNotEmpty()) {
+                        val names = plan.otherFiles.take(3).joinToString { it.substringAfterLast('/') } +
+                            if (plan.otherFiles.size > 3) " and ${plan.otherFiles.size - 3} more" else ""
+                        toast("This action also edits $names; not applied (cross-file edits are not supported yet)")
+                        return@runOnUiThread
+                    }
+                    if (edits.isNullOrEmpty()) { toast("This action has no edit for this file"); return@runOnUiThread }
+                    val applied = Fresh.ifUnchanged(snapshot, doc.content.toString()) {
+                        val out = LspFeatures.applyEdits(snapshot, edits)
+                        if (out != snapshot) { doc.content.replace(0, doc.content.length, out); toast("Applied: " + action.title) }
+                        else toast("No change")
+                    }
+                    if (applied == null) toast("Not applied: the file changed meanwhile. Run it again")
+                }
+            } catch (t: Throwable) { runOnUiThread { toast("Code action failed: ${t.message ?: t.javaClass.simpleName}") } }
+        }.start()
+    }
+
+    /** Selection, else the word at the caret, else the whole line, as an LSP range. */
+    private fun caRange(ed: CodeEditor): LspRange {
+        val c = ed.cursor
+        if (c.isSelected) {
+            val a = ed.text.indexer.getCharPosition(c.left)
+            val b = ed.text.indexer.getCharPosition(c.right)
+            return LspRange(LspPosition(a.line, a.column), LspPosition(b.line, b.column))
+        }
+        val line = c.leftLine.coerceIn(0, maxOf(0, ed.text.lineCount - 1))
+        val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { "" }
+        var a = c.leftColumn.coerceIn(0, lineText.length)
+        var b = a
+        while (a > 0 && (lineText[a - 1].isLetterOrDigit() || lineText[a - 1] == '_')) a--
+        while (b < lineText.length && (lineText[b].isLetterOrDigit() || lineText[b] == '_')) b++
+        if (a == b) { a = 0; b = lineText.length }
+        return LspRange(LspPosition(line, a), LspPosition(line, b))
     }
 
     private fun lspRename() {
