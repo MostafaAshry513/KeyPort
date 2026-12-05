@@ -335,7 +335,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Python: Rename Symbol", "F2") { lspRename() },
         Cmd("Python: Format Document", "Alt+Shift+F") { lspFormat() },
         Cmd("Settings: Open Settings", "") { showSettingsUi = true },
-        Cmd("Settings: Grant all-files access (terminal reads /sdcard)", "") { maybeAskAllFiles(true) },
+        Cmd(AllFilesAccess.PALETTE_LABEL, "") { maybeAskAllFiles(true) },
         Cmd("Settings: Show Welcome on launch (toggle)", "") { changeSettings { it.copy(showWelcome = !it.showWelcome) }; toast("Welcome on launch: " + (if (showWelcomeOn) "on" else "off")) },
         Cmd("File: Show Welcome", "") { showWelcomeTab() },
         Cmd("Preferences: Open Settings (JSON)", "Ctrl+,") { openSettings() },
@@ -1251,8 +1251,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 }
                                 if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
                                     Row(Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Folders look empty: the terminal needs All files access (permission).", color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                                        Text("Allow all files access", color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
+                                        Text(AllFilesAccess.BANNER_TEXT, color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                                        Text(AllFilesAccess.BANNER_LINK, color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
                                     }
                                 }
                                 androidx.compose.runtime.key(cur) {

@@ -4,6 +4,9 @@ package app.keyport.ide
 object AllFilesAccess {
     /** The prompt text. All files access covers read and write across shared storage, so it says so; other apps' private folders stay closed. */
     const val ASK_MESSAGE = "The terminal and file operations work on real paths, so KeyPort needs All files access. With it KeyPort can read and write files across shared storage, not only the project folder you picked. Other apps' private Android/data folders stay closed. If you decline, KeyPort keeps working in the folder you picked. You can change this later in Settings."
+    const val BANNER_TEXT = "Folders look empty: allow All files access to read and write shared storage."
+    const val BANNER_LINK = "Allow all files access"
+    const val PALETTE_LABEL = "Settings: Grant all-files access (read and write /sdcard, terminal and files)"
     fun shouldAsk(sdk: Int, granted: Boolean, fsPath: String?, alreadyAsked: Boolean): Boolean =
         sdk >= 30 && !granted && fsPath != null && !alreadyAsked
     fun needsBanner(sdk: Int, granted: Boolean, fsPath: String?): Boolean = sdk >= 30 && !granted && fsPath != null
