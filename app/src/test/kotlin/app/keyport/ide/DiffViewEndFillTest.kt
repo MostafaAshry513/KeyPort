@@ -76,10 +76,13 @@ class DiffViewEndFillTest {
         assertEquals("and that block is inside the final window, past the last full scroll", true, st.top > n - st.rows)
     }
 
-    /** A 20 line file with two changed lines, so n is 22 rows and the second change sits deep in the file. */
+    /**
+     * An 80 line file with a change near the top and one near the end, so the second change sits below the last full
+     * window at all three windows the pane measures (17, 13 and 11 rows) and the fixture really exercises the clamp.
+     */
     private fun changedState(): DiffViewState {
-        val base = (1..20).joinToString("\n") { "page %03d".format(it) } + "\n"
-        val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 015\n", "page 015 changed\n")
+        val base = (1..80).joinToString("\n") { "page %03d".format(it) } + "\n"
+        val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 078\n", "page 078 changed\n")
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
         val deadline = System.currentTimeMillis() + 5000
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
@@ -131,7 +134,7 @@ class DiffViewEndFillTest {
             val n = st.diff!!.rows.size
             st.rows = r
             repeat(6) { st.handleKey(key(KeyEvent.KEYCODE_PAGE_DOWN)) }
-            assertEquals("rows $r: repeated PgDn stops at the last full window", n - r, st.top)
+            assertEquals("rows $r: repeated PgDn stops at the last full window", maxOf(0, n - r), st.top)
             assertEquals("rows $r: that last screen is full", r, drawn(st))
             repeat(6) { st.handleKey(key(KeyEvent.KEYCODE_PAGE_UP)) }
             assertEquals("rows $r: PgUp from the bottom returns to the first row", 0, st.top)
