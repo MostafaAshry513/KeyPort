@@ -131,7 +131,8 @@ object WorkingDiffBuilder {
         return WorkingDiff(rows, added, removed, newFile)
     }
 
-    private fun noEolNote() = DiffRow(null, null, DiffKind.NOTE, "\\ No newline at end of file")
+    // The backslash is the marker column, as git prints it: the text itself carries no prefix.
+    private fun noEolNote() = DiffRow(null, null, DiffKind.NOTE, "No newline at end of file")
 
     private fun isBinary(text: String): Boolean {
         val n = minOf(text.length, BINARY_SCAN)

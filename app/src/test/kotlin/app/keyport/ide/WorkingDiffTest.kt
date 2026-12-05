@@ -82,7 +82,7 @@ class WorkingDiffTest {
     @Test fun missingFinalNewlineInBufferGetsGitNote() {
         val r = d("a\nb\n", "a\nb")
         assertEquals(listOf(DiffKind.CONTEXT, DiffKind.REMOVED, DiffKind.ADDED, DiffKind.NOTE), r.rows.map { it.kind })
-        assertEquals("\\ No newline at end of file", r.rows.last().text)
+        assertEquals("No newline at end of file", r.rows.last().text)
         assertEquals('\\', r.rows.last().marker)
         assertNull(r.rows.last().oldLine)
         assertNull(r.rows.last().newLine)
