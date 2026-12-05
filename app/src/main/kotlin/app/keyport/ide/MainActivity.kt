@@ -3534,9 +3534,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun showPreview() {
         val d = docs.getOrNull(active) ?: return
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
-        // Returns what to draw now (the old pane, or the top of the document on a first preview) and
-        // calls back with the parsed model; a result superseded by a newer preview is dropped.
-        preview = previewLoader.load(d.content.toString(), preview) { preview = it }
+        // Returns what to draw now (the old pane, or the top of the document on a first preview),
+        // calls back with the head as soon as it is parsed so the pane paints a screenful, then with
+        // the whole document. A result superseded by a newer preview is dropped either way.
+        preview = previewLoader.loadHead(d.content.toString(), preview,
+            onHead = { preview = it },
+            onReady = { preview = it })
     }
 
     private fun selectRange(a: Int, b: Int) {
