@@ -179,6 +179,16 @@ if mode=='count': print(len(rows)); sys.exit(0)
 if mode=='nums':
     nn=[int(re.match(r'(?:line|page) (\d+)',n[0]).group(1)) for n in rows]
     print((nn[0],nn[-1],len(nn)) if nn else (0,0,0)); sys.exit(0)
+if mode=='geom':
+    f0=[n for n in nodes if 'Esc close' in n[0]]
+    h0=[n for n in nodes if 'working tree vs HEAD' in n[0]]
+    if len(rows)<4 or not f0 or not h0: print('0 0 0 0 0'); sys.exit(1)
+    f0=f0[0]; h0=h0[0]
+    fc=[n for n in nodes if n[2]<=f0[2] and n[4]>=f0[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W]
+    hc=[n for n in nodes if n[2]<=h0[2] and n[4]>=h0[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W]
+    ft=min([n[2] for n in fc] or [f0[2]]); hb=max([n[4] for n in hc] or [h0[4]])
+    P=(rows[-1][2]-rows[0][2])/(len(rows)-1); L=ft-rows[0][2]
+    print('%d %d %d %.1f %d' % (hb,ft,L,P,len(rows))); sys.exit(0)
 f=[n for n in nodes if 'Esc close' in n[0]]
 if len(rows)<4 or not f:
     print('rows %d, footer %s: not enough to compare' % (len(rows),bool(f))); sys.exit(1)
@@ -202,27 +212,7 @@ nrows() { uirows "$OUT/$1.xml" count; }
 fitrows() { uirows "$OUT/$1.xml" fit; }
 openfile scroll.txt; diffopen rh10-rows
 N10=$(nrows rh10-rows)
-# Every row the pane draws has to be as tall as the rest, end above the footer, and the window has to fill the
-# list. A row shorter than the pitch was cut by the footer, which is what a fixed-dp allowance for the header and
-# footer does once the text grows with the scale. The waste is the list height minus the rows drawn: less than one
-# row means there was no room for another whole row, so the window is floor(list height / row height).
-fitrows() { python3 - "$OUT/$1.xml" <<'PYF'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-n=[(int(y1),int(y2)) for t,x1,y1,x2,y2 in re.findall(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) if re.match(r'line \d|page \d',t)]
-f=[int(y1) for t,x1,y1,x2,y2 in re.findall(r'text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x) if 'Esc close' in t]
-if len(n)<4 or not f:
-    print('rows %d, footer %s: not enough to compare' % (len(n), f)); sys.exit(1)
-pitch=(n[-1][0]-n[0][0])/(len(n)-1)
-short=[(i+1,y2-y1) for i,(y1,y2) in enumerate(n) if (y2-y1) < 0.9*pitch]
-under=n[-1][1] > f[0]
-waste=f[0]-n[0][0]-len(n)*pitch
-ok=(not short) and (not under) and 0 <= waste < pitch
-print('rows %d, pitch %.1fpx, last row bottom %d vs footer top %d, waste %.1fpx, short %s'
-      % (len(n), pitch, n[-1][1], f[0], waste, short if short else 'none'))
-sys.exit(0 if ok else 2)
-PYF
-}
+# fitrows() is the uirows fit mode above (rows from real row nodes, footer container, short-row tolerance).
 F10=$(fitrows rh10-rows); R10=$?
 adb shell settings put system font_scale 1.3; sleep 4; dump rh13-rows; shot rh13-rows
 N13=$(nrows rh13-rows)
@@ -233,7 +223,27 @@ F15=$(fitrows rh15-rows); R15=$?
 DOK=1; for r in "$R10" "$R13" "$R15"; do [ "$r" = 0 ] || DOK=0; done
 res ROWHEIGHT "font scale 1.3 and 1.5 fit fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && [ "$N15" -lt "$N13" ] && has 'working tree vs HEAD' rh10-rows && has 'working tree vs HEAD' rh15-rows && echo 1 || echo 0) "frames rh10-rows.png, rh13-rows.png and rh15-rows.png; rows at scale 1.0: $N10, at 1.3: $N13, at 1.5: $N15"
 res DFIT "at font scale 1.0, 1.3 and 1.5 every row the pane draws is whole, the last row ends above the footer, and the window fills the list" $DOK "1.0: $F10 | 1.3: $F13 | 1.5: $F15"
-res DLAND "landscape at font scale 1.0 is unchanged from ce92f5d: the same 18 rows and the same footer" $([ "$N10" = 18 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "rows at 1.0: $N10 (ce92f5d: 18); footer present: $(has 'Ctrl+R refresh' rh10-rows && echo yes || echo no)"
+# DLAND: landscape is unchanged where it is a claim about the layout, and the row count is a consequence of the geometry.
+# The count may drop from ce92f5d's 18 to 17 at 1.0, because 18 was the row the footer cut (DFIT failed on it), so it is
+# not compared with a number. At 1.0, 1.3 and 1.5 the drawn rows n must equal floor(L / P), with L the list height
+# (footer container top minus the first row top) and P the row pitch, both read from the dump. The chrome (header
+# bottom and footer container top at 1.0) is compared with tools/qa/diff_land_baseline.txt, three integers
+# "header_bottom footer_top list_height" read from a dump of the red build; without that file the row is MANUAL.
+geomline() { local g; g=$(uirows "$OUT/$1.xml" geom) || { echo "0 0 0 0 0"; return; }; echo "$g"; }
+read HB10 FT10 L10 P10 G10 <<<"$(geomline rh10-rows)"
+read HB13 FT13 L13 P13 G13 <<<"$(geomline rh13-rows)"
+read HB15 FT15 L15 P15 G15 <<<"$(geomline rh15-rows)"
+fl() { python3 -c "import math,sys; L,P,n=float(sys.argv[1]),float(sys.argv[2]),int(sys.argv[3]); print(1 if P>0 and n==math.floor((L+0.5)/P) else 0)" "$1" "$2" "$3"; }
+GOK=1; for t in "$L10 $P10 $G10" "$L13 $P13 $G13" "$L15 $P15 $G15"; do [ "$(fl $t)" = 1 ] || GOK=0; done
+GEOMTXT="1.0: L=$L10 P=$P10 n=$G10 floor=$(python3 -c "import math;print(math.floor(($L10+0.5)/$P10) if $P10>0 else 0)") | 1.3: L=$L13 P=$P13 n=$G13 | 1.5: L=$L15 P=$P15 n=$G15 | header bottom $HB10, footer top $FT10"
+BASEF=tools/qa/diff_land_baseline.txt
+if [ -f "$BASEF" ]; then
+  read BHB BFT BL <<<"$(cat $BASEF)"
+  CHROME=$(python3 -c "import sys; hb,ft,l,bhb,bft,bl=map(int,sys.argv[1:]); print(1 if abs(hb-bhb)<=2 and abs(ft-bft)<=2 and abs(l-bl)<=2 else 0)" "$HB10" "$FT10" "$L10" "$BHB" "$BFT" "$BL")
+  res DLAND "landscape chrome is unchanged against the baseline dump (header bottom, footer top and list height within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the count may drop from 18 to 17 because 18 was the row the footer cut" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "$GEOMTXT; baseline: header bottom $BHB, footer top $BFT, list $BL; chrome unchanged: $([ "$CHROME" = 1 ] && echo yes || echo no)"
+else
+  echo "| DLAND | landscape chrome unchanged against a baseline dump, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
+fi
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
 openfile nonl.txt; diffopen d04-fs13-base
