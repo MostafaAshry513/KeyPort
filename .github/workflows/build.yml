@@ -5,6 +5,12 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      expect_failure:
+        description: Run the unit-test/release step once for an intentional red-first test
+        required: false
+        default: false
+        type: boolean
 
 # A newer build on the same ref supersedes an older one still running.
 concurrency:
@@ -74,13 +80,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        # Robolectric downloads its android-all jar on first use and that download flakes on the runner, so a failed
-        # run is retried; the second attempt finds the jar cached. Assertions are untouched.
+          MAX_ATTEMPTS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.expect_failure == 'true' && '1' || '3' }}
+        # Intentional red-first runs can opt out of retries; other runs retain the cache-backed retries.
         run: |
-          for attempt in 1 2 3; do
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
             gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace && exit 0
             echo "attempt $attempt failed"
-            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then sleep $((attempt * 15)); fi
           done
           exit 1
 
