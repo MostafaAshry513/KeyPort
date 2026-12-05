@@ -106,13 +106,17 @@ object MdPreviewTest {
             val ui = Executors.newSingleThreadExecutor()
             val gate = CountDownLatch(1)
             var parseThread: Thread? = null
-            val loader = MdPreview.Loader({ r -> ui.execute(r) }, exec, { s ->
-                parseThread = Thread.currentThread()
-                // only the superseded pair touches the gate; the parse check's document must not open it
-                if (s.contains("Alpha")) gate.await(5, TimeUnit.SECONDS)
-                else if (s.contains("Beta")) gate.countDown()
-                Markdown.parse(s)
-            })
+            val loader = MdPreview.Loader(
+                executor = exec,
+                parse = { s ->
+                    parseThread = Thread.currentThread()
+                    // only the superseded pair touches the gate; the parse check's document must not open it
+                    if (s.contains("Alpha")) gate.await(5, TimeUnit.SECONDS)
+                    else if (s.contains("Beta")) gate.countDown()
+                    Markdown.parse(s)
+                },
+                mainPost = { r -> ui.execute(r) },
+            )
             val now = requiredChecks(caller, loader, { parseThread }, gate)
             check("parseNotOnCallingThread: parse off the calling thread, delivered on the hop",
                 now["parseNotOnCallingThread"] == true, { "$now" })
@@ -125,7 +129,7 @@ object MdPreviewTest {
         run {
             val neverRuns = Executor { }
             var delivered = 0
-            val loader = MdPreview.Loader(inline(), neverRuns)
+            val loader = MdPreview.Loader(executor = neverRuns, mainPost = inline())
             val shown = loader.load("# Title line\n\nsecond line\nthird", null) { delivered++ }
             check("firstPreviewNotBlank: a model is returned before any parse runs", delivered == 0)
             check("firstPreviewNotBlank: it is marked as the stand-in", shown.placeholder)
@@ -138,7 +142,7 @@ object MdPreviewTest {
         run {
             val neverRuns = Executor { }
             val previous = MdDisplay(listOf(MdRow.Para(listOf(MdPiece("already on screen")))))
-            val shown = MdPreview.Loader(inline(), neverRuns).load(doc(3000), previous) { }
+            val shown = MdPreview.Loader(executor = neverRuns, mainPost = inline()).load(doc(3000), previous) { }
             check("rePreviewKeepsPane: the previous model stays on screen", shown === previous, { "shown=$shown" })
         }
 
@@ -147,7 +151,8 @@ object MdPreviewTest {
             val exec = Executors.newSingleThreadExecutor()
             val gate = CountDownLatch(1)
             var delivered = 0
-            val loader = MdPreview.Loader(inline(), exec, { s -> gate.await(5, TimeUnit.SECONDS); Markdown.parse(s) })
+            val loader = MdPreview.Loader(executor = exec,
+                parse = { s -> gate.await(5, TimeUnit.SECONDS); Markdown.parse(s) }, mainPost = inline())
             loader.load(doc(2000), null) { delivered++ }
             loader.cancel()
             gate.countDown()
@@ -159,7 +164,7 @@ object MdPreviewTest {
         // ------------------------------------------------ the async model equals the sync one
         run {
             val exec = Executors.newSingleThreadExecutor()
-            val loader = MdPreview.Loader(inline(), exec)
+            val loader = MdPreview.Loader(executor = exec, mainPost = inline())
             val docs = listOf(
                 "# h1\n\npara **b** *i* `c` [l](u)\n",
                 "> quote\n> more\n\n- [x] done\n- [ ] todo\n\n1. one\n2. two\n",
@@ -180,7 +185,7 @@ object MdPreviewTest {
         // ------------------------------------------------ a big file does not block the tap
         run {
             val neverRuns = Executor { }
-            val loader = MdPreview.Loader(inline(), neverRuns)
+            val loader = MdPreview.Loader(executor = neverRuns, mainPost = inline())
             val big = doc(200_000)
             val t0 = System.nanoTime()
             val shown = loader.load(big, null) { }
@@ -196,7 +201,7 @@ object MdPreviewTest {
         // ------------------------------------------------ a parser that throws
         run {
             val exec = Executors.newSingleThreadExecutor()
-            val loader = MdPreview.Loader(inline(), exec, { throw IllegalStateException("boom") })
+            val loader = MdPreview.Loader(executor = exec, parse = { throw IllegalStateException("boom") }, mainPost = inline())
             var got: MdDisplay? = null
             val done = CountDownLatch(1)
             loader.load("# x", null) { got = it; done.countDown() }
@@ -204,6 +209,36 @@ object MdPreviewTest {
             check("parseThrowIsSurfaced: it is not the placeholder",
                 got != null && !got!!.placeholder && firstText(got!!).contains("boom"), { "got=$got" })
             shutdown(exec)
+        }
+
+        // ------------------------------------------------ the form a caller writes wires the hop
+        // `MdPreview.Loader { runOnUiThread(it) }` must bind the UI hop, not the parser. This block is
+        // also the compile-time guard: it does not compile if the hop stops being the last parameter.
+        run {
+            val ui = Executors.newSingleThreadExecutor()
+            var deliveredThread: Thread? = null
+            val done = CountDownLatch(1)
+            val loader = MdPreview.Loader { r -> ui.execute(r) }
+            loader.load("# x", null) { deliveredThread = Thread.currentThread(); done.countDown() }
+            check("trailingLambdaIsTheHop: the result arrives", await(done))
+            check("trailingLambdaIsTheHop: it arrives on the thread that lambda posts to",
+                deliveredThread != null && deliveredThread !== Thread.currentThread(), { "delivered=$deliveredThread" })
+            shutdown(ui)
+        }
+
+        // ------------------------------------------------ line breaks keep CommonMark meaning
+        run {
+            fun texts(s: String) = MdFlatten.pieces(Markdown.parseInline(s)).map { it.text }
+            check("softBreakIsASpace: a single newline renders as a space", texts("a\nb") == listOf("a", " ", "b"),
+                { "${texts("a\nb")}" })
+            check("hardBreakTwoSpaces: two trailing spaces still break the line", texts("a  \nb") == listOf("a", "\n", "b"),
+                { "${texts("a  \nb")}" })
+            check("hardBreakBackslash: a trailing backslash still breaks the line", texts("a\\\nb") == listOf("a", "\n", "b"),
+                { "${texts("a\\\nb")}" })
+            check("blankLineStartsAParagraph: two paragraphs, not one",
+                Markdown.parse("a\n\nb").size == 2, { "${Markdown.parse("a\n\nb")}" })
+            check("singleNewlineStaysOneParagraph: still one paragraph",
+                Markdown.parse("a\nb").size == 1, { "${Markdown.parse("a\nb")}" })
         }
 
         println("MdPreviewTest: $pass passed, $fail failed")

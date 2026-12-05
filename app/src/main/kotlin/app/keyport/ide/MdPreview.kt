@@ -135,15 +135,20 @@ object MdPreview {
     /**
      * Off-thread preview renderer.
      *
-     * @param mainPost delivers a runnable to the UI thread; the activity passes `runOnUiThread(it)`.
+     * [mainPost] is last on purpose: `MdPreview.Loader { runOnUiThread(it) }` is the form everyone
+     * writes, and with the hop anywhere but the last position that lambda binds to another parameter
+     * and the UI callback silently never runs on the UI thread. Tests and other callers can still name
+     * [executor] and [parse], which are the two a test overrides.
+     *
      * @param executor runs parse and flatten; one daemon thread by default so two previews cannot
      *   compete for CPU, and so results come back in the order they were asked for.
      * @param parse injected only by tests, to observe the thread the work runs on.
+     * @param mainPost delivers a runnable to the UI thread; the activity passes `runOnUiThread(it)`.
      */
     class Loader(
-        private val mainPost: (Runnable) -> Unit,
         private val executor: java.util.concurrent.Executor = defaultExecutor(),
         private val parse: (String) -> List<MdBlock> = Markdown::parse,
+        private val mainPost: (Runnable) -> Unit,
     ) : MdPreviewLoader {
 
         /** Bumped on every load and on cancel; a result is applied only if its number is still current. */
