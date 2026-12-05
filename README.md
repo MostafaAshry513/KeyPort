@@ -90,6 +90,7 @@ The full list, including find/replace, tree and terminal keys, is in [docs/KEYMA
 | Ctrl+J | Show / hide terminal panel |
 | Ctrl+Shift+R | Browse server files (SFTP) |
 | Alt+P / Alt+G | Quick-open / search remote files |
+| Alt+D | Diff view of the open file against HEAD |
 | Ctrl+Shift+G | Git status in a remote repository |
 | Ctrl+Shift+M | Problems |
 | Ctrl+Shift+V | Markdown preview |
