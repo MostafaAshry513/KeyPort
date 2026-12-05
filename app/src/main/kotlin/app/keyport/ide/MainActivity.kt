@@ -592,7 +592,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 val cmd = Tasks.runnerFromShebang(first, rp)
                 runOnUiThread {
                     if (cmd != null) runInTerminal(cmd, dir)
-                    else toast("No runner for ${doc.name}. Add a task in tasks.json")
+                    else toast(Tasks.noRunnerMessage(doc.name))
                 }
             }.start()
             return
@@ -601,14 +601,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val text = doc.content.toString()
         val firstLine = text.lineSequence().firstOrNull()
         if ((Tasks.runner(fileName) ?: Tasks.runnerFromShebang(firstLine, fileName)) == null) {
-            toast("No runner for ${doc.name}. Add a task in tasks.json"); return
+            toast(Tasks.noRunnerMessage(doc.name)); return
         }
         toast("Copying to the server and running...")
         Thread {
             try {
                 val dir = remoteRunDir()
                 val dest = "$dir/$fileName"
-                val cmd = Tasks.runner(dest) ?: Tasks.runnerFromShebang(firstLine, dest) ?: error("No runner for ${doc.name}")
+                val cmd = Tasks.runner(dest) ?: Tasks.runnerFromShebang(firstLine, dest) ?: error(Tasks.noRunnerMessage(doc.name))
                 remoteFs.write(dest, text)
                 runOnUiThread { runInTerminal(cmd, dir) }
             } catch (e: Throwable) { runOnUiThread { toast("Could not copy to the server: ${e.message}") } }

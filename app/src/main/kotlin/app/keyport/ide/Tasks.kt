@@ -108,6 +108,16 @@ object Tasks {
         return toks.joinToString(" ") + " " + shellQuote(path)
     }
 
+    /**
+     * Why a file cannot be run. The extension is the part the user can act on, so the message names it
+     * instead of the file name, and points at the one place a missing runner can be added.
+     */
+    fun noRunnerMessage(name: String): String {
+        val ext = if (name.contains('.')) name.substringAfterLast('.').lowercase() else ""
+        return if (ext.isEmpty()) "No runner for a file with no extension. Add a task in tasks.json"
+        else "No runner for .$ext. Add a task in tasks.json"
+    }
+
     private val pyFile = Regex("""File "([^"]+)", line (\d+)""")
     // \w is ASCII in Java unless UNICODE_CHARACTER_CLASS is set, and a path in a compiler message can
     // be Arabic: تقرير.py:12:5 has to become a link like any other path.
