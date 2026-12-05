@@ -74,8 +74,12 @@ sudo -u qa bash -c '
   for i in $(seq 1 60); do if [ $((i % 3)) = 0 ]; then echo "line $i edited"; else echo "line $i"; fi; done > scroll.txt
 '
 sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD | tail -6'
-# Landscape: the user works in landscape, so every frame below is a landscape frame.
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
+# Landscape: pin the display to the landscape phone the screenshot tests use (802x360 dp at xhdpi), so every
+# frame below is a landscape frame whatever the emulator's rotation setting does.
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
+adb shell wm size 1604x720; adb shell wm density 280; sleep 4
+# No soft keyboard in the frames: the harness types through adb, and an on-screen IME would cover the pane.
+for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 
 # --- the app's ssh key, authorized on the throwaway sshd (same path as the r04 rows) ---
 fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
@@ -92,13 +96,19 @@ tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
 # Open a file of the demo repo through the Remote palette (Ctrl+Shift+R): type the name, Enter opens it.
 CDONE=0
 openfile() { # name
-  cshift r; sleep 3
+  palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
   if [ "$CDONE" != 1 ]; then txt "diffdemo"; sleep 1; key enter; sleep 5; CDONE=1; fi
   txt "$1"; sleep 2; key enter; sleep 7
 }
 diffopen() { # frame -> opens the pane with Alt+G
   alt g; sleep 6; dump "$1"; shot "$1"
 }
+
+# 0. the frames are landscape (the display is 1604x720, so width > height)
+shot boot0
+W=$(python3 -c "import struct;d=open('$OUT/boot0.png','rb').read(33);print(struct.unpack('>I',d[16:20])[0])")
+H=$(python3 -c "import struct;d=open('$OUT/boot0.png','rb').read(33);print(struct.unpack('>I',d[20:24])[0])")
+res DIMS "the frames are landscape (width > height)" $([ "$W" -gt "$H" ] && echo 1 || echo 0) "frame ${W}x${H}"
 
 # 1. the palette entry, then Alt+G opening the pane, then Esc closing it
 cshift p; sleep 1; txt "Diff View"; sleep 2; dump p0; shot d00-palette
