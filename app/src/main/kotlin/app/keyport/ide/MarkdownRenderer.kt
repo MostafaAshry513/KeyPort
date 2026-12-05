@@ -296,7 +296,9 @@ class MarkdownParser {
                     if (s != null) { setext = if (s.groupValues[1][0] == '=') 1 else 2; i++; break }
                     if (startsBlock(l, null)) break
                 }
-                para.add(l.trim())
+                // keep trailing spaces: two of them are a hard line break, and the inline
+                // parser is the only thing that can see them
+                para.add(l.trimStart())
                 i++
             }
             // strip reference definitions at the start
@@ -308,7 +310,8 @@ class MarkdownParser {
                 para.removeAt(0)
             }
             if (para.isEmpty()) continue
-            val text = para.joinToString("\n")
+            // trim only the end of the paragraph, so inner lines keep the spaces that mean a break
+            val text = para.joinToString("\n").trimEnd()
             if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text)))
             else out.add(MdBlock.Paragraph(parseInline(text)))
         }
@@ -352,7 +355,7 @@ class MarkdownParser {
                     pendingBlank = 0
                     itemLines.add(l.substring(contentIndent))
                 } else if (pendingBlank == 0 && !startsBlock(l, null) && !reListMarker.containsMatchIn(l) && itemLines.last().isNotBlank()) {
-                    itemLines.add(l.trim()) // lazy continuation
+                    itemLines.add(l.trimStart()) // lazy continuation, trailing spaces kept for hard breaks
                 } else break
                 i++
             }

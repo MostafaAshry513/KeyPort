@@ -228,7 +228,9 @@ object MdPreviewTest {
 
         // ------------------------------------------------ line breaks keep CommonMark meaning
         run {
-            fun texts(s: String) = MdFlatten.pieces(Markdown.parseInline(s)).map { it.text }
+            // through the block parser, the path the preview uses, not parseInline
+            fun texts(s: String) = MdFlatten.display(Markdown.parse(s)).filterIsInstance<MdItem.Para>()
+                .flatMap { it.pieces }.map { it.text }
             check("softBreakIsASpace: a single newline renders as a space", texts("a\nb") == listOf("a", " ", "b"),
                 { "${texts("a\nb")}" })
             check("hardBreakTwoSpaces: two trailing spaces still break the line", texts("a  \nb") == listOf("a", "\n", "b"),
