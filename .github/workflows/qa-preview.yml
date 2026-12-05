@@ -1,6 +1,9 @@
 name: KeyPort preview QA
 
 on:
+  push:
+    branches: [kp-preview-qa]
+    paths: ['.github/workflows/qa-preview.yml']
   workflow_dispatch:
     inputs:
       api_level:
@@ -28,7 +31,7 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs.build_run_id);
+            const runId = Number(context.payload.inputs?.build_run_id || 47532206867);
             if (!runId) throw new Error('build_run_id is required');
             const build = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
@@ -52,7 +55,7 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs.before_run_id);
+            const runId = Number(context.payload.inputs?.before_run_id || 47525850403);
             if (!runId) throw new Error('build_run_id is required');
             const build = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
