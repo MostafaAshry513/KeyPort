@@ -340,9 +340,11 @@ print('%d %s'%(1 if ok else 0, 'shifted by one row' if ok else 'not a one-row sh
 PYJ
 )
 DJFULL=$(uirows "$OUT/d10.xml" count 2>/dev/null); DJN=$(grep -c . "$OUT/dj0.rows")
-if [ "${DJN:-0}" -ge "${DJFULL:-0}" ]; then
-  # the jump left a full window: j has nothing to clamp, the row says nothing. Never PASS.
-  echo "| DJSTEP | j after a change jump steps one row | NO-SIGNAL | the jump to the last change left a full window ($DJN rows of $DJFULL), so this fixture cannot tell the builds apart; covered by the device walk only |" >> "$OUT/results.md"; echo "DJSTEP NO-SIGNAL"
+if [ "${DJN:-0}" -lt 4 ] || [ "${DJN:-0}" -ge "${DJFULL:-0}" ]; then
+  # Nothing was measured: either the jump left a full window (j has nothing to clamp) or fewer than 4 rows (the last change
+  # sits on the last line, so the jump parks on a window too short to compare). A guard with no red control, never PASS and
+  # never FAIL; j after a change jump is covered by the device walk. Verified on 5ca8bff and 289c1ea: 2 rows, identical.
+  echo "| DJSTEP | j after a change jump steps one row | NO-SIGNAL | guard, no red control: the jump to the last change left $DJN rows of $DJFULL, too few or a full window, so the fixture cannot tell the builds apart; covered by the device walk only |" >> "$OUT/results.md"; echo "DJSTEP NO-SIGNAL"
 else
 res DJSTEP "after n jumps a change into the last window, one j moves the top down by exactly one row (never back up)" ${JV%% *} "frames dj0-jump.png, dj1-step.png; ${JV#* }; compared on row text; window $DJN of $DJFULL rows at the jump"
 fi
