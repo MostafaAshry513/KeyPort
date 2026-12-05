@@ -35,7 +35,7 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs?.build_run_id || 47550856180);
+            const runId = Number(context.payload.inputs.build_run_id);
             if (!runId) throw new Error('build_run_id is required');
             const build = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
@@ -60,8 +60,8 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs?.before_run_id || 47525850403);
-            if (!runId) throw new Error('build_run_id is required');
+            const runId = Number(context.payload.inputs.before_run_id);
+            if (!runId) throw new Error('before_run_id is required');
             const build = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
             if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
@@ -117,9 +117,21 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: |
-            bash tools/qa/preview_rows.sh "$(ls apk/*.apk | head -1)" preview-after; echo "AFTER_RC=$?" >> "$GITHUB_ENV"
+            # Each results.md names the APK this run installed, by bytes and by what the device reports, taken
+            # while adb still answers. This job installs the release APK, not the debug APK the split jobs use.
+            snap() { # results-dir apk label
+              f=$1/results.md; [ -f "$f" ] || return 0
+              { echo; echo "Tested build: $3"
+                echo "Tested APK: $(basename "$2") $(stat -c%s "$2") bytes sha256 $(sha256sum "$2" | cut -d' ' -f1)"
+                adb shell dumpsys package app.keyport.ide 2>/dev/null | grep -m1 versionCode | tr -d '\r' | sed 's/^ */Installed on the device: /'
+              } >> "$f"
+            }
+            after=$(ls apk/*.apk | head -1); before=$(ls apkb/*.apk | head -1)
+            bash tools/qa/preview_rows.sh "$after" preview-after; echo "AFTER_RC=$?" >> "$GITHUB_ENV"
+            snap preview-after "$after" "run ${{ steps.dl.outputs.run }}"
             adb uninstall app.keyport.ide >/dev/null 2>&1
-            bash tools/qa/preview_rows.sh "$(ls apkb/*.apk | head -1)" preview-before; echo "BEFORE_RC=$?" >> "$GITHUB_ENV"
+            bash tools/qa/preview_rows.sh "$before" preview-before; echo "BEFORE_RC=$?" >> "$GITHUB_ENV"
+            snap preview-before "$before" "run ${{ steps.dlb.outputs.run }}"
 
       - uses: actions/upload-artifact@v4
         if: always()
