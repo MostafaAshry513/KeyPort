@@ -828,6 +828,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var contentBottom by mutableStateOf(0)
     private var statusTop by mutableStateOf(0)
     private var tabBarBottom by mutableStateOf(0)
+    private var termChromeBottom by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
     private fun MenuBar(info: String? = null, tabs: (@androidx.compose.runtime.Composable () -> Unit)? = null) {
@@ -1236,6 +1237,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             if (showTerm) {
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
+                                Column(Modifier.fillMaxWidth().onGloballyPositioned { termChromeBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                                 Row(
                                     Modifier.fillMaxWidth().semantics(mergeDescendants = false) { if (focus == Focus.TERMINAL) stateDescription = "focused" }.background(if (focus == Focus.TERMINAL) Pal.sel else Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1254,6 +1256,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                         Text(AllFilesAccess.BANNER_TEXT, color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
                                         Text(AllFilesAccess.BANNER_LINK, color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
                                     }
+                                }
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -1334,7 +1337,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         Modifier.fillMaxSize().padding(start = 46.dp)
                             .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 // below the tab strip too, so the floating panel does not cover the tabs and their close buttons
-                                if (squeezed) 0.dp else (maxOf(menuBarBottom, tabBarBottom) - contentTop).coerceAtLeast(0).toDp()
+                                DrawerTop.px(squeezed, menuBarBottom, tabBarBottom, termChromeBottom, showTerm, contentTop).toDp()
                             })
                             .padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 if (statusTop <= contentTop) 0.dp else (contentBottom - statusTop).coerceAtLeast(0).toDp()
