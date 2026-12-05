@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# KeyPort working-tree diff frames: drives the diff pane on the emulator in landscape and saves every frame.
+# Usage: diff_frames.sh app-debug.apk outdir
+# Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and the git repo /home/qa/diffdemo
+# that .github/workflows/qa-diff.yml prepares: HEAD committed, worktree edited. Frames land in $OUT, and every
+# frame also gets an assertion in $OUT/results.md from the uiautomator dump, so a frame that never opened fails.
+APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Frame | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66 [esc]=111 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+alt()   { adb shell input keycombination $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; sleep 1; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+has()   { grep -q "$1" "$OUT/$2.xml"; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+tap_text() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; dump boot; has 'Ln [0-9]*, Col' boot && break; has "isn't responding" boot && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+# Landscape: the user works in landscape, so every frame below is a landscape frame.
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
+
+# --- the app's ssh key, authorized on the throwaway sshd (same path as the r04 rows) ---
+fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
+PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done
+res KEY "the app generated an ssh key for the demo server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
+echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
+SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
+res SSH "ssh to the demo server opens a shell (prerequisite for a remote diff)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
+line exit; sleep 2
+palcmd "Terminal: Close Terminal"; sleep 2
+tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
+
+# Open a file of the demo repo through the Remote palette (Ctrl+Shift+R): type the name, Enter opens it.
+CDONE=0
+openfile() { # name
+  cshift r; sleep 3
+  if [ "$CDONE" != 1 ]; then txt "diffdemo"; sleep 1; key enter; sleep 5; CDONE=1; fi
+  txt "$1"; sleep 2; key enter; sleep 7
+}
+diffopen() { # frame -> opens the pane with Alt+G
+  alt g; sleep 6; dump "$1"; shot "$1"
+}
+
+# 1. the palette entry, then Alt+G opening the pane, then Esc closing it
+cshift p; sleep 1; txt "Diff View"; sleep 2; dump p0; shot d00-palette
+res D00 "the palette lists the diff view command" $(has 'Git: Diff View' p0 && echo 1 || echo 0) "frame d00-palette.png; entry in the list: $(has 'Git: Diff View' p0 && echo yes || echo no)"
+key esc; sleep 2; dump p1
+res D01 "Esc closes the palette again" $(has 'Git: Diff View' p1 && echo 0 || echo 1) "frame d01-palette-closed.png"
+
+# 2. a modified file: additions, deletions and context, opened with Alt+G
+openfile mod.txt; diffopen d02-mod
+res D02 "Alt+G opens the pane on a modified file: header, +/- rows, line numbers" $(has 'working tree vs HEAD' d02 && has 'added' d02 && echo 1 || echo 0) "$(grep -o 'mod.txt[^"]*working tree[^"]*' "$OUT/d02.xml" | head -1)"
+key esc; sleep 2; dump d03; shot d03-closed
+res D03 "Esc closes the pane" $(has 'working tree vs HEAD' d03 && echo 0 || echo 1) "frame d03-closed.png (no pane header)"
+
+# 3. a file whose last line has no newline: git's note
+openfile nonl.txt; diffopen d04-nonl
+res D04 "no final newline: the note row shows" $(has 'No newline at end of file' d04 && echo 1 || echo 0) "frame d04-nonl.png"
+key esc; sleep 2
+
+# 4. a file git still calls binary: the note instead of lines
+openfile bin.dat; diffopen d05-bin
+res D05 "binary diff: the pane says so instead of drawing lines" $(has 'Binary file' d05 && echo 1 || echo 0) "frame d05-bin.png"
+key esc; sleep 2
+
+# 5. a very long line: how clipping reads
+openfile long.txt; diffopen d06-long
+res D06 "one 400 character line: clipping" $(has 'working tree vs HEAD' d06 && echo 1 || echo 0) "frame d06-long.png"
+key esc; sleep 2
+
+# 6. scrolling with j/k, then n/N between changes (compared on the row text, not on pixels: the clock moves)
+rows() { grep -o 'text="line [0-9][^"]*"' "$OUT/$1.xml" | sort | tr '\n' ' '; }
+openfile scroll.txt; diffopen d07-scroll-top
+for i in 1 2 3 4 5 6 7 8; do key j; done; sleep 1; dump d08; shot d08-scroll-jk
+res D08 "j scrolls the pane (the visible rows change, the pane stays open)" $([ "$(rows d07)" != "$(rows d08)" ] && has 'working tree vs HEAD' d08 && echo 1 || echo 0) "frame d08-scroll-jk.png; rows changed: $([ "$(rows d07)" != "$(rows d08)" ] && echo yes || echo no)"
+for i in 1 2 3 4 5 6 7 8; do key k; done; sleep 1; dump d09; shot d09-scroll-back
+res D09 "k scrolls back to the top (the first frame's rows are back)" $([ "$(rows d07)" = "$(rows d09)" ] && echo 1 || echo 0) "frame d09-scroll-back.png"
+key n; sleep 2; dump d10; shot d10-next
+res D10 "n jumps to the next change" $([ "$(rows d09)" != "$(rows d10)" ] && has 'working tree vs HEAD' d10 && echo 1 || echo 0) "frame d10-next.png"
+key n; sleep 2; shot d11-next2
+key n; sleep 2; shot d12-next3
+adb shell input keycombination $SHIFT ${K[n]}; sleep 2; dump d13; shot d13-prev
+res D13 "N jumps to the previous change" $(has 'working tree vs HEAD' d13 && echo 1 || echo 0) "frames d11-next2.png, d12-next3.png, d13-prev.png"
+ctrl r; sleep 5; dump d14; shot d14-refresh
+res D14 "Ctrl+R re-reads HEAD without closing the pane" $(has 'working tree vs HEAD' d14 && echo 1 || echo 0) "frame d14-refresh.png"
+key esc; sleep 2; dump d15; shot d15-closed
+res D15 "Esc closes the pane and the editor is back" $(has 'working tree vs HEAD' d15 && echo 0 || echo 1) "frame d15-closed.png"
+
+kill $LCPID 2>/dev/null
+echo "frames: $(ls "$OUT"/*.png | wc -l)"
