@@ -111,6 +111,9 @@ python3 - <<'PYX'
 import random
 random.seed(7)
 out=["# Preview Title\n"]
+# v5.1: soft and hard breaks at the top of the document, so the first screenshot can judge them
+# (the rest of the document is one source line per paragraph and exercises neither).
+out.append("\n## Breaks\n\nsoft break line one of one paragraph\nsoft break line two of the same paragraph\nsoft break line three of the same paragraph\n\nhard break line one  \nhard break line two after a hard break\n")
 i=0
 while sum(map(len,out))<330000:
     i+=1
@@ -197,6 +200,8 @@ key esc; gone pv7b 'Preview Title' >/dev/null
 cshift v; waitpane pv8 'Preview Title' 40 && P8=1 || P8=0
 res PV8 "second Ctrl+Shift+V after a close opens the preview again" $([ "$P8" = 1 ] && echo 1 || echo 0) "pv8.xml"
 key esc
+# v5.1: heap after the whole run, the OOM evidence lives here
+alive && { MI=$(adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|TOTAL PSS|TOTAL:" | tr -s ' ' | tr '\n' ';'); echo "| PV9 | heap after the run (informational) | MEASURE | $MI |" >> "$OUT/results.md"; } || echo "| PV9 | heap after the run (informational) | MEASURE | app not running |" >> "$OUT/results.md"
 echo "--- main-thread stalls in logcat (Skipped frames / ANR):" >> "$OUT/results.md"; grep -a "Skipped [0-9]* frames\|ANR in $PKG" "$OUT/logcat-full.txt" | cut -c1-160 | head -10 >> "$OUT/results.md"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then exit 1; fi

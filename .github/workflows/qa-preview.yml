@@ -3,7 +3,7 @@ name: KeyPort preview QA
 on:
   push:
     branches: [kp-preview-qa]
-    paths: ['.github/workflows/qa-preview.yml']
+    paths: ['.github/workflows/qa-preview.yml', 'tools/qa/preview_rows.sh']
   workflow_dispatch:
     inputs:
       api_level:
@@ -128,4 +128,4 @@ jobs:
         if: always()
         run: |
           { echo '## KeyPort Preview QA (after)'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat preview-after/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
-# run 1796483291 (v5.1 harness: root before logcat, framestats, app restart before PV7)
+# run 1796483291 (v5.1 harness: root before logcat, framestats, soft/hard break sample, heap row)
