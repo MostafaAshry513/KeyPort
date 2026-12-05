@@ -33,6 +33,7 @@ This file describes the keymap of the current `main` branch. Check the in-app co
 | Ctrl+Shift+F | Find in files |
 | Alt+P | Quick-open remote file (after SSH connect) |
 | Alt+G | Search remote files with grep (after SSH connect) |
+| Alt+D | Diff view: the open server file's working tree against HEAD (read-only) |
 | Ctrl+Shift+G | Git status / changes in remote repository |
 | Ctrl+Shift+M | Problems |
 | F12 / Shift+F12 | Python definition / references |
@@ -109,6 +110,22 @@ Open with `Ctrl+F` (find) or `Ctrl+H` (find and replace).
 | Esc | Cancel |
 
 The palette includes files (`Ctrl+P`), commands (`Ctrl+Shift+P`), local search (`Ctrl+Shift+F`), remote browse (`Ctrl+Shift+R`), remote quick-open (`Alt+P`), remote grep (`Alt+G`), Git status (`Ctrl+Shift+G`) and Problems (`Ctrl+Shift+M`). Remote actions need an SSH connection.
+
+## Diff view (Alt+D)
+
+The working tree of the open server file against HEAD, as git prints it: context lines, `+` and `-` markers, both line numbers, and git's notes for a binary file or a missing final newline. It reads only, and it needs a file from the SSH server folder, because a local folder has no git.
+
+| Keys | Action |
+| --- | --- |
+| Alt+D | Open the diff view of the active file (opens it again to re-read) |
+| J / K, Down / Up | Scroll one row |
+| PageDown / PageUp, Space | Scroll one page |
+| Home / End | First / last row |
+| N / Shift+N | Jump to the next / previous change |
+| Ctrl+R | Re-read HEAD without closing the pane |
+| Esc or Q | Close the pane |
+
+The pane also refreshes itself after the file is saved.
 
 ## Terminal
 
