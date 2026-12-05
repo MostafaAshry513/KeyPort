@@ -255,10 +255,19 @@ object DiffView {
                 Text(
                     (if (pos != null) "change ${pos.index}/${pos.count}   " else "") + (if (note.isNotEmpty()) "$note   " else "") + "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
                     color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp).onGloballyPositioned { c ->
-                        android.util.Log.i("KeyPortDiff",
-                            "footer top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
-                    },
+                    // Two nodes, because the footer has two tops. footerbox is the outer box the background paints, so it
+                    // is where the footer really starts; the text node sits 8 dp lower inside the padding, and reading
+                    // that one as the footer top counts the padding as list space.
+                    modifier = Modifier.fillMaxWidth().background(Pal.line)
+                        .onGloballyPositioned { c ->
+                            android.util.Log.i("KeyPortDiff",
+                                "footerbox top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
+                        }
+                        .padding(8.dp)
+                        .onGloballyPositioned { c ->
+                            android.util.Log.i("KeyPortDiff",
+                                "footer top=${c.positionInParent().y} heightPx=${c.size.height} density=${density.density} fontScale=${density.fontScale}")
+                        },
                 )
             }
         }
