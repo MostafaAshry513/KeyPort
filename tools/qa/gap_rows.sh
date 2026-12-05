@@ -437,6 +437,7 @@ PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_S
 res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, kpproj $KC. Then (all from the UI dump): drawer top node kpproj top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= kpproj top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (kpproj after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (kpproj nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
 # font scale 1.3 in portrait: the same chrome must stay whole with the drawer open
 adb shell settings put system font_scale 1.3; fresh; sleep 5
+texts f3-0 >/dev/null; read F3P x <<<"$(bx "$OUT/f3-0.xml" "$HDRP")"; [ "$F3P" = 1 ] || { ctrl j; sleep 4; }
 tapt f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-fs-denied-port-f13
 read F3H1 F3HL F3HT F3HR F3HB <<<"$(bx "$OUT/fs-f13.xml" "$HDRP")"
 read F3B1 F3BL F3BT F3BR F3BB <<<"$(bx "$OUT/fs-f13.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
