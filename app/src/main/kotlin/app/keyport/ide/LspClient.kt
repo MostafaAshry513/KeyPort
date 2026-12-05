@@ -103,8 +103,60 @@ object LspFraming {
         return String(buf, Charsets.UTF_8)
     }
 
-    private fun readLine(input: InputStream): String? {
+    /**
+     * Like [read], but a corrupt header block does not end the stream: it is reported through [onCorruptFrame] and
+     * skipped by scanning forward to the next `Content-Length` header, so messages after it still arrive. Returns null
+     * only at EOF. Frames are already lost once framing is corrupt; this loses one frame instead of all the rest.
+     */
+    fun readResilient(input: InputStream, onCorruptFrame: (String) -> Unit = {}): String? {
+        var prefix = ""
+        while (true) {
+            var length = -1
+            while (true) {
+                val line = readLine(input, prefix) ?: return null
+                prefix = ""
+                if (line.isEmpty()) break
+                val idx = line.indexOf(':')
+                if (idx > 0 && line.substring(0, idx).trim().equals("Content-Length", true)) {
+                    length = line.substring(idx + 1).trim().toIntOrNull() ?: -1
+                }
+            }
+            if (length < 0 || length > 32 * 1024 * 1024) {
+                onCorruptFrame("header block without a usable Content-Length")
+                prefix = skipToHeader(input) ?: return null
+                continue
+            }
+            val buf = ByteArray(length)
+            var got = 0
+            while (got < length) {
+                val n = input.read(buf, got, length - got)
+                if (n < 0) return null
+                got += n
+            }
+            return String(buf, Charsets.UTF_8)
+        }
+    }
+
+    /** Consumes bytes up to and including the next `Content-Length` marker; returns the consumed text, or null at EOF. */
+    private fun skipToHeader(input: InputStream): String? {
+        val marker = "content-length"
+        var matched = 0
+        while (true) {
+            val c = input.read()
+            if (c < 0) return null
+            val ch = c.toChar().lowercaseChar()
+            matched = when {
+                ch == marker[matched] -> matched + 1
+                ch == marker[0] -> 1
+                else -> 0
+            }
+            if (matched == marker.length) return "Content-Length"
+        }
+    }
+
+    private fun readLine(input: InputStream, prefix: String = ""): String? {
         val b = ByteArrayOutputStream()
+        if (prefix.isNotEmpty()) b.write(prefix.toByteArray(Charsets.US_ASCII))
         while (true) {
             val c = input.read()
             if (c < 0) return if (b.size() == 0) null else b.toString("US-ASCII")
@@ -371,9 +423,10 @@ class LspClient(
         try {
             while (true) {
                 val body = LspFraming.read(t.input) ?: break
-                try { dispatch(body) } catch (_: Exception) { /* ignore malformed message */ }
+                // Throwable, not Exception: an Error here would kill the reader and (on Android) the process.
+                try { dispatch(body) } catch (_: Throwable) { /* ignore malformed message */ }
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         }
         if (transport === t) handleDisconnect()
     }
@@ -425,7 +478,7 @@ class LspClient(
     }
 
     companion object {
-        /** Applies one [TextChange] to [text] (UTF-16 columns, '\n' line breaks). Positions past the end are clamped. */
+        /** Applies one [TextChange] to [text] (UTF-16 columns; "\n", "\r\n" and lone "\r" are line breaks). Positions past the end are clamped. */
         fun applyChange(text: String, c: TextChange): String {
             val s = offsetOf(text, c.startLine, c.startCol)
             val e = maxOf(s, offsetOf(text, c.endLine, c.endCol))
@@ -436,12 +489,19 @@ class LspClient(
             var off = 0
             var l = 0
             while (l < line) {
-                val nl = text.indexOf('\n', off)
+                val nl = lineBreak(text, off)
                 if (nl < 0) return text.length
-                off = nl + 1; l++
+                off = nl + (if (text[nl] == '\r' && nl + 1 < text.length && text[nl + 1] == '\n') 2 else 1); l++
             }
-            val lineEnd = text.indexOf('\n', off).let { if (it < 0) text.length else it }
+            val lineEnd = lineBreak(text, off).let { if (it < 0) text.length else it }
             return minOf(off + maxOf(col, 0), lineEnd)
+        }
+
+        /** Index of the next '\n' or '\r' at or after [from], or -1. */
+        private fun lineBreak(text: String, from: Int): Int {
+            var i = from
+            while (i < text.length) { val ch = text[i]; if (ch == '\n' || ch == '\r') return i; i++ }
+            return -1
         }
 
         private fun pos(o: Any?): LspPosition? {

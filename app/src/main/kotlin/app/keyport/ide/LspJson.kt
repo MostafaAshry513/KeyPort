@@ -5,13 +5,25 @@ package app.keyport.ide
  * (no org.json, no kotlinx). Values: Map<String, Any?>, List<Any?>, String, Long, Double, Boolean, null.
  */
 object LspJson {
+    /** Maximum array/object nesting accepted (a hostile or broken server must not overflow the stack). */
+    const val MAX_DEPTH = 256
+
+    /** Throws only IllegalArgumentException for any malformed or too deeply nested input. */
     fun parse(s: String): Any? {
         val p = P(s)
-        p.ws()
-        val v = p.value()
-        p.ws()
-        if (p.i != s.length) throw IllegalArgumentException("Trailing JSON data at ${p.i}")
-        return v
+        try {
+            p.ws()
+            val v = p.value()
+            p.ws()
+            if (p.i != s.length) throw IllegalArgumentException("Trailing JSON data at ${p.i}")
+            return v
+        } catch (e: NumberFormatException) {
+            throw IllegalArgumentException("Malformed JSON number", e)
+        } catch (e: IllegalArgumentException) {
+            throw e
+        } catch (e: RuntimeException) { // IndexOutOfBounds / NumberFormat on truncated input
+            throw IllegalArgumentException("Malformed JSON: ${e.javaClass.simpleName}", e)
+        }
     }
 
     fun write(v: Any?): String = StringBuilder().also { w(it, v) }.toString()
@@ -62,6 +74,7 @@ object LspJson {
 
     private class P(val s: String) {
         var i = 0
+        var depth = 0
         fun ws() { while (i < s.length && s[i].isWhitespace()) i++ }
         fun value(): Any? {
             ws()
@@ -108,6 +121,10 @@ object LspJson {
             }
         }
         fun arr(): List<Any?> {
+            if (++depth > MAX_DEPTH) throw IllegalArgumentException("JSON nested deeper than $MAX_DEPTH")
+            try { return arr0() } finally { depth-- }
+        }
+        fun arr0(): List<Any?> {
             i++
             val out = ArrayList<Any?>()
             ws()
@@ -118,6 +135,10 @@ object LspJson {
             }
         }
         fun obj(): Map<String, Any?> {
+            if (++depth > MAX_DEPTH) throw IllegalArgumentException("JSON nested deeper than $MAX_DEPTH")
+            try { return obj0() } finally { depth-- }
+        }
+        fun obj0(): Map<String, Any?> {
             i++
             val out = LinkedHashMap<String, Any?>()
             ws()
