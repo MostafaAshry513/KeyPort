@@ -35,4 +35,25 @@ class DiffViewRowHeightTest {
         assertTrue("the row window has to be measured where the rows are laid out",
             Regex("""BoxWithConstraints\(Modifier\.weight\(1f\)""").containsMatchIn(s))
     }
+
+    /**
+     * DFIT at font scale 1.0: the pane fitted 18 rows into a list that holds 17 whole ones. 18.sp is a fractional
+     * number of pixels at every density, so a window of floor(dp height / dp row) rows stacks fractional row heights
+     * and the last row runs past the list edge, where the footer slices its glyphs (rh10-rows.png, row 18).
+     *
+     * The row has to be a whole number of pixels and the window floor(list px / row px), so no row can ever be cut.
+     */
+    @Test fun theRowWindowFloorsWholePixelRowsSoTheLastRowIsNeverCut() {
+        val s = src()
+        assertTrue("the window may not be divided in dp: a dp row height is fractional in pixels",
+            !Regex("""maxHeight\s*/\s*lineH""").containsMatchIn(s))
+        assertTrue("the list height has to be measured in pixels",
+            Regex("""val listPx = with\(density\) \{ maxHeight\.toPx\(\) \}\.toInt\(\)""").containsMatchIn(s))
+        assertTrue("the row height has to be a whole number of pixels",
+            Regex("""val rowPx = with\(density\) \{ lineH\.toPx\(\) \}\.toInt\(\)\.coerceAtLeast\(1\)""").containsMatchIn(s))
+        assertTrue("the window must be the list pixels divided by the whole-pixel row height",
+            Regex("""maxOf\(1, listPx / rowPx\)""").containsMatchIn(s))
+        assertTrue("every row must be laid out at that same whole-pixel height",
+            Regex("""\.height\(rowH\)""").containsMatchIn(s))
+    }
 }
