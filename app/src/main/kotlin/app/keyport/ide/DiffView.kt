@@ -123,8 +123,10 @@ class DiffViewState(
         when (e.keyCode) {
             KeyEvent.KEYCODE_ESCAPE -> closeRequested = true
             KeyEvent.KEYCODE_Q -> if (!e.isCtrlPressed && !e.isAltPressed) closeRequested = true
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> scrollTo(top + 1)
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> scrollTo(top - 1)
+            // j and k step one row directly, not through the scroll clamp: after a change jump the view can sit below
+            // the last full window, where the clamp holds the view still instead of stepping it down one row.
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> top = minOf(top + 1, maxOf(0, (diff?.rows?.size ?: 1) - 1))
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> top = maxOf(0, top - 1)
             KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> scrollTo(top + page)
             KeyEvent.KEYCODE_PAGE_UP -> scrollTo(top - page)
             KeyEvent.KEYCODE_MOVE_HOME -> scrollTo(0)
