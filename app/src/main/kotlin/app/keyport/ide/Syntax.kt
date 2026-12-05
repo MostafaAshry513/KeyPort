@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import android.content.Context
+import android.util.Log
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.Language
 import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
@@ -8,10 +9,13 @@ import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.model.DefaultGrammarDefinition
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import org.eclipse.tm4e.core.registry.IGrammarSource
 import org.eclipse.tm4e.core.registry.IThemeSource
+import java.io.FileNotFoundException
 
 /** TextMate syntax highlighting and themes, loaded from assets/textmate. */
 object Syntax {
@@ -62,9 +66,61 @@ object Syntax {
         FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
         loadTheme(if (initialTheme in themes) initialTheme else themes[0])
         ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
-        GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
-        runCatching { GrammarRegistry.getInstance().loadGrammars("textmate/languages-extra.json") }
+        // One entry at a time: a broken grammar costs that language only, not every grammar listed
+        // after it in the index.
+        runCatching { loadGrammarIndex("textmate/languages.json") }
+        runCatching { loadGrammarIndex("textmate/languages-extra.json") }
         ready = true
+    }
+
+    /** One index entry that did not load, with enough detail to find it in the index. */
+    data class GrammarLoadFailure(val name: String, val scopeName: String, val grammar: String, val reason: String)
+
+    /** What one index load produced: the scopes that registered, and the entries that did not. */
+    data class GrammarLoadResult(val loaded: List<String>, val failures: List<GrammarLoadFailure>)
+
+    private fun grammarSource(path: String): IGrammarSource {
+        val stream = FileProviderRegistry.getInstance().tryGetInputStream(path)
+            ?: throw FileNotFoundException(path)
+        return IGrammarSource.fromInputStream(stream, path, null)
+    }
+
+    /**
+     * Loads a grammar index one entry at a time. GrammarRegistry throws on a grammar file that is not
+     * there and on a scopeName that disagrees with the index; loading the whole list in one call puts
+     * that throw in the caller, so one bad entry silently drops every grammar listed after it. Here
+     * a bad entry is recorded, logged with its name and reason, and the next entry still loads.
+     */
+    fun loadGrammarIndex(path: String): GrammarLoadResult {
+        val text = FileProviderRegistry.getInstance().tryGetInputStream(path)
+            ?.use { it.readBytes().toString(Charsets.UTF_8) }
+            ?: return GrammarLoadResult(emptyList(), listOf(GrammarLoadFailure("", "", path, "index file not found")))
+        val root = runCatching { MiniJson.parse(text) }.getOrNull()
+        val entries = (root as? Map<*, *>)?.get("languages") as? List<*>
+            ?: return GrammarLoadResult(emptyList(), listOf(GrammarLoadFailure("", "", path, "index has no languages list")))
+        val loaded = ArrayList<String>()
+        val failures = ArrayList<GrammarLoadFailure>()
+        for (entry in entries) {
+            val map = entry as? Map<*, *> ?: continue
+            val name = map["name"] as? String ?: "?"
+            val scope = map["scopeName"] as? String ?: ""
+            val grammar = map["grammar"] as? String ?: ""
+            val config = map["languageConfiguration"] as? String
+            try {
+                val source = grammarSource(grammar)
+                val definition = if (config != null) {
+                    DefaultGrammarDefinition.withLanguageConfiguration(source, config, name, scope)
+                } else {
+                    DefaultGrammarDefinition.withGrammarSource(source, name, scope)
+                }
+                GrammarRegistry.getInstance().loadGrammar(definition)
+                loaded.add(scope)
+            } catch (t: Throwable) {
+                failures.add(GrammarLoadFailure(name, scope, grammar, t.toString()))
+                Log.w("KeyPortSyntax", "grammar $name ($scope) from $grammar did not load: ${t.message}", t)
+            }
+        }
+        return GrammarLoadResult(loaded, failures)
     }
 
     fun setTheme(name: String) {

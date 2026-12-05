@@ -1,15 +1,20 @@
 package app.keyport.ide
 
+import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
+import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
+import io.github.rosemoe.sora.langs.textmate.registry.provider.FileResolver
 import org.eclipse.tm4e.core.grammar.IStateStack
 import org.eclipse.tm4e.core.grammar.IToken
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import java.io.InputStream
 import java.time.Duration
 
 /**
@@ -380,5 +385,40 @@ class GrammarSmokeTest {
         }
 
         assertTrue("index and assets disagree:\n$problems", problems.isEmpty())
+    }
+    /** Serves one synthetic index file and nothing else, so the test can build a broken index. */
+    private class TextIndexResolver(private val path: String, private val body: String) : FileResolver {
+        override fun resolveStreamByPath(path: String): InputStream? =
+            if (path == this.path) body.byteInputStream() else null
+    }
+
+    /**
+     * The silent-drop path: GrammarRegistry throws on a grammar file that is not there and on a
+     * scopeName that disagrees with the index, and Syntax.init used to wrap the whole index in
+     * runCatching, so one bad entry took every grammar listed after it down with it and nothing said
+     * so. This index has two broken entries followed by two good ones; the good ones must still load.
+     */
+    @Test
+    fun aBrokenEntryCostsOnlyThatEntry() {
+        val assets = RuntimeEnvironment.getApplication().assets
+        FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(assets))
+        val index = "test/broken-index.json"
+        val body = """
+            {"languages":[
+              {"grammar":"textmate/does/not/exist.tmLanguage.json","name":"gone","scopeName":"source.gone"},
+              {"grammar":"textmate/languages-extra/go/go.tmLanguage.json","name":"mismatch","scopeName":"source.mismatch"},
+              {"grammar":"textmate/languages-extra/toml/toml.tmLanguage.json","name":"toml-after","scopeName":"source.toml"},
+              {"grammar":"textmate/languages-extra/sql/sql.tmLanguage.json","name":"sql-after","scopeName":"source.sql"}
+            ]}
+        """.trimIndent()
+        FileProviderRegistry.getInstance().addFileProvider(TextIndexResolver(index, body))
+
+        val result = Syntax.loadGrammarIndex(index)
+
+        assertEquals("the entries after the broken ones still loaded", listOf("source.toml", "source.sql"), result.loaded)
+        assertEquals("only the two broken entries failed", listOf("source.gone", "source.mismatch"), result.failures.map { it.scopeName })
+        assertTrue("every failure carries a reason", result.failures.all { it.reason.isNotBlank() })
+        assertNotNull("source.toml did not register", GrammarRegistry.getInstance().findGrammar("source.toml"))
+        assertNotNull("source.sql did not register", GrammarRegistry.getInstance().findGrammar("source.sql"))
     }
 }
