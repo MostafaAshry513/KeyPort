@@ -9,6 +9,9 @@ package app.keyport.ide
  *   val plain  = Markdown.plainText(spans)
  */
 
+/** Sentinel for a bracket match not computed yet (any real value is >= -1). */
+private const val UNKNOWN = -2
+
 sealed class MdSpan {
     data class Text(val text: String) : MdSpan()
     data class Bold(val children: List<MdSpan>) : MdSpan()
@@ -293,7 +296,9 @@ class MarkdownParser {
                     if (s != null) { setext = if (s.groupValues[1][0] == '=') 1 else 2; i++; break }
                     if (startsBlock(l, null)) break
                 }
-                para.add(l.trim())
+                // keep trailing spaces: two of them are a hard line break, and the inline
+                // parser is the only thing that can see them
+                para.add(l.trimStart())
                 i++
             }
             // strip reference definitions at the start
@@ -305,7 +310,8 @@ class MarkdownParser {
                 para.removeAt(0)
             }
             if (para.isEmpty()) continue
-            val text = para.joinToString("\n")
+            // trim only the end of the paragraph, so inner lines keep the spaces that mean a break
+            val text = para.joinToString("\n").trimEnd()
             if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text)))
             else out.add(MdBlock.Paragraph(parseInline(text)))
         }
@@ -349,7 +355,7 @@ class MarkdownParser {
                     pendingBlank = 0
                     itemLines.add(l.substring(contentIndent))
                 } else if (pendingBlank == 0 && !startsBlock(l, null) && !reListMarker.containsMatchIn(l) && itemLines.last().isNotBlank()) {
-                    itemLines.add(l.trim()) // lazy continuation
+                    itemLines.add(l.trimStart()) // lazy continuation, trailing spaces kept for hard breaks
                 } else break
                 i++
             }
@@ -385,7 +391,51 @@ class MarkdownParser {
     private fun isPunctOrSpace(c: Char?) = c == null || c.isWhitespace()
     private fun isAlnum(c: Char?) = c != null && c.isLetterOrDigit()
 
+    /**
+     * Per-string memo so many unclosed delimiters in one paragraph do not rescan to the end each time
+     * (that was quadratic). A failed forward search from position p also fails from any later position, so
+     * the smallest failing start is enough; that shortcut is only taken when the stretch in between holds no
+     * backslash or backtick, the two characters that make a scan skip ahead and break the implication.
+     * [br] maps each '[' to its matching ']' (or -1), filled by the same walk an anchored scan would take.
+     */
+    private class Memo(val s: String) {
+        val bt = HashMap<Int, Int>()
+        val em = HashMap<Int, Int>()
+        var tilde = Int.MAX_VALUE
+        var gt = Int.MAX_VALUE
+        var br: IntArray? = null
+        private var skipPre: IntArray? = null
+
+        /** Number of '\\' or '`' characters in s[0, to). */
+        fun skipCount(to: Int): Int {
+            var p = skipPre
+            if (p == null) {
+                val a = IntArray(s.length + 1)
+                var c = 0
+                for (k in s.indices) {
+                    if (s[k] == '\\' || s[k] == '`') c++
+                    a[k + 1] = c
+                }
+                skipPre = a
+                p = a
+            }
+            return p[to]
+        }
+    }
+
+    /** True when s[from, to) holds no backslash and no backtick, so a scan from [from] walks every index. */
+    private fun skipFree(mm: Memo?, from: Int, to: Int): Boolean =
+        mm == null || mm.skipCount(to) == mm.skipCount(from)
+    private var memoCur: Memo? = null
+    private fun memoFor(s: String): Memo? = memoCur?.takeIf { it.s === s }
+
     private fun inline(s: String, depth: Int): List<MdSpan> {
+        val prev = memoCur
+        memoCur = Memo(s)
+        try { return inlineImpl(s, depth) } finally { memoCur = prev }
+    }
+
+    private fun inlineImpl(s: String, depth: Int): List<MdSpan> {
         val out = ArrayList<MdSpan>()
         val buf = StringBuilder()
         fun flush() {
@@ -442,7 +492,9 @@ class MarkdownParser {
                     } else { buf.append(c); i++ }
                 }
                 c == '<' -> {
-                    val close = s.indexOf('>', i + 1)
+                    val mm = memoFor(s)
+                    val close = if (mm != null && i + 1 >= mm.gt) -1 else s.indexOf('>', i + 1)
+                    if (close < 0 && mm != null && i + 1 < mm.gt) mm.gt = i + 1
                     val inner = if (close > 0) s.substring(i + 1, close) else ""
                     if (close > 0 && (Regex("^[a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^\\s<>]*$").matches(inner))) {
                         flush(); out.add(MdSpan.Link(listOf(MdSpan.Text(inner)), inner)); i = close + 1
@@ -460,7 +512,9 @@ class MarkdownParser {
                     } else { buf.append(c); i++ }
                 }
                 c == '~' && s.startsWith("~~", i) -> {
-                    val close = s.indexOf("~~", i + 2)
+                    val mm = memoFor(s)
+                    val close = if (mm != null && i + 2 >= mm.tilde) -1 else s.indexOf("~~", i + 2)
+                    if (close < 0 && mm != null && i + 2 < mm.tilde) mm.tilde = i + 2
                     if (close > i + 2 && !s[i + 2].isWhitespace() && !s[close - 1].isWhitespace()) {
                         flush(); out.add(MdSpan.Strike(inline(s.substring(i + 2, close), depth + 1))); i = close + 2
                     } else { buf.append("~~"); i += 2 }
@@ -474,7 +528,12 @@ class MarkdownParser {
                     var handled = false
                     if (canOpen && depth < 12) {
                         val take = minOf(run, 3)
-                        val close = findEmphClose(s, i + run, c, take)
+                        val mm = memoFor(s)
+                        val key = c.code * 8 + take
+                        val bad = mm?.em?.get(key)
+                        val skipOk = bad != null && skipFree(mm, bad, i + run)
+                        val close = if (bad != null && i + run >= bad && skipOk) -1 else findEmphClose(s, i + run, c, take)
+                        if (close < 0 && mm != null && (bad == null || i + run < bad || !skipOk)) mm.em[key] = minOf(bad ?: Int.MAX_VALUE, i + run)
                         if (close >= 0) {
                             val inner = inline(s.substring(i + run, close), depth + 1)
                             var closeRun = 0
@@ -505,6 +564,17 @@ class MarkdownParser {
     }
 
     private fun findBacktickClose(s: String, from: Int, len: Int): Int {
+        val mm = memoFor(s)
+        val bad = mm?.bt?.get(len)
+        // every caller passes a position just past a whole run of backticks, which is what makes the
+        // "failed from here, so failed from any later start" shortcut hold; keep the check for safety
+        if (bad != null && from >= bad && (from >= s.length || s[from] != '`')) return -1
+        val r = scanBacktickClose(s, from, len)
+        if (r < 0 && mm != null && (bad == null || from < bad)) mm.bt[len] = from
+        return r
+    }
+
+    private fun scanBacktickClose(s: String, from: Int, len: Int): Int {
         var i = from
         while (i < s.length) {
             if (s[i] == '`') {
@@ -545,14 +615,27 @@ class MarkdownParser {
         return -1
     }
 
-    private class LinkRes(val text: String, val url: String, val title: String?, val end: Int)
-
-    /** s[at] == '['. Returns the link/image pieces or null. */
-    private fun parseLinkAt(s: String, at: Int): LinkRes? {
+    /**
+     * Index of the ']' matching the '[' at [at] (same rules as a left-to-right scan: escapes and code spans
+     * skipped), or -1. One walk from [at] also settles the match of every '[' it passes, so a paragraph full
+     * of brackets costs one pass instead of one scan per bracket.
+     */
+    private fun matchBracket(s: String, at: Int): Int {
+        val mm = memoFor(s)
         val n = s.length
-        var depth = 0
+        if (mm == null) return walkBrackets(s, at, null, at)
+        var tab = mm.br
+        if (tab == null) { tab = IntArray(n) { UNKNOWN }; mm.br = tab }
+        if (tab[at] != UNKNOWN) return tab[at]
+        return walkBrackets(s, at, tab, at)
+    }
+
+    /** Walks from the '[' at [at] the way an anchored scan would, recording every match it meets in [tab]. */
+    private fun walkBrackets(s: String, at: Int, tab: IntArray?, target: Int): Int {
+        val n = s.length
+        val stack = ArrayList<Int>()
         var i = at
-        var close = -1
+        var result = -1
         while (i < n) {
             val c = s[i]
             if (c == '\\') { i += 2; continue }
@@ -563,10 +646,25 @@ class MarkdownParser {
                 i = if (cl < 0) i + r else cl + r
                 continue
             }
-            if (c == '[') depth++
-            else if (c == ']') { depth--; if (depth == 0) { close = i; break } }
+            if (c == '[') stack.add(i)
+            else if (c == ']' && stack.isNotEmpty()) {
+                val open = stack.removeAt(stack.size - 1)
+                if (tab != null) tab[open] = i
+                if (open == target) result = i
+                if (stack.isEmpty()) return result
+            }
             i++
         }
+        for (p in stack) if (tab != null) tab[p] = -1
+        return if (tab != null) tab[target] else -1
+    }
+
+    private class LinkRes(val text: String, val url: String, val title: String?, val end: Int)
+
+    /** s[at] == '['. Returns the link/image pieces or null. */
+    private fun parseLinkAt(s: String, at: Int): LinkRes? {
+        val n = s.length
+        val close = matchBracket(s, at)
         if (close < 0) return null
         val text = s.substring(at + 1, close)
         val after = close + 1

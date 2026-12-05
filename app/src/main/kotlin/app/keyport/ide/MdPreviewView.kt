@@ -1,0 +1,153 @@
+package app.keyport.ide
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * Draws the flattened display model from MdPreview, one item at a time, in a lazy list.
+ *
+ * This is the part that keeps a large document off the heap: the document lives as [MdItem] data and
+ * only the items on screen ever become Compose nodes, so opening a 330 KB file costs the same number
+ * of nodes as opening a small one. The previous version put every block into a scrolling Column, which
+ * is what ran the process out of memory after a few opens.
+ *
+ * [Controller] exists so the activity's existing preview keys (J/K, page, home/end) can drive a lazy
+ * list, which owns its own scroll state.
+ */
+object MdPreviewView {
+
+    /** Handle the activity holds so its key bindings keep working against the lazy list. */
+    class Controller {
+        private var state: LazyListState? = null
+        private var scope: CoroutineScope? = null
+        private var count: Int = 0
+
+        internal fun attach(state: LazyListState, scope: CoroutineScope, count: Int) {
+            this.state = state
+            this.scope = scope
+            this.count = count
+        }
+
+        fun scrollBy(px: Float) {
+            val s = state ?: return
+            val sc = scope
+            if (sc == null) s.dispatchRawDelta(px) else sc.launch { s.scrollBy(px) }
+        }
+
+        fun home() { val s = state ?: return; scope?.launch { s.scrollToItem(0) } }
+
+        fun end() {
+            val s = state ?: return
+            val last = (count - 1).coerceAtLeast(0)
+            scope?.launch { s.scrollToItem(last) }
+        }
+    }
+
+    private fun styled(pieces: List<MdPiece>): AnnotatedString = buildAnnotatedString {
+        for (p in pieces) {
+            val deco = when {
+                p.strike && p.link != null -> TextDecoration.combine(listOf(TextDecoration.LineThrough, TextDecoration.Underline))
+                p.strike -> TextDecoration.LineThrough
+                p.link != null -> TextDecoration.Underline
+                else -> null
+            }
+            withStyle(
+                SpanStyle(
+                    fontWeight = if (p.bold) FontWeight.Bold else null,
+                    fontStyle = if (p.italic) FontStyle.Italic else null,
+                    textDecoration = deco,
+                    fontFamily = if (p.code) FontFamily.Monospace else null,
+                    background = if (p.code) Pal.line else Color.Unspecified,
+                    color = if (p.link != null) Color(0xFF6CB6FF) else Color.Unspecified,
+                )
+            ) { append(p.text) }
+        }
+    }
+
+    @Composable
+    fun Preview(display: MdDisplay, controller: Controller, onClose: (() -> Unit)? = null) {
+        val state = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        SideEffect { controller.attach(state, scope, display.items.size) }
+        Box(Modifier.fillMaxSize().background(Pal.bg)) {
+            LazyColumn(state = state, modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                items(display.items.size, key = { it }) { i -> Item(display.items[i]) }
+                if (display.placeholder) {
+                    // Deliberate, not a blank pane: the top of the document is already readable and the
+                    // line below says the rest is on its way.
+                    item {
+                        Text("Rendering preview\u2026", color = Pal.text2, fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 10.dp))
+                    }
+                }
+            }
+            if (onClose != null) KpIconButton(KpIcons.CLOSE, 18.dp, "Close preview",
+                Modifier.align(Alignment.TopEnd).padding(4.dp)) { onClose() }
+        }
+    }
+
+    /** Indent for nesting, and the quote stripe, without needing intrinsic sizes inside a lazy item. */
+    private fun Modifier.placed(it: MdItem): Modifier =
+        if (it.quote) this.padding(start = 10.dp).background(Color(0xFF26282B)).padding(6.dp)
+        else this.padding(start = (it.depth * 10).dp)
+
+    @Composable
+    private fun Item(it: MdItem) {
+        val fg = Pal.text
+        when (it) {
+            is MdItem.Heading -> Text(styled(it.pieces), color = Pal.hi,
+                fontSize = (28 - it.level * 3).coerceAtLeast(14).sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.placed(it).padding(top = 12.dp, bottom = 6.dp))
+            is MdItem.Para -> Text(styled(it.pieces), color = fg, fontSize = 14.sp,
+                modifier = Modifier.placed(it).padding(vertical = 4.dp))
+            is MdItem.Code -> Text(it.code, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().background(Pal.panel)
+                    .padding(horizontal = 8.dp)
+                    .padding(top = if (it.opensBlock) 8.dp else 0.dp, bottom = if (it.closesBlock) 8.dp else 0.dp))
+            is MdItem.Bullet -> Row(Modifier.placed(it)) {
+                Text(it.marker, color = fg, fontSize = 14.sp)
+                Text(styled(it.pieces), color = fg, fontSize = 14.sp)
+            }
+            is MdItem.TableRow -> Row(Modifier.placed(it).padding(vertical = 2.dp)) {
+                for (c in it.cells) Text(styled(c),
+                    color = if (it.header) Pal.hi else fg,
+                    fontWeight = if (it.header) FontWeight.Bold else null,
+                    fontSize = 13.sp, modifier = Modifier.width(110.dp).padding(2.dp))
+            }
+            is MdItem.Rule -> Text("\u2500".repeat(30), color = Color(0xFF5A5D63),
+                modifier = Modifier.placed(it).padding(vertical = 6.dp))
+            is MdItem.Pending -> Column(Modifier.placed(it)) {
+                for (line in it.lines) Text(line, color = Pal.text2, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            }
+        }
+    }
+}
