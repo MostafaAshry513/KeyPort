@@ -54,6 +54,26 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+
+# --- the demo repo on the runner: HEAD holds the base text, the worktree holds the edit, so every frame is a
+# --- real working-tree diff. The script owns its fixture so it can run from any QA workflow.
+sudo -u qa bash -c '
+  set -e
+  rm -rf /home/qa/diffdemo && mkdir -p /home/qa/diffdemo && cd /home/qa/diffdemo
+  git init -q . && git config user.email qa@example.com && git config user.name qa
+  printf "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n" > mod.txt
+  printf "alpha\nbeta\ngamma\n" > nonl.txt
+  printf "a\000b\nc\000d\n" > bin.dat
+  printf "short line\n" > long.txt
+  for i in $(seq 1 60); do if [ $((i % 2)) = 0 ]; then echo "line $i changed"; else echo "line $i"; fi; done > scroll.txt
+  git add -A && git commit -qm base
+  printf "one\nTWO\nthree\nfour\nfive\nsix\nSEVEN\nextra\neight\n" > mod.txt
+  printf "alpha\nbeta\ngamma" > nonl.txt
+  printf "replaced with plain text\n" > bin.dat
+  python3 -c "print(\"x\" * 400)" > long.txt
+  for i in $(seq 1 60); do if [ $((i % 3)) = 0 ]; then echo "line $i edited"; else echo "line $i"; fi; done > scroll.txt
+'
+sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD | tail -6'
 # Landscape: the user works in landscape, so every frame below is a landscape frame.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4
 
