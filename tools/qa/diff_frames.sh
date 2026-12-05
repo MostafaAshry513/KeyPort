@@ -162,7 +162,7 @@ N10=$(nrows rh10)
 adb shell settings put system font_scale 1.3; sleep 3
 openfile scroll.txt; diffopen rh13
 N13=$(nrows rh13)
-res ROWHEIGHT "font scale 1.3 fits fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && echo 1 || echo 0) "frames rh10-rows.png and rh13-rows.png; rows at scale 1.0: $N10, at 1.3: $N13"
+res ROWHEIGHT "font scale 1.3 fits fewer rows than 1.0, because the row grows with the text" $([ "$N13" -lt "$N10" ] && has 'working tree vs HEAD' rh10 && has 'working tree vs HEAD' rh13 && echo 1 || echo 0) "frames rh10-rows.png and rh13-rows.png; rows at scale 1.0: $N10, at 1.3: $N13"
 key esc; sleep 2
 openfile nonl.txt; diffopen d04-fs13
 res DFS13B "font scale 1.3: the no-newline note still shows" $(has 'No newline at end of file' d04-fs13 && echo 1 || echo 0) "frame d04-fs13.png"
