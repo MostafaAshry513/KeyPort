@@ -210,6 +210,25 @@ for i in $(seq 1 20); do cshift v; sleep 0.25; key esc
 done
 CLIMB20=$(echo "$PSSES20" | awk '{if (NF>=2) print $NF-$1; else print "?"}')
 echo "| PV6b | process PSS across 20 open/close cycles (informational, same session as PV6m) | MEASURE | per_cycle_kb=${PSSES20# } peak_pss_kb=$PEAK20 climb_kb=$CLIMB20 oom_in_log=$(grep -ac OutOfMemoryError "$OUT/logcat-full.txt") |" >> "$OUT/results.md"
+# PV6c (v5.5): the leak judgement row. 40 open/close cycles, a 1.5 s settle after each close so GC has run before PSS is read
+# (the 20-cycle PV6b is a +-15 MB sawtooth, and first-to-last of a sawtooth says nothing). Reports what the rule needs:
+# OOM count, mean of the first and of the second half, their difference, the least-squares slope in KB per cycle, std dev,
+# and the series. LEAK-SUSPECT when OOM > 0, or the half-mean rise exceeds one std dev, or the slope exceeds 1024 KB/cycle.
+# One suspect series among several flat ones is noise; judge across runs, never first-to-last. Zero samples (app dead) are counted.
+PSSES40=""
+for i in $(seq 1 40); do cshift v; sleep 0.25; key esc; sleep 1.5
+  P=$(adb shell dumpsys meminfo $PKG | awk '/TOTAL PSS/ {print $3; exit}')
+  case "$P" in ''|*[!0-9]*) P=0 ;; esac
+  PSSES40="$PSSES40 $P"
+done
+OOM40=$(grep -ac OutOfMemoryError "$OUT/logcat-full.txt")
+STAT40=$(echo "$PSSES40" | awk -v oom="$OOM40" '{n=NF; z=0; for(i=1;i<=NF;i++){y[i]=$i; if($i==0)z++}
+  h=int(n/2); for(i=1;i<=h;i++)a+=y[i]; for(i=h+1;i<=n;i++)b+=y[i]; a/=h; b/=(n-h); d=b-a
+  for(i=1;i<=n;i++){mx+=i; my+=y[i]}; mx/=n; my/=n
+  for(i=1;i<=n;i++){sxy+=(i-mx)*(y[i]-my); sxx+=(i-mx)^2; v+=(y[i]-my)^2}; sl=sxy/sxx; sd=sqrt(v/n)
+  sus=(oom>0||d>sd||sl>1024||z>0)?"LEAK-SUSPECT":"flat"
+  printf "cycles=%d zero_samples=%d first_half_mean_kb=%.0f second_half_mean_kb=%.0f half_diff_kb=%.0f slope_kb_per_cycle=%.1f stddev_kb=%.0f verdict_by_rule=%s", n,z,a,b,d,sl,sd,sus}')
+echo "| PV6c | leak judgement over 40 open/close cycles after settle (MEASURE, never PASS; one LEAK-SUSPECT among flat runs is noise) | MEASURE | oom_in_log=$OOM40 $STAT40 per_cycle_kb=${PSSES40# } |" >> "$OUT/results.md"
 # PV7: the palette entry reaches the preview
 # v5.1: the 330 KB preview can leave the app dead after the PV6 cycles (an OOM in the before build).
 # A dead app must not silently turn PV7/PV8 into "the keys did nothing": restart it and reopen the
