@@ -252,11 +252,15 @@ class MainActivity : ComponentActivity() {
 private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
     private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
     private var listAll: List<PRow> = emptyList()
-    private var preview by mutableStateOf<List<MdBlock>?>(null)
+    private var preview by mutableStateOf<MdDisplay?>(null)
+    // Parses and flattens off the UI thread; the lambda is the hop back to it.
+    private val previewLoader = MdPreview.Loader(mainPost = { runOnUiThread(it) })
+    // Scroll handle for the preview's lazy list, which owns its own scroll state.
+    private val previewCtl = MdPreviewView.Controller()
     private var remoteTree by mutableStateOf<RemoteTree?>(null)
     private var showRemoteTree by mutableStateOf(false)
     private var bigViewer by mutableStateOf<BigViewerState?>(null)
-    private val previewScroll = androidx.compose.foundation.ScrollState(0)
+    private var diffView by mutableStateOf<DiffViewState?>(null)
     private var snippetSession: SnippetSession? = null
     private var applyingSnippet = false
     private var problems by mutableStateOf<List<Diag>>(emptyList())
@@ -358,6 +362,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Cmd("Git: Push", "") { gitRun("Push") { remoteFs.exec("git -C ${shq(remoteFs.cwd)} push 2>&1") } },
         Cmd("Git: Log", "") { gitRun("Log") { git.log(remoteFs.cwd, 30).joinToString("\n") { "${it.hash.take(8)} ${it.date} ${it.author}: ${it.subject}" } } },
         Cmd("Git: Diff Current File", "") { docs.getOrNull(active)?.remote?.let { r -> gitRun("Diff") { git.diffFile(remoteFs.cwd, r) } } },
+        Cmd("Git: Diff View (working tree vs HEAD)", "Alt+D") { openDiffView() },
         Cmd("Git: Commit Staged", "") { promptInput("Commit message (staged)") { m -> gitRun("Commit staged") { git.commitStaged(remoteFs.cwd, m) } } },
         Cmd("Git: Switch Branch...", "") { gitBranches() },
         Cmd("Git: New Branch...", "") { promptInput("New branch name") { n -> gitRun("New branch") { git.createBranch(remoteFs.cwd, n) } } },
@@ -472,7 +477,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         "settings.defaultKeybindings" to { showKeyList() },
         "lsp.gotoDefinition" to { lspDefinition() }, "lsp.references" to { lspReferences() }, "lsp.rename" to { lspRename() },
         "lsp.format" to { lspFormat() }, "lsp.hover" to { hoverAtCursor() },
-        "git.status" to { openPalette(PalMode.GIT) }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
+        "git.status" to { openPalette(PalMode.GIT) }, "git.diff" to { openDiffView() }, "go.outline" to { outline() }, "go.selectBlock" to { selectBlock() }, "go.bracket" to { jumpBracket() }, "go.encloseBrackets" to { selectEnclosingBrackets() },
         "remote.tree" to { toggleRemoteTree() }, "remote.browse" to { openPalette(PalMode.REMOTE) },
         "terminal.new" to { newTerminal() }, "terminal.close" to { closeTerminal() },
         "markdown.preview" to { showPreview() },
@@ -828,6 +833,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var contentBottom by mutableStateOf(0)
     private var statusTop by mutableStateOf(0)
     private var tabBarBottom by mutableStateOf(0)
+    private var termChromeBottom by mutableStateOf(0)
 
     @androidx.compose.runtime.Composable
     private fun MenuBar(info: String? = null, tabs: (@androidx.compose.runtime.Composable () -> Unit)? = null) {
@@ -1236,6 +1242,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                             if (showTerm) {
                                 if (terms.isEmpty()) terms.add(newPane())
                                 val cur = terms[termIdx.coerceIn(0, terms.size - 1)]
+                                Column(Modifier.fillMaxWidth().onGloballyPositioned { termChromeBottom = it.positionInRoot().y.toInt() + it.size.height }) {
                                 Row(
                                     Modifier.fillMaxWidth().semantics(mergeDescendants = false) { if (focus == Focus.TERMINAL) stateDescription = "focused" }.background(if (focus == Focus.TERMINAL) Pal.sel else Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1250,10 +1257,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     KpIconButton(KpIcons.CLOSE, 16.dp, "Close terminal", Modifier) { closeTerminal() }
                                 }
                                 if (AllFilesAccess.bannerVisible(android.os.Build.VERSION.SDK_INT, allFilesOk, projectFsPath(), imeShown)) {
-                                    Row(Modifier.fillMaxWidth().background(Pal.panel).padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text(AllFilesAccess.BANNER_TEXT, color = Pal.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                                        Text(AllFilesAccess.BANNER_LINK, color = Pal.hi, fontSize = 11.sp, modifier = Modifier.clickable { maybeAskAllFiles(true) }.padding(horizontal = 6.dp, vertical = 3.dp))
-                                    }
+                                    AllFilesBanner(cfg.screenWidthDp, { maybeAskAllFiles(true) })
+                                }
                                 }
                                 androidx.compose.runtime.key(cur) {
                                     AndroidView(
@@ -1334,7 +1339,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         Modifier.fillMaxSize().padding(start = 46.dp)
                             .padding(top = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 // below the tab strip too, so the floating panel does not cover the tabs and their close buttons
-                                if (squeezed) 0.dp else (maxOf(menuBarBottom, tabBarBottom) - contentTop).coerceAtLeast(0).toDp()
+                                DrawerTop.px(squeezed, menuBarBottom, tabBarBottom, termChromeBottom, showTerm, contentTop).toDp()
                             })
                             .padding(bottom = with(androidx.compose.ui.platform.LocalDensity.current) {
                                 if (statusTop <= contentTop) 0.dp else (contentBottom - statusTop).coerceAtLeast(0).toDp()
@@ -1355,8 +1360,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                       }
                     }
 
-                    preview?.let { MdView.Preview(it, previewScroll) { preview = null } }
+                    preview?.let { MdPreviewView.Preview(it, previewCtl) { preview = null; previewLoader.cancel() } }
                     bigViewer?.let { BigViewer.Content(it) { bigViewer = null } }
+                    diffView?.let { DiffView.Content(it) { diffView = null } }
                     if (openMenu != null) MenuDropdown()
                     if (showSettingsUi) SettingsScreen()
                     if (focus == Focus.PALETTE) Palette()
@@ -1809,20 +1815,25 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (v.closeRequested) bigViewer = null
             return true
         }
+        diffView?.let { v ->
+            v.handleKey(event)
+            if (v.closeRequested) diffView = null
+            return true
+        }
         if (openMenu != null) return menuKey(event)
         if (event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && focus != Focus.PALETTE && focus != Focus.FIND && focus != Focus.GOTO &&
             ((event.keyCode == KeyEvent.KEYCODE_F10 && !event.isAltPressed && !(debugTerm?.let { it.isConnected && DebugKeys.atPdbPrompt(it.recentLines(6)) } == true)) ||
                 (event.isAltPressed && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F))) { openMenuBar(); return true }   // Alt+Shift+F is Format Document, not the menu bar
         if (preview != null) {
             if (event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
-                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> preview = null
-                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) preview = null
-                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> previewScroll.dispatchRawDelta(120f)
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> previewScroll.dispatchRawDelta(-120f)
-                KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> previewScroll.dispatchRawDelta(900f)
-                KeyEvent.KEYCODE_PAGE_UP -> previewScroll.dispatchRawDelta(-900f)
-                KeyEvent.KEYCODE_MOVE_HOME -> previewScroll.dispatchRawDelta(-1e7f)
-                KeyEvent.KEYCODE_MOVE_END -> previewScroll.dispatchRawDelta(1e7f)
+                KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_Q -> { preview = null; previewLoader.cancel() }
+                KeyEvent.KEYCODE_V -> if (event.isCtrlPressed) { preview = null; previewLoader.cancel() }
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_J -> previewCtl.scrollBy(120f)
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_K -> previewCtl.scrollBy(-120f)
+                KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_SPACE -> previewCtl.scrollBy(900f)
+                KeyEvent.KEYCODE_PAGE_UP -> previewCtl.scrollBy(-900f)
+                KeyEvent.KEYCODE_MOVE_HOME -> previewCtl.home()
+                KeyEvent.KEYCODE_MOVE_END -> previewCtl.end()
             }
             return true
         }
@@ -1953,6 +1964,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     KeyEvent.KEYCODE_H -> { hoverAtCursor(); return true }
                     KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
                     KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                    KeyEvent.KEYCODE_D -> { openDiffView(); return true }
                     KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
                     KeyEvent.KEYCODE_DPAD_UP -> { if (shift) editOp { EditOps.duplicateUp(it) } else editOp { EditOps.moveLines(it, -1) }; return true }
                     KeyEvent.KEYCODE_DPAD_DOWN -> { if (shift) editOp { EditOps.duplicate(it) } else editOp { EditOps.moveLines(it, 1) }; return true }
@@ -3522,7 +3534,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun showPreview() {
         val d = docs.getOrNull(active) ?: return
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
-        preview = Markdown.parse(d.content.toString())
+        // Returns what to draw now (the old pane, or the top of the document on a first preview) and
+        // calls back with the parsed model; a result superseded by a newer preview is dropped.
+        preview = previewLoader.load(d.content.toString(), preview) { preview = it }
     }
 
     private fun selectRange(a: Int, b: Int) {
@@ -3730,6 +3744,26 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         gitMarksOn = !gitMarksOn
         toast(if (gitMarksOn) "Git gutter marks on" else "Git gutter marks off")
         listOfNotNull(ed1 as? KpEditor, ed2 as? KpEditor).forEach { if (!gitMarksOn) { it.gitMarks = emptyList(); it.invalidate() } else scheduleGitMarks(it) }
+    }
+
+    /** Git: Diff View. HEAD's side is the server copy of the open file, so this needs a server folder: a local SAF folder has no git. */
+    private fun openDiffView() {
+        val doc = docs.getOrNull(active) ?: return
+        val path = doc.remote
+        if (path == null) { toast("Diff needs a file from the server folder: local folders have no git yet"); return }
+        diffView = DiffViewState(doc.name, path, head = { remoteHead(path) }, buffer = { doc.content.toString() })
+    }
+
+    /** HEAD's text for [path] on the server, as [DiffBase] answers it. Runs off the UI thread, so it may block on the session. */
+    private fun remoteHead(path: String): DiffBase {
+        val dir = path.substringBeforeLast('/')
+        val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
+        if (!root.startsWith("/")) return DiffBase.Unavailable("Not a git repository: $dir")
+        val rel = path.removePrefix(root.trimEnd('/') + "/")
+        val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
+        if (!inHead) return DiffBase.NotInHead
+        if (remoteFs.exec("git -C ${shq(root)} diff --numstat HEAD -- ${shq(rel)} 2>/dev/null").trim().startsWith("-\t")) return DiffBase.Binary
+        return DiffBase.Text(remoteFs.exec("git -C ${shq(root)} show ${shq("HEAD:$rel")} 2>/dev/null"))
     }
 
     private fun gitHunks() {
@@ -4395,6 +4429,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         if (converted) doc.enc = rinfo
                         if (doc.content.toString() == snap) doc.dirty = false
                         doc.closeArmed = false; doc.overwriteArmed = false; doc.remoteMtime = nm; doc.gitBaseState = 0; listOfNotNull(ed1 as? KpEditor, ed2 as? KpEditor).forEach { scheduleGitMarks(it) }
+                        diffView?.onSaved(doc.remote)
                         toast(if (converted) "Uploaded ${doc.name} as UTF-8: ${encBefore?.charset} cannot hold some characters" else "Uploaded ${doc.name}")
                     }
                 } catch (e: Throwable) {

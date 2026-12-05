@@ -371,8 +371,11 @@ class Keymap(val bindings: List<Binding>, val issues: List<KeymapIssue> = emptyL
             "f12" to "lsp.gotoDefinition", "shift+f12" to "lsp.references", "f2" to "lsp.rename",
             "f5" to "run.start", "f9" to "debug.toggleBreakpoint", "ctrl+f5" to "debug.start",
             "f10" to "debug.next", "f11" to "debug.step", "shift+f11" to "debug.return", "f6" to "debug.continue", "shift+f6" to "debug.quit",
-            "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel"
+            "ctrl+shift+g" to "git.status", "ctrl+shift+e" to "view.explorerPanel", "alt+d" to "git.diff"
         ).map { (k, c) -> Binding(KeySeq.parse(k)!!, c) }
+            // Alt+D is the diff view only where the editor has focus: in the terminal Alt+D is readline kill-word,
+            // and it has to reach the shell instead of opening a pane over it.
+            .map { if (it.command == "git.diff") it.copy(whenCtx = "editorFocus") else it }
 
         /**
          * User file: JSON array of {"key": "ctrl+k ctrl+x", "command": "foo.bar", "when": "editorFocus"}.
@@ -465,8 +468,9 @@ class KeymapDispatcher(
         val active = keymap.bindings.filter { it.whenCtx == null || it.whenCtx in ctx }
         val wasPending = pending.isNotEmpty()
         val seq = pending + chord
-        // later bindings win (user), context-specific beat global
-        val rank = compareBy<Binding>({ if (it.whenCtx != null) 1 else 0 }, { if (it.user) 1 else 0 })
+        // later bindings win: a user binding beats any default, context-specific or not; between defaults the
+        // context-specific one beats the global one
+        val rank = compareBy<Binding>({ if (it.user) 1 else 0 }, { if (it.whenCtx != null) 1 else 0 })
         val exact = active.filter { it.seq.chords == seq }.maxWithOrNull(rank)
         val longer = active.any { it.seq.chords.size > seq.size && it.seq.chords.subList(0, seq.size) == seq }
         return when {

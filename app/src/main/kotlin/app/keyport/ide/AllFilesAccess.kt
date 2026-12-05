@@ -7,6 +7,8 @@ object AllFilesAccess {
     const val BANNER_TEXT = "Folders look empty: allow All files access to read and write shared storage."
     const val BANNER_LINK = "Allow all files access"
     const val PALETTE_LABEL = "Settings: Grant all-files access (read and write /sdcard, terminal and files)"
+    /** Phone-width windows (under 600dp) are too narrow for the banner sentence beside its link on one line, so the sentence wraps there (up to three lines at a large font) and the link sits on its own line below. */
+    fun bannerMaxLines(screenWidthDp: Int): Int = if (screenWidthDp < 600) 3 else 1
     fun shouldAsk(sdk: Int, granted: Boolean, fsPath: String?, alreadyAsked: Boolean): Boolean =
         sdk >= 30 && !granted && fsPath != null && !alreadyAsked
     fun needsBanner(sdk: Int, granted: Boolean, fsPath: String?): Boolean = sdk >= 30 && !granted && fsPath != null
