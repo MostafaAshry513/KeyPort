@@ -74,4 +74,27 @@ class DiffViewEndFillTest {
         assertEquals("the jump lands on the second change block", true, st.diff!!.blockAt(st.top) != null)
         assertEquals("and that block is inside the final window, past the last full scroll", true, st.top > n - st.rows)
     }
+
+    /**
+     * A change jump may leave the view above the last full window (that is what keeps n/N landing on the change).
+     * The next j must still step down one row: clamping a downward scroll to n - rows would walk the view back up
+     * five rows here, and at scale 1.0 the window is 17 rows of a 20 line file, so n - rows is 3 and every jump
+     * lands above it.
+     */
+    @Test fun jStepsDownAfterAChangeJumpLandedAboveTheLastWindow() {
+        val base = (1..20).joinToString("\n") { "page %03d".format(it) } + "\n"
+        val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 015\n", "page 015 changed\n")
+        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
+        val deadline = System.currentTimeMillis() + 5000
+        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        val n = st.diff!!.rows.size
+        st.rows = 17
+        st.handleKey(key(KeyEvent.KEYCODE_N))
+        st.handleKey(key(KeyEvent.KEYCODE_N))
+        val afterJump = st.top
+        assertEquals("the jump has to leave the view above the last full window for this case to mean anything",
+            true, afterJump > n - st.rows)
+        st.handleKey(key(KeyEvent.KEYCODE_J))
+        assertEquals("j steps down exactly one row after a change jump", afterJump + 1, st.top)
+    }
 }
