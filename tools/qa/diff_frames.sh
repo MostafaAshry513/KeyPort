@@ -69,13 +69,13 @@ sudo -u qa bash -c '
   printf "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n" > mod.txt
   printf "alpha\nbeta\ngamma\n" > nonl.txt
   printf "a\000b\nc\000d\n" > bin.dat
-  printf "short line\n" > long.txt
+  printf "the line this replaces is long enough to still show after a pan\n" > long.txt
   for i in $(seq 1 60); do if [ $((i % 2)) = 0 ]; then echo "line $i changed"; else echo "line $i"; fi; done > scroll.txt
   git add -A && git commit -qm base
   printf "one\nTWO\nthree\nfour\nfive\nsix\nSEVEN\nextra\neight\n" > mod.txt
   printf "alpha\nbeta\ngamma" > nonl.txt
   printf "replaced with plain text\n" > bin.dat
-  python3 -c "print(\"x\" * 400)" > long.txt
+  python3 -c "print('0123456789' * 10 + 'PAN' + 'x' * 300)" > long.txt
   for i in $(seq 1 60); do if [ $((i % 3)) = 0 ]; then echo "line $i edited"; else echo "line $i"; fi; done > scroll.txt
 '
 sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD | tail -6'
