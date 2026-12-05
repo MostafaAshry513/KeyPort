@@ -53,6 +53,12 @@ object Markdown {
     fun parse(src: String): List<MdBlock> = MarkdownParser().parse(src)
     fun parseInline(src: String): List<MdSpan> = MarkdownParser().parseInline(src)
 
+    /** Parse only the blocks a first screenful needs; [parseTail] carries on from the cut. */
+    fun parseHead(src: String, maxBlocks: Int): MarkdownParser.Head = MarkdownParser().parseHead(src, maxBlocks)
+
+    /** Everything after [parseHead], plus the head re-read with every reference now known. */
+    fun parseTail(head: MarkdownParser.Head): MarkdownParser.Tail = MarkdownParser().parseTail(head)
+
     fun plainText(spans: List<MdSpan>): String {
         val sb = StringBuilder()
         fun walk(l: List<MdSpan>) {
@@ -73,11 +79,78 @@ object Markdown {
 }
 
 class MarkdownParser {
-    private val refs = HashMap<String, Pair<String, String?>>()
+    internal val refs = HashMap<String, Pair<String, String?>>()
 
     fun parse(src: String): List<MdBlock> {
-        val lines = src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
+        val lines = splitLines(src)
         refs.clear()
+        collectRefs(lines, refs)
+        return parseBlocks(lines)
+    }
+
+    /**
+     * A parse that stopped at a block boundary after [blocks], with what [parseTail] needs to
+     * carry on. Not shared between threads: hand it to one background thread and keep it there.
+     */
+    class Head internal constructor(
+        val blocks: List<MdBlock>,
+        internal val lines: List<String>,
+        internal val nextIndex: Int,
+        internal val refs: Map<String, Pair<String, String?>>
+    ) {
+        /** True when [blocks] already covers the whole document. */
+        val done: Boolean get() = nextIndex >= lines.size
+    }
+
+    /** The blocks after the head, and the head re-read now that every reference is known. */
+    class Tail(val blocks: List<MdBlock>, val headBlocks: List<MdBlock>)
+
+    /**
+     * Parse only the blocks a first screenful needs, so the pane can paint without waiting for
+     * the whole document. Reference definitions are picked up as the head is scanned, so a link
+     * whose definition sits further down stays literal here and is corrected by [parseTail].
+     */
+    fun parseHead(src: String, maxBlocks: Int): Head {
+        require(maxBlocks > 0) { "maxBlocks must be positive" }
+        val p = MarkdownParser()
+        val lines = p.splitLines(src)
+        val (blocks, next) = p.parseBlocksUpTo(lines, maxBlocks)
+        return Head(blocks, lines, next, HashMap(p.refs))
+    }
+
+    /**
+     * Parse everything after [Head.blocks]. Runs on the caller's thread, so give it a background
+     * one. When any link needed a definition the first pass had not reached yet, both halves are
+     * re-read against the document's full reference table, which is what [parse] would have used.
+     */
+    fun parseTail(head: Head): Tail {
+        val from = head.nextIndex
+        val rest = if (from >= head.lines.size) emptyList() else head.lines.subList(from, head.lines.size)
+        // what one pass over the whole document knows before it reads any block
+        val declared = HashMap<String, Pair<String, String?>>()
+        MarkdownParser().collectRefs(head.lines, declared)
+        // by the time it reaches the tail it has also seen the definitions a list item or quote in
+        // the head carried, so the tail starts from those too
+        val reachedTail = HashMap(declared)
+        for ((k, v) in head.refs) if (!reachedTail.containsKey(k)) reachedTail[k] = v
+
+        val t = MarkdownParser()
+        t.refs.putAll(reachedTail)
+        val tail = if (rest.isEmpty()) emptyList() else t.parseBlocks(rest)
+
+        // the head re-reads from the state a single pass starts in, so it collects its own
+        // definitions in document order, exactly as that pass would have
+        val h = MarkdownParser()
+        h.refs.putAll(declared)
+        val headBlocks = if (from == 0) emptyList() else h.parseBlocks(head.lines.subList(0, from))
+        return Tail(tail, headBlocks)
+    }
+
+    internal fun splitLines(src: String): List<String> =
+        src.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { expandTabs(it) }
+
+    /** Every reference definition in [lines], first definition winning, the way [parse] reads them. */
+    internal fun collectRefs(lines: List<String>, into: MutableMap<String, Pair<String, String?>>) {
         var inFence = false
         for (l in lines) {
             if (reFence.matches(l)) { inFence = !inFence; continue }
@@ -85,9 +158,8 @@ class MarkdownParser {
             val d = reRefDef.find(l) ?: continue
             val title = listOf(3, 4, 5).map { d.groupValues[it] }.firstOrNull { it.isNotEmpty() }
             val key = d.groupValues[1].lowercase()
-            if (!refs.containsKey(key)) refs[key] = d.groupValues[2] to title
+            if (!into.containsKey(key)) into[key] = d.groupValues[2] to title
         }
-        return parseBlocks(lines)
     }
 
     // ---------------------------------------------------------------- blocks
@@ -173,16 +245,23 @@ class MarkdownParser {
         return cells
     }
 
-    private fun parseBlocks(lines: List<String>): List<MdBlock> {
-        if (blockDepth >= 32) return listOf(MdBlock.CodeBlock(null, lines.joinToString("\n"), false))
+    private fun parseBlocks(lines: List<String>): List<MdBlock> = parseBlocksUpTo(lines, 0).first
+
+    /**
+     * Parse blocks from the head of [lines], stopping at a block boundary once [maxBlocks] blocks
+     * exist, and report the line the next block starts on. Zero means no limit.
+     */
+    internal fun parseBlocksUpTo(lines: List<String>, maxBlocks: Int): Pair<List<MdBlock>, Int> {
+        if (blockDepth >= 32) return listOf(MdBlock.CodeBlock(null, lines.joinToString("\n"), false)) to lines.size
         blockDepth++
-        try { return parseBlocksInner(lines) } finally { blockDepth-- }
+        try { return parseBlocksInner(lines, maxBlocks) } finally { blockDepth-- }
     }
 
-    private fun parseBlocksInner(lines: List<String>): List<MdBlock> {
+    private fun parseBlocksInner(lines: List<String>, maxBlocks: Int): Pair<List<MdBlock>, Int> {
         val out = ArrayList<MdBlock>()
         var i = 0
         while (i < lines.size) {
+            if (maxBlocks > 0 && out.size >= maxBlocks) break
             val line = lines[i]
             if (isBlank(line)) { i++; continue }
 
@@ -315,7 +394,7 @@ class MarkdownParser {
             if (setext > 0) out.add(MdBlock.Heading(setext, parseInline(text)))
             else out.add(MdBlock.Paragraph(parseInline(text)))
         }
-        return out
+        return out to i
     }
 
     private fun parseList(lines: List<String>, start: Int, out: MutableList<MdBlock>): Int {
