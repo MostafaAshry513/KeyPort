@@ -254,7 +254,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<MdDisplay?>(null)
     // Parses and flattens off the UI thread; mainPost is the hop back to it.
-    private val previewLoader = MdPreview.Loader { runOnUiThread(it) }
+    private val previewLoader = MdPreview.Loader(mainPost = { runOnUiThread(it) })
     private var remoteTree by mutableStateOf<RemoteTree?>(null)
     private var showRemoteTree by mutableStateOf(false)
     private var bigViewer by mutableStateOf<BigViewerState?>(null)
