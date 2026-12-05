@@ -77,12 +77,15 @@ class DiffViewEndFillTest {
     }
 
     /**
-     * An 80 line file with a change near the top and one near the end, so the second change sits below the last full
-     * window at all three windows the pane measures (17, 13 and 11 rows) and the fixture really exercises the clamp.
+     * An 80 line file with four changed lines spread down it. The pane draws changed blocks with their context, not
+     * the whole file, so a two-change fixture is only about 15 rows and is shorter than the window; four blocks make
+     * the diff longer than the window at 17, 13 and 11 rows and put the last block below the last full window, which
+     * is the case the clamp has to get right.
      */
     private fun changedState(): DiffViewState {
-        val base = (1..80).joinToString("\n") { "page %03d".format(it) } + "\n"
-        val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 078\n", "page 078 changed\n")
+        var base = (1..80).joinToString("\n") { "page %03d".format(it) } + "\n"
+        var buf = base
+        for (n in intArrayOf(5, 25, 45, 65)) buf = buf.replace("page %03d\n".format(n), "page %03d changed\n".format(n))
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
         val deadline = System.currentTimeMillis() + 5000
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
@@ -99,8 +102,8 @@ class DiffViewEndFillTest {
             val st = changedState()
             val n = st.diff!!.rows.size
             st.rows = r
-            st.handleKey(key(KeyEvent.KEYCODE_N))
-            st.handleKey(key(KeyEvent.KEYCODE_N))
+            assertTrue("fixture: the diff has to be longer than the window ($n rows, $r window)", n > r)
+            repeat(4) { st.handleKey(key(KeyEvent.KEYCODE_N)) }
             val afterJump = st.top
             assertTrue("rows $r: the jump has to leave the view above the last full window ($afterJump vs ${n - r})",
                 afterJump > n - r)
@@ -113,9 +116,10 @@ class DiffViewEndFillTest {
     @Test fun pageKeysAfterAChangeJumpNeverMoveTheViewBackUp() {
         for (r in intArrayOf(17, 13, 11)) {
             val st = changedState()
+            val n = st.diff!!.rows.size
             st.rows = r
-            st.handleKey(key(KeyEvent.KEYCODE_N))
-            st.handleKey(key(KeyEvent.KEYCODE_N))
+            assertTrue("fixture: the diff has to be longer than the window ($n rows, $r window)", n > r)
+            repeat(4) { st.handleKey(key(KeyEvent.KEYCODE_N)) }
             val afterJump = st.top
             repeat(3) { st.handleKey(key(KeyEvent.KEYCODE_PAGE_DOWN)) }
             assertTrue("rows $r: PgDn must never move the view up (was $afterJump, now ${st.top})", st.top >= afterJump)
