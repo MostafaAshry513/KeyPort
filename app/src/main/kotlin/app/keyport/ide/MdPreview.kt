@@ -88,6 +88,7 @@ object MdFlatten {
     /** Lines of code per item. Small enough that one slice is cheap to lay out, large enough not to flood the list. */
     const val CODE_CHUNK_LINES = 40
 
+
     fun display(blocks: List<MdBlock>): List<MdItem> {
         val out = ArrayList<MdItem>(blocks.size)
         walk(blocks, 0, false, out)
@@ -174,11 +175,25 @@ object MdFlatten {
 interface MdPreviewLoader {
     /** Returns the model to show now; [onReady] receives the finished one, unless it is superseded. */
     fun load(text: String, previous: MdDisplay?, onReady: (MdDisplay) -> Unit): MdDisplay
+    /**
+     * Like [load], but hands over the head of the document as soon as it is parsed, so the pane can
+     * paint a first screenful while the rest is still being read. A loader without a head path just
+     * calls [load] and [onHead] never fires.
+     */
+    fun loadHead(
+        text: String,
+        previous: MdDisplay?,
+        onHead: (MdDisplay) -> Unit,
+        onReady: (MdDisplay) -> Unit,
+    ): MdDisplay = load(text, previous, onReady)
     /** Drops any in-flight render: its result will not be delivered. */
     fun cancel()
 }
 
 object MdPreview {
+    /** Blocks parsed before the first paint: enough for a screenful, a few milliseconds on 330 KB. */
+    const val HEAD_BLOCKS = 60
+
     /**
      * Off-thread preview renderer.
      *
@@ -195,6 +210,8 @@ object MdPreview {
     class Loader(
         private val executor: java.util.concurrent.Executor = defaultExecutor(),
         private val parse: (String) -> List<MdBlock> = Markdown::parse,
+        private val parseHead: (String, Int) -> MarkdownParser.Head = Markdown::parseHead,
+        private val parseTail: (MarkdownParser.Head) -> MarkdownParser.Tail = Markdown::parseTail,
         private val mainPost: (Runnable) -> Unit,
     ) : MdPreviewLoader {
 
@@ -210,9 +227,7 @@ object MdPreview {
                 val model = try {
                     MdDisplay(MdFlatten.display(parse(text)), placeholder = false)
                 } catch (t: Throwable) {
-                    // A parser bug must not take the pane down or leave it stuck on the stand-in.
-                    MdDisplay(listOf(MdItem.Para(listOf(MdPiece("Preview failed: ${t.message ?: t.javaClass.simpleName}")))),
-                        placeholder = false)
+                    failed(t)
                 }
                 mainPost(Runnable {
                     if (mine == seq) onReady(model)
@@ -220,6 +235,63 @@ object MdPreview {
             }
             return shown
         }
+
+        override fun loadHead(
+            text: String,
+            previous: MdDisplay?,
+            onHead: (MdDisplay) -> Unit,
+            onReady: (MdDisplay) -> Unit,
+        ): MdDisplay {
+            val mine = synchronized(this) { ++seq }
+            val shown = previous?.takeUnless { it.placeholder } ?: MdDisplay.pending(text)
+            executor.execute {
+                if (mine != seq) return@execute
+                val head = try {
+                    parseHead(text, HEAD_BLOCKS)
+                } catch (t: Throwable) {
+                    mainPost(Runnable { if (mine == seq) onReady(failed(t)) })
+                    return@execute
+                }
+                // first screenful: the head on its own, with the unparsed lines behind it so a
+                // scroll into them shows their text instead of a void
+                if (head.blocks.isNotEmpty()) {
+                    val early = MdDisplay(MdFlatten.display(head.blocks) + pendingTail(head), placeholder = false)
+                    mainPost(Runnable { if (mine == seq) onHead(early) })
+                }
+                val model = try {
+                    val tail = parseTail(head)
+                    MdDisplay(MdFlatten.display(tail.headBlocks + tail.blocks), placeholder = false)
+                } catch (t: Throwable) {
+                    failed(t)
+                }
+                mainPost(Runnable {
+                    if (mine == seq) onReady(model)
+                })
+            }
+            return shown
+        }
+
+        /** The source lines the tail will parse, capped the way the stand-in caps them. */
+        private fun pendingTail(head: MarkdownParser.Head): List<MdItem> {
+            val lines = head.lines
+            var at = head.nextIndex
+            if (at >= lines.size) return emptyList()
+            val out = ArrayList<String>(MdDisplay.PENDING_LINES)
+            var used = 0
+            while (out.size < MdDisplay.PENDING_LINES && at < lines.size && used < MdDisplay.PENDING_CHARS) {
+                val line = lines[at].let { if (it.length > 200) it.substring(0, 200) else it }
+                out.add(line)
+                used += line.length
+                at++
+            }
+            return if (out.isEmpty()) emptyList() else listOf(MdItem.Pending(out))
+        }
+
+        /** A parser bug must not take the pane down or leave it stuck on the stand-in. */
+        private fun failed(t: Throwable) = MdDisplay(
+            listOf(MdItem.Para(listOf(MdPiece("Preview failed: ${t.message ?: t.javaClass.simpleName}")))),
+            placeholder = false
+        )
 
         override fun cancel() {
             synchronized(this) { seq++ }

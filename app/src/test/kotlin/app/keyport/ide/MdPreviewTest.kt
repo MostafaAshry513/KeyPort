@@ -308,6 +308,43 @@ object MdPreviewTest {
             println("  model of 330 KB: ${items.size} items, ${mb} MB")
         }
 
+        // ------------------------------------------------ the head path paints before the rest is read
+        run {
+            val direct = Executor { it.run() }
+            val events = ArrayList<String>()
+            val loader = MdPreview.Loader(executor = direct, mainPost = { it.run() })
+            val shown = loader.loadHead(doc(4000), null,
+                onHead = { events.add("head:${it.items.size}") },
+                onReady = { events.add("ready:${it.items.size}") })
+            check("head path shows a stand-in straight away", shown.placeholder)
+            check("head path delivers the head before the whole document",
+                events.size == 2 && events[0].startsWith("head:") && events[1].startsWith("ready:"), { "$events" })
+            val headItems = events.getOrNull(0)?.removePrefix("head:")?.toIntOrNull() ?: -1
+            val readyItems = events.getOrNull(1)?.removePrefix("ready:")?.toIntOrNull() ?: -1
+            check("head path paints something", headItems > 0, { "$events" })
+            check("head path paints less than the whole document", headItems < readyItems, { "$events" })
+        }
+        run {
+            // the finished model has to be exactly what a whole-document render would have produced
+            val direct = Executor { it.run() }
+            var ready: MdDisplay? = null
+            MdPreview.Loader(executor = direct, mainPost = { it.run() })
+                .loadHead(doc(120), null, onHead = { }, onReady = { ready = it })
+            val whole = MdDisplay(MdFlatten.display(Markdown.parse(doc(120))))
+            check("head path ends on the whole document", ready?.items == whole.items) {
+                "\n  got ${ready?.items?.size} items, expected ${whole.items.size}"
+            }
+        }
+        run {
+            // a head from a superseded load must never reach the pane
+            val queued = ArrayList<Runnable>()
+            val loader = MdPreview.Loader(executor = Executor { it.run() }, mainPost = { queued.add(it) })
+            var heads = 0
+            loader.loadHead(doc(200), null, onHead = { heads++ }, onReady = { })
+            loader.loadHead(doc(200, "Other"), null, onHead = { heads++ }, onReady = { })
+            queued.forEach { it.run() }
+            check("a superseded head is dropped", heads == 1, { "$heads heads delivered" })
+        }
         println("MdPreviewTest: $pass passed, $fail failed")
         if (fail > 0) System.exit(1)
     }
