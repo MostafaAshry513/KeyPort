@@ -13,12 +13,12 @@ object SymbolOutline {
 
     private val kotlin = listOf(
         Rule("class", Regex("^\\s*$mods(?:class|interface|object)\\s+($id)")),
-        Rule("fun", Regex("^\\s*$mods" + "fun\\s+(?:<[^>]*>\\s*)?(?:[A-Za-z0-9_.<>?]+\\.)?($id)\\s*\\(")),
+        Rule("fun", Regex("^\\s*$mods" + "fun\\s+(?:<[^>]*>\\s*)?(?:[\\p{L}\\p{N}_.<>?]+\\.)?($id)\\s*\\(")),
         Rule("val", Regex("^(?:const\\s+)?(?:private\\s+)?(?:val|var)\\s+($id)")),
     )
     private val java = listOf(
         Rule("class", Regex("^\\s*$mods(?:class|interface|enum|record|@interface)\\s+($id)")),
-        Rule("method", Regex("^\\s*$mods(?:<[^>]*>\\s*)?[A-Za-z0-9_<>\\[\\],.? ]+\\s+($id)\\s*\\([^;]*$")),
+        Rule("method", Regex("^\\s*$mods(?:<[^>]*>\\s*)?[\\p{L}\\p{N}_<>\\[\\],.? ]+\\s+($id)\\s*\\([^;]*$")),
     )
     private val js = listOf(
         Rule("class", Regex("^\\s*$mods(?:class|interface|enum|namespace|type)\\s+($id)")),
@@ -37,7 +37,7 @@ object SymbolOutline {
     )
     private val c = listOf(
         Rule("type", Regex("^\\s*(?:typedef\\s+)?(?:struct|enum|union|class|namespace)\\s+($id)\\s*(?:[:{]|$)")),
-        Rule("function", Regex("^(?!\\s*(?:if|for|while|switch|return|else|do|sizeof|case)\\b)[A-Za-z_][A-Za-z0-9_\\s\\*&:<>,]*?[\\s\\*&:]($id)\\s*\\([^;]*$")),
+        Rule("function", Regex("^(?!\\s*(?:if|for|while|switch|return|else|do|sizeof|case)\\b)[\\p{L}_][\\p{L}\\p{N}_\\s\\*&:<>,]*?[\\s\\*&:]($id)\\s*\\([^;]*$")),
     )
     private val shell = listOf(
         Rule("function", Regex("^\\s*(?:function\\s+)?($id)\\s*\\(\\)\\s*\\{?")),

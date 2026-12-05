@@ -300,6 +300,55 @@ class SymbolOutlineUnicodeTest {
         )
     }
 
+    /** The Kotlin receiver type, the Java return type and the C return type carry names too. */
+    @Test
+    fun kotlinReceiverTypeIsNotAsciiOnly() {
+        assertShape(
+            "x.kt",
+            listOf(
+                "fun String.a() {}",
+                "fun String.\u062f\u0627\u0644\u0629() {}",
+                "fun \u0646\u0648\u0639.b() {}",
+                "fun List<\u0646\u0648\u0639>.\u062f\u0627\u0644\u0629() {}",
+            ),
+            listOf("a/fun@0", "\u062f\u0627\u0644\u0629/fun@1", "b/fun@2", "\u062f\u0627\u0644\u0629/fun@3"),
+        )
+    }
+
+    @Test
+    fun javaReturnTypeIsNotAsciiOnly() {
+        assertShape(
+            "x.java",
+            listOf(
+                "class C {",
+                "    public int a() {",
+                "    }",
+                "    public \u0642\u064a\u0645\u0629 b() {",
+                "    }",
+                "    static \u0646\u0648\u0639 c(int x) {",
+                "    }",
+                "}",
+            ),
+            listOf("C/class@0", "a/method@1", "b/method@3", "c/method@5"),
+        )
+    }
+
+    @Test
+    fun cReturnTypeIsNotAsciiOnly() {
+        assertShape(
+            "x.c",
+            listOf(
+                "int a(int x) {",
+                "}",
+                "\u0642\u064a\u0645\u0629 f(int x) {",
+                "}",
+                "\u0646\u0648\u0639 *g(char *s) {",
+                "}",
+            ),
+            listOf("a/function@0", "f/function@2", "g/function@4"),
+        )
+    }
+
     /** ASCII must come out exactly as it did before the class was widened. */
     @Test
     fun asciiCasesAreUnchanged() {
