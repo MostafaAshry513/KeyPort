@@ -57,4 +57,16 @@ class BigViewerGeometryTest {
         assertEquals("a zero row height is treated as one pixel, so the window is the whole list",
             500, BigViewerGeometry.rows(500, 0))
     }
+
+    @Test fun theListViewIsMeasuredFromLayoutNotFromAFixedAllowance() {
+        val s = java.io.File("src/main/kotlin/app/keyport/ide/BigViewer.kt").readText()
+        assertTrue("the list height has to be measured where the list is laid out, not guessed by subtracting a " +
+            "constant for the header and footer: that allowance is wrong at every scale but one, and it makes the " +
+            "window taller than the list and clips the last line",
+            !Regex("""maxHeight\s*-\s*56\.dp""").containsMatchIn(s))
+        assertTrue("the list has to own its height and read it from its own constraints",
+            Regex("""BoxWithConstraints\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\)""").containsMatchIn(s))
+        assertTrue("the window must be computed from the measured list height",
+            Regex("""val listPx = with\(density\) \{ maxHeight\.toPx\(\) \}\.toInt\(\)""").containsMatchIn(s))
+    }
 }

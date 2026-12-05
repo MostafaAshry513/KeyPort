@@ -126,9 +126,6 @@ object BigViewer {
             val density = LocalDensity.current
             val rowPx = BigViewerGeometry.rowPx(density.density, density.fontScale)
             val rowH = with(density) { rowPx.toDp() }
-            val listPx = with(density) { (maxHeight - 56.dp).toPx() }.toInt()
-            val rows = BigViewerGeometry.rows(listPx, rowPx)
-            SideEffect { s.rows = rows }
             val idx = s.index
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().background(Pal.panel).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -144,9 +141,16 @@ object BigViewer {
                     err != null -> Text("Cannot open: $err", color = Color(0xFFFF6B68), modifier = Modifier.padding(12.dp))
                     idx == null -> Text("Indexing the file...", color = Color.LightGray, modifier = Modifier.padding(12.dp))
                     else -> {
+                        // The list's height comes from layout, never from subtracting a constant for the header and
+                        // footer: such an allowance is only right at one font scale, and under-subtracting it makes the
+                        // window taller than the list, which clips the last line exactly as a fixed dp row did.
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                        val listPx = with(density) { maxHeight.toPx() }.toInt()
+                        val rows = BigViewerGeometry.rows(listPx, rowPx)
+                        SideEffect { s.rows = rows }
                         val lines = remember(s.top, rows, idx) { try { idx.readLines(s.top, rows, 400) } catch (_: Throwable) { emptyList() } }
                         val width = idx.lineCount.toString().length
-                        Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 6.dp)) {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
                             lines.forEachIndexed { i, l ->
                                 Text(
                                     (s.top + i + 1).toString().padStart(width) + "  " + l,
@@ -154,6 +158,7 @@ object BigViewer {
                                     maxLines = 1, softWrap = false, modifier = Modifier.height(rowH),
                                 )
                             }
+                        }
                         }
                     }
                 }
