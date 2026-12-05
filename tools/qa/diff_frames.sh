@@ -78,11 +78,13 @@ sudo -u qa bash -c '
   printf "replaced with plain text\n" > bin.dat
   python3 -c "print(\"0123456789\" * 10 + \"PAN\" + \"x\" * 300)" > long.txt
   for i in $(seq 1 60); do if [ $((i % 3)) = 0 ]; then echo "line $i edited"; else echo "line $i"; fi; done > scroll.txt
-  python3 -c "print('\n'.join('page %03d' % i for i in range(1,61)))" > paging.txt
+  for i in $(seq 1 60); do printf "page %03d\n" $i; done > paging.txt
 '
 # A fixture that did not apply would make every diff empty and every frame wrong for the wrong reason, so the
 # run stops here instead of reporting four confusing failures.
-STAT=$(sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD')
+# paging.txt is untracked on purpose: a file that is not in HEAD is the whole diff, and git diff --stat does not
+# list untracked files, so the check reads git status as well.
+STAT=$(sudo -u qa bash -c 'cd /home/qa/diffdemo && git --no-pager diff --stat HEAD; git status --porcelain')
 echo "$STAT"
 if echo "$STAT" | grep -q 'long.txt' && echo "$STAT" | grep -q 'scroll.txt' && echo "$STAT" | grep -q 'mod.txt' && echo "$STAT" | grep -q 'paging.txt'; then
   echo '| FIXTURE | the demo repo holds the edits the frames need | PASS | long.txt, scroll.txt, mod.txt and paging.txt are modified |' >> "$OUT/results.md"
