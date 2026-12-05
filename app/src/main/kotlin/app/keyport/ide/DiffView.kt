@@ -101,7 +101,10 @@ class DiffViewState(
      */
     private fun scrollTo(row: Int) {
         val n = diff?.rows?.size ?: 0
-        top = row.coerceIn(0, maxOf(0, n - rows.coerceAtLeast(1)))
+        val last = maxOf(0, n - rows.coerceAtLeast(1))
+        // A change jump can sit below the last full window, and a downward scroll must never walk the view back up:
+        // j right after such a jump steps one row down instead of clamping back to n - rows. Upward keeps 0..n-1.
+        top = if (row > top) maxOf(top, minOf(row, last)) else row.coerceIn(0, maxOf(0, n - 1))
     }
 
     fun jump(row: Int) {
