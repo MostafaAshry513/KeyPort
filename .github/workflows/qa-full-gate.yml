@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh]
+        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh, diff_frames.sh]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -60,6 +60,18 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      # diff_frames.sh drives the diff pane against a real git repo over ssh: a throwaway sshd on the runner only,
+      # never the user's VPS. It owns its fixture (/home/qa/diffdemo) and authorizes the app's key itself.
+      - name: Throwaway sshd for diff_frames.sh
+        if: matrix.script == 'diff_frames.sh'
+        run: |
+          sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
 
       - name: AVD cache
         uses: actions/cache@v4
@@ -204,7 +216,7 @@ jobs:
           BUILD_RUN: ${{ inputs.build_run_id }}
         run: |
           set +e
-          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
+          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh diff_frames.sh apk-static"
           out=aggregate.md; BAD=0
           printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n' > $out
           for j in $EXPECTED; do
