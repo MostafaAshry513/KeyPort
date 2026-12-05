@@ -162,7 +162,44 @@ key esc; sleep 2
 # Row height: at font scale 1.3 and 1.5 the row has to grow with the text, so fewer rows fit the same screen. A row
 # height in fixed dp fits the same number at every scale (that was the defect) and clips the descenders. The pane
 # stays open across the change (the manifest handles fontScale), so nothing has to be typed into a palette.
-nrows() { grep -o 'text="line [0-9]' "$OUT/$1.xml" | wc -l; }
+# The dump can hold one text node with the whole file next to the real row nodes (that inflated DPAGE's window to 73),
+# so every row measurement uses uirows(): only nodes whose text is one row ("line N..." or "page N..."), with no
+# embedded newline and a row-sized height. Modes: count | nums (top last count) | fit (exit 0 whole and filled).
+uirows() { python3 - "$1" "$2" <<'PYR'
+import re,sys,html
+x=open(sys.argv[1],errors='ignore').read(); mode=sys.argv[2]
+nodes=[]
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b: nodes.append((html.unescape(t.group(1)) if t else '',)+tuple(map(int,b.groups())))
+W=max([n[3] for n in nodes] or [0])
+rows=[n for n in nodes if re.fullmatch(r'(?:line|page) \d+(?: [^\n]*)?',n[0]) and 0<(n[4]-n[2])<=150]
+rows.sort(key=lambda n:n[2])
+if mode=='count': print(len(rows)); sys.exit(0)
+if mode=='nums':
+    nn=[int(re.match(r'(?:line|page) (\d+)',n[0]).group(1)) for n in rows]
+    print((nn[0],nn[-1],len(nn)) if nn else (0,0,0)); sys.exit(0)
+f=[n for n in nodes if 'Esc close' in n[0]]
+if len(rows)<4 or not f:
+    print('rows %d, footer %s: not enough to compare' % (len(rows),bool(f))); sys.exit(1)
+f=f[0]
+# the footer container: the widest short node that holds the footer text; its top is where the list must end.
+# The text node alone starts below the container top (padding), which overstated the waste.
+cont=[n for n in nodes if n[2]<=f[2] and n[4]>=f[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W]
+ftop=min([n[2] for n in cont] or [f[2]]); src='container' if cont else 'text node (container not in the dump)'
+pitch=(rows[-1][2]-rows[0][2])/(len(rows)-1)
+tol=max(2.0,0.03*pitch)
+short=[(i+1,n[4]-n[2]) for i,n in enumerate(rows) if (n[4]-n[2])<pitch-tol]
+under=rows[-1][4]>ftop+1
+waste=ftop-rows[0][2]-len(rows)*pitch
+ok=(not short) and (not under) and 0<=waste<pitch
+print('rows %d, pitch %.1fpx, last row bottom %d vs footer top %d (%s), waste %.1fpx, short %s'
+      % (len(rows),pitch,rows[-1][4],ftop,src,waste,short if short else 'none'))
+sys.exit(0 if ok else 2)
+PYR
+}
+nrows() { uirows "$OUT/$1.xml" count; }
+fitrows() { uirows "$OUT/$1.xml" fit; }
 openfile scroll.txt; diffopen rh10-rows
 N10=$(nrows rh10-rows)
 # Every row the pane draws has to be as tall as the rest, end above the footer, and the window has to fill the
@@ -247,19 +284,22 @@ res D15 "Esc closes the pane and the editor is back" $(has 'working tree vs HEAD
 # so the top row names its own index and the step is measured, not assumed.
 adb shell settings put system font_scale 1.3; sleep 3
 openfile paging.txt; diffopen pg0
-PTOP0=$(grep -o 'page [0-9]*' "$OUT/pg0.xml" | head -1 | grep -o '[0-9]*$'); PN=$(grep -o 'page [0-9]*' "$OUT/pg0.xml" | wc -l)
+read PTOP0 PBOT0 PN <<<"$(uirows "$OUT/pg0.xml" nums | tr -d '(),')"
 adb shell input keyevent 93; sleep 2; dump pg1; shot pg-page-down
-PTOP1=$(grep -o 'page [0-9]*' "$OUT/pg1.xml" | head -1 | grep -o '[0-9]*$')
+read PTOP1 PBOT1 PN1 <<<"$(uirows "$OUT/pg1.xml" nums | tr -d '(),')"
 adb shell input keyevent 92; sleep 2; dump pg2; shot pg-page-up
-PTOP2=$(grep -o 'page [0-9]*' "$OUT/pg2.xml" | head -1 | grep -o '[0-9]*$')
-STEP=$((10#$PTOP1 - 10#$PTOP0))
-DOK=1; [ "$STEP" = "$((PN - 2))" ] || DOK=0; [ "$((10#$PTOP2))" = "$((10#$PTOP0))" ] || DOK=0
-res DPAGE "PgDn steps by the visible rows minus the two lines of overlap, and PgUp returns to the same top row" $DOK "window $PN rows at 1.3; top page $PTOP0 -> $PTOP1 -> $PTOP2; step $STEP (window - 2)"
+read PTOP2 PBOT2 PN2 <<<"$(uirows "$OUT/pg2.xml" nums | tr -d '(),')"
+STEP=$((PTOP1 - PTOP0))
+# Both whole windows must be as big as the first one, so a short window cannot make the step look right.
+DOK=1; [ "$PN" -ge 4 ] || DOK=0; [ "$STEP" = "$((PN - 2))" ] || DOK=0; [ "$PTOP2" = "$PTOP0" ] || DOK=0; [ "$PN1" = "$PN" ] || DOK=0
+res DPAGE "PgDn steps by the visible rows minus the two lines of overlap, and PgUp returns to the same top row" $DOK "window $PN rows at 1.3 (counted from row nodes only); top page $PTOP0 -> $PTOP1 -> $PTOP2; step $STEP (window - 2); window after PgDn $PN1"
 adb shell input keyevent 123; sleep 2; dump pg-end; shot pg-end
-PLAST=$(grep -o 'page [0-9]*' "$OUT/pg-end.xml" | tail -1 | grep -o '[0-9]*$')
+read ETOP ELAST EN <<<"$(uirows "$OUT/pg-end.xml" nums | tr -d '(),')"
 FE=$(fitrows pg-end); RE=$?
-DOK=1; [ "$((10#$PLAST))" = 60 ] || DOK=0; [ "$RE" = 0 ] || DOK=0
-res DEND "End shows the last real row whole, with every row above the footer" $DOK "frame pg-end.png; last row on screen: page $PLAST; $FE"
+# The last screen must be filled: as many whole rows as the first page, page 060 on the last row, and less than one
+# row of waste above the footer. "page 060 is drawn" alone also passed the build whose End left a two-row gap.
+DOK=1; [ "$ELAST" = 60 ] || DOK=0; [ "$RE" = 0 ] || DOK=0; [ "$EN" = "$PN" ] || DOK=0
+res DEND "End fills the last screen: as many whole rows as a full page, page 060 on the last row, less than one row of waste above the footer" $DOK "frame pg-end.png; rows $EN (full page $PN), top page $ETOP, last page $ELAST; $FE"
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
 
