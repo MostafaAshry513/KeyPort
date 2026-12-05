@@ -40,6 +40,12 @@ object IndentCaret {
 }
 
 /** Layout rules for short and landscape windows with the keyboard up. */
+object DrawerTop {
+    /** Top edge (px, inside the content box) of the phone-width floating sidebar: below the menu and tab strip, and below the terminal header and banner while the terminal shows. */
+    fun px(squeezed: Boolean, menuBarBottom: Int, tabBarBottom: Int, termChromeBottom: Int, showTerm: Boolean, contentTop: Int): Int =
+        if (squeezed) 0 else (maxOf(menuBarBottom, tabBarBottom) - contentTop).coerceAtLeast(0)
+}
+
 object Squeeze {
     /** Hide the terminal panel and the status line so the editor keeps the room. */
     fun squeezed(imeShown: Boolean, terminalFocus: Boolean, heightDp: Int, widthDp: Int): Boolean =
