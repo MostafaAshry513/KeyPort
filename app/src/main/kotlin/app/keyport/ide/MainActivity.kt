@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.util.Log
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -3537,9 +3538,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         // Returns what to draw now (the old pane, or the top of the document on a first preview),
         // calls back with the head as soon as it is parsed so the pane paints a screenful, then with
         // the whole document. A result superseded by a newer preview is dropped either way.
+        Log.i("KPPreview", "t=open bytes:" + d.content.length)
         preview = previewLoader.loadHead(d.content.toString(), preview,
-            onHead = { preview = it },
-            onReady = { preview = it })
+            onHead = { preview = it; Log.i("KPPreview", "t=headpost items:" + it.items.size) },
+            onReady = { preview = it; Log.i("KPPreview", "t=fullpost items:" + it.items.size) })
     }
 
     private fun selectRange(a: Int, b: Int) {

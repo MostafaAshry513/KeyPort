@@ -1,5 +1,7 @@
 package app.keyport.ide
 
+import android.util.Log
+
 /*
  * Preview pipeline: parse and flatten Markdown off the main thread, then hand the UI a display model
  * that is cheap to draw. Pure Kotlin/JVM: no Compose, no Android, no Handler.
@@ -244,8 +246,10 @@ object MdPreview {
         ): MdDisplay {
             val mine = synchronized(this) { ++seq }
             val shown = previous?.takeUnless { it.placeholder } ?: MdDisplay.pending(text)
+            val t0 = System.nanoTime()
             executor.execute {
                 if (mine != seq) return@execute
+                val th0 = System.nanoTime()
                 val head = try {
                     parseHead(text, HEAD_BLOCKS)
                 } catch (t: Throwable) {
@@ -254,12 +258,18 @@ object MdPreview {
                 }
                 // first screenful: the head on its own, with the unparsed lines behind it so a
                 // scroll into them shows their text instead of a void
+                val th1 = System.nanoTime()
+                Log.i("KPPreview", "t=head:" + (th1 - th0) / 1_000_000 + " queued:" + (th0 - t0) / 1_000_000 +
+                    " blocks:" + head.blocks.size + " bytes:" + text.length)
                 if (head.blocks.isNotEmpty()) {
                     val early = MdDisplay(MdFlatten.display(head.blocks) + pendingTail(head), placeholder = false)
                     mainPost(Runnable { if (mine == seq) onHead(early) })
                 }
+                val tt0 = System.nanoTime()
                 val model = try {
                     val tail = parseTail(head)
+                    val tt1 = System.nanoTime()
+                    Log.i("KPPreview", "t=tail:" + (tt1 - tt0) / 1_000_000 + " items:" + (tail.headBlocks.size + tail.blocks.size))
                     MdDisplay(MdFlatten.display(tail.headBlocks + tail.blocks), placeholder = false)
                 } catch (t: Throwable) {
                     failed(t)
