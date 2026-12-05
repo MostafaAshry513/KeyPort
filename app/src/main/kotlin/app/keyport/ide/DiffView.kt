@@ -8,6 +8,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -182,7 +184,19 @@ object DiffView {
                         val rowPx = with(density) { lineH.toPx() }.toInt().coerceAtLeast(1)
                         val rowH = with(density) { rowPx.toDp() }
                         val rows = maxOf(1, listPx / rowPx)
-                        SideEffect { s.rows = rows }
+                        // Instrumentation for the window geometry, so the device reports the numbers instead of us
+                        // deriving them: the list pixels the window divides by, the row height it divides with in both
+                        // dp and px, the window it lands on, and the density and font scale the layout actually has.
+                        var logged by remember { mutableStateOf("") }
+                        val stamp = "$listPx|$rowPx|$rows|${density.fontScale}"
+                        SideEffect {
+                            s.rows = rows
+                            if (logged != stamp) {
+                                logged = stamp
+                                android.util.Log.i("KeyPortDiff",
+                                    "window listPx=$listPx rowPx=$rowPx rows=$rows lineHdp=$lineH lineHpx=${with(density) { lineH.toPx() }} density=${density.density} fontScale=${density.fontScale}")
+                            }
+                        }
                         val first = s.top.coerceIn(0, maxOf(0, d.rows.size - 1))
                         val last = (first + rows).coerceAtMost(d.rows.size)
                         val pan = s.col.coerceIn(0, s.maxCol())
@@ -197,7 +211,11 @@ object DiffView {
                                     else -> Pal.text2
                                 }
                                 Row(
-                                    Modifier.fillMaxWidth().height(rowH)
+                                    Modifier.fillMaxWidth().height(rowH).then(
+                                        if (i == first) Modifier.onGloballyPositioned { c ->
+                                            android.util.Log.i("KeyPortDiff", "row0 heightPx=${c.size.height} topPx=${c.positionInParent().y} density=${density.density} fontScale=${density.fontScale}")
+                                        } else Modifier,
+                                    )
                                         .background(
                                             when (r.kind) {
                                                 DiffKind.ADDED -> addBg
