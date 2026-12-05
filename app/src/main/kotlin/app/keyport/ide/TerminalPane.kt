@@ -714,15 +714,25 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         }.start()
     }
 
+    /** Decoder for the link input stream: a letter can arrive split across two chunks. */
+    private val linkUtf8 = LinkUtf8()
+
+    /** Text a link chunk decoded to. The unit test that proves a letter split across two chunks survives reads it here. */
+    internal var linkTextForTest: ((String) -> Unit)? = null
+
     /** Bytes from the paired terminal phone: into the shell (or the ssh channel) exactly like typed keys. */
     fun linkInput(b: ByteArray) {
         android.util.Log.i("KeyPort", "link-input starting=$starting shell=${shell != null} len=${b.size}")
-        if (starting) { synchronized(startQueue) { startQueue.append(String(b, Charsets.UTF_8)) }; return }
-        val t = String(b, Charsets.UTF_8)
+        val t = linkUtf8.decode(b)
+        linkTextForTest?.invoke(t)
+        if (starting) { synchronized(startQueue) { startQueue.append(t) }; return }
         val sh = shell
         if (sh != null) { val now = early.offer(t); if (now != null) writeShell(sh, now) }
         else out.write(t)
     }
+
+    /** A link session ended or a new one started: drop any half character the last one left behind. */
+    fun linkInputReset() { linkUtf8.reset() }
 
     /** While a second screen is attached it owns the PTY size (it is the one showing the terminal). */
     fun linkResize(cols: Int, rows: Int) {
