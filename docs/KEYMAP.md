@@ -117,7 +117,7 @@ The working tree of the open server file against HEAD, as git prints it: context
 
 | Keys | Action |
 | --- | --- |
-| Alt+D | Open the diff view of the active file (opens it again to re-read) |
+| Alt+D | Open the diff view of the active file (opens it again to re-read; editor focus only, so the terminal keeps Alt+D for readline kill-word) |
 | J / K, Down / Up | Scroll one row |
 | PageDown / PageUp, Space | Scroll one page |
 | L / H, Right / Left | Pan a line wider than the screen |
