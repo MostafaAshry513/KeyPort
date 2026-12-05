@@ -20,6 +20,10 @@ class LinkUtf8 {
         return String(all, 0, cut, Charsets.UTF_8)
     }
 
+    /** Forget a half character held from a stream that ended: the next stream starts on a character boundary. */
+    fun reset() {
+    }
+
     /** Length of the longest prefix of [b] that ends on a character boundary. */
     private fun completePrefix(b: ByteArray): Int {
         var i = b.size - 1

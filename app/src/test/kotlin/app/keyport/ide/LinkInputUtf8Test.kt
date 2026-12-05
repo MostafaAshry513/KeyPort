@@ -52,4 +52,19 @@ class LinkInputUtf8Test {
 
     /** Chunk boundaries that fall between characters stay exactly as they are. */
     @Test fun wholeCharactersAreUnaffected() = assertEverySplit("ab\u0645cd")
+
+    /**
+     * LINK-UTF8-RESET: a link that dropped in the middle of a letter must not hand that half letter to the next
+     * session. The first byte of a two-byte Arabic letter is left behind, the session ends, the next session types
+     * "a", and the shell must see "a" alone rather than a replacement character in front of it.
+     */
+    @Test fun aNewSessionDoesNotInheritAHalfCharacter() {
+        val (p, seen) = pane()
+        p.linkInput("\u0645".toByteArray(Charsets.UTF_8).copyOfRange(0, 1))
+        seen.setLength(0)
+        p.linkInputReset()
+        p.linkInput("a".toByteArray(Charsets.UTF_8))
+        assertFalse("a half character from the last session reached the shell ($seen)", seen.contains('\uFFFD'))
+        assertEquals("a", seen.toString())
+    }
 }
