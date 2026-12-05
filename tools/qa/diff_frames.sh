@@ -141,6 +141,10 @@ key esc; sleep 2
 # 5. a very long line: how clipping reads
 openfile long.txt; diffopen d06-long
 res D06 "one 400 character line: clipping" $(has 'working tree vs HEAD' d06-long && grep -q 'xxxxxxxxxxxxxxxxxxxx' "$OUT/d06-long.xml" && echo 1 || echo 0) "frame d06-long.png; the long row is in the dump: $(grep -c 'xxxx' "$OUT/d06-long.xml")"
+# the rest of a clipped line is reachable: l pans right, h comes back, and the pane stays open
+for i in 1 2 3 4 5 6; do key l; done; sleep 1; dump d06b; shot d06b-pan
+res D06P "l pans a long line, and the pane stays open" $(has 'working tree vs HEAD' d06b && echo 1 || echo 0) "frame d06b-pan.png"
+for i in 1 2 3 4 5 6; do key h; done; sleep 1
 key esc; sleep 2
 
 # 6. scrolling with j/k, then n/N between changes (compared on the row text, not on pixels: the clock moves)

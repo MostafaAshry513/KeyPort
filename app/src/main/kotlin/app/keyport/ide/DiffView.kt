@@ -29,8 +29,9 @@ sealed class DiffBase {
  * State of the read-only diff pane: the rows for one file, where the view is scrolled, and the keys that move it.
  *
  * [head] runs off the UI thread and returns the text git has in HEAD for [path]; [buffer] is the live editor text,
- * so a refresh always diffs what is on screen against HEAD. Keys: j/k or arrows scroll, PgUp/PgDn, Home/End,
- * n next change, N previous change, Ctrl+R re-reads HEAD, Esc or q closes.
+ * so a refresh always diffs what is on screen against HEAD. Keys: j/k or up/down scroll, PgUp/PgDn, Home/End,
+ * h/l or left/right pan a line wider than the screen, n next change, N previous change, Ctrl+R re-reads HEAD,
+ * Esc or q closes.
  */
 class DiffViewState(
     val title: String,
@@ -44,6 +45,7 @@ class DiffViewState(
     var status by mutableStateOf("Reading HEAD...")
         private set
     var top by mutableIntStateOf(0)
+    var col by mutableIntStateOf(0)   // horizontal pan in characters, for a line wider than the screen
     var rows by mutableIntStateOf(30)
     var closeRequested by mutableStateOf(false)
     private var gen = 0
@@ -96,6 +98,9 @@ class DiffViewState(
         clampTop()
     }
 
+    /** How far the widest row can be panned, so h/l never walks past the end of the longest line. */
+    fun maxCol(): Int = maxOf(0, (diff?.rows?.maxOfOrNull { it.text.length } ?: 0) - 8)
+
     /** True when the key was consumed; Esc with nothing to cancel sets [closeRequested]. */
     fun handleKey(e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return true
@@ -110,6 +115,8 @@ class DiffViewState(
             KeyEvent.KEYCODE_PAGE_UP -> jump(top - page)
             KeyEvent.KEYCODE_MOVE_HOME -> jump(0)
             KeyEvent.KEYCODE_MOVE_END -> jump((diff?.rows?.size ?: 1) - page)
+            KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_DPAD_RIGHT -> col = (col + 8).coerceAtMost(maxCol())
+            KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_DPAD_LEFT -> col = (col - 8).coerceAtLeast(0)
             KeyEvent.KEYCODE_N -> diff?.nextChange(top, forward = !e.isShiftPressed)?.let { jump(it) }
         }
         return true
@@ -148,6 +155,7 @@ object DiffView {
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         val first = s.top.coerceIn(0, maxOf(0, d.rows.size - 1))
                         val last = (first + rows).coerceAtMost(d.rows.size)
+                        val pan = s.col.coerceIn(0, s.maxCol())
                         for (i in first until last) {
                             val r = d.rows[i]
                             val fg = when (r.kind) {
@@ -173,15 +181,17 @@ object DiffView {
                                     textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width((width * 7 + 10).dp))
                                 Text(r.marker.toString(), color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                                     textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(12.dp))
-                                Text(r.text, color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
+                                Text(if (pan > 0) r.text.drop(pan) else r.text, color = fg, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                                     maxLines = 1, softWrap = false, modifier = Modifier.weight(1f).padding(start = 4.dp))
                             }
                         }
                     }
                 }
-                val note = d?.note ?: ""
+                // The body already shows the note when there are no rows to draw (a binary file); the footer carries
+                // it only when rows are drawn, where the note is the truncation warning.
+                val note = if (d != null && d.rows.isNotEmpty()) d.note else ""
                 Text(
-                    (if (note.isNotEmpty()) "$note   " else "") + "j/k PgUp/PgDn Home/End  n next change  N previous  Ctrl+R refresh  Esc close",
+                    (if (note.isNotEmpty()) "$note   " else "") + "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
                     color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                 )
