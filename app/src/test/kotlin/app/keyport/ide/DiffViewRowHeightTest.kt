@@ -27,4 +27,12 @@ class DiffViewRowHeightTest {
             assertTrue("a row of ${rowSp * fs}dp must hold a ${textSp * fs}dp line at fontScale $fs", rowSp * fs >= textSp * fs)
         }
     }
+
+    @Test fun theRowWindowComesFromTheListHeightNotAFixedAllowance() {
+        val s = src()
+        assertTrue("the row window must not be sized from a fixed dp allowance for the header and footer",
+            !Regex("""maxHeight\s*-\s*\d+(?:\.\d+)?\.dp""").containsMatchIn(s))
+        assertTrue("the row window has to be measured where the rows are laid out",
+            Regex("""BoxWithConstraints\(Modifier\.weight\(1f\)""").containsMatchIn(s))
+    }
 }
