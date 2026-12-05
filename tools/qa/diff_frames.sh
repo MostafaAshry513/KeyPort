@@ -199,7 +199,14 @@ cont=[n for n in nodes if n[2]<=f[2] and n[4]>=f[4] and (n[4]-n[2])<=220 and (n[
 ftop=min([n[2] for n in cont] or [f[2]]); src='container' if cont else 'text node (container not in the dump)'
 pitch=(rows[-1][2]-rows[0][2])/(len(rows)-1)
 tol=max(2.0,0.03*pitch)
-short=[(i+1,n[4]-n[2]) for i,n in enumerate(rows) if (n[4]-n[2])<pitch-tol]
+# The row nodes are the text nodes, whose height is the text line box (16.sp), not the row box (the pitch), so
+# a row is short when it is clearly shorter than the other rows, not than the pitch. A row cut by the footer or the
+# list edge reports a clipped box and is caught here; the container-based under and waste checks below catch a row
+# box that crosses the list bottom.
+hs=sorted(n[4]-n[2] for n in rows); med=hs[len(hs)//2]
+short=[(i+1,n[4]-n[2]) for i,n in enumerate(rows) if (n[4]-n[2])<med-tol]
+# Known blind spot, not a bug: the node is the text box, whose bottom sits about 3 px above the row box bottom, so a row
+# box crossing the list bottom by 1-3 px is not seen here. Negative waste (n x pitch > L) covers that case.
 under=rows[-1][4]>ftop+1
 waste=ftop-rows[0][2]-len(rows)*pitch
 ok=(not short) and (not under) and 0<=waste<pitch
@@ -210,14 +217,21 @@ PYR
 }
 nrows() { uirows "$OUT/$1.xml" count; }
 fitrows() { uirows "$OUT/$1.xml" fit; }
+# What the app was running at each capture, so a row-height claim can be checked against real density and scale.
+# sp->px is not linear on Android 14+ (nonlinear font scaling), so floor(18.sp) at 1.3 or 1.5 must be read from the
+# dump pitch, not computed from the scale. INFO rows are never PASS.
+envinfo() { echo "| ENV-$1 | density $(adb shell wm density | tr -d '\r' | tr '\n' ' ')| INFO | sdk $(adb shell getprop ro.build.version.sdk | tr -d '\r'), font_scale $(adb shell settings get system font_scale | tr -d '\r'), $(uirows "$OUT/$2.xml" geom | tr -d '\r' | sed 's/^/header_bottom footer_top L pitch n: /') |" >> "$OUT/results.md"; }
 openfile scroll.txt; diffopen rh10-rows
+envinfo 1.0 rh10-rows
 N10=$(nrows rh10-rows)
 # fitrows() is the uirows fit mode above (rows from real row nodes, footer container, short-row tolerance).
 F10=$(fitrows rh10-rows); R10=$?
 adb shell settings put system font_scale 1.3; sleep 4; dump rh13-rows; shot rh13-rows
+envinfo 1.3 rh13-rows
 N13=$(nrows rh13-rows)
 F13=$(fitrows rh13-rows); R13=$?
 adb shell settings put system font_scale 1.5; sleep 4; dump rh15-rows; shot rh15-rows
+envinfo 1.5 rh15-rows
 N15=$(nrows rh15-rows)
 F15=$(fitrows rh15-rows); R15=$?
 DOK=1; for r in "$R10" "$R13" "$R15"; do [ "$r" = 0 ] || DOK=0; done
