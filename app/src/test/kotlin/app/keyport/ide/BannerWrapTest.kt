@@ -50,6 +50,7 @@ class BannerWrapTest {
     @Test fun phonePortraitShowsTheWholeSentenceAtFontScale1() = assertWhole(layout(360, 314, 1.0f), AllFilesAccess.bannerMaxLines(360))
     @Test fun phonePortraitShowsTheWholeSentenceAtFontScale1_3() = assertWhole(layout(360, 314, 1.3f), AllFilesAccess.bannerMaxLines(360))
     @Test fun narrowPhoneShowsTheWholeSentenceAtFontScale1_3() = assertWhole(layout(320, 274, 1.3f), AllFilesAccess.bannerMaxLines(320))
+    @Config(sdk = [34], qualifiers = "w940dp-h420dp-xhdpi")
     @Test fun landscapeKeepsOneLine() {
         val r = layout(922, 640, 1.0f)
         assertEquals(1, AllFilesAccess.bannerMaxLines(922))
