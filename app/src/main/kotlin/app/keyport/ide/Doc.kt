@@ -47,6 +47,9 @@ class Doc(uri: Uri?, name: String, text: String) {
     var overwriteArmed = false
     var light = false
     var readOnly = false
+
+    /** Why the remote language server for this file is not running, or null when there is nothing to report. */
+    var lspState by mutableStateOf<String?>(null)
     /** Set when the provider refused a write (shared content:// grant). Save and autosave skip it; Save As still works. */
     var noWrite = false
     var note: String? = null
