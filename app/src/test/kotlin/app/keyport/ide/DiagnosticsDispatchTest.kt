@@ -3,6 +3,7 @@ package app.keyport.ide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * The dispatch bug as tests, because it was invisible for as long as it existed.
@@ -10,7 +11,16 @@ import org.junit.Test
  * Diagnostics.check received Doc.scope, which is a TextMate scope ("source.json"), and matched bare language ids only
  * ("json"), so every real file fell through to emptyList() and no local diagnostic ever ran in the shipped app. Only
  * tests that passed a bare id ever exercised a checker, which is why the suite was green while the feature was dead.
+ *
+ * UNDER THE ROBOLECTRIC RUNNER, NOT PLAIN JUNIT, and the reason is the JSON row. checkJson parses with org.json, and in
+ * a plain JUnit class org.json is the Android stub jar, where every method throws "Method nextValue in
+ * org.json.JSONTokener not mocked" - observed as the only unexpected failure of run 47700031656, which is what a
+ * plain-JUnit class looks like when it reaches a real parser. The alternative, unitTests.isReturnDefaultValues=true,
+ * would make the row pass for the wrong reason: nextValue returns null, null is neither JSONObject nor JSONArray, and
+ * the assertion sees the "Top-level JSON must be an object or array" diagnostic without a single character of JSON
+ * having been parsed. Robolectric supplies the real implementation, so the row tests the parser it claims to test.
  */
+@RunWith(KpRobolectricRunner::class)
 class DiagnosticsDispatchTest {
     @Test fun aRealJsonFileGetsAJsonDiagnostic() {
         assertTrue(Diagnostics.check("{\"a\": }", "source.json").isNotEmpty())

@@ -175,7 +175,7 @@ jobs:
               print()
               print('Any kp-runner.txt in the workspace: %s' % (stray or 'none'))
               sys.exit(1)
-          # THE POPULATION IS THE CLASSES THAT USE OUR RUNNER, NOT EVERY CLASS IN THE SUITE. 42 of the 67 classes here are
+          # THE POPULATION IS THE CLASSES THAT USE OUR RUNNER, NOT EVERY CLASS IN THE SUITE. 42 of the 68 classes here are
           # plain JUnit and never construct this runner, so demanding a line from them would red the build for a bookkeeping
           # reason. The set comes from the tree, by the project's file-name-equals-class-name convention, and it is the same
           # set the runner gate above counts.
