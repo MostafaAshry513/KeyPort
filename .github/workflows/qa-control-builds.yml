@@ -85,6 +85,11 @@ jobs:
              'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
              'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
              'kp-r03-tab-rows'),
+            # The restore-path row: a remote windows-1252 tab, edited, then a force-stop and relaunch, then saved.
+            # It asserts what reached the server, so it needs no mutation - the defect it proves was on the
+            # restore path and the fix is what makes it pass. Its own gate exits 1 on a FAIL row and 2 on a row
+            # that measured nothing, so the job goes red on both without this workflow having to look.
+            ('restore_enc_rows.sh', '', '', '', 'kp-restore-enc-row'),
           ]
           only = os.environ.get('ONLY', '').strip()
           skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
