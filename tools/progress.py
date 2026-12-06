@@ -48,6 +48,8 @@ try:
     for i, l in enumerate(lines):
         if l.startswith("Not started:"):
             tail = lines[i + 1:]
+            while tail and (not tail[0].strip() or tail[0].startswith("Denominator:")):
+                tail.pop(0)
             break
 except FileNotFoundError:
     pass
