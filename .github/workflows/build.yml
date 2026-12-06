@@ -89,6 +89,33 @@ jobs:
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
         run: |
           gradle :app:testDebugUnitTest --stacktrace \
+            --tests 'app.keyport.ide.FreshTest' \
+            --tests 'app.keyport.ide.GitStderrTest' \
+            --tests 'app.keyport.ide.GutterMarksTest' \
+            --tests 'app.keyport.ide.HotMetaTest' \
+            --tests 'app.keyport.ide.HoverFenceTest' \
+            --tests 'app.keyport.ide.ImeBridgeTest' \
+            --tests 'app.keyport.ide.ImeMcTest' \
+            --tests 'app.keyport.ide.InPlaceFallbackTest' \
+            --tests 'app.keyport.ide.IndentStyleTest' \
+            --tests 'app.keyport.ide.KeymapTest' \
+            --tests 'app.keyport.ide.LineDiffTest' \
+            --tests 'app.keyport.ide.LinkAuditTest' \
+            --tests 'app.keyport.ide.LinkInputUtf8Test' \
+            --tests 'app.keyport.ide.LinkMirrorTest' \
+            --tests 'app.keyport.ide.LinkSecTest' \
+            --tests 'app.keyport.ide.LocalShellTest' \
+            --tests 'app.keyport.ide.LspAuditTest' \
+            --tests 'app.keyport.ide.MultiAuditTest' \
+            --tests 'app.keyport.ide.PersistTest' \
+            --tests 'app.keyport.ide.PureLogicTest' \
+            --tests 'app.keyport.ide.RemoteLspTest' \
+            --tests 'app.keyport.ide.RemoteStampTest' \
+            --tests 'app.keyport.ide.ResizeGateTest' \
+            --tests 'app.keyport.ide.RtlMcDrawTest' \
+            --tests 'app.keyport.ide.RtlScopeTest' \
+            --tests 'app.keyport.ide.RtlScreenshotTest' \
+            --tests 'app.keyport.ide.S10Test' \
             --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.ZzComposeProbeTest' \
             2>&1 | tee /tmp/unit-test-output.log
 
@@ -111,8 +138,8 @@ jobs:
             echo "ARM_OK classes=$n" > arm-status/arm-status.txt
           fi
           cat arm-status/arm-status.txt
-          if [ "$n" -lt 2 ]; then
-            echo "**ARM_VOID: $n test-result files, 2 classes expected. This run certifies nothing.**"
+          if [ "$n" -lt 29 ]; then
+            echo "**ARM_VOID: $n test-result files, 29 classes expected. This run certifies nothing.**"
             exit 1
           fi
 
@@ -143,7 +170,7 @@ jobs:
           # and the population line has to say 2 of 2 or it is not describing the run. The census will still fire
           # EXPECTED RED MISSING for S8Test and S9Test, which is correct and expected here: a filtered arm is
           # never a census pass and this one is read from the test step's own class results.
-          EXPECTED_CLASSES = 2
+          EXPECTED_CLASSES = 29
           rows = []
           suite_time = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
