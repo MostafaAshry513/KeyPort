@@ -60,43 +60,31 @@ PYX
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 # v4: the 30x1s wait used to fall through silently, so a leg could run against an app that never booted and the
 # results said nothing about it. It returns 1 and records a BOOT FAIL now - the preview_scale.sh prerequisite rule.
-overlay_up() { texts boot >/dev/null 2>&1; grep -q "Don't show this again" "$OUT/boot.xml" 2>/dev/null; }
+welcome_up() { texts boot >/dev/null 2>&1; grep -q "Start typing, or:" "$OUT/boot.xml" 2>/dev/null; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   local ok=1
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
   sleep 1
-  # The first start after pm clear shows the welcome overlay ("Welcome / Don't show this again / Start typing,
-  # or:") ABOVE a live editor, so the status line reads valid while a modal covers the screen. v6 (run
-  # 47624732493) proved the tap alone does not close it: the overlay was still in the dump afterwards, edpoint()
-  # then refused to compute a point, and the arm reported focus=TERMINAL for a screen that was never usable.
-  # Tap its own button, then Esc, re-dumping after each attempt. Any row that reads the status line, the dump or
-  # the editor area has to be able to say that no modal is covering it, so the assertion lives here in the shared
-  # helper and every arm inherits it instead of each one remembering.
-  local i wb
+  # After pm clear the app's first tab is Welcome, not a file: MainActivity.startDoc() calls newDoc(true), so the
+  # editor area shows the WelcomePanel and the status line reads "Plain text  Ln 1, Col 1" for that document. That is
+  # why a status-line wait proves nothing here, and why v5's fixed point landed inside the panel. It is a TAB, not a
+  # modal: the dump carries a "Close tab Welcome" node, and its own status line is honest. Two ways to close it, both
+  # in the source: the "Don't show this again" text is clickable and runs applySettings(showWelcome=false) plus
+  # closeWelcomeTabs() (MainActivity.kt:1380), and Ctrl+W on the active tab runs the same closeActive path. Take the
+  # keyboard one, so no coordinate can be wrong: Ctrl+W, re-dump, three tries. Esc afterwards, because with focus on
+  # the terminal Esc is what moves it to the editor (MainActivity.kt:238).
+  local i
   for i in 1 2 3; do
-    overlay_up || break
-    if [ "$i" = 1 ]; then
-      wb=$(python3 - "$OUT/boot.xml" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read()
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0)
-    if "Don't show this again" in n:
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-        if b:
-            a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
-      ) && [ -n "$wb" ] && { adb shell input tap $wb; sleep 2; }
-    fi
-    key esc; sleep 2
+    welcome_up || break
+    ctrl w; sleep 2
   done
-  if overlay_up; then
-    res WELCOME-OVERLAY 'the welcome overlay closes, so the screen every later row reads is actually usable' 0 "the overlay is still on screen after tapping its own button and pressing Esc twice; the editor under it is covered"
-    echo "r12: the welcome overlay would not close - stopping the leg instead of blaming the next property" >&2
+  if welcome_up; then
+    res WELCOME-TAB 'the app start document (the Welcome tab) closes, so the editor area holds a real document' 0 "the Welcome tab is still the active document after Ctrl+W three times; the editor area shows the start panel, not a file"
+    echo "r12: the Welcome tab would not close - stopping the leg instead of blaming the next property" >&2
     exit 2
   fi
+  key esc; sleep 1
   if [ "$ok" != 0 ]; then res BOOT 'app reached an editor status line within 30 s of start' 0 "no 'Ln N, Col' in $OUT/boot.xml; every row after this one ran against a boot that never completed"
     echo "r12: the app never reached an editor status line - stopping the leg instead of blaming the feature" >&2
     exit 2; fi
@@ -109,8 +97,8 @@ goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
 wmw()     { adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1; }
 edpoint() { # echoes "x y" inside the editor text area, or nothing when the dump carries no menu row
   texts edp >/dev/null 2>&1
-  # With the welcome overlay up there is no editor point to compute, and the midpoint lands inside the overlay's
-  # own list - that is how v5 tapped its way to focus=TERMINAL. Refuse instead of guessing.
+  # With the Welcome tab active there is no editor point to compute, and the midpoint lands inside the start panel's
+  # own shortcut list - that is how v5 tapped its way to focus=TERMINAL. Refuse instead of guessing.
   grep -q "Don't show this again" "$OUT/edp.xml" 2>/dev/null && return 1
   local y
   y=$(python3 - "$OUT/edp.xml" <<'PYX'
