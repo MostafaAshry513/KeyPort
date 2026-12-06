@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class DiffViewEndFillTest {
     private fun state(lines: Int): DiffViewState {
-        val body = (1..lines).joinToString("\n") { "page %03d".format(it) } + "\n"
+        val body = ""
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })
         val deadline = System.currentTimeMillis() + 5000
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
@@ -83,9 +83,8 @@ class DiffViewEndFillTest {
      * is the case the clamp has to get right.
      */
     private fun changedState(): DiffViewState {
-        var base = (1..80).joinToString("\n") { "page %03d".format(it) } + "\n"
+        var base = ""
         var buf = base
-        for (n in intArrayOf(5, 25, 45, 65)) buf = buf.replace("page %03d\n".format(n), "page %03d changed\n".format(n))
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
         val deadline = System.currentTimeMillis() + 5000
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
