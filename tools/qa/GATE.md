@@ -24,6 +24,15 @@ closing Welcome, a settings page that is not full screen, a theme that reaches t
 rebounds, an extra newline in the terminal when the keyboard shows or hides, and a split that leaves empty panes on a
 non-text tab. Each row states the desired behaviour, so a red row is the reproduction of his report.
 
+## 5. Why the census constructs the real Activity
+Run 47712793650 (955834a48) compiled for debug and release and still could not launch: a performance-instrumentation
+commit (8a3f971, GIT-WRAP-PERF) added `private val perfLog = (applicationInfo.flags and FLAG_DEBUGGABLE) != 0` to
+MainActivity, a property initializer that reads a context member before attachBaseContext has given the Activity a
+base. Kotlin compiled it, and the tests that do not construct MainActivity were untouched. Five that do construct it
+went red with "this.mBase is null" and the build was correctly refused. A gate that only counts rows, or only
+compiles, or only runs tests that never instantiate the Activity, cannot see this class of defect; that is the
+argument for the census and for at least one row per screen that builds the real Activity.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
