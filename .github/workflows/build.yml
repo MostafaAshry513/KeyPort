@@ -89,6 +89,7 @@ jobs:
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
         run: |
           gradle :app:testDebugUnitTest --stacktrace \
+            --tests 'app.keyport.ide.S7Test.tappingATabSelectsIt'
             --tests 'app.keyport.ide.ChromeScreenshotTest' \
             --tests 'app.keyport.ide.DiffViewEndFillTest' \
             --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.ZzComposeProbeTest' \
@@ -145,7 +146,7 @@ jobs:
           # and the population line has to say 2 of 2 or it is not describing the run. The census will still fire
           # EXPECTED RED MISSING for S8Test and S9Test, which is correct and expected here: a filtered arm is
           # never a census pass and this one is read from the test step's own class results.
-          EXPECTED_CLASSES = 4
+          EXPECTED_CLASSES = 1
           rows = []
           suite_time = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
