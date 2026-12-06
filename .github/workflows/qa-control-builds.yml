@@ -13,6 +13,12 @@ name: KeyPort control builds
 # 1. An entry that applies a patch MUST name the guard its script reads. A run that applies the patch and
 #    forgets the guard produces a green that means nothing, which is the exact failure this job exists to end.
 #    The preflight step fails an entry with patches but no guards, and fails a patch file that is not there.
+#    AND THE GUARD MUST ARRIVE. This action runs `script:` one LINE at a time, each as its own /usr/bin/sh -c, so
+#    an `export` on a line of its own is gone before the next line runs: a guard loop written across lines is
+#    silently a no-op here, and the symptom is not an error but a plausible green - the run reports the
+#    no-mutation expectation on a mutated build and looks exactly like a pass. Keep the export, the env check and
+#    the run on ONE line. Run 47715576660 is what the broken shape looks like: six text rows red on a build whose
+#    script had been told nothing, reported as six product failures.
 # 2. Every result is attributable: the results file gets the ref, the built sha, every patch applied and every
 #    guard exported, appended before upload. A verdict with no patch name attached is not a result.
 # 3. Every script has a no-mutation entry as well as its mutated ones: several rows are supposed to be green on
