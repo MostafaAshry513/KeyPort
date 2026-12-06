@@ -97,10 +97,13 @@ grammar_row() { # id  file  scope  label
   markl
   openfile "$2"; local opened=$?
   sleep 2
-  local line; line=$(logtail | grep -F "tm: $3 ->" | tail -1 | sed -E 's/.*(tm: [^ ]+ -> [a-z ]+).*/\1/')
+  local line; line=$(logtail | grep -F "tm: $3 ->" | tail -1 | sed -E 's/.*(tm: [^ ]+ -> [a-z]+).*/\1/')
+  # The resolved grammar's own id, from the same line: "tm: <scope> -> resolved (<id>)". Asserting only "resolved"
+  # would pass on an extension mapped to a different grammar that exists, which is the bug this row is for.
+  local gid; gid=$(logtail | grep -F "tm: $3 ->" | tail -1 | sed -nE 's/.*-> resolved \(([^)]*)\).*/\1/p')
   local tab; tab=$(texts "$1" >/dev/null; grep -oE "text=\"(● )?$2\"" "$OUT/$1.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
-  row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}')" \
-    $([ "$opened" = 0 ] && [ -n "$tab" ] && [ "$line" = "tm: $3 -> resolved" ] && echo 1 || echo 0) "$1.xml; logcat '$PKG' tm line: ${line:-none}"
+  row "$1" "$4: a $2 file opens and the app resolves $3 as the grammar for it (tab '${tab:-none}', log '${line:-none}', resolved id '${gid:-none}' expect '$3')" \
+    $([ "$opened" = 0 ] && [ -n "$tab" ] && [ "$line" = "tm: $3 -> resolved" ] && [ "$gid" = "$3" ] && echo 1 || echo 0) "$1.xml; logcat '$PKG' tm line: ${line:-none}; resolved id: ${gid:-none}"
 }
 grammar_row F13-GO    f13.go     source.go         "Go grammar"
 grammar_row F13-TS    f13.ts     source.ts         "TypeScript grammar"

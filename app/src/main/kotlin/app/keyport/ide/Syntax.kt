@@ -154,7 +154,11 @@ object Syntax {
             android.util.Log.e("KeyPort", "tm: $scope -> not found")
             throw e
         }
-        android.util.Log.i("KeyPort", "tm: $scope -> resolved")
+        // The grammar's own scopeName, not just "something resolved": the acceptance property is the resolved id
+        // per extension, and a row that only sees "resolved" would pass on .go mapped to some other grammar that
+        // happens to exist. findGrammar is the same lookup create() just made, so this adds no new behaviour.
+        val resolvedId = try { GrammarRegistry.getInstance().findGrammar(scope)?.scopeName } catch (e: Throwable) { null }
+        android.util.Log.i("KeyPort", "tm: $scope -> resolved (${resolvedId ?: "unknown"})")
         if (scope == "source.python") return PythonLanguage(base, filePath)
         if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
         return base

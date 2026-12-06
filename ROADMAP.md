@@ -215,7 +215,9 @@ Acceptance:
 
 Row: `tools/qa/f13_grammar_rows.sh` (F13-GO, F13-TS, F13-YAML, F13-TOML, F13-SQL, F13-C, F13-CPP, F13-RS,
 F13-DOCKER) opens one file of each extension and reads the app's own answer instead of looking at the colouring:
-`Syntax.language()` logs `tm: <scope> -> resolved` only after `TextMateLanguage.create()` returned, and that call
+`Syntax.language()` logs `tm: <scope> -> resolved (<grammar id>)` only after `TextMateLanguage.create()` returned, and
+each row requires that id to be the expected one for that extension, so an extension mapped to some other grammar
+that exists fails the row instead of passing it. That call
 throws when the scope has no registered grammar, in which case the app logs `tm: <scope> -> not found` and then
 raises the same exception as before, so there is no silent fallback to plain text. Control:
 `tools/qa/mutations/grammars-off.patch` removes the nine extra grammars from the assets, and with
