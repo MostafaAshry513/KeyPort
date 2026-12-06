@@ -1,0 +1,8 @@
+# kp-pop-b population, in execution (scanner) order. The filter passed to build.yml is derived from this file:
+#   *ChromeScreenshotTest,*DiffViewEndFillTest,*S7Test,*S8Test
+# Question: does the full-suite signature (seven and nine compose-rule method failures) reproduce in a four class
+# population, i.e. in about a minute instead of seventeen?
+app.keyport.ide.ChromeScreenshotTest
+app.keyport.ide.DiffViewEndFillTest
+app.keyport.ide.S7Test
+app.keyport.ide.S8Test
