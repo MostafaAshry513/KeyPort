@@ -415,7 +415,11 @@ jobs:
           # the status line's name for a document as strings because the device row can only see the rendered line.
           # Population: main's numbers are the ones this file already states, and the eight is the @Test count in
           # app/src/test/kotlin/app/keyport/ide/LanguageNameTest.kt. The first build on this tree is the check on both.
-          EXPECTED_CLASSES = 81
+          # 82 AND 498 ARE MAIN'S 81 AND 492 PLUS THE PREVIEW MODEL TEST: MarkdownPreviewModelTest, one class,
+          # six @Test methods counted from the file itself. F16's preview is a canvas with no accessibility text,
+          # so what the pane draws is the MdFlatten model and the model is what this class asserts - the row on the
+          # device can only see a picture of it. The first build on this tree is the check on both numbers.
+          EXPECTED_CLASSES = 82
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 468 IS MEASURED TOO, by the same run: it reported 468 tests. The number this line carried
           # before the rebase, 465, was derived as 460 plus the five methods HotMetaEncTest declared, and it went stale
@@ -445,7 +449,11 @@ jobs:
           # run's unit-test-reports artifact is 482. Classes unchanged at 80: S8Test.kt still exists.
           # 492 IS 490 PLUS THE TWO METHODS THAT PIN THE TRUNCATED TAB'S STATUS LINE: the full form and the compact form,
           # both asserted exactly, so an edit that drops one of the two numbers fails the build rather than the row.
-          EXPECTED_TESTS = 492
+          # 498 IS 492 PLUS THE SIX METHODS IN MarkdownPreviewModelTest: heading stays a heading with its own text,
+          # the raw source line never reaches the pane, a heading below the first line is still a heading, a second
+          # level keeps its level, a hash line inside a fence stays code, and inline bold resolves to its text with
+          # the style kept.
+          EXPECTED_TESTS = 498
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
