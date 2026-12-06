@@ -393,6 +393,36 @@ jobs:
           # status-line message, two for the outcome line. 386 was 381 plus GrammarIndexTest's five, and both
           # bumps are on this tree - the branch's own 386 was counted from 381 and would have hidden five tests.
           EXPECTED_TESTS = 443
+          # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
+          # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
+          # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
+          # evidence is only in a rendered summary. This file is written on every exit path, including the red ones, and
+          # uploaded inside unit-test-reports, so the number and the expected value sit next to the results they judge.
+          # It is a statement by the gate, not a derivation: nothing reads it back to decide anything.
+          CENSUS_FILE = 'app/build/test-results/testDebugUnitTest/CENSUS.txt'
+          def record(verdict, rows, total, failing, detail=''):
+              lines = [
+                  'verdict=%s' % verdict,
+                  'classes_reported=%d' % len(rows),
+                  'classes_expected=%d' % EXPECTED_CLASSES,
+                  'tests_reported=%d' % total,
+                  'tests_expected=%d' % EXPECTED_TESTS,
+                  'failing_classes=%d' % len(failing),
+                  'build=%s' % os.environ.get('GITHUB_SHA', 'unknown')[:7],
+                  'run=%s' % os.environ.get('GITHUB_RUN_ID', 'unknown'),
+              ]
+              if detail:
+                  lines.append('detail=%s' % detail)
+              try:
+                  os.makedirs(os.path.dirname(CENSUS_FILE), exist_ok=True)
+                  with open(CENSUS_FILE, 'w') as f:
+                      f.write('\n'.join(lines) + '\n')
+                  print('Population recorded in %s: %d classes reported, %d expected; %d tests reported, %d expected.'
+                        % (CENSUS_FILE, len(rows), EXPECTED_CLASSES, total, EXPECTED_TESTS))
+              except OSError as e:
+                  # NOT FATAL, AND NOT SILENT: the verdict still stands on the XMLs, but the file a reader would have
+                  # checked is missing, so the run says so in its own summary rather than looking complete.
+                  print('**CENSUS_EVIDENCE_NOT_WRITTEN: %s**' % e)
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -418,6 +448,7 @@ jobs:
               print('This is not a verdict about the code and it is certainly not a green one: there is no population to')
               print('judge. The build is RED because the census saw nothing.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=empty\n')
+              record('empty', [], 0, set(), 'no test results found')
               sys.exit(1)
           print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
@@ -430,6 +461,7 @@ jobs:
               print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
               print('subset of the classes, which is exactly how a cancelled run would have gone green.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
+              record('incomplete', rows, total, failing, 'classes reported %d of %d' % (len(rows), EXPECTED_CLASSES))
               sys.exit(1)
           if total != EXPECTED_TESTS:
               print(f'**CENSUS_INCOMPLETE: {total} tests reported, {EXPECTED_TESTS} expected, delta {total - EXPECTED_TESTS:+d}.**')
@@ -437,6 +469,7 @@ jobs:
               print('Every class is here and the method count is not, so a test was deleted or silently skipped inside a')
               print('class that still looks green. Bump the constant in the same commit as the change, or find the test.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
+              record('incomplete', rows, total, failing, 'tests reported %d of %d' % (total, EXPECTED_TESTS))
               sys.exit(1)
           # THE RECOVERED FOUR, BOTH DIRECTIONS, from the XML itself rather than from the class-level summary above.
           results = {}
@@ -474,6 +507,7 @@ jobs:
               print('applied the pending set their composition left behind. A missing one means the test was deleted,')
               print('renamed or skipped; a red one means that flush no longer works. Neither is a known red.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=recovered\n')
+              record('recovered', rows, total, failing, 'recovered methods: %d missing, %d red again' % (len(missing_recovered), len(regressed_recovered)))
               sys.exit(1)
           print('Recovered methods, required to run and pass:')
           for cls, methods in sorted(RECOVERED.items()):
@@ -507,6 +541,7 @@ jobs:
               print('That class is allowed to be red or green; it is not allowed to be red differently from the record.')
               print('CENSUS_VERDICT=unexpected')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=unexpected\n')
+              record('unexpected', rows, total, failing, 'failure shape changed in %d class(es)' % len(reshaped))
               sys.exit(1)
           if unexpected:
               for name in unexpected:
@@ -518,6 +553,7 @@ jobs:
                     % (len(failing & set(EXPECTED)), len(unexpected)))
               print('CENSUS_VERDICT=unexpected')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=unexpected\n')
+              record('unexpected', rows, total, failing, 'unexpected failing: %s' % ', '.join(unexpected))
               sys.exit(1)
           # EACH ENTRY ON ITS OWN, EXCEPT THE FLAGGED FLAKES. Checking the expected reds only as a group means one of them
           # recovering while another still fails exits 0 - a partial fix would silently narrow the gate's contract instead of
@@ -532,10 +568,12 @@ jobs:
               print('That is a change to the gate contract, whether it is a fix or not. Remove the entry deliberately if the')
               print('red is genuinely gone; until then the build is RED, because a green here would be a narrowing nobody saw.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=missing\n')
+              record('missing', rows, total, failing, 'expected red gone: %s' % ', '.join(vanished))
               sys.exit(1)
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
                 % len(failing))
+          record('ok', rows, total, failing)
           # THE AGGREGATE LINE. A green census with no context reads as "the suite is fixed", so it says what fixed it:
           # 13 is the classes the per-method flush recovered (17 classes red before it, 4 still red under it), a recorded
           # count this step does not recompute, and the in-loop flush recovered four methods on 2026-12-06, which took
@@ -630,7 +668,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-test-reports
-          path: app/build/test-results/testDebugUnitTest/*.xml
+          # The census's own statement of its population travels with the XMLs it describes, so a reader holding the
+          # artifact does not have to derive the number or trust a constant they cannot see.
+          path: |
+            app/build/test-results/testDebugUnitTest/*.xml
+            app/build/test-results/testDebugUnitTest/CENSUS.txt
           if-no-files-found: ignore
 
       - name: Upload arm status
