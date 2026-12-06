@@ -115,3 +115,39 @@ class DiffViewZPdContentNoDiffTest {
         println("KPSETTLE cell=pd threadsAfter=" + waitForKpDiffZero())
     }
 }
+
+/**
+ * Pe, THE REPRODUCTION, and it is self-contained so its position in the alphabetical run does not matter: one test
+ * builds the six real DiffViewStates the producer builds, spins until each has its diff, disposes them all, waits for
+ * the kp-diff count to reach zero, and only then composes the intact PaletteView and calls waitForIdle.
+ *
+ * If this hangs, the whole effect is inside one test body and every other cell in this file is a bisect inside a known
+ * reproduction. If it idles, the effect needs a class boundary, the residue is static, and the subject is what a
+ * finished test leaves in the runtime rather than what these objects write or compose.
+ *
+ * The zero-thread assertion can go red: if dispose does not stop the workers this cell says so instead of measuring a
+ * JVM it did not clean.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DiffViewZPeReproduceInOneTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun peSixStatesThenThePaletteInOneTest() {
+        val created = mutableListOf<DiffViewState>()
+        repeat(6) { created += stateWithDiff(60) }
+        val rows = created.map { it.diff?.rows?.size ?: -1 }
+        println("KPSETTLE cell=pe built=6 rows=" + rows + " threads=" + kpDiffCount())
+        created.forEach { it.dispose() }
+        created.clear()
+        val left = waitForKpDiffZero()
+        println("KPSETTLE cell=pe threadsBeforeCompose=" + left)
+        org.junit.Assert.assertEquals("pe may not compose on a JVM it did not clean", 0, left)
+        val t0 = System.currentTimeMillis()
+        rule.setContent { PaletteView("> ", "", false, "", listOf("alpha", "beta"), 0) }
+        rule.waitForIdle()
+        println("KPSETTLE cell=pe result=idle ms=" + elapsed(t0))
+        textGuard(rule)
+    }
+}
