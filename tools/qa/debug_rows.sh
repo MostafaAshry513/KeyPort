@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# KeyPort R14 debug rows: pdb in the server terminal, F9 breakpoint toggle, F10 step, F6 continue.
+# Usage: debug_rows.sh app-debug.apk outdir
+#
+# The pdb session runs on the CI runner's throwaway sshd (a real Linux host with a real python3),
+# never the user's VPS. The fixture script writes one marker file per line on that host, so the
+# verdict comes from WHICH pdb LINES ACTUALLY RAN, not from a toast, a screenshot or a default:
+#   F9 sets a breakpoint on the caret line  -> pdb stops before that line (its marker is missing)
+#   F10 executes exactly one line           -> the next marker appears and the one after it does not
+#   F6 runs to the end                      -> the last marker appears
+#
+# DBG_EXPECT_RED=1 runs the same steps as a control against a build whose pdb key route is disabled
+# (tools/qa/mutations/pdb-route-off.patch or f9-off.patch). The row must FAIL on that build, and the
+# DBG1-CONTROL row passes only when it does. A build where the row still passes fails the control.
+APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
+MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+$ADB wait-for-device
+$ADB logcat -c
+$ADB logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+F9=139; F10=140; F6=136; F5=135
+ctrl()  { $ADB shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ $ADB shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { $ADB shell input keyevent "${K[$1]}"; sleep 0.6; }
+fkey()  { $ADB shell input keyevent "$1"; sleep 1; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; $ADB shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; }
+shot()  { $ADB exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { $ADB shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; $ADB exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
+stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
+alive() { $ADB shell pidof $PKG >/dev/null; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+fresh() { $ADB shell am force-stop $PKG; [ "${1:-}" = clear ] && $ADB shell pm clear $PKG >/dev/null; sleep 1
+  $ADB shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
+tapup() { $ADB shell input tap 400 600; sleep 2; }   # F-keys need focus == EDITOR
+palcmd(){ cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+# Open a remote file over SFTP: Ctrl+Shift+R lists the server folder, the typed name filters it, Down+Enter opens.
+rfile() { cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8; }
+# ---- marker files: one per fixture line, written by the script itself on the runner ----
+mkfix() { local d=$1; printf "open('%s/m1','w').write('1')\nopen('%s/m2','w').write('2')\nopen('%s/m3','w').write('3')\nopen('%s/m4','w').write('4')\n" "$d" "$d" "$d" "$d"; }
+clearmarks() { sudo -u qa rm -f "$MARK/m1" "$MARK/m2" "$MARK/m3" "$MARK/m4"; }
+marks() { local s="" m; for m in m1 m2 m3 m4; do if [ -f "$MARK/$m" ]; then s="$s$m=1 "; else s="$s$m=0 "; fi; done; echo "${s% }"; }
+waitmark() { local i; for i in $(seq 1 ${2:-40}); do [ -f "$MARK/$1" ] && return 0; sleep 1; done; return 1; }
+# An SSH shell in the terminal (the debug run sends pdb there, and the local BusyBox shell has no python3).
+sshopen() {
+  local L0 L1 i
+  L0=$(grep -c 'ssh: shell open' "$OUT/logcat-full.txt" 2>/dev/null || true); L0=${L0:-0}
+  palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
+  for i in $(seq 1 30); do
+    L1=$(grep -c 'ssh: shell open' "$OUT/logcat-full.txt" 2>/dev/null || true)
+    [ "${L1:-0}" -gt "$L0" ] && return 0
+    [ "$i" = 8 ] && { key down; key enter; }   # saved profile list instead of a text field
+    sleep 1
+  done
+  return 1
+}
+$ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+$ADB shell settings put global window_animation_scale 0
+$ADB shell settings put global transition_animation_scale 0
+$ADB shell settings put global animator_duration_scale 0
+
+# ---- fixtures on the runner, and the app's ssh key authorized (the same handshake r12_rows.sh uses) ----
+sudo -u qa mkdir -p "$MARK"; clearmarks
+mkfix "$MARK" | sudo -u qa tee "$FIX" >/dev/null
+sudo chown qa:qa "$FIX"; sudo chmod 644 "$FIX"
+PYV=$(sudo -u qa python3 -V 2>&1)
+fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; ctrl grave; sleep 1
+PUB=""; for i in $(seq 1 40); do PUB=$($ADB shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot dbg-key
+if [ -n "$PUB" ]; then
+  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+fi
+# One connect now, so the profile is saved and every row's SFTP open works without the shell.
+SSHOK=0; fresh; tapup; sshopen && SSHOK=1; shot dbg-ssh
+
+# ===== DBG0: precondition. The runner has python3 for the qa login, the fixture is there, and the app opens
+# the remote file with the caret on the line the breakpoint will be set on. =====
+fresh
+rfile dbg.py; tapup; goto 2; sleep 1
+LN=$(stlnr dbg0); TT=$(texts dbg0 >/dev/null; grep -oE 'text="(● )?dbg\.py"' "$OUT/dbg0.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
+res DBG0 "runner python3 ($PYV), fixture /home/qa/dbg.py, ssh shell opens (control: $SSHOK, expect 1), remote dbg.py open (tab '$TT') with the caret on line 2 (status 'Ln $LN')" $([ -n "$PYV" ] && [ -f "$FIX" ] && [ "$SSHOK" = 1 ] && [ "$LN" = 2 ] && echo 1 || echo 0) "dbg-key.png dbg-ssh.png dbg0.xml"
+
+# ===== DBG1: F9 sets a breakpoint on the caret line, Ctrl+F5 starts pdb, F10 steps exactly one line, F6 runs to the end.
+# Expected marks: at the stop m1 only (stopped BEFORE line 2); after F10 m1+m2 (one line ran, line 3 did not); after F6 m4.
+dbg1() {
+  clearmarks; fresh
+  rfile dbg.py; tapup; goto 2; sleep 1
+  fkey $F9; sleep 1; shot dbg1-bp
+  sshopen; SSH=$?
+  tapup; $ADB shell input keycombination $CTRL $F5; sleep 2; shot dbg1-start
+  waitmark m1 45; sleep 4; shot dbg1-stop
+  S1=$(marks)
+  fkey $F10; waitmark m2 25; sleep 3; shot dbg1-step
+  S2=$(marks)
+  fkey $F6; waitmark m4 25; sleep 2; shot dbg1-cont
+  S3=$(marks)
+  local ok=0
+  [ "$SSH" = 0 ] && echo "$S1" | grep -q 'm1=1 m2=0 m3=0 m4=0' && \
+    echo "$S2" | grep -q 'm1=1 m2=1 m3=0 m4=0' && echo "$S3" | grep -q 'm4=1' && ok=1
+  VERDICT=$ok
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); stopped at the breakpoint: $S1 (expect m1 only); after F10: $S2 (expect m1+m2, not m3); after F6: $S3 (expect m4)"
+}
+# ===== DBG2: F9 is a TOGGLE. F9 on line 2, F9 again on line 2 (off), F9 on line 3 (on): pdb must stop before
+# line 3, so m1 and m2 ran and m3 did not. A dead F9 leaves no breakpoint (pdb stops on line 1: m1=0); an
+# add-only F9 leaves both (pdb stops before line 2: m2=0). =====
+dbg2() {
+  clearmarks; fresh
+  rfile dbg.py; tapup; goto 2; sleep 1
+  fkey $F9; fkey $F9; goto 3; fkey $F9; sleep 1; shot dbg2-bp
+  sshopen; SSH=$?
+  tapup; $ADB shell input keycombination $CTRL $F5; sleep 2; shot dbg2-start
+  waitmark m2 45; sleep 4; shot dbg2-stop
+  S1=$(marks)
+  fkey $F6; sleep 3; $ADB shell input keycombination $SHIFT $F6; sleep 2
+  local ok=0
+  [ "$SSH" = 0 ] && echo "$S1" | grep -q 'm1=1 m2=1 m3=0' && ok=1
+  VERDICT=$ok
+  DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); stopped at the breakpoint: $S1 (expect m1=1 m2=1 m3=0: line 2 toggled off, line 3 on)"
+}
+
+if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
+  # Control run: the build under test has the pdb key route (or the F9 handler) disabled, so the row must fail.
+  dbg1; V=$VERDICT
+  res DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues ($DETAIL)" $V "dbg1-*.png"
+  res DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL (row verdict: $([ "$V" = 1 ] && echo PASS || echo FAIL))" $([ "$V" = 0 ] && echo 1 || echo 0) "$DETAIL"
+else
+  dbg1; res DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues ($DETAIL)" $VERDICT "dbg1-*.png"
+  dbg2; res DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3 ($DETAIL)" $VERDICT "dbg2-*.png"
+fi
+printf '\n' >> "$OUT/results.md"
+kill $LCPID 2>/dev/null
