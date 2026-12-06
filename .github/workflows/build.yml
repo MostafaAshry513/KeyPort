@@ -131,20 +131,6 @@ jobs:
           # is the one class this branch adds. A number that is not the run's own population would make this check pass
           # or fail for the wrong reason, so it is written here as a fact about this branch, not adjusted afterwards.
           EXPECTED_CLASSES = 68
-          # A CENSUS WITH NO POPULATION IS NOT A PASS. The unit test step carries continue-on-error so that its XML
-          # survives a red suite, and that same flag hides a step that never ran a test at all - a compile error in the
-          # test sources exits in seconds, the step reports success, and every check below then passes over an empty
-          # glob. So an empty population is its own verdict, said out loud, before any judgement is made.
-          if not glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
-              print('## Unit test census')
-              print()
-              print('**CENSUS_VERDICT=no-tests: no TEST-*.xml was produced (unit test step outcome: '
-                    + os.environ.get('TEST_STEP_OUTCOME', 'unknown') + ').**')
-              print()
-              print('The suite did not run, so nothing here is a verdict on the code. Read the unit test step for the '
-                    'reason - a compile error in the test sources is the usual one.')
-              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=no-tests\n')
-              sys.exit(1)
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -166,6 +152,9 @@ jobs:
           print()
           if not rows:
               print('**CENSUS_EMPTY: no test results were found, so the suite did not run.**')
+              print()
+              print(f'The unit test step reported outcome: {os.environ.get("TEST_STEP_OUTCOME", "unknown")}. '
+                    'That exit code is quoted here because it used to be the only thing that knew.')
               print()
               print('This is not a verdict about the code and it is certainly not a green one: there is no population to')
               print('judge. The build is RED because the census saw nothing.')
