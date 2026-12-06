@@ -1395,7 +1395,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         // The editor View's own label: what TalkBack reads when the caret lands in the buffer, and the
         // node tools/qa/ux2_rows.sh measures the editor bounds by. Set on the View, not the Compose
         // wrapper, because Sora's CodeEditor is a View subclass and the dump carries the View's own
-        // attributes. Deliberately not the buffer text - a code editor that reads the file aloud is unusable.
+        // attributes. The label is the whole contentDescription, so TalkBack announces "Code editor"
+        // rather than reading the buffer. That is a choice, not an omission: reading a whole file aloud
+        // is unusable. It is recorded here so a later accessibility pass does not remove the label as
+        // missing behaviour and break the row that measures it.
         ed.contentDescription = "Code editor"
         ed.primaryPane = primary
         ed.onTouched = { if (focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR }
