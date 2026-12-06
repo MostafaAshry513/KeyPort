@@ -378,10 +378,10 @@ jobs:
           # affordable because the constant is bumped in the same commit as any test addition, and because this census
           # and the runner gate read the same tree - so a population change is declared in the diff instead of being
           # absorbed by the check.
-          EXPECTED_CLASSES = 68
+          EXPECTED_CLASSES = 69
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
-          # is still green. 381 is 375 plus the six rows of DiagnosticsDispatchTest.
-          EXPECTED_TESTS = 381
+          # is still green. 386 is 381 plus the five methods of GrammarIndexTest.
+          EXPECTED_TESTS = 386
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()

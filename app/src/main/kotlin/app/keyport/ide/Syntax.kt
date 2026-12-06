@@ -40,6 +40,14 @@ object Syntax {
         "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
     )
 
+    /**
+     * Where Syntax's one-line reports go: two at load time ("tm: <index> -> N grammars") and one per language a file
+     * is opened with ("tm: <scope> -> resolved" or "-> not found"). MainActivity points this at logcat; a test can
+     * collect the lines instead. The wording lives here only, because tools/qa/f13_grammar_rows.sh reads these lines
+     * back out of logcat and compares them literally.
+     */
+    var log: (String) -> Unit = {}
+
     private var appCtx: Context? = null
     private val loadedThemes = HashSet<String>()
 
@@ -62,8 +70,12 @@ object Syntax {
         FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
         loadTheme(if (initialTheme in themes) initialTheme else themes[0])
         ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
-        GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
-        runCatching { GrammarRegistry.getInstance().loadGrammars("textmate/languages-extra.json") }
+        val main = loadGrammarIndex("textmate/languages.json") { GrammarRegistry.getInstance().loadGrammars(it) }
+        log(main.line)
+        // the built-in index is required: a failure here was fatal before this line existed and stays fatal
+        main.error?.let { throw it }
+        val extra = loadGrammarIndex("textmate/languages-extra.json") { GrammarRegistry.getInstance().loadGrammars(it) }
+        log(extra.line)
         ready = true
     }
 
@@ -126,7 +138,16 @@ object Syntax {
 
     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
         if (scope == null) return EmptyLanguage()
-        val base = TextMateLanguage.create(scope, true)
+        val base = try {
+            TextMateLanguage.create(scope, true)
+        } catch (t: Throwable) {
+            // no registered grammar for this scope is the state the F13 rows exist to catch, so name it and rethrow:
+            // whether the grammar is missing or the grammar itself failed to build are two different bugs
+            val why = if (GrammarRegistry.getInstance().findGrammar(scope) == null) "not found" else "create failed: ${t.javaClass.simpleName}"
+            log("tm: $scope -> $why")
+            throw t
+        }
+        log("tm: $scope -> resolved")
         if (scope == "source.python") return PythonLanguage(base, filePath)
         if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
         return base

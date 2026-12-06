@@ -12,3 +12,6 @@ __pycache__/
 app/*.jks
 
 .android/
+
+# downloaded jars and build output of tools/qa/grammar-probe/load/run.sh
+tools/qa/grammar-probe/load/work/

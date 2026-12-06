@@ -1127,6 +1127,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Pal.name = themeName
         showWelcomeOn = prefs.getBoolean("showWelcome", true)
         linkAccessDefault = prefs.getString("linkAccess", "terminal") ?: "terminal"
+        Syntax.log = { android.util.Log.i("KeyPort", it) }
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
         Thread {

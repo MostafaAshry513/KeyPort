@@ -15,12 +15,22 @@
 # (tools/qa/mutations/grammars-off.patch). Every row must FAIL there and F13CTL passes only when all nine do:
 # a grammar that quietly fails to load would look exactly like a grammar that works.
 #
+# GRAMMARS_ABSENT=1 and GRAMMARS_MISSING=1 run against builds where the index, or one grammar file the index points
+# at, is not there at all (tools/qa/mutations/grammars-absent.patch, grammars-missing-grammar.patch). That is a
+# different path in the loader from a file that exists and does not parse, and it produces a different exception,
+# while the user sees the same thing: no grammars. F13ABSENT covers both - one row, because the property is the same
+# (the failure is named, the app is up, no count is claimed) and a second row would assert the same property twice.
+#
+# F13BROKEN's count assertion is structural: the row reads languages-extra.json from the tree it ships in, counts the
+# entries, and requires the logged number to equal that count. A literal 9 (or 14) would make adding a grammar to the
+# index red the row for a reason that is not a regression, and a row that reds for the wrong reason gets disabled.
+#
 # GRAMMARS_BROKEN=1 runs against a build whose languages-extra.json is truncated mid-string
 # (tools/qa/mutations/grammars-broken.patch). F13BROKEN then requires the app to name that file in logcat, to still
 # be running, and to still resolve source.python from languages.json. On an intact build the same row requires the
 # absence of that line and the presence of the count the app reports after loading. Before the fix in Syntax.init
-# the parse error was swallowed by runCatching, so on the broken build the app lost all nine grammars and said
-# nothing at all: the row reads the one line that separates the two behaviours.
+# the parse error was swallowed by runCatching, so on the broken build the app lost all fourteen grammars of that
+# index (nine languages) and said nothing at all: the row reads the one line that separates the two behaviours.
 APK=$1; OUT=${2:-f13-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -52,6 +62,29 @@ alive() { $ADB shell pidof $PKG >/dev/null; }
 crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
   grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+# ---- row predicates: pure, so f13_grammar_selftest.sh can run them on synthetic logcat ----
+f13_ok() { # tab  log-line  scope  -> the app resolved that scope for the file it opened
+  { [ -n "$1" ] && [ "$2" = "tm: $3 -> resolved" ]; } && echo 1 || echo 0; }
+f13count_ok() { # logged-count  index-entries  -> the number reported is the number the index lists
+  # structural, not a literal: adding a grammar to languages-extra.json must not red this row, a log that reports a
+  # different number than the file lists must. An unreadable index (no number at all) is never a match.
+  { [ -n "$1" ] && [ -n "$2" ] && [ "$1" = "$2" ]; } && echo 1 || echo 0; }
+f13intact_ok() { # unreadable-lines  logged-count  index-entries
+  { [ "$1" = 0 ] && [ "$(f13count_ok "$2" "$3")" = 1 ]; } && echo 1 || echo 0; }
+f13broken_ok() { # unreadable-lines  alive  python-resolved
+  # the file is there and does not parse: the app must name it, must stay up, and the other index must still work
+  { [ "$1" -ge 1 ] && [ "$2" = 1 ] && [ "$3" -ge 1 ]; } && echo 1 || echo 0; }
+f13gone_ok() { # unreadable-lines  count-lines  alive  python-resolved
+  # the file is not there at all: same user-visible state (no grammars), different exception, and a build that still
+  # reports a count is claiming it loaded something it did not
+  { [ "$1" -ge 1 ] && [ "$2" = 0 ] && [ "$3" = 1 ] && [ "$4" -ge 1 ]; } && echo 1 || echo 0; }
+
+if [ "${F13_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
+HERE=$(cd "$(dirname "$0")" && pwd)
+# the index the count is measured against: read from the tree this script ships in, never written here
+INDEX_JSON=$HERE/../../app/src/main/assets/textmate/languages-extra.json
+ENTRIES=$(python3 -c "import json,sys;print(len(json.load(open(sys.argv[1]))['languages']))" "$INDEX_JSON" 2>/dev/null || echo "")
+
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -99,8 +132,10 @@ grammar_row() { # id  file  scope  label
   sleep 2
   local line; line=$(logtail | grep -F "tm: $3 ->" | tail -1 | sed -E 's/.*(tm: [^ ]+ -> [a-z ]+).*/\1/')
   local tab; tab=$(texts "$1" >/dev/null; grep -oE "text=\"(● )?$2\"" "$OUT/$1.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
+  local ok; ok=$(f13_ok "$tab" "$line" "$3")
+  [ "$opened" = 0 ] || ok=0
   row "$1" "$4: a $2 file opens and the app resolves $3 (tab '${tab:-none}', log '${line:-none}')" \
-    $([ "$opened" = 0 ] && [ -n "$tab" ] && [ "$line" = "tm: $3 -> resolved" ] && echo 1 || echo 0) "$1.xml; logcat '$PKG' tm line: ${line:-none}"
+    "$ok" "$1.xml; logcat '$PKG' tm line: ${line:-none}"
 }
 grammar_row F13-GO    f13.go     source.go         "Go grammar"
 grammar_row F13-TS    f13.ts     source.ts         "TypeScript grammar"
@@ -117,18 +152,34 @@ printf 'def main():\n    print("hi")\n' > /tmp/f13in/f13.py
 markl
 UNREAD=$(grep -c 'languages-extra\.json -> unreadable' "$OUT/logcat-full.txt")
 COUNT=$(grep -o 'languages-extra\.json -> [0-9]* grammars' "$OUT/logcat-full.txt" | tail -1)
+COUNTN=$(printf '%s' "$COUNT" | grep -o '[0-9]*' | head -1)
 if [ "${GRAMMARS_BROKEN:-0}" = 1 ]; then
   # the app came up with a file it could not parse: it must say which file, and must still work otherwise
   ALIVE=0; alive && ALIVE=1
   markl; openfile f13.py; sleep 2
   PYRES=$(logtail | grep -c 'tm: source.python -> resolved')
-  B_OK=$([ "$UNREAD" -ge 1 ] && [ "$ALIVE" = 1 ] && [ "$PYRES" -ge 1 ] && echo 1 || echo 0)
-  res F13BROKEN "broken languages-extra.json: the app names the file it could not parse instead of losing nine grammars quietly (unreadable lines: $UNREAD, app running: $ALIVE, python still resolved: $PYRES)" \
-    $B_OK "logcat-full.txt; count line: '${COUNT:-none}'"
+  res F13BROKEN "broken languages-extra.json: the app names the file it could not parse instead of losing fourteen grammars quietly (unreadable lines: $UNREAD, app running: $ALIVE, python still resolved: $PYRES)" \
+    "$(f13broken_ok "$UNREAD" "$ALIVE" "$PYRES")" "logcat-full.txt; count line: '${COUNT:-none}'"
 else
-  B_OK=$([ "$UNREAD" = 0 ] && [ -n "$COUNT" ] && echo 1 || echo 0)
-  res F13BROKEN "intact languages-extra.json: no 'unreadable' line, and the app reports the grammars it loaded" \
-    $B_OK "logcat-full.txt; count line: '${COUNT:-none}', unreadable lines: $UNREAD"
+  # the intact build: no failure line, and the number the app reports is the number the index actually lists, so
+  # adding a grammar to languages-extra.json does not red this row
+  res F13BROKEN "intact languages-extra.json: no 'unreadable' line, and the app reports the $ENTRIES grammars the index lists" \
+    "$(f13intact_ok "$UNREAD" "$COUNTN" "$ENTRIES")" "logcat-full.txt; count line: '${COUNT:-none}', index lists ${ENTRIES:-?} entries, unreadable lines: $UNREAD"
+fi
+
+# ===== a file that is not there at all: same user-visible state, a different failure =====
+# tools/qa/mutations/grammars-absent.patch deletes the index; grammars-missing-grammar.patch deletes one grammar file
+# the intact index points at. Both must end in the app naming what it could not read, still running, still colouring
+# python from the built-in index - and NOT reporting a count, because it registered nothing.
+ALIVE2=0; alive && ALIVE2=1
+PYRES2=$(grep -c 'tm: source.python -> resolved' "$OUT/logcat-full.txt")
+if [ "${GRAMMARS_ABSENT:-0}" = 1 ] || [ "${GRAMMARS_MISSING:-0}" = 1 ]; then
+  res F13ABSENT "languages-extra.json or a grammar it points at is missing: the app names the failure, stays up and reports no count (unreadable lines: $UNREAD, count line: '${COUNT:-none}', app running: $ALIVE2, python resolved: $PYRES2)" \
+    "$(f13gone_ok "$UNREAD" "$([ -n "$COUNT" ] && echo 1 || echo 0)" "$ALIVE2" "$PYRES2")" \
+    "logcat-full.txt; the absent file case: ${GRAMMARS_ABSENT:+index deleted}${GRAMMARS_MISSING:+one grammar file deleted}"
+else
+  res F13ABSENT "intact tree (control for the missing-file case): no 'unreadable' line and a count line is reported" \
+    "$(f13intact_ok "$UNREAD" "$COUNTN" "$ENTRIES")" "logcat-full.txt; count line: '${COUNT:-none}'"
 fi
 
 if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
