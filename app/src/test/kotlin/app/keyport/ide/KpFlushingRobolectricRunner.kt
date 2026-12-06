@@ -23,6 +23,15 @@ import java.lang.reflect.Method
 class KpFlushingRobolectricRunner(testClass: Class<*>) : RobolectricTestRunner(testClass) {
     override fun beforeTest(sandbox: Sandbox, method: FrameworkMethod, bootstrappedMethod: Method) {
         super.beforeTest(sandbox, method, bootstrappedMethod)
-        KpFlush.run(method.name)
+        // Resolve the SANDBOX copy of KpFlush and invoke it reflectively. A direct call from this file would resolve
+        // through the host loader, because a class reference is resolved by the defining loader of the referencing
+        // class - and this runner is defined by the host. bootstrappedClass returns the sandbox-loaded equivalent, so
+        // the invoked run() is sandbox code and its own reference to Snapshot resolves through the sandbox loader.
+        try {
+            val cl = sandbox.bootstrappedClass(KpFlush::class.java)
+            cl.getMethod("run", String::class.java).invoke(null, method.declaringClass.simpleName)
+        } catch (e: Throwable) {
+            println("KPFLUSH_RUNNER_FAILED ${e::class.java.name}: ${e.message}")
+        }
     }
 }
