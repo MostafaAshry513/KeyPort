@@ -1640,7 +1640,6 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     for (i in list.indices) {
                         val c = list[i]
                         PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
-                        PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
                             (if (c.isStaged) "Enter unstages the file" else "Enter stages the file") + "   Ctrl+Enter: one hunk",
                             onTap = {
                                 Thread({
