@@ -53,6 +53,29 @@ class GitRemote(private val exec: (String) -> String) {
     fun stashPop(dir: String) = git(dir, "stash pop")
     fun hunks(dir: String, path: String): List<GitHunk> =
         GitParse.parseHunks(git(dir, "diff HEAD --no-color -U0 -- ${q(path)}"))
+
+    /**
+     * Stage the hunks at [indices] of the file's unstaged diff.
+     *
+     * Not written yet: this stages the whole file, which is the bug the property in GitStageBlameTest describes.
+     * The test is red on purpose until the hunk selection lands.
+     */
+    fun stageHunks(dir: String, path: String, indices: Set<Int>) = git(dir, "add -- ${q(path)}")
+
+    /** Unstage the hunks at [indices] of the file's staged diff. Whole file for now, see [stageHunks]. */
+    fun unstageHunks(dir: String, path: String, indices: Set<Int>) = git(dir, "reset -q HEAD -- ${q(path)}")
+
+    /**
+     * The hunks the working tree has and the index does not: what [stageHunks] numbers. [hunks] is the diff against
+     * HEAD, which is what the pane draws, and the two differ as soon as a file is partly staged.
+     */
+    fun unstagedHunks(dir: String, path: String): List<GitHunk> =
+        GitParse.parseHunks(git(dir, "diff --no-color -U0 -- ${q(path)}"))
+
+    /** The hunks the index holds for [path], in the same shape as [hunks]. */
+    fun stagedHunks(dir: String, path: String): List<GitHunk> =
+        GitParse.parseHunks(git(dir, "diff --cached --no-color -U0 -- ${q(path)}"))
+
     fun blameLine(dir: String, path: String, line: Int): GitBlame? =
         GitParse.parseBlame(git(dir, "blame --porcelain -L $line,$line -- ${q(path)}"))
 
