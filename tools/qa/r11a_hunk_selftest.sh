@@ -2,7 +2,8 @@
 # Self-test for the R11a row verdicts. No emulator, no APK, no server.
 # Usage: r11a_hunk_selftest.sh
 #
-# The rows in r11a_hunk_rows.sh end in h_stage_ok / h_commit_ok. This runs those predicates on four evidence sets:
+# The rows in r11a_hunk_rows.sh end in h_stage_ok / h_commit_ok, and their control rows in h_ctl_ok. This runs those
+# predicates on four evidence sets:
 #
 #   fix          what the fixed build produces: the block under the view is in the index and in the commit, the
 #                other block is still on disk -> every row must PASS
@@ -16,6 +17,9 @@
 # plus the near misses that separate a stage row from a commit row: the right hunk in the index with the commit
 # never run, the right commit with the other block dragged in, and the right commit with the other block gone.
 # The predicate is fed by a device run, so these are the only checks of it that can run without one.
+#
+# Last, the accounting that decides whether a control run is green at all: r11a_bad is fed results files built here,
+# so a control row that went red, or a route row that failed, has to fail the run rather than be averaged away.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 ADB=false R11A_PREDICATES_ONLY=1 . "$HERE/r11a_hunk_rows.sh"
