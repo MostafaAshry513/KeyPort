@@ -10,6 +10,9 @@ on:
         description: Run the unit-test/release step once for an intentional red-first test
         required: false
         default: false
+      test_filter:
+        description: Experiment only. Empty runs the whole unit-test task; a value runs just the matching tests (e.g. app.keyport.ide.S7Test).
+        default: ''
         type: boolean
 
 # A newer build on the same ref supersedes an older one still running.
@@ -84,7 +87,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        run: gradle :app:testDebugUnitTest --stacktrace
+        env:
+          TEST_FILTER: ${{ github.event.inputs.test_filter }}
+        run: |
+          if [ -n "$TEST_FILTER" ]; then
+            gradle :app:testDebugUnitTest --tests "$TEST_FILTER" --stacktrace
+          else
+            gradle :app:testDebugUnitTest --stacktrace
+          fi
 
       - name: Release compile, its own invocation
         env:
