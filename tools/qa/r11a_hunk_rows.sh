@@ -202,6 +202,25 @@ if [ "$EXPECT" = stub ]; then
   res R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" $([ "$FIX1" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1"
 fi
 
+# ===== route 3: discard one change from the pane, and leave the other one in the file =====
+# D arms the block under the view and a second D discards it, so a stray key cannot destroy work. The row reads the
+# file on the server, not the footer: a footer saying "discarded" is not evidence that only one change went.
+make_fixture
+HUNKS3=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
+res_srv FIXTURE3 "the fixture is rebuilt for the discard route (two hunks again)" $([ "$HUNKS3" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS3 hunks"
+panel_git; key j; key j
+centry
+sleep 4; dump pane3; shot r11a-pane-discard
+res DISCARD-ROUTE "Ctrl+Enter on the panel row opens the pane that offers the discard key" $(has 'D discards it' pane3 && echo 1 || echo 0) "frame r11a-pane-discard.png; hint in dump: $(has 'D discards it' pane3 && echo yes || echo no)"
+key n; sleep 1
+key d; sleep 1; shot r11a-discard-armed
+key d; sleep 5; shot r11a-discarded
+D3_FIRST=$(work_has "line 3 FIRST"); D3_SECOND=$(work_has "line 25 SECOND")
+res R11A-DISCARD "discard route: D twice throws away the block under the view and leaves the other change in the file" \
+  $([ "$D3_FIRST" -eq 0 ] && [ "$D3_SECOND" -ge 1 ] && echo 1 || echo 0) \
+  "the file on disk has 'line 3 FIRST' x$D3_FIRST, 'line 25 SECOND' x$D3_SECOND; commits $(commits)"
+key esc; sleep 1
+
 # ===== route 2: the git palette, same chord, and the SECOND block, so the anchor has to follow the view =====
 make_fixture
 HUNKS2=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
@@ -240,7 +259,7 @@ if [ "$EXPECT" = stub ]; then
   # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
   # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
   # check has to PASS here, and only the staging outcome may differ between the two builds.
-  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PALETTE-COMMIT-ROW) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|FIXTURE3|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PALETTE-COMMIT-ROW|DISCARD-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
   echo "route rows that must have passed on the control build: $ROUTE"
   BAD=$((BAD + ROUTE))
 else

@@ -55,12 +55,16 @@ class GitRemote(private val exec: (String) -> String) {
     /** [notInHead]: file is new (untracked, or staged but never committed): unstage it if needed, then delete it. */
     /**
      * Discard the hunks at [indices] of the file's unstaged diff, and only those: the other changes in the file stay
-     * in the working tree. The indices are the ones [unstagedHunks] reports for the same file at the same moment.
+     * in the working tree. The indices are the ones [unstagedHunks] reports for the same file at the same moment, and
+     * the patch is cut from the same `-U0` diff those indices are numbered on, exactly as [stageHunks] does.
      *
-     * NOT WRITTEN YET: this discards the whole file, which is the bug [GitHunkDiscardTest] describes. The test is red
-     * on purpose until the hunk selection lands.
+     * `git apply -R` without `--cached` changes the working tree and leaves the index alone, which is what discarding
+     * means: the change is gone from the file, and a staged copy of it would still be committed.
      */
-    fun discardHunks(dir: String, path: String, indices: Set<Int>): String = git(dir, "checkout HEAD -- ${q(path)}")
+    fun discardHunks(dir: String, path: String, indices: Set<Int>): String {
+        val patch = GitPatch.select(gitOut(dir, "diff --no-color -U0 -- ${q(path)}"), indices)
+        return if (patch.isEmpty()) "no hunk $indices in $path" else applyToTree(dir, patch)
+    }
 
     fun discard(dir: String, path: String, notInHead: Boolean) =
         if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
@@ -133,12 +137,24 @@ class GitRemote(private val exec: (String) -> String) {
         // with `2>&1` a success whose only output is a warning ("unable to access .../.config/git/attributes") hands
         // the pane footer that warning as its first line - and the footer shows git's first line instead of "staged".
         // The reader of this string is a person: a warning where the outcome belongs takes the confirmation away.
-        val r = exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --unidiff-zero --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>/dev/null; echo KPRC=$?")
+        return markerOut(exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --unidiff-zero --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>/dev/null; echo KPRC=$?"), "git apply")
+    }
+
+    /** Reverse-applies [patch] to the working tree, leaving the index as it is. */
+    private fun applyToTree(dir: String, patch: String): String =
+        markerOut(exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --unidiff-zero --whitespace=nowarn -R - 2>/dev/null; echo KPRC=$?"), "git apply")
+
+    /**
+     * The command's stdout, or its own words when it failed. The exit status arrives on a marker of its own because
+     * `git apply` prints nothing when it succeeds: with stderr folded in, a success whose only output was a warning
+     * would hand the caller that warning in place of the outcome, and an empty string cannot be told from a failure.
+     */
+    private fun markerOut(r: String, what: String): String {
         val i = r.lastIndexOf("KPRC=")
         if (i < 0) return r.trim()
         val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
         val out = r.substring(0, i).trim()
-        if (code != "0") throw IllegalStateException(out.ifEmpty { "git apply exited ${code.ifEmpty { "?" }}" })
+        if (code != "0") throw IllegalStateException(out.ifEmpty { "$what exited ${code.ifEmpty { "?" }}" })
         return out
     }
 
