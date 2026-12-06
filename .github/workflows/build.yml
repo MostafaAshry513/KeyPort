@@ -79,8 +79,11 @@ jobs:
       # So the suite runs exactly ONCE here, its failing class names are recorded, and its verdict decides nothing.
       # What carries the defect instead is the worker-write row (one state, one write, one composition, no ordering)
       # and the known-red row below, which runs the three compose-rule classes after the pair in a single attempt.
+      # No continue-on-error here. A step that cannot fail cannot tell anyone anything, and this flag has now hidden a
+      # four-second compile failure behind a green tick once. The upload below and the census both run with
+      # if: always(), so a red suite still leaves its XML and its verdict on the run page.
       - name: Unit tests, one attempt, census only
-        continue-on-error: true
+        id: unittests
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -96,6 +99,8 @@ jobs:
       # red for the right reason, which is the only thing that makes its green mean anything.
       - name: Unit test census (decides the build)
         if: always()
+        env:
+          TEST_STEP_OUTCOME: ${{ steps.unittests.outcome }}
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import glob, os, sys, xml.etree.ElementTree as ET
@@ -126,6 +131,20 @@ jobs:
           # is the one class this branch adds. A number that is not the run's own population would make this check pass
           # or fail for the wrong reason, so it is written here as a fact about this branch, not adjusted afterwards.
           EXPECTED_CLASSES = 68
+          # A CENSUS WITH NO POPULATION IS NOT A PASS. The unit test step carries continue-on-error so that its XML
+          # survives a red suite, and that same flag hides a step that never ran a test at all - a compile error in the
+          # test sources exits in seconds, the step reports success, and every check below then passes over an empty
+          # glob. So an empty population is its own verdict, said out loud, before any judgement is made.
+          if not glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              print('## Unit test census')
+              print()
+              print('**CENSUS_VERDICT=no-tests: no TEST-*.xml was produced (unit test step outcome: '
+                    + os.environ.get('TEST_STEP_OUTCOME', 'unknown') + ').**')
+              print()
+              print('The suite did not run, so nothing here is a verdict on the code. Read the unit test step for the '
+                    'reason - a compile error in the test sources is the usual one.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=no-tests\n')
+              sys.exit(1)
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()

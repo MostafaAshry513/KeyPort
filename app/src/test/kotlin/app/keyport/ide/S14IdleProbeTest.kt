@@ -83,7 +83,7 @@ class S14IdleProbeTest {
         var n = 0
         while (m != null && n < MAX_TASKS) {
             n++
-            m = m.next
+            m = next(m)
         }
         return n
     }
@@ -93,9 +93,21 @@ class S14IdleProbeTest {
         var m = head()
         while (m != null && out.size < max) {
             out.add(m.target?.javaClass?.name ?: "no-target")
-            m = m.next
+            m = next(m)
         }
         return out
+    }
+
+    // Message.next is not part of the compile SDK, so the chain is walked reflectively. The walk is capped by the
+    // caller, because a repeating post makes it endless and a census that hangs reports nothing.
+    private fun next(m: Message?): Message? = try {
+        if (m == null) null else {
+            val field = Message::class.java.getDeclaredField("next")
+            field.isAccessible = true
+            field.get(m) as? Message
+        }
+    } catch (t: Throwable) {
+        null
     }
 
     private fun head(): Message? = try {
