@@ -12,7 +12,6 @@ fling_probe.sh
 fold_mc_rows.sh
 ime_dbg.sh
 lib_cell.sh
-lsp_rows.sh
 preview_scale.sh
 pty_resize_rows.sh
 qa_touch_land.sh
@@ -21,7 +20,6 @@ r04_rows.sh
 r11a_hunk_control_rows.sh
 r11a_hunk_rows.sh
 r12_kotlin_rows.sh
-r12_rows.sh
 stack_restore_rows.sh
 term_chords_rows.sh
 term_probe_rows.sh
