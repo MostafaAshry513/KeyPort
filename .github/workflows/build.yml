@@ -132,13 +132,26 @@ jobs:
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, os, sys, xml.etree.ElementTree as ET
+          import glob, os, re, sys, xml.etree.ElementTree as ET
 
           LOG = 'arm-status/kp-runner.txt'
+          # The four recorded reds, in the order the report names them.
+          FOUR = [
+              ('S7Test', 'tappingATabSelectsIt'),
+              ('S8Test', 'paletteRowsAreAtLeast30dpTall'),
+              ('S8Test', 'paletteCloseButtonCallsOnClose'),
+              ('S9Test', 'ctrlBacktickMovesFocusToTerminalAndTextFollows'),
+          ]
           ran = {}
+          skipped = 0
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
               for tc in root.iter('testcase'):
+                  # A SKIPPED TESTCASE NEVER REACHES beforeTest, so it cannot carry a line and demanding one would red the
+                  # build for something that is not a treatment gap. It is counted and printed instead of being ignored.
+                  if tc.find('skipped') is not None:
+                      skipped += 1
+                      continue
                   cn = tc.get('classname') or root.get('name')
                   ran[cn] = ran.get(cn, 0) + 1
           print()
@@ -162,32 +175,87 @@ jobs:
               print()
               print('Any kp-runner.txt in the workspace: %s' % (stray or 'none'))
               sys.exit(1)
+          # THE POPULATION IS THE CLASSES THAT USE OUR RUNNER, NOT EVERY CLASS IN THE SUITE. 42 of the 67 classes here are
+          # plain JUnit and never construct this runner, so demanding a line from them would red the build for a bookkeeping
+          # reason. The set comes from the tree, by the project's file-name-equals-class-name convention, and it is the same
+          # set the runner gate above counts.
+          named = set()
+          for dirpath, _, files in os.walk('app/src/test'):
+              for fn in files:
+                  if not fn.endswith('.kt'):
+                      continue
+                  try:
+                      body = open(os.path.join(dirpath, fn), encoding='utf-8', errors='replace').read()
+                  except OSError:
+                      continue
+                  if 'KpRobolectricRunner::class' in body:
+                      named.add(fn[:-3])
           reported = {}
           unreadable = []
+          failures = []
+          flush = {}
           for raw in open(LOG, encoding='utf-8', errors='replace'):
               line = raw.strip()
               if not line:
                   continue
-              if line.startswith('KPFLUSH') or line.startswith('KPRUNNER_'):
+              # A FLUSH THAT RAN AND THREW IS NOT A FLUSH THAT WAS APPLIED. Both of the runner's own failure signals contain
+              # one of these two markers, and without this check every method still writes its KPRUNNER line, the counts still
+              # match the XML, and a treatment that never worked would pass on a bookkeeping match.
+              if '_FAILED' in line or ' threw=' in line:
+                  failures.append(line)
+                  continue
+              if line.startswith('KPFLUSH '):
+                  f = dict(p.split('=', 1) for p in line.split(' ')[1:] if '=' in p)
+                  flush[f.get('target', '')] = (f.get('before', '?'), f.get('after', '?'))
                   continue
               if not line.startswith('KPRUNNER '):
                   unreadable.append(line)
                   continue
-              fields = dict(p.split('=', 1) for p in line.split(' ')[1:] if '=' in p)
-              cls = fields.get('class')
-              if not cls or not fields.get('method'):
+              f = dict(p.split('=', 1) for p in line.split(' ')[1:] if '=' in p)
+              cls = f.get('class')
+              if not cls or not f.get('method'):
                   unreadable.append(line)
                   continue
               reported[cls] = reported.get(cls, 0) + 1
-          print('%d classes and %d methods in the XML; %d classes and %d methods reported by the runner.'
-                % (len(ran), sum(ran.values()), len(reported), sum(reported.values())))
+          print('%d classes and %d executed methods in the XML (%d testcases skipped, which never reach beforeTest);'
+                % (len(ran), sum(ran.values()), skipped))
+          print('%d classes and %d methods reported by the runner; %d test files name KpRobolectricRunner.'
+                % (len(reported), sum(reported.values()), len(named)))
+          print()
+          print('The four recorded reds, their flush line at beforeTest, verbatim and in order:')
+          for cls, method in FOUR:
+              key = None
+              for tgt in flush:
+                  c, _, m = tgt.partition('#')
+                  if c.split('.')[-1] == cls and m == method:
+                      key = tgt
+              if key is None:
+                  print('- %s.%s: no KPFLUSH line' % (cls, method))
+              else:
+                  print('- KPFLUSH target=%s before=%s after=%s' % (key, flush[key][0], flush[key][1]))
+          before_true = sum(1 for b, a in flush.values() if b == 'true')
+          before_false = sum(1 for b, a in flush.values() if b == 'false')
+          after_true = sorted(k for k, (b, a) in flush.items() if a == 'true')
+          after_false = sum(1 for b, a in flush.values() if a == 'false')
+          print()
+          print('before=true %d, before=false %d, after=true %d, after=false %d over %d flush lines.'
+                % (before_true, before_false, len(after_true), after_false, len(flush)))
+          print('after=true methods: %s' % (', '.join(after_true) if after_true else 'none'))
           if unreadable:
               for line in unreadable[:10]:
                   print()
                   print('**TREATMENT LINE UNREADABLE: %s**' % line)
               sys.exit(1)
+          if failures:
+              for line in failures[:20]:
+                  print()
+                  print('**TREATMENT FAILED: %s**' % line)
+              print()
+              print('The runner wrote its line and the flush did not run cleanly. This is not "not applied": it was applied and')
+              print('it broke, which is a different thing to fix. The build is RED.')
+              sys.exit(1)
           bad = False
-          for cls in sorted(c for c, n in ran.items() if not reported.get(c)):
+          for cls in sorted(c for c in ran if c.split('.')[-1] in named and not reported.get(c)):
               print()
               print('**TREATMENT NOT APPLIED: %s ran %d tests and the runner reported none.**' % (cls, ran[cls]))
               bad = True
@@ -208,12 +276,12 @@ jobs:
               bad = True
           if bad:
               print()
-              print('A treatment was declared and cannot be shown to have been applied to every class that ran, so this')
+              print('A treatment was declared and cannot be shown to have been applied to every class that uses it, so this')
               print('run says nothing about it. The build is RED.')
               sys.exit(1)
           print()
-          print('Every class that ran reported one line per method: %d lines for %d methods.'
-                % (sum(reported.values()), sum(ran.values())))
+          print('Every class that uses the runner reported one line per method: %d lines for %d methods across %d classes.'
+                % (sum(reported.values()), sum(ran.get(c, 0) for c in reported), len(reported)))
           PY
 
       # THE CENSUS DECIDES THE BUILD, and it is conditional rather than non-blocking. A step that never fails is the

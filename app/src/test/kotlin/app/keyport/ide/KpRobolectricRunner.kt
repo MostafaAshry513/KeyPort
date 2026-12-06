@@ -88,7 +88,7 @@ class KpRobolectricRunner(testClass: Class<*>) : RobolectricTestRunner(testClass
         // the invoked run() is sandbox code and its own reference to Snapshot resolves through the sandbox loader.
         val flushLine = try {
             val cl: Class<*> = sandbox.bootstrappedClass<Any>(KpFlush::class.java)
-            cl.getMethod("run", String::class.java).invoke(null, fqcn) as? String
+            cl.getMethod("run", String::class.java).invoke(null, "$fqcn#${method.name}") as? String
         } catch (e: Throwable) {
             "KPFLUSH_RUNNER_FAILED ${e::class.java.name}: ${e.message}"
         }
