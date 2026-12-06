@@ -136,12 +136,15 @@ class DiffViewZPdContentWithDiffTest {
 
 /**
  * Pe, THE REPRODUCTION, and it is self-contained so its position in the alphabetical run does not matter: one test
- * builds the six real DiffViewStates the producer builds, spins until each has its diff, disposes them all, waits for
- * the kp-diff count to reach zero, and only then composes the intact PaletteView and calls waitForIdle.
+ * builds six states of 60 lines each - the same COUNT as the producer and about the same work, not the same fixtures,
+ * since Z1 builds 60, 5, 60, 80, 80 and 80-line ones - spins until each has its diff, asserts all six diffs are real,
+ * disposes them all, waits for the kp-diff count to reach zero, and only then composes the intact PaletteView and calls
+ * waitForIdle.
  *
  * If this hangs, the whole effect is inside one test body and every other cell in this file is a bisect inside a known
- * reproduction. If it idles, the effect needs a class boundary, the residue is static, and the subject is what a
- * finished test leaves in the runtime rather than what these objects write or compose.
+ * reproduction. If it idles, the effect needs something a single test body does not reproduce, and the bisect names
+ * which: a class boundary and the sandbox reset between classes, the fixture mix, or the @After teardown firing at
+ * class end rather than right after the six builds.
  *
  * The zero-thread assertion can go red: if dispose does not stop the workers this cell says so instead of measuring a
  * JVM it did not clean.
@@ -157,6 +160,7 @@ class DiffViewZPeReproduceInOneTest {
         repeat(6) { created += stateWithDiff(60) }
         val rows = created.map { it.diff?.rows?.size ?: -1 }
         println("KPSETTLE cell=pe built=6 rows=" + rows + " threads=" + kpDiffCount())
+        org.junit.Assert.assertTrue("pe must build six real diffs, got " + rows, rows.all { it > 0 })
         created.forEach { it.dispose() }
         created.clear()
         val left = waitForKpDiffZero()
