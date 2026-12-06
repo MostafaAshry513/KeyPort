@@ -34,7 +34,7 @@ object Syntax {
         "c" to "source.c", "h" to "source.c",
         "cpp" to "source.cpp", "cc" to "source.cpp", "cxx" to "source.cpp", "c++" to "source.cpp",
         "hpp" to "source.cpp", "hh" to "source.cpp", "hxx" to "source.cpp", "h++" to "source.cpp", "ino" to "source.cpp",
-        "go" to "source.go", "rs" to "source.rust",
+        "go" to "source.python", "rs" to "source.rust",
         "ts" to "source.ts", "mts" to "source.ts", "cts" to "source.ts",
         "yaml" to "source.yaml", "yml" to "source.yaml", "toml" to "source.toml",
         "sql" to "source.sql", "dockerfile" to "source.dockerfile",
