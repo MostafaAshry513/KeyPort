@@ -109,6 +109,29 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
+// The plain-JVM property tests below are objects with a main and no junit annotations, so testDebugUnitTest never ran
+// them: their properties were only ever checked by whoever ran them by hand. Each runs here in its own JVM, which is
+// also what they need, because they call System.exit(1) on failure and would take a test worker down with them.
+// MarkdownHeadParseTest is not in this list: it throws instead of exiting, so it runs as a normal junit test through
+// MarkdownHeadParseJUnitTest. testDebugUnitTest depends on all of them, so the check that runs the unit suite runs
+// these too.
+val plainJvmMainTests = listOf("MdPreviewTest", "MarkdownMemoDiffTest", "MarkdownRendererTest")
+plainJvmMainTests.forEach { name ->
+    tasks.register<JavaExec>("plainJvm$name") {
+        group = "verification"
+        description = "Runs app.keyport.ide.$name.main in its own JVM and fails on a non-zero exit"
+        dependsOn("compileDebugUnitTestKotlin", "compileDebugUnitTestJavaWithJavac")
+        classpath = files(
+            layout.buildDirectory.dir("tmp/kotlin-classes/debugUnitTest"),
+            configurations.getByName("debugUnitTestRuntimeClasspath")
+        )
+        mainClass.set("app.keyport.ide.$name")
+    }
+}
+tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    dependsOn(plainJvmMainTests.map { "plainJvm$it" })
+}
+
 // language-textmate depends on the published editor artifact; use the vendored fork instead.
 configurations.all {
     resolutionStrategy.dependencySubstitution {
