@@ -4635,8 +4635,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (e.uri == "-") {
                     loaded.add(Doc(null, e.name, e.text).also {
                         it.hotId = e.id; it.dirty = true
-                        metas[e.id]?.let { m -> if (m.remote != null) { it.remote = m.remote; it.remoteMtime = m.remoteMtime } }
-                        HotStore.eolDecode(prefs.getString("hoteol", null))[e.id]?.let { le -> it.enc = EncodingInfo("UTF-8", false, le, false, false, true) }
+                        val meta = metas[e.id]
+                        if (meta != null && meta.remote != null) { it.remote = meta.remote; it.remoteMtime = meta.remoteMtime }
+                        // The charset hot-exit stored, so a windows-1252 file on the server is not uploaded as UTF-8
+                        // after a restart; an older store has none and restores as UTF-8, as it always did.
+                        it.enc = HotStore.restoredEncoding(meta, HotStore.eolDecode(prefs.getString("hoteol", null))[e.id])
                         if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
@@ -4692,7 +4695,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun saveHot(sync: Boolean) {
         hotSavedAt = edits
         val u = docs.filter { (it.remote != null && it.dirty) || (it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty))) }
-        val meta = HotStore.metaEncode(u.associate { it.hotId to HotStore.Meta(it.diskMtime, it.remoteMtime, it.remote) })
+        val meta = HotStore.metaEncode(u.associate { it.hotId to HotStore.Meta(it.diskMtime, it.remoteMtime, it.remote, it.enc?.charset) })
         val items = u.map { HotStore.Entry(it.hotId, if (it.remote != null) "-" else it.uri?.toString() ?: "-", it.name, it.content.toString()) }
         val eols = HotStore.eolEncode(u.mapNotNull { d -> d.enc?.let { d.hotId to it.lineEnding } }.toMap())
         val job = Runnable {
