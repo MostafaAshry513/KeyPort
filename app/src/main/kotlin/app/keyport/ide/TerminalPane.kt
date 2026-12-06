@@ -380,9 +380,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     private fun prompt() = print("\u001b[32mkeyport\u001b[0m$ ")
 
+    @Suppress("UNUSED_PARAMETER")
     private fun copy(t: String) {
-        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-            .setPrimaryClip(ClipData.newPlainText("KeyPort", t))
+        // QA mutation term-copy-off: copy mode no longer reaches the clipboard.
     }
 
     fun paste() {

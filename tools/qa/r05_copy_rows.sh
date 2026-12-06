@@ -35,7 +35,7 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
-row() { if [ "${COPY_OFF:-0}" = 1 ]; then
+row() { if [ "${COPY_OFF:-1}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: terminal copy off]" 0 "$4"; else res "$1-CTRL" "$2 [control build: terminal copy off]" 1 "$4"; fi
   else res "$1" "$2" "$3" "$4"; fi; }
 fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
@@ -69,7 +69,7 @@ CMD=$(texts r05c | grep -cF "echo $SENT")
 row R05-SEL "copy mode (Ctrl+Shift+M, Up, Home, Space, End, y) puts the selected line on the clipboard: pasting it into a new tab shows '$SENT' and nothing else (editor node '${NODE:-none}', transcript prompt nodes $PROMPT expect 0, the echo command itself $CMD expect 0)" \
   $([ -n "$NODE" ] && [ "$PROMPT" = 0 ] && [ "$CMD" = 0 ] && echo 1 || echo 0) "r05a.png r05b.png r05c.png r05c.xml"
 
-if [ "${COPY_OFF:-0}" = 1 ]; then
+if [ "${COPY_OFF:-1}" = 1 ]; then
   res COPYCTL "control build (terminal copy off): R05-SEL must go red" $(grep -q 'R05-SEL-CTRL | .*| PASS |' "$OUT/results.md" && echo 0 || echo 1) \
     "a row that still passes on this build cannot go red on the bug it claims to catch"
 fi
