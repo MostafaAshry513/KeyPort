@@ -25,13 +25,11 @@ term_chords_rows.sh
 term_probe_rows.sh
 tree_rows.sh
 ts_rows.sh
-ts_settings_popup.sh
 viewer_fit.sh
 # Found the moment the reachability check stopped counting comments as invocations. Each of these
 # was "reachable" only because some other file said its name in a comment; nothing runs them. They
 # are recorded here as unreachable, which is the truth the check could not see before, and each line
 # comes off in the commit that wires the script into a workflow.
-breadcrumb_rows.sh
 f13_grammar_rows.sh
 popup_themes.sh
 ux1_rows.sh
