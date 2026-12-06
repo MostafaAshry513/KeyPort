@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
         crumbKey = System.identityHashCode(doc).toString() + ":" + edits
         crumbDoc = doc
         crumbSyms = runCatching { SymbolOutline.extract(doc.content.toString(), doc.name) }.getOrDefault(emptyList())
-        crumbs = Breadcrumb.label(crumbSyms, editor?.cursor?.leftLine ?: doc.caretLine)
+        crumbs = "" // RED CONTROL: the breadcrumb is never computed on open or tab switch
     }
 
     /** Breadcrumb for [line]. Caret moves reuse the cached outline; after edits or a tab switch the outline is rebuilt 400 ms after the last change, and stale crumbs from another file are cleared at once. */
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         val doc = docs.getOrNull(active) ?: run { crumbs = ""; return }
         if (doc.content.length > 100_000) { crumbs = ""; return }
         val key = System.identityHashCode(doc).toString() + ":" + edits
-        if (key == crumbKey && crumbDoc === doc) { crumbs = Breadcrumb.label(crumbSyms, line); return }
+        if (key == crumbKey && crumbDoc === doc) { crumbs = ""; return } // RED CONTROL: nor on caret moves
         if (crumbDoc !== doc) crumbs = ""
         handler.removeCallbacks(crumbTask)
         handler.postDelayed(crumbTask, 400)
