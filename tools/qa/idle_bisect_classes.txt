@@ -1,0 +1,23 @@
+# The k=17 idle-bisect class list, in execution order.
+# Read from the unit-test-reports artifact of run 47626528018 (branch kp-idle-bisect, 2a54652):
+# 18 TEST-*.xml files, these 17 classes plus S7Test appended as the subject.
+# AtomicUploadTest is real: it is a second top-level class inside PersistTest.kt (:94), with five tests.
+# EditorScreenshotTest is NOT in this list - it is position 18 of the full 66-class order, never a k entry.
+# A class named here that has no TEST-*.xml in the artifact is a phantom: git grep the declaration, not the filename.
+app.keyport.ide.AllFilesAccessTest
+app.keyport.ide.AllFilesCopyWidenTest
+app.keyport.ide.AllFilesPromptCopyTest
+app.keyport.ide.ArabicInputTest
+app.keyport.ide.AtomicUploadTest
+app.keyport.ide.BannerWrapTest
+app.keyport.ide.BigViewerGeometryTest
+app.keyport.ide.BracketImeTest
+app.keyport.ide.BracketToolsTest
+app.keyport.ide.BugfixTest
+app.keyport.ide.ChromeScreenshotTest
+app.keyport.ide.DebugKeysTest
+app.keyport.ide.DiagnosticsTest
+app.keyport.ide.DiffViewEndFillTest
+app.keyport.ide.DiffViewRowHeightTest
+app.keyport.ide.DrawerTopTest
+app.keyport.ide.EditOpsTest
