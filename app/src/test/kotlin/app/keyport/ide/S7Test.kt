@@ -28,7 +28,7 @@ import org.robolectric.shadows.ShadowPausedLooper
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34])
+@Config(sdk = [33])
 class S7Test {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
