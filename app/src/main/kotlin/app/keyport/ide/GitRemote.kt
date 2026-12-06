@@ -53,6 +53,15 @@ class GitRemote(private val exec: (String) -> String) {
     fun commitStaged(dir: String, msg: String) = git(dir, "commit -m ${q(msg)}")
     fun stagedDiff(dir: String, path: String) = git(dir, "diff --cached --no-color -U3 -- ${q(path)}")
     /** [notInHead]: file is new (untracked, or staged but never committed): unstage it if needed, then delete it. */
+    /**
+     * Discard the hunks at [indices] of the file's unstaged diff, and only those: the other changes in the file stay
+     * in the working tree. The indices are the ones [unstagedHunks] reports for the same file at the same moment.
+     *
+     * NOT WRITTEN YET: this discards the whole file, which is the bug [GitHunkDiscardTest] describes. The test is red
+     * on purpose until the hunk selection lands.
+     */
+    fun discardHunks(dir: String, path: String, indices: Set<Int>): String = git(dir, "checkout HEAD -- ${q(path)}")
+
     fun discard(dir: String, path: String, notInHead: Boolean) =
         if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
         else git(dir, "checkout HEAD -- ${q(path)}")
