@@ -33,6 +33,16 @@ hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || retur
 shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
 has()   { grep -q "$1" "$OUT/$2.xml"; }
+# A row that can go red on the parser bug this run exists to expose: the list must show a porcelain entry
+# ("  M  two.txt" in the panel, " M two.txt" in the palette), not the text of git's own stderr. When git's warning
+# lines are folded into the stream the app parses, the entry's status code becomes "wa" and its path becomes the rest
+# of the warning, so the row is neither - and "two.txt appears somewhere in the dump" is then true for a dump that
+# shows nothing but git's noise.
+entry_ok() { # dumpname
+  has 'warning:' "$1" && return 1
+  has 'unable to access' "$1" && return 1
+  grep -qE 'text="[ +]*M +two\.txt"' "$OUT/$1.xml"
+}
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){
   grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
@@ -73,6 +83,12 @@ make_fixture() {
     set -e
     rm -rf /home/qa/r11a && mkdir -p /home/qa/r11a && cd /home/qa/r11a
     git init -q . && git config user.email qa@example.com && git config user.name qa && git config commit.gpgsign false
+    # The app runs git inside the sshd session, where HOME is the runner own unreadable /home/runner, so git prints
+    # "warning: unable to access .../.config/git/ignore" on stderr before the status it was asked for. A repo-local
+    # excludesFile stops git reading the default one, so this fixture is warning-free: the rows then measure the
+    # feature rather than git noise, and the parser bug they exist to catch has its own row (PANEL-ENTRY) instead of
+    # being the reason every other row fails.
+    : > /home/qa/.gitignore && git config core.excludesFile /home/qa/.gitignore
     seq 1 30 | sed "s/.*/line &/" > two.txt
     git add two.txt && git commit -qm base
     sed -i "3s/.*/line 3 FIRST/" two.txt
@@ -122,7 +138,7 @@ openfile two.txt
 panel_git() { palcmd "View: Git Panel"; sleep 3; }
 panel_git
 dump pan0; shot r11a-panel
-res PANEL-LIST "the git panel lists the changed file two.txt" $(has 'two\.txt' pan0 && echo 1 || echo 0) "frame r11a-panel.png; two.txt in the panel dump: $(has 'two\.txt' pan0 && echo yes || echo no)"
+res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pan0 && echo 1 || echo 0) "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no)"
 # Refresh (row 0) then Commit staged... (row 1) then the change (row 2): two steps down from the top.
 key j; key j
 dump pan1
@@ -132,9 +148,13 @@ res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file 
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
 key esc; sleep 2
-# Commit what the index holds, from the panel's own row. Esc closed the pane and left focus in the panel, and a
-# panel swallows every Ctrl chord (panelKey returns on Ctrl), so Ctrl+Shift+P would not reach the palette here:
-# the row above the changed file is "Commit staged...".
+# Commit what the index holds, from the panel's own row: Esc closed the pane and left focus in the panel with the
+# selection still on the changed file's row, so k moves up to "Commit staged..." and Enter opens the message prompt.
+# The palette route would work too - the global chord table (MainActivity.kt:1932) runs before the panel branch
+# (:1992), so Ctrl+Shift+P is not swallowed by a focused panel. What IS swallowed while the panel or the tree has
+# focus, and silently, is the chords gated on `focus == Focus.EDITOR`: the Alt block at :1971 (Alt+D diff view,
+# Alt+G grep, Alt+Z wrap) and Ctrl+D/L, Ctrl+/, Ctrl+Enter, Ctrl+K, Ctrl+[/]. They do nothing at all, because :1996
+# returns true for anything unhandled in those two focuses, so "not available here" looks the same as "broken".
 key k; sleep 1; key enter; sleep 2; txt "r11a panel hunk"; key enter; sleep 6
 shot r11a-committed1
 C1_FIRST=$(commit_has "line 3 FIRST"); C1_SECOND=$(commit_has "line 25 SECOND"); W1_SECOND=$(work_has "line 25 SECOND")
@@ -150,7 +170,7 @@ make_fixture
 HUNKS2=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
 res FIXTURE2 "the fixture is rebuilt for the palette route (two hunks again)" $([ "$HUNKS2" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS2 hunks"
 cshift g; sleep 4; dump pal0; shot r11a-palette
-res PALETTE-LIST "the git palette lists the changed file" $(has 'two\.txt' pal0 && echo 1 || echo 0) "frame r11a-palette.png; two.txt in the palette dump: $(has 'two\.txt' pal0 && echo yes || echo no)"
+res PALETTE-ENTRY "the git palette's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pal0 && echo 1 || echo 0) "frame r11a-palette.png; git stderr in the dump: $(has 'unable to access' pal0 && echo yes || echo no)"
 centry
 sleep 4; dump pane2; shot r11a-pane-palette
 res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; pane title in dump: $(has 'stage a hunk' pane2 && echo yes || echo no)"
@@ -172,6 +192,12 @@ kill $LCPID 2>/dev/null; cat "$OUT/results.md"
 if [ "$EXPECT" = stub ]; then
   # The control run is supposed to show the feature rows red; it is green only when both control rows held.
   BAD=$(grep -E '\| R11A-CTL-[A-Z]+ \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+  # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
+  # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
+  # check has to PASS here, and only the staging outcome may differ between the two builds.
+  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+  echo "route rows that must have passed on the control build: $ROUTE"
+  BAD=$((BAD + ROUTE))
 else
   BAD=$(grep -c '| FAIL |' "$OUT/results.md")
 fi
