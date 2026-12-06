@@ -69,11 +69,14 @@ class MarkdownBenchTest {
         // The split must still describe the same document, or the timing means nothing.
         assertEquals("split produces the same block count as one pass", fullBlocks, splitBlocks)
 
+        // The parentheses matter: `.format` binds to the literal it is attached to, so without them it applies to the
+        // last fragment only and the line prints its placeholders instead of the numbers, which is exactly what the
+        // 47607429309 run did.
         println(
-            "BENCH bytes=${src.length} blocks=$fullBlocks head_cut=$headCut " +
+            ("BENCH bytes=${src.length} blocks=$fullBlocks head_cut=$headCut " +
                 "full_median_ms=%.1f head_median_ms=%.1f tail_only_ms=%.1f split_median_ms=%.1f split_over_full=%.2f " +
-                "(interleaved, medians of 7, head and tail timed separately)"
-                    .format(fullMs, headMs, tailMs, splitMs, splitMs / fullMs)
+                "(interleaved, medians of 7, head and tail timed separately)")
+                .format(fullMs, headMs, tailMs, splitMs, splitMs / fullMs)
         )
     }
 }
