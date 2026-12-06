@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ActivityScenario
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +45,39 @@ class DenyProvider : ContentProvider() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S11Test {
+    private val scenarios = ArrayList<ActivityScenario<MainActivity>>()
+
+    /**
+     * Every MainActivity this class builds is launched and disposed through ActivityScenario, which drives the
+     * lifecycle through the main looper - the same route the compose-rule classes take, via ActivityScenarioRule's
+     * after() calling scenario.close(). Nothing about the assertions or the intent changes: this arm asks only
+     * whether that route removes the poison. JUnit runs this even when an assertion fails, so the disposal is as
+     * unconditional as a finally block.
+     *
+     * A throwable here is the finding, not a nuisance, so it is printed verbatim rather than rethrown.
+     */
+    @After
+    fun closeTheScenariosItLaunched() {
+        var closed = 0
+        for (sc in scenarios) {
+            try {
+                sc.close()
+                closed++
+            } catch (t: Throwable) {
+                println("KPPROBE[scenario] threw ${t.javaClass.name}: ${t.message}")
+            }
+        }
+        println("KPPROBE[scenario] launched=${scenarios.size} closed=$closed")
+        scenarios.clear()
+    }
+
+    private fun launch(intent: Intent): MainActivity {
+        val sc = ActivityScenario.launch<MainActivity>(intent)
+        scenarios.add(sc)
+        var a: MainActivity? = null
+        sc.onActivity { a = it }
+        return a!!
+    }
     private fun field(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)
 
     private fun docsOf(a: MainActivity): List<Pair<String, String>> {
@@ -62,7 +97,7 @@ class S11Test {
         Robolectric.buildContentProvider(TaProvider::class.java).create("app.keyport.test")
         val uri = Uri.parse("content://app.keyport.test/1000000020")
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val a = Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
+        val a = launch(intent)
         waitFor(a) { docsOf(a).any { it.second.contains("hello from ta") } }
         val docs = docsOf(a)
         assertTrue("a tab with the file text: $docs", docs.any { it.second.contains("hello from ta") })
@@ -77,7 +112,7 @@ class S11Test {
         Robolectric.buildContentProvider(DenyProvider::class.java).create("app.keyport.deny")
         val uri = Uri.parse("content://app.keyport.deny/1000000020")
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain")
-        val a = Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
+        val a = launch(intent)
         val end = System.currentTimeMillis() + 8000
         var d: android.app.AlertDialog? = null
         while (d == null && System.currentTimeMillis() < end) {
