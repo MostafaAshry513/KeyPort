@@ -27,13 +27,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.sp
 import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
@@ -86,56 +82,46 @@ import org.robolectric.annotation.GraphicsMode
 class DiffViewZScaffold3Test {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun tagGuard() {
-        val h = rule.onNodeWithTag("palette-row-0").getBoundsInRoot().height
-        assertTrue("tagged row h=$h", h >= 30.dp)
-    }
-
-    private fun textGuard() {
-        val h = rule.onNodeWithText("alpha").getBoundsInRoot().height
-        assertTrue("row h=$h", h >= 30.dp)
-    }
-
     @Test fun aPaletteIntactReachesIdle() {
         rule.setContent { PaletteView("> ", "", false, "", listOf("alpha", "beta"), 0) }
         rule.waitForIdle()
-        textGuard()
+        textGuard(rule)
     }
 
     @Test fun r1RowBackgroundReachesIdle() {
         rule.setContent { paletteRung(listOf("alpha", "beta"), 0, rowBg = true) }
         rule.waitForIdle()
-        tagGuard()
+        tagGuard(rule)
     }
 
     @Test fun r2OuterBoxReachesIdle() {
         rule.setContent { paletteRung(listOf("alpha", "beta"), 0, outerBox = true) }
         rule.waitForIdle()
-        tagGuard()
+        tagGuard(rule)
     }
 
     @Test fun r3RowClickReachesIdle() {
         rule.setContent { paletteRung(listOf("alpha", "beta"), 0, rowClick = true) }
         rule.waitForIdle()
-        tagGuard()
+        tagGuard(rule)
     }
 
     @Test fun r4ScrollReachesIdle() {
         rule.setContent { paletteRung(listOf("alpha", "beta"), 0, scroll = true) }
         rule.waitForIdle()
-        tagGuard()
+        tagGuard(rule)
     }
 
     @Test fun r5SizeKeysReachesIdle() {
         rule.setContent { paletteRung(listOf("alpha", "beta"), 0, sizeKeys = true) }
         rule.waitForIdle()
-        tagGuard()
+        tagGuard(rule)
     }
 
     @Test fun r6EffectAndKeysReachesIdle() {
         rule.setContent { paletteRung(listOf("alpha", "beta"), 0, effect = true, sizeKeys = true) }
         rule.waitForIdle()
-        tagGuard()
+        tagGuard(rule)
     }
 
     @Test fun r7AllFlagsReachesIdle() {
@@ -146,7 +132,7 @@ class DiffViewZScaffold3Test {
             )
         }
         rule.waitForIdle()
-        tagGuard()
+        tagGuard(rule)
     }
 
     @Test fun z0RootSizeReport() {
