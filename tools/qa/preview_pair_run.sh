@@ -27,3 +27,21 @@ bash tools/qa/preview_rows.sh "$BEFORE" preview-before; echo "BEFORE_RC=$?" >> "
 cat /proc/loadavg > /tmp/kp-la-2
 snap preview-before "$BEFORE" "run $BEFORE_RUN"
 mkdir -p split-out-load; cp /tmp/kp-la-0 /tmp/kp-la-1 /tmp/kp-la-2 /tmp/kp-nproc split-out-load/
+
+# The job's verdict comes from the after side's own rows: RED iff a row's verdict cell is FAIL, and RED if
+# the file is missing, because a run that measured nothing must not pass. NO-SIGNAL and INFO stay green.
+# The control side never turns the job red; its FAIL count goes on one INFO line. No set -e: a mid-run
+# abort would leave a half-written results.md that reads like a clean short run.
+fails() { awk -F'|' 'NF>=5 { v=$4; gsub(/^[ \t]+|[ \t]+$/,"",v); if (v=="FAIL") n++ } END { print n+0 }' "$1" 2>/dev/null; }
+AF=preview-after/results.md
+if [ ! -f "$AF" ]; then
+  echo "PAIRVERDICT FAIL: $AF missing, so the after side measured nothing"
+  exit 1
+fi
+NAF=$(fails "$AF"); NBF=$(fails preview-before/results.md)
+echo "| PAIRVERDICT | rows with verdict FAIL in the after set (the job is red iff this is not 0); the before side's count is here and never turns the job red | INFO | after_fail=$NAF before_fail=$NBF |" >> "$AF"
+if [ "$NAF" -gt 0 ]; then
+  echo "PAIRVERDICT FAIL: $NAF FAIL row(s) in the after set"
+  exit 1
+fi
+echo "PAIRVERDICT ok: no FAIL rows in the after set (before side has $NBF)"
