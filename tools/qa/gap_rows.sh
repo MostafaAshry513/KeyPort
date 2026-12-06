@@ -166,7 +166,18 @@ MOVED=$(diffraw fl-before fl-t0); shot gap-fling
 SETTLE=-1; for i in $(seq 1 14); do d=$(diffraw fl-t$((i-1)) fl-t$i); if [ "$d" = "0.0000" ] || python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)"; then SETTLE=$i; break; fi; done
 LATE=0; if [ "$SETTLE" -ge 0 ]; then for i in $(seq $((SETTLE+1)) 14); do d=$(diffraw fl-t$((SETTLE)) fl-t$i); python3 -c "import sys; sys.exit(0 if float('$d')>0.002 else 1)" && LATE=$((LATE+1)); done; fi
 FLOGS=$(grep -c 'scroll-reversal' "$OUT/logcat-full.txt" 2>/dev/null)
-resn GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view (frame right after vs before: $MOVED of sampled pixels, expect > 0.02), must come to rest (first rest at frame $SETTLE of 14, expect 1..13) and then stay put ($LATE later frames differ from the resting frame by > 0.002, expect 0 - a rebound after the stop shows here); logcat 'scroll-reversal' lines: $FLOGS, expect 0 (only a build that logs a scrollY direction change during a fling, such as the kp-fling-probe build, makes this count mean something; on any other build it is 0 and proves nothing, so the row verdict rests on the time series)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and float('$MOVED')>0.02 and 1<=$SETTLE<=13 and $LATE==0 and $FLOGS==0 else 0)") "fl-before.raw fl-t0..14.raw gap-fling.png"
+# Asserted, with no mutation control, and why: a fling is a gesture the app does not branch on, so there
+# is no switch to turn off and no patch under mutations/ for it. What keeps the row honest instead is the
+# two no-verdict branches below - a setup that never opened fl.py and a swipe that never moved the view
+# both write NO-SIGNAL rather than a FAIL or a PASS, so the verdict only lands on the claim the row makes:
+# the view glided, came to rest, and did not move again after it rested.
+if [ "${FI:-}" != down ] || [ "${FT:-0}" -lt 1 ] || [ "${FL:-0}" -lt 1 ]; then
+  resn GAP-FLING "setup failed: fl.py is not the active tab with its first lines on screen and the keyboard down (tab nodes ${FT:-0}, first lines ${FL:-0}, expect 1+ each; keyboard ${FI:-none}, expect down), so no verdict" 0 "fl0.xml fl0b.xml gap-fling.png"
+elif [ "$(python3 -c "print(1 if float('${MOVED:-0}')>0.02 else 0)")" != 1 ]; then
+  resn GAP-FLING "the fling never moved the view: frame right after vs before is ${MOVED:-0} of sampled pixels (expect > 0.02), so nothing was exercised and this run says nothing" 0 "fl-before.raw fl-t0.raw gap-fling.png"
+else
+  res GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view (frame right after vs before: $MOVED of sampled pixels, expect > 0.02), must come to rest (first rest at frame $SETTLE of 14, expect 1..13) and then stay put ($LATE later frames differ from the resting frame by > 0.002, expect 0 - a rebound after the stop shows here); logcat 'scroll-reversal' lines: $FLOGS, expect 0 (only a build that logs a scrollY direction change during a fling, such as the kp-fling-probe build, makes this count mean something; on any other build it is 0 and proves nothing, so the row verdict rests on the time series, and it is not part of the flag)" $(python3 -c "print(1 if 1<=${SETTLE:--1}<=13 and ${LATE:-1}==0 else 0)") "fl-before.raw fl-t0..14.raw gap-fling.png"
+fi
 
 # ---- GAP-FLING-TWICE: a touch must never scroll the view back to the caret line -----------------------------
 # The probe run (build 47331781154) shows the fault: every swipe in the editor ends with a jump of thousands of pixels

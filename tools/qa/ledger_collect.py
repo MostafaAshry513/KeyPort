@@ -57,6 +57,7 @@ TESTED_BUILD = re.compile(r'Tested build: run (\d+)')
 # The workflows whose artifacts carry row tables. Extend it when a new rows workflow lands; the count of
 # skipped runs per workflow is printed at the end so an omission is visible instead of silent.
 ROW_WORKFLOWS = (
+    'Build debug APK',
     'KeyPort split QA',
     'KeyPort full gate',
     'KeyPort QA gate',

@@ -7,6 +7,15 @@ WHY THIS EXISTS
     a MANUAL, so the demotion was invisible. resm overwrites the previous verdict in the report and
     leaves no trace anywhere. This is the check for that, and the ledger is what makes it possible.
 
+WHAT THE COUNT MEANS
+    90 sites can emit MANUAL, 55 ids can only emit MANUAL, and the ledger is what says which branch ran on
+    a given night. The number this script prints is distinct row ids that CAN emit MANUAL - resm and resn
+    call sites, wrappers followed - so it is an upper bound on the manual surface, not a count of demoted
+    rows: 25 of those ids also carry a real res assertion elsewhere and emit MANUAL only when their own
+    setup or positive control failed. Read it as "ids that can emit MANUAL", never as "rows that are
+    manual". Four different units have all been read as "how many" in one night: call sites, distinct ids,
+    ids that can only emit MANUAL, and names in a baseline. None of them is the same question.
+
 INPUTS
     --scripts DIR    tools/qa, scanned for the rows that are manual today (resm and resn call sites,
                      with wrappers that forward their arguments to them)
@@ -31,6 +40,10 @@ DEFECTS
        shrink, the same rule that keeps tools/qa/unreachable_baseline.txt honest
     3. a reason entry older than the last ledger PASS for that id - someone wrote "cannot assert
        this" and then it was asserted, and nobody removed the reason
+    4. a row the ledger proves PASSed that no run can produce any more: either no script emits it at
+       all (it was deleted while the proof stayed in the ledger) or every script that emits it is on
+       tools/qa/unreachable_baseline.txt (it was moved from a manual row in an unrun script to an
+       automated row in the same unrun script, so it reads as automated and produces nothing)
 
 USAGE
     tools/qa/manual_guard.py --scripts tools/qa --ledger tools/qa/ledger.jsonl --reasons tools/qa/manual_reasons.json
