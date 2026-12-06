@@ -58,6 +58,17 @@ narrower one (class/object, modifiers and annotations on the same line) gives 86
 any indentation, 98 distinct names and the same 76 with a `@Test`. Two scanners, two answers, which is the point -
 the constant is compared against the run, and these numbers are only here to show why it has to be.
 
+## 8. A claim about what the code does names the places that could do it
+Before asserting that something is or is not done, name every place that could do it and say which ones were
+checked, because tonight's dead claims all died the same way: a behaviour decided in more than one place, reported
+from one of them. The remote open path looks like it never sets an encoding (MainActivity.kt:3128 builds the Doc with
+`remote` and `remoteMtime` only) and it does set one two calls away, in `LargeOpen.apply` (LargeOpen.kt:37-38,
+`doc.enc = pr.enc`, where `pr.enc` is `EncodingTools.decode`'s own reading of the bytes). The gap is in restore, not
+in open: the hot-exit rebuild at MainActivity.kt:4639 and :4651 sets `enc` to UTF-8 from the stored line ending
+alone, and `Persist.Meta` (Persist.kt:21) carries `diskMtime`, `remoteMtime` and `remote` but no charset, so a cp1252
+file on the server comes back as UTF-8 and saves with a plain "Uploaded". A row's precondition is the same discipline
+in the harness: it exists because a row must prove it reached its subject before it judges it.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
