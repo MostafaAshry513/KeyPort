@@ -21,12 +21,13 @@
 # text rows must come back RED and the two route rows must stay GREEN, so a red row is attributable to the missing node
 # and not to a route that never reached the terminal. Dispatch it with tools/qa/term_text_control_rows.sh.
 #
-# VERDICTS. PASS, FAIL, NO-SIGNAL, SKIP. A row that MEASURED NOTHING is NO-SIGNAL with the reason in its evidence cell,
-# and the run exits 2: it is not a product failure and it is not a pass, and a tool that can only say PASS or FAIL
-# forces every precondition failure into the product's column. The run exits 1 for a red that is the product's. Every
-# row this script intends to write is listed in ROWS; at the end that list is compared with results.md, a row that never
-# got written becomes a SKIP row with a reason, and the file carries a population line (declared, written, skipped), so
-# a report cannot list what ran and stay quiet about the rest.
+# VERDICTS. PASS, FAIL, MANUAL, SKIP. A row that MEASURED NOTHING is MANUAL with 'NO-SIGNAL: <reason>' at the front of
+# its evidence cell - the shape tools/qa's resn() already writes, so one verdict keeps one name and ledger_collect,
+# manual_guard and the census all read it. The run still exits 2 for such a row: it is not a product failure and it is
+# not a pass, and a tool that can only say PASS or FAIL forces every precondition failure into the product's column.
+# The run exits 1 for a red that is the product's. Every row this script intends to write is listed in ROWS; at the end
+# that list is compared with results.md, a row that never got written becomes a SKIP row with a reason, and the file
+# carries a population line (declared, written, skipped), so a report cannot list what ran and stay quiet about the rest.
 #
 # ORDER MATTERS AND IS PART OF THE ROWS. TXT4 ('key' twice) ends the shell - TerminalPane.onTitleChanged ->
 # LocalShell.shimCommand -> leaveShell() installs a fresh toy emulator - so it runs last, after TXT5. A queued product
@@ -90,8 +91,10 @@ tt_bad() { # results.md  expect
   esac
 }
 
-tt_invalid() { # results.md -> rows that measured nothing or never ran: NO-SIGNAL or SKIP
-  grep -cE '\| (NO-SIGNAL|SKIP) \|' "$1" || true; }
+tt_invalid() { # results.md -> rows that measured nothing or never ran: MANUAL with NO-SIGNAL in the evidence, or SKIP
+  # MANUAL in the verdict column with 'NO-SIGNAL:' at the front of the evidence is how tools/qa's resn() writes a row
+  # that measured nothing, and it is the only thing this script writes MANUAL for, so the two together are the signal.
+  grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:' "$1" || true; }
 
 # Every row this script intends to write, in the order it writes them. The run compares this list with results.md at the
 # end: a row that never got written is a SKIP row with a reason, not silence.
@@ -128,9 +131,10 @@ res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
 resn() { # id what reason -> the row measured nothing; this is NOT a product failure and NOT a pass
-  # tools/qa's resn() writes MANUAL in the verdict column with 'NO-SIGNAL: ...' in the evidence; this script has no
-  # MANUAL rows, so NO-SIGNAL goes in the verdict column, which is where ledger_collect.py's VERDICTS reads it.
-  local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
+  # MANUAL in the verdict column with 'NO-SIGNAL: ...' at the front of the evidence is the shape tools/qa's own resn()
+  # writes (bracket_rows.sh, gap_rows.sh, fling_probe.sh). This script writes the verdict the harness already writes
+  # rather than a fourth one: a second name for one verdict is how a ledger counts the same row twice.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; }
 fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null

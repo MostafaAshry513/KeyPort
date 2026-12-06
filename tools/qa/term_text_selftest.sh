@@ -91,13 +91,16 @@ rm -rf "$T"
 
 echo "== a row that measured nothing is invalid, not green =="
 TM=$(mktemp -d)
-row() { printf '| %s | what it proves | %s | evidence |\n' "$1" "$2" >> "$3"; }
-: > "$TM/toy.md"; row TXT-OPEN PASS "$TM/toy.md"; row TXT-ROUTE NO-SIGNAL "$TM/toy.md"; row TXT0 PASS "$TM/toy.md"
-chk "one NO-SIGNAL row makes the run invalid"    1 "$(tt_invalid "$TM/toy.md")"
+row()  { printf '| %s | what it proves | %s | evidence |\n' "$1" "$2" >> "$3"; }
+rowm() { printf '| %s | what it proves | MANUAL | NO-SIGNAL: %s |\n' "$1" "$2" >> "$3"; }
+: > "$TM/toy.md"; row TXT-OPEN PASS "$TM/toy.md"; rowm TXT-ROUTE "the pane answered from the toy prompt" "$TM/toy.md"; row TXT0 PASS "$TM/toy.md"
+chk "one MANUAL/no-signal row makes the run invalid" 1 "$(tt_invalid "$TM/toy.md")"
 : > "$TM/clean.md"; row TXT-OPEN PASS "$TM/clean.md"; row TXT0 PASS "$TM/clean.md"
-chk "no NO-SIGNAL row, nothing to invalidate"    0 "$(tt_invalid "$TM/clean.md")"
+chk "no such row, nothing to invalidate"         0 "$(tt_invalid "$TM/clean.md")"
 : > "$TM/skip.md"; row TXT4 SKIP "$TM/skip.md"
 chk "a SKIP row counts too"                      1 "$(tt_invalid "$TM/skip.md")"
+: > "$TM/plainmanual.md"; row TXT0 MANUAL "$TM/plainmanual.md"
+chk "MANUAL without NO-SIGNAL is not a no-signal" 0 "$(tt_invalid "$TM/plainmanual.md")"
 rm -rf "$TM"
 
 echo "== the control's mutation still says what the control assumes =="
