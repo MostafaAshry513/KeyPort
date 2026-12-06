@@ -3801,8 +3801,18 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private var gitMarksOn = true
-    /** Debug builds only: the git-mark perf lines QA reads (GIT-WRAP-PERF-ABS); a release build never logs. */
-    private val perfLog = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    /**
+     * Debug builds only: the git-mark perf lines QA reads (GIT-WRAP-PERF-ABS); a release build never logs.
+     *
+     * `by lazy` is load-bearing, not style. A property initializer runs in the constructor, and an Activity is
+     * constructed before attachBaseContext, so `applicationInfo` here has no base context: the eager version threw
+     * "Cannot invoke Context.getApplicationInfo() because this.mBase is null" in MainActivity.<init> and took five
+     * unit tests red with it (run 47712793650 on 955834a48), and the same ordering holds on device, where it would
+     * have crashed every launch. It compiled, and the tests it touched passed; only a census that constructs the
+     * real Activity saw it. Read after attach: both readers are inside scheduleGitMarks, which runs once the
+     * activity is up.
+     */
+    private val perfLog by lazy { (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 }
 
     /** Recompute the gutter marks of a remote file against its HEAD text, shortly after the last edit. */
     private fun scheduleGitMarks(ed: KpEditor) {
