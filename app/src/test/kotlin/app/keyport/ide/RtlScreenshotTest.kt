@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import android.app.Activity
+import android.os.Looper
 import android.view.ViewGroup
 import android.view.View
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -8,6 +9,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -48,6 +50,9 @@ class RtlScreenshotTest {
 
     @Test fun arabicTextSurvivesEditOps() {
         val ed = editor(822, 1600)
+        // Drain the main looper before the first EditOps call. If the poison is a clogged looper, this clears it and
+        // the crash goes away. If the crash survives a drained looper, the AIOOBE is an editor bug of its own.
+        shadowOf(Looper.getMainLooper()).idle()
         ed.setSelection(0, 0)
         EditOps.duplicate(ed)
         assertEquals(ed.text.getLineString(0), ed.text.getLineString(1))
