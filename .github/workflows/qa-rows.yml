@@ -1,0 +1,123 @@
+name: KeyPort rows (producers for scripts nothing ran)
+
+# WHY THIS EXISTS
+#   Four scripts carried rows that no workflow invoked, so their rows produced no result and nothing
+#   reported the absence. tools/qa/wf_lint.py now refuses that, and this file is the producer each one
+#   gets: one job per script, a fresh emulator each, the same pinned APK, results uploaded per script.
+#   A script comes off tools/qa/unreachable_baseline.txt in the same commit that wires it here, because
+#   the baseline may only shrink and wf_lint fails in either direction.
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+      build_run_id:
+        description: Required successful Build debug APK workflow run ID to test
+        required: true
+        default: ''
+
+jobs:
+  # R06: the focused pane is the pane that receives the typing and the save. Patch A's double-inverted
+  # control fix lives in this script, and it was inert while the script was on the baseline.
+  r06:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Run r06_focus_rows on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/r06_focus_rows.sh apk/app-debug.apk r06-out
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=r06-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-r06_focus_rows.sh
+          path: r06-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## R06 split focus'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat r06-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
