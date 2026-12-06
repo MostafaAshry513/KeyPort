@@ -71,13 +71,24 @@ def lint_text(text):
 BASELINE = os.path.join('tools', 'qa', 'unreachable_baseline.txt')
 
 
+def _without_comments(text):
+    """Drop whole-line comments: a name in a comment is not an invocation.
+
+    Without this the check called a script reachable when another script merely mentioned its name in
+    a comment - rt_mc_status_selftest.sh was "reachable" only because split_rows.sh said so in a
+    comment, and python_lsp_selftest.sh only because python_lsp_rows.sh did. Both were scripts that
+    nothing ran, which is the defect this check exists to find.
+    """
+    return '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith('#'))
+
+
 def _reachable(root):
     """Names under tools/qa that some workflow, or a script they reach, invokes."""
     qa = os.path.join(root, 'tools', 'qa')
     names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(qa, '*.sh')))
     wf = []
     for p in glob.glob(os.path.join(root, '.github', 'workflows', '*.yml')):
-        wf.append(open(p, encoding='utf-8', errors='replace').read())
+        wf.append(_without_comments(open(p, encoding='utf-8', errors='replace').read()))
     wf = '\n'.join(wf)
     reach = set()
     for f in names:
@@ -93,7 +104,7 @@ def _reachable(root):
             stem = f[:-3]
             for g in sorted(reach):
                 try:
-                    body = open(os.path.join(qa, g), encoding='utf-8', errors='replace').read()
+                    body = _without_comments(open(os.path.join(qa, g), encoding='utf-8', errors='replace').read())
                 except OSError:
                     continue
                 if re.search(r'\b' + re.escape(f) + r'\b', body) or re.search(r'\b' + re.escape(stem) + r'\b', body):

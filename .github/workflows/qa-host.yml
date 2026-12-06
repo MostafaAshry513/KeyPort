@@ -1,0 +1,60 @@
+name: Host checks
+
+# THE CHEAP JOB. No emulator, no APK, no device: every step here decides a verdict from text, fixtures
+# or a screencap decoder, and runs in about a minute. It exists because the two defect classes that
+# survived every device run tonight were both invisible on a device - a script nothing invokes, and a
+# predicate that cannot go red. Both are host-side facts, so they get a host-side gate.
+#
+# Two rules for what belongs here: a step must be able to fail on the bug it guards (each of these has
+# a self-test whose sabotage mode goes red, or is the sabotage detector itself), and a step must not
+# need adb. A row that needs a device stays in the device workflows, where a red means a red row.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: host-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Every workflow file parses, has no duplicate keys, and every tools/qa script is invoked by
+      # something. An unreachable script produces no result AND nothing reports its absence.
+      - name: Workflow lint and tools/qa reachability
+        run: python3 tools/qa/wf_lint.py
+
+      # The lint's own control: a duplicate job key, a duplicate key deep inside a job, and a job with
+      # no steps must all come back red, or the lint is a check that cannot fail.
+      - name: Workflow lint self-test
+        run: python3 tools/qa/wf_lint.py --self-test
+
+      # Both directions: a doc id with no row, and a row named in no doc. Also fails when ROW_INDEX.md
+      # is stale, which is how the index stays a description of this tree rather than of an older one.
+      - name: Doc and row check
+        run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both
+
+      # The predicates behind real rows, each against strings or fixtures whose answer is known. A
+      # predicate that always says pass fails its own self-test before it can pass a row.
+      - name: Row self-tests that need no device
+        run: |
+          bash tools/qa/rt_mc_status_selftest.sh
+          bash tools/qa/sel_band_selftest.sh
+          bash tools/qa/r12_hover_selftest.sh
+          bash tools/qa/ux2_exits_selftest.sh
+          bash tools/qa/doc_rows_check_selftest.sh
+          bash tools/qa/python_lsp_selftest.sh
+          bash tools/qa/debug_row_selftest.sh
+
+      # The demotion guard. Its live scan needs the ledger, which lives on qa-ledger and is read by the
+      # nightly job; the self-test is what proves the guard can fail.
+      - name: Manual guard self-test
+        run: python3 tools/qa/manual_guard.py --self-test
+
+      - name: Kotlin assert scanner self-test
+        run: python3 tools/qa/r12_kotlin_assert_test.py
