@@ -236,7 +236,7 @@ object SnippetEngine {
         }
     }
 
-    private fun lineComment(file: String?): String {
+    internal fun lineComment(file: String?): String {   // internal so a test can compare it with EditOps.commentPrefix
         val ext = file?.substringAfterLast('.', "")?.lowercase() ?: ""
         return when (ext) {
             "py", "sh", "bash", "rb", "yml", "yaml", "toml" -> "#"
