@@ -148,6 +148,15 @@ object MarkdownMemoDiffTest {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        if (run() > 0) System.exit(1)
+    }
+
+    /**
+     * Runs every check and returns how many failed. [main] turns that into an exit code, and the junit wrapper
+     * calls this directly so the build runs these checks without a process exit taking the test worker down.
+     */
+    fun run(): Int {
+        pass = 0; fail = 0
         val corpus = ArrayList<String>(FIXED.size + 3000)
         FIXED.forEach { corpus.add(normalize(it)) }
 
@@ -186,6 +195,6 @@ object MarkdownMemoDiffTest {
         check("differential: a parse does not leak into the next", canon(Markdown.parse(a)) == canon(Markdown.parse(a)))
 
         println("MarkdownMemoDiffTest: $pass passed, $fail failed")
-        if (fail > 0) System.exit(1)
+        return fail
     }
 }

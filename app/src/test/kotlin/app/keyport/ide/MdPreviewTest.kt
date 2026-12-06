@@ -88,6 +88,15 @@ object MdPreviewTest {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        if (run() > 0) System.exit(1)
+    }
+
+    /**
+     * Runs every check and returns how many failed. [main] turns that into an exit code, and the junit wrapper
+     * calls this directly so the build runs these checks without a process exit taking the test worker down.
+     */
+    fun run(): Int {
+        pass = 0; fail = 0
         val caller = Thread.currentThread()
 
         // ------------------------------------------------ red: the shape this replaces must fail both
@@ -346,7 +355,7 @@ object MdPreviewTest {
             check("a superseded head is dropped", heads == 1, { "$heads heads delivered" })
         }
         println("MdPreviewTest: $pass passed, $fail failed")
-        if (fail > 0) System.exit(1)
+        return fail
     }
 
 

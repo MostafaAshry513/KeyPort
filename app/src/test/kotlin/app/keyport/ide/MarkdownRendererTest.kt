@@ -12,6 +12,15 @@ object MarkdownRendererTest {
 
     @JvmStatic
     fun main(args: Array<String>) {
+        if (run() > 0) System.exit(1)
+    }
+
+    /**
+     * Runs every check and returns how many failed. [main] turns that into an exit code, and the junit wrapper
+     * calls this directly so the build runs these checks without a process exit taking the test worker down.
+     */
+    fun run(): Int {
+        pass = 0; fail = 0
         // headings
         eq("atx", Markdown.parse("# Hi\n## Two ##\n###### Six"),
             listOf(MdBlock.Heading(1, listOf(t("Hi"))), MdBlock.Heading(2, listOf(t("Two"))), MdBlock.Heading(6, listOf(t("Six")))))
@@ -145,6 +154,6 @@ object MarkdownRendererTest {
         check("weird brackets", Markdown.parseInline("[[[[[[a](b)").isNotEmpty())
 
         println("MarkdownRendererTest: $pass passed, $fail failed")
-        if (fail > 0) System.exit(1)
+        return fail
     }
 }

@@ -10,6 +10,9 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // android.util.Log and friends are reached from the head path the preview tests drive; the unit-test JVM has
+            // the stub android.jar, so unmocked methods return their default instead of throwing.
+            isReturnDefaultValues = true
             all { it.systemProperty("roborazzi.test.record", "true"); it.systemProperty("robolectric.graphicsMode", "NATIVE") }
         }
     }
@@ -109,28 +112,12 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-// The plain-JVM property tests below are objects with a main and no junit annotations, so testDebugUnitTest never ran
-// them: their properties were only ever checked by whoever ran them by hand. Each runs here in its own JVM, which is
-// also what they need, because they call System.exit(1) on failure and would take a test worker down with them.
-// MarkdownHeadParseTest is not in this list: it throws instead of exiting, so it runs as a normal junit test through
-// MarkdownHeadParseJUnitTest. testDebugUnitTest depends on all of them, so the check that runs the unit suite runs
-// these too.
-val plainJvmMainTests = listOf("MdPreviewTest", "MarkdownMemoDiffTest", "MarkdownRendererTest")
-plainJvmMainTests.forEach { name ->
-    tasks.register<JavaExec>("plainJvm$name") {
-        group = "verification"
-        description = "Runs app.keyport.ide.$name.main in its own JVM and fails on a non-zero exit"
-        dependsOn("compileDebugUnitTestKotlin", "compileDebugUnitTestJavaWithJavac")
-        classpath = files(
-            layout.buildDirectory.dir("tmp/kotlin-classes/debugUnitTest"),
-            configurations.getByName("debugUnitTestRuntimeClasspath")
-        )
-        mainClass.set("app.keyport.ide.$name")
-    }
-}
-tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
-    dependsOn(plainJvmMainTests.map { "plainJvm$it" })
-}
+// The plain-JVM property tests are objects with a main and no junit annotations, so testDebugUnitTest never ran them:
+// their properties were only ever checked by whoever ran them by hand. They used to be driven by JavaExec tasks, which
+// cannot work here: those resolve debugUnitTestRuntimeClasspath, and an Android project cannot offer that to a plain JVM
+// consumer (it fails variant selection on :sora-editor), while MdPreview itself calls android.util.Log. Each main now
+// delegates to run(): Int and PlainJvmMainTestWrappers.kt puts all three in the unit suite, where the process exit that
+// main does on failure cannot take a test worker down.
 
 // language-textmate depends on the published editor artifact; use the vendored fork instead.
 configurations.all {
