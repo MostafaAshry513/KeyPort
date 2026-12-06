@@ -86,6 +86,15 @@ class LanguagesTest {
         }
     }
 
+    /** A language the table does not know says so, and names the extension; it never passes for a loaded grammar. */
+    @Test fun anUnknownLanguageSaysSoInTheStatusBar() {
+        assertEquals("Plain text, no grammar for .rb", Languages.statusName(null, "notes.rb"))
+        assertEquals("Plain text", Languages.statusName(null, "Makefile"))
+        assertEquals("Plain text", Languages.statusName(null, null))
+        assertEquals("Go", Languages.statusName("source.go", "main.go"))
+        assertEquals("Python", Languages.statusName("source.python", "script.txt"))
+    }
+
     @Test fun everyScopeHasAGrammarEntry() {
         val scopes = Languages.all.map { it.scope }
         assertTrue("table is empty", scopes.isNotEmpty())

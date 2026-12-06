@@ -88,7 +88,7 @@ object Syntax {
     /** One lookup, into the language table: the app has exactly one idea of what a file is. */
     fun scopeFor(fileName: String): String? = Languages.scopeFor(fileName)
 
-    fun languageName(scope: String?): String = Languages.forScope(scope)?.display ?: "Plain text"
+    fun languageName(scope: String?, fileName: String? = null): String = Languages.statusName(scope, fileName)
 
     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
         if (scope == null) return EmptyLanguage()

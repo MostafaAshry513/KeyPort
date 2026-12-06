@@ -86,6 +86,18 @@ object Languages {
     private val byId: Map<String, LangSpec> = all.groupBy { it.id }.mapValues { it.value.first() }
 
     /** The spec for a TextMate scope, or null when the app has no grammar for it. */
+    /**
+     * The status bar's name for a document. A language the table knows gets its display name; a file it does not know
+     * gets a line that says so and names the extension, because the alternative is a bare "Plain text" that is
+     * indistinguishable from a grammar that loaded and produced nothing.
+     */
+    fun statusName(scope: String?, fileName: String?): String {
+        forScope(scope)?.let { return it.display }
+        val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
+        val noDot = fileName == null || ext == fileName.lowercase()
+        return if (ext.isEmpty() || noDot) "Plain text" else "Plain text, no grammar for .$ext"
+    }
+
     fun forScope(scope: String?): LangSpec? = byScope[scope?.trim()]
 
     /**
