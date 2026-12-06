@@ -47,6 +47,14 @@ jobs:
           python3 tools/qa/helper_defs_check.py --self-test
           python3 tools/qa/helper_defs_check.py --scripts tools/qa
 
+      # A palette label promises a chord. If nothing receives that chord the user presses it, nothing happens,
+      # and no screen explains why. Settings.DEFAULTS is not the only receiver - dispatchKeyEvent handles some
+      # chords with the modifiers read from the enclosing block - so the check proves a receiver in either place.
+      - name: Palette chords have a receiver
+        run: |
+          python3 tools/qa/palette_chord_check.py --self-test
+          python3 tools/qa/palette_chord_check.py
+
       # The predicates behind real rows, each against strings or fixtures whose answer is known. A
       # predicate that always says pass fails its own self-test before it can pass a row.
       - name: Row self-tests that need no device
