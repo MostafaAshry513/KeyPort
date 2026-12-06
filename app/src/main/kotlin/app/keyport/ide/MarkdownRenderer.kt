@@ -81,6 +81,9 @@ object Markdown {
 class MarkdownParser {
     internal val refs = HashMap<String, Pair<String, String?>>()
 
+    /** Set when a reference resolved to nothing, which is the only case [parseTail]'s head re-read fixes. */
+    internal var unresolvedRef = false
+
     fun parse(src: String): List<MdBlock> {
         val lines = splitLines(src)
         refs.clear()
@@ -96,7 +99,9 @@ class MarkdownParser {
         val blocks: List<MdBlock>,
         internal val lines: List<String>,
         internal val nextIndex: Int,
-        internal val refs: Map<String, Pair<String, String?>>
+        internal val refs: Map<String, Pair<String, String?>>,
+        /** True when the head met a reference it could not resolve, so [parseTail] must re-read it. */
+        internal val needsReread: Boolean
     ) {
         /** True when [blocks] already covers the whole document. */
         val done: Boolean get() = nextIndex >= lines.size
@@ -115,7 +120,7 @@ class MarkdownParser {
         val p = MarkdownParser()
         val lines = p.splitLines(src)
         val (blocks, next) = p.parseBlocksUpTo(lines, maxBlocks)
-        return Head(blocks, lines, next, HashMap(p.refs))
+        return Head(blocks, lines, next, HashMap(p.refs), p.unresolvedRef)
     }
 
     /**
@@ -126,23 +131,34 @@ class MarkdownParser {
     fun parseTail(head: Head): Tail {
         val from = head.nextIndex
         val rest = if (from >= head.lines.size) emptyList() else head.lines.subList(from, head.lines.size)
+        // One parser for all three passes: it costs one allocation per preview instead of three, and the refs map
+        // is the only state the passes carry, so clearing it between them is the whole reset.
+        val p = MarkdownParser()
         // what one pass over the whole document knows before it reads any block
-        val declared = HashMap<String, Pair<String, String?>>()
-        MarkdownParser().collectRefs(head.lines, declared)
+        p.collectRefs(head.lines, p.refs)
+        val declared = HashMap(p.refs)
         // by the time it reaches the tail it has also seen the definitions a list item or quote in
         // the head carried, so the tail starts from those too
         val reachedTail = HashMap(declared)
         for ((k, v) in head.refs) if (!reachedTail.containsKey(k)) reachedTail[k] = v
 
-        val t = MarkdownParser()
-        t.refs.putAll(reachedTail)
-        val tail = if (rest.isEmpty()) emptyList() else t.parseBlocks(rest)
+        p.refs.clear()
+        p.refs.putAll(reachedTail)
+        val tail = if (rest.isEmpty()) emptyList() else p.parseBlocks(rest)
 
-        // the head re-reads from the state a single pass starts in, so it collects its own
-        // definitions in document order, exactly as that pass would have
-        val h = MarkdownParser()
-        h.refs.putAll(declared)
-        val headBlocks = if (from == 0) emptyList() else h.parseBlocks(head.lines.subList(0, from))
+        // The head re-read exists only to fix links whose definition sat below the cut. When the head resolved every
+        // reference it met, that pass would reproduce exactly the blocks parseHead already returned, so it is skipped.
+        val headBlocks = when {
+            from == 0 -> emptyList()
+            !head.needsReread -> head.blocks
+            else -> {
+                // the head re-reads from the state a single pass starts in, so it collects its own
+                // definitions in document order, exactly as that pass would have
+                p.refs.clear()
+                p.refs.putAll(declared)
+                p.parseBlocks(head.lines.subList(0, from))
+            }
+        }
         return Tail(tail, headBlocks)
     }
 
@@ -793,7 +809,8 @@ class MarkdownParser {
                 end = e + 1
             }
         }
-        val ref = refs[label.lowercase()] ?: return null
+        val ref = refs[label.lowercase()]
+        if (ref == null) { unresolvedRef = true; return null }
         return LinkRes(text, ref.first, ref.second, end)
     }
 
