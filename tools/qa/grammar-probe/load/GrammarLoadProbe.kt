@@ -71,13 +71,17 @@ fun main(args: Array<String>) {
 
     val reg = GrammarRegistry.getInstance()
     var thrown: Throwable? = null
+    // the returned list is the registry's own answer to "how many grammars did this index register", which is the
+    // number Syntax logs in "tm: <index> -> N grammars". -1 means the call threw before returning a list.
+    var loaded = -1
     try {
-        reg.loadGrammars(index)
+        loaded = reg.loadGrammars(index).size
     } catch (t: Throwable) {
         thrown = t
     }
     println("tree:   ${root.absolutePath}")
     println("index:  $index")
+    println("loaded: $loaded grammars")
     println("result: " + (thrown?.let { "${it.javaClass.name}: ${it.message}" } ?: "no exception"))
     var lost = 0
     for (scope in probes) {
