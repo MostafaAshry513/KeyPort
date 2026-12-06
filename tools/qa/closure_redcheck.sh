@@ -93,6 +93,11 @@ OD=1; OD2=0; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent c
 OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent mutated (noop)" FAIL $ok
 OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent mutated (8 spaces)" FAIL $ok
 
+echo "R01b truncation - the status line must name both numbers; a build without statusNote shows only read-only"
+drift 'the truncation is on screen before anyone types'
+TR="read-only, first 2 of 13 MB"; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation correct build" PASS $ok
+TR=""; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation mutated build" FAIL $ok
+
 echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"
 echo "  mutation in this tree makes the editor re-render the same window on a swipe. Declared, not verified."
 

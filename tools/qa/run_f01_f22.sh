@@ -380,6 +380,9 @@ res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$BG" -gt 0 ] &
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
 MO=$(grep -c 'read-only' "$OUT/s92.xml")
 res R01b "12 MB file opens in large-file mode: the status bar says read-only" $([ "$MO" -gt 0 ] && echo 1 || echo 0) "read-only nodes: $MO"
+# The truncation must be on screen for as long as it is in force, not only in a toast after a refused keystroke.
+TR=$(grep -o 'read-only, first 2 of [0-9]* MB' "$OUT/s92.xml" | head -1)
+res R01b "the truncation is on screen before anyone types: status line '${TR:-none}'" $([ -n "$TR" ] && echo 1 || echo 0) "see s92 dump"
 # R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
 LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
 VB=$(LASTV s92); adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
