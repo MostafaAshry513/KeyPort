@@ -383,7 +383,7 @@ jobs:
           # is still green. 391 is 386 plus the five methods these commits add to PureLogicTest: three for the
           # status-line message, two for the outcome line. 386 was 381 plus GrammarIndexTest's five, and both
           # bumps are on this tree - the branch's own 386 was counted from 381 and would have hidden five tests.
-          EXPECTED_TESTS = 437
+          EXPECTED_TESTS = 438
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()

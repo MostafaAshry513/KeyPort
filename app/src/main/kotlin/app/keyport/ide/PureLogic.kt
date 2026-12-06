@@ -167,6 +167,13 @@ object LspOutcome {
         if (!detail.isNullOrEmpty()) append(" detail=").append(detail.replace('\n', ' ').replace('\r', ' '))
     }
 
+    /**
+     * The status-line counterpart: which site said what. Same tag and same gating as the rest, so one logcat
+     * filter sees the language-server outcomes and the empty results alike.
+     */
+    fun status(id: String, msg: String): String =
+        "op=status result=said id=" + id + " detail=" + msg.replace('\n', ' ').replace('\r', ' ')
+
     private fun ident(c: Char) = c.isLetterOrDigit() || c == '_'
 
     /** Identifier at [col] on [line] (0-based, as sent to the server), or "" when the caret is on anything else. */
