@@ -230,20 +230,15 @@ object SnippetEngine {
             "RANDOM" -> String.format(Locale.ROOT, "%06d", (Math.random() * 1_000_000).toInt())
             "RANDOM_HEX" -> String.format(Locale.ROOT, "%06x", (Math.random() * 0xFFFFFF).toInt())
             "LINE_COMMENT" -> lineComment(file)
-            "BLOCK_COMMENT_START" -> if (lineComment(file) == "#") "" else "/*"
-            "BLOCK_COMMENT_END" -> if (lineComment(file) == "#") "" else "*/"
+            "BLOCK_COMMENT_START" -> blockComment(file)?.first.orEmpty()
+            "BLOCK_COMMENT_END" -> blockComment(file)?.second.orEmpty()
             else -> null
         }
     }
 
-    internal fun lineComment(file: String?): String {   // internal so a test can compare it with EditOps.commentPrefix
-        val ext = file?.substringAfterLast('.', "")?.lowercase() ?: ""
-        return when (ext) {
-            "py", "sh", "bash", "rb", "yml", "yaml", "toml" -> "#"
-            "lua", "sql" -> "--"
-            else -> "//"
-        }
-    }
+    internal fun lineComment(file: String?): String = Languages.forFile(file)?.lineComment.orEmpty()
+
+    private fun blockComment(file: String?): Pair<String, String>? = Languages.forFile(file)?.blockComment
 
     /** Parse and render a snippet body (no buffer context). */
     fun expand(snippet: String, ctx: SnippetContext = SnippetContext()): Expansion {
@@ -458,14 +453,11 @@ object Snippets {
         s("then", "promise then", "\${1:promise}.then((\${2:res}) => {", "\t\$0", "});")
     )
 
+    /** The table's id for a file name or a scope; anything the app does not support keeps its own name and matches no snippets. */
     fun canonicalLanguage(lang: String): String {
-        val l = lang.lowercase().trimStart('.').substringAfterLast('.')
-        return when (l) {
-            "py", "python", "pyw" -> "python"
-            "kt", "kts", "kotlin" -> "kotlin"
-            "js", "jsx", "mjs", "cjs", "javascript", "ts", "tsx", "typescript" -> "javascript"
-            else -> l
-        }
+        Languages.forFile(lang)?.let { return it.id }
+        Languages.forScope(lang)?.let { return it.id }
+        return lang.lowercase().trimStart('.').substringAfterLast('.')
     }
 
     fun forLanguage(lang: String): List<Snippet> = when (canonicalLanguage(lang)) {
@@ -475,5 +467,5 @@ object Snippets {
         else -> emptyList()
     }
 
-    fun languageForFile(name: String): String = canonicalLanguage(name.substringAfterLast('/'))
+    fun languageForFile(name: String): String = Languages.forFile(name)?.id.orEmpty()
 }
