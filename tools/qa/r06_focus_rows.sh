@@ -41,6 +41,21 @@ for m in re.finditer(r'<node [^>]*>',x):
 print(-1)
 PYX
 }
+nodexy() { # id needle -> "x y" centre of the first text node containing the needle, or "-1 -1"
+  dump "$1" >/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if t and b and sys.argv[2] in t.group(1):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2, (a[1]+a[3])//2); sys.exit(0)
+print(-1, -1)
+PYX
+}
+resn() { # id feature evidence : PRECONDITION. The row ran and could not measure; never a pass, never a FAIL.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 tap_text() { dump "$1" >/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -84,15 +99,21 @@ $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
 $ADB push /tmp/f06a.txt /sdcard/Download/f06a.txt >/dev/null
 $ADB push /tmp/f06b.txt /sdcard/Download/f06b.txt >/dev/null
-W=$($ADB shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1 | cut -dx -f1); W=${W:-1080}; HALF=$((W/2))
+SIZE=$($ADB shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}; W=${W:-1080}; H=${H:-1920}; HALF=$((W/2)); HALFH=$((H/2))
 $ADB shell am start -n $PKG/.MainActivity >/dev/null; sleep 15
 
 # ===== R06-FOCUS: the right pane is focused, the typing and the save land in the document it shows =====
 fresh; saf_open f06a.txt; sleep 2
 ctrl bsl; sleep 3                                   # Ctrl+\ splits the editor
 saf_open f06b.txt; sleep 3                          # the second file opens in the focused pane
-XA=$(nodex r06a AAAFILE); XB=$(nodex r06a BBBFILE)
-TWO=0; [ "$XA" -ge 0 ] && [ "$XB" -ge 0 ] && [ "$XA" != "$XB" ] && TWO=1
+read -r XA YA <<< "$(nodexy r06a AAAFILE)"; read -r XB YB <<< "$(nodexy r06a BBBFILE)"
+# The two panes are told apart by geometry, not assumed vertical: a horizontal split puts both markers at the
+# same x and differs in y. Comparing x alone reported "one pane" for a build that had two.
+GEOM=none; TWO=0
+if [ "$XA" -ge 0 ] && [ "$XB" -ge 0 ]; then
+  if [ "$XA" != "$XB" ]; then GEOM=vertical; TWO=1
+  elif [ "$YA" != "$YB" ]; then GEOM=horizontal; TWO=1; fi
+fi
 ctrl 2; sleep 2                                     # Ctrl+2 moves the focus to the right pane
 S0=$(status r06a)
 txt "ZQ"; sleep 2
@@ -102,12 +123,24 @@ XZ=$(nodex r06b ZQ)
 A=$(catfile f06a.txt); B=$(catfile f06b.txt)
 echo "$A" > "$OUT/f06a-after.txt"; echo "$B" > "$OUT/f06b-after.txt"
 CA=$(echo "$A" | grep -c ZQ); CB=$(echo "$B" | grep -c ZQ)
-# Which file the right pane shows, from where its marker sits in the tree before the edit.
-RIGHT=a; [ "$XB" -gt "$XA" ] && RIGHT=b
-if [ "$RIGHT" = a ]; then FOCUSED_CHANGED=$CA; OTHER_CHANGED=$CB; else FOCUSED_CHANGED=$CB; OTHER_CHANGED=$CA; fi
-ONRIGHT=0; [ "$XZ" -gt "$HALF" ] && ONRIGHT=1
-row R06-FOCUS "two files in the two panes (AAAFILE at x=$XA, BBBFILE at x=$XB, width $W) -> Ctrl+2 focuses the right pane -> typing ZQ and Ctrl+S: the edit is drawn on the right (ZQ at x=$XZ, expect > $HALF: $ONRIGHT) and saved into the file that pane shows (that file changed: $FOCUSED_CHANGED expect 1; the other file changed: $OTHER_CHANGED expect 0; status before the edit '$S0')" \
-  $([ "$TWO" = 1 ] && [ "$ONRIGHT" = 1 ] && [ "$FOCUSED_CHANGED" -ge 1 ] && [ "$OTHER_CHANGED" = 0 ] && echo 1 || echo 0) "r06a.xml r06b.png r06a-after.txt f06b-after.txt"
+# Which file the second pane shows, from geometry alone: the pane with the greater x in a vertical split, the
+# greater y in a horizontal one. If the two markers sit at the same point there is no second pane to identify,
+# and the row says so instead of defaulting to one of them - the default is what let a row claim "that file
+# changed: 1" while the saved bytes showed the other file had.
+SECOND=none
+if [ "$GEOM" = vertical ]; then SECOND=a; [ "$XB" -gt "$XA" ] && SECOND=b
+elif [ "$GEOM" = horizontal ]; then SECOND=a; [ "$YB" -gt "$YA" ] && SECOND=b; fi
+if [ "$SECOND" = a ]; then FOCUSED_CHANGED=$CA; OTHER_CHANGED=$CB; else FOCUSED_CHANGED=$CB; OTHER_CHANGED=$CA; fi
+ONRIGHT=0
+if [ "$GEOM" = vertical ]; then [ "$XZ" -gt "$HALF" ] && ONRIGHT=1
+elif [ "$GEOM" = horizontal ]; then [ "$XZ" -ge 0 ] && [ "$(nodexy r06b ZQ | cut -d' ' -f2)" -gt "$HALFH" ] && ONRIGHT=1; fi
+if [ "$TWO" = 0 ]; then
+  resn R06-FOCUS "not reached: the two panes never showed two different files (AAAFILE at $XA,$YA, BBBFILE at $XB,$YB, split $W x $H); nothing was asserted about focus" \
+    "r06a.xml r06b.png f06a-after.txt f06b-after.txt"
+else
+row R06-FOCUS "two files in the two panes ($GEOM split: AAAFILE at $XA,$YA, BBBFILE at $XB,$YB, $W x $H) -> Ctrl+2 focuses the second pane -> typing ZQ and Ctrl+S: the edit is drawn in it (ZQ at $XZ, on the second pane: $ONRIGHT) and saved into the file that pane shows (that file changed: $FOCUSED_CHANGED expect 1; the other file changed: $OTHER_CHANGED expect 0; status before the edit '$S0')" \
+  $([ "$ONRIGHT" = 1 ] && [ "$FOCUSED_CHANGED" -ge 1 ] && [ "$OTHER_CHANGED" = 0 ] && echo 1 || echo 0) "r06a.xml r06b.png r06a-after.txt f06b-after.txt"
+fi
 
 if [ "${FOCUS_OFF:-0}" = 1 ]; then
   res FOCUSCTL "control build (Ctrl+1/Ctrl+2 do not move the focus): R06-FOCUS must go red" $(grep -q 'R06-FOCUS-CTRL | .*| PASS |' "$OUT/results.md" && echo 1 || echo 0) \
