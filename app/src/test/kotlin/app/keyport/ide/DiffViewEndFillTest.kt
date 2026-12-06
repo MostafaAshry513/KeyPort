@@ -7,6 +7,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * DEND: at the bottom of a diff the pane stopped two rows short of the footer. End jumped to (rowCount - page),
@@ -18,6 +19,7 @@ import org.robolectric.annotation.Config
  * and the last real row among them.
  */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class DiffViewEndFillTest {
     private fun state(lines: Int): DiffViewState {
