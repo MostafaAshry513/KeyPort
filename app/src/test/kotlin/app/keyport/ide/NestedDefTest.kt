@@ -106,35 +106,52 @@ class NestedDefTest {
         )
     }
 
+    private fun swapCase(s: String) = s.map { if (it.isUpperCase()) it.lowercaseChar() else it.uppercaseChar() }.joinToString("")
+
     @Test
     fun theFuzzAgreesWithOnePass() {
         val rnd = Random(11)
-        // Case-differing labels are here on purpose: the definition side and the lookup side do not agree on casing
-        // in this parser, so a key that resolves only one way is a shape worth generating.
+        // Labels that differ only in case are generated on purpose. Both the definition key and the lookup lowercase
+        // (MarkdownRenderer.kt:184, :410, :820), so casing cannot change the outcome - which is exactly why the
+        // generator has to produce the difference rather than claim it in a comment.
         val keys = listOf("a", "y", "ref", "x1", "B", "Y", "Ref")
         val targets = listOf("/A", "/B", "https://x.test/p", "/A 'title'", "/B \"T\"")
-        val carriers = listOf("- ", "* ", "> ", "1. ", "  - ", "  > ")
         val linkForms = listOf("see [a][%s]", "see [%s]", "see ![alt][%s]", "see ![alt]", "see [a][%s] and [%s]")
         var bad = 0
         var n = 0
         repeat(6000) {
             val k = keys[rnd.nextInt(keys.size)]
+            val defKey = if (rnd.nextBoolean()) swapCase(k) else k
             val headTarget = targets[rnd.nextInt(targets.size)]
             val tailTarget = targets[rnd.nextInt(targets.size)]
-            val carrier = carriers[rnd.nextInt(carriers.size)]
             val form = linkForms[rnd.nextInt(linkForms.size)]
             val link = if (form.count { it == '%' } == 2) form.format(k, k) else form.format(k)
             val blocks = ArrayList<String>()
             if (rnd.nextBoolean()) blocks.add("intro")
-            blocks.add(carrier + "[$k]: " + headTarget)
-            // every third document gives the container a second block of its own, so the cut can fall between the
-            // definition and the link rather than always after both
-            if (rnd.nextInt(3) == 0) blocks.add(carrier.trimEnd() + "\n  second paragraph of the container")
+            val containerStart = if (blocks.isEmpty()) 0 else blocks.size
+            // A list is one block however many items it holds, and a run of quote lines is one block too, so neither
+            // can be cut in half. Two quoted paragraphs separated by a blank line are two blocks, so a cut can land
+            // between them and the head can end with half a container already parsed. That is the shape here: the
+            // container is a single block, or two blocks with the definition in the first or the second of them.
+            when (rnd.nextInt(3)) {
+                0 -> blocks.add("- [$defKey]: " + headTarget)
+                1 -> blocks.add("> [$defKey]: " + headTarget)
+                else -> if (rnd.nextBoolean()) {
+                    blocks.add("> [$defKey]: " + headTarget)
+                    blocks.add("> a second quoted paragraph")
+                } else {
+                    blocks.add("> a quoted paragraph")
+                    blocks.add("> [$defKey]: " + headTarget)
+                }
+            }
             blocks.add(link)
             if (rnd.nextBoolean()) blocks.add("middle")
             blocks.add("[$k]: " + tailTarget)
             blocks.add("[x]: /X")
-            val cut = 2 + rnd.nextInt(3)
+            // One document in four cuts exactly at the container boundary, so the head ends with part of the
+            // container parsed and the rest of it in the tail. Leaving that to chance made it a sixteenth of the
+            // corpus; it is the shape this generator exists for, so it is drawn deliberately as well as randomly.
+            val cut = if (rnd.nextInt(4) == 0) containerStart + 1 else 2 + rnd.nextInt(maxOf(1, blocks.size - 1))
             val doc = blocks.joinToString("\n\n") + "\n"
             val one = Markdown.parse(doc)
             val head = Markdown.parseHead(doc, cut)
@@ -142,7 +159,7 @@ class NestedDefTest {
             n++
             if (one.toString() != (tail.headBlocks + tail.blocks).toString()) {
                 bad++
-                if (bad <= 3) println("DIVERGES cut=$cut doc=${doc.replace("\n", "\\n")}")
+                if (bad <= 3) println("DIVERGES cut=$cut doc=" + doc.replace("\n", "\\n"))
             }
         }
         println("NestedDefFuzz: $n docs, $bad divergent")
