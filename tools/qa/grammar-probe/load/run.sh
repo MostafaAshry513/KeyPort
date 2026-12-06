@@ -71,5 +71,9 @@ echo "### 4. broken tree B: grammar file declares a different scopeName than the
 
 echo
 echo "Read the 'scopes lost' line: on the shipped tree it must be 0 of 9 and 0 of 10."
-echo "On tree A the loader must lose exactly one language (yaml) and keep the other eight."
-echo "On tree B likewise, and the yaml grammar must still tokenize more than one token."
+echo "On tree A the loader loses all nine: loadGrammars reads the index as one stream and the missing file"
+echo "throws while the index is being prepared, so nothing is registered at all."
+echo "On tree B it loses three (toml, sql, dockerfile): the scope-name check throws at the yaml entry and the"
+echo "stream ends there, so yaml loads and the three entries after it never do."
+echo "The 'loaded:' line is the size of the list loadGrammars returned - the number Syntax logs as"
+echo "'N grammars': 10 for the main index, 14 for the extra one, -1 when the call threw."
