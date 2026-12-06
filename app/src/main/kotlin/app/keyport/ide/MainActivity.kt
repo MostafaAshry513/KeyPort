@@ -3751,6 +3751,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val doc = docs.getOrNull(active) ?: return
         val path = doc.remote
         if (path == null) { toast("Diff needs a file from the server folder: local folders have no git yet"); return }
+        // Opening a diff while one is open replaces the state, and the state owns a worker: without this the previous
+        // pane's worker keeps running until the process dies. Compare, go back, compare another file is the normal
+        // workflow, so this is the site that leaks most often, not the close.
+        diffView?.dispose()
         diffView = DiffViewState(doc.name, path, head = { remoteHead(path) }, buffer = { doc.content.toString() })
     }
 
