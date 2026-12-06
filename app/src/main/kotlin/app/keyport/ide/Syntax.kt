@@ -104,12 +104,8 @@ object Syntax {
     // frames still showed the 0xffeeeeee default).
     fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
 
-    fun scopeFor(fileName: String): String? {
-        if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
-        if (fileName == "Cargo.lock" || fileName == "Pipfile") return "source.toml"
-        val ext = fileName.substringAfterLast('.', "").lowercase()
-        return extToScope[ext]
-    }
+    /** One lookup, into the language table: the app has exactly one idea of what a file is. */
+    fun scopeFor(fileName: String): String? = Languages.scopeFor(fileName)
 
     fun languageName(scope: String?): String = when (scope) {
         "source.python" -> "Python"
