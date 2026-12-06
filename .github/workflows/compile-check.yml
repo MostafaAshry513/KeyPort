@@ -1,0 +1,35 @@
+name: Compile check
+
+# THE PRE-FLIGHT. It compiles every unit-test source on the branch and runs no test, so a branch that cannot
+# compile is caught in about a minute instead of costing an arm dispatch and a void run. No arm is dispatched on a
+# branch whose compile-only run has not passed, and the arm records that run's id so an artifact says the tree
+# compiled before it was measured.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: compile-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Chaquopy (embedded Python for completion) needs Python 3.11 on the build machine
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Compile unit-test sources, run nothing
+        run: gradle :app:compileDebugUnitTestKotlin --stacktrace
