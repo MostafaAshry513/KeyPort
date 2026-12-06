@@ -16,10 +16,21 @@
 #                  those three renamed - one half-rename, one extra edit or a mangled file all fail it
 #   PY4C control   rename, then rename back: the file returns byte-identical to the original
 #   PY5 outline    Alt+O lists the symbols and Enter jumps the caret to the first symbol's line
-#   PY6 format     the SAVED file, before and after: the raw line is gone, the spaced line is there, and the
-#                  code lines are untouched - a formatter that edits something else fails it
+#   PY6 format     the SAVED file, before and after: the raw line is gone, the spaced line is there, the
+#                  92-character call statement that was on one line has been wrapped (no saved line over 88
+#                  chars, and the same tokens after removing whitespace), the file has more lines than before,
+#                  and the code lines are untouched. The x = 1 + 2 pair alone only says a formatter ran; the
+#                  long line is what separates "formatted" from "formatted right" - a reflow to the wrong
+#                  width leaves the 92-char line behind and fails here while passing the x = 1 + 2 check.
 #   PY6C control   a file that is already formatted must come back byte-identical
 #   PY7 warm-up    a cold start's first language request answers: "lsp: ready" in logcat, then the hover text
+#
+# PY4C passes because of its SECOND condition, not its third. Under mutations/rename-half.patch a naive round trip
+# returns the file byte-identical: the first rename takes the definition, the second puts it back, and the two call
+# sites are untouched in both directions - so byte-identity alone would go green on that broken build. What catches
+# it is that py4c_ok also requires the MIDDLE state to be a full rename (every 'greet' became 'welcome'). If anyone
+# simplifies py4c_ok to a plain before/after comparison, PY4C goes green on the mutated build and the control stops
+# watching without anyone noticing. This paragraph is here to stop that simplification.
 #
 # PY4C and PY6C are controls and are written with res, not row: under LSP_OFF the file is left alone, which is
 # what PY6C asserts, so inverting it there would be meaningless. PY4C does go red on that build, because it
@@ -30,6 +41,19 @@
 #   PY4  PY4C                     mutations/rename-half.patch     one of the three edits applied, so the saved
 #                                                                 file is a half-rename and never comes back
 #   PY6C                          mutations/format-reflow.patch   a file needing no formatting is rewritten anyway
+# PY6's wrap conditions have no app-side mutation, and cannot have one: the width a formatter wraps at lives in
+# the plugin pylsp loads (black, autopep8, yapf), not in this app, so no patch to app/ can make a correct formatter
+# wrap at the wrong width. Its device red is mutations/python-lsp-off.patch (no formatter, file unchanged), and the
+# wrong-width and lost-token cases are proven in python_lsp_selftest.sh against the shapes those formatters really
+# produce. mutations/format-reflow.patch reds PY6C only: for the raw fixture the server returns real edits, so the
+# branch it patches is never taken.
+# PY6's wrap conditions assume the formatter pylsp loads wraps at or under 88 characters: black's default is 88,
+# autopep8 and yapf default to 79, and the statement is 92. A formatter configured above 92 would leave the line
+# whole and red this row - the selftest prints that case, so the assumption is visible rather than implied. A
+# wrap that inserts a backslash continuation is accepted (the predicate drops a trailing backslash), a wrap that
+# loses or reorders a token is not.
+# PY6C's fixture deliberately does NOT carry the long line: an already-formatted file must come back
+# byte-identical, and byte-identical is only formatter-agnostic for a file every formatter already agrees on.
 # PY6C's red rests on one assumption that only a device can settle: pylsp returns no edits for a file that is
 # already formatted, so the mutated branch is the one that runs. If it returned a no-op edit instead, the file
 # would stay identical and PY6C would stay green on that build - which is why the selftest also feeds it the
@@ -57,6 +81,15 @@ py2_ok() { # caret-before  caret-after-definition
 py3_ok() { # caret-before  caret-after-Enter (a reference line: 1 the definition, 7 the other call)
   { [ "$1" = 8 ] && { [ "$2" = 1 ] || [ "$2" = 7 ]; }; } && echo 1 || echo 0; }
 occ() { printf '%s' "$1" | grep -o "\b$2\b" | wc -l | tr -d ' '; }
+# PY6's long line, defined here once: the fixture writes this variable, the verdict reads it, and the evidence
+# prints it. 92 characters, past black's default 88 and past every pep8 default (79) - 88 exactly would be the
+# line black leaves alone, which is why this is not the 88-character version of it.
+PY6_LONG='result = compute(alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa, lam, mu)'
+PY6_MAX=88
+flatws()     { printf '%s' "$1" | sed -e 's/\\$//' | tr -d ' \t\n\r'; }
+py6_maxlen() { printf '%s' "$1" | awk '{ if (length($0)>m) m=length($0) } END { print m+0 }'; }
+py6_lines()  { printf '%s' "$1" | awk 'END { print NR }'; }
+py6_stmt()   { case "$(flatws "$1")" in *"$(flatws "$PY6_LONG")"*) echo 1 ;; *) echo 0 ;; esac; }
 py4_ok() { # before-file  after-file  prompt-shown
   [ "$3" = yes ] || { echo 0; return; }
   # there was something to rename, and it was not already renamed
@@ -75,6 +108,14 @@ py6_ok() { # before-file  after-file
   # it started unformatted and ended formatted: the raw line gone, the spaced line there, one of each
   [ "$(printf '%s' "$1" | grep -c '^x=1+2$')" = 1 ] && [ "$(printf '%s' "$1" | grep -c '^x = 1 + 2$')" = 0 ] || { echo 0; return; }
   [ "$(printf '%s' "$2" | grep -c '^x=1+2$')" = 0 ] && [ "$(printf '%s' "$2" | grep -c '^x = 1 + 2$')" = 1 ] || { echo 0; return; }
+  # the long line was there, on ONE line, before formatting - or the wrap conditions below prove nothing
+  [ "$(printf '%s' "$1" | grep -cxF "$PY6_LONG")" = 1 ] || { echo 0; return; }
+  # nothing in the saved file is over the limit: a reflow that wrapped to the wrong width leaves the 89-char line
+  [ "$(py6_maxlen "$2")" -le "$PY6_MAX" ] || { echo 0; return; }
+  # the statement survived the wrap: whitespace and a trailing backslash removed, the same tokens in the same order
+  [ "$(py6_stmt "$2")" = 1 ] || { echo 0; return; }
+  # and it really did wrap: more lines than the file had
+  [ "$(py6_lines "$2")" -gt "$(py6_lines "$1")" ] || { echo 0; return; }
   # and it formatted the file rather than rewriting it: the code lines are still there verbatim
   printf '%s' "$2" | grep -qx 'def greet(name):' &&
     printf '%s' "$2" | grep -qx '    return "hi " + name' &&
@@ -187,6 +228,8 @@ def main():
 
 x=1+2
 PYF
+  # the raw fixture also carries PY6's long line, which any formatter pylsp loads has to wrap
+  printf '%s\n' "$PY6_LONG" >> "$FIX"
   fi
 }
 # The fixture is rewritten and re-pushed before every row: rename and format change the saved file.
@@ -296,7 +339,7 @@ B6=$(catfile); printf '%s\n' "$B6" > "$OUT/py6-before.py"
 ashift f; sleep 6
 ctrl s; sleep 4
 F6=$(catfile); printf '%s\n' "$F6" > "$OUT/py6-saved.py"
-row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | grep -c '^x=1+2$') -> x$(printf '%s' "$F6" | grep -c '^x=1+2$'), 'x = 1 + 2' appears x$(printf '%s' "$F6" | grep -c '^x = 1 + 2$'), and the code lines are untouched" \
+row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | grep -c '^x=1+2$') -> x$(printf '%s' "$F6" | grep -c '^x=1+2$'), 'x = 1 + 2' appears x$(printf '%s' "$F6" | grep -c '^x = 1 + 2$'), the ${#PY6_LONG}-char call statement was on one line x$(printf '%s' "$B6" | grep -cxF "$PY6_LONG") before and the saved file's longest line is $(py6_maxlen "$F6") chars (limit $PY6_MAX), the file went $(py6_lines "$B6") -> $(py6_lines "$F6") lines, the statement is intact after removing whitespace ($(py6_stmt "$F6")), and the code lines are untouched" \
   "$(py6_ok "$B6" "$F6")" "py6-before.py py6-saved.py"
 
 # ===== PY6C: the control. A file that is already formatted must come back byte-identical. =====
