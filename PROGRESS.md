@@ -93,3 +93,11 @@ kp-exits: command palette, find/replace bar and go-to-line bar each have a vecto
 - 2026-12-05 merged kp-copy-widen into main (QA PASS, build 47500426731, full gate 47501206191 zero FAIL, red-first GAP-FS-DENIED and GAP-FS-PALETTE on 47434497328 run 47500122170, 317 unit tests): the all-files palette label and banner now say read and write across shared storage; strings live in AllFilesAccess
 - 2026-12-05 merged kp-arabic-rtl into main (QA PASS at unit level 3c67764): LinkUtf8 carries an unfinished UTF-8 character into the next link input chunk and resets on session end and start; known limit (QA): reset is posted via ui.post, so a first chunk of a new session arriving before that post runs and ending mid-character would lose its half, practically unreachable because of the network round trip; real split chunk from the paired phone stays MANUAL
 - 2026-12-06 merged kp-integ into main (QA PASS on 5224548, build 47569579679: viewer_fit 47575646533, diff_frames 47575644178 and preview 47575648986 all green on that one build, plus the full gate 47567007062 zero FAIL on the parent tree 8cfbcaf for the 11 jobs QA did not re-run on 5224548, viewer-fit PASS at 1.0/1.3/1.5, preview PV6c 40 open/close cycles 0 OOM and flat): the diff pane and the big viewer size every row from the measured list height, so no row is cut at 1.3 or 1.5, End fills the last screen, j after a change jump steps one row, and the markdown preview renders only what is on screen with MdView retired.
+
+## Merge note, 2026-12-06
+- kp-fix4 (dev E's four picture-based conversions) rewrites the F11, F16, R05 and R06 rows and their acceptance
+  notes in ROADMAP.md - the same four cells this branch marks NOT YET BUILT. Whichever branch merges second
+  resolves that hunk by hand: keep dev E's "what was built" note, and keep the NOT YET BUILT marker only on
+  whatever is still unbuilt.
+- kp-fix4 changes app code (applyProblems in MainActivity.kt calls DiagnosticSpans) and kp-f13 adds a log line in
+  Syntax.kt, so both need a gate run before merge. This branch is harness only.
