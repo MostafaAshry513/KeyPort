@@ -57,19 +57,16 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   palcmd "Terminal: SSH connect"; txt 'qa@10.0.2.2'; key enter
   if ! logwait 'ssh: shell open' 40; then res R12-KT-PRE 'SSH shell open' 0 'SSH setup failed, not a negative control'; exit 2; fi
   line exit; sleep 2
-  # rfile is a helper defined after the original source's early return, so define it locally.
-  # Ctrl+Shift+R only routes to the remote palette while focus is the editor (MainActivity.kt:1939), and closing
-  # the SSH shell leaves focus in the terminal, so put it back first. r12_rows.sh gets this for free from the
-  # fresh() it calls before every rfile; this arm has to do it explicitly.
-  # v3: v2's tapup was aimed at a screen with no editor on it - the arm's only tab is Welcome, so the tap
-  # landed on empty space and focus stayed in the terminal (logcat: "dpad-key code=20 focus=TERMINAL", and no
-  # PALETTE line at all). fresh restarts the app without pm clear, so the SSH prefs survive and focus comes
-  # back as EDITOR; this is exactly what the TypeScript rows do before their rfile.
-  fresh; cshift r; sleep 4; txt KpR12Main.kt; sleep 1; key down; key enter; sleep 8
-  # Use dynamic editor bounds instead of the portrait-only tapup coordinate.
-  size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
-  adb shell input tap "$(( ${size%x*} / 2 ))" "$(( ${size#*x} / 2 ))"
-  goto 3; rights 18
+  # v4: fresh() cannot help here, and v3's fresh() was the wrong fix for a structural reason. restoreSession
+  # (MainActivity.kt:4493) only restores a tab saved in prefs "open", and after the SSH prereq the session held a
+  # terminal and no file tab, so nothing restores, focus lands TERMINAL again and the gated chord is swallowed.
+  # rfile() now bootstraps the tab with the ungated Ctrl+N, taps the editor's own bounds, proves focus from the
+  # app's dpad-key line, and returns nonzero with a FAIL row instead of pressing into a leg that cannot work.
+  if ! rfile KpR12Main.kt; then
+    res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "editor focus unproven before Ctrl+Shift+R (focus=${FOCUS_SEEN:-none}); source-tabs=0; the chord cannot route without focus == EDITOR"
+    exit 2
+  fi
+  tapup; goto 3; rights 18
   texts source-before > "$OUT/source-text.txt"
   SRC=$(grep -cE 'text="(● )?KpR12Main\.kt"' "$OUT/source-before.xml" || true)
   TARGET0=$(grep -cE 'text="(● )?KpR12Target\.kt"' "$OUT/source-before.xml" || true)

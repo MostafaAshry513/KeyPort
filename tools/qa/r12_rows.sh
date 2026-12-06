@@ -58,12 +58,55 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+# v4: the 30x1s wait used to fall through silently, so a leg could run against an app that never booted and the
+# results said nothing about it. It returns 1 and records a BOOT FAIL now - the preview_scale.sh prerequisite rule.
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+  local ok=1
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
+  sleep 1
+  if [ "$ok" != 0 ]; then res BOOT 'app reached an editor status line within 30 s of start' 0 "no 'Ln N, Col' in $OUT/boot.xml; every row after this one ran against a boot that never completed"; fi
+  return $ok; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
-tapup()   { adb shell input tap 400 600; sleep 2; }   # F-keys and Alt chords need focus == EDITOR
+# F-keys and Alt chords need focus == EDITOR. The old constant (400 600) was portrait-only and, with no tab
+# open, landed in the welcome area: on the landscape 1604x720 emulator it is inside the tab strip. Take the point
+# from the dump instead - below the menu row, centred between it and the "Ln N, Col N" status line.
+wmw()     { adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1; }
+edpoint() { # echoes "x y" inside the editor text area, or nothing when the dump carries no menu row
+  texts edp >/dev/null 2>&1
+  local y
+  y=$(python3 - "$OUT/edp.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); menub=[]; staty=None
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not (t and b): continue
+    a=list(map(int,b.groups())); tt=t.group(1)
+    if tt in ("File","Settings","Edit","Search","View","Go","Code","Run") and a[3] < 400: menub.append(a[3])
+    if re.match(r'^Ln \d+, Col \d+', tt): staty=(a[1]+a[3])//2
+if not menub: sys.exit(1)
+top=max(menub)+140
+bot=staty if (staty and staty > top+120) else top+300
+print((top+bot)//2)
+PYX
+) || return 1
+  [ -n "$y" ] || return 1
+  echo "$(( $(wmw) / 2 )) $y"
+}
+tapup()   { local xy; xy=$(edpoint) || return 1; adb shell input tap $xy; sleep 2; }
+# The dump cannot show focus: editorFocus/terminalFocus are keybinding when-contexts (MainActivity.kt:494), not
+# dump text. The app logs every dpad key with focus=$focus (MainActivity.kt:1812), so one dpad key plus a logcat
+# read is the app-derived proof - a row that cannot tell "focus in terminal" from "focus in editor" is a green
+# that cannot go red.
+dpadfocus() { local mark f; mark=$(wc -l < "$OUT/logcat-full.txt")
+  adb shell input keyevent 20; sleep 1.2
+  f=$(tail -n +$((mark+1)) "$OUT/logcat-full.txt" | grep -o 'dpad-key code=20 action=0 focus=[A-Z]*' | tail -1 | sed -E 's/.*focus=([A-Z]+)/\1/')
+  echo "${f:-none}"; }
+ensure_editor_focus() { local f; f=$(dpadfocus)
+  if [ "$f" != EDITOR ]; then tapup && f=$(dpadfocus); fi
+  FOCUS_SEEN=$f
+  [ "$FOCUS_SEEN" = EDITOR ]; }
 rights()  { for i in $(seq 1 $1); do adb shell input keyevent 22; sleep 0.15; done; }   # caret right, to reach an identifier mid-line
 # toasts are Toast.LENGTH_SHORT (~2 s), so a single dump 6 s later never sees one. Poll the dump and keep the text.
 toastpoll() { # $1 dump name, $2 ERE of the outcome; echoes 1 when seen within ~8 s. Read the text back from
@@ -137,7 +180,34 @@ printf "package main\n\nfunc add(a, b int) int { return a + b }\n" > /home/qa/ut
 fi
 
 # Open a remote file over SFTP: Ctrl+Shift+R lists the server folder, the typed name filters it, Down+Enter opens.
-rfile() { cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8; }
+# v4: Ctrl+Shift+R is gated on focus == EDITOR (MainActivity.kt:1939), so bootstrap the tab with the ungated
+# Ctrl+N (newDoc, MainActivity.kt:1953/:4259), move focus with a tap taken from the dump's own bounds, and prove
+# it from the dpad-key line before pressing the chord. Returns nonzero and writes a FAIL row when the proof
+# fails, instead of pressing into a leg that will fail for a reason the results cannot show.
+close_tab_except() { # $1 = the tab to keep; close the bootstrap untitled.txt tab so it stops polluting tabtitle
+  texts tabx >/dev/null 2>&1
+  local xy
+  xy=$(python3 - "$OUT/tabx.xml" "$1" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); keep=sys.argv[2]
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if d and b and d.group(1).startswith('Close tab') and keep not in d.group(1):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+) || return 0
+  adb shell input tap $xy; sleep 2
+}
+rfile() { ctrl n; sleep 2
+  if ! ensure_editor_focus; then
+    res RFILE-FOCUS "editor focus before the gated Ctrl+Shift+R" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
+    return 1
+  fi
+  res RFILE-FOCUS "editor focus before the gated Ctrl+Shift+R" 1 "focus=$FOCUS_SEEN from the app's dpad-key line"
+  cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8
+  close_tab_except "$1"
+  return 0; }
 
 if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
 
