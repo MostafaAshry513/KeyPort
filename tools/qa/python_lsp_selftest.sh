@@ -32,6 +32,8 @@ MANGLED=$(printf '%s' "$RENAMED" | sed 's/return "hi "/return "hello "/')       
 FORMATTED=$(printf '%s' "$SRC" | sed 's/^x=1+2$/x = 1 + 2/')
 MANGLEDFMT=$(printf '%s' "$FORMATTED" | sed 's/return "hi "/return "hello "/')        # formatted, and a code line rewritten
 CHANGED=$(printf '%s' "$FORMATTED" | sed 's/^x = 1 + 2$/x=1+2/')                      # the control file came back unformatted
+# what mutations/format-reflow.patch does to an already-formatted file: collapse each doubled blank line
+REFLOWED=$(printf '%s' "$FORMATTED" | awk 'BEGIN{p=0} { if ($0=="" && p==1) { p=0; next } p=($0=="")?1:0; print }')
 HOVER_ON='Say hello to name.   (Esc closes)'
 HOVER_OFF='Language server failed to start   (Esc closes)'
 
@@ -63,13 +65,17 @@ chk "PY1 docstring but the caret was on Ln 3"   0 "$(py1_ok 3 "$HOVER_ON")"
 chk "PY2 jumped to the wrong line"              0 "$(py2_ok 8 3)"
 chk "PY3 jumped to the call it started on"      0 "$(py3_ok 8 8)"
 chk "PY4 half-renamed: the def only"            0 "$(py4_ok "$SRC" "$HALF" yes)"
+chk "PY4 mutations/rename-half.patch (1 of 3)"  0 "$(py4_ok "$SRC" "$HALF" yes)"
 chk "PY4 renamed, and edited something else"    0 "$(py4_ok "$SRC" "$MANGLED" yes)"
 chk "PY4 the file was already renamed"          0 "$(py4_ok "$RENAMED" "$RENAMED" yes)"
 chk "PY4C came back as something else"          0 "$(py4c_ok "$SRC" "$RENAMED" "$MANGLED")"
+chk "PY4C mutations/rename-half.patch (no trip)" 0 "$(py4c_ok "$SRC" "$HALF" "$HALF")"
 chk "PY5 jumped to the wrong line"              0 "$(py5_ok 11 6)"
 chk "PY6 the file was already formatted"        0 "$(py6_ok "$FORMATTED" "$FORMATTED")"
 chk "PY6 formatted, and rewrote a code line"    0 "$(py6_ok "$SRC" "$MANGLEDFMT")"
 chk "PY6C the control file changed anyway"      0 "$(py6c_ok "$FORMATTED" "$CHANGED")"
+chk "PY6C mutations/format-reflow.patch"         0 "$(py6c_ok "$FORMATTED" "$REFLOWED")"
+chk "  (the reflow fixture really is different)" 1 "$([ "$REFLOWED" != "$FORMATTED" ] && echo 1 || echo 0)"
 chk "PY7 answered but no warm-up in logcat"     0 "$(py7_ok 0 no)"
 
 echo
