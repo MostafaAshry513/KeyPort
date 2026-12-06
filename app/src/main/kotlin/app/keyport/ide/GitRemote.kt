@@ -39,6 +39,12 @@ class GitRemote(private val exec: (String) -> String) {
     fun discard(dir: String, path: String, notInHead: Boolean) =
         if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
         else git(dir, "checkout HEAD -- ${q(path)}")
+    /**
+     * Every local and remote branch, the current one first.
+     *
+     * `for-each-ref` with `%1f`, not `branch --format` with `%x1f`: `git branch --format` does not expand `%x1f`, it
+     * prints the literal text, so splitting on 0x1F yields one field and the list comes back empty with no error.
+     */
     fun branches(dir: String): List<GitBranch> =
         GitParse.parseBranches(git(dir, "for-each-ref --format='%(HEAD)%1f%(refname:short)' refs/heads refs/remotes"))
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
@@ -70,7 +76,12 @@ class GitRemote(private val exec: (String) -> String) {
         return if (patch.isEmpty()) "no staged hunk $indices in $path" else applyToIndex(dir, patch, reverse = true)
     }
 
-    /** Feeds a patch to `git apply --cached`, which changes the index and never the working tree. */
+    /**
+     * Feeds a patch to `git apply --cached`, which changes the index and never the working tree.
+     *
+     * [patch] must end with a newline: `printf '%s'` does not add one, and git rejects a patch whose last line is
+     * unterminated with "patch fragment without header" or "corrupt patch". The strings from [GitPatch] carry it.
+     */
     private fun applyToIndex(dir: String, patch: String, reverse: Boolean): String =
         exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>&1")
 
