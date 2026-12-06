@@ -101,12 +101,12 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | F08 | Command palette | 0.7 | v0.7 | - |
 | F09 | Find in files (local) and grep on server | 1.4 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F10 | Line commands, Ctrl+D, wrap, zoom | 1.4 | v0.9 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F11 | Diagnostics (pyflakes, JSON, brackets) + Problems list | 1.4 | v0.10; unverified 2026-12-06 - the v0.28.1 sign-off rested on the red squiggle in a screenshot (run 46239739273), pending a span-model assertion | - |
 | F12 | Git on the VPS: status, diff, commit, pull, push, log | 1.2 | v0.10 | - |
 | F13 | Extra language grammars | 0.7 | v0.10 | - |
 | F14 | Python LSP: hover, definition, references, rename, outline, format | 5.9 | v0.14 | - |
 | F15 | Snippets with tab stops | 1.4 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| F16 | Markdown preview | 1.1 | v0.11 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| F16 | Markdown preview | 1.1 | v0.11; unverified 2026-12-06 - the v0.28.1 sign-off rested on the preview rendering in a screenshot (run 46239739273), pending an exact heading-string assertion in the dump | - |
 | F17 | settings.json tab with live apply | 0.7 | v0.15 | - |
 | F18 | Bracket jump, outline for all languages | 0.7 | v0.15 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | F19 | Encoding and CRLF safety | 1.5 | v0.16 | v0.28.1, QA 2026-11-29 run 46239739273 |
@@ -118,8 +118,8 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R02 | LSP completion popup and signature help | 3.5 | v0.20 | v0.28.1, QA 2026-11-29 run 46239739273; ACCEPT-ROTATE-POPUP-RETRIGGER verified in run 47233731881 (merged_flip_rows 14 PASS / 3 MANUAL / 0 FAIL; saved-file deltas 'A.' +1 and 'A.mro' +1 in both directions) |
 | R03 | Local tree file operations, recent files and folders | 1.2 | v0.21 | - |
 | R04 | Remote folder in sidebar tree with create / rename / delete | 1.9 | v0.22 | - |
-| R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23 | v0.28.1, QA 2026-11-29 run 46239739273 |
-| R06 | Split editor (side by side) | 5.9 | v0.24 | v0.28.1, QA 2026-11-29 run 46239739273 |
+| R05 | Multiple terminals, selection, search, auto reconnect | 4.1 | v0.23; unverified 2026-12-06 - the v0.28.1 sign-off rested on the selection highlight in a screenshot (run 46239739273), pending a clipboard-content assertion | - |
+| R06 | Split editor (side by side) | 5.9 | v0.24; unverified 2026-12-06 - the v0.28.1 sign-off rested on the focused pane's border in a screenshot (run 46239739273), pending a typed-character-lands-in-the-focused-pane assertion | - |
 | R07 | Multi-cursor | 8.3 | v0.25 | v0.28.1, QA 2026-11-29 run 46239739273 |
 | R08 | Keymap dispatcher and user keybindings.json | 3.5 | v0.26 | v0.28.3, QA 2026-11-29 run 46247751206 |
 | R09 | Replace in files, regex search | 1.4 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
@@ -211,7 +211,7 @@ Acceptance:
 
 ### F13 Extra language grammars (0.7 points)
 Acceptance:
-- C, C++, Go, Rust, TypeScript, YAML, TOML, SQL, Dockerfile files are coloured (visual check per language)
+- For each of C, C++, Go, Rust, TypeScript, YAML, TOML, SQL and Dockerfile, the resolved grammar id the app holds for that file extension is the expected one - asserted from the app's own state, not from a screenshot. NOT YET BUILT: the row does not exist, and "coloured (visual check per language)" could never go red, which is why this acceptance line was replaced.
 
 ### F14 Python LSP: hover, definition, references, rename, outline, format (5.9 points)
 Acceptance:
