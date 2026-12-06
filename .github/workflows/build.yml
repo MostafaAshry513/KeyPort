@@ -10,10 +10,12 @@ on:
         description: Run the unit-test/release step once for an intentional red-first test
         required: false
         default: false
+        type: boolean
       test_filter:
         description: Experiment only. Empty runs the whole unit-test task; a value runs just the matching tests (e.g. app.keyport.ide.S7Test).
+        required: false
         default: ''
-        type: boolean
+        type: string
 
 # A newer build on the same ref supersedes an older one still running.
 concurrency:
