@@ -70,3 +70,51 @@ not the only thing that can - that is a finding about the mechanism, not a contr
   next arm is then the pairs inside the set that hung in r7.
 - **z0's qualifier string differs from A0's** -> recorded as evidence; it was not expected, since the same two
   strings were identical in 47643786764.
+
+## Result: run 47647525117, attempt 1, read from the XML and not the exit code
+
+Population: A0RootSizeTest 1/1 pass 2.211s, Chrome 6/6 pass 5.356s, DFE 6/6 pass 0.284s, scaffold 9 cells / 5
+failures / 300.510s. The build exits red by construction on a filtered arm, because main's census requires >= 66
+classes; the arm is read from `unit-test-reports` only.
+
+| cell | result |
+| --- | --- |
+| a intact PaletteView | HUNG 60.071s, AppNotIdleException |
+| r1 per-row background | PASS 0.063s |
+| r2 extra outer fillMaxSize Box | PASS 0.057s |
+| r3 per-row clickable | PASS 0.055s |
+| r4 verticalScroll | HUNG 60.060s, AppNotIdleException |
+| r5 both onSizeChanged writes | HUNG 60.046s, AppNotIdleException |
+| r6 effect + both size keys | HUNG 60.049s, AppNotIdleException |
+| r7 all flags on | HUNG 60.050s, AppNotIdleException |
+| z0 root report | PASS 0.058s, printed |
+
+r7 hung, so the flags are faithful to the source and the rungs are readable. z0's numbers repeat 47643786764's
+exactly: 320x470dp mdpi, topPad 4.0dp, maxH 462.0dp, w 304.0dp, and the qualifier string before and after the pair
+is the same string.
+
+**Three constructs are each individually sufficient**: the verticalScroll alone, the two onSizeChanged writes alone,
+and the effect with its keys. The clickable, the per-row background and the extra outer Box are inert. Because r5
+hangs with neither the effect nor the scroll present, the LaunchedEffect is not required to arm the hang - writing
+viewH and rowH is enough by itself. Read together with the removal arms (g, h, i, j of 47641062589, each still
+hanging), the picture is several sufficient paths and no necessary one, which is a finding about the mechanism
+rather than a contradiction between arms.
+
+`heightIn(min = 30.dp)` and `testTag` are exonerated here: r1, r2 and r3 all idle with both in the row chain.
+
+The mechanism is layout FEEDBACK twice over - a scrolling container that measures its content, or a size report
+that writes state during layout. The palette's scroll-to-selection effect is a bystander.
+
+## Next arm, pre-registered
+
+Is this the palette, or any scrolling or self-measuring content in this JVM after the pair?
+
+- s1 a bare `Column(verticalScroll(rememberScrollState()))` holding the tagged rows and nothing else
+- s2 a bare `Column` with only the two onSizeChanged writes and the rows, nothing else
+- s3 s1 with fourteen rows instead of two
+- s4 a bare `Box` with `onSizeChanged` on a fixed-size child, no list at all
+- s5 s1 with plain `Text` rows, no testTag and no heightIn
+
+If s1 or s2 hangs, the arming is generic and a fix has to be wider than PaletteView. If they all idle, the palette's
+own structure is required and the panel Column's `heightIn(max)` with a `weight(1f, fill = false)` child is the
+first suspect.
