@@ -118,7 +118,7 @@ jobs:
         run: |
           # A STALE RECORD IS WORSE THAN NO RECORD. Lines from an earlier attempt would satisfy the treatment check
           # below while this attempt's runner never ran, so the file is deleted before the suite, never after.
-          rm -f arm-status/kp-runner.txt
+          rm -f arm-status/kp-runner.txt arm-status/kp-idle.txt
           mkdir -p arm-status
           gradle :app:testDebugUnitTest --stacktrace
 
@@ -289,6 +289,42 @@ jobs:
               print('A treatment was declared and cannot be shown to have been applied to every class that uses it, so this')
               print('run says nothing about it. The build is RED.')
               sys.exit(1)
+          # THE IN-LOOP FLUSH NEEDS ITS OWN PROOF OF LIFE, for the same reason the runner does: a flush that is declared
+          # and never applied looks exactly like one that worked, and this one is what makes four tests pass. The file is
+          # deleted before the suite and written from inside the sandbox, so an armed line plus a first_call line is
+          # direct evidence that the loop reached it. A first_flush line is NOT required: a tree where nothing is ever
+          # pending is a good tree, and requiring a flush would red it for having nothing to do.
+          IDLE = 'arm-status/kp-idle.txt'
+          idle_armed = idle_calls = idle_flushes = 0
+          idle_failed = []
+          if os.path.exists(IDLE):
+              for raw in open(IDLE, encoding='utf-8', errors='replace'):
+                  line = raw.strip()
+                  if line == 'KPIDLE armed':
+                      idle_armed += 1
+                  elif line.startswith('KPIDLE first_call'):
+                      idle_calls += 1
+                  elif line.startswith('KPIDLE first_flush'):
+                      idle_flushes += 1
+                  if '_FAILED' in line or 'read_failed' in line or 'flush_failed' in line:
+                      idle_failed.append(line)
+          print()
+          print('In-loop flush: %d armed, %d methods reached the loop, %d methods flushed.'
+                % (idle_armed, idle_calls, idle_flushes))
+          if not os.path.exists(IDLE) or idle_armed == 0 or idle_calls == 0:
+              print()
+              print('**IDLE PROBE DID NOT RUN: %s, %d armed, %d first_call lines.**'
+                    % ('file absent' if not os.path.exists(IDLE) else 'file present', idle_armed, idle_calls))
+              print('The flush that makes four tests pass was declared and is not shown to have been applied, so this run')
+              print('says nothing about it. The build is RED.')
+              sys.exit(1)
+          if idle_failed:
+              for line in idle_failed[:10]:
+                  print()
+                  print('**IDLE PROBE FAILED: %s**' % line)
+              print()
+              print('The probe ran and its flush or its read threw. That is not "not applied": it was applied and it broke.')
+              sys.exit(1)
           print()
           print('Every class that uses the runner reported one line per method: %d lines for %d methods across %d classes.'
                 % (sum(reported.values()), sum(ran.get(c, 0) for c in reported), len(reported)))
@@ -304,13 +340,22 @@ jobs:
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import glob, os, sys, xml.etree.ElementTree as ET
-          # The expected failing set, with the runs that established each entry. Kept here rather than in a branch file
-          # so the gate's definition of "known" is auditable from the run page.
-          EXPECTED = {
-              'app.keyport.ide.S7Test': '47633225363 (7/7 in the full suite), 47630406757 (1/7 filtered)',
-              'app.keyport.ide.S8Test': '47633225363 (9/9)',
-              'app.keyport.ide.S9Test': '47633225363 (1/1)',
-              'app.keyport.ide.RtlScreenshotTest': '47629050054 attempt 1 (intermittent; green in 47633225363)',
+          # NO EXPECTED FAILURES. The four that used to be listed here were recovered by the in-loop flush in
+          # kp-arm-idleflush2 (91bc543, run 47704711124) and are green. EXPECTED is empty rather than deleted because the
+          # checks below read it: with nothing in it, ANY failure anywhere is news and the build goes red, which is the
+          # strongest form this gate has had. The four did not become invisible - they moved into RECOVERED below.
+          EXPECTED = {}
+          # RECOVERED METHODS, AND WHY THEY ARE STILL LISTED AT ALL. These four failed with AppNotIdleException for
+          # months and were known-red rows. They pass now, and deleting the row outright is how a regression goes quiet:
+          # the classes stay in EXPECTED_CLASSES, so a method that stops running or starts failing would only show up as
+          # a lower test count or a failure nobody connects to these four. So each one must be PRESENT in the XML and
+          # must PASS. That is not a failure expectation; it is an instrument, and it fails in both directions -
+          # "RECOVERED METHOD DID NOT RUN" for a deleted, renamed or skipped test, "RECOVERED METHOD REGRESSED" for the
+          # flush no longer clearing the pending set it was built for.
+          RECOVERED = {
+              'app.keyport.ide.S7Test': ['tappingATabSelectsIt'],
+              'app.keyport.ide.S8Test': ['paletteRowsAreAtLeast30dpTall', 'paletteCloseButtonCallsOnClose'],
+              'app.keyport.ide.S9Test': ['ctrlBacktickMovesFocusToTerminalAndTextFollows'],
           }
           # INTERMITTENT ENTRIES ARE NOT REQUIRED TO FAIL. A flag rather than a comment, because a comment cannot be checked
           # by the script: on a run where the flake does not fire, requiring the failure would turn the gate red on noise, and
@@ -382,6 +427,48 @@ jobs:
               print('class that still looks green. Bump the constant in the same commit as the change, or find the test.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
               sys.exit(1)
+          # THE RECOVERED FOUR, BOTH DIRECTIONS, from the XML itself rather than from the class-level summary above.
+          results = {}
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              root = ET.parse(path).getroot()
+              cls = root.get('name') or ''
+              for tc in root.iter('testcase'):
+                  # A SKIPPED TESTCASE IS NOT A PASSING ONE. It reaches the XML, so a presence check alone would call it
+                  # recovered; @Ignore on one of these four is exactly how a regression would arrive quietly.
+                  results[(cls, tc.get('name'))] = (
+                      'skipped' if tc.find('skipped') is not None
+                      else 'failed' if (tc.find('failure') is not None or tc.find('error') is not None)
+                      else 'passed'
+                  )
+          missing_recovered = []
+          regressed_recovered = []
+          for cls, methods in sorted(RECOVERED.items()):
+              for m in methods:
+                  state = results.get((cls, m))
+                  if state is None:
+                      missing_recovered.append('%s.%s (not in the XML)' % (cls, m))
+                  elif state == 'skipped':
+                      missing_recovered.append('%s.%s (skipped)' % (cls, m))
+                  elif state == 'failed':
+                      regressed_recovered.append('%s.%s' % (cls, m))
+          if missing_recovered or regressed_recovered:
+              for n in missing_recovered:
+                  print()
+                  print('**RECOVERED METHOD DID NOT RUN: %s** - absent from the XML, or skipped.' % n)
+              for n in regressed_recovered:
+                  print()
+                  print('**RECOVERED METHOD REGRESSED: %s** - it is red again.' % n)
+              print()
+              print('These four are green since kp-arm-idleflush2 (91bc543, run 47704711124), where the in-loop flush')
+              print('applied the pending set their composition left behind. A missing one means the test was deleted,')
+              print('renamed or skipped; a red one means that flush no longer works. Neither is a known red.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=recovered\n')
+              sys.exit(1)
+          print('Recovered methods, required to run and pass:')
+          for cls, methods in sorted(RECOVERED.items()):
+              for m in methods:
+                  print('- green %s.%s' % (cls.split('.')[-1], m))
+          print()
           print('Expected failing set, and the run that established each entry:')
           for name in sorted(EXPECTED):
               mark = 'FAIL' if name in failing else 'pass'
@@ -438,107 +525,78 @@ jobs:
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
                 % len(failing))
-          # THE AGGREGATE LINE. A green census with no context reads as "the suite is fixed", and it is not: 240 of the
-          # 273 seconds are four policy expiries. 13 is the classes the per-method flush recovered, QA's count from the
-          # classflush comparison (17 classes red before the flush, 4 still red under it), recorded here so the line and
-          # the number have one home. It is a recorded count, not something this step recomputes.
+          # THE AGGREGATE LINE. A green census with no context reads as "the suite is fixed", so it says what fixed it:
+          # 13 is the classes the per-method flush recovered (17 classes red before it, 4 still red under it), a recorded
+          # count this step does not recompute, and the in-loop flush recovered four methods on 2026-12-06, which took
+          # the suite from 272s to about 30s. expected_methods is 0 now and is printed anyway, because a reader comparing
+          # this line across runs needs to see the expectation disappear rather than the field vanish.
           FLUSH_RECOVERED = 13
+          IN_LOOP_RECOVERED = sum(len(v) for v in RECOVERED.values())
           expected_methods = sum(len(ms) for n, _, _, ms, _ in rows if n in expected)
           print()
           print('## Aggregate')
           print()
-          print('%d classes, %d expected-red methods, %d classes recovered by the per-method flush, build %s'
-                % (len(rows), expected_methods, FLUSH_RECOVERED, os.environ.get('GITHUB_SHA', 'unknown')[:7]))
+          print('%d classes, %d expected-red methods, %d classes recovered by the per-method flush, %d methods recovered '
+                'by the in-loop flush, build %s'
+                % (len(rows), expected_methods, FLUSH_RECOVERED, IN_LOOP_RECOVERED,
+                   os.environ.get('GITHUB_SHA', 'unknown')[:7]))
           PY
 
-      # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
-      # says what it expects: it fails, and it fails for the reason already established (CS+DFE+S7 red, CS+S7 and
-      # DFE+S7 green). If it ever comes back green, the poison is gone and this row and its note go with it.
-      # THE FOUR EXPECTED REDS, CHECKED BY METHOD AND BY SHAPE RATHER THAN BY CLASS. This replaces a row that filtered
-      # ChromeScreenshotTest + DiffViewEndFillTest + S7Test, which is green because it omits S11Test, and whose note
-      # claimed green was impossible - a note nothing checked, and false on main for as long as it stood. This one
-      # asserts the exact failing method set of the suite that just ran, so it can fail in both directions: a fifth
-      # failure is news, and one of the four passing is news.
-      #
-      # What it does NOT claim: a mechanism. The four fail with AppNotIdleException from the strategy's own idle loop
-      # after 60 seconds, they are population-dependent (S7Test.tappingATabSelectsIt passes alone in six seconds on
-      # three different trees), a three-pass 32ms looper drain does not clear them while a genuinely perpetual
-      # composition still hangs through that same drain, and the two remaining candidates are a root that reports
-      # itself busy attaching (ComposeIdlingResource.android.kt:123-129) and a pending measure/layout whose traversal
-      # is not reachable from the main looper under @GraphicsMode(NATIVE). If this step ever goes green, the harness
-      # changed and this step and its note go with it.
-      - name: Expected reds, method by method
+      # THE FOUR THAT USED TO BE KNOWN RED, AS AN INSTRUMENT. They failed with AppNotIdleException for months, and on
+      # 2026-12-06 the in-loop flush in KpIdleFlush cleared them: kp-arm-idleflush2 (91bc543, run 47704711124) has all
+      # four green, and the suite went from 272s to 30s. The expectation flipped; the reason to name four specific
+      # methods did not. A row that says "these pass" fails when one stops running - the shape a deletion, rename or
+      # silent skip takes - and when one goes red again, which means the flush stopped clearing the pending set it was
+      # built for. What it no longer does, and must not do, is assert a mechanism or an attempt band: those described how
+      # the four failed, and there is no failure left to describe.
+      - name: Recovered methods, method by method
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, os, re, sys, xml.etree.ElementTree as ET
+          import glob, sys, xml.etree.ElementTree as ET
 
-          # class.method -> (exception type, attempt band). The band is measured, not chosen: 3.04M-6.27M in
-          # 47691276452 and 47690702238, 2.9M-10.2M across the night. A different mechanism moves it by orders of
-          # magnitude, so a count outside the band means this is red for a reason nobody recorded.
-          # DELIBERATELY WIDE, BECAUSE IT SEPARATES MECHANISMS, NOT RUNNERS. Attempts scale with runner throughput -
-          # Chrome took 8.6s against 5.7s on a slower runner tonight, a 1.5x swing - so a floor tight enough to notice a
-          # slow runner is a false red on the one check that is supposed to be about shape.
-          EXPECTED = {
-              'S7Test.tappingATabSelectsIt': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
-              'S8Test.paletteRowsAreAtLeast30dpTall': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
-              'S8Test.paletteCloseButtonCallsOnClose': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
-              'S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+          # class.method, the four the in-loop flush recovered. Same shape as the old EXPECTED on purpose: this step's job
+          # is unchanged, which is to name four methods and to fail when the story about them stops being true.
+          RECOVERED = {
+              'S7Test.tappingATabSelectsIt': '47704711124',
+              'S8Test.paletteRowsAreAtLeast30dpTall': '47704711124',
+              'S8Test.paletteCloseButtonCallsOnClose': '47704711124',
+              'S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows': '47704711124',
           }
           seen = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
               cls = (root.get('name') or '').split('.')[-1]
               for tc in root.iter('testcase'):
-                  for el in (tc.find('failure'), tc.find('error')):
-                      if el is None:
-                          continue
-                      msg = el.get('message') or ''
-                      m = re.search(r'after (\d+) attempts', msg)
-                      seen[cls + '.' + tc.get('name')] = (el.get('type') or '', int(m.group(1)) if m else -1)
-          # TWO KINDS OF NEWS, TWO MESSAGES. A reader who sees one message for both will do the wrong thing: one of
-          # these means delete this check, the other means investigate before touching anything.
-          went_green = [n for n in sorted(EXPECTED) if n not in seen]
-          wrong_shape = []
-          for name, (kind, lo, hi) in sorted(EXPECTED.items()):
-              if name not in seen:
-                  continue
-              got_kind, attempts = seen[name]
-              if got_kind != kind:
-                  wrong_shape.append('%s failed as %s, not %s' % (name, got_kind, kind))
-              if not (lo <= attempts <= hi):
-                  wrong_shape.append('%s failed after %d attempts, outside the recorded band %d-%d' % (name, attempts, lo, hi))
-          new_red = sorted(set(seen) - set(EXPECTED))
+                  # Same rule as the census: present is not the same as ran, and a skipped method is not a green one.
+                  state = ('skipped' if tc.find('skipped') is not None
+                           else 'failed' if (tc.find('failure') is not None or tc.find('error') is not None)
+                           else 'passed')
+                  seen[cls + '.' + tc.get('name')] = (state, float(tc.get('time') or 0))
           print()
-          print('## Expected reds, method by method')
+          print('## Recovered methods, method by method')
           print()
-          for name in sorted(EXPECTED):
-              if name in seen:
-                  print('- red %s - %s, %d attempts' % (name, seen[name][0], seen[name][1]))
-          if went_green:
-              for name in went_green:
+          for name in sorted(RECOVERED):
+              if name in seen and seen[name][0] == 'passed':
+                  print('- green %s - %.3fs, recovered by run %s' % (name, seen[name][1], RECOVERED[name]))
+          missing = [n for n in sorted(RECOVERED) if n not in seen or seen[n][0] == 'skipped']
+          red_again = [n for n in sorted(RECOVERED) if n in seen and seen[n][0] == 'failed']
+          if missing:
+              for n in missing:
                   print()
-                  print('**EXPECTED RED NOW GREEN: %s** passed. The harness changed, or the defect was fixed.' % name)
-              print()
-              print('This check and its note exist to be deleted when that happens - confirm the change, then remove the')
-              print('check, the note and the four-method list in one commit.')
-              sys.exit(1)
-          if new_red:
-              for name in new_red:
+                  print('**RECOVERED METHOD DID NOT RUN: %s** - absent from the XML, or skipped.' % n)
+          if red_again:
+              for n in red_again:
                   print()
-                  print('**NEW RED OUTSIDE THE KNOWN FOUR: %s**.' % name)
+                  print('**RECOVERED METHOD REGRESSED: %s** - it is red again.' % n)
+          if missing or red_again:
               print()
-              print('This is not the known defect. Investigate before touching the expected list.')
+              print('These four are green since 47704711124, where the in-loop flush applied the snapshot pending set the')
+              print('composition leaves behind. A missing one means the test was deleted, renamed or skipped. A red one')
+              print('means KpIdleFlush no longer clears it, and the 60-second spin is back for that method.')
               sys.exit(1)
-          if wrong_shape:
-              for p in wrong_shape:
-                  print()
-                  print('**KNOWN RED CHANGED SHAPE: %s**' % p)
-              print()
-              print('It is still red, but not the way it was recorded, so the mechanism moved. Investigate before touching')
-              print('the band or the exception type.')
-              sys.exit(1)
-          print('The four recorded reds failed as recorded, and nothing else did.')
+          print()
+          print('All four recovered methods ran and passed.')
           PY
 
       - name: Save Robolectric Maven cache
