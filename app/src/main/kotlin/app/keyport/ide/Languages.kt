@@ -33,6 +33,8 @@ class LangSpec(
     val outline: String = id,
     /** Which local diagnostics apply. */
     val checker: Checker = Checker.NONE,
+    /** What the status bar calls it. */
+    val display: String,
 ) {
     enum class Checker { NONE, BRACKETS, JSON, PYTHON }
 }
@@ -41,34 +43,34 @@ object Languages {
     /** Every scope that has a grammar in assets/textmate, and nothing else. */
     val all: List<LangSpec> = listOf(
         LangSpec("source.python", "python", listOf("py", "pyw", "pyi"), lineComment = "#",
-            blockComment = "\"\"\"" to "\"\"\"", checker = LangSpec.Checker.PYTHON),
+            blockComment = "\"\"\"" to "\"\"\"", checker = LangSpec.Checker.PYTHON, display = "Python"),
         LangSpec("source.kotlin", "kotlin", listOf("kt", "kts"), lineComment = "//",
-            blockComment = "/*" to "*/", checker = LangSpec.Checker.BRACKETS),
+            blockComment = "/*" to "*/", checker = LangSpec.Checker.BRACKETS, display = "Kotlin"),
         LangSpec("source.java", "java", listOf("java"), lineComment = "//",
-            blockComment = "/*" to "*/", checker = LangSpec.Checker.BRACKETS),
+            blockComment = "/*" to "*/", checker = LangSpec.Checker.BRACKETS, display = "Java"),
         LangSpec("source.js", "javascript", listOf("js", "jsx", "mjs", "cjs"), lineComment = "//",
-            blockComment = "/*" to "*/", outline = "js", checker = LangSpec.Checker.BRACKETS),
+            blockComment = "/*" to "*/", outline = "js", checker = LangSpec.Checker.BRACKETS, display = "JavaScript"),
         LangSpec("source.ts", "javascript", listOf("ts", "tsx", "mts", "cts"), lspId = "typescript",
-            lineComment = "//", blockComment = "/*" to "*/", outline = "js", checker = LangSpec.Checker.BRACKETS),
-        LangSpec("source.json", "json", listOf("json", "jsonc"), checker = LangSpec.Checker.JSON),
+            lineComment = "//", blockComment = "/*" to "*/", outline = "js", checker = LangSpec.Checker.BRACKETS, display = "TypeScript"),
+        LangSpec("source.json", "json", listOf("json", "jsonc"), checker = LangSpec.Checker.JSON, display = "JSON"),
         LangSpec("source.c", "c", listOf("c", "h"), lineComment = "//", blockComment = "/*" to "*/",
-            checker = LangSpec.Checker.BRACKETS),
+            checker = LangSpec.Checker.BRACKETS, display = "C"),
         LangSpec("source.cpp", "cpp", listOf("cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "ino"),
-            lineComment = "//", blockComment = "/*" to "*/", outline = "c", checker = LangSpec.Checker.BRACKETS),
+            lineComment = "//", blockComment = "/*" to "*/", outline = "c", checker = LangSpec.Checker.BRACKETS, display = "C++"),
         LangSpec("source.go", "go", listOf("go"), lineComment = "//", blockComment = "/*" to "*/",
-            checker = LangSpec.Checker.BRACKETS),
+            checker = LangSpec.Checker.BRACKETS, display = "Go"),
         LangSpec("source.rust", "rust", listOf("rs"), lineComment = "//", blockComment = "/*" to "*/",
-            checker = LangSpec.Checker.BRACKETS),
-        LangSpec("source.yaml", "yaml", listOf("yaml", "yml"), lineComment = "#"),
-        LangSpec("source.toml", "toml", listOf("toml"), names = listOf("Cargo.lock", "Pipfile"), lineComment = "#"),
-        LangSpec("source.sql", "sql", listOf("sql"), lineComment = "--", blockComment = "/*" to "*/"),
+            checker = LangSpec.Checker.BRACKETS, display = "Rust"),
+        LangSpec("source.yaml", "yaml", listOf("yaml", "yml"), lineComment = "#", display = "YAML"),
+        LangSpec("source.toml", "toml", listOf("toml"), names = listOf("Cargo.lock", "Pipfile"), lineComment = "#", display = "TOML"),
+        LangSpec("source.sql", "sql", listOf("sql"), lineComment = "--", blockComment = "/*" to "*/", display = "SQL"),
         LangSpec("source.dockerfile", "dockerfile", listOf("dockerfile"),
-            names = listOf("Dockerfile", "Containerfile"), lineComment = "#", outline = "docker"),
-        LangSpec("source.shell", "shell", listOf("sh", "bash", "zsh"), lineComment = "#"),
-        LangSpec("text.xml", "xml", listOf("xml", "svg"), blockComment = "<!--" to "-->"),
-        LangSpec("text.html.basic", "html", listOf("html", "htm"), blockComment = "<!--" to "-->"),
-        LangSpec("source.css", "css", listOf("css"), blockComment = "/*" to "*/"),
-        LangSpec("text.html.markdown", "markdown", listOf("md", "markdown"), blockComment = "<!--" to "-->"),
+            names = listOf("Dockerfile", "Containerfile"), lineComment = "#", outline = "docker", display = "Dockerfile"),
+        LangSpec("source.shell", "shell", listOf("sh", "bash", "zsh"), lineComment = "#", display = "Shell"),
+        LangSpec("text.xml", "xml", listOf("xml", "svg"), blockComment = "<!--" to "-->", display = "XML"),
+        LangSpec("text.html.basic", "html", listOf("html", "htm"), blockComment = "<!--" to "-->", display = "HTML"),
+        LangSpec("source.css", "css", listOf("css"), blockComment = "/*" to "*/", display = "CSS"),
+        LangSpec("text.html.markdown", "markdown", listOf("md", "markdown"), blockComment = "<!--" to "-->", display = "Markdown"),
     )
 
     private val byScope: Map<String, LangSpec> = all.associateBy { it.scope }

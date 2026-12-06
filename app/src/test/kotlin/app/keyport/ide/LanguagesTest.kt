@@ -78,6 +78,14 @@ class LanguagesTest {
         }
     }
 
+    /** Every language has a name for the status bar, and it is never the raw scope. */
+    @Test fun everyLanguageHasADisplayName() {
+        for (l in Languages.all) {
+            assertTrue("${l.scope} has no display name", l.display.isNotEmpty())
+            assertNotEquals("${l.scope} shows its scope in the status bar", l.scope, l.display)
+        }
+    }
+
     @Test fun everyScopeHasAGrammarEntry() {
         val scopes = Languages.all.map { it.scope }
         assertTrue("table is empty", scopes.isNotEmpty())

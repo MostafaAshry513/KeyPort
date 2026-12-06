@@ -88,28 +88,7 @@ object Syntax {
     /** One lookup, into the language table: the app has exactly one idea of what a file is. */
     fun scopeFor(fileName: String): String? = Languages.scopeFor(fileName)
 
-    fun languageName(scope: String?): String = when (scope) {
-        "source.python" -> "Python"
-        "source.kotlin" -> "Kotlin"
-        "source.java" -> "Java"
-        "source.js" -> "JavaScript"
-        "source.json" -> "JSON"
-        "text.xml" -> "XML"
-        "text.html.basic" -> "HTML"
-        "source.css" -> "CSS"
-        "text.html.markdown" -> "Markdown"
-        "source.shell" -> "Shell"
-        "source.c" -> "C"
-        "source.cpp" -> "C++"
-        "source.go" -> "Go"
-        "source.rust" -> "Rust"
-        "source.ts" -> "TypeScript"
-        "source.yaml" -> "YAML"
-        "source.toml" -> "TOML"
-        "source.sql" -> "SQL"
-        "source.dockerfile" -> "Dockerfile"
-        else -> "Plain text"
-    }
+    fun languageName(scope: String?): String = Languages.forScope(scope)?.display ?: "Plain text"
 
     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
         if (scope == null) return EmptyLanguage()
