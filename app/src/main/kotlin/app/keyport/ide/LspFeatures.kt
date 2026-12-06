@@ -119,6 +119,22 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
 
         /** Rename safety: edits for files other than [uri] would land a partial rename; refuse and name them. */
         class RenamePlan(val current: List<LspTextEdit>?, val otherFiles: List<String>)
+        /**
+         * The text a rename produces: every edit the plan carries for [uri], applied, or null when the plan
+         * carries none for it. The whole plan is applied - applying part of it leaves the old name at the call
+         * sites, which is the defect the F14 rows measure on a device. The decision lives here rather than in
+         * the Activity so a unit test can see it: a truncated plan has to produce a different text.
+         */
+        fun applyRename(text: String, we: WorkspaceEdit?, uri: String): String? {
+            val edits = renamePlan(we, uri).current ?: return null
+            if (edits.isEmpty()) return null
+            return applyEdits(text, edits)
+        }
+
+        /** The text a format produces, or null when the server sent nothing to apply (nothing to format). */
+        fun applyFormat(text: String, edits: List<LspTextEdit>?): String? =
+            if (edits.isNullOrEmpty()) null else applyEdits(text, edits)
+
         fun renamePlan(we: WorkspaceEdit?, uri: String) =
             RenamePlan(we?.changes?.get(uri), we?.changes?.keys?.filter { it != uri }?.sorted() ?: emptyList())
 
