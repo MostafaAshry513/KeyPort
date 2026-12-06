@@ -174,12 +174,17 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 # modal covers the screen the user is looking at - the assertion is right and the observation is of a screen nobody can
 # use. Every row that asserts on a dump takes this precondition first. It duplicates the shared helper's modal guard
 # until that helper is in this branch; when it lands, delete this function and its calls.
-dismiss_welcome() { # $1 = dump name
+# Returns 0 when no overlay is in the dump, 1 when one is - and 1 is a PRECONDITION, not a property result: an overlay
+# that will not close and a broken property are different findings, and a row that reports the second when the first is
+# true sends the next reader to the wrong file. Callers gate their assertion on the return code and paste
+# OVERLAY_UP into the evidence column, so a failure names the overlay instead of the feature.
+OVERLAY_UP="PRECONDITION NOT ESTABLISHED: the welcome overlay did not close after 3 taps, nothing below was measured"
+dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is the answer)
   local n=0
   texts "$1" >/dev/null
   while grep -q "Don.t show this again" "$OUT/$1.xml"; do
-    [ $n -ge 3 ] && { echo "  welcome overlay still up after 3 taps"; return 1; }
-    tapt "${1}_w$n" "Don.t show this again" || return 1
+    [ $n -ge 3 ] && { echo "  $OVERLAY_UP (dump $1)" >&2; return 1; }
+    tapt "${1}_w$n" "Don.t show this again" || { echo "  overlay tap failed (dump $1)" >&2; return 1; }
     sleep 2; n=$((n+1)); texts "$1" >/dev/null
   done
   return 0
@@ -324,29 +329,29 @@ CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete; key enter; sleep 1
 G=$(texts s80 | grep -c 'os.getcwd'); res F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" $([ "$G" -gt 0 ] && echo 1 || echo 0) "os.getcwd nodes: $G"
 # F11 diagnostics (pyflakes) + Problems list
-saf_open d.py 4; dismiss_welcome s81pre; sleep 8; cshift m; sleep 3; shot 81-problems
+saf_open d.py 4; PRE=$(dismiss_welcome s81pre); sleep 8; cshift m; sleep 3; shot 81-problems
 # A problems row renders as "E <line>:<col>  <message>", so the count cannot be satisfied by the source text on screen.
 P=$(grep -cE 'text="E [0-9]+:[0-9]+.*undefined' "$OUT/s81.xml")
-res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$P" -gt 0 ] && echo 1 || echo 0) "problem rows: $P"
+res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$PRE" = 0 ] && [ "$P" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $P"
 # F11 local diagnostics, JSON and brackets. Both messages are produced by the checker and appear nowhere in the file,
 # so a dead dispatch cannot satisfy them: before the language table landed, Diagnostics.check returned emptyList()
 # for every file and these two rows were the only thing that would have said so.
 dl broken.json '{"a": }\n'
-saf_open broken.json 6; dismiss_welcome s97apre; adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97a-problems-json; texts s97a >/dev/null
+saf_open broken.json 6; PRE=$(dismiss_welcome s97apre); adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97a-problems-json; texts s97a >/dev/null
 PJ=$(grep -cE 'text="E [0-9]+:[0-9]+ +Missing value' "$OUT/s97a.xml")
-res F11 "broken JSON raises a problem: Problems shows 'Missing value', which is not in the source" $([ "$PJ" -gt 0 ] && echo 1 || echo 0) "problem rows: $PJ; see 97a-problems-json.png"
+res F11 "broken JSON raises a problem: Problems shows 'Missing value', which is not in the source" $([ "$PRE" = 0 ] && [ "$PJ" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $PJ; see 97a-problems-json.png"
 dl broken.kt 'fun f() {\n  println(1)\n'
-saf_open broken.kt 6; dismiss_welcome s97bpre; adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97b-problems-bracket; texts s97b >/dev/null
+saf_open broken.kt 6; PRE2=$(dismiss_welcome s97bpre); adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97b-problems-bracket; texts s97b >/dev/null
 PB=$(grep -c "never closed" "$OUT/s97b.xml")
-res F11 "unclosed bracket raises a problem: Problems says \"'{' is never closed\"" $([ "$PB" -gt 0 ] && echo 1 || echo 0) "message nodes: $PB; see 97b-problems-bracket.png"
+res F11 "unclosed bracket raises a problem: Problems says \"'{' is never closed\"" $([ "$PRE2" = 0 ] && [ "$PB" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE2" = 0 ] || echo "$OVERLAY_UP; ")message nodes: $PB; see 97b-problems-bracket.png"
 
 # F13 grammar honesty: a file the table has no grammar for must say so in the status bar. Before this, a .rb file showed
 # "Plain text", which is exactly what a grammar that loaded and produced nothing shows - the same silent-state defect
 # as the truncation. statusline-off.patch removes the naming and this row goes red on it.
 dl notes.rb 'puts 1\n'
-saf_open notes.rb 4; dismiss_welcome s98pre; sleep 2; texts s98 >/dev/null
+saf_open notes.rb 4; PRE3=$(dismiss_welcome s98pre); sleep 2; texts s98 >/dev/null
 NG=$(grep -c "no grammar for .rb" "$OUT/s98.xml")
-res F13 "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$NG" -gt 0 ] && echo 1 || echo 0) "nodes: $NG"
+res F13 "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$PRE3" = 0 ] && [ "$NG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE3" = 0 ] || echo "$OVERLAY_UP; ")nodes: $NG"
 # F14 hover / definition / rename on f.py (caret on hello at line 3)
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
 H=$(texts s82 | grep -c 'Esc closes'); res F14 "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H"
@@ -409,15 +414,15 @@ res F19 "local CRLF file edited and saved via SAF keeps CRLF (bare LF, CRLF, zz:
 saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sleep 4; CP=$(adb exec-out cat /sdcard/Download/cp.txt | od -An -tx1 | tr -s ' ' | tr '\n' ' ')
 res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
 # R01b viewer go-to-line
-saf_open big12.txt 10; dismiss_welcome s92pre; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
-res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$BG" -gt 0 ] && echo 1 || echo 0) "nodes: $BG"
+saf_open big12.txt 10; PRE92=$(dismiss_welcome s92pre); ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
+res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$PRE92" = 0 ] && [ "$BG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")nodes: $BG"
 # Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first 2 MB, read-only, and the
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
 MO=$(grep -c 'read-only' "$OUT/s92.xml")
-res R01b "12 MB file opens in large-file mode: the status bar says read-only" $([ "$MO" -gt 0 ] && echo 1 || echo 0) "read-only nodes: $MO"
+res R01b "12 MB file opens in large-file mode: the status bar says read-only" $([ "$PRE92" = 0 ] && [ "$MO" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")read-only nodes: $MO"
 # The truncation must be on screen for as long as it is in force, not only in a toast after a refused keystroke.
 TR=$(grep -o 'read-only, first 2 of [0-9]* MB' "$OUT/s92.xml" | head -1)
-res R01b "the truncation is on screen before anyone types: status line '${TR:-none}'" $([ -n "$TR" ] && echo 1 || echo 0) "see s92 dump"
+res R01b "the truncation is on screen before anyone types: status line '${TR:-none}'" $([ "$PRE92" = 0 ] && [ -n "$TR" ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")see s92 dump"
 # R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
 LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
 VB=$(LASTV s92); adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
