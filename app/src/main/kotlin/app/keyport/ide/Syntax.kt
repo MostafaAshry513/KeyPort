@@ -110,7 +110,16 @@ object Syntax {
 
     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
         if (scope == null) return EmptyLanguage()
-        val base = TextMateLanguage.create(scope, true)
+        // F13: say which grammar resolved. TextMateLanguage.create throws when the scope has no registered
+        // grammar, so this line is the difference between "the grammar loaded" and "it silently fell back",
+        // and it is the only place the app can answer that question. The exception still propagates as before.
+        val base = try {
+            TextMateLanguage.create(scope, true)
+        } catch (e: Throwable) {
+            android.util.Log.e("KeyPort", "tm: $scope -> not found")
+            throw e
+        }
+        android.util.Log.i("KeyPort", "tm: $scope -> resolved")
         if (scope == "source.python") return PythonLanguage(base, filePath)
         if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
         return base
