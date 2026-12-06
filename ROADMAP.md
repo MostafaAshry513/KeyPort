@@ -225,6 +225,8 @@ file after a rename or a format. Control: `tools/qa/mutations/python-lsp-off.pat
 language client, and with `LSP_OFF=1` every row must fail. NOT covered: "a dead server restarts". Killing the
 embedded pylsp and proving the client restarts it needs a way to kill the Chaquopy interpreter from outside the
 app, which the app does not expose, so that acceptance line is unproven and this row does not count it.
+Also: this line names black, and the app ships autopep8 instead (app/build.gradle.kts installs autopep8 and no
+black), so PY6 proves that Alt+Shift+F formats and saves the file, not that the formatter is black.
 
 ### F15 Snippets with tab stops (1.4 points)
 Acceptance:
