@@ -1,0 +1,117 @@
+package app.keyport.ide
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * SETTLE ARM: does the composition that owns the screen settle at all, and does the product's own pane change that?
+ *
+ * Why this exists: in 47655705690 (kp-vol, the real DiffViewState with diff, status and top as plain @Volatile fields,
+ * so no Compose state is written from any worker) DiffViewZ2PaletteAfterDisposeTest still hung 60.079s at 5,658,788
+ * attempts. Z2's own body composes only PaletteView, and its predecessor class DiffViewZ1EndFillDisposeTest composes
+ * nothing at all - EndFillBody only builds DiffViewState objects and drives handleKey - so the poison is not a
+ * composition the producer left behind. These four cells ask the narrower question: is the composition that cannot
+ * settle DiffView.Content itself?
+ *
+ * Every cell is a single setContent plus waitForIdle, and the datum is the elapsed wall time of that waitForIdle,
+ * printed with the cell's name. A cell that hangs raises AppNotIdleException at 60s and its XML row carries the time.
+ *
+ * Order matters and it is alphabetical, so the controls run first: Pa (Text), Pb (Box), Pc (DiffView.Content with a
+ * diff already delivered), Pd (DiffView.Content whose diff never arrives). Pc is the only cell that reaches
+ * DiffView.kt:202 `SideEffect { s.rows = rows }`, because the diff is in the state before the first composition; kp-vol
+ * already showed the SideEffect is not NECESSARY for the Z2 hang, so Pc can only name it sufficient at most.
+ */
+private fun elapsed(start: Long) = System.currentTimeMillis() - start
+
+private fun stateWithDiff(lines: Int): DiffViewState {
+    val body = (1..lines).joinToString("\n") { "page %03d".format(it) } + "\n"
+    val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })
+    val deadline = System.currentTimeMillis() + 5000
+    while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+    return st
+}
+
+private fun stateWithoutDiff(): DiffViewState {
+    val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Unavailable("no head") }, { "" })
+    val deadline = System.currentTimeMillis() + 5000
+    while (st.status == "Reading HEAD..." && System.currentTimeMillis() < deadline) Thread.sleep(10)
+    return st
+}
+
+/** Pa, the control: a composition with no container, no constraint reading and no product code. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DiffViewZPaControlTextTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun paATextSettles() {
+        val t0 = System.currentTimeMillis()
+        rule.setContent { Text("x") }
+        rule.waitForIdle()
+        println("KPSETTLE cell=pa result=idle ms=" + elapsed(t0))
+    }
+}
+
+/** Pb, the second control: a layout container that reads its own constraints, with nothing inside it. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DiffViewZPbControlBoxTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun pbABoxSettles() {
+        val t0 = System.currentTimeMillis()
+        rule.setContent { Box(Modifier.fillMaxSize()) }
+        rule.waitForIdle()
+        println("KPSETTLE cell=pb result=idle ms=" + elapsed(t0))
+    }
+}
+
+/** Pc, the subject with content: the real pane, its diff already in the state before the first composition. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DiffViewZPcContentWithDiffTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun pcThePaneSettlesWithADiff() {
+        val st = stateWithDiff(60)
+        println("KPSETTLE cell=pc diffRows=" + (st.diff?.rows?.size ?: -1) + " threads=" + kpDiffCount())
+        val t0 = System.currentTimeMillis()
+        rule.setContent { DiffView.Content(st) }
+        rule.waitForIdle()
+        println("KPSETTLE cell=pc result=idle ms=" + elapsed(t0) + " rows=" + st.rows + " top=" + st.top)
+        st.dispose()
+        println("KPSETTLE cell=pc threadsAfter=" + waitForKpDiffZero())
+    }
+}
+
+/** Pd, the subject without content: the same pane while its diff never arrives, which is the branch kp-vol composes. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DiffViewZPdContentNoDiffTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun pdThePaneSettlesWithNoDiff() {
+        val st = stateWithoutDiff()
+        println("KPSETTLE cell=pd diffNull=" + (st.diff == null) + " status=" + st.status + " threads=" + kpDiffCount())
+        val t0 = System.currentTimeMillis()
+        rule.setContent { DiffView.Content(st) }
+        rule.waitForIdle()
+        println("KPSETTLE cell=pd result=idle ms=" + elapsed(t0) + " rows=" + st.rows)
+        st.dispose()
+        println("KPSETTLE cell=pd threadsAfter=" + waitForKpDiffZero())
+    }
+}
