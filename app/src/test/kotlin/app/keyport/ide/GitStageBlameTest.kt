@@ -160,6 +160,46 @@ class GitStageBlameTest {
         assertTrue("the other hunk is still in the index", staged.contains("line 17 STAGED"))
     }
 
+
+    /**
+     * Two changes four lines apart: `git diff -U0` calls them two hunks, `git diff -U3` calls them one. The hunk
+     * numbers the pane and [GitRemote.hunks] agree on come from -U0, so the patch that gets applied has to be cut
+     * from the same -U0 diff. Cut from -U3 instead and index 0 is the merged hunk: the commit takes BOTH changes
+     * while the caller asked for one, which is the whole defect this row exists to prevent.
+     */
+    @Test fun aFileWithTwoCloseChangesStillStagesOnlyTheChosenOne() {
+        val repo = Repo("close")
+        repo.write("c.txt", lines(20))
+        repo.commitAll("base")
+        repo.write("c.txt", lines(20).replace("line 5\n", "line 5 A\n").replace("line 9\n", "line 9 B\n"))
+        assertEquals("two hunks at -U0, or this case means nothing",
+            2, repo.remote().hunks(repo.root.path, "c.txt").size)
+        assertEquals("and one merged hunk at -U3, which is why the patch cannot come from there",
+            1, GitParse.parseHunks(repo.git("diff --no-color -U3 -- c.txt")).size)
+        repo.remote().stageHunks(repo.root.path, "c.txt", setOf(0))
+        repo.commitStaged("only the first of two close changes")
+
+        val inCommit = repo.fileAt("HEAD", "c.txt")
+        assertTrue("the chosen change is in the commit", inCommit.contains("line 5 A"))
+        assertFalse("the change four lines below must not be dragged in with it", inCommit.contains("line 9 B"))
+        assertTrue("the other change is still in the working tree", repo.read("c.txt").contains("line 9 B"))
+    }
+
+    /** The same file, the other index: the second close change stages on its own. */
+    @Test fun theSecondOfTwoCloseChangesStagesOnItsOwn() {
+        val repo = Repo("close2")
+        repo.write("c.txt", lines(20))
+        repo.commitAll("base")
+        repo.write("c.txt", lines(20).replace("line 5\n", "line 5 A\n").replace("line 9\n", "line 9 B\n"))
+        repo.remote().stageHunks(repo.root.path, "c.txt", setOf(1))
+        repo.commitStaged("only the second of two close changes")
+
+        val inCommit = repo.fileAt("HEAD", "c.txt")
+        assertTrue("the chosen change is in the commit", inCommit.contains("line 9 B"))
+        assertFalse("the first change must not come with it", inCommit.contains("line 5 A"))
+        assertTrue("the first change is still in the working tree", repo.read("c.txt").contains("line 5 A"))
+    }
+
     // ---- blame ---------------------------------------------------------------------------------------------
 
     /** The property: a line is attributed to the commit that wrote it, not to the newest commit in the file. */
