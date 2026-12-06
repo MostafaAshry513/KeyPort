@@ -69,6 +69,11 @@ alone, and `Persist.Meta` (Persist.kt:21) carries `diskMtime`, `remoteMtime` and
 file on the server comes back as UTF-8 and saves with a plain "Uploaded". A row's precondition is the same discipline
 in the harness: it exists because a row must prove it reached its subject before it judges it.
 
+The same rule applies to what is on the remote rather than in the tree: a claim about a branch or a commit comes from
+`git fetch`, a clone or the API, never from a rendered page. A cached page render answered `commits/main` with a sha
+main had already moved past, three times in a row, and agreed with itself every time; `git fetch` had the real one.
+A tool that repeats the same stale answer is not corroboration - it is the same read twice.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
