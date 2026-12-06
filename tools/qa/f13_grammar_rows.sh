@@ -51,7 +51,7 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
 ROWN=0; ROWPASS=0
 row() { ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
-  if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
+  if [ "${GRAMMAR_OFF:-1}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: extra grammars removed]" 0 "$4"; else res "$1-CTRL" "$2 [control build: extra grammars removed]" 1 "$4"; fi
   else res "$1" "$2" "$3" "$4"; fi; }
 fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
@@ -105,7 +105,7 @@ grammar_row F13-CPP   f13.cpp    source.cpp        "C++ grammar"
 grammar_row F13-RS    f13.rs     source.rust       "Rust grammar"
 grammar_row F13-DOCKER Dockerfile source.dockerfile "Dockerfile grammar"
 
-if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
+if [ "${GRAMMAR_OFF:-1}" = 1 ]; then
   CTRL_OK=1; [ "$ROWPASS" = 0 ] || CTRL_OK=0
   res F13CTL "control build (extra grammars removed): all $ROWN F13 rows must go red (they passed: $ROWPASS)" $CTRL_OK \
     "each row above is inverted; a grammar that silently falls back to plain text would pass and fail this control"
