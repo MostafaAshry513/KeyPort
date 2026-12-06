@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.AfterClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -43,6 +44,41 @@ class DenyProvider : ContentProvider() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S11Test {
+    companion object {
+        /**
+         * S11Test is the only class in this suite that leaves a pending global-snapshot write behind: flipwhere read
+         * false at Chrome's and DFE's @AfterClass (both at snapshotId 108) and true at this class's @AfterClass
+         * (snapshotId 146). Applying it here, where it is produced, is what lets the compose classes after it settle:
+         * their entry idle at ComposeUiTest.android.kt:326 is pinned by Snapshot.current.hasPendingChanges(), which is
+         * process-wide and survives the fresh environment each rule builds. Without this, thirteen of the suite's
+         * failures are pre-body idle timeouts.
+         *
+         * Twice, with a 16ms looper drain between: the first reading proves a write had landed by then, not that no
+         * later one can. Nothing drains the paused looper after this teardown for the rest of the run, so the only
+         * late arrival possible is a live non-daemon thread writing mutableStateOf from its own thread, and the second
+         * flush catches that instead of silently missing it.
+         *
+         * @AfterClass is safe for Snapshot access - it runs inside sandbox.runOnMainThread long after Robolectric's
+         * AndroidTestEnvironment exists. @BeforeClass is not: it runs before setUpApplicationState and initializes
+         * android.os.Looper outside it (ExceptionInInitializerError, run 47689246722), which poisons any filtered run.
+         *
+         * Liveness trade: if this class throws before @AfterClass, the flush stops happening and the compose classes
+         * after it hang again. That would look like a regression in the flush and is a failure in S11Test.
+         */
+        @JvmStatic
+        @AfterClass
+        fun kpFlushAtClassEnd() {
+            KpFlush.run("S11Test-flush1")
+            try {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                    .idleFor(java.time.Duration.ofMillis(16))
+            } catch (e: Throwable) {
+                println("KPFLUSH S11Test drain THREW ${e::class.java.name}: ${e.message}")
+            }
+            KpFlush.run("S11Test-flush2")
+        }
+    }
+
     private fun field(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)
 
     private fun docsOf(a: MainActivity): List<Pair<String, String>> {
