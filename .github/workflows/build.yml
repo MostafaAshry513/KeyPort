@@ -433,21 +433,28 @@ jobs:
               root = ET.parse(path).getroot()
               cls = root.get('name') or ''
               for tc in root.iter('testcase'):
+                  # A SKIPPED TESTCASE IS NOT A PASSING ONE. It reaches the XML, so a presence check alone would call it
+                  # recovered; @Ignore on one of these four is exactly how a regression would arrive quietly.
                   results[(cls, tc.get('name'))] = (
-                      tc.find('failure') is not None or tc.find('error') is not None
+                      'skipped' if tc.find('skipped') is not None
+                      else 'failed' if (tc.find('failure') is not None or tc.find('error') is not None)
+                      else 'passed'
                   )
           missing_recovered = []
           regressed_recovered = []
           for cls, methods in sorted(RECOVERED.items()):
               for m in methods:
-                  if (cls, m) not in results:
-                      missing_recovered.append('%s.%s' % (cls, m))
-                  elif results[(cls, m)]:
+                  state = results.get((cls, m))
+                  if state is None:
+                      missing_recovered.append('%s.%s (not in the XML)' % (cls, m))
+                  elif state == 'skipped':
+                      missing_recovered.append('%s.%s (skipped)' % (cls, m))
+                  elif state == 'failed':
                       regressed_recovered.append('%s.%s' % (cls, m))
           if missing_recovered or regressed_recovered:
               for n in missing_recovered:
                   print()
-                  print('**RECOVERED METHOD DID NOT RUN: %s** - it is not in this run XML at all.' % n)
+                  print('**RECOVERED METHOD DID NOT RUN: %s** - absent from the XML, or skipped.' % n)
               for n in regressed_recovered:
                   print()
                   print('**RECOVERED METHOD REGRESSED: %s** - it is red again.' % n)
@@ -561,20 +568,23 @@ jobs:
               root = ET.parse(path).getroot()
               cls = (root.get('name') or '').split('.')[-1]
               for tc in root.iter('testcase'):
-                  failed = tc.find('failure') is not None or tc.find('error') is not None
-                  seen[cls + '.' + tc.get('name')] = (failed, float(tc.get('time') or 0))
+                  # Same rule as the census: present is not the same as ran, and a skipped method is not a green one.
+                  state = ('skipped' if tc.find('skipped') is not None
+                           else 'failed' if (tc.find('failure') is not None or tc.find('error') is not None)
+                           else 'passed')
+                  seen[cls + '.' + tc.get('name')] = (state, float(tc.get('time') or 0))
           print()
           print('## Recovered methods, method by method')
           print()
           for name in sorted(RECOVERED):
-              if name in seen and not seen[name][0]:
+              if name in seen and seen[name][0] == 'passed':
                   print('- green %s - %.3fs, recovered by run %s' % (name, seen[name][1], RECOVERED[name]))
-          missing = [n for n in sorted(RECOVERED) if n not in seen]
-          red_again = [n for n in sorted(RECOVERED) if n in seen and seen[n][0]]
+          missing = [n for n in sorted(RECOVERED) if n not in seen or seen[n][0] == 'skipped']
+          red_again = [n for n in sorted(RECOVERED) if n in seen and seen[n][0] == 'failed']
           if missing:
               for n in missing:
                   print()
-                  print('**RECOVERED METHOD DID NOT RUN: %s** - it is not in this run XML at all.' % n)
+                  print('**RECOVERED METHOD DID NOT RUN: %s** - absent from the XML, or skipped.' % n)
           if red_again:
               for n in red_again:
                   print()
