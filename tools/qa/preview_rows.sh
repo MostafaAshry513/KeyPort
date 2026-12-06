@@ -50,15 +50,18 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+cell() { # evidence text for a table cell: a literal | splits the cell, hides the row from a strict reader
+  printf '%s' "$1" | tr '|' '/'
+}
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 logwait() { local n=$(( ${2:-40} * 3 )); for i in $(seq 1 $n); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 0.3; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
@@ -348,7 +351,7 @@ grep -q 'Rendering preview' "$OUT/pv16e.xml" && PH16=1 || PH16=0
 D16=0; [ "$NH16" = 1 ] && [ "$NT16" = 1 ] && [ "$TI16" = "$HB16" ] && [ "$L39" = 1 ] && [ "$F01" = 1 ] && [ "$PH16" = 0 ] && D16=1
 EV16="passes head=$NH16 tail=$NT16 head_blocks=$HB16 tail_items=$TI16; first block after Home: $F01 (top $TOP16); last block reachable: $L39; stand-in left: $PH16; render_sig=$SIG16 seq=${SEQ16% }"
 if [ "$NH16" = 0 ] || [ "$NT16" = 0 ]; then
-  echo "| PV16 | small document under the head (40 blocks): the whole document in the head, the tail empty, two passes recorded | NO-SIGNAL | no KPPreview parse line, so the pass count and the empty tail cannot be read (not the trace build); $EV16 |" >> "$OUT/results.md"; echo "PV16 NO-SIGNAL $EV16"
+  echo "| PV16 | small document under the head (40 blocks): the whole document in the head, the tail empty, two passes recorded | NO-SIGNAL | no KPPreview parse line, so the pass count and the empty tail cannot be read (not the trace build); $(cell "$EV16") |" >> "$OUT/results.md"; echo "PV16 NO-SIGNAL $EV16"
 else
   res PV16 "small document under the head (40 blocks): the whole document in the head, the tail empty (tail items == head blocks), two passes recorded, first and last block reachable" $D16 "$EV16"
 fi
@@ -379,15 +382,19 @@ adb shell input keyevent 123; waitnode pv17e 'END-OF-DOCUMENT-MARKER' && END17=1
 EV17="press_to_tail_ms=$PRESS2TAIL dump_ms=$DUMP17 in_window=$INWIN; top block at the press: $TOPA; after the tail: $TOPB; stand-in after the tail: $PH17; end marker after a second End: $END17"
 D17=0; [ "$INWIN" = yes ] && [ "$PASTHEAD" = 1 ] && [ "$PH17" = 0 ] && [ "$END17" = 1 ] && D17=1
 if [ "$INWIN" = no ]; then
-  echo "| PV17 | End pressed inside the tail window puts the reader past the head, the tail completes and a second End reaches the document end | NO-SIGNAL | the press landed after the tail line, so the window was missed; $EV17 |" >> "$OUT/results.md"; echo "PV17 NO-SIGNAL $EV17"
+  echo "| PV17 | End pressed inside the tail window puts the reader past the head, the tail completes and a second End reaches the document end | NO-SIGNAL | the press landed after the tail line, so the window was missed; $(cell "$EV17") |" >> "$OUT/results.md"; echo "PV17 NO-SIGNAL $EV17"
 else
   res PV17 "End pressed inside the tail window puts the reader past the head, the tail completes with no stand-in left, and a second End reaches the document end" $D17 "$EV17"
 fi
 key esc
 # v5.1: heap after the whole run, the OOM evidence lives here
-alive && { MI=$(adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|TOTAL PSS|TOTAL:" | tr -s ' ' | tr '\n' ';'); echo "| PV9 | heap after the run (informational) | MEASURE | $MI |" >> "$OUT/results.md"; } || echo "| PV9 | heap after the run (informational) | MEASURE | app not running |" >> "$OUT/results.md"
-echo "| PV15 | preview timing log (informational; only the instrumented trace build prints it) | MEASURE | $(grep -a 'KPPreview' "$OUT/logcat-full.txt" | sed 's/.*KPPreview //' | head -6 | tr '\n' ';') |" >> "$OUT/results.md"
+alive && { MI=$(adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|TOTAL PSS|TOTAL:" | tr -s ' ' | tr '\n' ';'); echo "| PV9 | heap after the run (informational) | MEASURE | $(cell "$MI") |" >> "$OUT/results.md"; } || echo "| PV9 | heap after the run (informational) | MEASURE | app not running |" >> "$OUT/results.md"
+echo "| PV15 | preview timing log (informational; only the instrumented trace build prints it) | MEASURE | $(cell "$(grep -a 'KPPreview' "$OUT/logcat-full.txt" | sed 's/.*KPPreview //' | head -6 | tr '\n' ';')") |" >> "$OUT/results.md"
 echo "--- main-thread stalls in logcat (Skipped frames / ANR):" >> "$OUT/results.md"; grep -a "Skipped [0-9]* frames\|ANR in $PKG" "$OUT/logcat-full.txt" | cut -c1-160 | head -10 >> "$OUT/results.md"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
-if grep -q "| FAIL |" "$OUT/results.md"; then exit 1; fi
+# The verdict column decides, not a grep for the word anywhere in the line: after the cell() sanitiser no
+# evidence text can carry a pipe, and this reads the same third cell the pair check reads.
+if awk -F'|' '/^[ \t]*\|/ { v=$4; gsub(/^[ \t]+|[ \t]+$/, "", v); if (v=="FAIL") f=1 } END { exit !f }' "$OUT/results.md"; then
+  exit 1
+fi
 exit 0
