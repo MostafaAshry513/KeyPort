@@ -24,11 +24,61 @@ class NestedDefTest {
 
     @Test
     fun theNamedCasesAgreeWithOnePass() {
-        agree("list def in head", "- [y]: /B\n\nsee [a][y]\n\n[y]: /A\n", 2)
-        agree("list def in head plus another key", "- [y]: /B\n\nsee [a][y]\n\n[y]: /A\n\n[x]: /X\n", 2)
-        agree("quote def in head", "> [y]: /B\n\nsee [a][y]\n\n[y]: /A\n", 2)
-        agree("shortcut link", "- [y]: /B\n\nsee [y]\n\n[y]: /A\n", 2)
-        agree("link before the def", "- [y]: /B\n\nsee [a][y]\n\nmid\n\n[y]: /A\n", 3)
+        // The strings and cuts are Dev D's CASES.md verbatim, so the cases here and the cases in the review are the
+        // same five documents and not a paraphrase of them.
+        agree("list-def-in-head", "- [y]: /B\n\nsee [a][y]\n\n[y]: /A\n", 2)
+        agree("list-def-in-head-plus-unrelated-def", "- [y]: /B\n\nsee [a][y]\n\n[y]: /A\n\n[x]: /X\n", 2)
+        agree("quote-def-in-head", "> [y]: /B\n\nsee [a][y]\n\n[y]: /A\n", 2)
+        agree("shortcut-link", "- [y]: /B\n\nsee [y]\n\n[y]: /A\n", 2)
+        agree("link-then-paragraph", "- [y]: /B\n\nsee [a][y]\n\nmid\n\n[y]: /A\n", 3)
+    }
+
+    private fun pin(tag: String, doc: String, cut: Int, expected: String) {
+        val head = Markdown.parseHead(doc, cut)
+        val tail = Markdown.parseTail(head)
+        assertEquals("$tag: head+tail must be the shipped renderer's output", expected, (tail.headBlocks + tail.blocks).toString())
+        assertEquals("$tag: the single pass must be the same shipped output", expected, Markdown.parse(doc).toString())
+    }
+
+    /**
+     * The five cases against the exact strings this renderer ships, not only against each other. Agreement alone would
+     * stay green if both sides drifted together, and a test written from prose can assert the wrong direction.
+     *
+     * The link resolves to /A in all five, which is what `parse` and therefore the shipped app already do: with a
+     * line-start definition below the cut, the single pass pre-collects definitions and the nested one loses. By
+     * CommonMark the nested definition is document-wide and the first definition in document order wins, so /B is the
+     * spec answer and /A is a divergence main has always had. This fix is behaviour-neutral: it makes head+tail agree
+     * with what the app ships today. Making `parse` itself spec-correct would flip this output in the shipped app and
+     * is its own decision and its own measurement, not part of this change.
+     */
+    @Test
+    fun theNamedCasesPinTheShippedOutput() {
+        pin(
+            "list-def-in-head", "- [y]: /B\n\nsee [a][y]\n\n[y]: /A\n", 2,
+            "[ListBlock(ordered=false, start=1, tight=true, items=[MdListItem(blocks=[], checked=null)]), " +
+                "Paragraph(spans=[Text(text=see ), Link(children=[Text(text=a)], url=/A, title=null)])]"
+        )
+        pin(
+            "list-def-in-head-plus-unrelated-def", "- [y]: /B\n\nsee [a][y]\n\n[y]: /A\n\n[x]: /X\n", 2,
+            "[ListBlock(ordered=false, start=1, tight=true, items=[MdListItem(blocks=[], checked=null)]), " +
+                "Paragraph(spans=[Text(text=see ), Link(children=[Text(text=a)], url=/A, title=null)])]"
+        )
+        pin(
+            "quote-def-in-head", "> [y]: /B\n\nsee [a][y]\n\n[y]: /A\n", 2,
+            "[BlockQuote(blocks=[]), " +
+                "Paragraph(spans=[Text(text=see ), Link(children=[Text(text=a)], url=/A, title=null)])]"
+        )
+        pin(
+            "shortcut-link", "- [y]: /B\n\nsee [y]\n\n[y]: /A\n", 2,
+            "[ListBlock(ordered=false, start=1, tight=true, items=[MdListItem(blocks=[], checked=null)]), " +
+                "Paragraph(spans=[Text(text=see ), Link(children=[Text(text=y)], url=/A, title=null)])]"
+        )
+        pin(
+            "link-then-paragraph", "- [y]: /B\n\nsee [a][y]\n\nmid\n\n[y]: /A\n", 3,
+            "[ListBlock(ordered=false, start=1, tight=true, items=[MdListItem(blocks=[], checked=null)]), " +
+                "Paragraph(spans=[Text(text=see ), Link(children=[Text(text=a)], url=/A, title=null)]), " +
+                "Paragraph(spans=[Text(text=mid)])]"
+        )
     }
 
     /**
