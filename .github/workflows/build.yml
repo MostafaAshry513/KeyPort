@@ -14,9 +14,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # The probe calls idle() unguarded, which is the one call that can hang. A hung JVM would otherwise sit here for
-    # GitHub's six-hour default and block the queue; an hour is longer than this suite has ever needed.
-    timeout-minutes: 60
+    # Nothing in the probe can hang by design, but a JVM that wedges anyway would sit here for GitHub's six-hour
+    # default and block the queue. The worst measured run on this suite is 17m24s, so 30 minutes is already a net.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 

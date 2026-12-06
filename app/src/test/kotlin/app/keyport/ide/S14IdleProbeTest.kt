@@ -30,9 +30,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - The field is looked up through the superclass chain. Robolectric's paused queue can inherit mMessages from
  *   MessageQueue, and a lookup that searches only the runtime class would fail for a structural reason and read as
  *   a measurement.
- * - The drain is bounded so a re-posting task cannot loop for ever, and idle() is still called once afterwards
- *   without a guard, because that call is the one the watchdog is watching. A conditional call cannot hang, so a
- *   guard there would leave the watchdog nothing to name.
+ * - Nothing here can hang. idle() is never called unguarded: a self-reposting task makes it loop for ever, the test
+ *   never finishes, no XML is written, and the census reports an empty run that measured perfectly well. The bounded
+ *   drain already carries the answer - the cap being reached with the looper still not idle IS "the looper cannot
+ *   reach idle" - so that case is named in its own line and fails with a message saying so.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -72,15 +73,20 @@ class S14IdleProbeTest {
             shadow.runOneTask()
             ran++
         }
-        val drainedFirst = shadow.isIdle
-        println("KPPROBE drained ran=$ran idleAfterDrain=$drainedFirst")
-        // Unconditional on purpose: this is the call that can hang, and the watchdog above exists to name it.
-        shadow.idle()
-        returned.set(true)
         val idle = shadow.isIdle
-        println("KPPROBE ran=$ran idleAfterIdle=$idle nextTask=${shadow.nextScheduledTaskTime}")
+        val capped = !idle && ran >= MAX_TASKS
+        returned.set(true)
+        println("KPPROBE ran=$ran idle=$idle capped=$capped nextTask=${shadow.nextScheduledTaskTime}")
+        if (capped) println("KPPROBE cap reached ran=$ran - the looper never reached idle within $MAX_TASKS tasks")
         report("after")
-        assertTrue("main looper still had work after $ran tasks; see the KPPROBE lines above", idle)
+        assertTrue(
+            if (capped) {
+                "drain cap reached after $ran tasks and the main looper was still not idle - this is the cap branch"
+            } else {
+                "main looper still had work after $ran tasks; see the KPPROBE lines above"
+            },
+            idle,
+        )
     }
 
     /** One pass over the main looper's queue, saying what it read and where it stopped. */
