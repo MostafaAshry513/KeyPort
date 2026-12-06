@@ -279,33 +279,48 @@ jobs:
                       msg = el.get('message') or ''
                       m = re.search(r'after (\d+) attempts', msg)
                       seen[cls + '.' + tc.get('name')] = (el.get('type') or '', int(m.group(1)) if m else -1)
-          problems = []
+          # TWO KINDS OF NEWS, TWO MESSAGES. A reader who sees one message for both will do the wrong thing: one of
+          # these means delete this check, the other means investigate before touching anything.
+          went_green = [n for n in sorted(EXPECTED) if n not in seen]
+          wrong_shape = []
           for name, (kind, lo, hi) in sorted(EXPECTED.items()):
               if name not in seen:
-                  problems.append('%s did not fail' % name)
                   continue
               got_kind, attempts = seen[name]
               if got_kind != kind:
-                  problems.append('%s failed as %s, not %s' % (name, got_kind, kind))
+                  wrong_shape.append('%s failed as %s, not %s' % (name, got_kind, kind))
               if not (lo <= attempts <= hi):
-                  problems.append('%s failed after %d attempts, outside the recorded band %d-%d' % (name, attempts, lo, hi))
-          for name in sorted(set(seen) - set(EXPECTED)):
-              problems.append('%s failed and is not in the recorded set' % name)
+                  wrong_shape.append('%s failed after %d attempts, outside the recorded band %d-%d' % (name, attempts, lo, hi))
+          new_red = sorted(set(seen) - set(EXPECTED))
           print()
           print('## Expected reds, method by method')
           print()
           for name in sorted(EXPECTED):
               if name in seen:
                   print('- red %s - %s, %d attempts' % (name, seen[name][0], seen[name][1]))
-          if problems:
-              for p in problems:
+          if went_green:
+              for name in went_green:
                   print()
-                  print('**EXPECTED REDS CHANGED: %s**' % p)
+                  print('**EXPECTED RED NOW GREEN: %s** passed. The harness changed, or the defect was fixed.' % name)
               print()
-              print('The recorded red is red for a reason this step did not record. Either the mechanism changed or the')
-              print('fix landed; both are news and neither may pass silently.')
+              print('This check and its note exist to be deleted when that happens - confirm the change, then remove the')
+              print('check, the note and the four-method list in one commit.')
               sys.exit(1)
-          print()
+          if new_red:
+              for name in new_red:
+                  print()
+                  print('**NEW RED OUTSIDE THE KNOWN FOUR: %s**.' % name)
+              print()
+              print('This is not the known defect. Investigate before touching the expected list.')
+              sys.exit(1)
+          if wrong_shape:
+              for p in wrong_shape:
+                  print()
+                  print('**KNOWN RED CHANGED SHAPE: %s**' % p)
+              print()
+              print('It is still red, but not the way it was recorded, so the mechanism moved. Investigate before touching')
+              print('the band or the exception type.')
+              sys.exit(1)
           print('The four recorded reds failed as recorded, and nothing else did.')
           PY
 
