@@ -176,6 +176,37 @@ def orphans(script_dir, repo_root):
     return 0
 
 
+GUARD = re.compile(r'\$\{([A-Z][A-Z0-9_]+):-0\}')
+MUTATION = re.compile(r'mutations/[A-Za-z0-9._-]+\.patch')
+CONTROLISH = re.compile(r'(CTRL|CTL|_OFF|CONTROL)')
+
+
+def controls(script_dir):
+    """Per script: the control builds its rows depend on, and the control row ids it emits.
+
+    A row whose green depends on a second build existing is not a result without that build: r06_focus_rows:109
+    cannot tell "Ctrl+2 moved the focus" from "the right pane was already focused" except under FOCUS_OFF.
+    This reports the dependency at SCRIPT level because that is how the harness sets it - the flag is exported
+    for the whole run, not per row.
+    """
+    scripts = sorted(f for f in os.listdir(script_dir) if f.endswith('.sh'))
+    guarded = 0
+    for name in scripts:
+        path = os.path.join(script_dir, name)
+        text = open(path, encoding='utf-8', errors='replace').read()
+        guards = sorted(set(GUARD.findall(text)))
+        muts = sorted(set(MUTATION.findall(text)))
+        ids = [i for i in sorted(set(declared(path))) if CONTROLISH.search(i)]
+        if not (guards or muts or ids):
+            continue
+        guarded += 1
+        print('ROWCOUNT_CONTROL %s guards=%s mutations=%s control_rows=%s'
+              % (name, ','.join(guards) or '-', ','.join(muts) or '-', ' '.join(ids) or '-'))
+    print('ROWCOUNT_CONTROL_SCOPE %d of %d scripts depend on a control build or emit a control row.'
+          % (guarded, len(scripts)))
+    return 0
+
+
 def self_test():
     """The tool must separate a complete run from a run that lost a row."""
     import tempfile
@@ -218,12 +249,15 @@ def main():
     ap.add_argument('--declared')
     ap.add_argument('--by-id', action='store_true')
     ap.add_argument('--orphans', action='store_true')
+    ap.add_argument('--controls', action='store_true')
     ap.add_argument('--repo-root', default='.')
     ap.add_argument('--ids', help='comma separated filter for --by-id')
     ap.add_argument('--summary')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    if a.controls:
+        return controls(a.script_dir)
     if a.orphans:
         return orphans(a.script_dir, a.repo_root)
     if a.by_id:
