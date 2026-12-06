@@ -156,8 +156,7 @@ class DiffViewState(
         message = "${applyVerb}ing..."
         Thread {
             val out = try { apply(line) } catch (e: Throwable) { e.message ?: "failed" }
-            val first = out.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80) ?: ""
-            message = if (first.isEmpty()) "${applyVerb}d" else first
+            message = applyResultMessage(applyVerb, out)
             reload()
         }.start()
     }
