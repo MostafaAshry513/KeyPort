@@ -27,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 class S7Test {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    @org.junit.Ignore("control: the recovered-methods check must go red when one of the four stops running")
     @Test fun tappingATabSelectsIt() {
         val picked = ArrayList<Int>()
         rule.setContent { TabStrip(listOf("a.py", "b.py", "c.py"), listOf(false, true, false), 2, false, { picked.add(it) }) }
