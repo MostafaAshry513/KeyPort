@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,11 +59,6 @@ class DiffViewState(
     // the tests a thread that outlived the case that started it. A single thread serialises the scans and the handle
     // lets a new reload cancel the one it supersedes; the gen counter stays as the belt, cancellation is the brace.
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "kp-diff") }
-
-    // Every write to diff/status happens on this thread's looper, never on the worker: an off-thread write to Compose
-    // state leaves the composition unable to settle (docs/arm-z6.md, docs/arm-fixmain.md). The app already follows
-    // this rule everywhere else - TerminalPane.kt:35 and MainActivity's five sites all post their writes back.
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private var job: java.util.concurrent.Future<*>? = null
 
     init { reload() }
@@ -72,15 +68,11 @@ class DiffViewState(
         job?.cancel(true)
         job = null
         worker.shutdownNow()
-        main.removeCallbacksAndMessages(null)
     }
 
     /** Re-read HEAD and rebuild the rows. Keeps the scroll position so a save does not jump the view. */
     fun reload() {
         val g = ++gen
-        // This write is only safe because every reload() entry point is main-thread: init (the single construction
-        // site), onSaved (inside runOnUiThread) and Ctrl+R in handleKey. A caller from a worker re-opens the defect
-        // the worker publish above exists to close.
         status = "Reading HEAD..."
         job?.cancel(true)
         job = worker.submit(Runnable {
@@ -108,16 +100,16 @@ class DiffViewState(
                     }
                 }
             }
-            // Publish on the main thread, never from this worker. An off-thread assignment to Compose state leaves
-            // the composition unable to settle: measured in docs/arm-z6.md, where the same six diffs on the same
-            // executor idled at 0.058s landing in a plain field and hung at 60.07s landing in mutableStateOf. The
-            // work and the thread are unchanged; the thread the result is published on is the fix.
-            main.post(Runnable {
-                if (g != gen) return@Runnable
+            // Publish through a snapshot, never with a bare field write. A plain assignment to Compose state from
+            // this worker leaves the composition unable to settle: measured in docs/arm-z6.md, where the same six
+            // diffs on the same executor idled at 0.058s landing in a plain field and hung at 60.07s landing in
+            // mutableStateOf. The work and the thread are unchanged; the publication is the fix.
+            Snapshot.withMutableSnapshot {
+                if (g != gen) return@withMutableSnapshot
                 diff = newDiff
                 status = newStatus
                 clampTop()
-            })
+            }
         })
     }
 
