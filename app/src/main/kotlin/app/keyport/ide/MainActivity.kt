@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.view.KeyEvent
 import android.widget.Toast
@@ -262,6 +263,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private var bigViewer by mutableStateOf<BigViewerState?>(null)
     private var diffView by mutableStateOf<DiffViewState?>(null)
     private var snippetSession: SnippetSession? = null
+    private var userSnippetLoad: SnippetLoad? = null
+    private var userSnippetStamp = ""
     private var applyingSnippet = false
     private var problems by mutableStateOf<List<Diag>>(emptyList())
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
@@ -3562,7 +3565,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (back || ed.cursor.isSelected) return false
         val text = doc.content.toString()
         val idx = ed.cursor.left
-        val res = runCatching { SnippetEngine.expandAll(text, idx, Snippets.languageForFile(doc.name), SnippetContext(indentUnit = IndentStyle.unit)) }.getOrNull() ?: return false
+        val lang = Snippets.languageForFile(doc.name)
+        val res = runCatching { SnippetEngine.expandAll(text, idx, lang, SnippetContext(indentUnit = IndentStyle.unit), extra = userSnippetExtras(lang)) }.getOrNull() ?: return false
         val body = res.text.substring(res.replacedStart, res.replacedEnd)
         applyingSnippet = true
         try {
@@ -3577,6 +3581,38 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         selectRange(res.cursor, res.selectionEnd)
         if (res.stops.size <= 1 || ns.finished) snippetSession = null
         return true
+    }
+
+    /**
+     * User snippets. `snippets.json` at the root of the open workspace wins over `filesDir/snippets.json`,
+     * so the file can be edited in the editor itself; both are merged with the workspace file last.
+     * Reloaded only when one of them changes. Never throws: a bad file comes back as a load with reasons.
+     */
+    private fun userSnippetExtras(language: String): List<Snippet> {
+        val wsEntry = workspace?.files?.firstOrNull { !it.isDir && it.path == "snippets.json" }
+        val wsAt = wsEntry?.let { e ->
+            runCatching {
+                contentResolver.query(e.uri, arrayOf(DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getLong(0) else -1L
+                } ?: -1L
+            }.getOrDefault(-1L)
+        } ?: -1L
+        val fallback = java.io.File(filesDir, "snippets.json")
+        val fallbackAt = if (fallback.isFile) fallback.lastModified() else -1L
+        val stamp = "${wsEntry?.docId}|$wsAt|$fallbackAt"
+        if (stamp != userSnippetStamp) {
+            userSnippetStamp = stamp
+            val wsText = wsEntry?.let { e ->
+                runCatching { contentResolver.openInputStream(e.uri)?.use { it.readBytes().decodeToString() } }.getOrNull()
+            }
+            userSnippetLoad = UserSnippets.merge(
+                listOfNotNull(
+                    UserSnippets.load(fallback),
+                    wsText?.let { UserSnippets.parse(it, "snippets.json") },
+                ),
+            )
+        }
+        return userSnippetLoad?.extraFor(language) ?: emptyList()
     }
 
     private fun scheduleLint() {
