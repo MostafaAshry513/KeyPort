@@ -27,6 +27,11 @@ USAGE
     ledger_collect.py --repo OWNER/NAME --ledger FILE [--days 2] [--work-dir DIR] [--dry-run]
     ledger_collect.py --self-test
 
+    --workflows names the workflows that emit row tables. A repository has hundreds of completed runs a
+    day and almost all of them are builds or dispatches with no rows, so the default list is the ones
+    that do, and a workflow that is not on it is counted and printed rather than silently ignored: a new
+    rows workflow shows up as "not on the list" the first night it runs, which is how it gets added.
+
     Exit 0 clean, 1 when the API could not be read, 2 on a self-test failure.
 """
 import argparse
@@ -45,6 +50,27 @@ ROW_FILE = re.compile(r'(^|/)(results\.md|results-[^/]+\.md|apk-check\.txt|[a-z0
 NOT_ROW_FILE = re.compile(r'(^|/)(aggregate\.md|README[^/]*|.*\.json)$')
 HEADER_WORDS = ('row', 'step', 'job', 'feature', 'id', 'check')
 TESTED_BUILD = re.compile(r'Tested build: run (\d+)')
+
+# The workflows whose artifacts carry row tables. Extend it when a new rows workflow lands; the count of
+# skipped runs per workflow is printed at the end so an omission is visible instead of silent.
+ROW_WORKFLOWS = (
+    'KeyPort split QA',
+    'KeyPort full gate',
+    'KeyPort QA gate',
+    'KeyPort multi-script QA',
+    'KeyPort pairwise matrix QA',
+    'KeyPort touch and IME gate',
+    'KeyPort fold QA',
+    'KeyPort landscape QA',
+    'KeyPort control builds',
+    'KeyPort R15a QA',
+    'KeyPort R16a performance QA',
+    'KeyPort release checks (ABI, fresh install, upgrade, ARMv7 packaging)',
+    'KeyPort two-emulator guest check',
+    'KeyPort Maestro human-flow QA',
+    'KeyPort rows (producers for scripts nothing ran)',
+    'QA emulator regression',
+)
 
 
 def parse_rows(text):
@@ -136,11 +162,20 @@ def existing_keys(path):
     return keys
 
 
-def collect(repo, ledger, days, workdir, dry_run, log):
+def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
     runs = list_runs(repo, since)
     log('runs completed since %s: %d' % (since, len(runs)))
+    skipped = {}
+    kept = []
+    for run in runs:
+        if workflows and (run.get('name') or '') not in workflows:
+            skipped[run.get('name') or '(unnamed)'] = skipped.get(run.get('name') or '(unnamed)', 0) + 1
+            continue
+        kept.append(run)
+    runs = kept
+    log('runs on the rows-workflow list: %d' % len(runs))
     keys = existing_keys(ledger)
     shas = {}
     new = []
@@ -191,6 +226,10 @@ def collect(repo, ledger, days, workdir, dry_run, log):
                         new.append(rec)
     log('files parsed: %d, new records: %d, already in the ledger: %d'
         % (parsed_files, len(new), len(keys) - len(new)))
+    if skipped:
+        log('runs skipped, by workflow (not on the rows-workflow list):')
+        for name, n in sorted(skipped.items(), key=lambda kv: -kv[1])[:12]:
+            log('  %-60s %d' % (name, n))
     if dry_run:
         for rec in new[:5]:
             print(json.dumps(rec, sort_keys=True))
@@ -265,6 +304,8 @@ def main(argv):
     ap.add_argument('--days', type=int, default=2, help='how far back to look for completed runs')
     ap.add_argument('--work-dir', default='/tmp/ledger-work')
     ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--workflows', default=','.join(ROW_WORKFLOWS),
+                    help="comma list of workflow names that emit rows; empty means every workflow")
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args(argv[1:])
     if a.self_test:
@@ -274,7 +315,8 @@ def main(argv):
     def log(msg):
         print(msg, flush=True)
     try:
-        collect(a.repo, a.ledger, a.days, a.work_dir, a.dry_run, log)
+        wf = tuple(x.strip() for x in a.workflows.split(',') if x.strip())
+        collect(a.repo, a.ledger, a.days, a.work_dir, a.dry_run, log, wf)
     except RuntimeError as e:
         log('ERROR %s' % e)
         return 1
