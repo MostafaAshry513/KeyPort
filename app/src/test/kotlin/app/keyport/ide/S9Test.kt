@@ -55,6 +55,7 @@ class S9Test {
 
     @Test fun ctrlBacktickMovesFocusToTerminalAndTextFollows() {
         val a = rule.activity
+        KpDrain.drain(rule, "S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows")
         rule.waitForIdle()
         assertEquals("EDITOR", focusOf(a))
         key(KeyEvent.KEYCODE_GRAVE, CTRL)

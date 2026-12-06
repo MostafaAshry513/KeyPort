@@ -83,8 +83,11 @@ class S7Test {
 
     @Test fun tappingATabSelectsIt() {
         val picked = ArrayList<Int>()
+        KpDrain.drain(rule, "S7Test.tappingATabSelectsIt")
         rule.setContent { TabStrip(listOf("a.py", "b.py", "c.py"), listOf(false, true, false), 2, false, { picked.add(it) }) }
+        KpDrain.drain(rule, "S7Test.tappingATabSelectsIt")
         rule.onNodeWithText("a.py", useUnmergedTree = true).performClick()
+        KpDrain.drain(rule, "S7Test.tappingATabSelectsIt")
         rule.onNodeWithText("\u25CF b.py", useUnmergedTree = true).performClick()
         assertEquals(listOf(0, 1), picked)
     }
