@@ -58,28 +58,47 @@ jobs:
         env:
           ONLY: ${{ inputs.only }}
           SKIP_MUTATIONS: ${{ inputs.skip_mutations }}
+          REF: ${{ inputs.ref }}
         run: |
           python3 - <<'PY'
           import json, os
+          # script, patches, guards, why_no_guard, ref
+          # ref names the tree an entry was written for, and empty means any tree that carries its files.
+          # A dispatch runs only the entries written for its own ref, so a main dispatch cannot be judged by
+          # a branch's files and a branch dispatch cannot quietly skip one of its own entries.
           entries = [
-            # script, patches, guards, why_no_guard
-            ('f19_rows.sh', '', '', ''),
-            ('python_lsp_rows.sh', '', '', ''),
-            ('f19_rows.sh', 'tools/qa/mutations/eol-normalise.patch', 'EOL_OFF=1', ''),
-            ('f19_rows.sh', 'tools/qa/mutations/bom-add.patch', 'BOM_OFF=1', ''),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', ''),
+            ('python_lsp_rows.sh', '', '', '', ''),
+            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', ''),
             ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
-             'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists'),
+             'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists',
+             'kp-dev-e-f14-rows'),
             ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
-             'the mutation changes what PY6C measures; no row is inverted, so no guard exists'),
+             'the mutation changes what PY6C measures; no row is inverted, so no guard exists',
+             'kp-dev-e-f14-rows'),
+            ('f19_rows.sh', '', '', '', 'kp-f19-roundtrip'),
+            ('f19_rows.sh', 'tools/qa/mutations/eol-normalise.patch', 'EOL_OFF=1', '', 'kp-f19-roundtrip'),
+            ('f19_rows.sh', 'tools/qa/mutations/bom-add.patch', 'BOM_OFF=1', '', 'kp-f19-roundtrip'),
+            ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows'),
+            ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
+             'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
+             'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
+             'kp-r03-tab-rows'),
           ]
           only = os.environ.get('ONLY', '').strip()
           skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
+          tree = os.environ.get('REF', '').strip()
+          # An entry written for another ref is not this tree's business: it is reported and skipped, not
+          # failed, because its files are legitimately absent here. A file missing from the ref an entry DOES
+          # name is still a hard failure in the preflight below.
+          for e in entries:
+              if e[4] and e[4] != tree:
+                  print('skip (written for %s, not %s): %s %s' % (e[4], tree, e[0], e[1] or '(no mutation)'))
           kept = [e for e in entries
-                  if (not only or e[0] == only) and (not skip or not e[1])]
+                  if (not e[4] or e[4] == tree)
+                  and (not only or e[0] == only) and (not skip or not e[1])]
           if not kept:
               raise SystemExit('no matrix entry matches only=%r skip_mutations=%r' % (only, skip))
-          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w) for s, p, g, w in kept]
+          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w, ref=r) for s, p, g, w, r in kept]
           print('entries: %d of %d' % (len(inc), len(entries)))
           for e in inc:
               print('  %-20s %-45s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-'))
