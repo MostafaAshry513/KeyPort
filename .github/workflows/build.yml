@@ -224,6 +224,7 @@ jobs:
       # DFE+S7 green). If it ever comes back green, the poison is gone and this row and its note go with it.
       - name: Known-red row, compose classes after the pair
         id: knownred
+        if: false   # read-only branch: the census XML must survive to the upload
         continue-on-error: true
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -235,7 +236,7 @@ jobs:
             --tests '*ChromeScreenshotTest' --tests '*DiffViewEndFillTest' --tests '*S7Test'
 
       - name: Known-red row report
-        if: always()
+        if: false
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import glob, xml.etree.ElementTree as ET
