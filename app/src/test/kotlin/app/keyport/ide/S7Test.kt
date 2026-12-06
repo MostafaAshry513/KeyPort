@@ -11,10 +11,12 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +32,20 @@ import org.robolectric.shadows.ShadowPausedLooper
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S7Test {
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun kpClassStart() {
+            kpSnap("beforeclass-pre")
+            try {
+                Snapshot.sendApplyNotifications()
+                kpSnap("beforeclass-post")
+            } catch (e: Throwable) {
+                kpSnapLine("KP_SNAP beforeclass-post THREW ${e::class.java.name}: ${e.message}")
+            }
+        }
+    }
+
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     /**
@@ -39,6 +55,7 @@ class S7Test {
      */
     @Before
     fun probeWhatThePrefixLeftBehind() {
+        kpSnap("before")
         val stacks = Thread.getAllStackTraces()
         val waiters = stacks.entries.filter { e ->
             e.value.any { f -> f.className.startsWith("app.keyport") && f.methodName.contains("onCreate\$lambda") }
@@ -166,4 +183,30 @@ class S7Test {
         assertTrue("clear works: $out", out.contains("\u001b[H\u001b[2J") || out.contains("\u001b[2J") || out.contains("\u001b[H"))
         assertTrue(out.trimEnd().endsWith("done"))
     }
+}
+
+/**
+ * Snapshot state at class start, after sendApplyNotifications(), and at @Before, written to a FILE because a hung
+ * class loses its stdout. The workflow uploads arm-status/kp-snapshot.txt with if: always().
+ */
+private fun kpSnapLine(line: String) {
+    println(line)
+    try {
+        val f = java.io.File(System.getenv("GITHUB_WORKSPACE") ?: ".", "arm-status/kp-snapshot.txt")
+        f.parentFile?.mkdirs()
+        f.appendText(line + "\n")
+    } catch (e: Throwable) {
+        println("KP_SNAP_WRITE_FAILED ${e::class.java.name}: ${e.message}")
+    }
+}
+
+private fun kpSnap(tag: String) {
+    val line = try {
+        val cur = Snapshot.current
+        "KP_SNAP $tag pendingChanges=${cur.hasPendingChanges()} snapshotId=${cur.id} " +
+            "threads=${Thread.getAllStackTraces().size} at=${System.currentTimeMillis()}"
+    } catch (e: Throwable) {
+        "KP_SNAP $tag THREW ${e::class.java.name}: ${e.message} at=${System.currentTimeMillis()}"
+    }
+    kpSnapLine(line)
 }
