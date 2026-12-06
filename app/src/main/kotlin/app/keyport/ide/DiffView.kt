@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -77,27 +78,38 @@ class DiffViewState(
         job = worker.submit(Runnable {
             val base = try { head() } catch (e: Throwable) { DiffBase.Unavailable(e.message ?: "cannot read HEAD") }
             if (g != gen) return@Runnable
+            var newDiff: WorkingDiff? = null
+            var newStatus = ""
             when (base) {
                 is DiffBase.Unavailable -> {
-                    diff = null
-                    status = base.reason
+                    newDiff = null
+                    newStatus = base.reason
                 }
                 DiffBase.Binary -> {
-                    diff = WorkingDiff(emptyList(), binary = true, note = "Binary file: no text diff")
-                    status = "Binary file: no text diff"
+                    newDiff = WorkingDiff(emptyList(), binary = true, note = "Binary file: no text diff")
+                    newStatus = "Binary file: no text diff"
                 }
                 else -> {
                     val d = WorkingDiffBuilder.build(if (base is DiffBase.Text) base.text else null, buffer(), context)
                     if (g != gen) return@Runnable
-                    diff = d
-                    status = when {
+                    newDiff = d
+                    newStatus = when {
                         d.binary -> d.note
                         d.empty -> d.note
                         else -> "${d.added} added, ${d.removed} removed" + (if (d.newFile) "  (new file)" else "")
                     }
                 }
             }
-            clampTop()
+            // Publish through a snapshot, never with a bare field write. A plain assignment to Compose state from
+            // this worker leaves the composition unable to settle: measured in docs/arm-z6.md, where the same six
+            // diffs on the same executor idled at 0.058s landing in a plain field and hung at 60.07s landing in
+            // mutableStateOf. The work and the thread are unchanged; the publication is the fix.
+            Snapshot.withMutableSnapshot {
+                if (g != gen) return@withMutableSnapshot
+                diff = newDiff
+                status = newStatus
+                clampTop()
+            }
         })
     }
 
