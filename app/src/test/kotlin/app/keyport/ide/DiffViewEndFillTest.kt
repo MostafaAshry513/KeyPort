@@ -1,8 +1,10 @@
 package app.keyport.ide
 
 import android.view.KeyEvent
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,6 +22,22 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DiffViewEndFillTest {
+    /**
+     * ARM g: measurement, not an experiment. Prints used heap, max heap and the GC count before and after the class
+     * so the memory story can be checked against arithmetic instead of argued about. Gradle keeps test stdout in
+     * the XML artifact, so this shows up beside the failure without any extra reporting.
+     */
+    private fun heap(tag: String) {
+        val rt = Runtime.getRuntime()
+        val gc = java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()
+            .sumOf { it.collectionCount }
+        println("ARM-HEAP $tag used=${(rt.totalMemory() - rt.freeMemory()) / 1024}K max=${rt.maxMemory() / 1024}K gc=$gc")
+    }
+
+    @Before fun heapBefore() = heap("before")
+
+    @After fun heapAfter() = heap("after")
+
     private fun state(lines: Int): DiffViewState {
         val body = (1..lines).joinToString("\n") { "page %03d".format(it) } + "\n"
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })
