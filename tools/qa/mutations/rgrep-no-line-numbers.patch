@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index bd98d37..d31e889 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -3828,7 +3828,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 val pcre = useRegex && remoteFs.exec("sh -c " + shq("echo x | grep -P x >/dev/null 2>&1; echo \$?")).trim().lineSequence().lastOrNull() == "0"
+                 val mode = if (!useRegex) "-F" else if (pcre) "-P" else "-E"
+                 val note = if (useRegex && !pcre) " (grep -P is not available on this server, using -E)" else ""
+-                val out = remoteFs.exec("grep -rIn $mode ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
++                val out = remoteFs.exec("grep -rIl $mode ${if (caseSens) "" else "-i"} --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=__pycache__ -m 5 -- '$esc' ${shq(remoteFs.cwd)} 2>/dev/null | head -80")
+                 val rows = out.lines().mapNotNull { l ->
+                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
+                     val f = m.groupValues[1]; val ln = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null

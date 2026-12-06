@@ -72,7 +72,7 @@ A=$(rd pty3.txt); res GT5 "arithmetic and redirection: echo \$((20+22)) gives '$
 
 # PTY4: ls and a pipeline (HF4)
 rmf pty4.txt; line 'ls /system | wc -l > /sdcard/Download/pty4.txt'; sleep 3
-L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system | wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty4.txt"
+L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system' piped to 'wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty4.txt"
 
 # PTY5: environment variables
 rmf pty5.txt; line 'echo $HOME > /sdcard/Download/pty5.txt'; sleep 2

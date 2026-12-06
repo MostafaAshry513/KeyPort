@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index bd98d37..f791ecd 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -2784,7 +2784,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+         val c = ed.cursor
+         findApply(findField().also { it.open(if (c.isSelected) ed.text.substring(c.left, c.right) else null) })
+         focus = Focus.FIND
+-        runSearch(jump = true)
++        runSearch(jump = false)
+     }
+ 
+     private fun closeBar() {
