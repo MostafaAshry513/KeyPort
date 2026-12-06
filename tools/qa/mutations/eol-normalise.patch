@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt b/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
+index 24b30ec..0784ecb 100644
+--- a/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
++++ b/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
+@@ -127,7 +127,7 @@ object EncodingTools {
+ 
+     /** Re-encode LF text using the original charset, BOM and dominant line ending. */
+     fun encode(text: String, info: EncodingInfo): ByteArray {
+-        val body = if (info.lineEnding == LineEnding.LF) text else text.replace("\n", info.lineEnding.seq)
++        val body = text // QA mutation eol-normalise: a save always writes LF, never the file's own ending
+         val cs = Charset.forName(info.charset)
+         val out = java.io.ByteArrayOutputStream()
+         if (info.bom) BOMS.firstOrNull { it.second == info.charset }?.let { out.write(it.first) }

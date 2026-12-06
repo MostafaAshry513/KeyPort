@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt b/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
+index 24b30ec..d014744 100644
+--- a/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
++++ b/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
+@@ -130,7 +130,7 @@ object EncodingTools {
+         val body = if (info.lineEnding == LineEnding.LF) text else text.replace("\n", info.lineEnding.seq)
+         val cs = Charset.forName(info.charset)
+         val out = java.io.ByteArrayOutputStream()
+-        if (info.bom) BOMS.firstOrNull { it.second == info.charset }?.let { out.write(it.first) }
++        if (true) BOMS.firstOrNull { it.second == info.charset }?.let { out.write(it.first) } // QA mutation bom-add: a save always writes a BOM
+         val encoded = cs.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
+             .onUnmappableCharacter(CodingErrorAction.REPORT).encode(java.nio.CharBuffer.wrap(body))
+         val chunk = ByteArray(encoded.remaining())

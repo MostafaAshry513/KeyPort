@@ -13,7 +13,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Files | open file (SAF), save, save as, open folder, tree, recent files/folders, Quick Open | y | tree tap | F10, F03, TREE, E1; EF12, EF15 | PASS-run; Save As, Recent folders NONE |
 | VIEW intent | open with KeyPort, cold/warm, session race, unreadable uri | - | - | r15a_rows, qa_touch TV0-TV4 | FAIL/unknown (see R15a), ROW |
 | Large files | 2 MB light mode, 12 MB read-only viewer, goto in viewer | y | - | R01, R01b | PASS-run |
-| Encoding / line endings | CRLF keep, windows-1252, reopen with encoding, LF/CRLF commands | y | - | F19; commands NONE | partial |
+| Encoding / line endings | CRLF keep, windows-1252, reopen with encoding, LF/CRLF commands | y | - | F19 (f19_rows.sh: CRLF, LF, BOM, no-BOM, mixed, edit); commands NONE | partial |
 | Settings | settings.json, keybindings.json, theme, font size, tab size, insertSpaces, wordWrap, autosave | y | - | F17, F20, R08; qa_features EF16-EF18; fontSize/tabSize effects NONE | partial |
 | Themes | cycle (Ctrl+Alt+T), lazy themes | y | - | F17, R16a | PASS-run (cycle) |
 | Fold | fold/unfold, all, wrap interaction, panes | y | gutter tap | fold_rows FOLD0-14 | PASS-run (30e); needs rerun on later builds |

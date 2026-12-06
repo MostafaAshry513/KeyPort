@@ -28,7 +28,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | F16 markdown preview | Ctrl+Shift+V renders | y | - | - | F15 (md preview row) |
 | F17 settings.json live apply | Ctrl+,, autosave, keys | y | - | - | F17 x2, EF17, EF18 |
 | F18 bracket jump, outline | Ctrl+Shift+\\ | y | - | - | F18 |
-| F19 encoding and CRLF | byte-exact save, windows-1252 | y | - | y | F19 x2, F12 |
+| F19 encoding and CRLF | byte-exact save, windows-1252 | y | - | y | F19 x2, F12, F19-ROUNDTRIP + F19-EDIT (f19_rows.sh) |
 | F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20 x2, HF2, HF3, MA09 |
 | F21 emulator build, logcat | install, KeyPort tag lines | y | - | - | F21 x2 |
 | F22 CI and release | every push builds, gate runs | - | - | - | build.yml, qa-gate.yml |
