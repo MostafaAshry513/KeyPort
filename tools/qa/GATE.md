@@ -63,11 +63,14 @@ Before asserting that something is or is not done, name every place that could d
 checked, because tonight's dead claims all died the same way: a behaviour decided in more than one place, reported
 from one of them. The remote open path looks like it never sets an encoding (MainActivity.kt:3128 builds the Doc with
 `remote` and `remoteMtime` only) and it does set one two calls away, in `LargeOpen.apply` (LargeOpen.kt:37-38,
-`doc.enc = pr.enc`, where `pr.enc` is `EncodingTools.decode`'s own reading of the bytes). The gap is in restore, not
-in open: the hot-exit rebuild at MainActivity.kt:4639 and :4651 sets `enc` to UTF-8 from the stored line ending
-alone, and `Persist.Meta` (Persist.kt:21) carries `diskMtime`, `remoteMtime` and `remote` but no charset, so a cp1252
-file on the server comes back as UTF-8 and saves with a plain "Uploaded". A row's precondition is the same discipline
-in the harness: it exists because a row must prove it reached its subject before it judges it.
+`doc.enc = pr.enc`, where `pr.enc` is `EncodingTools.decode`'s own reading of the bytes). The gap was in restore,
+not in open: the hot-exit rebuild set `enc` to UTF-8 from the stored line ending alone, and `Persist.Meta` carried
+`diskMtime`, `remoteMtime` and `remote` but no charset, so a cp1252 file on the server came back as UTF-8 and saved
+with a plain "Uploaded". a1aca7c closed it for the remote branch (MainActivity.kt:4642 now calls
+`HotStore.restoredEncoding`, and `Persist.Meta` at Persist.kt:25 carries the charset) and left the sibling at
+MainActivity.kt:4654 still building `EncodingInfo("UTF-8", ...)` by hand, which is the same sentence one branch
+lower - the rule is not satisfied by fixing the site you found. A row's precondition is the same discipline in the
+harness: it exists because a row must prove it reached its subject before it judges it.
 
 The same rule applies to what is on the remote rather than in the tree: a claim about a branch or a commit comes from
 `git fetch`, a clone or the API, never from a rendered page. A cached page render answered `commits/main` with a sha
