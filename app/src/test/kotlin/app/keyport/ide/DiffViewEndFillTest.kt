@@ -20,6 +20,23 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DiffViewEndFillTest {
+    /**
+     * MEASUREMENT, not an experiment. Reports what the runtime actually gives us: used heap, max heap and native
+     * heap before and after the class. java.lang.management is not on the Android unit-test classpath (android.jar
+     * shadows java.lang), so this uses Runtime and android.os.Debug only.
+     */
+    private fun heap(tag: String) {
+        val rt = Runtime.getRuntime()
+        val used = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+        val max = rt.maxMemory() / (1024 * 1024)
+        val native = android.os.Debug.getNativeHeapAllocatedSize() / (1024 * 1024)
+        println("HEAP $tag used=${used}MB max=${max}MB native=${native}MB")
+    }
+
+    @org.junit.Before fun heapBefore() { heap("before") }
+
+    @org.junit.After fun heapAfter() { heap("after") }
+
     private fun state(lines: Int): DiffViewState {
         val body = (1..lines).joinToString("\n") { "page %03d".format(it) } + "\n"
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })
