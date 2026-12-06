@@ -86,13 +86,26 @@ jobs:
       # inherits both the runner and the flush.
       - name: Every Robolectric runner is ours
         run: |
+          files=$(grep -rl "@RunWith(" app/src/test --include=*.kt | wc -l)
+          ours=$(grep -rl "KpRobolectricRunner::class" app/src/test --include=*.kt | wc -l)
           bad=$(grep -rln "RobolectricTestRunner::class" app/src/test --include=*.kt | grep -v "KpRobolectricRunner.kt" || true)
+          echo "runner gate: $ours of $files classes name KpRobolectricRunner"
           if [ -n "$bad" ]; then
             echo "**RUNNER_GATE: these files name a Robolectric runner that does not flush:**"
             echo "$bad"
             exit 1
           fi
-          echo "runner gate: every Robolectric class uses KpRobolectricRunner"
+          # A GATE THAT NEVER REACHES ITS SUBJECT PASSES. QA ran the command above with the path typo'd to
+          # app/src/tes and it printed the all-clear and exited 0, because an empty grep is an empty grep. So this
+          # counts both sides and fails on a zero as loudly as on a gap: zero means the search found no test source,
+          # and a gap means a class runs without the flush.
+          if [ "$files" -eq 0 ] || [ "$ours" -ne "$files" ]; then
+            echo "**RUNNER_GATE: $ours of $files classes name KpRobolectricRunner.**"
+            echo "A count of zero proves nothing and a gap means a class runs unflushed. The path or the annotation"
+            echo "moved: fix the check, not the number."
+            exit 1
+          fi
+          echo "runner gate: $ours of $files, equal and non-zero"
 
       - name: Unit tests, one attempt, census only
         continue-on-error: true
@@ -234,12 +247,16 @@ jobs:
           # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
           # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
-          # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
-          # script reads, so the constant carries its population and can be re-derived from that run at any time.
-          # A floor, not an equality: the suite reports 67 TEST-*.xml classes (run 47676260248), and a floor of 66
-          # cannot notice a single class going missing. Do not turn this into an equality - an equality breaks on
-          # every legitimate test addition, and the next person to hit it loosens the check.
+          # AN EQUALITY, NOT A FLOOR, and the constant carries its population: 67 is the count of TEST-*.xml in run
+          # 47692808505's own unit-test-reports artifact, the same glob this script reads. A floor cannot notice one
+          # class going missing, which is exactly the shape a truncated or silently-skipped suite takes. Equality is
+          # affordable because the constant is bumped in the same commit as any test addition, and because this census
+          # and the runner gate read the same tree - so a population change is declared in the diff instead of being
+          # absorbed by the check.
           EXPECTED_CLASSES = 67
+          # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
+          # is still green. 375 is the testcase count of that same artifact.
+          EXPECTED_TESTS = 375
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -276,6 +293,13 @@ jobs:
               print()
               print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
               print('subset of the classes, which is exactly how a cancelled run would have gone green.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
+              sys.exit(1)
+          if total != EXPECTED_TESTS:
+              print(f'**CENSUS_INCOMPLETE: {total} tests reported, {EXPECTED_TESTS} expected, delta {total - EXPECTED_TESTS:+d}.**')
+              print()
+              print('Every class is here and the method count is not, so a test was deleted or silently skipped inside a')
+              print('class that still looks green. Bump the constant in the same commit as the change, or find the test.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
               sys.exit(1)
           print('Expected failing set, and the run that established each entry:')
@@ -334,6 +358,17 @@ jobs:
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
                 % len(failing))
+          # THE AGGREGATE LINE. A green census with no context reads as "the suite is fixed", and it is not: 240 of the
+          # 273 seconds are four policy expiries. 13 is the classes the per-method flush recovered, QA's count from the
+          # classflush comparison (17 classes red before the flush, 4 still red under it), recorded here so the line and
+          # the number have one home. It is a recorded count, not something this step recomputes.
+          FLUSH_RECOVERED = 13
+          expected_methods = sum(len(ms) for n, _, _, ms, _ in rows if n in expected)
+          print()
+          print('## Aggregate')
+          print()
+          print('%d classes, %d expected-red methods, %d classes recovered by the per-method flush, build %s'
+                % (len(rows), expected_methods, FLUSH_RECOVERED, os.environ.get('GITHUB_SHA', 'unknown')[:7]))
           PY
 
       # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
@@ -361,11 +396,14 @@ jobs:
           # class.method -> (exception type, attempt band). The band is measured, not chosen: 3.04M-6.27M in
           # 47691276452 and 47690702238, 2.9M-10.2M across the night. A different mechanism moves it by orders of
           # magnitude, so a count outside the band means this is red for a reason nobody recorded.
+          # DELIBERATELY WIDE, BECAUSE IT SEPARATES MECHANISMS, NOT RUNNERS. Attempts scale with runner throughput -
+          # Chrome took 8.6s against 5.7s on a slower runner tonight, a 1.5x swing - so a floor tight enough to notice a
+          # slow runner is a false red on the one check that is supposed to be about shape.
           EXPECTED = {
-              'S7Test.tappingATabSelectsIt': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
-              'S8Test.paletteRowsAreAtLeast30dpTall': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
-              'S8Test.paletteCloseButtonCallsOnClose': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
-              'S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
+              'S7Test.tappingATabSelectsIt': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+              'S8Test.paletteRowsAreAtLeast30dpTall': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+              'S8Test.paletteCloseButtonCallsOnClose': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+              'S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
           }
           seen = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
