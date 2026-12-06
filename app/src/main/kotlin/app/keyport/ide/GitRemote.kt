@@ -40,7 +40,7 @@ class GitRemote(private val exec: (String) -> String) {
         if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
         else git(dir, "checkout HEAD -- ${q(path)}")
     fun branches(dir: String): List<GitBranch> =
-        GitParse.parseBranches(git(dir, "branch -a --format=%(HEAD)%x1f%(refname:short)"))
+        GitParse.parseBranches(git(dir, "for-each-ref --format='%(HEAD)%1f%(refname:short)' refs/heads refs/remotes"))
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
     fun checkoutTrack(dir: String, remoteName: String) = git(dir, "checkout --track ${q(remoteName)}")
     fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
@@ -55,15 +55,24 @@ class GitRemote(private val exec: (String) -> String) {
         GitParse.parseHunks(git(dir, "diff HEAD --no-color -U0 -- ${q(path)}"))
 
     /**
-     * Stage the hunks at [indices] of the file's unstaged diff.
-     *
-     * Not written yet: this stages the whole file, which is the bug the property in GitStageBlameTest describes.
-     * The test is red on purpose until the hunk selection lands.
+     * Stage the hunks at [indices] of the file's unstaged diff, and only those: the diff is cut to the chosen hunks
+     * and applied to the index, so the other hunks stay in the working tree. The indices are the ones [hunks] reports
+     * for the same file at the same moment, so the caller has to re-read the diff after every stage or unstage.
      */
-    fun stageHunks(dir: String, path: String, indices: Set<Int>) = git(dir, "add -- ${q(path)}")
+    fun stageHunks(dir: String, path: String, indices: Set<Int>): String {
+        val patch = GitPatch.select(git(dir, "diff --no-color -U3 -- ${q(path)}"), indices)
+        return if (patch.isEmpty()) "no hunk $indices in $path" else applyToIndex(dir, patch, reverse = false)
+    }
 
-    /** Unstage the hunks at [indices] of the file's staged diff. Whole file for now, see [stageHunks]. */
-    fun unstageHunks(dir: String, path: String, indices: Set<Int>) = git(dir, "reset -q HEAD -- ${q(path)}")
+    /** Unstage the hunks at [indices] of the file's staged diff, leaving the rest of the index as it was. */
+    fun unstageHunks(dir: String, path: String, indices: Set<Int>): String {
+        val patch = GitPatch.select(git(dir, "diff --cached --no-color -U3 -- ${q(path)}"), indices)
+        return if (patch.isEmpty()) "no staged hunk $indices in $path" else applyToIndex(dir, patch, reverse = true)
+    }
+
+    /** Feeds a patch to `git apply --cached`, which changes the index and never the working tree. */
+    private fun applyToIndex(dir: String, patch: String, reverse: Boolean): String =
+        exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>&1")
 
     /**
      * The hunks the working tree has and the index does not: what [stageHunks] numbers. [hunks] is the diff against
