@@ -146,8 +146,19 @@ Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/s
 res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
-goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
-resm RT-MC "Arabic line 33, keys: Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 (all hardware, no handles): both highlights span the same 3 glyphs (rtmc.png)" 1 "see rtmc.png"
+goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shot rtmc-pre
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
+adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc4
+key esc; sleep 1; shot rtmc-esc
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-one
+# RT-MC measured instead of looked at. The selection is canvas paint: no node, no log line, so it is counted.
+# The colour is discovered from the pre/rtmc diff, then counted in each frame. The single-caret frame is the
+# control that stops an area-only answer passing, because 2 carets x 3 glyphs and 1 caret x 6 glyphs have the
+# same area and differ only in the rows they cover. What this row does NOT measure: whether the primary
+# caret's 2px bar is drawn inside the block (its colour sits next to the block edge and no capture in this
+# script has a stable offset for it) - that stays named in the matrix, not asserted here.
+RTDEC=$(bash "$(dirname "$0")/rt_mc_decide.sh" "$OUT/rtmc-pre.png" "$OUT/rtmc.png" "$OUT/rtmc4.png" "$OUT/rtmc-esc.png" "$OUT/rtmc-one.png")
+res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the selection colour is counted per frame - two carets on adjacent lines must cover about twice the rows of the one-caret control, one more glyph on both must grow the count by a tenth, and Esc must leave under a tenth of it" "$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC")" "$RTDEC"
 key esc
 
 # ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
