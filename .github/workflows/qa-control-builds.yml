@@ -85,6 +85,14 @@ jobs:
              'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
              'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
              'kp-r03-tab-rows'),
+            # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
+            # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
+            # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
+            # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
+            # carry an environment; this job does not need it.
+            ('term_text_rows.sh', '', '', '', 'kp-term-text-node'),
+            ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
+             'kp-term-text-node'),
           ]
           only = os.environ.get('ONLY', '').strip()
           skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
