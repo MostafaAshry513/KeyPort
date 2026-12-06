@@ -1392,6 +1392,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             modifier = modifier.border(1.dp, if (focused && focus != Focus.TERMINAL && (splitActive() || termOpen)) Color(0xFF3574F0) else Color.Transparent),
             factory = { ctx ->
                 KpEditor(ctx).also { ed ->
+        // The editor View's own label: what TalkBack reads when the caret lands in the buffer, and the
+        // node tools/qa/ux2_rows.sh measures the editor bounds by. Set on the View, not the Compose
+        // wrapper, because Sora's CodeEditor is a View subclass and the dump carries the View's own
+        // attributes. Deliberately not the buffer text - a code editor that reads the file aloud is unusable.
+        ed.contentDescription = "Code editor"
         ed.primaryPane = primary
         ed.onTouched = { if (focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR }
         ed.onTapped = {
