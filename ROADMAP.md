@@ -204,6 +204,12 @@ Acceptance:
 - Ctrl+Shift+M lists problems; Enter jumps to the line
 - Fixing the error clears the squiggle
 
+Row: `DiagnosticSpansTest` asserts the squiggle as a range in the editor's text: the identifier under the
+diagnostic's column, one character when that column is not on an identifier, the right line for a diagnostic
+below the first, order and severity, and a stale line past the end. The editor draws the underline from exactly
+those regions, so the red squiggle is not judged from a picture. The status bar count and the Problems list are
+separate lines and are not covered by that test.
+
 ### F12 Git on the VPS: status, diff, commit, pull, push, log (1.2 points)
 Acceptance:
 - Ctrl+Shift+G shows branch and changed files for the browsed server folder; Enter shows the diff
@@ -236,6 +242,12 @@ Acceptance:
 ### F16 Markdown preview (1.1 points)
 Acceptance:
 - Ctrl+Shift+V renders headings, lists, code blocks, tables, links; Esc returns
+
+Row: `MarkdownPreviewModelTest` asserts the model the pane draws: a heading stays a Heading item with its own
+text and level, the raw source line never reaches the pane, a hash line inside a fenced block stays code, and
+inline bold resolves to plain text with its style kept. The pane is a canvas view with no accessibility text, so
+a device row could only capture a picture of it; the model is where the rendering is computed. Esc returns is
+not covered by that test.
 
 ### F17 settings.json tab with live apply (0.7 points)
 Acceptance:
@@ -309,6 +321,12 @@ Acceptance:
 - Ctrl+Shift+` opens a second (third, ...) terminal; Ctrl+PgUp/PgDn switch; Ctrl+Shift+W closes; each keeps its own SSH session and scrollback; a header shows "n/total" and the connected target
 - Ctrl+Shift+Space enters copy mode: arrows/hjkl move, Space or v starts a selection, Enter or y copies to the clipboard, Esc exits; the selection is highlighted
 - Ctrl+Shift+F (or "/" in copy mode) searches the scrollback case-insensitively; n and N go to next and previous match; no match shows a message
+
+Row for the copy-mode clause: `tools/qa/r05_copy_rows.sh` asserts the selection as the clipboard content. The
+selected line is pasted into an editor tab and read back from the editor's own text node, and the row also
+requires that the whole transcript did NOT get copied (that is what Ctrl+Shift+C does, and it is the near miss).
+The highlight itself stays a picture and is not claimed. Control: `tools/qa/mutations/term-copy-off.patch` with
+`COPY_OFF=1`, where the row must fail.
 - After an SSH connection drops, the terminal says so and Enter reconnects to the same target; typing 'ssh' still works
 - Normal typing, Ctrl+C, Shift+PgUp/PgDn scroll, Ctrl+Shift+V paste still work in every terminal
 
@@ -319,6 +337,11 @@ Acceptance:
 - The same file open in both panes stays in sync (one shared text and undo history); different files in each pane work independently
 - Closing the tab shown in the other pane closes the split; no crash on rotate or on toggling the split repeatedly
 - Not in this step: restoring the split after the app is killed (the open tabs are restored, the split is not)
+
+Row for the focus clause: `tools/qa/r06_focus_rows.sh` asserts focus as the pane that receives the typing and
+the save. Two files in the two panes, Ctrl+2, type, Ctrl+S, then both files read back from the device: the edit
+must be in the file the right pane shows and in no other file. The blue border itself stays a picture and is not
+claimed. Control: `tools/qa/mutations/split-focus-off.patch` with `FOCUS_OFF=1`, where the row must fail.
 
 ### R07 Multi-cursor (8.3 points)
 Acceptance:
