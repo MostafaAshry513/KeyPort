@@ -4,11 +4,14 @@ import io.github.rosemoe.sora.widget.CodeEditor
 
 /** VS Code style line commands, all keyboard driven. Each edit is one undo step. */
 object EditOps {
-    fun commentPrefix(scope: String?): String? = when (scope) {
-        "source.python", "source.shell", "source.yaml", "source.toml", "source.dockerfile" -> "# "
-        "source.kotlin", "source.java", "source.js", "source.c", "source.cpp", "source.go", "source.rust", "source.ts" -> "// "
-        "source.sql" -> "-- "
-        else -> null
+    /**
+     * The line comment for a scope, with the trailing space, or null when the language has no line comment.
+     * Reads the language table: this function used to be a second table that returned null for Ruby and "#" for
+     * Dockerfile while the snippet path said the opposite.
+     */
+    fun commentPrefix(scope: String?): String? {
+        val token = Languages.forScope(scope)?.lineComment.orEmpty()
+        return if (token.isEmpty()) null else "$token "
     }
 
     private fun CodeEditor.range(): Pair<Int, Int> {
