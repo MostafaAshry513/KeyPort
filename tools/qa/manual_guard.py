@@ -42,6 +42,7 @@ import argparse, glob, json, os, re, sys
 
 DEF = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\(\)')
 MANUAL = ('resm', 'resn')
+ALL = ('res', 'resm', 'resn')
 CALL = r'(?:^|[;&|{(]|\bthen\b|\belse\b|\bdo\b)\s*%s\s+"?([A-Za-z][A-Za-z0-9_-]*)'
 
 
@@ -65,13 +66,17 @@ def _defs(lines):
     return out
 
 
-def manual_ids(scriptdir):
-    """Row ids emitted through resm/resn today, wrappers followed transitively."""
+def manual_ids(scriptdir, writers=None):
+    """Row ids emitted through resm/resn today, wrappers followed transitively.
+
+    Pass writers=ALL to get every row a script emits, whatever its verdict, which is what
+    unreachable_proofs needs to know whether a row can still be produced at all.
+    """
     ids = {}
     for path in sorted(glob.glob(os.path.join(scriptdir, '*.sh'))):
         lines = open(path, encoding='utf-8', errors='replace').read().split('\n')
         defs = _defs(lines)
-        writers = set(MANUAL)
+        writers = set(writers or MANUAL)
         changed = True
         while changed:
             changed = False
@@ -124,7 +129,46 @@ def read_reasons(path):
         raise SystemExit('%s is not valid JSON: %s' % (path, e))
 
 
-def defects(manual, ledger, reasons):
+def read_baseline(path):
+    if not path or not os.path.exists(path):
+        return None
+    return set(l.strip() for l in open(path, encoding='utf-8')
+               if l.strip() and not l.strip().startswith('#'))
+
+
+def unreachable_proofs(ledger, emitters, baseline):
+    """Rows the ledger says passed that no run can produce any more.
+
+    emitters is row -> ['script.sh:line', ...] for every row any script emits, whatever the verdict.
+    A row is producible when at least one script that emits it is not on the unreachable baseline; the
+    baseline is the reachability check's own list, so this reads a fact that check already proved
+    rather than guessing reachability a second way. qa-host.yml runs the lint before this guard, so in
+    CI the baseline is exact by the time it is read here.
+
+    Two ways a proven row stops being producible, both silent before this: its only emitters are
+    scripts nothing invokes (it was moved from a manual row in an unrun script to an automated row in
+    the same unrun script, and reads as automated while producing nothing), or no script emits it at
+    all (it was deleted while the ledger still records the PASS).
+    """
+    bad = []
+    for row, recs in sorted(ledger.items()):
+        if not any(v == 'PASS' for _, v, _, _ in recs):
+            continue
+        ts, _, run, src = max((r for r in recs if r[1] == 'PASS'))
+        where = emitters.get(row, [])
+        if not where:
+            bad.append('%s: the ledger holds a device PASS at %s (run %s, %s) but no script emits it any '
+                       'more - the row was deleted while its proof stayed in the ledger' % (row, ts, run, src))
+            continue
+        scripts = set(w.split(':')[0] for w in where)
+        if baseline is not None and scripts and scripts <= baseline:
+            bad.append('%s: the ledger holds a device PASS at %s (run %s, %s) but every script that emits '
+                       'it is on the unreachable baseline (%s) - no run produces this row'
+                       % (row, ts, run, src, ', '.join(sorted(scripts))))
+    return bad
+
+
+def defects(manual, ledger, reasons, emitters=None, baseline=None):
     """Return a list of human-readable defects."""
     bad = []
     ever_pass = {}
@@ -144,6 +188,8 @@ def defects(manual, ledger, reasons):
                 bad.append('%s: the written reason is dated %s, older than the last device PASS at %s '
                            '(run %s, %s) - it was written before the row was proven and never revisited: %s'
                            % (row, since, ts, run, src, reasons[row].get('reason', '')))
+    if emitters is not None:
+        bad.extend(unreachable_proofs(ledger, emitters, baseline))
     for row in sorted(reasons):
         if row not in manual:
             bad.append('%s: a reason is written for it but it is not a manual row today - drop the entry'
@@ -151,15 +197,16 @@ def defects(manual, ledger, reasons):
     return bad
 
 
-def report(manual, ledger, reasons):
-    bad = defects(manual, ledger, reasons)
+def report(manual, ledger, reasons, emitters=None, baseline=None):
+    bad = defects(manual, ledger, reasons, emitters, baseline)
     for d in bad:
         print(d)
         row = d.split(':', 1)[0]
         if row in reasons and 'reason' in reasons[row]:
             print('    reason on file: %s' % reasons[row]['reason'])
-    print('%d manual rows, %d ledger rows, %d reason entries, %d defect(s)'
-          % (len(manual), len(ledger), len(reasons), len(bad)))
+    proven = sum(1 for recs in ledger.values() if any(v == 'PASS' for _, v, _, _ in recs))
+    print('%d manual rows, %d ledger rows (%d with a PASS), %d reason entries, %d defect(s)'
+          % (len(manual), len(ledger), proven, len(reasons), len(bad)))
     return bad
 
 
@@ -167,9 +214,9 @@ def self_test():
     import tempfile
     ok = True
 
-    def case(name, manual, ledger, reasons, want):
+    def case(name, manual, ledger, reasons, want, emitters=None, baseline=None):
         nonlocal ok
-        got = len(defects(manual, ledger, reasons))
+        got = len(defects(manual, ledger, reasons, emitters, baseline))
         good = got == want
         ok = ok and good
         print('%-58s %d defect(s), expected %d  %s' % (name, got, want, 'ok' if good else 'FAIL'))
@@ -194,6 +241,14 @@ def self_test():
          {'SP10': [('2026-12-01T00:00:00Z', 'MANUAL', '1', 'artifact')]}, {}, 0)
     case('seeded PASS still counts as evidence', {'SP10': ['split_rows.sh:176']},
          {'SP10': [('2026-12-01T00:19:03Z', 'PASS', '46917344532', 'seed:PROGRESS.md')]}, {}, 1)
+    base = {'lsp_rows.sh'}
+    em = {'R12-HOVER': ['lsp_rows.sh:116']}
+    case('proven row whose only emitter is on the baseline', {}, ledger, {}, 1,
+         {'SP10': ['lsp_rows.sh:116']}, base)
+    case('proven row with a reachable emitter too', {}, ledger, {}, 0,
+         {'SP10': ['lsp_rows.sh:116', 'split_rows.sh:176']}, base)
+    case('proven row no script emits any more', {}, ledger, {}, 1, {}, base)
+    case('proven row on a reachable script', {}, ledger, {}, 0, em | {'SP10': ['split_rows.sh:176']}, base)
     print('%s' % ('self-test passed' if ok else 'self-test FAILED'))
     return 0 if ok else 2
 
@@ -203,14 +258,16 @@ def main(argv):
     ap.add_argument('--scripts', default='tools/qa')
     ap.add_argument('--ledger', default='tools/qa/ledger.jsonl')
     ap.add_argument('--reasons', default='tools/qa/manual_reasons.json')
+    ap.add_argument('--baseline', default='tools/qa/unreachable_baseline.txt')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args(argv[1:])
     if a.self_test:
         return self_test()
     manual = manual_ids(a.scripts)
+    emitters = manual_ids(a.scripts, ALL)
     ledger = read_ledger(a.ledger)
     reasons = read_reasons(a.reasons)
-    return 1 if report(manual, ledger, reasons) else 0
+    return 1 if report(manual, ledger, reasons, emitters, read_baseline(a.baseline)) else 0
 
 
 if __name__ == '__main__':
