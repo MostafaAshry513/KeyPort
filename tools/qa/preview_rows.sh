@@ -13,6 +13,7 @@
 # plus a uiautomator dump, so it could only ever print NO-SIGNAL next to a green PV17. The jump itself needs an
 # app-side first-visible-index log, not a bigger fixture.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with diff_frames.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -50,9 +51,6 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
-cell() { # evidence text for a table cell: a literal | splits the cell, hides the row from a strict reader
-  printf '%s' "$1" | tr '|' '/'
-}
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
