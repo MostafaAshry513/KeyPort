@@ -103,6 +103,18 @@ chk "a SKIP row counts too"                      1 "$(tt_invalid "$TM/skip.md")"
 chk "MANUAL without NO-SIGNAL is not a no-signal" 0 "$(tt_invalid "$TM/plainmanual.md")"
 rm -rf "$TM"
 
+echo "== the population line counts rows, not lines =="
+TW=$(mktemp -d)
+{ printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n'
+  printf '| TXT-OPEN | what it proves | PASS | open.xml |\n'
+  printf '| TXT0 | what it proves | FAIL | n0.xml |\n'
+  printf '| TXT1 | what it proves | MANUAL | NO-SIGNAL: nothing on screen |\n'
+  printf '\nDeclared rows: 3; written: 3; skipped: 0\n'; } > "$TW/three.md"
+chk "three verdict rows are three, not the header and separator" 3 "$(tt_written "$TW/three.md")"
+: > "$TW/empty.md"; printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$TW/empty.md"
+chk "a header and a separator are no rows"       0 "$(tt_written "$TW/empty.md")"
+rm -rf "$TW"
+
 echo "== the control's mutation still says what the control assumes =="
 MUT=$HERE/mutations/terminal-text-off.patch
 chk "the mutation patch exists"                 1 "$([ -f "$MUT" ] && echo 1 || echo 0)"
