@@ -124,6 +124,7 @@ jobs:
           # script reads, so the constant carries its population and can be re-derived from that run at any time.
           EXPECTED_CLASSES = 66
           rows = []
+          suite_time = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
               fail = int(root.get('failures') or 0) + int(root.get('errors') or 0)
@@ -135,6 +136,7 @@ jobs:
                       if el is not None and el.get('type'):
                           kinds.add(el.get('type'))
               rows.append((root.get('name'), int(root.get('tests') or 0), fail, methods, kinds))
+              suite_time[root.get('name')] = float(root.get('time') or 0)
           total = sum(t for _, t, _, _, _ in rows)
           failing = {n for n, _, f, _, _ in rows if f}
           shapes = {n: (ms, ks) for n, _, f, ms, ks in rows if f}
@@ -151,6 +153,23 @@ jobs:
               sys.exit(1)
           print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
+          print()
+          # THE CENSUS PARSES THE SUITE'S OWN time ATTRIBUTE AND THROWS IT AWAY. Every row already carries it - it is
+          # where tools/qa/arm_factorial.csv's suite_time_s came from - so from the summary alone nobody could tell
+          # which class spent a sixty-second timeout and which merely failed fast. That cost an hour today: whether the
+          # extra sixty seconds in run 47665184167 was the probe or the flagged flake was answerable only from the
+          # artifact zip, and a reader without that zip could only deduce it. Two lines make it a read instead:
+          # FAIL names every failing class with its method names, capped so one broken class cannot flood the summary;
+          # SLOW names every class at or over thirty seconds whether it failed or not, because a class that spends a
+          # minute and passes is exactly the shape a swallowed hang takes.
+          for name, tests, fail, methods, _kinds in rows:
+              if fail > 0:
+                  shown = sorted(methods)[:10]
+                  more = '' if len(methods) <= 10 else f' (+{len(methods) - 10} more)'
+                  print(f'FAIL {name} {fail}/{tests} time={suite_time.get(name, 0)}s methods={", ".join(shown)}{more}')
+          for name, _tests, fail, _methods, _kinds in rows:
+              if suite_time.get(name, 0) >= 30:
+                  print(f'SLOW {name} time={suite_time.get(name, 0)}s fails={fail}')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
           if len(rows) < EXPECTED_CLASSES or never_ran:
