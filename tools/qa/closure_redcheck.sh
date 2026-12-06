@@ -50,14 +50,15 @@ ok=0; grep -q "KeyPort : python: runtime ready" "$L" && ok=1; row "F21 mutated b
 echo "  (the row asserts through logwait on that exact line, not through the KeyPort count in the evidence column)"
 
 echo "R01b find - mutation: the same find-no-jump.patch; line 9000 never comes into view"
-drift 'res R01b "12 MB viewer find: Ctrl+F'
+drift '12 MB viewer find (read-only tab, inside the loaded 2 MB window)'
 VF=3; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find correct build" PASS $ok
 VF=0; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find mutated build" FAIL $ok
 
 echo "R01b tail - mutation: ctrl-end-ignored.patch drops ed.move('E', shift) for Ctrl+End"
-drift 'res R01b "12 MB viewer tail: Ctrl+End shows the last line (399999)" $([ "$VT" -gt 0 ] && echo 1 || echo 0)'
-VT=4; ok=0; [ "$VT" -gt 0 ] && ok=1; row "R01b tail correct build" PASS $ok
-VT=0; ok=0; [ "$VT" -gt 0 ] && ok=1; row "R01b tail mutated build" FAIL $ok
+drift '12 MB viewer tail: Ctrl+End reaches the end of the loaded window'
+VTL=59917; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail correct build" PASS $ok
+VTL=1; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (Ctrl+End ignored)" FAIL $ok
+VTL=59917; VTL9=1; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (no truncation)" FAIL $ok
 
 echo "F09 remote grep - mutation: grep -rIl drops the :line: field, so no row matches the palette regex"
 drift 'res F09 "Alt+G greps the server'

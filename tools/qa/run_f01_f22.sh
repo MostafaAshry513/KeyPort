@@ -376,6 +376,10 @@ res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UT
 # R01b viewer go-to-line
 saf_open big12.txt 10; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
 res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$BG" -gt 0 ] && echo 1 || echo 0) "nodes: $BG"
+# Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first 2 MB, read-only, and the
+# status bar is where that is visible: "read-only". Every large-file row below asserts it first.
+MO=$(grep -c 'read-only' "$OUT/s92.xml")
+res R01b "12 MB file opens in large-file mode: the status bar says read-only" $([ "$MO" -gt 0 ] && echo 1 || echo 0) "read-only nodes: $MO"
 # R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
 LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
 VB=$(LASTV s92); adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
@@ -383,10 +387,15 @@ shot 92b-big12-scroll; texts s92b >/dev/null; VA=$(LASTV s92b)
 res R01b "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" $([ -n "$VB" ] && [ -n "$VA" ] && [ "$VA" -gt "$VB" ] && echo 1 || echo 0) "see 92b-big12-scroll.png"
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
 ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null; VF=$(grep -c 'line of text 9000' $OUT/s92c.xml)
-res R01b "12 MB viewer find: Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"
+res R01b "12 MB viewer find (read-only tab, inside the loaded 2 MB window): Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"
 # R01b tail: Ctrl+End must reach the last line of the file (399999)
-adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null; VT=$(grep -c 'line of text 399999' $OUT/s92d.xml)
-res R01b "12 MB viewer tail: Ctrl+End shows the last line (399999)" $([ "$VT" -gt 0 ] && echo 1 || echo 0) "nodes: $VT; see 92d-big12-end.png"
+adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null
+VTL=$(LASTV s92d); VTL9=$(grep -c 'line of text 399999' "$OUT/s92d.xml")
+res R01b "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}, ~60000 of 400000 loaded) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
+# The truncation must be announced, not silent: typing into the tab is refused with the reason.
+adb shell input tap 400 700; sleep 1; txt "zz"; sleep 2; shot 92e-big12-readonly; texts s92e >/dev/null
+RO=$(grep -c 'showing the first 2 MB read-only' "$OUT/s92e.xml")
+res R01b "typing in the 12 MB tab is refused and the refusal names the truncation" $([ "$RO" -gt 0 ] && echo 1 || echo 0) "toast nodes: $RO; see 92e-big12-readonly.png"
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/p5.py /sdcard/Documents/kpproj/p5.py >/dev/null; adb push /tmp/f.py /sdcard/Documents/kpproj/f.py >/dev/null
