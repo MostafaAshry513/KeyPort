@@ -1,0 +1,14 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt b/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt
+index 78c9a2f..0ec6f39 100644
+--- a/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt
++++ b/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt
+@@ -133,7 +133,8 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000)
+ 
+         /** The text a format produces, or null when the server sent nothing to apply (nothing to format). */
+         fun applyFormat(text: String, edits: List<LspTextEdit>?): String? =
+-            if (edits.isNullOrEmpty()) null else applyEdits(text, edits)
++            // QA mutation format-reflow: rewrite the file even when there is nothing to format
++            if (edits.isNullOrEmpty()) text.replace("\n\n\n", "\n\n").takeIf { it != text } else applyEdits(text, edits)
+ 
+         fun renamePlan(we: WorkspaceEdit?, uri: String) =
+             RenamePlan(we?.changes?.get(uri), we?.changes?.keys?.filter { it != uri }?.sorted() ?: emptyList())
