@@ -215,6 +215,18 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private var hint = ""
     private val hintPaint = android.graphics.Paint().apply { color = 0xFFE8BF6A.toInt(); textSize = 13f * ctx.resources.displayMetrics.scaledDensity; isAntiAlias = true; typeface = Typeface.MONOSPACE }
     private var reconnectTarget: String? = null
+    /**
+     * The hint line is drawn on the canvas, where no screen reader and no accessibility-based check can
+     * reach it. Mirror it into the view's contentDescription and announce changes, so TalkBack reads the
+     * search result, the no-match message and the reconnect prompt instead of silence.
+     */
+    private fun setHint(s: String) {
+        if (hint == s) return
+        hint = s
+        contentDescription = if (s.isEmpty()) null else s
+        if (s.isNotEmpty()) announceForAccessibility(s)
+        invalidate()
+    }
     // Compose state: the header strip reads this in MainActivity, and a plain @Volatile var never triggers
     // recomposition, so the strip kept showing "local" during a live ssh session (SSH-HEADER frame, run 47132515346).
     var title: String by mutableStateOf("local")
@@ -465,12 +477,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         copyMode = true
         cx = e.cursorCol.coerceAtLeast(0); cy = e.cursorRow.coerceAtLeast(0)
         ax = -1; ay = -1
-        hint = "COPY: arrows move, Space/v select, Enter/y copy, / search, n/N next/prev, g/G top/end, Esc exit"
+        setHint("COPY: arrows move, Space/v select, Enter/y copy, / search, n/N next/prev, g/G top/end, Esc exit")
         if (search) searchTyping = StringBuilder()
         ensureVisible(); invalidate()
     }
 
-    private fun exitCopyMode() { copyMode = false; searchTyping = null; ax = -1; ay = -1; top = 0; invalidate() }
+    private fun exitCopyMode() { copyMode = false; searchTyping = null; ax = -1; ay = -1; top = 0; setHint("") }
 
     private fun ensureVisible() {
         val e = emu ?: return
@@ -498,14 +510,19 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                       else (if (startX < 0) -1 else s.lastIndexOf(q, startX, ignoreCase = true))
             if (idx >= 0) {
                 cy = y; cx = idx; ax = idx + q.length - 1; ay = y
-                ensureVisible(); hint = "match line ${y - lo + 1}   n next  N prev  Esc exit"; invalidate(); return
+                ensureVisible()
+                val rows = ArrayList<String>(hi - lo + 1)
+                for (row in lo..hi) rows.add(rowText(row))
+                val (ordinal, matches) = TerminalSearch.ordinal(rows, q, y - lo, idx)
+                setHint("match $ordinal of $matches at line ${y - lo + 1}   n next  N prev  Esc exit")
+                return
             }
             y += dir
             if (y > hi) y = lo
             if (y < lo) y = hi
             startX = if (dir > 0) 0 else Int.MAX_VALUE / 2
         }
-        hint = "no match for \"$q\""; invalidate()
+        setHint("no match for \"$q\"")
     }
 
     private fun copyKey(ev: KeyEvent): Boolean {
@@ -569,7 +586,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 val cmd = line.toString().trim(); line.setLength(0)
                 print("\r\n")
                 val rt = reconnectTarget
-                if (cmd.isEmpty() && rt != null) { reconnectTarget = null; connect(rt); return true }
+                if (cmd.isEmpty() && rt != null) { reconnectTarget = null; setHint(""); connect(rt); return true }
                 run(cmd)
             }
             KeyEvent.KEYCODE_DEL -> if (line.isNotEmpty()) { TextOps.dropLastCodePoint(line); print("\b \b") }
@@ -676,7 +693,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 channel = ch
                 vault.saveTarget("$user@$hostPort")
                 android.util.Log.i("KeyPort", "ssh: shell open")
-                ui.post { connected = true; busy = false; title = "$user@$hostPort"; print("Connected.\r\n") }
+                ui.post { connected = true; busy = false; title = "$user@$hostPort"; setHint(""); print("Connected.\r\n") }
                 val inp = ch.inputStream
                 val buf = ByteArray(8192)
                 while (true) {
@@ -708,6 +725,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                     reconnectTarget = vault.lastTarget()
                     print("\r\n[connection closed]\r\n")
                     if (reconnectTarget != null) print("Press Enter to reconnect to $reconnectTarget\r\n")
+                    setHint(reconnectTarget?.let { "Disconnected. Press Enter to reconnect to $it" } ?: "Disconnected")
                 }
                 prompt()
             }
