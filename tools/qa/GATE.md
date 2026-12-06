@@ -74,6 +74,26 @@ The same rule applies to what is on the remote rather than in the tree: a claim 
 main had already moved past, three times in a row, and agreed with itself every time; `git fetch` had the real one.
 A tool that repeats the same stale answer is not corroboration - it is the same read twice.
 
+## 9. A number a reader cannot reach after the run is not evidence
+A gate that prints its population has done half the job. The census step's stdout is redirected into
+`$GITHUB_STEP_SUMMARY`, so "Population: N classes reported, M expected" exists on the run page and nowhere a script or an
+artifact can reach it: the log archive of run 47715354826 holds a green census step with no population line in it at all,
+and the verdict rested on the artifact plus an exit code that does not say what it counted. So the census writes
+`CENSUS.txt` into `app/build/test-results/testDebugUnitTest/` on **every** exit path, red ones included, and
+`unit-test-reports` uploads it next to the XMLs: the number and its expected value sit beside the results they judge.
+`tools/qa/census_evidence_selftest.py` is the row for it - green writes `verdict=ok` with 75/443, one class missing
+writes `verdict=incomplete` with 74, and a census with its `record()` calls stripped writes no file at all, which is the
+control that stops the row passing on any census whatsoever. The file is a statement by the gate, never something read
+back to decide anything.
+
+An artifact's name is not evidence of its contents either. A file uploaded as `unit-test-reports` is whatever the path
+glob matched, and an artifact listing orders by upload time, which can put two artifacts in the opposite order to their
+meaning. Read the job log that produced the artifact and open the artifact, before citing either. The python-lsp control
+on run 47714243938 is the worked case: `control-python_lsp_rows.sh-0` (id 16015121993) says `Mutation applied: none` and
+holds the all-pass results, while `...-1` (id 16014623889) holds the mutated run - the indices are the reverse of the
+meaning, and the ids are the reverse of the indices. A verdict read by name alone would have concluded that the mutation
+reddened nothing. What settles it is the artifact's own `results.md` and the job that uploaded it, not the name.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
