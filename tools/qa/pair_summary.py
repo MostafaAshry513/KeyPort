@@ -3,43 +3,75 @@
 
 Usage: pair_summary.py <after-dir> <before-dir> [load-dir]
 
-Reads each side's logcat-full.txt for the KPPreview epoch lines and prints, for each side, the
-absolute wall-clock times from t=open to the paint lines it has (t=headpost, t=fullpost), then the
-ratio between the sides. Also prints the runner load captured around each side, because a pair
-measured under different load on the two sides says nothing: on this project two runs of the same
-APK differed by 2.4x when one shared the runner pool and the other did not.
+Reads each side's logcat-full.txt for the KPPreview lines and prints, for each side, the wall-clock
+time from t=open to the paint lines it has (t=headpost, t=fullpost), then the ratio between the sides.
+Also prints the runner load captured around each side, because a pair measured under different load on
+the two sides says nothing: on this project two runs of the same APK differed by 2.4x when one shared
+the runner pool and the other did not.
 
-Never fails on missing lines. A build without instrumentation prints none, and the row that reads
-this says so instead of inventing a number.
+Two things this must never do, because both put a false statement in the record:
+  * report "no KPPreview lines" for a build that printed them but whose timestamps this parser could
+    not read. That is a parser defect, and it reads as a fact about the build. The two states are
+    printed differently and neither invents a number.
+  * guess a timestamp format. preview_rows.sh captures with `adb logcat -v threadtime`, so a line looks
+    like "12-05 22:15:09.457  1458  3547 I KPPreview: t=open bytes:330017"; other harness scripts use
+    `-v epoch`, whose lines start with the epoch seconds. Both are parsed, threadtime first. Deltas are
+    computed inside one run, so threadtime needs no year.
 """
-import os, re, sys, glob
+import os, re, sys
 
 PAINTS = ("t=headpost", "t=fullpost")
+
+# 12-05 22:15:09.457  1458  3547 I KPPreview: ...
+THREADTIME = re.compile(r"^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d+)")
+# 1796515650.962  1458  3547 I KPPreview: ...
+EPOCH = re.compile(r"^\s*(\d{10,}\.\d+)")
 
 
 def read_lines(d):
     f = os.path.join(d, "logcat-full.txt")
     if not os.path.exists(f):
-        return []
+        return None
     return [l.rstrip("\n") for l in open(f, errors="replace") if "KPPreview" in l]
 
 
+def ts_of(line):
+    """Seconds from either logcat format, or None. Threadtime is seconds-within-the-day."""
+    m = THREADTIME.match(line)
+    if m:
+        _, day, hh, mi, ss, frac = m.groups()
+        return int(day) * 86400 + int(hh) * 3600 + int(mi) * 60 + int(ss) + float("0." + frac)
+    m = EPOCH.match(line)
+    if m:
+        return float(m.group(1))
+    return None
+
+
 def stamps(lines):
-    """epoch seconds for each KPPreview line, in file order."""
-    out = []
+    """[(seconds, line)] in file order, made monotonic across a midnight rollover inside one run."""
+    out, unparsed, last = [], [], None
     for l in lines:
-        m = re.match(r"\s*(\d{10,}\.\d+)", l)
-        if m:
-            out.append((float(m.group(1)), l))
-    return out
+        t = ts_of(l)
+        if t is None:
+            unparsed.append(l)
+            continue
+        if last is not None:
+            while t < last:  # crossed midnight; the day field rolled over
+                t += 86400
+        last = t
+        out.append((t, l))
+    return out, unparsed
 
 
 def side(d):
     lines = read_lines(d)
-    st = stamps(lines)
+    if lines is None:
+        return {"dir": d, "state": "no file"}
+    if not lines:
+        return {"dir": d, "state": "no lines"}
+    st, unparsed = stamps(lines)
     if not st:
-        return {"dir": d, "opens": 0, "ms": {}, "parse": None, "items": None, "bytes": None}
-    # the last complete open sequence in the file: the run opens the pane several times
+        return {"dir": d, "state": "unparsed", "n": len(lines), "first": lines[0][:160]}
     opens = [i for i, (_, l) in enumerate(st) if "t=open" in l]
     ms, parse, items, nbytes, tail, kind = {}, None, None, None, None, None
     if opens:
@@ -61,8 +93,9 @@ def side(d):
                 m = re.search(r"t=tail:(\d+) items:(\d+)", l)
                 if m:
                     tail = (int(m.group(1)), int(m.group(2)))
-    return {"dir": d, "opens": len(opens), "ms": ms, "parse": parse, "items": items,
-            "bytes": nbytes, "tail": tail, "kind": kind}
+    return {"dir": d, "state": "ok" if opens else "no open", "opens": len(opens), "ms": ms,
+            "parse": parse, "items": items, "bytes": nbytes, "tail": tail, "kind": kind,
+            "unparsed": len(unparsed)}
 
 
 def prov(d):
@@ -94,6 +127,27 @@ def load(d):
     return out
 
 
+def say(s, label):
+    if s["state"] == "no file":
+        print("  %-6s %s: no logcat-full.txt in this side" % (label, s["dir"]))
+    elif s["state"] == "no lines":
+        print("  %-6s %s: no KPPreview lines in this side's logcat (this build does not print them)" % (label, s["dir"]))
+    elif s["state"] == "unparsed":
+        print("  %-6s %s: KPPreview lines PRESENT (%d) but no timestamp could be parsed - the parser needs fixing,"
+              " not the build; first line: %s" % (label, s["dir"], s["n"], s["first"]))
+    elif s["state"] == "no open":
+        print("  %-6s %s: KPPreview lines parsed but no t=open line, so there is nothing to measure from" % (label, s["dir"]))
+    else:
+        parts = ["open->%s %d ms" % (k.replace("t=", ""), v) for k, v in sorted(s["ms"].items())]
+        tail = ("; tail %d ms %d items" % s["tail"]) if s["tail"] else ""
+        extra = ("; %d lines had no parseable timestamp" % s["unparsed"]) if s["unparsed"] else ""
+        if s["parse"] is None:
+            work = "; no parse line"
+        else:
+            work = "; %s parse %d ms (%s items); %s bytes" % (s["kind"] or "one pass", s["parse"], s["items"], s["bytes"])
+        print("  %-6s %s: %s%s%s%s" % (label, s["dir"], ", ".join(parts) or "no paint line", work, tail, extra))
+
+
 def main():
     after_dir = sys.argv[1] if len(sys.argv) > 1 else "preview-after"
     before_dir = sys.argv[2] if len(sys.argv) > 2 else "preview-before"
@@ -102,21 +156,15 @@ def main():
     print("Pair, both sides measured in this job:")
     print("  after  %s: %s" % (after_dir, prov(after_dir)))
     print("  before %s: %s" % (before_dir, prov(before_dir)))
-    for label, s in (("before", b), ("after", a)):
-        if not s["opens"]:
-            print("  %-6s %s: no KPPreview lines (not an instrumented build)" % (label, s["dir"]))
-            continue
-        parts = ["open->%s %d ms" % (k.replace("t=", ""), v) for k, v in sorted(s["ms"].items())]
-        tail = ("; tail %d ms %d items" % s["tail"]) if s["tail"] else ""
-        print("  %-6s %s: %s; %s parse %s ms (%s items); %s bytes%s" % (
-            label, s["dir"], ", ".join(parts) or "no paint line",
-            s["kind"] or "parse", s["parse"] if s["parse"] is not None else "?",
-            s["items"] if s["items"] is not None else "?",
-            s["bytes"] if s["bytes"] is not None else "?", tail))
-    for key in ("t=headpost", "t=fullpost"):
-        av, bv = a["ms"].get(key), b["ms"].get(key)
-        if av and bv:
-            print("  ratio %s before/after: %.2fx (%d ms -> %d ms)" % (key.replace("t=", ""), bv / av, bv, av))
+    say(b, "before")
+    say(a, "after")
+    if a.get("state") == "ok" and b.get("state") == "ok":
+        for key in ("t=headpost", "t=fullpost"):
+            av, bv = a["ms"].get(key), b["ms"].get(key)
+            if av and bv:
+                print("  ratio %s before/after: %.2fx (%d ms -> %d ms)" % (key.replace("t=", ""), bv / av, bv, av))
+    else:
+        print("  ratio: not computed, one or both sides gave no numbers (see the lines above)")
     lo = load(load_dir)
     if lo:
         print("  runner load: nproc=%s start=%s between=%s end=%s" % (
