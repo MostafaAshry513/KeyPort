@@ -395,10 +395,10 @@ jobs:
           # is still green. 391 is 386 plus the five methods these commits add to PureLogicTest: three for the
           # status-line message, two for the outcome line. 386 was 381 plus GrammarIndexTest's five, and both
           # bumps are on this tree - the branch's own 386 was counted from 381 and would have hidden five tests.
-          # 448 is 443 plus the five methods LspRenamePlanTest carries at this commit. The next commit deletes one
-          # of them, and the number goes with it: 447. The old base read 386 for the same five, because it lacked
-          # main's own 62 methods.
-          EXPECTED_TESTS = 448
+          # 447 is 443 plus the four methods LspRenamePlanTest carries after this commit; it read 448 one commit
+          # back, for the fifth method this commit deletes. The old base read 386 for the same four, because it
+          # lacked main's own 62 methods.
+          EXPECTED_TESTS = 447
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
