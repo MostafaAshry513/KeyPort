@@ -13,6 +13,8 @@ WHAT IT REFUSES
     - a duplicate mapping key anywhere in the file (the defect above)
     - a document that does not parse at all
     - a job with no steps, which is what a botched splice leaves behind
+    - a script under tools/qa that nothing invokes and that no baseline names,
+      which is how a control row stops running without anyone noticing
 
 USAGE
     tools/qa/wf_lint.py                       lint every .github/workflows/*.yml
@@ -21,7 +23,7 @@ USAGE
 
     Exit 0 clean, 1 on any defect, 2 on a self-test failure.
 """
-import sys, glob, os
+import sys, glob, os, re
 
 try:
     import yaml
@@ -66,6 +68,69 @@ def lint_text(text):
     return bad
 
 
+BASELINE = os.path.join('tools', 'qa', 'unreachable_baseline.txt')
+
+
+def _reachable(root):
+    """Names under tools/qa that some workflow, or a script they reach, invokes."""
+    qa = os.path.join(root, 'tools', 'qa')
+    names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(qa, '*.sh')))
+    wf = []
+    for p in glob.glob(os.path.join(root, '.github', 'workflows', '*.yml')):
+        wf.append(open(p, encoding='utf-8', errors='replace').read())
+    wf = '\n'.join(wf)
+    reach = set()
+    for f in names:
+        stem = f[:-3]
+        if re.search(r'\b' + re.escape(f) + r'\b', wf) or re.search(r'\b' + re.escape(stem) + r'\b', wf):
+            reach.add(f)
+    changed = True
+    while changed:
+        changed = False
+        for f in names:
+            if f in reach:
+                continue
+            stem = f[:-3]
+            for g in sorted(reach):
+                try:
+                    body = open(os.path.join(qa, g), encoding='utf-8', errors='replace').read()
+                except OSError:
+                    continue
+                if re.search(r'\b' + re.escape(f) + r'\b', body) or re.search(r'\b' + re.escape(stem) + r'\b', body):
+                    reach.add(f)
+                    changed = True
+                    break
+    return set(names), reach
+
+
+def unreachable_defects(root='.'):
+    """A tools/qa script nothing invokes is a defect unless the baseline names it.
+
+    The baseline is the list of scripts already known to be unreachable. It may
+    only shrink: an entry that has become reachable, or that no longer exists,
+    is a defect too, so the list cannot rot into a permanent excuse.
+    """
+    names, reach = _reachable(root)
+    path = os.path.join(root, BASELINE)
+    base = set()
+    if os.path.exists(path):
+        for line in open(path, encoding='utf-8'):
+            line = line.strip()
+            if line and not line.startswith('#'):
+                base.add(line)
+    bad = []
+    for f in sorted(names - reach):
+        if f not in base:
+            bad.append('tools/qa/%s: nothing invokes it (no workflow, no matrix entry, no reachable '
+                       'script) and it is not in %s' % (f, BASELINE))
+    for f in sorted(base):
+        if f not in names:
+            bad.append('%s: baseline names %s, which no longer exists' % (BASELINE, f))
+        elif f in reach:
+            bad.append('%s: baseline names %s, which is now reachable; drop the entry' % (BASELINE, f))
+    return bad
+
+
 def self_test():
     cases = [
         ('clean file', 'on: push\njobs:\n  a:\n    steps:\n      - run: echo hi\n', False),
@@ -100,6 +165,13 @@ def main(argv):
                 print('%s: %s' % (p, d))
         else:
             print('%s: clean' % p)
+    if not argv[1:]:
+        unreachable = unreachable_defects('.')
+        for d in unreachable:
+            print(d)
+        if unreachable:
+            bad += 1
+        print('tools/qa reachability: %d defect(s)' % len(unreachable))
     print('%d files, %d with defects' % (len(paths), bad))
     return 0 if bad == 0 else 1
 
