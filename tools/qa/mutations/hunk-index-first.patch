@@ -1,0 +1,16 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/GitPatch.kt b/app/src/main/kotlin/app/keyport/ide/GitPatch.kt
+index 1e0bc5a..ec451c2 100644
+--- a/app/src/main/kotlin/app/keyport/ide/GitPatch.kt
++++ b/app/src/main/kotlin/app/keyport/ide/GitPatch.kt
+@@ -50,10 +50,7 @@ object GitPatch {
+      * Null when no hunk covers [newLine]: the caller then says so and stages nothing, because the wrong answer here
+      * stages a change the reader was not looking at.
+      */
+-    fun hunkIndexForNewLine(hunks: List<GitHunk>, newLine: Int): Int? =
+-        hunks.indexOfFirst { h ->
+-            if (h.newCount <= 0) newLine == h.newStart else newLine >= h.newStart && newLine <= h.newStart + h.newCount - 1
+-        }.takeIf { it >= 0 }
++    fun hunkIndexForNewLine(hunks: List<GitHunk>, newLine: Int): Int? = hunks.indices.firstOrNull()
+ 
+     /**
+      * [diff] cut to the hunks whose zero-based index is in [indices], preamble kept and hunk headers unchanged: git

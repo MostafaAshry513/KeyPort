@@ -12,6 +12,17 @@
 # The assertions read the server repo (git show HEAD:two.txt, git diff --cached and the file on disk), never the
 # pane's footer text: a footer saying "staged" is not evidence that anything was staged.
 #
+# EXPECT=nohunkmap: the SAME steps against a build whose hunk map is stubbed back to "the first hunk"
+# (tools/qa/mutations/hunk-index-first.patch). Rows that read the SECOND block must go RED there; the first-block
+# rows still pass, because for a view on the first block the stub's answer is right by accident. That is the fact
+# the control rows record: the first-block rows are evidence for the route, not for the map, and the second-block
+# rows are the ones that can go red on a missing map. Dispatch it with tools/qa/r11a_hunk_map_control_rows.sh.
+#
+# WHICH ROWS ARE MAP EVIDENCE. R11A-PANEL-SECOND and R11A-PALETTE read the second block and go red on both stubs
+# (whole-file staging and the first-hunk map). R11A-PANEL reads the first block and goes red only on whole-file
+# staging. The verdicts themselves are h_stage_ok / h_commit_ok below, and tools/qa/r11a_hunk_selftest.sh runs them
+# on four evidence sets without an emulator.
+#
 # RECORD, and it invalidates rows that were already quoted as evidence: run 47631277682 (886b018) dispatched the
 # feature job and the control job together, and qa-multi.yml takes ONE build_run_id, so the control job downloaded the
 # FEATURE apk - both jobs report app-debug.apk 44,007,987 bytes, the same file. Every R11A-CTL-* row in that run was
@@ -20,6 +31,17 @@
 # run id. What the run did establish: PANEL-ENTRY green on a warning-free fixture with a real "  M  two.txt",
 # PALETTE-ROUTE green with the full pane in pane2.xml, and the pane header going 2 added/2 removed -> 1 added/1 removed
 # after Enter, i.e. the palette route staging one hunk on the feature build.
+
+# ---- row predicates: each row's verdict, pure, so tools/qa/r11a_hunk_selftest.sh can run every one of them on
+# ---- evidence from a fix build, a map-stub build, a whole-file-stub build and a degenerate run, with no emulator.
+h_stage_ok() { # count-of-the-wanted-line-in-the-index  count-of-the-other-line
+  { [ "$1" -ge 1 ] && [ "$2" -eq 0 ]; } && echo 1 || echo 0; }
+h_commit_ok() { # commit-has-the-wanted-line  commit-has-the-other  working-tree-still-has-the-other
+  { [ "$1" -ge 1 ] && [ "$2" -eq 0 ] && [ "$3" -ge 1 ]; } && echo 1 || echo 0; }
+
+# The self-test sources this file for the predicates alone. Everything below this line starts an emulator run.
+if [ "${R11A_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
+
 APK=$1; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -175,7 +197,7 @@ key enter; sleep 5; shot r11a-staged1
 # The stage itself, read off the index before any commit exists to confuse it with.
 S1_FIRST=$(cached_has "line 3 FIRST"); S1_SECOND=$(cached_has "line 25 SECOND")
 res PANEL-STAGE "Enter on the block under the view stages that hunk into the index (read before any commit)" \
-  $([ "$S1_FIRST" -ge 1 ] && [ "$S1_SECOND" -eq 0 ] && echo 1 || echo 0) \
+  $(h_stage_ok "$S1_FIRST" "$S1_SECOND") \
   "git diff --cached has 'line 3 FIRST' x$S1_FIRST, 'line 25 SECOND' x$S1_SECOND"
 key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # Commit what the index holds, from the panel's own row: Esc closed the pane and left focus in the panel with the
@@ -195,11 +217,50 @@ res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (
 [ "$PROMPT1" = 1 ] && { txt "r11a panel hunk"; key enter; sleep 6; }
 shot r11a-committed1
 C1_FIRST=$(commit_has "line 3 FIRST"); C1_SECOND=$(commit_has "line 25 SECOND"); W1_SECOND=$(work_has "line 25 SECOND")
-FIX1=0; [ "$C1_FIRST" -ge 1 ] && [ "$C1_SECOND" -eq 0 ] && [ "$W1_SECOND" -ge 1 ] && FIX1=1
+FIX1=$(h_commit_ok "$C1_FIRST" "$C1_SECOND" "$W1_SECOND")
 E1="HEAD:two.txt has 'line 3 FIRST' x$C1_FIRST, 'line 25 SECOND' x$C1_SECOND; the file on disk still has 'line 25 SECOND' x$W1_SECOND; commits $(commits)"
 res R11A-PANEL "panel route: the commit takes only the hunk under the view and the other hunk stays in the working tree" $FIX1 "$E1"
 if [ "$EXPECT" = stub ]; then
   res R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" $([ "$FIX1" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1"
+fi
+if [ "$EXPECT" = nohunkmap ]; then
+  # The honest half of this route: with the map stubbed to "the first hunk", the block under the view IS hunk 0, so
+  # this row passes. That is why it is not evidence for the map, and the control asserts the pass rather than
+  # pretending the row can go red here. If it goes red, the route broke, not the map.
+  res R11A-CTL-PANEL-FIRSTBYLUCK "control: on the map-stub build the FIRST-block row still passes, so it is route evidence and not map evidence" $([ "$FIX1" = 1 ] && echo 1 || echo 0) "the row above must read PASS here; $E1"
+fi
+
+# ===== route 1b: the panel again, with the view on the SECOND block =====
+# Route 1 stages the FIRST block, which a stub map gets right by accident: it answers hunk 0 and the reader's block
+# is hunk 0. So route 1 cannot go red on the bug R11a removed, and a row that cannot fail on the stubbed build is
+# not a row. This route puts the view on the second block, where the stub answers 0 and stages a block the reader is
+# not looking at - which is the defect the map exists to prevent.
+make_fixture
+HUNKS1B=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
+res_srv FIXTURE1B "the fixture is rebuilt for the panel's second-block route (two hunks again)" $([ "$HUNKS1B" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS1B hunks"
+panel_git; key j; key j
+centry
+sleep 4; dump pane1b; shot r11a-pane-panel-second
+res PANEL-ROUTE-SECOND "Ctrl+Enter on the panel row opens the diff route with hunk staging armed (second-block route)" $(has 'stage a hunk' pane1b && echo 1 || echo 0) "frame r11a-pane-panel-second.png; pane title in dump: $(has 'stage a hunk' pane1b && echo yes || echo no)"
+key n; sleep 1; key n; sleep 1; shot r11a-block1b   # the view lands on the SECOND change block
+key enter; sleep 5; shot r11a-staged1b
+S1B_FIRST=$(cached_has "line 3 FIRST"); S1B_SECOND=$(cached_has "line 25 SECOND")
+res PANEL-STAGE-SECOND "Enter on the SECOND block from the panel stages that hunk alone into the index (read before any commit)" \
+  $(h_stage_ok "$S1B_SECOND" "$S1B_FIRST") \
+  "git diff --cached has 'line 25 SECOND' x$S1B_SECOND, 'line 3 FIRST' x$S1B_FIRST"
+key esc; sleep 2
+panel_git; key j; sleep 1; dump commitrow1b; shot r11a-commitrow1b
+PROMPT1B=$(has 'Commit message' commitrow1b && echo 1 || echo 0)
+res PANEL-COMMIT-ROW-SECOND "the panel's Commit staged... row opens the commit prompt after the second-block route" \
+  "$PROMPT1B" "frame r11a-commitrow1b.png; commit prompt in dump: $(has 'Commit message' commitrow1b && echo yes || echo no)"
+[ "$PROMPT1B" = 1 ] && { txt "r11a panel second hunk"; key enter; sleep 6; }
+shot r11a-committed1b
+C1B_FIRST=$(commit_has "line 3 FIRST"); C1B_SECOND=$(commit_has "line 25 SECOND"); W1B_FIRST=$(work_has "line 3 FIRST")
+FIX1B=$(h_commit_ok "$C1B_SECOND" "$C1B_FIRST" "$W1B_FIRST")
+E1B="HEAD:two.txt has 'line 25 SECOND' x$C1B_SECOND, 'line 3 FIRST' x$C1B_FIRST; the file on disk still has 'line 3 FIRST' x$W1B_FIRST; commits $(commits)"
+res R11A-PANEL-SECOND "panel route, second block: the commit takes only the block under the view and the first block stays in the working tree" $FIX1B "$E1B"
+if [ "$EXPECT" = stub ] || [ "$EXPECT" = nohunkmap ]; then
+  res R11A-CTL-PANEL-SECOND "control: on a build without the map the panel second-block row must be RED" $([ "$FIX1B" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1B"
 fi
 
 # ===== route 3: discard one change from the pane, and leave the other one in the file =====
@@ -234,7 +295,7 @@ key n; sleep 1; key n; sleep 1; shot r11a-block2   # the view lands on the SECON
 key enter; sleep 5; shot r11a-staged2
 S2_FIRST=$(cached_has "line 3 FIRST"); S2_SECOND=$(cached_has "line 25 SECOND")
 res PALETTE-STAGE "Enter on the SECOND block stages the second hunk alone into the index (read before any commit)" \
-  $([ "$S2_SECOND" -ge 1 ] && [ "$S2_FIRST" -eq 0 ] && echo 1 || echo 0) \
+  $(h_stage_ok "$S2_SECOND" "$S2_FIRST") \
   "git diff --cached has 'line 25 SECOND' x$S2_SECOND, 'line 3 FIRST' x$S2_FIRST"
 key esc; sleep 2; dump afteresc2; shot r11a-after-esc2
 # Ctrl+Enter left focus in the editor, so the panel opens from the palette; row 1 is "Commit staged...".
@@ -245,25 +306,32 @@ res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt
 [ "$PROMPT2" = 1 ] && { txt "r11a palette hunk"; key enter; sleep 6; }
 shot r11a-committed2
 C2_FIRST=$(commit_has "line 3 FIRST"); C2_SECOND=$(commit_has "line 25 SECOND"); W2_FIRST=$(work_has "line 3 FIRST")
-FIX2=0; [ "$C2_SECOND" -ge 1 ] && [ "$C2_FIRST" -eq 0 ] && [ "$W2_FIRST" -ge 1 ] && FIX2=1
+FIX2=$(h_commit_ok "$C2_SECOND" "$C2_FIRST" "$W2_FIRST")
 E2="HEAD:two.txt has 'line 25 SECOND' x$C2_SECOND, 'line 3 FIRST' x$C2_FIRST; the file on disk still has 'line 3 FIRST' x$W2_FIRST"
 res R11A-PALETTE "palette route: the block under the view is the one staged, and it is the second block, not the first" $FIX2 "$E2"
 if [ "$EXPECT" = stub ]; then
   res R11A-CTL-PALETTE "control: on the stub build the palette row must be RED (the second block cannot be staged alone)" $([ "$FIX2" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E2"
 fi
+if [ "$EXPECT" = nohunkmap ]; then
+  res R11A-CTL-PALETTE "control: on the map-stub build the palette row must be RED (line 25 answers hunk 0)" $([ "$FIX2" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E2"
+fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
-if [ "$EXPECT" = stub ]; then
-  # The control run is supposed to show the feature rows red; it is green only when both control rows held.
-  BAD=$(grep -E '\| R11A-CTL-[A-Z]+ \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
-  # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
-  # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
-  # check has to PASS here, and only the staging outcome may differ between the two builds.
-  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|FIXTURE3|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PALETTE-COMMIT-ROW|DISCARD-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
-  echo "route rows that must have passed on the control build: $ROUTE"
-  BAD=$((BAD + ROUTE))
-else
-  BAD=$(grep -c '| FAIL |' "$OUT/results.md")
-fi
+case "$EXPECT" in
+  stub|nohunkmap)
+    # A control run is green only when its control rows held: every R11A-CTL row passed, i.e. the feature rows it
+    # names came back RED on this build.
+    BAD=$(grep -E '\| R11A-CTL-[A-Z-]+ \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+    # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
+    # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
+    # check has to PASS here, and only the staging outcome may differ between the builds.
+    ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|FIXTURE3|FIXTURE1B|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PANEL-ROUTE-SECOND|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PANEL-COMMIT-ROW-SECOND|PALETTE-COMMIT-ROW|DISCARD-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+    echo "route rows that must have passed on this control build: $ROUTE"
+    BAD=$((BAD + ROUTE))
+    ;;
+  *)
+    BAD=$(grep -c '| FAIL |' "$OUT/results.md")
+    ;;
+esac
 echo "rows that must not have failed: $BAD"
 [ "$BAD" = 0 ]
