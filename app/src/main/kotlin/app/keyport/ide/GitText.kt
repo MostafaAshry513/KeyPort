@@ -9,10 +9,24 @@ package app.keyport.ide
  * git repository while standing in one.
  */
 internal fun toplevelCommand(dir: String): String =
-    "git -C " + "'" + dir.replace("'", "'\\''") + "'" + " rev-parse --show-toplevel 2>&1"
+    "git -C " + "'" + dir.replace("'", "'\\''") + "'" + " rev-parse --show-toplevel 2>/dev/null; echo KPRC=$?"
 
-/** The repository root [raw] reports, or null when it reports none. */
-internal fun repoRootOf(raw: String): String? = raw.trim().takeIf { it.startsWith("/") }
+/**
+ * The repository root [raw] reports, or null when it reports none.
+ *
+ * stdout only, with the exit status on its own marker, because git writes its warnings to stderr: folded in, a
+ * warning about an unreadable config file arrives in front of the path, the path stops looking like a path, and the
+ * app told the user it was not in a git repository while standing in one. The marker also separates "git named a
+ * root" from "git failed and printed nothing", which an empty string cannot.
+ */
+internal fun repoRootOf(raw: String): String? {
+    val i = raw.lastIndexOf("KPRC=")
+    if (i < 0) return null
+    val code = raw.substring(i + 5).trim().takeWhile { it.isDigit() }
+    if (code != "0") return null
+    return raw.substring(0, i).trim().lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+        ?.takeIf { it.startsWith("/") }
+}
 
 /**
  * What the pane's footer says after an apply: the verb in the past tense when the command said nothing, git's own
