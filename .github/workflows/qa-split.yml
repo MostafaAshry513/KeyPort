@@ -176,6 +176,7 @@ jobs:
           script: >
             APK=apk/app-debug.apk; if [ "${{ inputs.script }}" = "head_frames.sh" ]; then APK=apk-rel/app-release.apk; fi;
             bash tools/qa/${{ inputs.script || 'split_rows.sh' }} "$APK" split-out; rc=$?;
+            mkdir -p split-out; printf '%s' "$APK" > split-out/installed-apk.txt;
             if [ -f split-out/results.md ]; then adb shell dumpsys package app.keyport.ide 2>/dev/null | grep -m1 versionCode | tr -d '\r' | sed 's/^ */Installed on the device: /' >> split-out/results.md; fi;
             exit $rc
       - name: Anchor the results to the tested build
@@ -185,12 +186,20 @@ jobs:
           if [ -f "$f" ]; then
             printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
             # The bytes this run actually installed, so the row set cannot be tied to a different build later.
-            # head_frames.sh is handed the release APK (see the emulator step), so glob that dir for it,
-            # or this line names a debug APK the run never installed.
-            apkdir=apk; [ "${{ inputs.script }}" = "head_frames.sh" ] && apkdir=apk-rel
-            for a in $apkdir/*.apk; do
-              [ -f "$a" ] && printf 'Tested APK: %s %s bytes sha256 %s\n' "$(basename "$a")" "$(stat -c%s "$a")" "$(sha256sum "$a" | cut -d' ' -f1)" >> "$f"
-            done
+            # The emulator step writes the APK path it used to split-out/installed-apk.txt, so this line follows
+            # the file that was installed rather than a glob of the download dir - which named the debug APK on
+            # a run that installed the release one. A script that hashes its own APK writes its own line, and
+            # then this one is skipped instead of printing a second, possibly different, answer.
+            if ! grep -q '^Tested APK (' "$f"; then
+              if [ -f split-out/installed-apk.txt ]; then
+                a=$(cat split-out/installed-apk.txt)
+                [ -f "$a" ] && printf 'Tested APK: %s %s bytes sha256 %s\n' "$(basename "$a")" "$(stat -c%s "$a")" "$(sha256sum "$a" | cut -d' ' -f1)" >> "$f"
+              else
+                for a in apk/*.apk; do
+                  [ -f "$a" ] && printf 'Tested APK: %s %s bytes sha256 %s\n' "$(basename "$a")" "$(stat -c%s "$a")" "$(sha256sum "$a" | cut -d' ' -f1)" >> "$f"
+                done
+              fi
+            fi
           fi
 
       - uses: actions/upload-artifact@v4

@@ -408,7 +408,11 @@ NAV2OPEN=0; tapt nav2a '^View$' && NAV2OPEN=1
 NAV2SW=0; NAV2DUMP=nav2b; NAV2NODES=0
 if [ "$NAV2OPEN" = 1 ]; then
   sleep 1; texts nav2b >/dev/null; cp "$OUT/nav2b.xml" "$OUT/nav2u.xml"
-  NAV2NODES=$(grep -c '<node' "$OUT/nav2b.xml")
+  # The popup's own entries, not every node in the dump. A count of all nodes is always dozens, so the
+  # "the menu did not open" branch below could never fire, and a menu that never opened would have been
+  # reported as "not found after 4 swipes" - safe in direction, but the evidence would have been a lie.
+  # These labels are the View menu's own and cannot appear on the editor screen.
+  NAV2NODES=$(grep -o 'text="[^"]*"' "$OUT/nav2b.xml" | sed 's/text="//;s/"$//' | grep -cE '^(Toggle Sidebar|Explorer Panel|Search Panel|Git Panel|Run Panel|Devices Panel|Toggle Terminal|Show / Hide Terminal Panel|Cycle Color Theme|Focus Next Part)$')
   while [ "$NAV2SW" -lt 4 ] && ! { grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml"; }; do
     NAV2SW=$((NAV2SW+1))
     adb shell input swipe 800 900 800 400 300; sleep 1
@@ -417,8 +421,8 @@ if [ "$NAV2OPEN" = 1 ]; then
   NAV2GEO=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
   if grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml"; then
     res NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6), found by bounded scrolling" 1 "found in $NAV2DUMP after $NAV2SW swipes at $NAV2GEO; no red control on any build we hold, so this is a guard and not proof of anything"
-  elif [ "${NAV2NODES:-0}" -le 1 ]; then
-    resn NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6)" 0 "the View menu did not open: the first dump holds ${NAV2NODES:-0} nodes, dumps $NAV2DUMP"
+  elif [ "${NAV2NODES:-0}" -lt 2 ]; then
+    resn NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6)" 0 "the View menu did not open: the first dump holds ${NAV2NODES:-0} of the View menu's own entries, expected several, dumps $NAV2DUMP"
   else
     res NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6), found by bounded scrolling" 0 "not found after $NAV2SW swipes at $NAV2GEO, dumps $NAV2DUMP"
   fi
