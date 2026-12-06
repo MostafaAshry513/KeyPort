@@ -28,6 +28,11 @@ class DiffViewEndFillTest {
         return st
     }
 
+    /** DRAIN: give the collector every chance before the next class runs. Memory predicts this turns the pair green. */
+    @org.junit.After fun drain() {
+        System.gc(); System.runFinalization(); System.gc()
+    }
+
     private fun end() = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MOVE_END)
 
     /** The rows the pane draws from [DiffViewState.top]: the same first..last the pane lays out. */
