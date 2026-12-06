@@ -4,7 +4,7 @@
 # Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and the git repo /home/qa/diffdemo
 # that .github/workflows/qa-diff.yml prepares: HEAD committed, worktree edited. Frames land in $OUT, and every
 # frame also gets an assertion in $OUT/results.md from the uiautomator dump, so a frame that never opened fails.
-APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide
+APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Frame | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -97,6 +97,14 @@ fi
 # frame below is a landscape frame whatever the emulator's rotation setting does.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
 adb shell wm size 1604x720; adb shell wm density 280; sleep 4
+# The status bar is pinned hidden for every frame below. With it shown the app window starts ~38 px down, every
+# header y moves with it while the footer stays anchored to the content bottom, and the chrome row then compares
+# two different window shapes (gate 47619491921). immersive.status hides the status bar only, so the content
+# bottom and the list geometry stay where the baseline recorded them. The state is recorded in the row's cell.
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
+adb shell settings put global policy_control 'immersive.status=*' >/dev/null 2>&1; sleep 3
+PIN=$(adb shell settings get global policy_control 2>/dev/null | tr -d '\r')
+PINOK=no; case "$PIN" in *immersive.status*|*immersive.full*) PINOK=yes;; esac
 export KP_DENSITY=280   # read by uirows(): the footer's own 8 dp padding is 8 x density / 160 px
 # No soft keyboard in the frames: the harness types through adb, and an on-screen IME would cover the pane.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
@@ -196,7 +204,8 @@ x=open(sys.argv[1],errors='ignore').read(); mode=sys.argv[2]
 nodes=[]
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b: nodes.append((html.unescape(t.group(1)) if t else '',)+tuple(map(int,b.groups())))
+    p=re.search(r'package="([^"]*)"',n)
+    if b: nodes.append((html.unescape(t.group(1)) if t else '',)+tuple(map(int,b.groups()))+(p.group(1) if p else '',))
 W=max([n[3] for n in nodes] or [0])
 import os
 # The footer Text sits inside padding(8.dp) in a background box that starts where the list ends. uiautomator reports
@@ -216,7 +225,7 @@ if mode=='nums':
 if mode=='geom':
     f0=[n for n in nodes if 'Esc close' in n[0]]
     h0=[n for n in nodes if 'working tree vs HEAD' in n[0]]
-    if len(rows)<4 or not f0 or not h0: print('0 0 0 0 0'); sys.exit(1)
+    if len(rows)<4 or not f0 or not h0: print('0 0 0 0 0 0 0 0'); sys.exit(1)
     f0=f0[0]; h0=h0[0]
     fc=[n for n in nodes if n[2]<=f0[2] and n[4]>=f0[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W and (n[2]<f0[2] or n[4]>f0[4])]
     hc=[n for n in nodes if n[2]<=h0[2] and n[4]>=h0[4] and (n[4]-n[2])<=220 and (n[3]-n[1])>=0.8*W]
@@ -225,7 +234,12 @@ if mode=='geom':
     hh=sorted(n[4]-n[2] for n in rows)[len(rows)//2]
     btop=rows[0][2]-max(0.0,P-hh)/2.0
     fbox=ft-(PAD if not fc else 0)
-    print('%d %d %d %.1f %d %d' % (hb,ft,L,P,len(rows),round(fbox-btop))); sys.exit(0)
+    # The app's own content box: the outermost full-width node of this package, and its bottom. A window inset
+    # (status bar, cutout) moves both edges of the window and every header y with them, so the chrome comparison
+    # reads these two and works in offsets rather than absolute screen y.
+    wide=[n for n in nodes if n[5]==os.environ.get('KP_PKG','app.keyport.ide') and (n[3]-n[1])>=0.99*W]
+    rt=min([n[2] for n in wide] or [0]); rb=max([n[4] for n in wide if n[2]==rt] or [rt])
+    print('%d %d %d %.1f %d %d %d %d' % (hb,ft,L,P,len(rows),round(fbox-btop),rt,rb)); sys.exit(0)
 f=[n for n in nodes if 'Esc close' in n[0]]
 if len(rows)<4 or not f:
     print('rows %d, footer %s: not enough to compare' % (len(rows),bool(f))); sys.exit(1)
@@ -282,24 +296,34 @@ res DFIT "at font scale 1.0, 1.3 and 1.5 every row the pane draws is whole, the 
 # DLAND: landscape is unchanged where it is a claim about the layout, and the row count is a consequence of the geometry.
 # The count may drop from ce92f5d's 18 to 17 at 1.0, because 18 was the row the footer cut (DFIT failed on it), so it is
 # not compared with a number. At 1.0, 1.3 and 1.5 the drawn rows n must equal floor(L / P), with L the list height
-# (footer container top minus the first row top) and P the row pitch, both read from the dump. The chrome (header
-# bottom and footer container top at 1.0) is compared with tools/qa/diff_land_baseline.txt, three integers
-# "header_bottom footer_top list_height" read from a dump of the red build; without that file the row is MANUAL.
-geomline() { local g; g=$(uirows "$OUT/$1.xml" geom) || { echo "0 0 0 0 0 0"; return; }; echo "$g"; }
-read HB10 FT10 L10 P10 G10 LB10 <<<"$(geomline rh10-rows)"
-read HB13 FT13 L13 P13 G13 LB13 <<<"$(geomline rh13-rows)"
-read HB15 FT15 L15 P15 G15 LB15 <<<"$(geomline rh15-rows)"
+# (footer container top minus the first row top) and P the row pitch, both read from the dump. The chrome at 1.0
+# is compared with tools/qa/diff_land_baseline.txt, three integers "header_bottom footer_top list_height" read from
+# a dump of the red build: header_bottom is read as an offset from the app's content top and footer_top as a
+# distance up from the app's content bottom, so a window inset cannot move either; list_height is not compared.
+# Without that file the row is MANUAL.
+geomline() { local g; g=$(uirows "$OUT/$1.xml" geom) || { echo "0 0 0 0 0 0 0 0"; return; }; echo "$g"; }
+read HB10 FT10 L10 P10 G10 LB10 CT10 RB10 <<<"$(geomline rh10-rows)"
+read HB13 FT13 L13 P13 G13 LB13 CT13 RB13 <<<"$(geomline rh13-rows)"
+read HB15 FT15 L15 P15 G15 LB15 CT15 RB15 <<<"$(geomline rh15-rows)"
 fl() { python3 -c "import math,sys; L,P,n=float(sys.argv[1]),float(sys.argv[2]),int(sys.argv[3]); print(1 if P>0 and n==math.floor((L+0.5)/P) else 0)" "$1" "$2" "$3"; }
 # n is checked against the list box (footer box top minus row box top), not the footer text node.
 GOK=1; for t in "$LB10 $P10 $G10" "$LB13 $P13 $G13" "$LB15 $P15 $G15"; do [ "$(fl $t)" = 1 ] || GOK=0; done
 GEOMTXT="1.0: list=$LB10 P=$P10 n=$G10 floor=$(python3 -c "import math;print(math.floor(($LB10+0.5)/$P10) if $P10>0 else 0)") | 1.3: list=$LB13 P=$P13 n=$G13 | 1.5: list=$LB15 P=$P15 n=$G15 | (node-based L $L10 / $L13 / $L15 is the baseline measure) | header bottom $HB10, footer top $FT10"
 BASEF=tools/qa/diff_land_baseline.txt
+SYSB=$(grep -ac 'com.android.systemui' "$OUT/rh10-rows.xml" 2>/dev/null || true); SYSB=${SYSB:-0}
 if [ -f "$BASEF" ]; then
   read BHB BFT BL <<<"$(cat $BASEF)"
-  CHROME=$(python3 -c "import sys; hb,ft,l,bhb,bft,bl=map(int,sys.argv[1:]); print(1 if abs(hb-bhb)<=2 and abs(ft-bft)<=2 and abs(l-bl)<=2 else 0)" "$HB10" "$FT10" "$L10" "$BHB" "$BFT" "$BL")
-  res DLAND "landscape chrome is unchanged against the baseline dump (header bottom, footer top and list height within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the count may drop from 18 to 17 because 18 was the row the footer cut" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "$GEOMTXT; baseline: header bottom $BHB, footer top $BFT, list $BL; chrome unchanged: $([ "$CHROME" = 1 ] && echo yes || echo no)"
+  # The chrome claim is two differences that survive a window inset. A status bar or a cutout pushes the app's
+  # content top down and every header y with it, while the footer stays anchored to the content bottom, so the
+  # header is measured from the content top and the footer up from the content bottom. The list height is not
+  # compared with the baseline: it genuinely shrinks by the inset, and the geometry it used to cover is the
+  # n == floor(L / P) check above, which moves both terms together. Both content edges are in the cell, so a
+  # capture that still carries an inset is visible rather than silent.
+  HBR=$((HB10 - CT10)); BOTR=$((RB10 - FT10)); BOTB=$((RB10 - BFT))
+  CHROME=$(python3 -c "import sys; hbr,bhb,br,bb=map(int,sys.argv[1:]); print(1 if abs(hbr-bhb)<=2 and abs(br-bb)<=2 else 0)" "$HBR" "$BHB" "$BOTR" "$BOTB")
+  res DLAND "landscape chrome is unchanged against the baseline dump, measured from the app's own content edges (header bottom from the content top, footer top up from the content bottom, both within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the list height is not compared because it shrinks with any top inset" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "header bottom $HBR from the content top (absolute $HB10, content top $CT10, content bottom $RB10) vs baseline $BHB; footer top $BOTR up from the content bottom vs baseline $BOTB; list $L10 not compared; status bar pinned hidden: $PINOK ($PIN), systemui nodes in the dump: $SYSB; $GEOMTXT"
 else
-  echo "| DLAND | landscape chrome unchanged against a baseline dump, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | $(cell "no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT") |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
+  echo "| DLAND | landscape chrome unchanged against a baseline dump, measured from the app's own content edges, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | $(cell "no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT") |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
 fi
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
