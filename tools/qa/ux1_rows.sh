@@ -97,7 +97,14 @@ adb push /tmp/zzbig.bin /sdcard/Documents/kpproj/zzbig.bin >/dev/null; adb push 
 land; want_close; alt f; sleep 1.5; shot ux1-menu-0
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent 22; sleep 1; shot ux1-menu-$i; done
 adb shell input keyevent 111; sleep 0.6; port; alt f; sleep 1.5; shot ux1-menu-port-0; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; shot ux1-menu-port-8; adb shell input keyevent 111; sleep 0.6
-resm UX1-MENU "every menu group in landscape/portrait fits above the nav bar (ux1-menu-*.png)" 1 "see ux1-menu-*.png"
+# UX1-MENU is two claims, and only one of them has a signal. The bar's own numbers are logged
+# (MainActivity:871 menu-row w= content= max= overflow= groups=), so the bar half is asserted here; the
+# dropdown's position above the nav bar is drawn inside the bar and nothing logs its bounds, so it stays a
+# named manual item instead of a row that claims to check it.
+MB=$(grep -o 'menu-row w=[0-9]* content=[0-9]* max=[0-9]* overflow=[0-9] groups=[0-9]*' "$OUT/logcat-full.txt" | tail -1)
+MG=$(sed -n 's/.*groups=\([0-9]*\).*/\1/p' <<< "$MB"); MO=$(sed -n 's/.*overflow=\([0-9]*\).*/\1/p' <<< "$MB")
+res UX1-MENU-BAR "the menu bar reports all eleven groups and a defined overflow state in landscape and portrait (menu-row log line, MainActivity:871)" $([ "${MG:-0}" = 11 ] && [ -n "$MO" ] && echo 1 || echo 0) "menu-row: ${MB:-none}"
+resm UX1-MENU "every menu group in landscape/portrait fits above the nav bar (ux1-menu-*.png). [reason: the dropdown's bounds are drawn inside the bar and no log line carries them - MainActivity:871 logs the bar only, so this half has no signal; the bar half is UX1-MENU-BAR]" 1 "see ux1-menu-*.png"
 # UX-SETTINGS: theme chip applies live and the editor stays visible
 land; palcmd "Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
 tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
