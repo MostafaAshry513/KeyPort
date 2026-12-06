@@ -79,6 +79,21 @@ jobs:
       # So the suite runs exactly ONCE here, its failing class names are recorded, and its verdict decides nothing.
       # What carries the defect instead is the worker-write row (one state, one write, one composition, no ordering)
       # and the known-red row below, which runs the three compose-rule classes after the pair in a single attempt.
+      # NO CLASS MAY NAME A ROBOELECTRIC RUNNER OTHER THAN OURS. A compose class under Robolectric cannot run without
+      # one, so it either names KpRobolectricRunner - which flushes the global snapshot before every method's rules are
+      # built - or the build stops here. Substring match, so ParameterizedRobolectricTestRunner is caught too and
+      # should be: it is not ours and would not flush. A subclass that inherits @RunWith from a base names neither and
+      # inherits both the runner and the flush.
+      - name: Every Robolectric runner is ours
+        run: |
+          bad=$(grep -rln "RobolectricTestRunner::class" app/src/test --include=*.kt | grep -v "KpRobolectricRunner.kt" || true)
+          if [ -n "$bad" ]; then
+            echo "**RUNNER_GATE: these files name a Robolectric runner that does not flush:**"
+            echo "$bad"
+            exit 1
+          fi
+          echo "runner gate: every Robolectric class uses KpRobolectricRunner"
+
       - name: Unit tests, one attempt, census only
         continue-on-error: true
         env:
@@ -156,8 +171,8 @@ jobs:
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
-          if len(rows) < EXPECTED_CLASSES or never_ran:
-              print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported.**'
+          if len(rows) != EXPECTED_CLASSES or never_ran:
+              print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported, delta {len(rows) - EXPECTED_CLASSES:+d}.**'
                     + (f' Never ran at all: {", ".join(never_ran)}.' if never_ran else ''))
               print()
               print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
@@ -225,59 +240,73 @@ jobs:
       # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
       # says what it expects: it fails, and it fails for the reason already established (CS+DFE+S7 red, CS+S7 and
       # DFE+S7 green). If it ever comes back green, the poison is gone and this row and its note go with it.
-      - name: Known-red row, compose classes after the pair
-        id: knownred
-        continue-on-error: true
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        run: |
-          gradle :app:testDebugUnitTest --stacktrace \
-            --tests '*ChromeScreenshotTest' --tests '*DiffViewEndFillTest' --tests '*S7Test'
-
-      - name: Known-red row report
+      # THE FOUR EXPECTED REDS, CHECKED BY METHOD AND BY SHAPE RATHER THAN BY CLASS. This replaces a row that filtered
+      # ChromeScreenshotTest + DiffViewEndFillTest + S7Test, which is green because it omits S11Test, and whose note
+      # claimed green was impossible - a note nothing checked, and false on main for as long as it stood. This one
+      # asserts the exact failing method set of the suite that just ran, so it can fail in both directions: a fifth
+      # failure is news, and one of the four passing is news.
+      #
+      # What it does NOT claim: a mechanism. The four fail with AppNotIdleException from the strategy's own idle loop
+      # after 60 seconds, they are population-dependent (S7Test.tappingATabSelectsIt passes alone in six seconds on
+      # three different trees), a three-pass 32ms looper drain does not clear them while a genuinely perpetual
+      # composition still hangs through that same drain, and the two remaining candidates are a root that reports
+      # itself busy attaching (ComposeIdlingResource.android.kt:123-129) and a pending measure/layout whose traversal
+      # is not reachable from the main looper under @GraphicsMode(NATIVE). If this step ever goes green, the harness
+      # changed and this step and its note go with it.
+      - name: Expected reds, method by method
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, xml.etree.ElementTree as ET
-          rows = []
+          import glob, os, re, sys, xml.etree.ElementTree as ET
+
+          # class.method -> (exception type, attempt band). The band is measured, not chosen: 3.04M-6.27M in
+          # 47691276452 and 47690702238, 2.9M-10.2M across the night. A different mechanism moves it by orders of
+          # magnitude, so a count outside the band means this is red for a reason nobody recorded.
+          EXPECTED = {
+              'S7Test.tappingATabSelectsIt': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
+              'S8Test.paletteRowsAreAtLeast30dpTall': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
+              'S8Test.paletteCloseButtonCallsOnClose': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
+              'S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows': ('androidx.test.espresso.AppNotIdleException', 2000000, 12000000),
+          }
+          seen = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
-              fail = int(root.get('failures') or 0) + int(root.get('errors') or 0)
-              methods = [tc.get('name') for tc in root.iter('testcase')
-                         if tc.find('failure') is not None or tc.find('error') is not None]
-              rows.append((root.get('name').split('.')[-1], int(root.get('tests') or 0), fail, methods))
+              cls = (root.get('name') or '').split('.')[-1]
+              for tc in root.iter('testcase'):
+                  for el in (tc.find('failure'), tc.find('error')):
+                      if el is None:
+                          continue
+                      msg = el.get('message') or ''
+                      m = re.search(r'after (\d+) attempts', msg)
+                      seen[cls + '.' + tc.get('name')] = (el.get('type') or '', int(m.group(1)) if m else -1)
+          problems = []
+          for name, (kind, lo, hi) in sorted(EXPECTED.items()):
+              if name not in seen:
+                  problems.append('%s did not fail' % name)
+                  continue
+              got_kind, attempts = seen[name]
+              if got_kind != kind:
+                  problems.append('%s failed as %s, not %s' % (name, got_kind, kind))
+              if not (lo <= attempts <= hi):
+                  problems.append('%s failed after %d attempts, outside the recorded band %d-%d' % (name, attempts, lo, hi))
+          for name in sorted(set(seen) - set(EXPECTED)):
+              problems.append('%s failed and is not in the recorded set' % name)
           print()
-          print('## Known-red row: ChromeScreenshotTest + DiffViewEndFillTest + S7Test')
+          print('## Expected reds, method by method')
           print()
-          if not rows:
-              print('NO XML - the row did not run, so it proves nothing either way.')
-          else:
-              for name, tests, fail, _ in sorted(rows):
-                  print(f'- {name}: {tests} tests, {fail} failing')
-              s7 = [r for r in rows if r[0] == 'S7Test']
-              green = all(f == 0 for _, _, f, _ in rows)
-              # Right reason: exactly one failure, in the one method that composes its own content. A row that goes
-              # red because the class could not load, or because the build broke, is not this row.
-              if green:
+          for name in sorted(EXPECTED):
+              if name in seen:
+                  print('- red %s - %s, %d attempts' % (name, seen[name][0], seen[name][1]))
+          if problems:
+              for p in problems:
                   print()
-                  print('**KNOWN-RED ROW IS GREEN.** The poison may be fixed. Re-read the record before treating')
-                  print('this as a passing row: it was red in every population that contained the pair.')
-              elif not s7:
-                  print()
-                  print('**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7Test produced no result at all.')
-              else:
-                  methods = s7[0][3]
-                  if len(methods) == 1 and methods[0] == 'tappingATabSelectsIt':
-                      print()
-                      print('Known-red row red for the right reason: one failure, in tappingATabSelectsIt, the')
-                      print('single S7 method that composes its own content.')
-                  else:
-                      print()
-                      print(f'**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7 failing methods were {methods},')
-                      print('expected exactly [tappingATabSelectsIt].')
+                  print('**EXPECTED REDS CHANGED: %s**' % p)
+              print()
+              print('The recorded red is red for a reason this step did not record. Either the mechanism changed or the')
+              print('fix landed; both are news and neither may pass silently.')
+              sys.exit(1)
+          print()
+          print('The four recorded reds failed as recorded, and nothing else did.')
           PY
 
       - name: Save Robolectric Maven cache
