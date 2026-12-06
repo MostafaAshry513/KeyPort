@@ -116,19 +116,20 @@ object Retry {
 /** Status line text. Pure so the layout of the line can be unit tested. */
 object StatusLine {
     /** Short windows: only what fits and matters, never blank. */
-    fun compact(language: String, cursor: String, problems: Int, remote: Boolean, readOnly: Boolean, encoding: String?): String = buildString {
+    fun compact(language: String, cursor: String, problems: Int, remote: Boolean, readOnly: Boolean, encoding: String?, message: String = ""): String = buildString {
         append(language.ifEmpty { "Plain text" }).append("  ").append(cursor.ifEmpty { "Ln 1, Col 1" })
         if (problems > 0) append("  ").append(problems).append(" problems")
         if (remote) append("  remote")
         if (readOnly) append("  read-only")
         if (encoding != null) append("  ").append(encoding)
+        if (message.isNotEmpty()) append("  ").append(message)
     }
 
     const val HINT = "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal"
 
     fun text(
         language: String, cursor: String, crumbs: String, problems: Int, remote: Boolean,
-        readOnly: Boolean, light: Boolean, encoding: String?, theme: String, hint: Boolean = true,
+        readOnly: Boolean, light: Boolean, encoding: String?, theme: String, hint: Boolean = true, message: String = "",
     ): String = buildString {
         append(language).append("   ").append(cursor).append("   ")
         if (crumbs.isNotEmpty()) append(crumbs).append("   ")
@@ -137,6 +138,52 @@ object StatusLine {
         if (readOnly) append("read-only   ") else if (light) append("light mode   ")
         if (encoding != null) append(encoding).append("   ")
         append(theme).append("   ")
-        if (hint) append(HINT)
+        // A message about what just happened takes the hint's place: it is the one thing on this line the user
+        // needs to read, and unlike a toast it stays long enough to be read and is in the accessibility tree.
+        if (message.isNotEmpty()) append(message) else if (hint) append(HINT)
+    }
+}
+
+/**
+ * One machine-readable line per language-server outcome, so a QA row can read the outcome off logcat.
+ *
+ * Every outcome on the LSP paths is a toast, and a toast is invisible to a uiautomator dump: a red row could
+ * only say "something did not work", which is how three device rows cost a full code read to explain. The line
+ * says which outcome it was, where the caret was, and whether the caret was on an identifier at all.
+ *
+ * The shape is fixed, keys in this order, one line: op, result, caret0, word, uri, detail.
+ * caret0 is what the server is sent - 0-based line and character - not the 1-based Ln/Col the status line shows.
+ */
+object LspOutcome {
+    const val TAG = "KeyPortLsp"
+
+    fun line(op: String, result: String, line: Int, col: Int, uri: String, word: String? = null, detail: String? = null): String = buildString {
+        append("op=").append(op)
+        append(" result=").append(result)
+        append(" caret0=").append(line).append(':').append(col)
+        append(" word=").append(if (word.isNullOrEmpty()) "-" else word)
+        append(" uri=").append(uri)
+        // A detail carrying a newline would split the record into two lines and hide the second one from a grep.
+        if (!detail.isNullOrEmpty()) append(" detail=").append(detail.replace('\n', ' ').replace('\r', ' '))
+    }
+
+    private fun ident(c: Char) = c.isLetterOrDigit() || c == '_'
+
+    /** Identifier at [col] on [line] (0-based, as sent to the server), or "" when the caret is on anything else. */
+    fun wordAt(text: String, line: Int, col: Int): String {
+        val l = text.split('\n').getOrNull(line) ?: return ""
+        if (l.isEmpty()) return ""
+        val c = col.coerceIn(0, l.length)
+        // The caret sits between characters: take the character it is on, else the one just before it.
+        val at = when {
+            c < l.length && ident(l[c]) -> c
+            c > 0 && ident(l[c - 1]) -> c - 1
+            else -> return ""
+        }
+        var a = at
+        var b = at + 1
+        while (a > 0 && ident(l[a - 1])) a--
+        while (b < l.length && ident(l[b])) b++
+        return l.substring(a, b)
     }
 }

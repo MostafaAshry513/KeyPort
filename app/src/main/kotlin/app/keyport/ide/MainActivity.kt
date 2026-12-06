@@ -267,6 +267,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private val git by lazy { GitRemote { remoteFs.exec(it) } }
     private var hoverText by mutableStateOf("")
     private var sigText by mutableStateOf("")
+    /** A message that has to outlive a toast: it goes on the status line, which persists and is in the a11y tree. */
+    private var statusMsg by mutableStateOf("")
+
+    /**
+     * Show [msg] on the status line until the user does something else. No timer: a message that vanishes on a
+     * clock is a toast with a longer fuse, and any test that has to catch it inside that window is a flake.
+     */
+    private fun say(msg: String) { statusMsg = msg }
     private var sigSeq = 0
     @Volatile private var lsp: LspClient? = null
     @Volatile private var lspWarming = false              // local language server warm-up
@@ -1321,8 +1329,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 )
                             }
                             if (!showTerm && !squeezed) Text(
-                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
-                                else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, statusMsg)
+                                else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, message = statusMsg),
                                 color = Pal.text2,
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
@@ -1819,6 +1827,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     // Keyboard-first: shortcuts are handled before any view sees the key.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The status message belongs to the last thing that happened; the next keystroke is the user moving on.
+        if (event.action == KeyEvent.ACTION_DOWN && statusMsg.isNotEmpty()) statusMsg = ""
         // Modifier keys always go to the focused view. If a chord opens another mode (Ctrl+Shift+P
         // opens the palette) the release would otherwise be swallowed by that mode's branch, leaving
         // the editor's meta-key state stuck, and plain arrow keys would extend instead of moving.
@@ -2780,11 +2790,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         closing.forEach { d -> docs.indexOf(d).takeIf { it >= 0 }?.let { idx -> closeTab(idx) } }
                         val kept = under.size - closing.size
                         val open = docs.count { it.uri == e.uri } + kept
-                        toast(when {
+                        val msg = when {
                             open > 0 -> "Deleted. $open open tab(s) keep their unsaved text; save as to keep them."
                             closing.isNotEmpty() -> "Deleted ${e.name}; closed ${closing.size} open tab(s)"
                             else -> "Deleted ${e.name}"
-                        })
+                        }
+                        // When the message is that unsaved text survived, a two-second toast is the wrong surface:
+                        // it is not in the accessibility tree and it is gone before it can be read. Status line.
+                        if (open > 0) say(msg) else toast(msg)
                         ws.refresh()
                     }
                 }
@@ -3121,20 +3134,23 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun hoverAtCursor() {
         val doc = docs.getOrNull(active) ?: return
         val ed = editor ?: return
-        if (!hasLspFor(doc)) { toast("Hover works in Python files, and on the server for TypeScript, JavaScript, Go and Kotlin"); return }
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val text = doc.content.toString()
         val uri = lspUri(doc)
+        if (!hasLspFor(doc)) { lspSay("hover", "unsupported", line, col, uri, text); toast("Hover works in Python files, and on the server for TypeScript, JavaScript, Go and Kotlin"); return }
         hoverText = "Loading..."
         Thread {
             try {
                 val c = clientFor(doc)
-                if (c == null) { runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
+                if (c == null) { lspSay("hover", "nostart", line, col, uri, text); runOnUiThread { hoverText = "Language server failed to start" }; return@Thread }
                 lspSync(c, uri, text, lspLangId(doc))
                 val h = kotlinx.coroutines.runBlocking { c.hover(uri, line, col) }
-                runOnUiThread { hoverText = h?.text?.trim()?.take(600) ?: "No info" }
+                val t = h?.text?.trim()
+                lspSay("hover", if (t.isNullOrEmpty()) "empty" else "ok", line, col, uri, text)
+                runOnUiThread { hoverText = t?.take(600) ?: "No info" }
             } catch (e: Throwable) {
+                lspSay("hover", "error", line, col, uri, text, e.message ?: e.javaClass.simpleName)
                 runOnUiThread { hoverText = "Hover failed: ${e.message}" }
             }
         }.start()
@@ -3217,6 +3233,24 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private val lspOpen = HashSet<String>()
     private val lspVersions = HashMap<String, Int>()
 
+    /**
+     * What pylsp is told once, at initialize. Both choices were measured against the real server (python-lsp-server
+     * 1.15.0 with the pip set in app/build.gradle.kts) before they were made:
+     *
+     * - pycodestyle.ignore drops E226 from autopep8's default ignore list (E226,E24,W50,W690), so formatting turns
+     *   `x=1+2` into `x = 1 + 2` instead of leaving the `+` alone. Nothing else changes - the rest of the default
+     *   profile still runs, so the blank line before a top-level statement is still added. Sending `select` instead
+     *   would have restricted formatting to the listed codes and dropped everything else.
+     * - signature.formatter "" stops pylsp shelling out to black for every hover signature. black is not in the
+     *   APK (it would pull five packages and cold-start cost for a formatter we do not use), so each hover spawned
+     *   `python -m black`, failed, and logged "Formatter black was requested but it does not appear to be
+     *   installed" - a line that reads like a formatting failure and is not one.
+     */
+    private val PYTHON_LSP_OPTIONS: Map<String, Any?> = mapOf("pylsp" to mapOf(
+        "plugins" to mapOf("pycodestyle" to mapOf("ignore" to listOf("E24", "W50", "W690"))),
+        "signature" to mapOf("formatter" to ""),
+    ))
+
     /** One shared pylsp client; created once, restarted if it died. */
     private fun ensureLsp(): LspClient? = synchronized(lspLock) {
         lsp?.let { if (it.isRunning) return it }
@@ -3227,7 +3261,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (!com.chaquo.python.Python.isStarted()) com.chaquo.python.Python.start(com.chaquo.python.android.AndroidPlatform(applicationContext))
             }
             com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
-        }, requestTimeoutMs = 15_000)
+        }, requestTimeoutMs = 15_000, initializationOptions = PYTHON_LSP_OPTIONS)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
         if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
         android.util.Log.i("KeyPort", "lsp: ready")
@@ -3452,22 +3486,36 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         focus = Focus.PALETTE
     }
 
-    private fun lspPython(f: (LspClient, LspFeatures, String, Int, Int, String, Doc) -> Unit) {
+    private fun lspPython(op: String, f: (LspClient, LspFeatures, String, Int, Int, String, Doc) -> Unit) {
         val doc = docs.getOrNull(active) ?: return
         val ed = editor ?: return
-        if (!hasLspFor(doc)) { toast("Language features work in Python files, and on the server for TypeScript, JavaScript, Go and Kotlin"); return }
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val text = doc.content.toString()
         val uri = lspUri(doc)
+        if (!hasLspFor(doc)) { lspSay(op, "unsupported", line, col, uri, text); toast("Language features work in Python files, and on the server for TypeScript, JavaScript, Go and Kotlin"); return }
         toast("Asking language server...")
         Thread {
             try {
-                val c = clientFor(doc) ?: run { runOnUiThread { toast("Language server failed to start") }; return@Thread }
+                val c = clientFor(doc) ?: run { lspSay(op, "nostart", line, col, uri, text); runOnUiThread { toast("Language server failed to start") }; return@Thread }
                 lspSync(c, uri, text, lspLangId(doc))
                 f(c, LspFeatures(c.asRpc(), 15_000), uri, line, col, text, doc)
-            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+            } catch (e: Throwable) { lspSay(op, "error", line, col, uri, text, e.message ?: e.javaClass.simpleName); runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
+    }
+
+    /**
+     * Debug builds only: the line carries file URIs and the identifier under the caret, which is what the QA rows
+     * run on and not something to keep in a release log. The rows run app-debug.apk, so they still read it.
+     */
+    private val lspLogEnabled: Boolean by lazy {
+        (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
+
+    /** One structured line per language-server outcome on logcat (see [LspOutcome]). The toast the user sees is untouched. */
+    private fun lspSay(op: String, result: String, line: Int, col: Int, uri: String, text: String? = null, detail: String? = null) {
+        if (!lspLogEnabled) return
+        android.util.Log.i(LspOutcome.TAG, LspOutcome.line(op, result, line, col, uri, text?.let { LspOutcome.wordAt(it, line, col) }, detail))
     }
 
     private fun jumpTo(r: LspRange) {
@@ -3477,65 +3525,77 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
     }
 
-    private fun lspDefinition() = lspPython { _, f, uri, l, c, _, _ ->
+    private fun lspDefinition() = lspPython("def") { _, f, uri, l, c, text, _ ->
         val locs = kotlinx.coroutines.runBlocking { f.definition(uri, l, c) }
         runOnUiThread {
             val here = locs.filter { it.uri == uri }
             when {
-                here.isNotEmpty() -> jumpTo(here[0].range)
-                locs.isNotEmpty() && RemoteLangs.pathFromUri(locs[0].uri) != null && docs.getOrNull(active)?.remote != null ->
+                here.isNotEmpty() -> { lspSay("def", "ok", l, c, uri, text, "at=" + (here[0].range.start.line + 1) + ":" + (here[0].range.start.character + 1)); jumpTo(here[0].range) }
+                locs.isNotEmpty() && RemoteLangs.pathFromUri(locs[0].uri) != null && docs.getOrNull(active)?.remote != null -> {
+                    lspSay("def", "ok", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/'))
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
-                locs.isNotEmpty() -> toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1))
-                else -> toast("No definition found")
+                }
+                locs.isNotEmpty() -> { lspSay("def", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
+                else -> { lspSay("def", "empty", l, c, uri, text); toast("No definition found") }
             }
         }
     }
 
-    private fun lspReferences() = lspPython { _, f, uri, l, c, text, _ ->
+    private fun lspReferences() = lspPython("refs") { _, f, uri, l, c, text, _ ->
         val locs = kotlinx.coroutines.runBlocking { f.references(uri, l, c) }
         val lines = text.split("\n")
         runOnUiThread {
             val rows = locs.filter { it.uri == uri }.map { r ->
                 PRow("${r.range.start.line + 1}:${r.range.start.character + 1}  ${lines.getOrNull(r.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(r.range) }
             }
+            lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
             if (rows.isEmpty()) toast("No references") else showList(rows, "${rows.size} references")
         }
     }
 
-    private fun lspOutline() = lspPython { _, f, uri, _, _, _, _ ->
+    private fun lspOutline() = lspPython("symbols") { _, f, uri, l, c, text, _ ->
         val syms = kotlinx.coroutines.runBlocking { f.documentSymbols(uri) }
         val rows = ArrayList<PRow>()
         fun walk(l: List<DocSymbol>, d: Int) { for (s in l) { rows.add(PRow("  ".repeat(d) + symbolKindName(s.kind) + " " + s.name + "  :" + (s.selection.start.line + 1)) { jumpTo(s.selection) }); walk(s.children, d + 1) } }
         walk(syms, 0)
-        runOnUiThread { if (rows.isEmpty()) toast("No symbols") else showList(rows, "${rows.size} symbols") }
+        runOnUiThread {
+            lspSay("symbols", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
+            if (rows.isEmpty()) toast("No symbols") else showList(rows, "${rows.size} symbols")
+        }
     }
 
-    private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
+    private fun lspFormat() = lspPython("format") { _, f, uri, l, c, text, doc ->
         val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
         val edits = res.getOrNull() ?: emptyList()
         res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
         runOnUiThread {
-            res.exceptionOrNull()?.let { toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
-            if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
+            res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
+            if (edits.isEmpty()) { lspSay("format", "empty", l, c, uri, text); toast("Nothing to format (or no formatter)"); return@runOnUiThread }
+            var changed = false
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
                 val out = LspFeatures.applyEdits(text, edits)
-                if (out != text) { doc.content.replace(0, doc.content.length, out); toast("Formatted") }
+                if (out != text) { doc.content.replace(0, doc.content.length, out); changed = true; toast("Formatted") }
             }
-            if (applied == null) toast("Not formatted: the file changed while formatting. Run it again")
+            // The edits arrived and were not applied for one of two reasons, and they are different defects: the
+            // buffer moved under the request (stale), or the edits add up to the text already there (nochange).
+            if (applied == null) { lspSay("format", "stale", l, c, uri, text, "edits=" + edits.size); toast("Not formatted: the file changed while formatting. Run it again") }
+            else if (!changed) lspSay("format", "nochange", l, c, uri, text, "edits=" + edits.size)
+            else lspSay("format", "ok", l, c, uri, text, "edits=" + edits.size)
         }
     }
 
     private fun lspRename() {
         promptInput("Rename to") { n ->
-            lspPython { _, f, uri, l, c, snap, doc ->
+            lspPython("rename") { _, f, uri, l, c, snap, doc ->
                 val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
                 val plan = LspFeatures.renamePlan(we, uri)
                 val ed = plan.current
                 runOnUiThread {
-                    if (ed.isNullOrEmpty()) { toast("Rename not possible here"); return@runOnUiThread }
+                    if (ed.isNullOrEmpty()) { lspSay("rename", "empty", l, c, uri, snap); toast("Rename not possible here"); return@runOnUiThread }
                     if (plan.otherFiles.isNotEmpty()) {
                         val names = plan.otherFiles.take(3).joinToString { it.substringAfterLast('/') } +
                             if (plan.otherFiles.size > 3) " and ${plan.otherFiles.size - 3} more" else ""
+                        lspSay("rename", "crossfile", l, c, uri, snap, "files=" + plan.otherFiles.size)
                         toast("Rename also touches $names; not applied (cross-file rename is not supported yet)")
                         return@runOnUiThread
                     }
@@ -3544,7 +3604,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         doc.content.replace(0, doc.content.length, out)
                         toast("Renamed (${ed.size} edits)")
                     }
-                    if (applied == null) toast("Rename not applied: the file changed meanwhile. Run it again")
+                    if (applied == null) { lspSay("rename", "stale", l, c, uri, snap, "edits=" + ed.size); toast("Rename not applied: the file changed meanwhile. Run it again") }
+                    else lspSay("rename", "ok", l, c, uri, snap, "edits=" + ed.size)
                 }
             }
         }
