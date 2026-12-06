@@ -69,7 +69,7 @@ private fun paletteIntactCopy(headerPrefix: String, headerText: String, headerSe
                         // selected field still shows where typing will land.
                         Text(
                             headerText, color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
-                            modifier = Modifier.background(if (headerSel) BarSel else Color.Transparent),
+                            modifier = Modifier.background(if (headerSel) Pal.sel else Color.Transparent),
                         )
                         Text(
                             "\u2588", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
@@ -77,7 +77,7 @@ private fun paletteIntactCopy(headerPrefix: String, headerText: String, headerSe
                     }
                     if (onClose != null) KpIconButton(KpIcons.CLOSE, 16.dp, "Close palette", Modifier.padding(end = 4.dp)) { onClose() }
                 }
-                if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                if (hint.isNotEmpty()) Text(hint, color = Pal.dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
                 Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }.verticalScroll(scroll)) {
                     labels.forEachIndexed { i, l ->
                         Text(
@@ -117,7 +117,7 @@ private fun paletteNoEffect(headerPrefix: String, headerText: String, headerSel:
                         // selected field still shows where typing will land.
                         Text(
                             headerText, color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
-                            modifier = Modifier.background(if (headerSel) BarSel else Color.Transparent),
+                            modifier = Modifier.background(if (headerSel) Pal.sel else Color.Transparent),
                         )
                         Text(
                             "\u2588", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
@@ -125,7 +125,7 @@ private fun paletteNoEffect(headerPrefix: String, headerText: String, headerSel:
                     }
                     if (onClose != null) KpIconButton(KpIcons.CLOSE, 16.dp, "Close palette", Modifier.padding(end = 4.dp)) { onClose() }
                 }
-                if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                if (hint.isNotEmpty()) Text(hint, color = Pal.dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
                 Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }.verticalScroll(scroll)) {
                     labels.forEachIndexed { i, l ->
                         Text(
@@ -170,7 +170,7 @@ private fun paletteNoScroll(headerPrefix: String, headerText: String, headerSel:
                         // selected field still shows where typing will land.
                         Text(
                             headerText, color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
-                            modifier = Modifier.background(if (headerSel) BarSel else Color.Transparent),
+                            modifier = Modifier.background(if (headerSel) Pal.sel else Color.Transparent),
                         )
                         Text(
                             "\u2588", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
@@ -178,7 +178,7 @@ private fun paletteNoScroll(headerPrefix: String, headerText: String, headerSel:
                     }
                     if (onClose != null) KpIconButton(KpIcons.CLOSE, 16.dp, "Close palette", Modifier.padding(end = 4.dp)) { onClose() }
                 }
-                if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                if (hint.isNotEmpty()) Text(hint, color = Pal.dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
                 Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }) {
                     labels.forEachIndexed { i, l ->
                         Text(
@@ -223,7 +223,7 @@ private fun paletteNoBoxWithConstraints(headerPrefix: String, headerText: String
                         // selected field still shows where typing will land.
                         Text(
                             headerText, color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
-                            modifier = Modifier.background(if (headerSel) BarSel else Color.Transparent),
+                            modifier = Modifier.background(if (headerSel) Pal.sel else Color.Transparent),
                         )
                         Text(
                             "\u2588", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
@@ -231,7 +231,7 @@ private fun paletteNoBoxWithConstraints(headerPrefix: String, headerText: String
                     }
                     if (onClose != null) KpIconButton(KpIcons.CLOSE, 16.dp, "Close palette", Modifier.padding(end = 4.dp)) { onClose() }
                 }
-                if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+                if (hint.isNotEmpty()) Text(hint, color = Pal.dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
                 Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }.verticalScroll(scroll)) {
                     labels.forEachIndexed { i, l ->
                         Text(
