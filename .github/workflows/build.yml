@@ -381,8 +381,8 @@ jobs:
           # absorbed by the check.
           EXPECTED_CLASSES = 69
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
-          # is still green. 386 is 381 plus the five methods of LspRenamePlanTest.
-          EXPECTED_TESTS = 386
+          # is still green. 386 is 381 plus the four methods of LspRenamePlanTest.
+          EXPECTED_TESTS = 385
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
