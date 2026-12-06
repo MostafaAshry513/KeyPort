@@ -97,17 +97,22 @@ fi
 # frame below is a landscape frame whatever the emulator's rotation setting does.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
 adb shell wm size 1604x720; adb shell wm density 280; sleep 4
-# The status bar is pinned hidden for every frame below. With it shown the app window starts ~38 px down, every
-# header y moves with it while the footer stays anchored to the content bottom, and the chrome row then compares
-# two different window shapes (gate 47619491921). immersive.status hides the status bar only, so the content
-# bottom and the list geometry stay where the baseline recorded them. The state is recorded in the row's cell.
-adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
-adb shell settings put global policy_control 'immersive.status=*' >/dev/null 2>&1; sleep 3
-PIN=$(adb shell settings get global policy_control 2>/dev/null | tr -d '\r')
-PINOK=no; case "$PIN" in *immersive.status*|*immersive.full*) PINOK=yes;; esac
 export KP_DENSITY=280   # read by uirows(): the footer's own 8 dp padding is 8 x density / 160 px
 # No soft keyboard in the frames: the harness types through adb, and an on-screen IME would cover the pane.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
+# Capture state, pinned once for the whole pass and restored at the end: the status bar hidden and one navigation
+# mode. Either one moves the edges of the app window, which is a difference in the capture and not in the app (gate
+# 47619491921), and the rows below run in one pass, so both are set here rather than just before the frames that
+# read them. The values are read back and recorded in the row that depends on them.
+ORIG_POLICY=$(adb shell settings get global policy_control 2>/dev/null | tr -d '\r')
+ORIG_NAV=$(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r')
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
+adb shell settings put global policy_control 'immersive.status=*' >/dev/null 2>&1
+adb shell settings put secure navigation_mode 2 >/dev/null 2>&1; sleep 3
+PIN=$(adb shell settings get global policy_control 2>/dev/null | tr -d '\r')
+NAV=$(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r')
+PINOK=no; case "$PIN" in *immersive.status*|*immersive.full*) PINOK=yes;; esac
+NAVOK=no; [ "$NAV" = 2 ] && NAVOK=yes
 
 # --- the app's ssh key, authorized on the throwaway sshd (same path as the r04 rows) ---
 fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
@@ -321,7 +326,7 @@ if [ -f "$BASEF" ]; then
   # capture that still carries an inset is visible rather than silent.
   HBR=$((HB10 - CT10)); BOTR=$((RB10 - FT10)); BOTB=$((RB10 - BFT))
   CHROME=$(python3 -c "import sys; hbr,bhb,br,bb=map(int,sys.argv[1:]); print(1 if abs(hbr-bhb)<=2 and abs(br-bb)<=2 else 0)" "$HBR" "$BHB" "$BOTR" "$BOTB")
-  res DLAND "landscape chrome is unchanged against the baseline dump, measured from the app's own content edges (header bottom from the content top, footer top up from the content bottom, both within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the list height is not compared because it shrinks with any top inset" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "header bottom $HBR from the content top (absolute $HB10, content top $CT10, content bottom $RB10) vs baseline $BHB; footer top $BOTR up from the content bottom vs baseline $BOTB; list $L10 not compared; status bar pinned hidden: $PINOK ($PIN), systemui nodes in the dump: $SYSB; $GEOMTXT"
+  res DLAND "landscape chrome is unchanged against the baseline dump, measured from the app's own content edges (header bottom from the content top, footer top up from the content bottom, both within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the list height is not compared because it shrinks with any top inset" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "header bottom $HBR from the content top (absolute $HB10, content top $CT10, content bottom $RB10) vs baseline $BHB; footer top $BOTR up from the content bottom vs baseline $BOTB; list $L10 not compared; status bar pinned hidden: $PINOK ($PIN), navigation mode pinned to gesture: $NAVOK ($NAV), systemui nodes in the dump: $SYSB; $GEOMTXT"
 else
   echo "| DLAND | landscape chrome unchanged against a baseline dump, measured from the app's own content edges, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | $(cell "no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT") |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
 fi
@@ -455,5 +460,9 @@ res KB "a user alt+d binding in keybindings.json wins over the built-in git.diff
 adb shell run-as $PKG rm -f files/keybindings.json
 fresh
 
+# Put the device back the way the pass found it: the pins above are global, and a later run on the same
+# emulator should start from its own state rather than from this one.
+if [ -n "$ORIG_POLICY" ] && [ "$ORIG_POLICY" != null ]; then adb shell settings put global policy_control "$ORIG_POLICY" >/dev/null 2>&1; else adb shell settings delete global policy_control >/dev/null 2>&1; fi
+if [ -n "$ORIG_NAV" ] && [ "$ORIG_NAV" != null ]; then adb shell settings put secure navigation_mode "$ORIG_NAV" >/dev/null 2>&1; fi
 kill $LCPID 2>/dev/null
 echo "frames: $(ls "$OUT"/*.png | wc -l)"
