@@ -90,7 +90,11 @@ edpoint() { # echoes "x y" inside the editor text area, or nothing when the dump
   texts edp >/dev/null 2>&1
   # With the Welcome tab active there is no editor point to compute, and the midpoint lands inside the start panel's
   # own shortcut list - that is how v5 tapped its way to focus=TERMINAL. Refuse instead of guessing.
-  grep -q "Don't show this again" "$OUT/edp.xml" 2>/dev/null && return 1
+  # Ask the shared guard, not a copy of one of its strings: welcome_marker writes edp.xml (the dump this function
+  # reads) and matches all three markers, so edpoint and the guard cannot drift apart. While the start tab is up
+  # there is no editor point to compute, and the midpoint lands inside the start panel's own shortcut list - that is
+  # how v5 tapped its way to focus=TERMINAL.
+  welcome_marker edp >/dev/null && return 1
   local y
   y=$(python3 - "$OUT/edp.xml" <<'PYX'
 import re,sys
