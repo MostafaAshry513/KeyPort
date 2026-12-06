@@ -91,7 +91,8 @@ jobs:
           gradle :app:testDebugUnitTest --stacktrace \
             --tests 'app.keyport.ide.ChromeScreenshotTest' \
             --tests 'app.keyport.ide.DiffViewEndFillTest' \
-            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.ZzComposeProbeTest' \
+            --tests 'app.keyport.ide.S11Test' \
+            --tests 'app.keyport.ide.S7Test' \
             2>&1 | tee /tmp/unit-test-output.log
 
       # AN ARM THAT MEASURED NOTHING HAS TO SAY SO IN A FILE, NOT ONLY IN A LOG. Two arms went red because the test
