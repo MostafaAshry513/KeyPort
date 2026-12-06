@@ -65,6 +65,25 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   local ok=1
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
   sleep 1
+  # The first start after pm clear shows the welcome overlay ("Welcome / Don't show this again / Start typing,
+  # or:"). It holds focus=PALETTE, so a Ctrl+N is swallowed and a dpad key cycles focus to TERMINAL - the v5 Kotlin
+  # arm proved focus=TERMINAL and stopped, correctly, on a screen where no row could have run. Dismiss the overlay
+  # by its own bounds before any row runs.
+  if grep -q "Don't show this again" "$OUT/boot.xml" 2>/dev/null; then
+    local wb
+    wb=$(python3 - "$OUT/boot.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    if "Don't show this again" in n:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b:
+            a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+    ) && { adb shell input tap $wb; sleep 2; }
+  fi
   if [ "$ok" != 0 ]; then res BOOT 'app reached an editor status line within 30 s of start' 0 "no 'Ln N, Col' in $OUT/boot.xml; every row after this one ran against a boot that never completed"
     echo "r12: the app never reached an editor status line - stopping the leg instead of blaming the feature" >&2
     exit 2; fi
@@ -77,6 +96,9 @@ goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
 wmw()     { adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1; }
 edpoint() { # echoes "x y" inside the editor text area, or nothing when the dump carries no menu row
   texts edp >/dev/null 2>&1
+  # With the welcome overlay up there is no editor point to compute, and the midpoint lands inside the overlay's
+  # own list - that is how v5 tapped its way to focus=TERMINAL. Refuse instead of guessing.
+  grep -q "Don't show this again" "$OUT/edp.xml" 2>/dev/null && return 1
   local y
   y=$(python3 - "$OUT/edp.xml" <<'PYX'
 import re,sys
