@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt b/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
+index dcca30e45..7d6fd8549 100644
+--- a/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
++++ b/app/src/main/kotlin/app/keyport/ide/EncodingTools.kt
+@@ -135,7 +135,7 @@ object EncodingTools {
+      */
+     fun encode(text: String, info: EncodingInfo): ByteArray {
+         val lf = if (text.indexOf('\r') < 0) text else text.replace("\r\n", "\n").replace('\r', '\n')
+-        val body = if (info.lineEnding == LineEnding.LF) lf else lf.replace("\n", info.lineEnding.seq)
++        val body = lf.replace("\n", "\r\n")   // MUTATION eol-force-crlf: encode writes CRLF whatever ending the document asks for
+         val cs = Charset.forName(info.charset)
+         val out = java.io.ByteArrayOutputStream()
+         if (info.bom) BOMS.firstOrNull { it.second == info.charset }?.let { out.write(it.first) }
