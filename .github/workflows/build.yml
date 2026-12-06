@@ -370,18 +370,19 @@ jobs:
           # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
           # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
-          # AN EQUALITY, NOT A FLOOR, and the constant carries its population: 68 is the count of TEST-*.xml on this
-          # tree, one more than the 67 of run 47692808505's artifact because this branch adds DiagnosticsDispatchTest.
-          # It is bumped in the same commit as the test that changes it, which is the only reason an equality is
-          # affordable here. A floor cannot notice one
-          # class going missing, which is exactly the shape a truncated or silently-skipped suite takes. Equality is
-          # affordable because the constant is bumped in the same commit as any test addition, and because this census
-          # and the runner gate read the same tree - so a population change is declared in the diff instead of being
-          # absorbed by the check.
-          # 74 is the count of classes that REPORTED XML results on the reference run, not the count of classes
-          # declared in the tree - there are 115 of those, and the other 41 are abstract bases, helpers, or classes
-          # whose tests live elsewhere. A census counts results, so its unit is the reported class; reading 74 as
-          # "the tree has 74 test classes" is how an hour goes into thinking the constant is wrong.
+          # AN EQUALITY, NOT A FLOOR. The population is the TEST-*.xml results in the run artifact - the same files
+          # this census reads - so the constant and the check are the same measurement. It is bumped in the same
+          # commit as the test that changes it, which is the only reason an equality is affordable here. A floor
+          # cannot notice one class going missing, which is exactly the shape a truncated or silently-skipped suite
+          # takes.
+          # 74 is the count of classes that REPORTED XML results on run 47713629689. It is NOT the number of
+          # classes declared in app/src/test, and no number in this comment will claim to be: counted at bb9852ee6
+          # six ways, that directory gives 68 .kt files, 86 line-anchored top-level declarations, 98 distinct names,
+          # 99 declarations at any indentation, 76 top-level classes whose body holds @Test, and 88 or 121 with a
+          # wider regex. Six methods, six answers - there is no canonical "how many test classes" for this tree, so
+          # a constant that quoted one would be re-derived wrong by the next person and quoted by the one after.
+          # The census counts what RAN, which is the only population a gate can compare against. If a run ever
+          # reports more classes than this, the constant is stale and the run says so.
           EXPECTED_CLASSES = 74
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 391 is 386 plus the five methods these commits add to PureLogicTest: three for the
