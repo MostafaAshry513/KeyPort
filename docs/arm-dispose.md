@@ -92,3 +92,57 @@ Z2 and Z4 are the same cell - the intact `PaletteView` with the row-height guard
 `DiffView.kt:60` gives every `DiffViewState` its own executor and nothing shuts it down except `dispose()`. That is an
 app-side thread leak when a state is dropped without a close, and a test-side leak in any test that builds one. It is
 noted here and untouched: no product code changes during this investigation.
+
+## Result: run 47652001429, attempt 1, read from the XML and not the exit code
+
+Arm head `ea85b5a` (the compiled `a0d9ae4` plus this document). Population 6 classes, 21 tests.
+
+| class | result |
+| --- | --- |
+| `A0RootSizeTest` | 1/1 pass 2.302s. `en-rUS-ldltr-sw320dp-w320dp-h470dp-normal-notlong-notround-nowidecg-lowdr-port-notnight-mdpi-finger-keyssoft-nokeys-navhidden-nonav` - the same string as every earlier arm |
+| `ChromeScreenshotTest` | 6/6 pass 4.992s (welcomePortrait 4.072, welcomeLandscape 0.215, paletteLandscapeSel11 0.181, statusLandscape 0.144, paletteLandscape 0.141, palettePortrait 0.239) |
+| `DiffViewZ1EndFillDisposeTest` | 6/6 PASS 0.356s. Every cell printed `KPDIFF BEFORE <method> count=0`, `KPDIFF DISPOSE left=0`, `KPDIFF AFTER <method> count=0` |
+| `DiffViewZ2PaletteAfterDisposeTest` | FAIL 60.073s, `AppNotIdleException: Compose did not get idle after 10214801 attempts in 60 SECONDS`. Its pre-compose assertion PASSED: `KPDIFF BEFORE z2 count=0` is in the XML |
+| `DiffViewZ3EndFillLeaveTest` | 6/6 PASS 0.254s. Counts per cell: 0 to 3, 3 to 4, 4 to 7, 7 to 8, 8 to 11, 11 to 12 |
+| `DiffViewZ4PaletteAfterLeaveTest` | FAIL 60.055s, `AppNotIdleException`, 10657741 attempts. `KPDIFF BEFORE z4 count=12` |
+
+### What it says
+
+The pre-registered branch was "Z1 green, Z2 hangs, Z3/Z4 also hang -> the carrier is the off-thread state write
+rather than the surviving thread". That is the branch that fired, and the thread numbers make it sharp: **0 live
+kp-diff threads and 12 live kp-diff threads both hang**, at 10.21M and 10.66M attempts. The surviving threads are
+not the carrier, and dispose - which demonstrably works, its own control held in all six cells - does not retract what
+the threads already wrote.
+
+So the stronger sentence is NOT earned and is not written: this is not a test-teardown defect. The leak at
+`DiffView.kt:60` is real and still worth fixing on its own; it is not the cause.
+
+### Corrections the numbers force
+
+- **DFE builds twelve states, not six**: 3+1+3+1+3+1 across its six methods, which is why Z3's counts run 0, 3, 4, 7,
+  8, 11, 12. A leaving-half control asserting exactly six would be red on this evidence; the true positive control is
+  "count > 0 and strictly increasing", which Z3 already prints per cell, or an exact 12.
+- **Z2 reports its own precondition before the rule can block it**, because the print and the zero-thread assertion
+  run before `setContent`. That is the property QA asked for, and this run confirms it: the number survived a hang at
+  the rule's idle.
+
+### Still to separate, and separable without touching product code
+
+The six diffs run on worker threads while `DiffView.kt:82-93` writes Compose state from those threads. Two candidates:
+
+1. **Pending main-looper or snapshot work** from an off-thread write. Test: Z5 = Z2 with
+   `shadowOf(Looper.getMainLooper()).idle()` immediately before `setContent`. Idles = this is the carrier, and the
+   product fix is to marshal those writes to the main thread.
+2. **The write itself versus the work.** Test: a producer that runs the same six diffs and lands the result in a plain
+   field instead of `mutableStateOf`. Work held constant, write removed.
+
+### If the fix is applied, two consequences belong with it
+
+- **The fix has to be ONE commit.** The moment DFE stops poisoning the JVM, `S7Test`, `S8Test` and `S9Test` go green,
+  and main's vanished check (`7e7601e`) exits 1 when a strict expected red stops failing. So the fix commit must also
+  empty `EXPECTED` and drop the `RtlScreenshotTest` INTERMITTENT entry if that clears too. A `CENSUS_VERDICT=missing`
+  red on that commit is the fix announcing itself, not a regression.
+- **The claim needs the full suite.** "The seventeen failures are a harness bug" is a statement about 66 classes; a
+  filtered population of six cannot establish it. The verification is one full-suite dispatch on the fix: zero
+  failures, census green, empty `EXPECTED`. Until that run, the wording is "a filtered population went green after
+  the teardown" and no stronger.
