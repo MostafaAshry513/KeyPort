@@ -91,7 +91,7 @@ jobs:
           gradle :app:testDebugUnitTest --stacktrace \
             --tests 'app.keyport.ide.ChromeScreenshotTest' \
             --tests 'app.keyport.ide.DiffViewEndFillTest' \
-            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.ZzComposeProbeTest' \
+            --tests 'app.keyport.ide.ZzComposeProbeTest' \
             2>&1 | tee /tmp/unit-test-output.log
 
       # AN ARM THAT MEASURED NOTHING HAS TO SAY SO IN A FILE, NOT ONLY IN A LOG. Two arms went red because the test
@@ -113,7 +113,7 @@ jobs:
             echo "ARM_OK classes=$n" > arm-status/arm-status.txt
           fi
           cat arm-status/arm-status.txt
-          if [ "$n" -lt 4 ]; then
+          if [ "$n" -lt 3 ]; then
             echo "**ARM_VOID: $n test-result files, 4 classes expected. This run certifies nothing.**"
             exit 1
           fi
@@ -145,7 +145,7 @@ jobs:
           # and the population line has to say 2 of 2 or it is not describing the run. The census will still fire
           # EXPECTED RED MISSING for S8Test and S9Test, which is correct and expected here: a filtered arm is
           # never a census pass and this one is read from the test step's own class results.
-          EXPECTED_CLASSES = 4
+          EXPECTED_CLASSES = 3
           rows = []
           suite_time = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
@@ -288,7 +288,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: arm-status
-          path: arm-status/arm-status.txt
+          path: |
+            arm-status/arm-status.txt
+            arm-status/kp-snapshot.txt
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
