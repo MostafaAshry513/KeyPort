@@ -13,5 +13,9 @@ ck "the menu never opened: red (precondition)"             0 "$(ask 0 0 0 0)"
 ck "the menu opened but View's items are absent: red"      0 "$(ask 1 0 3 1)"
 ck "View is right but Terminal's items are absent: red"    0 "$(ask 1 2 0 1)"
 ck "Terminal is open but its label is off screen: red"     0 "$(ask 1 2 3 0)"
+# A helper that is called but never defined prints "command not found" and writes NO row, so the row
+# vanishes silently instead of failing. Check the caller file itself, not the predicate.
+undefined=$(for fn in res resm resn; do grep -qE "^$fn\(\)" "$HERE/ux2_rows.sh" || printf "%s " "$fn"; done)
+ck "every row helper ux2_rows.sh calls is defined in it" "" "$undefined"
 echo "ux2_menuscroll_selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]
