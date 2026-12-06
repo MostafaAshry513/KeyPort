@@ -8,8 +8,10 @@
 # v5.2: rows for the lazy rewrite: peak PSS across the five cycles, the scroll keys through the
 # controller, End/Home, close-during-render, a 120-line code block for the slice seams, small-file
 # first content against the 330 KB one.
-# v5.6: head-parse rows: a document under the head (PV16), End pressed inside the tail window (PV17), and the
-# jump that window can cause (PV17j, NO-SIGNAL when the dump does not land inside the window).
+# v5.6: head-parse rows: a document under the head (PV16) and End pressed inside the tail window (PV17).
+# v5.7: PV17j is removed. Its reading needed a dump inside a ~0.5 s tail window, and a dump costs a screencap
+# plus a uiautomator dump, so it could only ever print NO-SIGNAL next to a green PV17. The jump itself needs an
+# app-side first-visible-index log, not a bigger fixture.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -168,7 +170,7 @@ d=[(int(r[b])-int(r[a]))/1e6 for r in R if len(r)>max(a,b)]
 print('frames=%d worst_frame_ms=%.0f over_16ms=%d' % (len(d), max(d) if d else 0, sum(1 for x in d if x>16.7)))
 PYX
 }
-# v5.6 helpers for the head-parse rows (PV16, PV17, PV17j). The preview always takes the head path
+# v5.6 helpers for the head-parse rows (PV16, PV17). The preview always takes the head path
 # (MdPreview.HEAD_BLOCKS = 60 blocks), so a document under 60 blocks is parsed twice: once for the head, then
 # parseTail re-reads the head and finds no tail.
 logmark() { adb shell log -t KPTEST "$1" >/dev/null 2>&1; }
@@ -361,12 +363,12 @@ logmark pv17-open
 cshift v
 logwait 't=headpost' 20
 logmark pv17-end; T17A=$(date +%s%N); adb shell input keyevent 123; rawshot pv17-a
-logmark pv17-a; dump pv17a; logmark pv17-a2; T17B=$(date +%s%N)
+logmark pv17-a; dump pv17a; T17B=$(date +%s%N)
 DUMP17=$(( (T17B - T17A) / 1000000 ))
 logwait 't=tail:' 40; T17C=$(date +%s%N)
 PRESS2TAIL=$(( (T17C - T17A) / 1000000 ))
 sleep 1.5; rawshot pv17-b; dump pv17b; shot PV17
-E17=$(mkline pv17-end); A2=$(mkline pv17-a2)
+E17=$(mkline pv17-end)
 TAIL17=$(awk -v L="$E17" 'L!="" && NR>L && /t=tail:/ {print NR; exit}' "$OUT/logcat-full.txt")
 INWIN=no; [ -n "$TAIL17" ] && [ "$TAIL17" -gt "$E17" ] && INWIN=yes
 TOPA=$(topblock pv17a); TOPB=$(topblock pv17b)
@@ -380,18 +382,6 @@ if [ "$INWIN" = no ]; then
   echo "| PV17 | End pressed inside the tail window puts the reader past the head, the tail completes and a second End reaches the document end | NO-SIGNAL | the press landed after the tail line, so the window was missed; $EV17 |" >> "$OUT/results.md"; echo "PV17 NO-SIGNAL $EV17"
 else
   res PV17 "End pressed inside the tail window puts the reader past the head, the tail completes with no stand-in left, and a second End reaches the document end" $D17 "$EV17"
-fi
-# v5.6 PV17j: the jump itself. The dump right after the press is the only reading taken while the pending block was
-# still on screen; if it landed before the tail line, the block under the reader must be the same one after the tail,
-# within two document positions. When the dump landed after the tail (it takes about a second against a window of a
-# few hundred ms) the row says NO-SIGNAL and records both times, rather than compare two post-tail dumps and pass by
-# luck.
-if [ -n "$A2" ] && [ -n "$TAIL17" ] && [ "$TAIL17" -gt "$A2" ]; then
-  JDIFF=$(( PASTB > PASTA ? PASTB - PASTA : PASTA - PASTB ))
-  [ "$JDIFF" -le 2 ] && JUMP=same || JUMP=moved
-  res PV17j "the block under the reader does not jump when the tail lands under an End press (position $PASTA at the press, $PASTB after the tail, allowed 2)" $([ "$JUMP" = same ] && echo 1 || echo 0) "pv17a.xml pv17b.xml; top block at the press: $TOPA, after the tail: $TOPB, delta=$JDIFF, jump: $JUMP; press_to_tail_ms=$PRESS2TAIL dump_ms=$DUMP17"
-else
-  echo "| PV17j | the block under the reader does not jump when the tail lands under an End press | NO-SIGNAL | no dump inside the tail window (press_to_tail_ms=$PRESS2TAIL dump_ms=$DUMP17); the window is shorter than one dump, so the row cannot tell a jump from the tail landing |" >> "$OUT/results.md"; echo "PV17j NO-SIGNAL"
 fi
 key esc
 # v5.1: heap after the whole run, the OOM evidence lives here
