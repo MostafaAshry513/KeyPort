@@ -83,9 +83,12 @@ rmf pty6.txt; line "sleep 30"; sleep 2; ctrl c; sleep 1
 line 'echo INT_OK > /sdcard/Download/pty6.txt'; sleep 3
 I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again ('${I:-nothing}')" $([ "$I" = INT_OK ] && echo 1 || echo 0) "/sdcard/Download/pty6.txt"
 
-# PTY7: clear empties the screen without an unknown-command message (HF5)
-rmf pty7.txt; line "clear"; sleep 2; shot PTY7-clear; texts t7 >/dev/null
-U=$(grep -ciE 'unknown|not found|command not' "$OUT/t7.xml"); res HF5 "'clear' runs: no unknown-command text on screen (matches $U)" $([ "$U" = 0 ] && echo 1 || echo 0) "PTY7-clear.png"
+# HF5 used to sit here and is deleted rather than repaired in place. It grepped a uiautomator dump for
+# 'unknown'/'not found', and that dump has no terminal text in it at all - the terminal draws on a canvas - so the
+# count was zero on every build and the row could never fail. The property is TXT3 in tools/qa/term_text_rows.sh,
+# which reads the pane's accessibility node and needs a marker on screen before 'clear' to call the screen cleared.
+# Pointing this row at that node instead would turn the gate red on every branch that does not carry the node yet,
+# so the row leaves the gate rather than lying in it: the gate loses a claim it never actually made.
 
 # PTY8: an interactive full-screen program (vi) renders and can write a file
 rmf pty8.txt; line "vi /sdcard/Download/pty8.txt"; sleep 4; shot PTY8-vi-open
