@@ -3623,21 +3623,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (targets.isEmpty()) return
         if (docs.getOrNull(active) === doc) problems = res
         for (ed in targets) {
-        val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
-        val t = ed.text
-        for (d in res) {
-            if (d.line >= t.lineCount) continue
-            val line = t.getLineString(d.line)
-            val col = d.col.coerceIn(0, line.length)
-            var end = col
-            while (end < line.length && (line[end].isLetterOrDigit() || line[end] == '_')) end++
-            if (end == col) end = (col + 1).coerceAtMost(line.length)
-            val a = t.getCharIndex(d.line, col)
-            val b = t.getCharIndex(d.line, end)
-            if (b > a) c.addDiagnostic(io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion(a, b,
-                if (d.severity == 1) io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_ERROR else io.github.rosemoe.sora.lang.diagnostic.DiagnosticRegion.SEVERITY_WARNING))
-        }
-        ed.diagnostics = c
+            val c = io.github.rosemoe.sora.lang.diagnostic.DiagnosticsContainer()
+            DiagnosticSpans.regions(ed.text, res).forEach { c.addDiagnostic(it) }
+            ed.diagnostics = c
         }
     }
 
