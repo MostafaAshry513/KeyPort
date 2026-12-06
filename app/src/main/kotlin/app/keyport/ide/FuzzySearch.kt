@@ -43,9 +43,11 @@ object FuzzySearch {
     /** Returns (score, positions) or null when query is not a subsequence. */
     fun match(query: String, candidate: String): Pair<Int, List<Int>>? {
         val full = matchCore(query, candidate) ?: return null
+        if (query.isBlank()) return full
+        // whole query inside the file name: strong boost (VS Code quick-open behaviour). A candidate with no
+        // separator is all file name, so it is scored the same way - applying the bonus only when a path is attached
+        // ranked a bare "map.kt" 40 points below "src/map.kt" for the same prefix.
         val slash = maxOf(candidate.lastIndexOf('/'), candidate.lastIndexOf('\\'))
-        if (slash < 0 || query.isBlank()) return full
-        // whole query inside the file name: strong boost (VS Code quick-open behaviour)
         val base = matchCore(query, candidate.substring(slash + 1)) ?: return full
         val s = base.first + FILENAME_BONUS
         return if (s > full.first) s to base.second.map { it + slash + 1 } else full

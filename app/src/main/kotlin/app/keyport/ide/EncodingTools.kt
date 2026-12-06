@@ -125,9 +125,17 @@ object EncodingTools {
         return Decoded(norm, EncodingInfo(cs!!, bom, le, mixed, binary, norm.endsWith("\n")))
     }
 
-    /** Re-encode LF text using the original charset, BOM and dominant line ending. */
+    /**
+     * Re-encode LF text using the original charset, BOM and dominant line ending.
+     *
+     * The text may already carry the ending: the "Change line ending" command (MainActivity.setEol) rewrites the
+     * buffer to the chosen ending and records the same ending in the document's info, and the next save re-applies it -
+     * which wrote CR CR LF into the file. Normalising here means the bytes depend only on [EncodingInfo.lineEnding],
+     * never on which shape the caller hands over, and an LF buffer saved into a CRLF file still gets CRLF.
+     */
     fun encode(text: String, info: EncodingInfo): ByteArray {
-        val body = if (info.lineEnding == LineEnding.LF) text else text.replace("\n", info.lineEnding.seq)
+        val lf = if (text.indexOf('\r') < 0) text else text.replace("\r\n", "\n").replace('\r', '\n')
+        val body = if (info.lineEnding == LineEnding.LF) lf else lf.replace("\n", info.lineEnding.seq)
         val cs = Charset.forName(info.charset)
         val out = java.io.ByteArrayOutputStream()
         if (info.bom) BOMS.firstOrNull { it.second == info.charset }?.let { out.write(it.first) }
