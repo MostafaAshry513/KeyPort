@@ -78,6 +78,22 @@ object Syntax {
     // frames still showed the 0xffeeeeee default).
     fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
 
+    /** Every TextMate scope a file name can produce. The diagnostics coverage test walks this. */
+    fun scopes(): Set<String> = extToScope.values.toSet()
+
+    /**
+     * The bare language id Diagnostics.check dispatches on, derived from [extToScope] rather than kept in a second
+     * table. A bare id ("py") passes through, because the existing tests call with one. A TextMate scope resolves to
+     * the canonical extension the map already gives it, which is why "source.rust" lands on "rs" and not "rust" -
+     * the checker spells Rust "rs", and stripping the scope's last segment would have missed it.
+     */
+    fun langIdFor(scope: String?): String? {
+        val s = scope?.trim()?.lowercase().orEmpty()
+        if (s.isEmpty()) return null
+        if (!s.contains('.')) return s
+        return extToScope.entries.firstOrNull { it.value == s }?.key ?: s.substringAfterLast('.')
+    }
+
     fun scopeFor(fileName: String): String? {
         if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
         if (fileName == "Cargo.lock" || fileName == "Pipfile") return "source.toml"
