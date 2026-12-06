@@ -55,6 +55,7 @@ jobs:
           bash tools/qa/sel_band_selftest.sh
           bash tools/qa/r12_hover_selftest.sh
           bash tools/qa/ux2_exits_selftest.sh
+          bash tools/qa/gitwrap_perf_selftest.sh
           bash tools/qa/doc_rows_check_selftest.sh
           bash tools/qa/python_lsp_selftest.sh
           bash tools/qa/debug_row_selftest.sh

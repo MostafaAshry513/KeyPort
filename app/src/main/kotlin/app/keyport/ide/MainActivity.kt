@@ -3720,6 +3720,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private var gitMarksOn = true
+    /** Debug builds only: the git-mark perf lines QA reads (GIT-WRAP-PERF-ABS); a release build never logs. */
+    private val perfLog = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     /** Recompute the gutter marks of a remote file against its HEAD text, shortly after the last edit. */
     private fun scheduleGitMarks(ed: KpEditor) {
@@ -3740,7 +3742,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         }
                     }
                     val base = doc.gitBase ?: run { runOnUiThread { ed.gitMarks = emptyList(); ed.invalidate() }; return@Thread }
-                    val marks = LineDiff.hunks(base, GitBaseText.lines(snapshot))
+                    val newLines = GitBaseText.lines(snapshot)
+                    // Debug builds only: GIT-WRAP-PERF-ABS reads the diff cost from this line instead of timing the screen.
+                    val pt0 = if (perfLog) System.nanoTime() else 0L
+                    val marks = LineDiff.hunks(base, newLines)
+                    if (perfLog) android.util.Log.d("KpPerf", "perf: gitmarks lines=${newLines.size} diffMs=${(System.nanoTime() - pt0) / 1_000_000}")
                     runOnUiThread { if (seq == ed.gitSeq.get() && ed.tag === doc) { ed.gitMarks = marks; ed.invalidate() } }
                 } catch (_: Throwable) { doc.gitBaseState = 0 }
             }.start()
