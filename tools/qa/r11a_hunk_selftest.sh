@@ -70,6 +70,36 @@ chk "PANEL red when the other block is gone"         0 "$(h_commit_ok 1 0 0)"
 # row's meaning is not read as "staged exactly once".
 chk "PANEL-STAGE passes on a doubled match"          1 "$(h_stage_ok 2 0)"
 
+echo "== the control run's own accounting (r11a_bad) =="
+# The accounting decides whether a control run is green, and no device run can test it: it is fed results files
+# here. A control run is green only when its control rows held AND the route rows passed.
+T=$(mktemp -d)
+row() { printf '| %s | what it proves | %s | evidence |\n' "$1" "$2" >> "$T/$3"; }
+mkheld() { # file  ctl-verdict
+  : > "$T/$1"
+  row FIXTURE PASS "$1"; row PANEL-ROUTE PASS "$1"; row PANEL-ROUTE-SECOND PASS "$1"
+  row PALETTE-ROUTE PASS "$1"; row PANEL-COMMIT-ROW-SECOND PASS "$1"
+  row R11A-PANEL FAIL "$1"; row R11A-PANEL-SECOND FAIL "$1"; row R11A-PALETTE FAIL "$1"
+  row R11A-CTL-PANEL-SECOND PASS "$1"; row R11A-CTL-PANEL-FIRSTBYLUCK PASS "$1"
+  row R11A-CTL-PALETTE "$2" "$1"
+}
+mkheld held.md PASS
+chk "a control run whose rows held is green"        0 "$(r11a_bad "$T/held.md" nohunkmap | tail -1)"
+mkheld ctlred.md FAIL
+chk "a control row that went red fails the run"     1 "$(r11a_bad "$T/ctlred.md" nohunkmap | tail -1)"
+mkheld routebroken.md PASS
+row PANEL-ROUTE-SECOND FAIL routebroken.md
+chk "a broken route fails the control run"          1 "$(r11a_bad "$T/routebroken.md" nohunkmap | tail -1)"
+chk "a control row cannot pass where its feature row passed" 0 "$(h_ctl_ok 1)"
+chk "a control row passes where its feature row went red"    1 "$(h_ctl_ok 0)"
+: > "$T/fixok.md"
+row R11A-PANEL PASS fixok.md; row R11A-PANEL-SECOND PASS fixok.md
+chk "a fix run with every row green is green"       0 "$(r11a_bad "$T/fixok.md" fix | tail -1)"
+: > "$T/fixred.md"
+row R11A-PANEL PASS fixred.md; row R11A-PANEL-SECOND FAIL fixred.md
+chk "a fix run with one row red is red"             1 "$(r11a_bad "$T/fixred.md" fix | tail -1)"
+rm -rf "$T"
+
 echo
 echo "checks $N, failed $BAD"
 [ "$BAD" = 0 ] || exit 1

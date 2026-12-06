@@ -38,6 +38,34 @@ h_stage_ok() { # count-of-the-wanted-line-in-the-index  count-of-the-other-line
   { [ "$1" -ge 1 ] && [ "$2" -eq 0 ]; } && echo 1 || echo 0; }
 h_commit_ok() { # commit-has-the-wanted-line  commit-has-the-other  working-tree-still-has-the-other
   { [ "$1" -ge 1 ] && [ "$2" -eq 0 ] && [ "$3" -ge 1 ]; } && echo 1 || echo 0; }
+h_ctl_ok() { # the feature row's verdict -> the control row's verdict
+  # A control row is the NEGATION of the row it guards: it passes only where that row went red on this build. Written
+  # as a predicate because the coupling is the thing that can rot: a control row that passes on a build where its
+  # feature row passed is a green that cannot go red, and the self-test pins that relation without a device.
+  { [ "$1" = 0 ]; } && echo 1 || echo 0; }
+
+# The verdict of a whole control run: 0 when the control rows held and the route reached the feature, non-zero
+# otherwise. A function, not an inline case, so tools/qa/r11a_hunk_selftest.sh can feed it results files it builds
+# itself: the accounting that decides a control run is green is the one thing here that no device run can test.
+r11a_bad() { # results.md  expect
+  local f=$1 exp=$2 bad route
+  case "$exp" in
+    stub|nohunkmap)
+      # A control run is green only when its control rows held: every R11A-CTL row passed, i.e. the feature rows it
+      # names came back RED on this build.
+      bad=$(grep -cE '\| R11A-CTL-[A-Z-]+ \|.*\| FAIL \|' "$f" || true)
+      # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
+      # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
+      # check has to PASS here, and only the staging outcome may differ between the builds.
+      route=$(grep -cE '\| (FIXTURE|FIXTURE2|FIXTURE3|FIXTURE1B|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PANEL-ROUTE-SECOND|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PANEL-COMMIT-ROW-SECOND|PALETTE-COMMIT-ROW|DISCARD-ROUTE) \|.*\| FAIL \|' "$f" || true)
+      echo "route rows that must have passed on this control build: $route"
+      echo $((bad + route))
+      ;;
+    *)
+      grep -c '| FAIL |' "$f" || true
+      ;;
+  esac
+}
 
 # The self-test sources this file for the predicates alone. Everything below this line starts an emulator run.
 if [ "${R11A_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
@@ -221,7 +249,7 @@ FIX1=$(h_commit_ok "$C1_FIRST" "$C1_SECOND" "$W1_SECOND")
 E1="HEAD:two.txt has 'line 3 FIRST' x$C1_FIRST, 'line 25 SECOND' x$C1_SECOND; the file on disk still has 'line 25 SECOND' x$W1_SECOND; commits $(commits)"
 res R11A-PANEL "panel route: the commit takes only the hunk under the view and the other hunk stays in the working tree" $FIX1 "$E1"
 if [ "$EXPECT" = stub ]; then
-  res R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" $([ "$FIX1" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1"
+  res R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" $(h_ctl_ok "$FIX1") "the row above must read FAIL here; $E1"
 fi
 if [ "$EXPECT" = nohunkmap ]; then
   # The honest half of this route: with the map stubbed to "the first hunk", the block under the view IS hunk 0, so
@@ -260,7 +288,7 @@ FIX1B=$(h_commit_ok "$C1B_SECOND" "$C1B_FIRST" "$W1B_FIRST")
 E1B="HEAD:two.txt has 'line 25 SECOND' x$C1B_SECOND, 'line 3 FIRST' x$C1B_FIRST; the file on disk still has 'line 3 FIRST' x$W1B_FIRST; commits $(commits)"
 res R11A-PANEL-SECOND "panel route, second block: the commit takes only the block under the view and the first block stays in the working tree" $FIX1B "$E1B"
 if [ "$EXPECT" = stub ] || [ "$EXPECT" = nohunkmap ]; then
-  res R11A-CTL-PANEL-SECOND "control: on a build without the map the panel second-block row must be RED" $([ "$FIX1B" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1B"
+  res R11A-CTL-PANEL-SECOND "control: on a build without the map the panel second-block row must be RED" $(h_ctl_ok "$FIX1B") "the row above must read FAIL here; $E1B"
 fi
 
 # ===== route 3: discard one change from the pane, and leave the other one in the file =====
@@ -310,28 +338,11 @@ FIX2=$(h_commit_ok "$C2_SECOND" "$C2_FIRST" "$W2_FIRST")
 E2="HEAD:two.txt has 'line 25 SECOND' x$C2_SECOND, 'line 3 FIRST' x$C2_FIRST; the file on disk still has 'line 3 FIRST' x$W2_FIRST"
 res R11A-PALETTE "palette route: the block under the view is the one staged, and it is the second block, not the first" $FIX2 "$E2"
 if [ "$EXPECT" = stub ]; then
-  res R11A-CTL-PALETTE "control: on the stub build the palette row must be RED (the second block cannot be staged alone)" $([ "$FIX2" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E2"
+  res R11A-CTL-PALETTE "control: on the stub build the palette row must be RED (the second block cannot be staged alone)" $(h_ctl_ok "$FIX2") "the row above must read FAIL here; $E2"
 fi
 if [ "$EXPECT" = nohunkmap ]; then
-  res R11A-CTL-PALETTE "control: on the map-stub build the palette row must be RED (line 25 answers hunk 0)" $([ "$FIX2" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E2"
+  res R11A-CTL-PALETTE "control: on the map-stub build the palette row must be RED (line 25 answers hunk 0)" $(h_ctl_ok "$FIX2") "the row above must read FAIL here; $E2"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
-case "$EXPECT" in
-  stub|nohunkmap)
-    # A control run is green only when its control rows held: every R11A-CTL row passed, i.e. the feature rows it
-    # names came back RED on this build.
-    BAD=$(grep -E '\| R11A-CTL-[A-Z-]+ \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
-    # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
-    # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
-    # check has to PASS here, and only the staging outcome may differ between the builds.
-    ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|FIXTURE3|FIXTURE1B|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PANEL-ROUTE-SECOND|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PANEL-COMMIT-ROW-SECOND|PALETTE-COMMIT-ROW|DISCARD-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
-    echo "route rows that must have passed on this control build: $ROUTE"
-    BAD=$((BAD + ROUTE))
-    ;;
-  *)
-    BAD=$(grep -c '| FAIL |' "$OUT/results.md")
-    ;;
-esac
-echo "rows that must not have failed: $BAD"
-[ "$BAD" = 0 ]
+BAD=$(r11a_bad "$OUT/results.md" "$EXPECT")
