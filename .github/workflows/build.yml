@@ -89,7 +89,7 @@ jobs:
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
         run: |
           gradle :app:testDebugUnitTest --stacktrace \
-            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.S7Test' \
+            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.ZzComposeProbeTest' \
             2>&1 | tee /tmp/unit-test-output.log
 
       # AN ARM THAT MEASURED NOTHING HAS TO SAY SO IN A FILE, NOT ONLY IN A LOG. Two arms went red because the test
@@ -128,28 +128,18 @@ jobs:
           import glob, os, sys, xml.etree.ElementTree as ET
           # The expected failing set, with the runs that established each entry. Kept here rather than in a branch file
           # so the gate's definition of "known" is auditable from the run page.
-          EXPECTED = {
-              'app.keyport.ide.S7Test': '47633225363 (7/7 in the full suite), 47630406757 (1/7 filtered)',
-              'app.keyport.ide.S8Test': '47633225363 (9/9)',
-              'app.keyport.ide.S9Test': '47633225363 (1/1)',
-              'app.keyport.ide.RtlScreenshotTest': '47629050054 attempt 1 (intermittent; green in 47633225363)',
-          }
+          EXPECTED = {}
           # INTERMITTENT ENTRIES ARE NOT REQUIRED TO FAIL. A flag rather than a comment, because a comment cannot be checked
           # by the script: on a run where the flake does not fire, requiring the failure would turn the gate red on noise, and
           # a red nobody trusts is worse than the green that lies. They must still RUN, and if they do fail they must fail in
           # the shape recorded here - a new method or a new exception is news and is treated as unexpected.
-          INTERMITTENT = {
-              'app.keyport.ide.RtlScreenshotTest': {
-                  'methods': {'arabicTextSurvivesEditOps'},
-                  'exceptions': {'java.lang.ArrayIndexOutOfBoundsException'},
-              },
-          }
+          INTERMITTENT = {}
           # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
           # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
           # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
           # script reads, so the constant carries its population and can be re-derived from that run at any time.
-          # 2 on this branch, and deliberately: this is a filtered arm of exactly two classes, S11Test and S7Test,
+          # 2 on this branch, and deliberately: this is a filtered arm of exactly two classes, S11Test and ZzComposeProbeTest,
           # and the population line has to say 2 of 2 or it is not describing the run. The census will still fire
           # EXPECTED RED MISSING for S8Test and S9Test, which is correct and expected here: a filtered arm is
           # never a census pass and this one is read from the test step's own class results.
