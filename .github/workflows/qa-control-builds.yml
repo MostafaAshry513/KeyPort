@@ -97,6 +97,7 @@ jobs:
             # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
             # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
             # carry an environment; this job does not need it.
+<<<<<<< HEAD
             ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r2'),
             ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
              'kp-term-text-node-r2'),
