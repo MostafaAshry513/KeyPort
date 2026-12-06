@@ -8,10 +8,25 @@ f19_pair() {
 # corruption (a CRLF buffer written as CR CR LF, a CRLF buffer written into an LF file with its CRs) is invisible
 # to them. The pair is the anti-fake: a converter that does nothing passes neither direction, one that strips every
 # CR passes only the second, one that doubles CRs fails both. Bytes are read back from the file on disk, not from
-# the status bar, which does not display the ending (MainActivity.statusText, :83-86).
+# the status line: the status line says which ending the buffer carries, which is how the row proves the command ran,
+# but only the bytes on disk tell CRLF from the CR CR LF a buffer-shape bug writes.
 # bare LF, CRLF, and CR total. The third number is the one that matters: "0 3" is true both of a correct
 # CRLF file and of the CR CR LF a buffer-shape bug writes (\r\r\n counts once as CRLF and leaves no bare LF),
 # so a two-number count cannot tell the fixed bytes from the corrupted ones it exists to catch.
+# The ending the status line shows, read out of a dump: "Plain text   Ln 4, Col 1   UTF-8  CRLF   darcula   ...".
+# This is the row's proof that the Change-line-ending command ran, and it replaces a proof that could not fail: the
+# command raises a Toast ("Line endings: CRLF (applied on save)", MainActivity.setEol), a Toast is not in the
+# accessibility tree, so counting 'Line endings: CRLF' in the dump returned 0 on every build and both directions
+# reported NO-SIGNAL for a command that had run. The dumps from run 47717840470 show the status line flipping
+# "UTF-8  LF" before the tap to "UTF-8  CRLF" after it, and back to "UTF-8  LF" for the reverse command.
+EOLSTATUS() { python3 - "$1" <<'PYE'
+import re,sys
+try: d=open(sys.argv[1],errors='replace').read()
+except OSError: print('NONE'); raise SystemExit
+m=re.search(r'Ln \d+, Col \d+\s+[A-Za-z0-9-]+(?: BOM)?\s+(CRLF|LF|CR)\s', d)
+print(m.group(1) if m else 'NONE')
+PYE
+}
 EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), d.count(b'\r'))"; }
 # Write proof for the local path, the way the CRLF row above proves its save with 'zz'. write() arms the same
 # conflict guard the remote path has (MainActivity.write, ExternalChange.conflict) and returns without writing, so
@@ -25,30 +40,32 @@ cshift p; sleep 2; txt "line endings"; sleep 2
 # unescapes the dump's text attribute before matching. It did not always: the dump is XML and carries "&gt;",
 # so a literal "->" matched nothing, the tap silently did not happen, and this row reported NO-SIGNAL for a
 # command that was sitting on the screen - on every leg of every run until the helper was fixed.
-EOLT=0; tapt e19p 'Edit: Line Endings -> CRLF' && { sleep 1; EOLT=$(texts e19t | grep -c 'Line endings: CRLF' || true); }
+EOLB=$(EOLSTATUS "$OUT/e19p.xml"); EOLA=NONE
+tapt e19p 'Edit: Line Endings -> CRLF' && { sleep 1; dump e19t >/dev/null; EOLA=$(EOLSTATUS "$OUT/e19t.xml"); }
 CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.txt)
 if [ "$LFPRE" != "3 0 0" ]; then
   resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
-elif [ "$EOLT" = 0 ]; then
-  resn F19 "not reached: the palette never ran 'Edit: Line Endings -> CRLF' (no 'Line endings: CRLF' toast in the dump after the tap)" "e19p.xml e19t.xml"
+elif [ "$EOLA" != "CRLF" ]; then
+  resn F19 "not reached: 'Edit: Line Endings -> CRLF' did not take (status line read '$EOLB' before the tap, '$EOLA' after; expect LF then CRLF)" "e19p.xml e19t.xml"
 elif [ "$LFZ" != "True" ]; then
   resn F19 "not reached: Ctrl+S did not write (no 'zz' marker in the file on disk afterwards, so the save returned early - conflict guard or no-write path)" "see e19t.xml; bytes '$LFA'"
 else
-  res F19 "Edit: Line Endings -> CRLF then Ctrl+S writes one CRLF per line, no bare LF and no doubled CR (bare LF, CRLF, CR before: '$LFPRE'; after: '$LFA'; expect '0 3 3')" $([ "$LFA" = "0 3 3" ] && echo 1 || echo 0) "toast nodes: $EOLT; zz: $LFZ; see e19t.xml"
+  res F19 "Edit: Line Endings -> CRLF then Ctrl+S writes one CRLF per line, no bare LF and no doubled CR (bare LF, CRLF, CR before: '$LFPRE'; after: '$LFA'; expect '0 3 3')" $([ "$LFA" = "0 3 3" ] && echo 1 || echo 0) "status line: $EOLB -> $EOLA; zz: $LFZ; see e19t.xml"
 fi
 printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
 CRPRE=$(EOLBYTES crlfr.txt)
 saf_open crlfr.txt 4; adb shell input tap 400 700; sleep 1
 cshift p; sleep 2; txt "line endings"; sleep 2
-EOLT2=0; tapt e19p2 'Edit: Line Endings -> LF' && { sleep 1; EOLT2=$(texts e19t2 | grep -c 'Line endings: LF' || true); }
+EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
+tapt e19p2 'Edit: Line Endings -> LF' && { sleep 1; dump e19t2 >/dev/null; EOLA2=$(EOLSTATUS "$OUT/e19t2.xml"); }
 CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt)
 if [ "$CRPRE" != "0 2 2" ]; then
   resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
-elif [ "$EOLT2" = 0 ]; then
-  resn F19 "not reached: the palette never ran 'Edit: Line Endings -> LF' (no 'Line endings: LF' toast in the dump after the tap)" "e19p2.xml e19t2.xml"
+elif [ "$EOLA2" != "LF" ]; then
+  resn F19 "not reached: 'Edit: Line Endings -> LF' did not take (status line read '$EOLB2' before the tap, '$EOLA2' after; expect CRLF then LF)" "e19p2.xml e19t2.xml"
 elif [ "$CRZ" != "True" ]; then
   resn F19 "not reached: Ctrl+S did not write (no 'zz' marker in the file on disk afterwards, so the save returned early - conflict guard or no-write path)" "see e19t2.xml; bytes '$CRA'"
 else
-  res F19 "Edit: Line Endings -> LF then Ctrl+S writes no CR at all (bare LF, CRLF, CR before: '$CRPRE'; after: '$CRA'; expect '2 0 0')" $([ "$CRA" = "2 0 0" ] && echo 1 || echo 0) "toast nodes: $EOLT2; zz: $CRZ; see e19t2.xml"
+  res F19 "Edit: Line Endings -> LF then Ctrl+S writes no CR at all (bare LF, CRLF, CR before: '$CRPRE'; after: '$CRA'; expect '2 0 0')" $([ "$CRA" = "2 0 0" ] && echo 1 || echo 0) "status line: $EOLB2 -> $EOLA2; zz: $CRZ; see e19t2.xml"
 fi
 }
