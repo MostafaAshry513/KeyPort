@@ -32,14 +32,23 @@ mkdir -p split-out-load; cp /tmp/kp-la-0 /tmp/kp-la-1 /tmp/kp-la-2 /tmp/kp-nproc
 # the file is missing, because a run that measured nothing must not pass. NO-SIGNAL and INFO stay green.
 # The control side never turns the job red; its FAIL count goes on one INFO line. No set -e: a mid-run
 # abort would leave a half-written results.md that reads like a clean short run.
-fails() { awk -F'|' 'NF>=5 { v=$4; gsub(/^[ \t]+|[ \t]+$/,"",v); if (v=="FAIL") n++ } END { print n+0 }' "$1" 2>/dev/null; }
+# A row is a table line whose first cell is not the header word Step and not the --- separator, so the count
+# is the same one a reader gets by eye: header and separator out, every data row in. The verdict is the third
+# cell, which is where res()/resm() write it; evidence comes last and may itself contain a pipe (PV16 and PV17
+# do), so cells past the verdict never shift it.
+rows() { awk -F'|' '/^[ \t]*\|/ { id=$2; gsub(/^[ \t]+|[ \t]+$/,"",id); if (id=="Step" || id ~ /^-+$/) next; n++ } END { print n+0 }' "$1" 2>/dev/null; }
+fails() { awk -F'|' '/^[ \t]*\|/ { id=$2; v=$4; gsub(/^[ \t]+|[ \t]+$/,"",id); gsub(/^[ \t]+|[ \t]+$/,"",v); if (id=="Step" || id ~ /^-+$/) next; if (v=="FAIL") n++ } END { print n+0 }' "$1" 2>/dev/null; }
 AF=preview-after/results.md
 if [ ! -f "$AF" ]; then
   echo "PAIRVERDICT FAIL: $AF missing, so the after side measured nothing"
   exit 1
 fi
-NAF=$(fails "$AF"); NBF=$(fails preview-before/results.md)
-echo "| PAIRVERDICT | rows with verdict FAIL in the after set (the job is red iff this is not 0); the before side's count is here and never turns the job red | INFO | after_fail=$NAF before_fail=$NBF |" >> "$AF"
+NAR=$(rows "$AF"); NAF=$(fails "$AF"); NBF=$(fails preview-before/results.md)
+echo "| PAIRVERDICT | rows in the after set, and the rows with verdict FAIL in each set (the job is red iff after_fail is not 0; the before side is here and never turns the job red) | INFO | after_rows=$NAR after_fail=$NAF before_fail=$NBF |" >> "$AF"
+if [ "$NAR" -eq 0 ]; then
+  echo "PAIRVERDICT FAIL: $AF carries no data rows, so the after side measured nothing"
+  exit 1
+fi
 if [ "$NAF" -gt 0 ]; then
   echo "PAIRVERDICT FAIL: $NAF FAIL row(s) in the after set"
   exit 1
