@@ -132,10 +132,8 @@ res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file 
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
 key esc; sleep 2
-# Commit what the index holds, from the panel's own row. Esc closed the pane and left focus in the panel, and a
-# panel swallows every Ctrl chord (panelKey returns on Ctrl), so Ctrl+Shift+P would not reach the palette here:
-# the row above the changed file is "Commit staged...".
-key k; sleep 1; key enter; sleep 2; txt "r11a panel hunk"; key enter; sleep 6
+# commit what the index holds, from the panel's own row
+panel_git; key j; sleep 1; key enter; sleep 2; txt "r11a panel hunk"; key enter; sleep 6
 shot r11a-committed1
 C1_FIRST=$(commit_has "line 3 FIRST"); C1_SECOND=$(commit_has "line 25 SECOND"); W1_SECOND=$(work_has "line 25 SECOND")
 FIX1=0; [ "$C1_FIRST" -ge 1 ] && [ "$C1_SECOND" -eq 0 ] && [ "$W1_SECOND" -ge 1 ] && FIX1=1
@@ -157,7 +155,6 @@ res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that f
 key n; sleep 1; key n; sleep 1; shot r11a-block2   # the view lands on the SECOND change block
 key enter; sleep 5; shot r11a-staged2
 key esc; sleep 2
-# Ctrl+Enter left focus in the editor, so the panel opens from the palette; row 1 is "Commit staged...".
 panel_git; key j; sleep 1; key enter; sleep 2; txt "r11a palette hunk"; key enter; sleep 6
 shot r11a-committed2
 C2_FIRST=$(commit_has "line 3 FIRST"); C2_SECOND=$(commit_has "line 25 SECOND"); W2_FIRST=$(work_has "line 3 FIRST")
