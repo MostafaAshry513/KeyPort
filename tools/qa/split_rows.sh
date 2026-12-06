@@ -45,6 +45,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+. "$(dirname "$0")/rt_mc_status_pred.sh"   # the RT-MC status-line verdict, tested in rt_mc_status_selftest.sh
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -146,11 +147,11 @@ Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/s
 res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
-goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shot rtmc-pre
-for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
-adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc4
-key esc; sleep 1; shot rtmc-esc
-for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-one
+goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shot rtmc-pre; texts rtmc-pre >/dev/null; M0=$(status rtmc-pre)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc0; sleep 8; shot rtmc; texts rtmc >/dev/null; M3=$(status rtmc)   # handles auto-hide a few seconds after the last touch/key; rtmc0 is the immediate frame
+adb shell input keycombination $SHIFT 21; sleep 1; shot rtmc4; texts rtmc4 >/dev/null; M4=$(status rtmc4)
+key esc; sleep 1; shot rtmc-esc; texts rtmc-esc >/dev/null; ME=$(status rtmc-esc)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot rtmc-one; texts rtmc-one >/dev/null; M1=$(status rtmc-one)
 # RT-MC measured instead of looked at. The selection is canvas paint: no node, no log line, so it is counted.
 # The colour is discovered from the pre/rtmc diff, then counted in each frame. The single-caret frame is the
 # control that stops an area-only answer passing, because 2 carets x 3 glyphs and 1 caret x 6 glyphs have the
@@ -158,7 +159,22 @@ for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; shot
 # caret's 2px bar is drawn inside the block (its colour sits next to the block edge and no capture in this
 # script has a stable offset for it) - that stays named in the matrix, not asserted here.
 RTDEC=$(bash "$(dirname "$0")/rt_mc_decide.sh" "$OUT/rtmc-pre.png" "$OUT/rtmc.png" "$OUT/rtmc4.png" "$OUT/rtmc-esc.png" "$OUT/rtmc-one.png")
-res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the selection colour is counted per frame - two carets on adjacent lines must cover about twice the rows of the one-caret control, one more glyph on both must grow the count by a tenth, and Esc must leave under a tenth of it" "$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC")" "$RTDEC"
+MOK=$(rtmc_status_ok "$M0" "$M3" "$M4" "$ME" "$M1" && echo 1 || echo 0)
+POK=$(sed -n 's/^ok=\([0-9]\).*/\1/p' <<< "$RTDEC")
+# Two halves, in this order, because they fail differently: the status line (MainActivity:85) carries the
+# caret model - "(N selected) [K carets]" - so a wrong model is a wrong count or a lost extra caret; the
+# pixels carry the drawing, so a right model with wrong pixels is a paint bug. One row, two named verdicts.
+res RT-MC "Arabic line 33, hardware keys only (Ctrl+G 33 Enter, Home, Ctrl+Alt+Down, Home, Shift+Left x3 then x4, Esc, then x3 on the single caret): the status line must show (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control; and the drawn selection must cover twice the rows of that control, grow with the fourth glyph and fall under a tenth after Esc" $([ "$MOK" = 1 ] && [ "$POK" = 1 ] && echo 1 || echo 0) "model=$MOK [$M0 | $M3 | $M4 | $ME | $M1] paint=$POK [$RTDEC]"
+key esc
+# RT-MC-LTR: the same model check on LTR lines. It lived in rt_mc.sh, which was removed with the scripts that
+# carried only manual rows; the row itself passed on device (run 46974505681) and it is the control that says
+# the RTL result is not an artefact of bidi.
+goto 29; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; texts rtml0 >/dev/null; L0=$(status rtml0)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; texts rtml3 >/dev/null; L3=$(status rtml3)
+adb shell input keycombination $SHIFT 21; sleep 1; texts rtml4 >/dev/null; L4=$(status rtml4)
+key esc; sleep 1; texts rtml-esc >/dev/null; LE=$(status rtml-esc)
+for i in 1 2 3; do adb shell input keycombination $SHIFT 21; done; sleep 1; texts rtml-one >/dev/null; L1=$(status rtml-one)
+res RT-MC-LTR "LTR control on lines 29/30, hardware keys only: the status line shows (3 selected) [2 carets], then (4 selected) [2 carets], then neither after Esc, against a one-caret (3 selected) control - the same claim as RT-MC without the RTL shaping" "$(rtmc_status_ok "$L0" "$L3" "$L4" "$LE" "$L1" && echo 1 || echo 0)" "[$L0 | $L3 | $L4 | $LE | $L1]"
 key esc
 
 # ===== remote rows: SP10 split x git gutter, SP12 remote tab in split =====
