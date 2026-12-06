@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -32,6 +33,20 @@ class LanguageConsistencyTest {
         for (f in listOf("a.html", "a.css", "a.xml", "a.md", "a.json")) {
             assertNotEquals("$f must not be commented with //", "//", SnippetEngine.lineComment(f))
         }
+    }
+
+    /** Every scope a language server is registered for must be a scope the app actually has a grammar for. */
+    @Test fun remoteServersOnlyNameRealScopes() {
+        for (l in RemoteLangs.all) for (sc in l.scopes) {
+            assertNotNull("$sc is not a scope in the language table", Languages.forScope(sc))
+        }
+    }
+
+    /** Ctrl+Shift+\\ in a python file must not jump to a bracket that sits inside a "#" comment. */
+    @Test fun jumpTargetInAPythonFileIgnoresACommentedBracket() {
+        val text = "f(\n# )\n"
+        assertNull(BracketTools.jumpTarget(text, 1, Languages.forScope("source.python")))
+        assertNotNull(BracketTools.jumpTarget(text, 1, Languages.forScope("source.kotlin")))
     }
 
     /** A bracket inside a comment is not code: the mask that decides must know the language's comment token. */

@@ -76,8 +76,11 @@ object BracketTools {
     }
 
     /** Bracket adjacent to caret (char after caret first, then before) and its match: (bracketPos, matchPos). */
-    fun matchAt(text: String, caret: Int): Pair<Int, Int>? {
-        val mask = codeMask(text)
+    /** The mask a language needs: its line comment token and whether it has block comments at all. */
+    fun maskFor(text: String, spec: LangSpec?): BooleanArray =
+        codeMask(text, listOfNotNull(spec?.lineComment?.takeIf { it.isNotEmpty() }), spec?.blockComment != null)
+
+    fun matchAt(text: String, caret: Int, mask: BooleanArray = codeMask(text)): Pair<Int, Int>? {
         for (p in intArrayOf(caret, caret - 1)) {
             if (p in text.indices && (text[p] in OPEN || text[p] in CLOSE)) {
                 val m = findMatch(text, p, mask)
@@ -88,8 +91,9 @@ object BracketTools {
     }
 
     /** Caret position to jump to for "go to matching bracket" (just after the match for closers, before for openers). */
-    fun jumpTarget(text: String, caret: Int): Int? {
-        val (p, m) = matchAt(text, caret) ?: return null
+    /** Ctrl+Shift+\ in a document of [spec]: a bracket inside a comment or a string is not code. */
+    fun jumpTarget(text: String, caret: Int, spec: LangSpec?): Int? {
+        val (p, m) = matchAt(text, caret, maskFor(text, spec)) ?: return null
         return if (m > p) m + 1 else m
     }
 
