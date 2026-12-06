@@ -25,15 +25,24 @@ chk() { # name expected actual
   printf '%-52s expect %s got %s  %s\n' "$1" "$2" "$3" "$r"
 }
 # The fixture the rows use, as the saved-file states PY4 and PY6 read back.
-SRC=$'def greet(name):\n    """Say hello to name."""\n    return "hi " + name\n\n\ndef main():\n    print(greet("world"))\n    greet("again")\n\n\nx=1+2\n'
+# PY6C's fixture: the file every formatter already agrees on, with no long line
+SRC_SHORT=$'def greet(name):\n    """Say hello to name."""\n    return "hi " + name\n\n\ndef main():\n    print(greet("world"))\n    greet("again")\n\n\nx=1+2\n'
+# the row fixture: SRC_SHORT plus PY6's 92-char call statement on one line (python_lsp_rows.sh defines the text)
+SRC="$SRC_SHORT$PY6_LONG"$'\n'
 RENAMED=${SRC//def greet(/def welcome(}; RENAMED=${RENAMED//greet(/welcome(}
 HALF=$(printf '%s' "$SRC" | sed 's/def greet(/def welcome(/')                        # the def renamed, both calls left behind
 MANGLED=$(printf '%s' "$RENAMED" | sed 's/return "hi "/return "hello "/')             # renamed, and one more edit nobody asked for
-FORMATTED=$(printf '%s' "$SRC" | sed 's/^x=1+2$/x = 1 + 2/')
-MANGLEDFMT=$(printf '%s' "$FORMATTED" | sed 's/return "hi "/return "hello "/')        # formatted, and a code line rewritten
-CHANGED=$(printf '%s' "$FORMATTED" | sed 's/^x = 1 + 2$/x=1+2/')                      # the control file came back unformatted
+# PY6: the same file formatted, in the three wrap shapes a real formatter produces
+FMT_BLACK=$(printf '%s' "$SRC" | sed 's/^x=1+2$/x = 1 + 2/; s/^result = compute(.*$/result = compute(\n    alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, kappa, lam, mu\n)/')
+FMT_PEP8=$(printf '%s' "$SRC" | sed 's/^x=1+2$/x = 1 + 2/; s/^result = compute(.*$/result = compute(alpha, beta, gamma, delta, epsilon, zeta, eta,\n                 theta, iota, kappa, lam, mu)/')
+FMT_BS=$(printf '%s' "$SRC" | sed 's/^x=1+2$/x = 1 + 2/; s/^result = compute(.*$/result = compute(alpha, beta, gamma, delta, epsilon, zeta, eta, theta, \\\n                 iota, kappa, lam, mu)/')
+FMT_TOOWIDE=$(printf '%s' "$SRC" | sed 's/^x=1+2$/x = 1 + 2/')                        # x spaced, the long line left at 92 chars
+FMT_DROP=$(printf '%s' "$FMT_BLACK" | sed 's/iota, //')                               # wrapped, and a token lost
+MANGLEDFMT=$(printf '%s' "$FMT_BLACK" | sed 's/return "hi "/return "hello "/')        # formatted, and a code line rewritten
+FMT_SHORT=$(printf '%s' "$SRC_SHORT" | sed 's/^x=1+2$/x = 1 + 2/')                    # PY6C's already-formatted file
+CHANGED=$(printf '%s' "$FMT_SHORT" | sed 's/^x = 1 + 2$/x=1+2/')                      # the control file came back unformatted
 # what mutations/format-reflow.patch does to an already-formatted file: collapse each doubled blank line
-REFLOWED=$(printf '%s' "$FORMATTED" | awk 'BEGIN{p=0} { if ($0=="" && p==1) { p=0; next } p=($0=="")?1:0; print }')
+REFLOWED=$(printf '%s' "$FMT_SHORT" | awk 'BEGIN{p=0} { if ($0=="" && p==1) { p=0; next } p=($0=="")?1:0; print }')
 HOVER_ON='Say hello to name.   (Esc closes)'
 HOVER_OFF='Language server failed to start   (Esc closes)'
 
@@ -45,8 +54,10 @@ chk "PY3 references jump 8 -> 7"             1 "$(py3_ok 8 7)"
 chk "PY4 rename: all three renamed"          1 "$(py4_ok "$SRC" "$RENAMED" yes)"
 chk "PY4C round trip returns the original"   1 "$(py4c_ok "$SRC" "$RENAMED" "$SRC")"
 chk "PY5 outline jump 11 -> 1"               1 "$(py5_ok 11 1)"
-chk "PY6 format: raw gone, spaced there"     1 "$(py6_ok "$SRC" "$FORMATTED")"
-chk "PY6C already-formatted file unchanged"  1 "$(py6c_ok "$FORMATTED" "$FORMATTED")"
+chk "PY6 format: raw gone, long line wrapped (black)" 1 "$(py6_ok "$SRC" "$FMT_BLACK")"
+chk "PY6 wrapped at 79 (autopep8/yapf shape)"  1 "$(py6_ok "$SRC" "$FMT_PEP8")"
+chk "PY6 wrapped with a backslash continuation" 1 "$(py6_ok "$SRC" "$FMT_BS")"
+chk "PY6C already-formatted file unchanged"  1 "$(py6c_ok "$FMT_SHORT" "$FMT_SHORT")"
 chk "PY7 warm-up answers"                    1 "$(py7_ok 0 yes)"
 
 echo "== LSP off (tools/qa/mutations/python-lsp-off.patch): every feature row must fail =="
@@ -71,11 +82,16 @@ chk "PY4 the file was already renamed"          0 "$(py4_ok "$RENAMED" "$RENAMED
 chk "PY4C came back as something else"          0 "$(py4c_ok "$SRC" "$RENAMED" "$MANGLED")"
 chk "PY4C mutations/rename-half.patch (no trip)" 0 "$(py4c_ok "$SRC" "$HALF" "$HALF")"
 chk "PY5 jumped to the wrong line"              0 "$(py5_ok 11 6)"
-chk "PY6 the file was already formatted"        0 "$(py6_ok "$FORMATTED" "$FORMATTED")"
+chk "PY6 the file was already formatted"        0 "$(py6_ok "$FMT_BLACK" "$FMT_BLACK")"
 chk "PY6 formatted, and rewrote a code line"    0 "$(py6_ok "$SRC" "$MANGLEDFMT")"
-chk "PY6C the control file changed anyway"      0 "$(py6c_ok "$FORMATTED" "$CHANGED")"
-chk "PY6C mutations/format-reflow.patch"         0 "$(py6c_ok "$FORMATTED" "$REFLOWED")"
-chk "  (the reflow fixture really is different)" 1 "$([ "$REFLOWED" != "$FORMATTED" ] && echo 1 || echo 0)"
+chk "PY6 reflowed to the wrong width (92 chars)" 0 "$(py6_ok "$SRC" "$FMT_TOOWIDE")"
+chk "PY6 wrapped, and a token was lost"         0 "$(py6_ok "$SRC" "$FMT_DROP")"
+chk "PY6 no long line in the fixture at all"    0 "$(py6_ok "$SRC_SHORT" "$FMT_SHORT")"
+chk "PY6C the control file changed anyway"      0 "$(py6c_ok "$FMT_SHORT" "$CHANGED")"
+chk "PY6C mutations/format-reflow.patch"         0 "$(py6c_ok "$FMT_SHORT" "$REFLOWED")"
+chk "  (the reflow fixture really is different)" 1 "$([ "$REFLOWED" != "$FMT_SHORT" ] && echo 1 || echo 0)"
+chk "  (the long line is really 92 chars)"      1 "$([ "${#PY6_LONG}" = 92 ] && echo 1 || echo 0)"
+chk "  (the long line is really over the limit)" 1 "$([ "$(py6_maxlen "$SRC")" -gt "$PY6_MAX" ] && echo 1 || echo 0)"
 chk "PY7 answered but no warm-up in logcat"     0 "$(py7_ok 0 no)"
 
 echo
