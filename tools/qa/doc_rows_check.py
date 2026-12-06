@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Check the QA matrix and the QA scripts against each other, in both directions.
+
+Three shapes of the same disease, all of them ending in someone reading a report and believing something is
+covered:
+  - a script nobody dispatches (it emits no result and nothing reports its absence),
+  - a row whose assertion measures a signal that does not exist (it passes on nothing),
+  - a doc that names a row nobody wrote (this tool's first direction).
+The first two need a device and a human. The third is static, and so is its mirror: a row that exists in a
+script and appears in no document, which is how a written check stays invisible.
+
+Direction 1 (doc -> scripts): every row id named in the matrix must be declared by some script. A doc id with
+no declaration is a FAIL, not a warning: QA_MATRIX.md claimed "F19 x2" for a byte-exact save while no F19 row
+existed anywhere in the tree.
+Direction 2 (scripts -> doc/inventory): every row a script declares must be named by the matrix or by the
+census inventory. Without this direction the rows that do exist stay invisible, which is the same failure with
+the opposite sign.
+
+Usage:
+  doc_rows_check.py [--doc FILE]... [--scripts DIR] [--inventory FILE] [--direction both|doc|rows] [--json]
+Exit code: 0 when both directions are clean, 1 when either is not, 2 on a usage error.
+
+What it cannot see: whether a declared row is reachable (dispatched by a workflow), whether its assertion can
+fail, or whether it ever ran. It compares names, nothing else, and says so on every run.
+"""
+import argparse, json, os, re, sys
+
+ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
+# A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
+# Anchoring at the start of the line missed 465 of the 975 declarations in this tree.
+DECL = re.compile(r'(?<![A-Za-z0-9_.$-])(?:res|resm|row)\s+([A-Za-z0-9_.\-]+)')
+NOT_IDS = {'NONE', 'MANUAL', 'PASS', 'FAIL', 'MOVED', 'TODO', 'TBD', 'NA'}
+
+
+def is_id(tok):
+    tok = tok.strip().strip('`*')
+    if not tok or tok in NOT_IDS or len(tok) < 2:
+        return None
+    if not ID.match(tok):
+        return None
+    if not any(c.isupper() for c in tok):
+        return None
+    if re.search(r'\.(ya?ml|sh|py|md|kt|json)$', tok):
+        return None
+    return tok
+
+
+def expand(tok):
+    """TV1-TV3 -> TV1, TV2, TV3; anything else -> itself."""
+    tok = tok.strip().strip('`*')
+    m = re.match(r'^([A-Za-z]+)(\d+)-([A-Za-z]+)(\d+)$', tok)
+    if m and m.group(1) == m.group(3):
+        a, b = int(m.group(2)), int(m.group(4))
+        width = len(m.group(2)) if m.group(2).startswith('0') else 0   # EF01-EF03 keeps its padding
+        if 0 <= b - a <= 20:
+            return ['%s%0*d' % (m.group(1), width, i) if width else '%s%d' % (m.group(1), i)
+                    for i in range(a, b + 1)]
+    return [tok]
+
+
+def doc_ids(path):
+    out = {}
+    for ln, line in enumerate(open(path, errors='ignore'), 1):
+        s = line.strip()
+        if not s.startswith('|'):
+            continue
+        cells = [c.strip() for c in s.strip('|').split('|')]
+        if len(cells) < 3:
+            continue
+        checks = cells[-1]
+        if checks.lower() in ('checks', '') or set(checks) <= set('-: '):
+            continue
+        checks = re.sub(r'\([^)]*\)', ' ', checks)          # (f19_rows.sh) is a note, not an id
+        for part in re.split(r'[,+/]| and | or ', checks):
+            for piece in part.split():
+                for t in expand(piece):
+                    t = t.rstrip(':')
+                    i = is_id(t)
+                    if i:
+                        out.setdefault(i, []).append((os.path.basename(path), ln))
+    return out
+
+
+MUT = re.compile(r'mutations/([A-Za-z0-9_.\-]+\.patch)')
+GUARD = re.compile(r'\$\{([A-Z][A-Z0-9_]+):-0\}')
+
+
+def script_rows(root):
+    """Every declaration with what it is: asserting (res), manual (resm), control (row/CTRL ids), and the
+    mutation or guard the same script hangs it on."""
+    out = {}
+    for dirpath, _, files in os.walk(root):
+        for f in sorted(files):
+            if not f.endswith('.sh'):
+                continue
+            p = os.path.join(dirpath, f)
+            lines = open(p, errors='ignore').read().split('\n')
+            muts = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in MUT.finditer(l)]
+            guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
+            for ln, line in enumerate(lines, 1):
+                for m in DECL.finditer(line):
+                    head = line[:m.start()]
+                    if '#' in head and head.count('"') % 2 == 0:   # a commented-out declaration is not a row
+                        continue
+                    if head.count("'") % 2 == 1:                  # inside a quoted fixture string, not a row
+                        continue
+                    arg = m.group(1)
+                    if arg.startswith('"') or arg.startswith('$') or arg in ('"$1"',):
+                        continue
+                    i = is_id(arg)
+                    if not i:
+                        continue
+                    call = re.match(r'(res|resm|row)$', line[max(0, m.start() - 4):m.start()].strip()) if False else None
+                    kind = 'asserting'
+                    if 'resm' in line[max(0, m.start() - 1):m.start() + 4]:
+                        kind = 'manual'
+                    elif re.search(r'(CTRL|CTL)', i):
+                        kind = 'control'
+                    near_mut = [x for x in muts if 0 <= ln - x[0] <= 25]
+                    near_grd = [x for x in guards if 0 <= ln - x[0] <= 25]
+                    out.setdefault(i, []).append({
+                        'script': os.path.relpath(p, root), 'line': ln, 'kind': kind,
+                        'mutation': near_mut[-1][1] if near_mut else '',
+                        'guard': near_grd[-1][1] if near_grd else ''})
+    return out
+
+
+def render_index(rows):
+    hdr = ['# ROW_INDEX - GENERATED FILE, DO NOT EDIT',
+           '',
+           'Generated from the scripts themselves: every row id, the script that declares it, its kind',
+           '(asserting = fails on a broken build, manual = a human judges a picture, control = must go red on a',
+           'mutation build), and the mutation or guard the same script hangs it on. Regenerate with:',
+           '',
+           '    python3 tools/qa/doc_rows_check.py --scripts tools/qa --emit-index tools/qa/ROW_INDEX.md',
+           '',
+           'Editing this file by hand changes nothing: the next generation overwrites it, and the check fails',
+           'when it is stale.',
+           '',
+           '| Row | Script | Line | Kind | Mutation | Guard |',
+           '| --- | --- | --- | --- | --- | --- |']
+    body = []
+    for k in sorted(rows):
+        for d in rows[k]:
+            body.append('| %s | %s | %d | %s | %s | %s |' % (k, d['script'], d['line'], d['kind'], d['mutation'] or '-', d['guard'] or '-'))
+    return '\n'.join(hdr + body) + '\n'
+
+
+def inventory_ids(path):
+    if not path or not os.path.exists(path):
+        return {}
+    out = {}
+    for ln, line in enumerate(open(path, errors='ignore'), 1):
+        if not line.lstrip().startswith('|'):     # only table cells; header prose is not an id list
+            continue
+        first = line.strip().strip('|').split('|')[0].strip()
+        i = is_id(first)
+        if i:
+            out.setdefault(i, []).append('%s:%d' % (path, ln))
+        else:
+            for piece in re.split(r'[\s,;]+', first):
+                j = is_id(piece)
+                if j:
+                    out.setdefault(j, []).append('%s:%d' % (path, ln))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--doc', action='append', default=[])
+    ap.add_argument('--scripts', default='.')
+    ap.add_argument('--inventory', default='')
+    ap.add_argument('--direction', default='both', choices=['both', 'doc', 'rows'])
+    ap.add_argument('--emit-index', default='')
+    ap.add_argument('--index', default='')
+    ap.add_argument('--json', action='store_true')
+    ap.add_argument('--quiet', action='store_true')
+    a = ap.parse_args()
+    if a.emit_index:                     # generating the index needs the scripts only, not a doc
+        srows = script_rows(a.scripts)
+        open(a.emit_index, 'w').write(render_index(srows))
+        print('wrote %s: %d rows, %d manual, %d control'
+              % (a.emit_index, len(srows),
+                 sum(1 for v in srows.values() for d in v if d['kind'] == 'manual'),
+                 sum(1 for v in srows.values() for d in v if d['kind'] == 'control')))
+        return 0
+    docs = a.doc or ['QA_MATRIX.md']
+    doc, per_doc = {}, {}
+    for d in docs:
+        if not os.path.exists(d):
+            print('missing doc: ' + d); return 2
+        got = doc_ids(d)
+        per_doc[d] = got
+        for k, v in got.items():
+            doc.setdefault(k, []).extend(v)
+    srows = script_rows(a.scripts)
+    rows = {k: ['%s:%d' % (d['script'], d['line']) for d in v] for k, v in srows.items()}
+    inv = inventory_ids(a.inventory)
+    idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')
+    stale = False
+    if os.path.exists(idx_path):   # read for ids, and compared against a fresh render for freshness
+        inv.update(inventory_ids(idx_path))
+        on_disk = open(idx_path, errors='ignore').read().rstrip('\n')
+        if on_disk != render_index(srows).rstrip('\n'):
+            stale = True
+            print('STALE: %s does not match the scripts; regenerate with --emit-index and commit it' % idx_path)
+    # A doc id is also satisfied by a row that extends it: the matrix names T03, the script declares
+    # T03-VISUAL. Without this the tool reports naming differences as missing rows and becomes noise, and
+    # noise is how a real miss (F19, which had no row at all) gets ignored.
+    def covered_by(k, table):
+        return k in table or any(r.startswith(k + '-') for r in table)
+    missing_in_scripts = sorted(k for k in doc if not covered_by(k, rows))
+    unlisted = sorted(k for k in rows if not covered_by(k, doc) and not covered_by(k, inv))
+    res = {
+        'doc_ids': len(doc), 'script_rows': len(rows), 'inventory_ids': len(inv),
+        'doc_ids_with_no_row': missing_in_scripts, 'rows_in_no_doc': unlisted,
+    }
+    if a.json:
+        print(json.dumps(res, indent=1)); 
+    else:
+        if not a.quiet:
+            print('doc: %d ids, scripts: %d rows, inventory: %d ids' % (len(doc), len(rows), len(inv)))
+        if a.direction in ('both', 'doc'):
+            print('doc ids with no row in any script: %d' % len(missing_in_scripts))
+            for k in missing_in_scripts:
+                print('  %-22s %s' % (k, ', '.join('%s:%d' % x for x in doc[k][:3])))
+        if a.direction in ('both', 'rows'):
+            print('script rows named in no doc%s: %d' % ('' if inv else ' and no inventory', len(unlisted)))
+            for k in unlisted:
+                print('  %-22s %s' % (k, ', '.join(rows[k][:2])))
+        print('note: names only. Reachability, whether a row can fail, and whether it ever ran are not checked here.')
+    bad = 0
+    if a.direction in ('both', 'doc') and missing_in_scripts: bad = 1
+    if a.direction in ('both', 'rows') and unlisted: bad = 1
+    if stale: bad = 1   # a committed generated file that disagrees with the scripts is stale in any direction
+    return bad
+
+
+if __name__ == '__main__':
+    sys.exit(main())
