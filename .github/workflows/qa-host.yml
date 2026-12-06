@@ -59,6 +59,7 @@ jobs:
           bash tools/qa/python_lsp_selftest.sh
           bash tools/qa/debug_row_selftest.sh
           bash tools/qa/f13_grammar_selftest.sh
+          bash tools/qa/ux2_menuscroll_selftest.sh
 
       # The demotion guard. Its live scan needs the ledger, which lives on qa-ledger and is read by the
       # nightly job; the self-test is what proves the guard can fail.
