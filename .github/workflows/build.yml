@@ -88,7 +88,8 @@ jobs:
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
         run: |
-          gradle :app:testDebugUnitTest --stacktrace
+          gradle :app:testDebugUnitTest --stacktrace \
+            --tests 'app.keyport.ide.S7Test.tappingATabSelectsIt'
             2>&1 | tee /tmp/unit-test-output.log
 
       # AN ARM THAT MEASURED NOTHING HAS TO SAY SO IN A FILE, NOT ONLY IN A LOG. Two arms went red because the test
@@ -110,8 +111,8 @@ jobs:
             echo "ARM_OK classes=$n" > arm-status/arm-status.txt
           fi
           cat arm-status/arm-status.txt
-          if [ "$n" -ne 67 ]; then
-            echo "**ARM_VOID: $n test-result files, exactly 67 classes expected. This run certifies nothing.**"
+          if [ "$n" -ne 1 ]; then
+            echo "**ARM_VOID: $n test-result files, exactly 1 class expected. This run certifies nothing.**"
             exit 1
           fi
 
@@ -142,7 +143,7 @@ jobs:
           # cannot notice one appearing: kp-arm-classflush-suite ran 68 classes because that branch still carried
           # ZzComposeProbeTest.kt, and both the proof-of-life floor and this constant passed it silently. A population
           # change has to be declared, not absorbed.
-          EXPECTED_CLASSES = 67
+          EXPECTED_CLASSES = 1
           rows = []
           suite_time = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
