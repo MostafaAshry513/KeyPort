@@ -370,18 +370,19 @@ jobs:
           # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
           # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
-          # AN EQUALITY, NOT A FLOOR, and the constant carries its population: 68 is the count of TEST-*.xml on this
-          # tree, one more than the 67 of run 47692808505's artifact because this branch adds DiagnosticsDispatchTest.
+          # AN EQUALITY, NOT A FLOOR, and the constant carries its population: 69 is the count of TEST-*.xml on this
+          # tree: 68, which added DiagnosticsDispatchTest over run 47692808505's 67, plus LspRenamePlanTest, which
+          # runs the LSP client's rename and format half on the JVM instead of on a device.
           # It is bumped in the same commit as the test that changes it, which is the only reason an equality is
           # affordable here. A floor cannot notice one
           # class going missing, which is exactly the shape a truncated or silently-skipped suite takes. Equality is
           # affordable because the constant is bumped in the same commit as any test addition, and because this census
           # and the runner gate read the same tree - so a population change is declared in the diff instead of being
           # absorbed by the check.
-          EXPECTED_CLASSES = 68
+          EXPECTED_CLASSES = 69
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
-          # is still green. 381 is 375 plus the six rows of DiagnosticsDispatchTest.
-          EXPECTED_TESTS = 381
+          # is still green. 386 is 381 plus the five methods of LspRenamePlanTest.
+          EXPECTED_TESTS = 386
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
