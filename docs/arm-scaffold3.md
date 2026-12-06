@@ -93,8 +93,10 @@ r7 hung, so the flags are faithful to the source and the rungs are readable. z0'
 exactly: 320x470dp mdpi, topPad 4.0dp, maxH 462.0dp, w 304.0dp, and the qualifier string before and after the pair
 is the same string.
 
-**Three constructs are each individually sufficient**: the verticalScroll alone, the two onSizeChanged writes alone,
-and the effect with its keys. The clickable, the per-row background and the extra outer Box are inert. Because r5
+**Three constructs are each individually sufficient, inside the panel scaffolding**: the verticalScroll, the two
+onSizeChanged writes, and the effect with its keys. The qualifier is load-bearing - every rung still carries the
+panel Column with `heightIn(max)`, the `weight(1f, fill = false)` child and the header Row, so none of these
+three was ever measured as a bare construct. The s-arm exists to remove that scaffolding. The clickable, the per-row background and the extra outer Box are inert. Because r5
 hangs with neither the effect nor the scroll present, the LaunchedEffect is not required to arm the hang - writing
 viewH and rowH is enough by itself. Read together with the removal arms (g, h, i, j of 47641062589, each still
 hanging), the picture is several sufficient paths and no necessary one, which is a finding about the mechanism
@@ -102,8 +104,12 @@ rather than a contradiction between arms.
 
 `heightIn(min = 30.dp)` and `testTag` are exonerated here: r1, r2 and r3 all idle with both in the row chain.
 
-The mechanism is layout FEEDBACK twice over - a scrolling container that measures its content, or a size report
-that writes state during layout. The palette's scroll-to-selection effect is a bystander.
+The mechanism, stated as the cells support it and no further: **after the pair, a composition that needs more than
+one layout pass cannot settle.** The three hanging rungs are not three mechanisms. r1, r2 and r3 are draw-only or
+hit-test-only and idle; each of r4, r5 and r6 forces the composition past a single measure pass and hangs. r5 is the
+decisive cell: viewH and rowH are written there and never read, and a data-flow loop needs a reader, so what fails to
+stabilise is the layout pipeline, not the app's state feeding itself. The palette's scroll-to-selection effect is a
+bystander - r5 hangs with neither the effect nor the scroll present.
 
 ## Next arm, pre-registered
 

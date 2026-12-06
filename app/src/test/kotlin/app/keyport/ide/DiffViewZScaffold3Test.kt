@@ -74,6 +74,10 @@ import org.robolectric.annotation.GraphicsMode
  *   z0  last: the qualifier string printed compose-free before any composition, and the BoxWithConstraints values
  *       printed inside the lambda before waitForIdle, so a hang cannot swallow the print and `a` stays the first
  *       composition after the pair.
+ *
+ * A1ScrollAloneTest is the second top-level class in this file, for the same reason S9Test.kt carries two: its cells
+ * are r4 and r5 called before the pair instead of after it, and they must call paletteRung rather than copy it.
+ * The row-height guard is one top-level function in TestGuards.kt, used by this class, by A1 and by the s-arm.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -153,6 +157,47 @@ class DiffViewZScaffold3Test {
         println(line)
         rule.waitForIdle()
         assertTrue("diagnostic printed nothing", line.isNotEmpty())
+    }
+}
+
+/**
+ * PRE-PAIR: the rungs' two measure-time constructs, composed on a JVM where neither producer has run.
+ *
+ * Its class name sorts after A0RootSizeTest and before ChromeScreenshotTest, so in a filter that lists those three
+ * plus DFE and the scaffold it runs before the pair. Its two cells are r4 and r5 of the scaffold class called with
+ * the same two rows and nothing else: `scroll = true` (the verticalScroll) and `sizeKeys = true` (the two
+ * onSizeChanged writes). Nothing is copied, so each pair is one composition across the pair boundary - r4 here and
+ * r4 there differ in nothing but the JVM they run on.
+ *
+ * What it decides, fixed before the run:
+ *   both IDLE here and both HANG after the pair -> the pair arms these constructs, the poison is upstream of the
+ *       palette, and the fix belongs where the poison is.
+ *   both HANG here as well -> a scroll and a size write are infinite layouts on their own in this harness, the pair
+ *       is irrelevant to them, and every "sufficient" reading on this board collapses into a harness defect that
+ *       predates all of it. That is the largest result available today and it costs one class.
+ *   one hangs, one idles -> read each cell against its own post-pair twin, not against the other.
+ *
+ * CAVEAT carried into the read: if a pre-pair cell hangs, the compose rule's own pre-test waitForIdle can fail
+ * before the cell body runs, so the failure may name the rule's idle rather than the guard. Read the exception type
+ * and the duration, not the cell name.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class A1ScrollAloneTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun a1aScrollReachesIdle() {
+        rule.setContent { paletteRung(listOf("alpha", "beta"), 0, scroll = true) }
+        rule.waitForIdle()
+        tagGuard(rule)
+    }
+
+    @Test fun a1bSizeKeysReachesIdle() {
+        rule.setContent { paletteRung(listOf("alpha", "beta"), 0, sizeKeys = true) }
+        rule.waitForIdle()
+        tagGuard(rule)
     }
 }
 
