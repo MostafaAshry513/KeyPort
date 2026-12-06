@@ -68,6 +68,30 @@ drift 'expect Ln 3)'
 RS="Ln 3, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open correct build" PASS $ok
 RS="Ln 1, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open mutated build" FAIL $ok
 
+echo "F10 wrap - mutation: view-log-off.patch removes the view: line the row reads"
+drift 'Alt+Z toggles word wrap and the app reports it'
+W1="view: font=14 wrap=false via=wrap"; W2="view: font=14 wrap=true via=wrap"
+ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap correct build" PASS $ok
+W1=""; W2=""; ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap mutated build" FAIL $ok
+
+echo "F10 zoom - same mutation, plus a build that steps the font by 4 instead of 2"
+drift 'Ctrl+= raises the font by 2 per press'
+F1=16; F2=18; ok=0; [ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && ok=1; row "F10 zoom correct build" PASS $ok
+F1=""; F2=""; ok=0; [ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && ok=1; row "F10 zoom mutated (no log)" FAIL $ok
+F1=16; F2=22; ok=0; [ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && ok=1; row "F10 zoom mutated (step 4)" FAIL $ok
+
+echo "F10 indent - mutations: indent-noop does nothing, indent-wrong-unit inserts 8 spaces"
+drift 'Ctrl+] indents the line by one unit of 4 spaces'
+IN=1; ok=0; [ "$IN" -gt 0 ] && ok=1; row "F10 indent correct build" PASS $ok
+IN=0; ok=0; [ "$IN" -gt 0 ] && ok=1; row "F10 indent mutated (noop)" FAIL $ok
+IN=0; ok=0; [ "$IN" -gt 0 ] && ok=1; row "F10 indent mutated (8 spaces)" FAIL $ok
+
+echo "F10 outdent - the same two mutations, read from the other side"
+drift 'Ctrl+[ outdents it back'
+OD=1; OD2=0; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent correct build" PASS $ok
+OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent mutated (noop)" FAIL $ok
+OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent mutated (8 spaces)" FAIL $ok
+
 echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"
 echo "  mutation in this tree makes the editor re-render the same window on a swipe. Declared, not verified."
 

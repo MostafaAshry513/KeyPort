@@ -336,6 +336,22 @@ res F10 "Alt+Down moves the line down (one,two -> two,one)" $([ "$M" -gt 0 ] && 
 ctrl z; sleep 1; texts s87 >/dev/null; U=$(grep -c 'one&#10;two&#10;three' $OUT/s87.xml); res F10 "Ctrl+Z undoes the move in one step" $([ "$U" -gt 0 ] && echo 1 || echo 0) "nodes: $U"
 adb shell input keycombination $SHIFT $ALT 20; sleep 1; texts s88 >/dev/null; D=$(grep -c 'one&#10;one' $OUT/s88.xml); res F10 "Shift+Alt+Down duplicates the line" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
 ctrl z; adb shell input keycombination $CTRL $SHIFT 39; sleep 1; texts s89 >/dev/null; DL=$(grep -c 'two&#10;three' $OUT/s89.xml); res F10 "Ctrl+Shift+K deletes the line (first line one removed)" $([ "$DL" -gt 0 ] && echo 1 || echo 0) "nodes: $DL"
+
+# ===== v0.28.4 F10 wrap/zoom/indent: the app reports font size and wrap mode (logcat "view: font=.. wrap=.. via=.."),
+# so these rows assert the state the app holds instead of a toast. Indent/outdent had no row at all.
+K[lbracket]=71; K[rbracket]=72
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "wrapcheck"; sleep 1
+alt z; sleep 2; W1=$(grep -o 'view: font=[0-9]* wrap=[a-z]* via=wrap' "$OUT/logcat-full.txt" | tail -1)
+alt z; sleep 2; W2=$(grep -o 'view: font=[0-9]* wrap=[a-z]* via=wrap' "$OUT/logcat-full.txt" | tail -1)
+res F10 "Alt+Z toggles word wrap and the app reports it (first '${W1:-none}', second '${W2:-none}')" $([ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && echo 1 || echo 0) "via=wrap lines in logcat"
+ctrl equals; sleep 1; F1=$(grep -o 'view: font=[0-9]*' "$OUT/logcat-full.txt" | tail -1 | tr -dc 0-9)
+ctrl equals; sleep 1; F2=$(grep -o 'view: font=[0-9]*' "$OUT/logcat-full.txt" | tail -1 | tr -dc 0-9)
+res F10 "Ctrl+= raises the font by 2 per press and the app reports it (${F1:-none} -> ${F2:-none})" $([ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && echo 1 || echo 0) "via=zoom lines in logcat"
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1
+ctrl rbracket; sleep 1; texts s97i >/dev/null; IN=$(grep -c 'text="    abc"' "$OUT/s97i.xml")
+res F10 "Ctrl+] indents the line by one unit of 4 spaces (text='    abc' nodes: $IN)" $([ "$IN" -gt 0 ] && echo 1 || echo 0) "see s97i dump"
+ctrl lbracket; sleep 1; texts s97o >/dev/null; OD=$(grep -c 'text="abc"' "$OUT/s97o.xml"); OD2=$(grep -c 'text="    abc"' "$OUT/s97o.xml")
+res F10 "Ctrl+[ outdents it back (text='abc' nodes: $OD; still indented: $OD2)" $([ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && echo 1 || echo 0) "see s97o dump"
 # F04 replace all
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha%sbeta%salpha"; ctrl h; sleep 1; txt "alpha"; key tab; txt "XX"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 1; shot 90-replace
 texts s90 >/dev/null; RP=$(grep -c 'XX beta XX' $OUT/s90.xml); res F04 "Ctrl+H replace all: alpha->XX in both places" $([ "$RP" -gt 0 ] && echo 1 || echo 0) "nodes: $RP"
