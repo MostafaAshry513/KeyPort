@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.BeforeClass
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +31,12 @@ import org.robolectric.shadows.ShadowPausedLooper
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S7Test {
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun kpFlushClass() = KpFlush.run("S7Test")
+    }
+
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     /**
