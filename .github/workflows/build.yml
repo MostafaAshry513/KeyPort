@@ -95,17 +95,24 @@ jobs:
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
         run: gradle :app:testDebugUnitTest --stacktrace
 
-      - name: Unit test census (INFO - this is not a signal)
+      # THE CENSUS DECIDES THE BUILD, and it is conditional rather than non-blocking. A step that never fails is the
+      # same lie as a step that retries: this morning's green came from a retry overwriting attempt 1, and a
+      # continue-on-error green would come from the verdict being ignored. So the build goes RED exactly when there is
+      # news - a failure outside the expected set - and GREEN when the red is the red already established. It can go
+      # red for the right reason, which is the only thing that makes its green mean anything.
+      - name: Unit test census (decides the build)
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, xml.etree.ElementTree as ET
-          # The expected failing set. This is the census: these four are the compose-rule classes plus the one that
-          # crashed once, and they are red today for a reason already established. Anything outside this set is not a
-          # known red, it is a signal, and a permanently red build that nobody reads is no better than a green one
-          # that lies.
-          EXPECTED = {'app.keyport.ide.S7Test', 'app.keyport.ide.S8Test',
-                      'app.keyport.ide.S9Test', 'app.keyport.ide.RtlScreenshotTest'}
+          import glob, os, sys, xml.etree.ElementTree as ET
+          # The expected failing set, with the runs that established each entry. Kept here rather than in a branch file
+          # so the gate's definition of "known" is auditable from the run page.
+          EXPECTED = {
+              'app.keyport.ide.S7Test': '47633225363 (7/7 in the full suite), 47630406757 (1/7 filtered)',
+              'app.keyport.ide.S8Test': '47633225363 (9/9)',
+              'app.keyport.ide.S9Test': '47633225363 (1/1)',
+              'app.keyport.ide.RtlScreenshotTest': '47629050054 attempt 1 (intermittent; green in 47633225363)',
+          }
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -115,26 +122,39 @@ jobs:
               rows.append((root.get('name'), int(root.get('tests') or 0), fail, methods))
           total = sum(t for _, t, _, _ in rows)
           failing = {n for n, _, f, _ in rows if f}
-          expected = sorted(failing & EXPECTED)
-          unexpected = sorted(failing - EXPECTED)
-          print('## Unit test census (INFO - this is not a signal)')
+          expected = sorted(failing & set(EXPECTED))
+          unexpected = sorted(failing - set(EXPECTED))
+          print('## Unit test census')
           print()
           print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
+          print()
+          print('Expected failing set, and the run that established each entry:')
+          for name in sorted(EXPECTED):
+              mark = 'FAIL' if name in failing else 'pass'
+              print(f'- {mark} {name} - {EXPECTED[name]}')
           for name in expected:
               methods = sorted(m for n, _, _, ms in rows if n == name for m in ms)
-              print(f'- expected FAIL {name}: {len(methods)} method(s) - {", ".join(methods)}')
-          for name in unexpected:
               print()
-              print(f'**UNEXPECTED FAILURE {name}**')
-              methods = sorted(m for n, _, _, ms in rows if n == name for m in ms)
-              print(f'- not in the expected set: {", ".join(methods)}')
+              print(f'- known red {name}: {len(methods)} method(s) - {", ".join(methods)}')
+          if unexpected:
+              for name in unexpected:
+                  methods = sorted(m for n, _, _, ms in rows if n == name for m in ms)
+                  print()
+                  print(f'**UNEXPECTED FAILURE {name}**: {", ".join(methods)}')
+              print()
+              print('KNOWN-RED: %d expected failures, %d unexpected. The build is RED because of the unexpected ones.'
+                    % (len(failing & set(EXPECTED)), len(unexpected)))
+              print('CENSUS_VERDICT=unexpected')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=unexpected\n')
+              sys.exit(1)
           if not failing:
               print()
-              print('**THE SUITE IS GREEN.** The expected reds are gone; re-read the record before trusting it.')
+              print('**THE SUITE IS GREEN.** Every expected red is gone. That is a RED until someone removes the')
+              print('entries from EXPECTED deliberately: a silent fix is a silent change to the gate contract.')
+              sys.exit(1)
           print()
-          print('This census is read as a list of names. It never rolls up to a PASS or a FAIL: a verdict here is')
-          print('overwritable by a retry, and a retry-green build is not a passing suite. Expected failures are the')
-          print('census; an UNEXPECTED FAILURE line is the signal.')
+          print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
+                % len(failing))
           PY
 
       # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
