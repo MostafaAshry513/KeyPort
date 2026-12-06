@@ -175,7 +175,7 @@ jobs:
               print()
               print('Any kp-runner.txt in the workspace: %s' % (stray or 'none'))
               sys.exit(1)
-          # THE POPULATION IS THE CLASSES THAT USE OUR RUNNER, NOT EVERY CLASS IN THE SUITE. 42 of the 67 classes here are
+          # THE POPULATION IS THE CLASSES THAT USE OUR RUNNER, NOT EVERY CLASS IN THE SUITE. 42 of the 68 classes here are
           # plain JUnit and never construct this runner, so demanding a line from them would red the build for a bookkeeping
           # reason. The set comes from the tree, by the project's file-name-equals-class-name convention, and it is the same
           # set the runner gate above counts.
@@ -325,16 +325,18 @@ jobs:
           # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
           # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
-          # AN EQUALITY, NOT A FLOOR, and the constant carries its population: 67 is the count of TEST-*.xml in run
-          # 47692808505's own unit-test-reports artifact, the same glob this script reads. A floor cannot notice one
+          # AN EQUALITY, NOT A FLOOR, and the constant carries its population: 68 is the count of TEST-*.xml on this
+          # tree, one more than the 67 of run 47692808505's artifact because this branch adds DiagnosticsDispatchTest.
+          # It is bumped in the same commit as the test that changes it, which is the only reason an equality is
+          # affordable here. A floor cannot notice one
           # class going missing, which is exactly the shape a truncated or silently-skipped suite takes. Equality is
           # affordable because the constant is bumped in the same commit as any test addition, and because this census
           # and the runner gate read the same tree - so a population change is declared in the diff instead of being
           # absorbed by the check.
-          EXPECTED_CLASSES = 67
+          EXPECTED_CLASSES = 68
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
-          # is still green. 375 is the testcase count of that same artifact.
-          EXPECTED_TESTS = 375
+          # is still green. 381 is 375 plus the six rows of DiagnosticsDispatchTest.
+          EXPECTED_TESTS = 381
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
