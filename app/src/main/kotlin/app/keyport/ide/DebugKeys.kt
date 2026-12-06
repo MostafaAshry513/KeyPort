@@ -8,10 +8,5 @@ object DebugKeys {
     fun atPdbPrompt(lines: List<String>): Boolean =
         lines.lastOrNull { it.isNotBlank() }?.trimStart()?.startsWith("(Pdb)") == true
 
-    fun pdbCommand(keyCode: Int, shift: Boolean): String? = when (keyCode) {
-        KeyEvent.KEYCODE_F10 -> "n"
-        KeyEvent.KEYCODE_F11 -> if (shift) "r" else "s"
-        KeyEvent.KEYCODE_F6 -> if (shift) "q" else "c"
-        else -> null
-    }
+    fun pdbCommand(keyCode: Int, shift: Boolean): String? = null   // control build: the pdb key route is off
 }
