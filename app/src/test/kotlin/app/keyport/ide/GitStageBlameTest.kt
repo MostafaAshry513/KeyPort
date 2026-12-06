@@ -261,6 +261,29 @@ class GitStageBlameTest {
             1, git.unstagedHunks(repo.root.path, "p.txt").size)
     }
 
+    /**
+     * Control for the map itself, not for whole-file staging: the same block under the view, staged through the
+     * first-hunk stub R11a replaced. It has to take the block the reader was NOT on, which is what makes the pane
+     * property above able to go red on a build where the map is missing. Whole-file staging is the other control,
+     * below, and it is a different bug: a stub map still stages one hunk, just the wrong one.
+     */
+    @Test fun thePanePropertyFailsWhenTheMapIsTheFirstHunkStub() {
+        val repo = twoHunkRepo()
+        val d = paneDiff(repo, "p.txt")
+        val second = d.blockAt(d.changeStarts()[1])!!
+        val hunks = GitParse.parseHunks(repo.git("diff --no-color -U0 -- p.txt"))
+        val real = GitPatch.hunkIndexForNewLine(hunks, d.anchorOf(second))
+        val stubbed = hunks.indices.firstOrNull()
+        assertEquals("the map picks the second block's own hunk", 1, real)
+        assertEquals("the stub picks the first whatever the line is, or this control proves nothing", 0, stubbed)
+        repo.remote().stageHunks(repo.root.path, "p.txt", setOf(stubbed!!))
+        repo.commitStaged("the stub map hunk")
+        val inCommit = repo.fileAt("HEAD", "p.txt")
+        assertTrue("with the stub the commit takes the block the reader was not on", inCommit.contains("line 3 FIRST"))
+        assertFalse("and leaves out the block under the view", inCommit.contains("line 17 SECOND"))
+        assertTrue("the block under the view is still in the working tree", repo.read("p.txt").contains("line 17 SECOND"))
+    }
+
     /** Control: the same flow against whole-file staging takes both blocks, so the property above can go red. */
     @Test fun thePanePropertyFailsWhenTheBlockStagesTheWholeFile() {
         val repo = twoHunkRepo()
