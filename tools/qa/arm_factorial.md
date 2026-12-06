@@ -50,3 +50,42 @@ the effect is the interaction. Eleven runs sit in the red cell and not one of th
 
 `arm_factorial.csv` is the per-class read behind this table: arm, run, class, start, suite time, tests, failures,
 gap from the previous suite's end, end.
+
+## The floor: the classes share one sandbox (measured, not assumed)
+
+Run 47634837048, three classes, both assertions green:
+
+    MARKER_WRITE_Aaa loader=AndroidSandbox$SdkSandboxClassLoader@51a9ad5e pid=0
+    MARKER_READ_Zzz  loader=AndroidSandbox$SdkSandboxClassLoader@51a9ad5e pid=0
+    seen=[AaaSandboxMarkerWriteTest, ChromeScreenshotTest]
+
+The loader hash is identical at the write and at the read, and ChromeScreenshotTest - the class with per-method
+`qualifiers`, the one that could have been in a different sandbox - is visible to a reader with no qualifiers. So
+three different `@Config` shapes do not produce three classloaders, and every cross-class result in this table
+stands on a floor that is now measured. The carrier of the effect is ordinary JVM state, not a classloader boundary.
+
+## The rule-holder count is not the variable (measured at the lever)
+
+`compose_rule_holders_before_s7` is 3 in k17 (1 failure) and 3 in the full suite (7 failures) - the same number with
+different counts. kp-pop-c then varied it directly: Chrome + DFE + ArabicInputTest + BannerWrapTest + S7, three rule
+holders before the subject, S7 at 1 failure in 60.57s (47635032389). The prediction was written down before the run.
+
+## The magnitude has a dose, and S8 shows it
+
+kp-pop-b (47634867245), Chrome + DFE + S7 + S8, four classes: S7 at 1 failure of 7, S8 at 2 failures of 9. In the
+full suite S8 fails 9 of 9. So a class's failure COUNT scales with the population rather than being switched on by
+the pair, and S8 has a shape at four classes that S7 does not. Recorded under its own heading: S8 runs after S7, so
+it cannot move S7's count.
+
+## What is left
+
+`capture_calls_in_population` is the only derived column that separates the one-failure cell (3 call sites) from the
+full suite (10 call sites). kp-captures (47635557370) varies it alone: seven captures, no compose rule, no
+setContent, in the slot before S7. Its population performs 13 captures through 4 call sites, and both numbers are
+written into the branch so the column cannot be quoted without them.
+
+## The guard, not the reproduction
+
+DiffViewWorkerWriteTest (47634840668) is green alone: one state, one worker write, one composition, 1 test, 6.145s.
+It is not the reproduction and must not be quoted as one - the defect needs the ordering. It is the row that goes red
+the day the publish becomes unsafe, and the only row on the board with no ordering and no timing in it.
