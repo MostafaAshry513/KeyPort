@@ -21,6 +21,17 @@
 # text rows must come back RED and the two route rows must stay GREEN, so a red row is attributable to the missing node
 # and not to a route that never reached the terminal. Dispatch it with tools/qa/term_text_control_rows.sh.
 #
+# VERDICTS. PASS, FAIL, NO-SIGNAL, SKIP. A row that MEASURED NOTHING is NO-SIGNAL with the reason in its evidence cell,
+# and the run exits 2: it is not a product failure and it is not a pass, and a tool that can only say PASS or FAIL
+# forces every precondition failure into the product's column. The run exits 1 for a red that is the product's. Every
+# row this script intends to write is listed in ROWS; at the end that list is compared with results.md, a row that never
+# got written becomes a SKIP row with a reason, and the file carries a population line (declared, written, skipped), so
+# a report cannot list what ran and stay quiet about the rest.
+#
+# ORDER MATTERS AND IS PART OF THE ROWS. TXT4 ('key' twice) ends the shell - TerminalPane.onTitleChanged ->
+# LocalShell.shimCommand -> leaveShell() installs a fresh toy emulator - so it runs last, after TXT5. A queued product
+# defect: a live session should not end because the user asked for their public key.
+#
 # The rows are named TXT0..TXT5, not TT0..TT5: TT0-TT6 are the touch and IME rows in qa_touch*.sh (QA_MATRIX F06) and
 # a second row answering to TT2 would make a matrix entry ambiguous.
 #
@@ -52,7 +63,12 @@ tt3_ok() { # terminal text  marker -> the marker is gone, the screen still holds
   { [ "$(t_count "$1")" -ge 1 ] && [ "$(t_occ "$1" "$2")" = 0 ] && [ "$(t_occ "$1" unknown)" = 0 ] \
     && [ "$(t_occ "$1" 'not found')" = 0 ] && [ "$(t_occ "$1" 'command not')" = 0 ]; } && echo 1 || echo 0; }
 tt4_ok() { # terminal text -> the public key was printed exactly twice
-  { [ "$(t_occ "$1" 'ssh-rsa')" = 2 ]; } && echo 1 || echo 0; }
+  # Counted on 'Public key (copied)', the header line showKey prints once per invocation, NOT on 'ssh-rsa'. The key is
+  # ~700 chars, about nine wrapped rows, so two prints overflow a 24-row screen and the first print's 'ssh-rsa' prefix
+  # scrolls away while its body stays: counting the prefix counted 1 on a build that had printed the key twice (run
+  # 47713520357, n4.xml). The header line is short, appears once per print, and stays on screen. A counter has to be
+  # something that is still there when the row looks.
+  { [ "$(t_occ "$1" 'Public key (copied)')" = 2 ]; } && echo 1 || echo 0; }
 tt5_ok() { # terminal text  last  first -> the newest line is there, the oldest is not, and the node is screen-sized
   { [ "$(t_count "$1")" -le 60 ] && [ "$(t_lines "$1" "$2")" = 1 ] && [ "$(t_lines "$1" "$3")" = 0 ]; } && echo 1 || echo 0; }
 
@@ -73,6 +89,13 @@ tt_bad() { # results.md  expect
       ;;
   esac
 }
+
+tt_invalid() { # results.md -> rows that measured nothing or never ran: NO-SIGNAL or SKIP
+  grep -cE '\| (NO-SIGNAL|SKIP) \|' "$1" || true; }
+
+# Every row this script intends to write, in the order it writes them. The run compares this list with results.md at the
+# end: a row that never got written is a SKIP row with a reason, not silence.
+ROWS="TXT-OPEN TXT-ROUTE TXT0 TXT1 TXT2 TXT3 TXT5 TXT4"
 
 # The self-test sources this file for the predicates alone. Everything below this line starts an emulator run.
 if [ "${TT_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
@@ -95,6 +118,8 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
 rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
+rdp()   { adb exec-out run-as $PKG cat "files/$1" 2>/dev/null | tr -d '\r'; }   # the shell's HOME is filesDir
+rmp()   { for f in "$@"; do adb shell run-as $PKG rm -f "files/$f" >/dev/null 2>&1; done; }
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
@@ -102,6 +127,11 @@ res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+resn() { # id what reason -> the row measured nothing; this is NOT a product failure and NOT a pass
+  # tools/qa's resn() writes MANUAL in the verdict column with 'NO-SIGNAL: ...' in the evidence; this script has no
+  # MANUAL rows, so NO-SIGNAL goes in the verdict column, which is where ledger_collect.py's VERDICTS reads it.
+  local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; }
 fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
@@ -135,12 +165,16 @@ texts open >/dev/null
 H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/open.xml" | head -1)
 res TXT-OPEN "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "open.xml"
 
-# ---- TXT-ROUTE: the terminal takes typed input and its shell runs the command. A file on the device, read back, so
-# ---- this row is independent of the node as well: it is the second route row the control run leans on.
+# ---- TXT-ROUTE: the terminal takes typed input and its shell runs the command. A file in the app's own files dir,
+# ---- read back with run-as, so this row is independent of the node: it is the second route row the control run leans
+# ---- on. It writes to HOME (~ = context.filesDir, where the shell starts) and not to /sdcard/Download: that path came
+# ---- back empty on run 47713520357 and a path the app may not be allowed to write proves nothing about the shell.
 NONCE=$(date +%s)
-rmf tt_route.txt; line "echo TTSHELL > /sdcard/Download/tt_route.txt"; sleep 3
-R=$(rd tt_route.txt)
-res TXT-ROUTE "the terminal's shell runs a typed command (file says '${R:-nothing}')" $([ "$R" = TTSHELL ] && echo 1 || echo 0) "/sdcard/Download/tt_route.txt"
+rmp tt_route.txt; line "echo TTSHELL > ~/tt_route.txt"; sleep 3
+R=$(rdp tt_route.txt); T=$(termtext nr); TOY=$(t_occ "$T" 'Unknown command')
+if [ "$R" = TTSHELL ]; then res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says 'TTSHELL')" 1 "nr.xml files/tt_route.txt"
+elif [ "$TOY" -ge 1 ]; then resn TXT-ROUTE "the terminal's shell runs a typed command" "the pane answered from the toy prompt ('Unknown command' on screen), so no shell ran the command and the file was never written"
+else res TXT-ROUTE "the terminal's shell runs a typed command (file says '${R:-nothing}')" 0 "nr.xml files/tt_route.txt"; fi
 
 # ---- TXT0: the node itself.
 T=$(termtext n0); N=$(t_count "$T")
@@ -169,20 +203,38 @@ T=$(termtext n3); AFTER=$(t_occ "$T" "$M3"); CLEAN=$(tt3_ok "$T" "$M3")
 res TXT3 "'clear' empties the screen (marker before x$BEFORE, after x$AFTER) and prints no unknown-command text" \
   $([ "$BEFORE" -ge 1 ] && [ "$CLEAN" = 1 ] && echo 1 || echo 0) "n3a.xml n3.xml"
 
-# ---- TXT4 (was SH-1-key): 'key' twice in the SAME tab prints the public key twice.
-line "key"; sleep 3; line "key"; sleep 3
-T=$(termtext n4); K=$(t_occ "$T" 'ssh-rsa')
-res TXT4 "'key' typed twice in the same tab prints the public key twice (ssh-rsa x$K)" $(tt4_ok "$T") "n4.xml"
-
-# ---- TXT5: the node is the VISIBLE REGION, not the scrollback. 200 lines through a 24-row screen: the newest is on
+# ---- TXT5: the node is the VISIBLE REGION, not the scrollback. 40 lines through a 24-row screen: the newest is on
 # ---- screen, the oldest has scrolled out of the node, and the node is screen-sized rather than transcript-sized.
-seq -f 'L%03g' 1 200 > "$OUT/tt200.txt" 2>/dev/null || python3 -c "print('\n'.join('L%03d' % i for i in range(1,201)))" > "$OUT/tt200.txt"
-adb push "$OUT/tt200.txt" /data/local/tmp/tt200.txt >/dev/null 2>&1; adb shell chmod 644 /data/local/tmp/tt200.txt
-line "cat /data/local/tmp/tt200.txt"; sleep 6
-T=$(termtext n5); L=$(t_count "$T")
-res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L200 x$(t_lines "$T" L200), L001 x$(t_lines "$T" L001))" $(tt5_ok "$T" L200 L001) "n5.xml"
+# ---- The lines come from 40 typed `echo`s, not from `cat`: the shell may be a toy prompt with no cat, and the first
+# ---- version of this row used `cat /data/local/tmp/tt200.txt` and measured nothing (run 47713520357: "Unknown command:
+# ---- cat"). Plain echo works in the shell and needs no file, no push and no applet.
+for n in $(seq -w 1 40); do line "echo L0$n"; done; sleep 4
+T=$(termtext n5); L=$(t_count "$T"); TOY=$(t_occ "$T" 'Unknown command')
+if [ "$TOY" -ge 1 ]; then resn TXT5 "the node is the visible region, not the scrollback" "the pane answered from the toy prompt ('Unknown command' on screen): no shell echoed the 40 lines, so the scrollback bound was never exercised"
+else res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L040 x$(t_lines "$T" L040), L001 x$(t_lines "$T" L001))" $(tt5_ok "$T" L040 L001) "n5.xml"; fi
 
-kill $LCPID 2>/dev/null; cat "$OUT/results.md"
+# ---- TXT4 (was SH-1-key): 'key' twice in the SAME tab prints the public key twice. LAST on purpose: 'key' in a live
+# ---- local shell ends the session - TerminalPane.onTitleChanged -> LocalShell.shimCommand -> leaveShell() -> a fresh
+# ---- toy emulator (TerminalPane.kt:280-284, :182-191) - so any row after this one would be measuring a toy prompt.
+# ---- That is a queued product defect (a session that ends silently when the user asks for their key); until it is
+# ---- fixed, the row that destroys the session goes last.
+line "key"; sleep 3; line "key"; sleep 4
+T=$(termtext n4); K=$(t_occ "$T" 'Public key (copied)')
+res TXT4 "'key' typed twice in the same tab prints the public key twice (header x$K)" $(tt4_ok "$T") "n4.xml"
+
+kill $LCPID 2>/dev/null
+# POPULATION, stated before the verdicts are read: a report that lists the rows that ran and stays quiet about the rest
+# cannot be told apart from a full pass.
+MISSING=0
+for r in $ROWS; do
+  grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); }
+done
+{ echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(grep -c '^| ' "$OUT/results.md"); skipped: $MISSING"; } >> "$OUT/results.md"
+cat "$OUT/results.md"
 BAD=$(tt_bad "$OUT/results.md" "$EXPECT")
-echo "rows that must not have failed: $BAD"
-[ "$BAD" = 0 ]
+EMPTY=$(tt_invalid "$OUT/results.md")
+echo "rows that must not have failed: $BAD; rows that measured nothing: $EMPTY"
+[ "$BAD" = 0 ] || exit 1
+# A row that measured nothing is not a product failure and not a pass: the run is invalid (exit 2) so it can never be
+# read as green, and the evidence cell says why.
+[ "$EMPTY" = 0 ] || exit 2
