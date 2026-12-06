@@ -22,18 +22,36 @@ import org.robolectric.annotation.GraphicsMode
  */
 internal fun kpDiffCount(): Int = Thread.getAllStackTraces().keys.count { it.name == "kp-diff" }
 
+/** The live kp-diff threads by name and id, so a count that is not zero can say which threads are still there. */
+internal fun kpDiffNames(): String =
+    Thread.getAllStackTraces().keys.filter { it.name == "kp-diff" }.joinToString(",") { it.name + "#" + it.id }
+
 /**
  * Wait for the kp-diff threads to die, up to [timeoutMs], and return what the count actually reached. A cell that
  * assumes dispose() has finished the instant it returns cannot say whether a later hang is the absence of the
- * threads or a race with their exit, so it polls and prints the number it reached.
+ * threads or a race with their exit, so it polls, prints every count that differs from the one before it, and prints
+ * what it reached at the end.
+ *
+ * The window is 5s because that is the harness's own: the end-fill fixtures spin-wait up to 5000ms for their worker
+ * to produce st.diff, so a state disposed mid-diff may legitimately hold its thread longer than a shorter poll would
+ * allow, and a short window would turn a slow exit into a false "dispose leaks".
  */
-internal fun waitForKpDiffZero(timeoutMs: Long = 2000): Int {
+internal fun waitForKpDiffZero(timeoutMs: Long = 5000): Int {
     val deadline = System.currentTimeMillis() + timeoutMs
-    var n = kpDiffCount()
+    var last = kpDiffCount()
+    var attempts = 0
+    var n = last
     while (n > 0 && System.currentTimeMillis() < deadline) {
         Thread.sleep(20)
-        n = kpDiffCount()
+        attempts++
+        val now = kpDiffCount()
+        if (now != last) {
+            println("KPDIFF POLL attempt=$attempts count=$now names=" + kpDiffNames())
+            last = now
+        }
+        n = now
     }
+    println("KPDIFF POLL done attempts=$attempts reached=$n")
     return n
 }
 
@@ -251,7 +269,8 @@ class DiffViewZ2PaletteAfterDisposeTest {
         val before = kpDiffCount()
         println("KPDIFF BEFORE z2 count=$before")
         assertTrue(
-            "z2 has to start where no kp-diff thread is live, or a hang here cannot be attributed to their absence (count=$before)",
+            "z2 has to start where no kp-diff thread is live, or a hang here cannot be attributed to their absence" +
+                " (count=$before names=" + kpDiffNames() + ")",
             before == 0,
         )
         rule.setContent { PaletteView("> ", "", false, "", listOf("alpha", "beta"), 0) }
@@ -280,7 +299,8 @@ class DiffViewZ4PaletteAfterLeaveTest {
         val before = kpDiffCount()
         println("KPDIFF BEFORE z4 count=$before")
         assertTrue(
-            "z4 has to start with the producer's kp-diff threads still live, or it is not the leaving variant (count=$before)",
+            "z4 has to start with the producer's kp-diff threads still live, or it is not the leaving variant" +
+                " (count=$before names=" + kpDiffNames() + ")",
             before > 0,
         )
         rule.setContent { PaletteView("> ", "", false, "", listOf("alpha", "beta"), 0) }
