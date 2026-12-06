@@ -24,7 +24,10 @@ class DiffViewEndFillTest {
         val body = (1..lines).joinToString("\n") { "page %03d".format(it) } + "\n"
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })
         val deadline = System.currentTimeMillis() + 5000
-        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        while (st.diff == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
         return st
     }
 
@@ -67,7 +70,10 @@ class DiffViewEndFillTest {
         val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 055\n", "page 055 changed\n")
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
         val deadline = System.currentTimeMillis() + 5000
-        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        while (st.diff == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
         val n = st.diff!!.rows.size
         st.rows = 13
         st.handleKey(key(KeyEvent.KEYCODE_N))
@@ -88,7 +94,10 @@ class DiffViewEndFillTest {
         for (n in intArrayOf(5, 25, 45, 65)) buf = buf.replace("page %03d\n".format(n), "page %03d changed\n".format(n))
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
         val deadline = System.currentTimeMillis() + 5000
-        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        while (st.diff == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
         return st
     }
 

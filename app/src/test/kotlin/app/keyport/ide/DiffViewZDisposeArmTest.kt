@@ -81,7 +81,10 @@ abstract class EndFillBody {
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })
         created += st
         val deadline = System.currentTimeMillis() + 5000
-        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        while (st.diff == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
         return st
     }
 
@@ -125,7 +128,10 @@ abstract class EndFillBody {
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
         created += st
         val deadline = System.currentTimeMillis() + 5000
-        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        while (st.diff == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
         val n = st.diff!!.rows.size
         st.rows = 13
         st.handleKey(key(KeyEvent.KEYCODE_N))
@@ -147,7 +153,10 @@ abstract class EndFillBody {
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
         created += st
         val deadline = System.currentTimeMillis() + 5000
-        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        while (st.diff == null && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
         return st
     }
 
