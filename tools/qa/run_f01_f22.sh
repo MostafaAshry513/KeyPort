@@ -312,17 +312,17 @@ calt down; calt down; calt down; txt "x"; sleep 1; shot 70-multi; texts s70 >/de
 M=$(grep -c 'xone.*xtwo.*xthree.*xfour' $OUT/s70.xml)
 res R07 "Ctrl+Alt+Down x3 then type x puts x at column 1 of all 4 lines" $([ "$M" -gt 0 ] && echo 1 || echo 0) "matching nodes: $M"
 ctrl z; sleep 1; texts s71 >/dev/null; U=$(grep -c 'xone\|xtwo' $OUT/s71.xml); U2=$(grep -c 'one.*two.*three.*four' $OUT/s71.xml)
-res R07 "Ctrl+Z undoes the multi-cursor typing in one step" $([ "$U" = 0 ] && [ "$U2" -gt 0 ] && echo 1 || echo 0) "x nodes after undo $U, original nodes $U2"
+moved R07 "Ctrl+Z undoes the multi-cursor typing in one step" "MC2 (setup MC1)" "a single-caret editor typed one x, so one Ctrl+Z removes that one x and the original lines are back: U=0 with U2>0 cannot tell undoing four carets in one step from undoing one. x nodes after undo $U, original nodes $U2"
 adb shell input keycombination $CTRL 122; calt down; calt down; key del; sleep 1; shot 72-bs; texts s72 >/dev/null
 BS1=$(grep -c 'one' $OUT/s72.xml); BS4=$(grep -c 'four' $OUT/s72.xml)
-res R07 "Backspace at col 0 with three carets: the document still holds all four lines (one nodes $BS1, four nodes $BS4)" $([ "$BS1" -gt 0 ] && [ "$BS4" -gt 0 ] && echo 1 || echo 0) "text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-80)"
+moved R07 "Backspace at col 0 with three carets: the document still holds all four lines (one nodes $BS1, four nodes $BS4)" "MC4 (control MC3)" "correct multi-caret backspace at column 0 deletes the newline before carets 2, 3 and 4 and joins the lines into onetwothreefour, which still contains 'one' and 'four'; a single-caret editor that deletes nothing also still contains them, so both pass. one nodes $BS1, four nodes $BS4"
 key esc; txt "z"; sleep 1; texts s73 >/dev/null; ZONE=$(grep -c 'zone' $OUT/s73.xml); ZTWO=$(grep -c 'ztwo' $OUT/s73.xml)
-res R07 "Esc leaves multi-cursor; typing then edits one place only (line 1 got the z: $ZONE expect 1; line 2 got it: $ZTWO expect 0)" $([ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && echo 1 || echo 0) "see 73 dump"
+moved R07 "Esc leaves multi-cursor; typing then edits one place only (line 1 got the z: $ZONE expect 1; line 2 got it: $ZTWO expect 0)" MC5 "a single-caret editor also types into one place, so 'line 1 got the z and line 2 did not' is true whether or not four carets ever existed. z on line 1: $ZONE, on line 2: $ZTWO"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "foo bar foo baz foo"
 adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep 1; shot 74-ctrld; texts s74 >/dev/null
 D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07 "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
 ctrl z; sleep 1; texts s75 >/dev/null; D2=$(grep -c 'foo bar foo baz foo' $OUT/s75.xml)
-res R07 "Ctrl+Z after Ctrl+D replace restores in one step" $([ "$D2" -gt 0 ] && echo 1 || echo 0) "nodes: $D2"
+moved R07 "Ctrl+Z after Ctrl+D replace restores in one step" "MC7 (setup MC6)" "the original text being back is satisfied by a Ctrl+D that selected nothing plus one Ctrl+Z, so a dead Ctrl+D passes. nodes: $D2"
 
 
 # F10 SAF picker: Ctrl+O, pick saf_test.txt
