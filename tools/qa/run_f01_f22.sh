@@ -40,6 +40,10 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -411,6 +415,40 @@ OL=$(grep -c 'hello' $OUT/s91d.xml); res F18 "Alt+O lists the outline: f.py's sy
 saf_open crlfl.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "zz"; ctrl s; sleep 4; adb exec-out cat /sdcard/Download/crlfl.txt | od -An -c | tr -s ' ' | tr '\n' ' ' > "$OUT/crlf-local-bytes.txt"
 BL=$(adb exec-out cat /sdcard/Download/crlfl.txt | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), b'zz' in d)")
 res F19 "local CRLF file edited and saved via SAF keeps CRLF (bare LF, CRLF, zz: $BL)" $([ "${BL%% *}" = "0" ] && echo "$BL" | grep -q True && echo 1 || echo 0) "bytes: $(cut -c1-100 $OUT/crlf-local-bytes.txt)"
+
+# F19 line endings, BOTH directions, through the Change-line-ending command - the only path that puts an ending in
+# the buffer. The two rows above open an LF buffer and save it, so encode behaves and this command's own silent
+# corruption (a CRLF buffer written as CR CR LF, a CRLF buffer written into an LF file with its CRs) is invisible
+# to them. The pair is the anti-fake: a converter that does nothing passes neither direction, one that strips every
+# CR passes only the second, one that doubles CRs fails both. Bytes are read back from the file on disk, not from
+# the status bar, which does not display the ending (MainActivity.statusText, :83-86).
+EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'))"; }
+printf 'lf1\nlf2\nlf3\n' > /tmp/lfonly.txt; adb push /tmp/lfonly.txt /sdcard/Download/lfonly.txt >/dev/null
+LFPRE=$(EOLBYTES lfonly.txt)
+saf_open lfonly.txt 4; adb shell input tap 400 700; sleep 1
+cshift p; sleep 2; txt "line endings"; sleep 2
+EOLT=0; tapt e19p 'Line Endings -> CRLF' && { sleep 1; EOLT=$(texts e19t | grep -c 'Line endings: CRLF' || true); }
+ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt)
+if [ "$LFPRE" != "3 0" ]; then
+  resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
+elif [ "$EOLT" = 0 ]; then
+  resn F19 "not reached: the palette never ran 'Edit: Line Endings -> CRLF' (no 'Line endings: CRLF' toast in the dump after the tap)" "e19p.xml e19t.xml"
+else
+  res F19 "Edit: Line Endings -> CRLF then Ctrl+S writes one CRLF per line and no bare LF (bare LF, CRLF before: '$LFPRE'; after: '$LFA'; expect '0 3')" $([ "$LFA" = "0 3" ] && echo 1 || echo 0) "toast nodes: $EOLT; see e19t.xml"
+fi
+printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
+CRPRE=$(EOLBYTES crlfr.txt)
+saf_open crlfr.txt 4; adb shell input tap 400 700; sleep 1
+cshift p; sleep 2; txt "line endings"; sleep 2
+EOLT2=0; tapt e19p2 'Line Endings -> LF' && { sleep 1; EOLT2=$(texts e19t2 | grep -c 'Line endings: LF' || true); }
+ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt)
+if [ "$CRPRE" != "0 2" ]; then
+  resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
+elif [ "$EOLT2" = 0 ]; then
+  resn F19 "not reached: the palette never ran 'Edit: Line Endings -> LF' (no 'Line endings: LF' toast in the dump after the tap)" "e19p2.xml e19t2.xml"
+else
+  res F19 "Edit: Line Endings -> LF then Ctrl+S writes no CR at all (bare LF, CRLF before: '$CRPRE'; after: '$CRA'; expect '2 0')" $([ "$CRA" = "2 0" ] && echo 1 || echo 0) "toast nodes: $EOLT2; see e19t2.xml"
+fi
 saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sleep 4; CP=$(adb exec-out cat /sdcard/Download/cp.txt | od -An -tx1 | tr -s ' ' | tr '\n' ' ')
 res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
 # R01b viewer go-to-line
