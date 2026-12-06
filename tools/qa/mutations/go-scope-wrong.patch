@@ -1,9 +1,22 @@
-diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-index 87b3cf9..4417569 100644
---- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-+++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
-@@ -36,3 +36,3 @@ object Syntax {
-         "hpp" to "source.cpp", "hh" to "source.cpp", "hxx" to "source.cpp", "h++" to "source.cpp", "ino" to "source.cpp",
--        "go" to "source.go", "rs" to "source.rust",
-+        "go" to "source.python", "rs" to "source.rust",
-         "ts" to "source.ts", "mts" to "source.ts", "cts" to "source.ts",
+diff --git a/app/src/main/kotlin/app/keyport/ide/Languages.kt b/app/src/main/kotlin/app/keyport/ide/Languages.kt
+index 51d9804..8b86151 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Languages.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Languages.kt
+@@ -42,7 +42,7 @@ class LangSpec(
+ object Languages {
+     /** Every scope that has a grammar in assets/textmate, and nothing else. */
+     val all: List<LangSpec> = listOf(
+-        LangSpec("source.python", "python", listOf("py", "pyw", "pyi"), lineComment = "#",
++        LangSpec("source.python", "python", listOf("py", "pyw", "pyi", "go"), lineComment = "#",
+             blockComment = "\"\"\"" to "\"\"\"", checker = LangSpec.Checker.PYTHON, display = "Python"),
+         LangSpec("source.kotlin", "kotlin", listOf("kt", "kts"), lineComment = "//",
+             blockComment = "/*" to "*/", checker = LangSpec.Checker.BRACKETS, display = "Kotlin"),
+@@ -57,7 +57,7 @@ object Languages {
+             checker = LangSpec.Checker.BRACKETS, display = "C"),
+         LangSpec("source.cpp", "cpp", listOf("cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "ino"),
+             lineComment = "//", blockComment = "/*" to "*/", outline = "c", checker = LangSpec.Checker.BRACKETS, display = "C++"),
+-        LangSpec("source.go", "go", listOf("go"), lineComment = "//", blockComment = "/*" to "*/",
++        LangSpec("source.go", "go", listOf("go2"), lineComment = "//", blockComment = "/*" to "*/",
+             checker = LangSpec.Checker.BRACKETS, display = "Go"),
+         LangSpec("source.rust", "rust", listOf("rs"), lineComment = "//", blockComment = "/*" to "*/",
+             checker = LangSpec.Checker.BRACKETS, display = "Rust"),
