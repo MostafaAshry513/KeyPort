@@ -11,6 +11,11 @@ on:
         required: false
         default: false
         type: boolean
+      test_filter:
+        description: Experiment only. Empty runs the whole unit-test task; a value runs just the matching tests (e.g. app.keyport.ide.S7Test).
+        required: false
+        default: ''
+        type: string
 
 # A newer build on the same ref supersedes an older one still running.
 concurrency:
@@ -73,22 +78,35 @@ jobs:
 
       # The release variant carries no debug flag, and that flag alone decides whether a build takes a link host
       # from the command line (LinkTerminalActivity), so the release APK stays here as a compile check.
-      - name: Unit tests and release compile
+      # EXPERIMENT, one branch, one dispatch: the test task alone in its own Gradle invocation, one attempt,
+      # no retry, on a cold runner. If this passes, the 17 AppNotIdleException failures come from sharing the
+      # invocation with the release compile and the fix is harness-only. If it fails on the same 17, the app
+      # itself does not idle within 60s on a cold start and that is a user-facing stall, not a CI artefact.
+      - name: Unit tests alone, one attempt, no retry
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-          MAX_ATTEMPTS: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.expect_failure == 'true' && '1' || '3' }}
-        # Intentional red-first runs can opt out of retries; other runs retain the cache-backed retries.
+          TEST_FILTER: ${{ github.event.inputs.test_filter }}
         run: |
-          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
-            gradle :app:testDebugUnitTest :app:assembleRelease --stacktrace && exit 0
-            echo "attempt $attempt failed"
-            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then sleep $((attempt * 15)); fi
-          done
-          exit 1
+          # TEST_FILTER takes one pattern or a comma-separated list, so a bisect can pin several classes
+          # into the same JVM in one run: the failure only appears when an earlier class has already run.
+          if [ -n "$TEST_FILTER" ]; then
+            ARGS=(); IFS=',' read -ra PATS <<< "$TEST_FILTER"
+            for p in "${PATS[@]}"; do ARGS+=(--tests "$p"); done
+            gradle :app:testDebugUnitTest "${ARGS[@]}" --stacktrace
+          else
+            gradle :app:testDebugUnitTest --stacktrace
+          fi
+
+      - name: Release compile, its own invocation
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --stacktrace
 
       - name: Save Robolectric Maven cache
         if: always()
