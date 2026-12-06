@@ -28,7 +28,7 @@ import argparse, json, os, re, sys
 ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 # A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
 # Anchoring at the start of the line missed 465 of the 975 declarations in this tree.
-DECL = re.compile(r'(?<![A-Za-z0-9_.$-])(?:res|resm|row)\s+([A-Za-z0-9_.\-]+)')
+DECL = re.compile(r"(?<![A-Za-z0-9_.$-])(?:resn|resm|res|row)\s+([A-Za-z0-9_.\-]+)")
 NOT_IDS = {'NONE', 'MANUAL', 'PASS', 'FAIL', 'MOVED', 'TODO', 'TBD', 'NA'}
 
 
@@ -112,7 +112,10 @@ def script_rows(root):
                         continue
                     call = re.match(r'(res|resm|row)$', line[max(0, m.start() - 4):m.start()].strip()) if False else None
                     kind = 'asserting'
-                    if 'resm' in line[max(0, m.start() - 1):m.start() + 4]:
+                    # resm and resn both write MANUAL; they are one verdict under two names, and this
+                    # reader used to know only the first, so every row declared through resn was
+                    # invisible here and in ROW_INDEX. Counted as manual, which is what they are.
+                    if line[m.start():m.start() + 4] in ('resm', 'resn'):
                         kind = 'manual'
                     elif re.search(r'(CTRL|CTL)', i):
                         kind = 'control'

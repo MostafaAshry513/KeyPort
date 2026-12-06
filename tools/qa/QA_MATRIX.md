@@ -52,6 +52,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | R17 final acceptance | the user's own daily checklist | - | - | - | his sign-off, not automatable |
 | UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-BINARY, UX1-SETTINGS, UX1-MENU-BAR (eleven groups and the overflow state from the menu-row log line), UX1-MENU (MANUAL, visual: the dropdown above the nav bar has no signal) |
 | UX2 bars and menu bar | palette/find/go-to Close returns to the editor, menu bar follows the open group, chrome budget, settings panel, chevron | y | - | - | UX2-EXITS (Close node present before the tap, gone after, caret moves a line), UX2-MENUSCROLL (the open group's own item nodes after each Right), UX2-MENUSCROLL-PRE (the precondition: F10 opened a menu at all), UX2-SETTINGS (MANUAL, visual), UX2-CHROME, UX2-KBSHIFT, UX2-CLIPARROW (MANUAL, visual) |
+| GAP scroll behaviour (`gap_rows.sh`) | a fast fling moves the view, comes to rest and stays put; a touch during the glide and a slow drag after it do not snap the view back to the caret line | y | - | - | GAP-FLING (frame series: glide, rest frame, and no change after it; setup and no-movement branches write NO-SIGNAL), GAP-FLING-TWICE, GAP-FLING-MIDGLIDE, GAP-FLING-DRAG (positional, each with a setup control) |
 
 ## Known gaps
 
