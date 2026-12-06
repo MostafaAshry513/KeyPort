@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh]
+        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh, diff_frames.sh]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -60,6 +60,18 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      # diff_frames.sh drives the diff pane against a real git repo over ssh: a throwaway sshd on the runner only,
+      # never the user's VPS. It owns its fixture (/home/qa/diffdemo) and authorizes the app's key itself.
+      - name: Throwaway sshd for diff_frames.sh
+        if: matrix.script == 'diff_frames.sh'
+        run: |
+          sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
 
       - name: AVD cache
         uses: actions/cache@v4
@@ -107,15 +119,21 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
-
-      # The results file is what QA rules on and what the fix owner quotes; without the build it was run
-      # against, a PASS cannot be tied to a build (and after a history rewrite every SHA in the prose moves).
+          script: >
+            bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out; rc=$?;
+            if [ -f split-out/results.md ]; then adb shell dumpsys package app.keyport.ide 2>/dev/null | grep -m1 versionCode | tr -d '\r' | sed 's/^ */Installed on the device: /' >> split-out/results.md; fi;
+            exit $rc
       - name: Anchor the results to the tested build
         if: always()
         run: |
           f=split-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then
+            printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+            # The bytes this run actually installed, so the row set cannot be tied to a different build later.
+            for a in apk/*.apk; do
+              [ -f "$a" ] && printf 'Tested APK: %s %s bytes sha256 %s\n' "$(basename "$a")" "$(stat -c%s "$a")" "$(sha256sum "$a" | cut -d' ' -f1)" >> "$f"
+            done
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -155,13 +173,32 @@ jobs:
             const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
             fs.writeFileSync('apk.zip', Buffer.from(z.data));
             core.setOutput('run', String(runId));
-      - run: unzip -o apk.zip -d apk && mkdir -p split-out && python3 tools/qa/apk_check.py apk/app-debug.apk > split-out/apk-check.txt 2>&1; true
+      - name: Get release APK from the build run (the release compile finishes after the debug APK)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            let a = null;
+            for (let i = 0; i < 180 && !a; i++) {
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({ owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-release-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (a) {
+              const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
+              fs.writeFileSync('rel.zip', Buffer.from(z.data));
+            }
+      - run: |
+          unzip -o apk.zip -d apk && mkdir -p split-out
+          REL=""; if [ -f rel.zip ]; then unzip -o rel.zip -d relapk >/dev/null && REL=$(ls relapk/*.apk | head -1); fi
+          python3 tools/qa/apk_check.py apk/app-debug.apk "" "$REL" > split-out/apk-check.txt 2>&1; true
       - name: Result rows
         run: |
           f=split-out/results.md
-          F=$(grep -c '|FAIL|' split-out/apk-check.txt); P=$(grep -c '|PASS|' split-out/apk-check.txt)
+          F=$(grep -c '|FAIL|' split-out/apk-check.txt || true); P=$(grep -c '|PASS|' split-out/apk-check.txt || true)
           printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > $f
-          printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
+          printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 is NO-CONTROL while no release APK is given, and must run on any release build | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
           printf 'apk-static: 1 rows\n\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
       - uses: actions/upload-artifact@v4
         if: always()
@@ -184,23 +221,76 @@ jobs:
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
         run: |
-          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
-          out=aggregate.md; BAD=0
-          printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n' > $out
-          for j in $EXPECTED; do
-            f="res/results-$j/results.md"
-            if [ ! -s "$f" ]; then printf '| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - |\n' "$j" >> $out; BAD=1; continue; fi
-            P=$(grep -c '| PASS |' "$f"); M=$(grep -c '| MANUAL |' "$f"); F=$(grep -c '| FAIL |' "$f"); NC=$(grep '| MANUAL |' "$f" | grep -c 'NO-SIGNAL\|NO-CONTROL')
-            TB=$(grep -o 'Tested build: run [0-9]*' "$f" | tail -1 | grep -o '[0-9]*$')
-            V=OK
-            if [ "$TB" != "$BUILD_RUN" ]; then V="FAIL (tested build '$TB', expected $BUILD_RUN)"; BAD=1; fi
-            if [ "$F" != 0 ]; then V="FAIL"; BAD=1; fi
-            if [ $((P+M+F)) = 0 ]; then V="FAIL (no rows)"; BAD=1; fi
-            printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$TB" >> $out
-          done
-          printf '\nW14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" >> $out
-          cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
-          [ $BAD = 0 ]
+          set +e
+          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh diff_frames.sh apk-static"
+          BAD=0
+          python3 - "$BUILD_RUN" $EXPECTED <<'PY' || BAD=1
+          import sys, os, re
+          build = sys.argv[1]; jobs = sys.argv[2:]
+          VALS = ("PASS", "MANUAL", "FAIL", "NO-SIGNAL")
+
+          def read_rows(path):
+              out = []
+              for l in open(path, errors="replace"):
+                  if not l.startswith("| ") or l.count("|") < 4:
+                      continue
+                  c = [x.strip() for x in l.strip().strip("|").split("|")]
+                  if c[0] in ("Step", "---", "Frame"):
+                      continue
+                  # The result cell is the first cell from the third onwards that is exactly a verdict, so an
+                  # unescaped pipe inside a description or an evidence path cannot shift the columns.
+                  idx = [i for i, x in enumerate(c) if x in VALS and i >= 2]
+                  if not idx:
+                      continue
+                  i = idx[0]
+                  out.append((c[0], "|".join(c[1:i]), c[i], "|".join(c[i + 1:])))
+              return out
+
+          lines = ["| Job | Verdict | PASS | MANUAL | FAIL | NO-SIGNAL | NO-CONTROL | Tested build |",
+                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+          bad = 0
+          for j in jobs:
+              f = os.path.join("res", "results-" + j, "results.md")
+              if not os.path.exists(f) or os.path.getsize(f) == 0:
+                  lines.append("| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - | - |" % j)
+                  bad = 1
+                  continue
+              r = read_rows(f)
+              P = sum(1 for x in r if x[2] == "PASS")
+              M = sum(1 for x in r if x[2] == "MANUAL")
+              F = sum(1 for x in r if x[2] == "FAIL")
+              N = sum(1 for x in r if x[2] == "NO-SIGNAL")
+              # NO-CONTROL is computed from this run: a row that carries the marker in its description, or a
+              # MANUAL row whose evidence says the probe could not see what it came to see.
+              NC = sum(1 for x in r if "NO-CONTROL" in x[1] or (x[2] == "MANUAL" and ("NO-SIGNAL" in x[3] or "NO-CONTROL" in x[3])))
+              m = re.search(r"Tested build: run (\d+)", open(f, errors="replace").read())
+              tb = m.group(1) if m else ""
+              v = "OK"
+              if tb != build:
+                  v = "FAIL (tested build '%s', expected %s)" % (tb, build); bad = 1
+              if F:
+                  v = "FAIL"; bad = 1
+              if P + M + F + N == 0:
+                  v = "FAIL (no rows)"; bad = 1
+              lines.append("| %s | %s | %d | %d | %d | %d | %d | %s |" % (j, v, P, M, F, N, NC, tb))
+
+          f = os.path.join("res", "results-qa_touch.sh", "results.md")
+          TT = len(read_rows(f)) if os.path.exists(f) and os.path.getsize(f) else 0
+          if TT != 75:
+              lines.append("| qa_touch (monolith) | FAIL (row total %s, expected 75) | - | - | - | - | - | - |" % TT); bad = 1
+          else:
+              lines.append("| qa_touch (monolith) | OK (75 rows) | - | - | - | - | - | - |")
+
+          lines.append("")
+          lines.append("W14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above."
+                       % ("every pinned job present, same build, zero FAIL" if bad == 0 else "FAIL"))
+          lines.append("NO-SIGNAL is the row's own result cell, so a probe that could not see what it came to see is visible and is never counted as PASS. NO-CONTROL counts rows that carry the marker in their description plus MANUAL rows whose evidence says NO-SIGNAL or NO-CONTROL; it is computed from this run, not carried from a template.")
+          open("aggregate.md", "w").write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          sys.exit(1 if bad else 0)
+          PY
+          cat aggregate.md >> "$GITHUB_STEP_SUMMARY"
+          [ "$BAD" = 0 ]
       - uses: actions/upload-artifact@v4
         if: always()
         with:
