@@ -399,8 +399,10 @@ class SnippetSession(stops: List<TabStop>) {
         all = all.map { t ->
             fun mv(p: Int, isEnd: Boolean): Int = when {
                 p < offset -> p
-                p >= endDel && !(isEnd && p == offset && deleted == 0 && false) -> p + delta
-                else -> offset + inserted // inside deleted region
+                p >= endDel -> p + delta
+                // inside the replaced region: a start collapses to the region start, an end to its end,
+                // so a stop whose text was typed over covers the new text instead of becoming a caret
+                else -> if (isEnd) offset + inserted else offset
             }
             val s = if (t.start == offset && deleted == 0) t.start else mv(t.start, false)
             val e = if (t.end == offset && deleted == 0) t.end + inserted else mv(t.end, true)
