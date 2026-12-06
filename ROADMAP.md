@@ -221,6 +221,16 @@ raises the same exception as before, so there is no silent fallback to plain tex
 `tools/qa/mutations/grammars-off.patch` removes the nine extra grammars from the assets, and with
 `GRAMMAR_OFF=1` every row must fail.
 
+Defect fixed with that row: `Syntax.init` wrapped `loadGrammars("textmate/languages-extra.json")` in `runCatching`, so a
+malformed file took all nine extra grammars with it and said nothing, the only symptom being a crash the first time one of
+those files was opened. `loadExtraGrammars()` now catches only the read and parse, logs
+`tm: textmate/languages-extra.json -> unreadable: <exception>: <message>; its grammars are not registered`, and carries on
+with the grammars that did load; a failure while loading a definition that did parse is deliberately not caught. The
+success path is unchanged and logs `-> <n> grammars`. Control: `tools/qa/mutations/grammars-broken.patch` truncates the
+file mid-string (real Gson on the patched file: `JsonSyntaxException: MalformedJsonException: Unterminated string at line
+16 column 12`), and with `GRAMMARS_BROKEN=1` the F13BROKEN row requires the app to name the file, stay running, and still
+resolve `source.python`; on an intact build the same row requires that line to be absent.
+
 ### F14 Python LSP: hover, definition, references, rename, outline, format (5.9 points)
 Acceptance:
 - Alt+H hover shows docs; F12 jumps to a definition in the same file; Shift+F12 lists references
