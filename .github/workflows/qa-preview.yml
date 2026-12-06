@@ -21,6 +21,20 @@ on:
         description: Artifact to measure, KeyPort-debug-apk or KeyPort-release-apk
         required: false
         default: 'KeyPort-debug-apk'
+      # The probe knobs, so a bigger run does not mean editing the script's defaults. The defaults here are the
+      # cheap probe shape: one side, one fixture, one open. A curve run passes specs='small:3,large:3'.
+      sides:
+        description: Sides to measure (after, before, both)
+        required: false
+        default: 'after'
+      specs:
+        description: Fixtures and opens as size:count pairs (small, large)
+        required: false
+        default: 'small:1'
+      polls:
+        description: Dump polls per open before giving up
+        required: false
+        default: '240'
 
 jobs:
   preview:
@@ -109,6 +123,10 @@ jobs:
 
       - name: Run preview rows, after then before
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SIDES: ${{ inputs.sides || 'after' }}
+          SPECS: ${{ inputs.specs || 'small:1' }}
+          POLLS: ${{ inputs.polls || '240' }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
