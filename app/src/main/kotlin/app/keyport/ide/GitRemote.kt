@@ -64,15 +64,19 @@ class GitRemote(private val exec: (String) -> String) {
      * Stage the hunks at [indices] of the file's unstaged diff, and only those: the diff is cut to the chosen hunks
      * and applied to the index, so the other hunks stay in the working tree. The indices are the ones [hunks] reports
      * for the same file at the same moment, so the caller has to re-read the diff after every stage or unstage.
+     *
+     * The patch is cut from `-U0`, the same diff the indices are numbered on. Cutting it from `-U3` would merge two
+     * changes a few lines apart into one hunk, so index 0 would be both of them and the commit would take a change
+     * nobody chose. A `-U0` patch only applies with `--unidiff-zero`, which is why [applyToIndex] passes it.
      */
     fun stageHunks(dir: String, path: String, indices: Set<Int>): String {
-        val patch = GitPatch.select(git(dir, "diff --no-color -U3 -- ${q(path)}"), indices)
+        val patch = GitPatch.select(git(dir, "diff --no-color -U0 -- ${q(path)}"), indices)
         return if (patch.isEmpty()) "no hunk $indices in $path" else applyToIndex(dir, patch, reverse = false)
     }
 
     /** Unstage the hunks at [indices] of the file's staged diff, leaving the rest of the index as it was. */
     fun unstageHunks(dir: String, path: String, indices: Set<Int>): String {
-        val patch = GitPatch.select(git(dir, "diff --cached --no-color -U3 -- ${q(path)}"), indices)
+        val patch = GitPatch.select(git(dir, "diff --cached --no-color -U0 -- ${q(path)}"), indices)
         return if (patch.isEmpty()) "no staged hunk $indices in $path" else applyToIndex(dir, patch, reverse = true)
     }
 
@@ -81,9 +85,12 @@ class GitRemote(private val exec: (String) -> String) {
      *
      * [patch] must end with a newline: `printf '%s'` does not add one, and git rejects a patch whose last line is
      * unterminated with "patch fragment without header" or "corrupt patch". The strings from [GitPatch] carry it.
+     *
+     * `--unidiff-zero` is required because the patch carries no context lines: without it git refuses a `-U0` hunk
+     * ("patch does not apply") even though the text matches.
      */
     private fun applyToIndex(dir: String, patch: String, reverse: Boolean): String =
-        exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>&1")
+        exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --unidiff-zero --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>&1")
 
     /**
      * The hunks the working tree has and the index does not: what [stageHunks] numbers. [hunks] is the diff against
