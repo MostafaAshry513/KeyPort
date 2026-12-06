@@ -44,8 +44,13 @@ class SyntaxMapTest {
         assertEquals("TOML", name("Pipfile"))
     }
 
-    @Test fun theExtensionIsLowercased() {
+    @Test fun caseDoesNotMatterForTheNamesWithoutAnExtensionEither() {
         assertEquals("source.python", SyntaxMap.scopeFor("A.PY"))
+        // the extension was lowercased while the names without one were matched exactly, so a file typed as
+        // "dockerfile" opened as plain text next to a "Dockerfile" that was highlighted
+        assertEquals("Dockerfile", name("dockerfile"))
+        assertEquals("Dockerfile", name("dockerfile.dev"))
+        assertEquals("TOML", name("pipfile"))
     }
 
     @Test fun aFileWithNoExtensionIsPlainText() {

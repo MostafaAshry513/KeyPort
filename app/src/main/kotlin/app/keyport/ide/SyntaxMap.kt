@@ -32,10 +32,12 @@ object SyntaxMap {
 
     /** The scope a file name is highlighted with, or null for plain text. */
     fun scopeFor(fileName: String): String? {
-        if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
-        if (fileName == "Cargo.lock" || fileName == "Pipfile") return "source.toml"
-        val ext = fileName.substringAfterLast('.', "").lowercase()
-        return extToScope[ext]
+        // The extension is lowercased below, so the names without one are matched the same way: "dockerfile"
+        // and "PIPFILE" are the same file as "Dockerfile" and "Pipfile" to a user who typed them.
+        val lower = fileName.lowercase()
+        if (lower == "dockerfile" || lower == "containerfile" || lower.startsWith("dockerfile.")) return "source.dockerfile"
+        if (lower == "cargo.lock" || lower == "pipfile") return "source.toml"
+        return extToScope[lower.substringAfterLast('.', "")]
     }
 
     /**
