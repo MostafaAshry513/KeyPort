@@ -81,8 +81,25 @@ object Languages {
         .flatMap { s -> s.extensions.map { it to s } }
         .toMap()
 
+    private val byId: Map<String, LangSpec> = all.groupBy { it.id }.mapValues { it.value.first() }
+
     /** The spec for a TextMate scope, or null when the app has no grammar for it. */
     fun forScope(scope: String?): LangSpec? = byScope[scope?.trim()]
+
+    /**
+     * A scope, a file name, an extension or a bare id: the table resolves all four, so a caller that holds any one of
+     * them gets the same spec. "source.json", "a.json", "json" and "jsonc" all answer with the json spec.
+     */
+    fun of(token: String?): LangSpec? {
+        val t = token?.trim()?.lowercase().orEmpty()
+        if (t.isEmpty()) return null
+        byScope[t]?.let { return it }
+        byName[t]?.let { return it }
+        val ext = t.substringAfterLast('.', "")
+        if (ext.isNotEmpty()) byExtension[ext]?.let { return it }
+        byExtension[t]?.let { return it }
+        return byId[t]
+    }
 
     /**
      * The spec for a file name: exact name first (Dockerfile, Cargo.lock), then extension.
