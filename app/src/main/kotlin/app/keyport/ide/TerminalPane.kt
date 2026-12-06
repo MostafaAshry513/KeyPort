@@ -1,3 +1,10 @@
+/*
+ * The terminal pane: a canvas that draws the buffer, the cursor and the hint line itself.
+ *
+ * Known limit (2026-12-07): the hint line is mirrored into contentDescription so a screen reader and a
+ * uiautomator dump can read it, but the buffer text is still invisible to a screen reader. Exposing the
+ * scrollback needs a virtual accessibility node tree over the canvas, which is not done here.
+ */
 package app.keyport.ide
 
 import android.content.ClipData
