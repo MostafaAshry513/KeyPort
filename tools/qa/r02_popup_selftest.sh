@@ -43,6 +43,12 @@ for x in range(40, 70): b[50][x] = (255, 255, 255)          # the typed characte
 write(out + '/after-nopopup.png', b)
 c = blank(); ink_line(c, 50); block(c, 110, 115, (37, 37, 38)); write(out + '/after-sliver.png', c)
 d = blank(); ink_line(d, 50); block(d, 110, 320, (32, 32, 32)); write(out + '/after-samecolour.png', d)
+e = blank(); ink_line(e, 50)
+for x in range(40, 70): e[50][x] = (255, 255, 255)          # the popup-off build: a character, no popup
+write(out + '/after-popupoff.png', e)
+f = blank(); ink_line(f, 50); block(f, 110, 320, (37, 37, 38))
+for x in range(40, 100): f[50][x] = (255, 255, 255)         # the always-popup build: 'zzz.' typed, popup anyway
+write(out + '/after-alwayspopup.png', f)
 print('fixtures written to ' + out)
 PYX
 
@@ -60,6 +66,15 @@ ck "a popup block below the caret line is seen"            1 "$(run after-popup.
 ck "typing a character on the caret line is not a popup"   0 "$(run after-nopopup.png)"
 ck "a five-row sliver of repaint is not a popup"           0 "$(run after-sliver.png)"
 ck "a block in the exact background colour is not seen (the limit)" 0 "$(run after-samecolour.png)"
+ck "popup-off build: a typed character leaves the band empty"  0 "$(run after-popupoff.png)"
+ck "always-popup build: the control sees a popup it must not"  1 "$(run after-alwayspopup.png)"
+
+# the row's own decision, over the three builds. S1/S2/S3 = a popup opened where it should; C1 = no popup
+# where there must be none. This is what has to separate a working build from both broken ones.
+rowok() { [ "$1" = 1 ] && [ "$2" = 1 ] && [ "$3" = 1 ] && [ "$4" = 1 ] && echo 1 || echo 0; }
+ck "row decision: working build (S1,S2,S3 open, C1 clean)"   1 "$(rowok 1 1 1 1)"
+ck "row decision: popup-off build (nothing opens)"           0 "$(rowok 0 0 0 1)"
+ck "row decision: always-popup build (C1 sees a popup)"      0 "$(rowok 1 1 1 0)"
 
 echo
 echo "selftest: $PASS passed, $FAIL failed"

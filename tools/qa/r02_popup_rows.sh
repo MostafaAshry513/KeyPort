@@ -16,9 +16,13 @@
 #       paints a popup for every keystroke, and on a build whose band diff is the typed character itself.
 # C1 is what makes S1-S3 mean "the popup opened because there was something to complete".
 #
-# POPUP_OFF=1 runs the same steps against a build whose popup never opens after a Settings visit
-# (tools/qa/mutations/popup-off.patch, not added here: this lane touches tools/qa only). The row must FAIL
-# there and POPUPCTL passes only when it does. Without that build, R02-POPUP-LIFE has only been seen green.
+# POPUP_OFF=1 runs the same steps against a build whose popup never opens: mutations/popup-off.patch makes
+# KpCompletionWindow.show() a no-op, so the drawing code is untouched and every show() call is stopped. The
+# row must FAIL there and POPUPCTL passes only when it does.
+#
+# MINPX=4000 and the band rule are GUESSES. The row prints changed=/total= for all four states, and the first
+# device run's numbers are what should fix the threshold: if a real popup repaints less than 4000 pixels in
+# the band, lower MINPX to that run's S1 count minus a margin, and record the number here.
 APK=$1; OUT=${2:-r02-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"; : > "$OUT/results.md"

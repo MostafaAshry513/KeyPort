@@ -1,0 +1,15 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt b/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt
+index 2c64b57..3420a06 100644
+--- a/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt
++++ b/app/src/main/kotlin/app/keyport/ide/KpCompletionWindow.kt
+@@ -24,6 +24,10 @@ class KpCompletionWindow(editor: CodeEditor) : EditorAutoCompletion(editor) {
+         }
+     }
+ 
++    // QA mutation popup-off: every show() call becomes a no-op, so the window never opens. The drawing
++    // code is untouched on purpose: a row that only checked "the popup was drawn" would still pass.
++    override fun show() {}
++
+     override fun onKeyEvent(event: EditorKeyEvent, unsubscribe: Unsubscribe) {
+         // Sora's default Esc only clears the selection and never dismisses this window, so Esc-then-Enter
+         // committed the selected item. Ide behaviour: Esc closes the popup and nothing else.
