@@ -166,7 +166,10 @@ class RemoteFs(private val vault: SshVault) {
     }
 
     /** Runs a shell command on the server (separate exec channel on the same session). */
-    fun exec(cmd: String, timeoutMs: Long = 120_000): String {
+    fun exec(cmd: String, timeoutMs: Long = 120_000): String = execStatus(cmd, timeoutMs).first
+
+    /** As [exec], but also returns the exit status, or -1 when the channel never reported one. */
+    fun execStatus(cmd: String, timeoutMs: Long = 120_000): Pair<String, Int> {
         ensure()
         val s = session ?: error("not connected")
         val ch = s.openChannel("exec") as com.jcraft.jsch.ChannelExec
@@ -175,22 +178,9 @@ class RemoteFs(private val vault: SshVault) {
         ch.setErrStream(null)
         try {
             ch.connect(10000)
-            val buf = java.io.ByteArrayOutputStream()
-            val chunk = ByteArray(8192)
-            val deadline = System.currentTimeMillis() + timeoutMs
-            while (true) {
-                while (input.available() > 0) { val n = input.read(chunk); if (n < 0) break; buf.write(chunk, 0, n) }
-                if (ch.isClosed) {
-                    // Closed can be visible a moment before the last bytes are readable. Treating one empty
-                    // available() as the end dropped the tail, and callers read that as "the command printed nothing".
-                    val grace = System.currentTimeMillis() + 300
-                    while (System.currentTimeMillis() < grace && input.available() <= 0) Thread.sleep(10)
-                    if (input.available() <= 0) break
-                }
-                if (System.currentTimeMillis() > deadline) error("remote command timed out after ${timeoutMs / 1000}s")
-                Thread.sleep(30)
-            }
-            return buf.toByteArray().toString(Charsets.UTF_8)
+            // Closed can be visible a moment before the last bytes are readable; ExecOutput keeps the tail.
+            val out = ExecOutput.read(input, { ch.isClosed }, timeoutMs)
+            return out to runCatching { ch.exitStatus }.getOrDefault(-1)
         } finally {
             runCatching { ch.disconnect() }
         }

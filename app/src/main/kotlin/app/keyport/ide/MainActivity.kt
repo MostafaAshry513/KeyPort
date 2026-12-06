@@ -3258,20 +3258,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         // A failed exec and a missing binary both used to arrive here as the empty string, so a broken transport
         // told the user to install software they already had. Keep them apart: null means the check never ran.
         var checkError: String? = null
-        val present = try { remoteFs.exec(RemoteLangs.checkCommand(lang), 20_000) } catch (e: Throwable) {
+        val checked = try { remoteFs.execStatus(RemoteLangs.checkCommand(lang), 20_000) } catch (e: Throwable) {
             checkError = e.message ?: e.javaClass.simpleName
             null
         }
-        lspLog("remote " + lang.id + " root=" + root + " check=" + (present?.trim()?.replace('\n', ' ')?.take(200) ?: "FAILED: " + checkError))
-        if (present == null) {
-            lspRemoteState(doc, lang.bin + ": could not reach the server")
-            if (explicit || failed == null) runOnUiThread { toast("${lang.bin}: could not reach the server" + (checkError?.let { ": " + it.take(120) } ?: "")) }
-            remoteLspFailedAt[key] = System.currentTimeMillis()
-            return null
-        }
-        if (!present.contains("KP_OK")) {
-            lspRemoteState(doc, lang.bin + ": not found on the server")
-            if (explicit || failed == null) runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
+        val present = checked?.first
+        val check = RemoteLspCheck.classify(present, checkError, checked?.second ?: -1)
+        lspLog("remote " + lang.id + " root=" + root + " check=" + (present?.trim()?.replace('\n', ' ')?.take(200) ?: "FAILED: " + checkError) + " exit=" + (checked?.second ?: -1) + " -> " + RemoteLspCheck.describe(check))
+        if (check != RemoteCheck.Present) {
+            lspRemoteState(doc, RemoteLspCheck.state(lang.bin, check))
+            if (explicit || failed == null) runOnUiThread { toast(RemoteLspCheck.message(lang.bin, lang.install, check)) }
             remoteLspFailedAt[key] = System.currentTimeMillis()
             return null
         }
