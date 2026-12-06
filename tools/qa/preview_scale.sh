@@ -80,6 +80,17 @@ measure() {   # side doc idx title endmark
   local lp=$!
   local t0 t1 got=0 polls=0 i
   t0=$(date +%s.%N); cshift v
+  # Cold open only: what the pane shows before any parse finishes. The stand-in question (a large file must
+  # never be blank) is answered by this dump and screenshot, and the sample's title_ms carries the cost of
+  # taking them, so it is marked and the warm samples stay clean.
+  local first_raw=0 first_rp=0 fpcap=0
+  if [ "$cold" = cold ]; then
+    fpcap=1
+    shot "$tag-first"
+    dump "$tag-first" >/dev/null
+    grep -q 'text="# Scale' "$OUT/$tag-first.xml" && first_raw=1
+    grep -q 'Rendering preview' "$OUT/$tag-first.xml" && first_rp=1
+  fi
   for i in $(seq 1 90); do
     polls=$i
     if pane "$tag" "$title"; then got=1; break; fi
@@ -104,7 +115,7 @@ measure() {   # side doc idx title endmark
   alive || why=' app not running;'
   crashed && why="$why crash in logcat;"
   row "S$idx" "$side $doc open $idx ($cold): rendered title on screen" MEASURE \
-    "title_ms=$title_ms polls=$polls end_ms=$end_ms end_ok=$end_ok end_polls=$ep stages=$stages$why"
+    "title_ms=$title_ms polls=$polls end_ms=$end_ms end_ok=$end_ok end_polls=$ep first_paint_capture=$fpcap standin_raw_lines=$first_raw standin_rendering_label=$first_rp stages=$stages$why"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$side" "$doc" "$idx" "$cold" "$title_ms" "$polls" "$end_ms" "$end_ok" >> "$OUT/samples.tsv"
   # Close the pane and wait for it to be gone, so the next open starts from the editor.
   for i in $(seq 1 10); do key esc; pane "$tag-close" "$title" || break; done
