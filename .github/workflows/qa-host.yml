@@ -39,6 +39,14 @@ jobs:
       - name: Doc and row check
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both
 
+      # A row helper that is called but never defined writes no row at all: the shell prints command not
+      # found, the row vanishes, and the run looks shorter instead of wrong. Nothing inside a run can see a
+      # row that was never written, so this is a static check over the scripts, with its own self-test.
+      - name: Row helpers are defined where they are called
+        run: |
+          python3 tools/qa/helper_defs_check.py --self-test
+          python3 tools/qa/helper_defs_check.py --scripts tools/qa
+
       # The predicates behind real rows, each against strings or fixtures whose answer is known. A
       # predicate that always says pass fails its own self-test before it can pass a row.
       - name: Row self-tests that need no device
