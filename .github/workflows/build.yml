@@ -383,16 +383,18 @@ jobs:
           # a constant that quoted one would be re-derived wrong by the next person and quoted by the one after.
           # The census counts what RAN, which is the only population a gate can compare against. If a run ever
           # reports more classes than this, the constant is stale and the run says so.
-          # 75 is 74 plus HotMetaEncTest, the one class the hot-exit charset commit adds; 443 is 438 plus its
-          # five methods. Both are counted from that commit's own diff, not from a run - the first run that
-          # reports 75/443 is the check on these two numbers, and a run reporting 74 again means the class did
-          # not run.
-          EXPECTED_CLASSES = 75
+          # 78 IS MAIN'S 75 PLUS THE THREE CLASSES THIS BRANCH ADDS: GitTextTest, GitHunkDiscardTest and
+          # GitStageBlameTest, each a single class that reports. Main's 75 is its own measured population, 74 plus
+          # HotMetaEncTest, and this branch's 77/460 was measured on the 74-class base before main gained that class -
+          # so the two do not simply replace each other: 77 + 1 = 78, and 460 + the five methods HotMetaEncTest
+          # declares = 465. The branch's own gate run is the first that can confirm 78/465; if it reports anything else
+          # this line is stale and the run says so.
+          EXPECTED_CLASSES = 78
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 391 is 386 plus the five methods these commits add to PureLogicTest: three for the
           # status-line message, two for the outcome line. 386 was 381 plus GrammarIndexTest's five, and both
           # bumps are on this tree - the branch's own 386 was counted from 381 and would have hidden five tests.
-          EXPECTED_TESTS = 443
+          EXPECTED_TESTS = 465
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
