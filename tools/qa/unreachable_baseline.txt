@@ -28,7 +28,6 @@ term_probe_rows.sh
 tree_rows.sh
 ts_rows.sh
 ts_settings_popup.sh
-ux2_rows.sh
 viewer_fit.sh
 # Found the moment the reachability check stopped counting comments as invocations. Each of these
 # was "reachable" only because some other file said its name in a comment; nothing runs them. They
