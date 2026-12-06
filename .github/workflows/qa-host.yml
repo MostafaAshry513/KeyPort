@@ -78,3 +78,10 @@ jobs:
 
       - name: Kotlin assert scanner self-test
         run: python3 tools/qa/r12_kotlin_assert_test.py
+
+      # The census's own evidence. Its stdout goes to the step summary, so without this the population it counts is on the
+      # run page and nowhere a reader can reach after the fact. Reads build.yml's census step out of the tree and runs it
+      # against a fixture: green writes 75/443, one class missing writes incomplete/74, and the record()-stripped copy
+      # writes nothing - the control that keeps this from passing on any census at all.
+      - name: Census evidence self-test
+        run: python3 tools/qa/census_evidence_selftest.py
