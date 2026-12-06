@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt b/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt
+index 78c9a2f..e73599e 100644
+--- a/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt
++++ b/app/src/main/kotlin/app/keyport/ide/LspFeatures.kt
+@@ -128,7 +128,7 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000)
+         fun applyRename(text: String, we: WorkspaceEdit?, uri: String): String? {
+             val edits = renamePlan(we, uri).current ?: return null
+             if (edits.isEmpty()) return null
+-            return applyEdits(text, edits)
++            return applyEdits(text, edits.take(1))   // QA mutation rename-half: apply one edit only
+         }
+ 
+         /** The text a format produces, or null when the server sent nothing to apply (nothing to format). */
