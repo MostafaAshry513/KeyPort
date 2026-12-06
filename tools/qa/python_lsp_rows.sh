@@ -80,6 +80,15 @@ py1_ok() { # caret-line  hover-panel-text
   { [ "$1" = 1 ] && printf '%s' "$2" | grep -qF 'Say hello to name.'; } && echo 1 || echo 0; }
 py2_ok() { # caret-before  caret-after-definition
   { [ "$1" = 8 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
+py2n_ok() { # ready  py2-landed-on-the-definition  a-from a-to a-shows-message  b-from b-to b-shows-message
+  # the precondition is part of the verdict: on a dead server case B passes for the wrong reason and case A fails for
+  # the wrong reason, so neither answer means anything without it
+  [ "$1" = yes ] || { echo 0; return; }
+  [ "$2" = 1 ] || { echo 0; return; }
+  # case A: a call site with a definition jumps to it, and the empty-result message must not be on screen
+  { [ "$4" = 1 ] && [ "$5" = no ]; } || { echo 0; return; }
+  # case B: no definition, so the caret stays where it was and the message is shown
+  { [ "$6" = "$7" ] && [ "$8" = yes ]; } && echo 1 || echo 0; }
 py3_ok() { # caret-before  caret-after-Enter (a reference line: 1 the definition, 7 the other call)
   { [ "$1" = 8 ] && { [ "$2" = 1 ] || [ "$2" = 7 ]; }; } && echo 1 || echo 0; }
 occ() { printf '%s' "$1" | grep -o "\b$2\b" | wc -l | tr -d ' '; }
@@ -273,6 +282,33 @@ $ADB shell input keyevent $F12; sleep 5
 D1=$(stlnr py2b)
 row PY2 "F12 on the call at Ln $D0 jumps to the definition (status 'Ln $D1', expect Ln 1)" \
   "$(py2_ok "$D0" "$D1")" "py2a.xml py2b.xml"
+
+# ===== PY2N: F12's empty result, both halves. "No definition found" must appear when there is no definition and must
+# not appear when there is, and the second half is the negative control: a build that always shows the message passes
+# case B and fails case A, so neither half can carry the row alone.
+#
+# The empty-result token is `hi` inside the string on line 3, not `x` on the x=1+2 line. F12 on `hi` returns empty
+# because jedi 0.19.2 - the version the app pins - returns no definitions for tokens inside string literals; checked
+# against that version. The assignment target `x` on line 11 is NOT a valid empty case: it resolves to itself at the
+# same position, so a correct build would never show the message and the row would be red on a working product.
+#
+# Three things that make this row mean something. The message clears on the next ACTION_DOWN, so both dumps are taken
+# before pressing anything else - a dump after another keystroke finds the message gone and the row asserts nothing.
+# The "lsp: ready" line is checked against the whole logcat rather than the tail since the mark, because the server
+# came up for PY1 and PY2 and a tail check would red a healthy run. And this row protects nothing between dispatches:
+# python_lsp_rows.sh is reachable through the control-builds matrix but it does not run on push, so a row that only
+# executes when someone dispatches a control build by hand is a demonstration, not protection.
+markl
+openfix; goto 8; sleep 1
+A0=$(stlnr py2na); $ADB shell input keyevent $F12; sleep 5
+A1=$(stlnr py2nb); AMSG=$(texts py2nb | grep -qF 'No definition found' && echo yes || echo no)
+goto 3; for i in $(seq 1 13); do right; done; sleep 1
+B0=$(stlnr py2nc); $ADB shell input keyevent $F12; sleep 5
+B1=$(stlnr py2nd); BMSG=$(texts py2nd | grep -qF 'No definition found' && echo yes || echo no)
+READY2=$(grep -q 'lsp: ready' "$OUT/logcat-full.txt" && echo yes || echo no)
+PY2DEF=$([ "${D1:-}" = 1 ] && echo 1 || echo 0)
+row PY2N "F12 on the call at Ln $A0 jumps to Ln $A1 and shows 'No definition found': $AMSG (expect Ln 1, no); F12 on 'hi' inside the string on Ln $B0 stays at Ln $B1 and shows it: $BMSG (expect no move, yes); server ready: $READY2; PY2's own jump landed on the definition: $PY2DEF" \
+  "$(py2n_ok "$READY2" "$PY2DEF" "$A0" "$A1" "$AMSG" "$B0" "$B1" "$BMSG")" "py2na.xml py2nb.xml py2nc.xml py2nd.xml"
 
 # ===== PY3: Shift+F12 lists the references and Enter jumps to one. =====
 openfix; goto 8; sleep 1
