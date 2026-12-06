@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Fold arrows: full color with wrap off, dimmed (folding unavailable) with wrap on, never missing. */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi")
 class FoldArrowWrapTest {

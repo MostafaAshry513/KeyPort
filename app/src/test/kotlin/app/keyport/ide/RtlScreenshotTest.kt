@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Arabic and mixed-direction text in the editor: draws it for a visual check and asserts caret/offset sanity. */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi")
 class RtlScreenshotTest {

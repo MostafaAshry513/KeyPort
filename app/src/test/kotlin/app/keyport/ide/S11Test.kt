@@ -39,7 +39,7 @@ class DenyProvider : ContentProvider() {
     override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
 }
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S11Test {

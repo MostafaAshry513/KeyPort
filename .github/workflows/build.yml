@@ -79,6 +79,34 @@ jobs:
       # So the suite runs exactly ONCE here, its failing class names are recorded, and its verdict decides nothing.
       # What carries the defect instead is the worker-write row (one state, one write, one composition, no ordering)
       # and the known-red row below, which runs the three compose-rule classes after the pair in a single attempt.
+      # NO CLASS MAY NAME A ROBOELECTRIC RUNNER OTHER THAN OURS. A compose class under Robolectric cannot run without
+      # one, so it either names KpRobolectricRunner - which flushes the global snapshot before every method's rules are
+      # built - or the build stops here. Substring match, so ParameterizedRobolectricTestRunner is caught too and
+      # should be: it is not ours and would not flush. A subclass that inherits @RunWith from a base names neither and
+      # inherits both the runner and the flush.
+      - name: Every Robolectric runner is ours
+        run: |
+          files=$(grep -rl "@RunWith(" app/src/test --include=*.kt | wc -l)
+          ours=$(grep -rl "KpRobolectricRunner::class" app/src/test --include=*.kt | wc -l)
+          bad=$(grep -rln "RobolectricTestRunner::class" app/src/test --include=*.kt | grep -v "KpRobolectricRunner.kt" || true)
+          echo "runner gate: $ours of $files classes name KpRobolectricRunner"
+          if [ -n "$bad" ]; then
+            echo "**RUNNER_GATE: these files name a Robolectric runner that does not flush:**"
+            echo "$bad"
+            exit 1
+          fi
+          # A GATE THAT NEVER REACHES ITS SUBJECT PASSES. QA ran the command above with the path typo'd to
+          # app/src/tes and it printed the all-clear and exited 0, because an empty grep is an empty grep. So this
+          # counts both sides and fails on a zero as loudly as on a gap: zero means the search found no test source,
+          # and a gap means a class runs without the flush.
+          if [ "$files" -eq 0 ] || [ "$ours" -ne "$files" ]; then
+            echo "**RUNNER_GATE: $ours of $files classes name KpRobolectricRunner.**"
+            echo "A count of zero proves nothing and a gap means a class runs unflushed. The path or the annotation"
+            echo "moved: fix the check, not the number."
+            exit 1
+          fi
+          echo "runner gate: $ours of $files, equal and non-zero"
+
       - name: Unit tests, one attempt, census only
         continue-on-error: true
         env:
@@ -87,7 +115,184 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        run: gradle :app:testDebugUnitTest --stacktrace
+        run: |
+          # A STALE RECORD IS WORSE THAN NO RECORD. Lines from an earlier attempt would satisfy the treatment check
+          # below while this attempt's runner never ran, so the file is deleted before the suite, never after.
+          rm -f arm-status/kp-runner.txt
+          mkdir -p arm-status
+          gradle :app:testDebugUnitTest --stacktrace
+
+      # A DECLARED TREATMENT THAT WAS NEVER APPLIED IS THE FAILURE THIS EXISTS TO CATCH. The flush is applied by
+      # KpRobolectricRunner.beforeTest, and that runner writes one KPRUNNER line per method from host code, so the
+      # record survives a class that hangs. This step joins those lines to the XML by the testcase classname attribute
+      # and requires the counts to be equal per class, in both directions: a class that ran tests with no lines is a
+      # treatment that did not reach it, and more lines than tests is a record of methods that did not run. Neither
+      # is a list of exclusions, and neither can be satisfied by an empty file.
+      - name: Every class ran under the treatment
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, os, re, sys, xml.etree.ElementTree as ET
+
+          LOG = 'arm-status/kp-runner.txt'
+          # The four recorded reds, in the order the report names them.
+          FOUR = [
+              ('S7Test', 'tappingATabSelectsIt'),
+              ('S8Test', 'paletteRowsAreAtLeast30dpTall'),
+              ('S8Test', 'paletteCloseButtonCallsOnClose'),
+              ('S9Test', 'ctrlBacktickMovesFocusToTerminalAndTextFollows'),
+          ]
+          ran = {}
+          skipped = 0
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              root = ET.parse(path).getroot()
+              for tc in root.iter('testcase'):
+                  # A SKIPPED TESTCASE NEVER REACHES beforeTest, so it cannot carry a line and demanding one would red the
+                  # build for something that is not a treatment gap. It is counted and printed instead of being ignored.
+                  if tc.find('skipped') is not None:
+                      skipped += 1
+                      continue
+                  cn = tc.get('classname') or root.get('name')
+                  ran[cn] = ran.get(cn, 0) + 1
+          print()
+          print('## Treatment applied')
+          print()
+          if not ran:
+              print('**TREATMENT NOT CHECKABLE: no test results were found, so there is no population to check the**')
+              print('**record against. This is not a verdict about the treatment.**')
+              sys.exit(1)
+          if not os.path.exists(LOG):
+              print('**TREATMENT FILE ABSENT: the runner never wrote; the runner is not in this tree or never ran**')
+              print()
+              print('The runner writes this file from host code in beforeTest, before any rule is built, so a class')
+              print('that hung would still have left its line. No file at all means no class in this run was flushed.')
+              # WHERE IT WENT, IF IT WENT SOMEWHERE ELSE. A red that cannot be diagnosed costs another run.
+              stray = []
+              for dirpath, dirnames, files in os.walk('.'):
+                  dirnames[:] = [d for d in dirnames if d not in ('.git', 'build', '.gradle', 'node_modules')]
+                  if 'kp-runner.txt' in files:
+                      stray.append(os.path.join(dirpath, 'kp-runner.txt'))
+              print()
+              print('Any kp-runner.txt in the workspace: %s' % (stray or 'none'))
+              sys.exit(1)
+          # THE POPULATION IS THE CLASSES THAT USE OUR RUNNER, NOT EVERY CLASS IN THE SUITE. 42 of the 67 classes here are
+          # plain JUnit and never construct this runner, so demanding a line from them would red the build for a bookkeeping
+          # reason. The set comes from the tree, by the project's file-name-equals-class-name convention, and it is the same
+          # set the runner gate above counts.
+          # ATTRIBUTED PER CLASS, NOT PER FILE. File-name-equals-class-name is false in four places here
+          # (ImeBridgeTest and FocusTouchTest in FocusRoutingTest.kt, S9ShellTest in S9Test.kt, S13CaretTest in
+          # S13Test.kt), and those four runner classes would be invisible to the zero-lines check. Taking every class
+          # in a file that names the runner would pull in S11PureTest, which is plain JUnit and would red the build on
+          # a false positive, so the annotation is read as belonging to the declaration that follows it.
+          named = set()
+          for dirpath, _, files in os.walk('app/src/test'):
+              for fn in files:
+                  if not fn.endswith('.kt'):
+                      continue
+                  try:
+                      body = open(os.path.join(dirpath, fn), encoding='utf-8', errors='replace').read()
+                  except OSError:
+                      continue
+                  if 'KpRobolectricRunner::class' not in body:
+                      continue
+                  decls = list(re.finditer(r'(?m)^(?:internal |abstract |open )*class (\w+)', body))
+                  for i, m in enumerate(decls):
+                      seg = body[decls[i - 1].end() if i else 0:m.start()]
+                      if 'KpRobolectricRunner::class' in seg:
+                          named.add(m.group(1))
+          reported = {}
+          unreadable = []
+          failures = []
+          flush = {}
+          for raw in open(LOG, encoding='utf-8', errors='replace'):
+              line = raw.strip()
+              if not line:
+                  continue
+              # A FLUSH THAT RAN AND THREW IS NOT A FLUSH THAT WAS APPLIED. Both of the runner's own failure signals contain
+              # one of these two markers, and without this check every method still writes its KPRUNNER line, the counts still
+              # match the XML, and a treatment that never worked would pass on a bookkeeping match.
+              if '_FAILED' in line or ' threw=' in line:
+                  failures.append(line)
+                  continue
+              if line.startswith('KPFLUSH '):
+                  f = dict(p.split('=', 1) for p in line.split(' ')[1:] if '=' in p)
+                  flush[f.get('target', '')] = (f.get('before', '?'), f.get('after', '?'))
+                  continue
+              if not line.startswith('KPRUNNER '):
+                  unreadable.append(line)
+                  continue
+              f = dict(p.split('=', 1) for p in line.split(' ')[1:] if '=' in p)
+              cls = f.get('class')
+              if not cls or not f.get('method'):
+                  unreadable.append(line)
+                  continue
+              reported[cls] = reported.get(cls, 0) + 1
+          print('%d classes and %d executed methods in the XML (%d testcases skipped, which never reach beforeTest);'
+                % (len(ran), sum(ran.values()), skipped))
+          print('%d classes and %d methods reported by the runner; %d test files name KpRobolectricRunner.'
+                % (len(reported), sum(reported.values()), len(named)))
+          print()
+          print('The four recorded reds, their flush line at beforeTest, verbatim and in order:')
+          for cls, method in FOUR:
+              key = None
+              for tgt in flush:
+                  c, _, m = tgt.partition('#')
+                  if c.split('.')[-1] == cls and m == method:
+                      key = tgt
+              if key is None:
+                  print('- %s.%s: no KPFLUSH line' % (cls, method))
+              else:
+                  print('- KPFLUSH target=%s before=%s after=%s' % (key, flush[key][0], flush[key][1]))
+          before_true = sum(1 for b, a in flush.values() if b == 'true')
+          before_false = sum(1 for b, a in flush.values() if b == 'false')
+          after_true = sorted(k for k, (b, a) in flush.items() if a == 'true')
+          after_false = sum(1 for b, a in flush.values() if a == 'false')
+          print()
+          print('before=true %d, before=false %d, after=true %d, after=false %d over %d flush lines.'
+                % (before_true, before_false, len(after_true), after_false, len(flush)))
+          print('after=true methods: %s' % (', '.join(after_true) if after_true else 'none'))
+          if unreadable:
+              for line in unreadable[:10]:
+                  print()
+                  print('**TREATMENT LINE UNREADABLE: %s**' % line)
+              sys.exit(1)
+          if failures:
+              for line in failures[:20]:
+                  print()
+                  print('**TREATMENT FAILED: %s**' % line)
+              print()
+              print('The runner wrote its line and the flush did not run cleanly. This is not "not applied": it was applied and')
+              print('it broke, which is a different thing to fix. The build is RED.')
+              sys.exit(1)
+          bad = False
+          for cls in sorted(c for c in ran if c.split('.')[-1] in named and not reported.get(c)):
+              print()
+              print('**TREATMENT NOT APPLIED: %s ran %d tests and the runner reported none.**' % (cls, ran[cls]))
+              bad = True
+          for cls, n, m in sorted((c, ran[c], reported[c]) for c in ran if 0 < reported.get(c, 0) < ran[c]):
+              print()
+              print('**TREATMENT PARTIAL: %s ran %d tests and the runner reported %d.**' % (cls, n, m))
+              bad = True
+          for cls, m, n in sorted((c, reported[c], ran[c]) for c in reported if c in ran and reported[c] > ran[c]):
+              print()
+              print('**TREATMENT OVER-REPORTED: %s ran %d tests and the runner reported %d; the file carries lines**'
+                    % (cls, n, m))
+              print('**for methods that did not run.**')
+              bad = True
+          for cls in sorted(c for c in reported if c not in ran):
+              print()
+              print('**TREATMENT FOR A CLASS THAT DID NOT RUN: %s reported %d methods and the XML has none.**'
+                    % (cls, reported[cls]))
+              bad = True
+          if bad:
+              print()
+              print('A treatment was declared and cannot be shown to have been applied to every class that uses it, so this')
+              print('run says nothing about it. The build is RED.')
+              sys.exit(1)
+          print()
+          print('Every class that uses the runner reported one line per method: %d lines for %d methods across %d classes.'
+                % (sum(reported.values()), sum(ran.get(c, 0) for c in reported), len(reported)))
+          PY
 
       # THE CENSUS DECIDES THE BUILD, and it is conditional rather than non-blocking. A step that never fails is the
       # same lie as a step that retries: this morning's green came from a retry overwriting attempt 1, and a
@@ -120,12 +325,16 @@ jobs:
           # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
           # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
-          # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
-          # script reads, so the constant carries its population and can be re-derived from that run at any time.
-          # A floor, not an equality: the suite reports 67 TEST-*.xml classes (run 47676260248), and a floor of 66
-          # cannot notice a single class going missing. Do not turn this into an equality - an equality breaks on
-          # every legitimate test addition, and the next person to hit it loosens the check.
+          # AN EQUALITY, NOT A FLOOR, and the constant carries its population: 67 is the count of TEST-*.xml in run
+          # 47692808505's own unit-test-reports artifact, the same glob this script reads. A floor cannot notice one
+          # class going missing, which is exactly the shape a truncated or silently-skipped suite takes. Equality is
+          # affordable because the constant is bumped in the same commit as any test addition, and because this census
+          # and the runner gate read the same tree - so a population change is declared in the diff instead of being
+          # absorbed by the check.
           EXPECTED_CLASSES = 67
+          # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
+          # is still green. 375 is the testcase count of that same artifact.
+          EXPECTED_TESTS = 375
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -156,12 +365,19 @@ jobs:
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
-          if len(rows) < EXPECTED_CLASSES or never_ran:
-              print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported.**'
+          if len(rows) != EXPECTED_CLASSES or never_ran:
+              print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported, delta {len(rows) - EXPECTED_CLASSES:+d}.**'
                     + (f' Never ran at all: {", ".join(never_ran)}.' if never_ran else ''))
               print()
               print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
               print('subset of the classes, which is exactly how a cancelled run would have gone green.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
+              sys.exit(1)
+          if total != EXPECTED_TESTS:
+              print(f'**CENSUS_INCOMPLETE: {total} tests reported, {EXPECTED_TESTS} expected, delta {total - EXPECTED_TESTS:+d}.**')
+              print()
+              print('Every class is here and the method count is not, so a test was deleted or silently skipped inside a')
+              print('class that still looks green. Bump the constant in the same commit as the change, or find the test.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
               sys.exit(1)
           print('Expected failing set, and the run that established each entry:')
@@ -220,64 +436,107 @@ jobs:
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
                 % len(failing))
+          # THE AGGREGATE LINE. A green census with no context reads as "the suite is fixed", and it is not: 240 of the
+          # 273 seconds are four policy expiries. 13 is the classes the per-method flush recovered, QA's count from the
+          # classflush comparison (17 classes red before the flush, 4 still red under it), recorded here so the line and
+          # the number have one home. It is a recorded count, not something this step recomputes.
+          FLUSH_RECOVERED = 13
+          expected_methods = sum(len(ms) for n, _, _, ms, _ in rows if n in expected)
+          print()
+          print('## Aggregate')
+          print()
+          print('%d classes, %d expected-red methods, %d classes recovered by the per-method flush, build %s'
+                % (len(rows), expected_methods, FLUSH_RECOVERED, os.environ.get('GITHUB_SHA', 'unknown')[:7]))
           PY
 
       # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
       # says what it expects: it fails, and it fails for the reason already established (CS+DFE+S7 red, CS+S7 and
       # DFE+S7 green). If it ever comes back green, the poison is gone and this row and its note go with it.
-      - name: Known-red row, compose classes after the pair
-        id: knownred
-        continue-on-error: true
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        run: |
-          gradle :app:testDebugUnitTest --stacktrace \
-            --tests '*ChromeScreenshotTest' --tests '*DiffViewEndFillTest' --tests '*S7Test'
-
-      - name: Known-red row report
+      # THE FOUR EXPECTED REDS, CHECKED BY METHOD AND BY SHAPE RATHER THAN BY CLASS. This replaces a row that filtered
+      # ChromeScreenshotTest + DiffViewEndFillTest + S7Test, which is green because it omits S11Test, and whose note
+      # claimed green was impossible - a note nothing checked, and false on main for as long as it stood. This one
+      # asserts the exact failing method set of the suite that just ran, so it can fail in both directions: a fifth
+      # failure is news, and one of the four passing is news.
+      #
+      # What it does NOT claim: a mechanism. The four fail with AppNotIdleException from the strategy's own idle loop
+      # after 60 seconds, they are population-dependent (S7Test.tappingATabSelectsIt passes alone in six seconds on
+      # three different trees), a three-pass 32ms looper drain does not clear them while a genuinely perpetual
+      # composition still hangs through that same drain, and the two remaining candidates are a root that reports
+      # itself busy attaching (ComposeIdlingResource.android.kt:123-129) and a pending measure/layout whose traversal
+      # is not reachable from the main looper under @GraphicsMode(NATIVE). If this step ever goes green, the harness
+      # changed and this step and its note go with it.
+      - name: Expected reds, method by method
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, xml.etree.ElementTree as ET
-          rows = []
+          import glob, os, re, sys, xml.etree.ElementTree as ET
+
+          # class.method -> (exception type, attempt band). The band is measured, not chosen: 3.04M-6.27M in
+          # 47691276452 and 47690702238, 2.9M-10.2M across the night. A different mechanism moves it by orders of
+          # magnitude, so a count outside the band means this is red for a reason nobody recorded.
+          # DELIBERATELY WIDE, BECAUSE IT SEPARATES MECHANISMS, NOT RUNNERS. Attempts scale with runner throughput -
+          # Chrome took 8.6s against 5.7s on a slower runner tonight, a 1.5x swing - so a floor tight enough to notice a
+          # slow runner is a false red on the one check that is supposed to be about shape.
+          EXPECTED = {
+              'S7Test.tappingATabSelectsIt': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+              'S8Test.paletteRowsAreAtLeast30dpTall': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+              'S8Test.paletteCloseButtonCallsOnClose': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+              'S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
+          }
+          seen = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
-              fail = int(root.get('failures') or 0) + int(root.get('errors') or 0)
-              methods = [tc.get('name') for tc in root.iter('testcase')
-                         if tc.find('failure') is not None or tc.find('error') is not None]
-              rows.append((root.get('name').split('.')[-1], int(root.get('tests') or 0), fail, methods))
+              cls = (root.get('name') or '').split('.')[-1]
+              for tc in root.iter('testcase'):
+                  for el in (tc.find('failure'), tc.find('error')):
+                      if el is None:
+                          continue
+                      msg = el.get('message') or ''
+                      m = re.search(r'after (\d+) attempts', msg)
+                      seen[cls + '.' + tc.get('name')] = (el.get('type') or '', int(m.group(1)) if m else -1)
+          # TWO KINDS OF NEWS, TWO MESSAGES. A reader who sees one message for both will do the wrong thing: one of
+          # these means delete this check, the other means investigate before touching anything.
+          went_green = [n for n in sorted(EXPECTED) if n not in seen]
+          wrong_shape = []
+          for name, (kind, lo, hi) in sorted(EXPECTED.items()):
+              if name not in seen:
+                  continue
+              got_kind, attempts = seen[name]
+              if got_kind != kind:
+                  wrong_shape.append('%s failed as %s, not %s' % (name, got_kind, kind))
+              if not (lo <= attempts <= hi):
+                  wrong_shape.append('%s failed after %d attempts, outside the recorded band %d-%d' % (name, attempts, lo, hi))
+          new_red = sorted(set(seen) - set(EXPECTED))
           print()
-          print('## Known-red row: ChromeScreenshotTest + DiffViewEndFillTest + S7Test')
+          print('## Expected reds, method by method')
           print()
-          if not rows:
-              print('NO XML - the row did not run, so it proves nothing either way.')
-          else:
-              for name, tests, fail, _ in sorted(rows):
-                  print(f'- {name}: {tests} tests, {fail} failing')
-              s7 = [r for r in rows if r[0] == 'S7Test']
-              green = all(f == 0 for _, _, f, _ in rows)
-              # Right reason: exactly one failure, in the one method that composes its own content. A row that goes
-              # red because the class could not load, or because the build broke, is not this row.
-              if green:
+          for name in sorted(EXPECTED):
+              if name in seen:
+                  print('- red %s - %s, %d attempts' % (name, seen[name][0], seen[name][1]))
+          if went_green:
+              for name in went_green:
                   print()
-                  print('**KNOWN-RED ROW IS GREEN.** The poison may be fixed. Re-read the record before treating')
-                  print('this as a passing row: it was red in every population that contained the pair.')
-              elif not s7:
+                  print('**EXPECTED RED NOW GREEN: %s** passed. The harness changed, or the defect was fixed.' % name)
+              print()
+              print('This check and its note exist to be deleted when that happens - confirm the change, then remove the')
+              print('check, the note and the four-method list in one commit.')
+              sys.exit(1)
+          if new_red:
+              for name in new_red:
                   print()
-                  print('**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7Test produced no result at all.')
-              else:
-                  methods = s7[0][3]
-                  if len(methods) == 1 and methods[0] == 'tappingATabSelectsIt':
-                      print()
-                      print('Known-red row red for the right reason: one failure, in tappingATabSelectsIt, the')
-                      print('single S7 method that composes its own content.')
-                  else:
-                      print()
-                      print(f'**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7 failing methods were {methods},')
-                      print('expected exactly [tappingATabSelectsIt].')
+                  print('**NEW RED OUTSIDE THE KNOWN FOUR: %s**.' % name)
+              print()
+              print('This is not the known defect. Investigate before touching the expected list.')
+              sys.exit(1)
+          if wrong_shape:
+              for p in wrong_shape:
+                  print()
+                  print('**KNOWN RED CHANGED SHAPE: %s**' % p)
+              print()
+              print('It is still red, but not the way it was recorded, so the mechanism moved. Investigate before touching')
+              print('the band or the exception type.')
+              sys.exit(1)
+          print('The four recorded reds failed as recorded, and nothing else did.')
           PY
 
       - name: Save Robolectric Maven cache
@@ -302,6 +561,14 @@ jobs:
           name: unit-test-reports
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: ignore
+
+      - name: Upload arm status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-status
+          path: arm-status/
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:

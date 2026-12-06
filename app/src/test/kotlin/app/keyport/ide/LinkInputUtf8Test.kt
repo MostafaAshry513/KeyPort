@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
  * the shell received instead of the letter. Every split point of the word is tried here, including the ones that
  * cut a letter in half.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @Config(sdk = [34])
 class LinkInputUtf8Test {
     private fun pane(): Pair<TerminalPane, StringBuilder> {

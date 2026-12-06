@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
  * there is no Arabic layout to type with (only Gboard, with no Arabic subtype enabled, and adb cannot inject
  * non-ASCII), so the soft-keyboard path itself is covered only by the MANUAL row AR-SOFTKEY-HAND on the real device.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class ArabicInputTest {
