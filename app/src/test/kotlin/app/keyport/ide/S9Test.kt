@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,6 +16,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S9Test {
+
+    companion object {
+        /** A blinking cursor re-posts itself every 500 ms, so Compose never reports idle and every test in
+         *  this class waits out Espresso's 60 s timeout. The row under test does not need the blink. */
+        @BeforeClass @JvmStatic fun steadyCursor() { io.github.rosemoe.sora.widget.CodeEditor.defaultCursorBlinkPeriod = 0 }
+    }
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private fun field(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)

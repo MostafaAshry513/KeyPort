@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import org.junit.Assert.*
+import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +28,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S8Test {
+
+    companion object {
+        /** A blinking cursor re-posts itself every 500 ms, so Compose never reports idle and every test in
+         *  this class waits out Espresso's 60 s timeout. The row under test does not need the blink. */
+        @BeforeClass @JvmStatic fun steadyCursor() { io.github.rosemoe.sora.widget.CodeEditor.defaultCursorBlinkPeriod = 0 }
+    }
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun compactFindBarIsOneTightRow() {

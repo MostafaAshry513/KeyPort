@@ -193,6 +193,13 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
      * The default cursor blinking period
      */
     public static final int DEFAULT_CURSOR_BLINK_PERIOD = 500;
+
+    /**
+     * The blink period every editor starts with. Zero keeps the cursor steady, which is what the Robolectric
+     * tests need: a 500 ms runnable that re-posts itself keeps Compose from ever reporting idle, so a test
+     * that only wants to read the screen waits out Espresso's 60 s timeout instead.
+     */
+    public static int defaultCursorBlinkPeriod = DEFAULT_CURSOR_BLINK_PERIOD;
     /**
      * Draw whitespace characters before line content start
      * <strong>Whitespace here only means space and tab</strong>
@@ -599,7 +606,7 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
         handleStyle = new HandleStyleSideDrop(getContext());
         editorSearcher = new EditorSearcher(this);
         cursorAnimator = new MoveCursorAnimator(this);
-        setCursorBlinkPeriod(DEFAULT_CURSOR_BLINK_PERIOD);
+        setCursorBlinkPeriod(defaultCursorBlinkPeriod);
         anchorInfoBuilder = new CursorAnchorInfo.Builder();
 
         startedActionMode = ACTION_MODE_NONE;
