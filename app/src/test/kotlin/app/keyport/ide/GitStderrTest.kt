@@ -49,6 +49,14 @@ class GitStderrTest {
         assertEquals("Mostafa Ashry", b!!.author)
     }
 
+    @Test fun aLineThatIsNotAnEntryIsReportedNotDroppedInSilence() {
+        val seen = ArrayList<String>()
+        val ch = GitRemote.parseStatus("fatal: not a git repository (or any of the parent directories): .git\n") { seen.addAll(it) }
+        assertEquals("no entries", 0, ch.size)
+        assertEquals("the line git printed is reported once", 1, seen.size)
+        assertTrue("and it is git's own line", seen[0].startsWith("fatal:"))
+    }
+
     @Test fun aFailedCommandIsReportedNotReadAsAnEmptyTree() {
         val g = GitRemote(shell("", "fatal: not a git repository\n", exit = 128))
         var threw = false
