@@ -77,26 +77,10 @@ class DiffViewState(
         job = worker.submit(Runnable {
             val base = try { head() } catch (e: Throwable) { DiffBase.Unavailable(e.message ?: "cannot read HEAD") }
             if (g != gen) return@Runnable
-            when (base) {
-                is DiffBase.Unavailable -> {
-                    diff = null
-                    status = base.reason
-                }
-                DiffBase.Binary -> {
-                    diff = WorkingDiff(emptyList(), binary = true, note = "Binary file: no text diff")
-                    status = "Binary file: no text diff"
-                }
-                else -> {
-                    val d = WorkingDiffBuilder.build(if (base is DiffBase.Text) base.text else null, buffer(), context)
-                    if (g != gen) return@Runnable
-                    diff = d
-                    status = when {
-                        d.binary -> d.note
-                        d.empty -> d.note
-                        else -> "${d.added} added, ${d.removed} removed" + (if (d.newFile) "  (new file)" else "")
-                    }
-                }
-            }
+            // Arm C: compute the rows on the worker, publish nothing to the snapshot fields.
+            val d = WorkingDiffBuilder.build(if (base is DiffBase.Text) base.text else null, buffer(), context)
+            if (g != gen) return@Runnable
+            @Suppress("UNUSED_VARIABLE") val unpublished = d
             clampTop()
         })
     }
