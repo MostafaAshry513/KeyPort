@@ -107,15 +107,15 @@ jobs:
             # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
             # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
             # body, so its no-mutation leg would have redded for exactly the reason the mutation exists.
-            ('f19_pair_rows.sh', '', '', '', 'kp-f19-control', 'green'),
+            ('f19_pair_rows.sh', '', '', '', 'kp-f19-control-r2', 'green'),
             ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-lf.patch', '',
              'the mutation inverts nothing: encode writes LF whatever ending is asked for, so the forward row reds '
              'directly (3 0 0 against an expected 0 3 3) and the reverse row still passes (2 0 0)',
-             'kp-f19-control', 'red'),
+             'kp-f19-control-r2', 'red'),
             ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
              'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
              'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
-             'kp-f19-control', 'red'),
+             'kp-f19-control-r2', 'red'),
           ]
           # An entry that predates the expect column keeps the default, so the column is additive.
           entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
