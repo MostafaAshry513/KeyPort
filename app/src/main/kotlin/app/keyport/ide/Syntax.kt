@@ -79,7 +79,7 @@ object Syntax {
      */
     private fun loadExtraGrammars() {
         val path = "textmate/languages-extra.json"
-        val defs: List<*> = try {
+        val defs = try {
             LanguageDefinitionReader.read(path)
         } catch (e: Throwable) {
             android.util.Log.e("KeyPort", "tm: $path -> unreadable: ${e.javaClass.simpleName}: ${e.message}; its grammars are not registered")
