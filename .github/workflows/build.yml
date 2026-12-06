@@ -179,6 +179,11 @@ jobs:
           # plain JUnit and never construct this runner, so demanding a line from them would red the build for a bookkeeping
           # reason. The set comes from the tree, by the project's file-name-equals-class-name convention, and it is the same
           # set the runner gate above counts.
+          # ATTRIBUTED PER CLASS, NOT PER FILE. File-name-equals-class-name is false in four places here
+          # (ImeBridgeTest and FocusTouchTest in FocusRoutingTest.kt, S9ShellTest in S9Test.kt, S13CaretTest in
+          # S13Test.kt), and those four runner classes would be invisible to the zero-lines check. Taking every class
+          # in a file that names the runner would pull in S11PureTest, which is plain JUnit and would red the build on
+          # a false positive, so the annotation is read as belonging to the declaration that follows it.
           named = set()
           for dirpath, _, files in os.walk('app/src/test'):
               for fn in files:
@@ -188,8 +193,13 @@ jobs:
                       body = open(os.path.join(dirpath, fn), encoding='utf-8', errors='replace').read()
                   except OSError:
                       continue
-                  if 'KpRobolectricRunner::class' in body:
-                      named.add(fn[:-3])
+                  if 'KpRobolectricRunner::class' not in body:
+                      continue
+                  decls = list(re.finditer(r'(?m)^(?:internal |abstract |open )*class (\w+)', body))
+                  for i, m in enumerate(decls):
+                      seg = body[decls[i - 1].end() if i else 0:m.start()]
+                      if 'KpRobolectricRunner::class' in seg:
+                          named.add(m.group(1))
           reported = {}
           unreadable = []
           failures = []
