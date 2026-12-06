@@ -4,17 +4,11 @@
 # The soft-keyboard commitText/deleteSurroundingText path is asserted by BracketImeTest (Robolectric, InputConnection);
 # the real Gboard path is the MANUAL row BRACKET-SOFTKEY-HAND. Every device row prints geometry and IME state.
 
-APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
-mkdir -p "$OUT"; : > "$OUT/results.md"
-printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
-adb wait-for-device
-adb logcat -c
-adb logcat -v threadtime > "$OUT/logcat-full.txt" &
-LCPID=$!
+APK=${1:-}; OUT=${2:-qa-out}; PKG=app.keyport.ide
 # QA: leave the runner's geometry as we found it, on exit as well as at the end of the run, so a later script
 # never inherits 2400x1080. If the runner already carried an override we put that exact value back; we reset only
 # when it carried none, so a harness that pins its own geometry keeps it.
-ORIGSIZE=$(adb shell wm size | tr -d '\r'); ORIGDENS=$(adb shell wm density | tr -d '\r')
+if [ "${BRACKET_ROWS_LIB:-0}" = 1 ]; then ORIGSIZE=; ORIGDENS=; else ORIGSIZE=$(adb shell wm size | tr -d '\r'); ORIGDENS=$(adb shell wm density | tr -d '\r'); fi
 ORIGSIZE_OVR=$(echo "$ORIGSIZE" | sed -n 's/^Override size: *//p' | tr -d ' ')
 ORIGDENS_OVR=$(echo "$ORIGDENS" | sed -n 's/^Override density: *//p' | tr -d ' ')
 restorewm() {
@@ -85,6 +79,19 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+# F18 reads the app's own op=bracket line instead of the toast, which no dump can see. A count taken before and
+# after the chord is what separates "the server said no" from "the chord never reached the editor" - a row that
+# only checks result=none cannot tell those apart and passes on a build where the whole feature is dead.
+bcount()      { grep -c 'op=bracket' "$OUT/logcat-full.txt" 2>/dev/null || true; }
+bracketlast() { grep 'op=bracket' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | tr -d '\r'; }
+# f18_verdict before after line want-result want-detail(- for none) -> "ok" or the reason it is not ok
+f18_verdict() {
+  local before=$1 after=$2 line=$3 want=$4 wantd=$5
+  if ! [ "${after:-0}" -gt "${before:-0}" ] 2>/dev/null; then echo "chord-never-arrived before=$before after=$after"; return 1; fi
+  echo "$line" | grep -q "op=bracket result=$want " || { echo "want result=$want, line <$line>"; return 1; }
+  if [ "$wantd" != - ]; then echo "$line" | grep -q " detail=$wantd\$" || { echo "want detail=$wantd, line <$line>"; return 1; }; fi
+  echo ok; return 0
+}
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -104,6 +111,16 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
+# tools/qa/bracket_selftest.sh sources this file with BRACKET_ROWS_LIB=1 to get the helpers and the F18 predicate
+# and checks them against the shapes a passing build, a dead chord and a string-jumping build would produce.
+[ "${BRACKET_ROWS_LIB:-0}" = 1 ] && { trap - EXIT; return 0 2>/dev/null; }
+
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
@@ -114,7 +131,7 @@ rep()      { local n=$1 k=$2 i; for i in $(seq 1 $n); do adb shell input keyeven
 # navigate without the goto bar (it takes focus and may drop the keyboard): Ctrl+Home, Down N-1, Home, Right C
 at()       { adb shell input keycombination $CTRL 122; sleep 0.5; rep $(($1-1)) 20; adb shell input keyevent 122; sleep 0.3; rep $2 22; }
 devfile()  { adb exec-out cat /sdcard/Documents/kpproj/br.js > "$OUT/dev-br.js" 2>/dev/null; }
-printf '// bracket fixture %s\nvar j%s = "x";\n// k%s \ni%s(a[b]c)\nh%s word end\n\n\n' $U $U $U $U $U > /tmp/br.js
+printf '// bracket fixture %s\nvar j%s = "x";\n// k%s \ni%s(a[b]c)\nh%s word end\n\n\ns%s(p[q]r)\nt%s = "a(b"\n// u%s (v\n' $U $U $U $U $U $U $U $U > /tmp/br.js
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/br.js /sdcard/Documents/kpproj/br.js >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/br.js >/dev/null 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/br.js >/dev/null 2>&1
@@ -134,6 +151,29 @@ ctrl s; sleep 2; devfile
 PRE=$(grep -c "^i$U(a\[b\]c)\$" "$OUT/dev-br.js")
 RS=$(rotstate)
 res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "dumpsys input_method, wm size, host grep of the file pulled off the device"
+
+# ---- F18: Go to Matching Bracket, four cases, each labelled in its own row -------------------------------
+# Every case asserts the app's own op=bracket line, and case 1 must jump while 2, 3 and 4 must not: the positive
+# and the negative in one run, so the four rows cannot all pass on a build where the chord does nothing.
+B0=$(bcount); at 9 $(( ${#U} + 3 )); adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5
+B1=$(bcount); L1=$(bracketlast); V1=$(f18_verdict "$B0" "$B1" "$L1" jumped "at=9:$(( ${#U} + 7 ))")
+IME7=$(imeup && echo up || echo down); dump f18a >/dev/null 2>&1; ST1=$(status f18a); shot br-f18-same
+res BRACKET-JUMP-SAME "F18 case 1 of 4, a pair on the same line: landscape, keyboard $IME7 (must be up). On 's$U(p[q]r)' with the caret on the '[', Ctrl+Shift+\\ jumps to just after the ']' - the app writes 'op=bracket result=jumped ... detail=at=9:$(( ${#U} + 7 ))' ($V1; status after '$ST1')" $([ "$V1" = ok ] && [ "$IME7" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord; br-f18-same.png"
+
+B0=$(bcount); at 10 $(( ${#U} + 6 )); adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5
+B1=$(bcount); L2=$(bracketlast); V2=$(f18_verdict "$B0" "$B1" "$L2" none -)
+IME8=$(imeup && echo up || echo down); dump f18b >/dev/null 2>&1; ST2=$(status f18b); shot br-f18-string
+res BRACKET-JUMP-STRING "F18 case 2 of 4, a bracket inside a string: landscape, keyboard $IME8 (must be up). On 't$U = \"a(b\"' with the caret on the '(', Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none' ($V2; status after '$ST2', which must still read Ln 10). A build that jumps here writes result=jumped and fails this row while passing case 1" $([ "$V2" = ok ] && [ "$IME8" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt; br-f18-string.png"
+
+B0=$(bcount); at 11 $(( ${#U} + 5 )); adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5
+B1=$(bcount); L3=$(bracketlast); V3=$(f18_verdict "$B0" "$B1" "$L3" none -)
+IME9=$(imeup && echo up || echo down); dump f18c >/dev/null 2>&1; ST3=$(status f18c); shot br-f18-comment
+res BRACKET-JUMP-COMMENT "F18 case 3 of 4, a bracket inside a comment: landscape, keyboard $IME9 (must be up). On '// u$U (v' with the caret on the '(', Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none' ($V3; status after '$ST3', which must still read Ln 11)" $([ "$V3" = ok ] && [ "$IME9" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt; br-f18-comment.png"
+
+B0=$(bcount); at 9 0; adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5
+B1=$(bcount); L4=$(bracketlast); V4=$(f18_verdict "$B0" "$B1" "$L4" none -)
+IME10=$(imeup && echo up || echo down); dump f18d >/dev/null 2>&1; ST4=$(status f18d); shot br-f18-none
+res BRACKET-JUMP-NONE "F18 case 4 of 4, no bracket at the caret: landscape, keyboard $IME10 (must be up). On 's$U(p[q]r)' with the caret on the 's' at the start of the line, Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none' ($V4; status after '$ST4', which must still read Ln 9, Col 1)" $([ "$V4" = ok ] && [ "$IME10" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt; br-f18-none.png"
 
 # ---- AUTOCLOSE: '(' gives '()' with the caret inside, ')' types over the closer ---------------------------
 at 6 0; txt "f$U("; txt "Z"; ctrl s; sleep 2; devfile

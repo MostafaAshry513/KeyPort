@@ -3458,8 +3458,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun jumpBracket() {
         val ed = editor ?: return
         val text = ed.text.toString()
-        val t = BracketTools.jumpTarget(text, ed.cursor.left) ?: run { toast("No matching bracket"); return }
+        val line = ed.cursor.leftLine
+        val col = ed.cursor.leftColumn
+        val uri = docs.getOrNull(active)?.let { lspUri(it) } ?: ""
+        val t = BracketTools.jumpTarget(text, ed.cursor.left) ?: run { lspSay("bracket", "none", line, col, uri, text); toast("No matching bracket"); return }
         val p = ed.text.indexer.getCharPosition(t)
+        lspSay("bracket", "jumped", line, col, uri, text, "at=" + (p.line + 1) + ":" + (p.column + 1))
         ed.setSelection(p.line, p.column)
     }
 
