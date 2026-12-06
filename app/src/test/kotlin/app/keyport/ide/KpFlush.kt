@@ -21,7 +21,7 @@ import androidx.compose.runtime.snapshots.Snapshot
  */
 internal object KpFlush {
     @JvmStatic
-    fun run(name: String): String {
+    fun run(target: String): String {
         val before = pending()
         var threw: String? = null
         try {
@@ -30,7 +30,7 @@ internal object KpFlush {
             threw = e::class.java.name + ": " + e.message
         }
         val after = pending()
-        return "KPFLUSH class=$name before=$before after=$after wall=${System.currentTimeMillis()}" +
+        return "KPFLUSH target=$target before=$before after=$after wall=${System.currentTimeMillis()}" +
             (threw?.let { " threw=$it" } ?: "")
     }
 
