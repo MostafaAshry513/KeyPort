@@ -1,9 +1,9 @@
 name: KeyPort preview QA
 
+# Dispatch only. A push trigger cannot supply build_run_id/before_run_id, so a push to this branch
+# started a run that died on "Cannot read properties of undefined (reading 'build_run_id')" - a red
+# that measured nothing. Editing the harness here must not start a run.
 on:
-  push:
-    branches: [kp-preview-qa]
-    paths: ['.github/workflows/qa-preview.yml', 'tools/qa/preview_rows.sh']
   workflow_dispatch:
     inputs:
       api_level:
