@@ -219,6 +219,14 @@ Acceptance:
 Acceptance:
 - C, C++, Go, Rust, TypeScript, YAML, TOML, SQL, Dockerfile files are coloured (visual check per language)
 
+Row: `tools/qa/f13_grammar_rows.sh` (F13-GO, F13-TS, F13-YAML, F13-TOML, F13-SQL, F13-C, F13-CPP, F13-RS,
+F13-DOCKER) opens one file of each extension and reads the app's own answer instead of looking at the colouring:
+`Syntax.language()` logs `tm: <scope> -> resolved` only after `TextMateLanguage.create()` returned, and that call
+throws when the scope has no registered grammar, in which case the app logs `tm: <scope> -> not found` and then
+raises the same exception as before, so there is no silent fallback to plain text. Control:
+`tools/qa/mutations/grammars-off.patch` removes the nine extra grammars from the assets, and with
+`GRAMMAR_OFF=1` every row must fail.
+
 ### F14 Python LSP: hover, definition, references, rename, outline, format (5.9 points)
 Acceptance:
 - Alt+H hover shows docs; F12 jumps to a definition in the same file; Shift+F12 lists references
