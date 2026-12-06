@@ -1320,8 +1320,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 )
                             }
                             if (!showTerm && !squeezed) Text(
-                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
-                                else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, trunc = doc?.statusNote)
+                                else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, trunc = doc?.statusNote),
                                 color = Pal.text2,
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
