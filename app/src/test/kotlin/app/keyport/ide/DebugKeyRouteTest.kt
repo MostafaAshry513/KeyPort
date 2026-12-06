@@ -1,7 +1,7 @@
 package app.keyport.ide
 
 import android.view.KeyEvent
-import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -40,7 +40,7 @@ class DebugKeyRouteTest {
         rule.runOnUiThread {
             docsOf(a).add(d)
             val f = a.javaClass.getDeclaredField("active\$delegate").also { it.isAccessible = true }
-            (f.get(a) as MutableIntState).intValue = docsOf(a).size - 1
+            @Suppress("UNCHECKED_CAST") (f.get(a) as MutableState<Int>).value = docsOf(a).size - 1
         }
         rule.waitForIdle()
         return d
