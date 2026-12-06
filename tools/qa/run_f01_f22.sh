@@ -160,11 +160,16 @@ adb shell input keycombination $CTRL 31; sleep 1; resm R05 "Ctrl+C in shell (no 
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import re,sys
+import html,re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
+    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
+    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
+    tt = html.unescape(t.group(1)) if t else None
+    dd = html.unescape(d.group(1)) if d else None
+    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
         a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
 sys.exit(1)
 PYX
@@ -505,6 +510,15 @@ ok=1; grep -q "CRASH:" "$OUT/monkey.txt" && ok=0; res ALL "monkey 1500 random ev
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
+# EXIT STATUS. PASS 0, FAIL 1, and 2 for a run that measured nothing - settled 01:35 (census addendum: the harness was
+# built to detect failures, not its own silence). A NO-SIGNAL row, or a MANUAL row whose evidence carries NO-SIGNAL, is
+# not a product failure and never a pass: the run is invalid. Enforced here, in the script's own gate, because a
+# workflow shell line is exactly what did not run on qa-control-builds. This script writes no SKIP rows; if it ever
+# does, a skip that its declared population does not expect exits 2 on the same line.
 # #71: a FAIL row must fail the job
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; exit 2; fi
+# A run that consists of nothing but MANUAL and NO-CONTROL rows cannot prove anything, whatever its exit status would
+# otherwise be. Zero PASS rows is invalid, not green.
+if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi
 exit 0

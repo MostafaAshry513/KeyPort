@@ -97,6 +97,14 @@ holds the all-pass results, while `...-1` (id 16014623889) holds the mutated run
 meaning, and the ids are the reverse of the indices. A verdict read by name alone would have concluded that the mutation
 reddened nothing. What settles it is the artifact's own `results.md` and the job that uploaded it, not the name.
 
+## 10. An example cites a line so it can be read tonight, and a name so it can be found tomorrow
+Every example in this file that cites a line also names the thing at that line - a function, a row id, a helper -
+because the coordinate drifts and the name does not: the write-proof rule points at F19's windows-1252 row and the
+EOLBYTES helper rather than at a line in run_f01_f22.sh, and the restore example points at
+`HotStore.restoredEncoding` and `Persist.Meta` rather than at a MainActivity line, which moved twice tonight. A
+citation whose subject cannot be found again from what is written beside it is a dead citation, and keeping it alive
+costs one noun.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
