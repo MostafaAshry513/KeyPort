@@ -1849,9 +1849,6 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_F6) { focusNextPart(if (event.isShiftPressed) -1 else 1); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN) when (event.keyCode) {
             KeyEvent.KEYCODE_F12 -> { if (event.isShiftPressed) lspReferences() else lspDefinition(); return true }
-            // F9 is a default keymap binding but single-chord defaults are not dispatched (reloadKeymap keeps only
-            // user and multi-chord bindings), so the debug keys are routed here, next to the other function keys.
-            KeyEvent.KEYCODE_F9 -> { if (!event.isCtrlPressed && !event.isAltPressed) { toggleBreakpoint(); return true } }
             KeyEvent.KEYCODE_F5 -> { if (event.isCtrlPressed) debugCurrentFile() else if (event.isShiftPressed) rerunLast() else runCurrentFile(); return true }
             KeyEvent.KEYCODE_F8 -> { showTerminalErrors(); return true }
             KeyEvent.KEYCODE_F2 -> { lspRename(); return true }
