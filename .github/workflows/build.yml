@@ -122,7 +122,10 @@ jobs:
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
           # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
           # script reads, so the constant carries its population and can be re-derived from that run at any time.
-          EXPECTED_CLASSES = 66
+          # A floor, not an equality: the suite reports 67 TEST-*.xml classes (run 47676260248), and a floor of 66
+          # cannot notice a single class going missing. Do not turn this into an equality - an equality breaks on
+          # every legitimate test addition, and the next person to hit it loosens the check.
+          EXPECTED_CLASSES = 67
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
