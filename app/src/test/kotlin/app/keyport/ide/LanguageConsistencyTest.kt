@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
@@ -11,9 +12,15 @@ import org.junit.Test
  * the functions agree with each other for the same file, which is the property that has no check at all.
  */
 class LanguageConsistencyTest {
-    @Test fun rubyIsCommentedWithHashByBothTables() {
-        assertEquals("#", SnippetEngine.lineComment("a.rb"))
-        assertEquals("# ", EditOps.commentPrefix("source.ruby"))
+    /**
+     * Ruby was the case that looked like "one table right, one wrong". It is neither: no ruby grammar ships in
+     * assets/textmate, so there is no spec, and the honest answer from both consumers is "no comment token".
+     * SnippetEngine's "#" was a guess by extension for a language the app cannot even highlight.
+     */
+    @Test fun anUnsupportedLanguageGetsNoCommentTokenFromEitherConsumer() {
+        assertNull(Languages.forFile("a.rb"))
+        assertEquals("", SnippetEngine.lineComment("a.rb"))
+        assertNull(EditOps.commentPrefix("source.ruby"))
     }
 
     @Test fun dockerfileIsCommentedWithHashByBothTables() {
