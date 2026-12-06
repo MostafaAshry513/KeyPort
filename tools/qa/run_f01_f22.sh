@@ -310,8 +310,21 @@ CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete; key enter; sleep 1
 G=$(texts s80 | grep -c 'os.getcwd'); res F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" $([ "$G" -gt 0 ] && echo 1 || echo 0) "os.getcwd nodes: $G"
 # F11 diagnostics (pyflakes) + Problems list
-saf_open d.py 4; sleep 8; cshift m; sleep 3; shot 81-problems; P=$(texts s81 | grep -ci 'undefined')
-res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$P" -gt 0 ] && echo 1 || echo 0) "undefined nodes: $P"
+saf_open d.py 4; sleep 8; cshift m; sleep 3; shot 81-problems
+# A problems row renders as "E <line>:<col>  <message>", so the count cannot be satisfied by the source text on screen.
+P=$(grep -cE 'text="E [0-9]+:[0-9]+.*undefined' "$OUT/s81.xml")
+res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$P" -gt 0 ] && echo 1 || echo 0) "problem rows: $P"
+# F11 local diagnostics, JSON and brackets. Both messages are produced by the checker and appear nowhere in the file,
+# so a dead dispatch cannot satisfy them: before the language table landed, Diagnostics.check returned emptyList()
+# for every file and these two rows were the only thing that would have said so.
+dl broken.json '{"a": }\n'
+saf_open broken.json 6; adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97a-problems-json; texts s97a >/dev/null
+PJ=$(grep -cE 'text="E [0-9]+:[0-9]+ +Missing value' "$OUT/s97a.xml")
+res F11 "broken JSON raises a problem: Problems shows 'Missing value', which is not in the source" $([ "$PJ" -gt 0 ] && echo 1 || echo 0) "problem rows: $PJ; see 97a-problems-json.png"
+dl broken.kt 'fun f() {\n  println(1)\n'
+saf_open broken.kt 6; adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97b-problems-bracket; texts s97b >/dev/null
+PB=$(grep -c "never closed" "$OUT/s97b.xml")
+res F11 "unclosed bracket raises a problem: Problems says \"'{' is never closed\"" $([ "$PB" -gt 0 ] && echo 1 || echo 0) "message nodes: $PB; see 97b-problems-bracket.png"
 # F14 hover / definition / rename on f.py (caret on hello at line 3)
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
 H=$(texts s82 | grep -c 'Esc closes'); res F14 "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H"
