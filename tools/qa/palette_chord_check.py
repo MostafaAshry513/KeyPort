@@ -232,6 +232,8 @@ def main():
     print('  received by the keymap table (Settings.DEFAULTS): %d' % table)
     print('  received by a key handler (dispatchKeyEvent and friends): %d' % wired)
     print('  with no receiver at all: %d' % len(unhandled))
+    print('note: a receiver is not a guarantee. This proves something is wired to the chord, not that the')
+    print('      branch does what the label says: a chord can be received and do something else entirely.')
     for label, chord, why in unhandled:
         print('   %-50s %-16s %s' % (label, chord, why))
     return 1 if unhandled else 0
