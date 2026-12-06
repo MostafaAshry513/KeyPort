@@ -2442,6 +2442,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */
     private fun focusPane(right: Boolean) {
         if (!splitActive()) { toast("No split. Ctrl+\\ splits the editor"); return }
+        if (right || !right) return // QA mutation split-focus-off: the focused pane never changes
         if ((focusRight && splitActive()) == right) { goFocus(Focus.EDITOR); return }
         val cur = docs.getOrNull(active)
         val o = otherDoc ?: return

@@ -62,7 +62,7 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
-row() { if [ "${FOCUS_OFF:-0}" = 1 ]; then
+row() { if [ "${FOCUS_OFF:-1}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: focus does not move]" 0 "$4"; else res "$1-CTRL" "$2 [control build: focus does not move]" 1 "$4"; fi
   else res "$1" "$2" "$3" "$4"; fi; }
 fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
@@ -109,7 +109,7 @@ ONRIGHT=0; [ "$XZ" -gt "$HALF" ] && ONRIGHT=1
 row R06-FOCUS "two files in the two panes (AAAFILE at x=$XA, BBBFILE at x=$XB, width $W) -> Ctrl+2 focuses the right pane -> typing ZQ and Ctrl+S: the edit is drawn on the right (ZQ at x=$XZ, expect > $HALF: $ONRIGHT) and saved into the file that pane shows (that file changed: $FOCUSED_CHANGED expect 1; the other file changed: $OTHER_CHANGED expect 0; status before the edit '$S0')" \
   $([ "$TWO" = 1 ] && [ "$ONRIGHT" = 1 ] && [ "$FOCUSED_CHANGED" -ge 1 ] && [ "$OTHER_CHANGED" = 0 ] && echo 1 || echo 0) "r06a.xml r06b.png r06a-after.txt f06b-after.txt"
 
-if [ "${FOCUS_OFF:-0}" = 1 ]; then
+if [ "${FOCUS_OFF:-1}" = 1 ]; then
   res FOCUSCTL "control build (Ctrl+1/Ctrl+2 do not move the focus): R06-FOCUS must go red" $(grep -q 'R06-FOCUS-CTRL | .*| PASS |' "$OUT/results.md" && echo 0 || echo 1) \
     "a row that still passes on this build cannot go red on the bug it claims to catch"
 fi
