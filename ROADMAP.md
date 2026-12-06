@@ -124,11 +124,11 @@ Weights come from the effort model above and sum to 100. "Built" is the release 
 | R08 | Keymap dispatcher and user keybindings.json | 3.5 | v0.26 | v0.28.3, QA 2026-11-29 run 46247751206 |
 | R09 | Replace in files, regex search | 1.4 | v0.27 | v0.28.1, QA 2026-11-29 run 46242639519 |
 | R10 | Tasks and run configs | 1.9 | v0.28 | - |
-| R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.1 | - | - |
+| R11 | Git depth: stage/unstage, gutter marks, blame, branches | 4.1 | v0.29.1, gutter marks and git panel (kp-gutter c67b0ad, build 46917344532; GIT-WRAP-CLIP run 46954008721); stage/unstage, blame and branches not built | - |
 | R12 | LSP for TypeScript, Go, Kotlin over SSH | 7.1 | v0.28.5 | v0.28.5, QA 2026-12-04 r12_rows run 47231171922 (9/9 PASS, build 47231060456 @ cafe2b0; Kotlin leg unproven) |
-| R13 | Code folding and breadcrumbs | 2.8 | - | - |
-| R14 | Debugging basics | 1.9 | - | - |
-| R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.5 | - | - |
+| R13 | Code folding and breadcrumbs | 2.8 | v0.29.1, folding (FoldState, FoldingLayout, fold_rows FOLD0-FOLD14, gate 47283176958 20 PASS); breadcrumb (Breadcrumb.kt) has no asserting row | - |
+| R14 | Debugging basics | 1.9 | v0.29.1, pdb key routing (DebugKeys) and breakpoint toggle (F9, KpEditor.drawBreakpoints); no device row | - |
+| R15 | Arabic text, RTL, IME, tablet and foldable layout | 3.5 | v0.29.1, arabic_ime_rows run 47294583416 (AR-SOFTKEY-HAND manual) and tablet_rows run 47284656267 | - |
 | R16 | Performance and stability pass | 3.0 | - | - |
 | R17 | Final acceptance | 2.0 | - | - |
 
