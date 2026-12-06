@@ -28,8 +28,9 @@ class KpFlushingRobolectricRunner(testClass: Class<*>) : RobolectricTestRunner(t
         // class - and this runner is defined by the host. bootstrappedClass returns the sandbox-loaded equivalent, so
         // the invoked run() is sandbox code and its own reference to Snapshot resolves through the sandbox loader.
         try {
-            val cl = sandbox.bootstrappedClass(KpFlush::class.java)
-            cl.getMethod("run", String::class.java).invoke(null, method.declaringClass.simpleName)
+            val cl: Class<*> = sandbox.bootstrappedClass<Any>(KpFlush::class.java)
+            val label = try { getTestClass().javaClass.simpleName } catch (e: Throwable) { method.name }
+            cl.getMethod("run", String::class.java).invoke(null, label)
         } catch (e: Throwable) {
             println("KPFLUSH_RUNNER_FAILED ${e::class.java.name}: ${e.message}")
         }
