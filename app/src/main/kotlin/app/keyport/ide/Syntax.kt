@@ -23,26 +23,6 @@ object Syntax {
     val themes = Settings.THEMES
     val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark")
 
-    private val extToScope = mapOf(
-        "py" to "source.python", "pyw" to "source.python",
-        "kt" to "source.kotlin", "kts" to "source.kotlin",
-        "java" to "source.java",
-        "js" to "source.js", "mjs" to "source.js", "cjs" to "source.js",
-        "json" to "source.json",
-        "xml" to "text.xml", "svg" to "text.xml",
-        "html" to "text.html.basic", "htm" to "text.html.basic",
-        "css" to "source.css",
-        "md" to "text.html.markdown", "markdown" to "text.html.markdown",
-        "c" to "source.c", "h" to "source.c",
-        "cpp" to "source.cpp", "cc" to "source.cpp", "cxx" to "source.cpp", "c++" to "source.cpp",
-        "hpp" to "source.cpp", "hh" to "source.cpp", "hxx" to "source.cpp", "h++" to "source.cpp", "ino" to "source.cpp",
-        "go" to "source.go", "rs" to "source.rust",
-        "ts" to "source.ts", "mts" to "source.ts", "cts" to "source.ts",
-        "yaml" to "source.yaml", "yml" to "source.yaml", "toml" to "source.toml",
-        "sql" to "source.sql", "dockerfile" to "source.dockerfile",
-        "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
-    )
-
     private var appCtx: Context? = null
     private val loadedThemes = HashSet<String>()
 
@@ -82,7 +62,7 @@ object Syntax {
     fun colorScheme(): EditorColorScheme = TextMateColorScheme.create(ThemeRegistry.getInstance())
 
     /** Every TextMate scope a file name can produce. The diagnostics coverage test walks this. */
-    fun scopes(): Set<String> = extToScope.values.toSet()
+    fun scopes(): Set<String> = SyntaxMap.extToScope.values.toSet()
 
     /**
      * The bare language id Diagnostics.check dispatches on, derived from [extToScope] rather than kept in a second
@@ -90,42 +70,14 @@ object Syntax {
      * the canonical extension the map already gives it, which is why "source.rust" lands on "rs" and not "rust" -
      * the checker spells Rust "rs", and stripping the scope's last segment would have missed it.
      */
-    fun langIdFor(scope: String?): String? {
-        val s = scope?.trim()?.lowercase().orEmpty()
-        if (s.isEmpty()) return null
-        if (!s.contains('.')) return s
-        return extToScope.entries.firstOrNull { it.value == s }?.key ?: s.substringAfterLast('.')
-    }
+    /** See [SyntaxMap.langIdFor]: the table lives there so it can be checked on the JVM. */
+    fun langIdFor(scope: String?): String? = SyntaxMap.langIdFor(scope)
 
-    fun scopeFor(fileName: String): String? {
-        if (fileName == "Dockerfile" || fileName == "Containerfile" || fileName.startsWith("Dockerfile.")) return "source.dockerfile"
-        if (fileName == "Cargo.lock" || fileName == "Pipfile") return "source.toml"
-        val ext = fileName.substringAfterLast('.', "").lowercase()
-        return extToScope[ext]
-    }
+    /** See [SyntaxMap.scopeFor]: the table lives there so it can be checked on the JVM. */
+    fun scopeFor(fileName: String): String? = SyntaxMap.scopeFor(fileName)
 
-    fun languageName(scope: String?): String = when (scope) {
-        "source.python" -> "Python"
-        "source.kotlin" -> "Kotlin"
-        "source.java" -> "Java"
-        "source.js" -> "JavaScript"
-        "source.json" -> "JSON"
-        "text.xml" -> "XML"
-        "text.html.basic" -> "HTML"
-        "source.css" -> "CSS"
-        "text.html.markdown" -> "Markdown"
-        "source.shell" -> "Shell"
-        "source.c" -> "C"
-        "source.cpp" -> "C++"
-        "source.go" -> "Go"
-        "source.rust" -> "Rust"
-        "source.ts" -> "TypeScript"
-        "source.yaml" -> "YAML"
-        "source.toml" -> "TOML"
-        "source.sql" -> "SQL"
-        "source.dockerfile" -> "Dockerfile"
-        else -> "Plain text"
-    }
+    /** See [SyntaxMap.languageName]: the table lives there so it can be checked on the JVM. */
+    fun languageName(scope: String?): String = SyntaxMap.languageName(scope)
 
     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {
         if (scope == null) return EmptyLanguage()
