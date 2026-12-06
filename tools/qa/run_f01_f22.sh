@@ -546,10 +546,15 @@ ok=1; grep -q "CRASH:" "$OUT/monkey.txt" && ok=0; res ALL "monkey 1500 random ev
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
+# EXIT STATUS. PASS 0, FAIL 1, and 2 for a run that measured nothing - settled 01:35 (census addendum: the harness was
+# built to detect failures, not its own silence). A NO-SIGNAL row, or a MANUAL row whose evidence carries NO-SIGNAL, is
+# not a product failure and never a pass: the run is invalid. Enforced here, in the script's own gate, because a
+# workflow shell line is exactly what did not run on qa-control-builds. This script writes no SKIP rows; if it ever
+# does, a skip that its declared population does not expect exits 2 on the same line.
 # #71: a FAIL row must fail the job
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
-# A NO-SIGNAL row measured nothing: not a product failure, and never a pass. Exit 2 so a run whose rows could not reach
-# their subject can never be read as green - the F19 line-ending pair's three NO-SIGNAL branches are exactly that shape,
-# and before this gate the job exited 0 with them sitting in the file.
 if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; exit 2; fi
+# A run that consists of nothing but MANUAL and NO-CONTROL rows cannot prove anything, whatever its exit status would
+# otherwise be. Zero PASS rows is invalid, not green.
+if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi
 exit 0
