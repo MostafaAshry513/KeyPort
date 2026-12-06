@@ -94,5 +94,12 @@ class KpRobolectricRunner(testClass: Class<*>) : RobolectricTestRunner(testClass
         }
         record("KPRUNNER class=$fqcn method=${method.name}")
         flushLine?.let { record(it) }
+        // THE LOOP HOOK: a flush that runs between two isIdleNow calls, not before the rules are built.
+        try {
+            val idle: Class<*> = sandbox.bootstrappedClass<Any>(KpFlushIdle::class.java)
+            idle.getMethod("arm").invoke(null)
+        } catch (e: Throwable) {
+            record("KPRUNNER_ARM_FAILED ${e::class.java.name}: ${e.message}")
+        }
     }
 }
