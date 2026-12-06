@@ -29,12 +29,13 @@ sealed class DiffBase {
 }
 
 /**
- * State of the read-only diff pane: the rows for one file, where the view is scrolled, and the keys that move it.
+ * State of the diff pane: the rows for one file, where the view is scrolled, and the keys that move it.
  *
- * [head] runs off the UI thread and returns the text git has in HEAD for [path]; [buffer] is the live editor text,
- * so a refresh always diffs what is on screen against HEAD. Keys: j/k or up/down scroll, PgUp/PgDn, Home/End,
- * h/l or left/right pan a line wider than the screen, n next change, N previous change, Ctrl+R re-reads HEAD,
- * Esc or q closes.
+ * [head] runs off the UI thread and returns the base text for [path] (HEAD for a read-only pane, the index when the
+ * pane stages hunks); [buffer] is the other side, the live editor text or the file on disk. Keys: j/k or up/down
+ * scroll, PgUp/PgDn, Home/End, h/l or left/right pan a line wider than the screen, n next change, N previous change,
+ * Ctrl+R re-reads the base, Esc or q closes. When [applyBlock] is set, Enter stages (or unstages) the change block
+ * under the view, which is the whole point of the pane R11a opens from the git panel.
  */
 class DiffViewState(
     val title: String,
@@ -42,6 +43,10 @@ class DiffViewState(
     private val head: () -> DiffBase,
     private val buffer: () -> String,
     private val context: Int = WorkingDiffBuilder.DEFAULT_CONTEXT,
+    /** Stages or unstages the change block anchored at a new-file line, and returns what git said. Null: read-only. */
+    private val applyBlock: ((anchorNewLine: Int) -> String)? = null,
+    /** The verb Enter performs, for the footer: "stage" or "unstage". */
+    private val applyVerb: String = "stage",
 ) {
     var diff by mutableStateOf<WorkingDiff?>(null)
         private set
@@ -51,6 +56,11 @@ class DiffViewState(
     var col by mutableIntStateOf(0)   // horizontal pan in characters, for a line wider than the screen
     var rows by mutableIntStateOf(30)
     var closeRequested by mutableStateOf(false)
+    /** What the last Enter did, in the footer: git's own words when it refused, so a no-op never looks like success. */
+    var message by mutableStateOf("")
+        private set
+    /** The footer's Enter hint, empty for a read-only pane. */
+    val applyHint: String get() = if (applyBlock == null) "" else "Enter ${applyVerb}s this hunk"
     private var gen = 0
 
     init { reload() }
@@ -114,6 +124,21 @@ class DiffViewState(
         clampTop()
     }
 
+    /**
+     * Enter: hand the change block under the view to [applyBlock] and re-read the base, so the pane shows what is
+     * left. With the view on context between two blocks there is nothing to apply, and the footer says so rather
+     * than acting on the nearest change.
+     */
+    private fun applyCurrentBlock() {
+        val apply = applyBlock ?: return
+        val d = diff ?: return
+        val b = d.blockAt(top)
+        if (b == null) { message = "put the view on a change (n / N) to ${applyVerb} it"; return }
+        val line = d.anchorOf(b)
+        message = apply(line).lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80) ?: ""
+        reload()
+    }
+
     /** How far the widest row can be panned, so h/l never walks past the end of the longest line. */
     fun maxCol(): Int = maxOf(0, (diff?.rows?.maxOfOrNull { it.text.length } ?: 0) - 8)
 
@@ -136,6 +161,7 @@ class DiffViewState(
             KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_DPAD_RIGHT -> col = (col + 8).coerceAtMost(maxCol())
             KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_DPAD_LEFT -> col = (col - 8).coerceAtLeast(0)
             KeyEvent.KEYCODE_N -> diff?.nextChange(top, forward = !e.isShiftPressed)?.let { jump(it) }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> applyCurrentBlock()
         }
         return true
     }
@@ -230,7 +256,9 @@ object DiffView {
                 val note = if (d != null && d.rows.isNotEmpty()) d.note else ""
                 val pos = d?.blockAt(s.top)
                 Text(
-                    (if (pos != null) "change ${pos.index}/${pos.count}   " else "") + (if (note.isNotEmpty()) "$note   " else "") + "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
+                    (if (pos != null) "change ${pos.index}/${pos.count}   " else "") + (if (note.isNotEmpty()) "$note   " else "") +
+                        (if (s.applyHint.isNotEmpty()) "${s.applyHint}   " else "") + (if (s.message.isNotEmpty()) "${s.message}   " else "") +
+                        "j/k PgUp/PgDn Home/End  h/l pan  n next change  N previous  Ctrl+R refresh  Esc close",
                     color = Pal.hi, fontSize = 11.sp, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                 )
