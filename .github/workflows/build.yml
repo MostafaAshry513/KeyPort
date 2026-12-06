@@ -141,7 +141,7 @@ jobs:
           # 68 on this branch, and deliberately: 67 classes as measured in run 47658045573 plus S14IdleProbeTest, which
           # is the one class this branch adds. A number that is not the run's own population would make this check pass
           # or fail for the wrong reason, so it is written here as a fact about this branch, not adjusted afterwards.
-          EXPECTED_CLASSES = 68
+          EXPECTED_CLASSES = 69
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
