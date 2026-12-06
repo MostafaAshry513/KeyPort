@@ -1,0 +1,81 @@
+diff --git a/app/src/main/assets/textmate/languages-extra.json b/app/src/main/assets/textmate/languages-extra.json
+deleted file mode 100644
+index c52e216..0000000
+--- a/app/src/main/assets/textmate/languages-extra.json
++++ /dev/null
+@@ -1,74 +0,0 @@
+-{
+- "languages": [
+-  {
+-   "grammar": "textmate/languages-extra/c/c.tmLanguage.json",
+-   "name": "c",
+-   "scopeName": "source.c"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/cpp/cpp.tmLanguage.json",
+-   "name": "cpp",
+-   "scopeName": "source.cpp"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/go/go.tmLanguage.json",
+-   "name": "go",
+-   "scopeName": "source.go"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/rust/rust.tmLanguage.json",
+-   "name": "rust",
+-   "scopeName": "source.rust"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/typescript/TypeScript.tmLanguage.json",
+-   "name": "typescript",
+-   "scopeName": "source.ts"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/yaml/yaml.tmLanguage.json",
+-   "name": "yaml",
+-   "scopeName": "source.yaml"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/yaml/yaml-1.0.tmLanguage.json",
+-   "name": "yaml-1.0",
+-   "scopeName": "source.yaml.1.0"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/yaml/yaml-1.1.tmLanguage.json",
+-   "name": "yaml-1.1",
+-   "scopeName": "source.yaml.1.1"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/yaml/yaml-1.2.tmLanguage.json",
+-   "name": "yaml-1.2",
+-   "scopeName": "source.yaml.1.2"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/yaml/yaml-1.3.tmLanguage.json",
+-   "name": "yaml-1.3",
+-   "scopeName": "source.yaml.1.3"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/yaml/yaml-embedded.tmLanguage.json",
+-   "name": "yaml-embedded",
+-   "scopeName": "source.yaml.embedded"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/toml/toml.tmLanguage.json",
+-   "name": "toml",
+-   "scopeName": "source.toml"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/sql/sql.tmLanguage.json",
+-   "name": "sql",
+-   "scopeName": "source.sql"
+-  },
+-  {
+-   "grammar": "textmate/languages-extra/dockerfile/docker.tmLanguage.json",
+-   "name": "dockerfile",
+-   "scopeName": "source.dockerfile"
+-  }
+- ]
+-}
+\ No newline at end of file
