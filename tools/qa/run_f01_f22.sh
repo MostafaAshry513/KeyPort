@@ -57,7 +57,8 @@ fresh clear; shot 01-launch
 S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 res F01 "clean start shows editor with status bar" $ok "status bar: ${S:-none}"
 logwait "KeyPort : python: runtime ready" 60; ok=$?; ok=$((1-ok))
-res F21 "logcat tag KeyPort emits (python runtime ready)" $ok "$(grep -c ' KeyPort ' "$OUT/logcat-full.txt") KeyPort lines"
+KP=$(grep -m1 'KeyPort : python: runtime ready' "$OUT/logcat-full.txt" | cut -c1-110)
+res F21 "logcat tag KeyPort emits (python runtime ready)" $ok "${KP:-not seen in logcat}"
 ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
 res F21 "the emulator runs an x86_64 APK (ro.product.cpu.abi = '$ABI')" $([ "$ABI" = "x86_64" ] && echo 1 || echo 0) "abi: $ABI"
 
@@ -253,6 +254,7 @@ cshift g; sleep 5; shot 54-git; G=$(texts s54 | grep -c 'tracked.txt'); key esc
 res F13 "Ctrl+Shift+G lists changed file tracked.txt (remote git, same session as SFTP)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "tracked.txt nodes: $G; $(texts s54 | grep -m1 'Failed' | cut -c1-80)"
 adb shell input keycombination $ALT ${K[e]}; sleep 4; shot 53-remote-tree; N=$(texts s53 | grep -c 'crlf.txt')
 res R04 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $N"
+
 
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"
