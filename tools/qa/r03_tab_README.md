@@ -16,12 +16,21 @@ New files only: `r03_tab_rows.sh`, `r03_tab_assert.py`, `r03_tab_assert_test.py`
 
 ## The control
 
-There is no mutation build for these: `tools/qa/mutations/` has nothing that turns tree operations into no-ops.
-The precondition is the control, and it is asserted rather than assumed - the rename prompt must name the
-selected file, the folder's child must be visible before the refresh, the delete prompt must name the file. A
-build that does nothing leaves the tab stale, the child missing, or the wrong prompt on screen, and the row goes
-red with the precondition named in its evidence. The next thing worth adding is a `tree-noop.patch` that makes
-`treeRename` and `delete` return early, which would let all three go red against a deliberately broken build.
+`tools/qa/mutations/tree-noop.patch` is the build these rows must go red on. Three hunks, one per row:
+
+| Hunk | Row it turns red | How it shows |
+| --- | --- | --- |
+| `treeRename` returns early | R03-TABRENAME | no rename prompt, so the tab keeps the old name |
+| `treeDelete` returns early | R03-DELOPEN | no delete prompt, and the file is still on disk |
+| `refresh` drops the expanded set | R03-EXPAND | the expanded folder's child disappears from the tree |
+
+Applicability is proven with `git apply --check` against 4860fbd. It is not compiled here; the always-true
+condition is the idiom `split-focus-off.patch` already uses, so it is a warning in this project rather than an
+error, and a compile problem would surface at the runner as a build error.
+
+The precondition is a second, cheaper control and it is asserted rather than assumed: the rename prompt must name
+the selected file, the folder's child must be visible before the refresh, the delete prompt must name the file.
+A precondition proves the setup; only the mutation build proves the row can fail for the reason it exists.
 
 ## Self-test
 
