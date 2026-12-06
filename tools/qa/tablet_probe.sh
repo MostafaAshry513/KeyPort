@@ -106,7 +106,7 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15; for i in 1 2 3; d
 GRANT=0
 for try in 1 2 3; do
   ctrl b; sleep 1
-  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
   tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts g$try >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/g$try.xml" && { GRANT=1; break; }
 done

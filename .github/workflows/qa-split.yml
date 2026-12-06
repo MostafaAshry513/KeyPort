@@ -81,7 +81,7 @@ jobs:
       - run: if [ -f apk-old.zip ]; then unzip -o apk-old.zip -d apk-old && ls -la apk-old; fi
 
       - name: Get release APK for debug-flag checks
-        if: ${{ inputs.script == 'qa_release.sh' }}
+        if: ${{ contains(fromJSON('["qa_release.sh","head_frames.sh"]'), inputs.script) }}
         uses: actions/github-script@v7
         with:
           script: |
@@ -97,6 +97,12 @@ jobs:
             fs.writeFileSync('apk-rel.zip', Buffer.from(z.data));
       - run: if [ -f apk-rel.zip ]; then unzip -o apk-rel.zip -d apk-rel && ls -la apk-rel; fi
 
+      - name: ffmpeg and ffprobe for the frame measurement
+        if: ${{ inputs.script == 'head_frames.sh' }}
+        run: |
+          sudo apt-get install -y -qq ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+          ffmpeg -version | head -1; ffprobe -version | head -1
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -105,7 +111,7 @@ jobs:
       # Only scripts with remote rows need this sshd (run_f01_f22.sh, split_rows.sh); local-only scripts skip the install.
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
         if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh"]'), inputs.script || 'split_rows.sh')
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","bracket_rows.sh","gap_rows.sh","completion_ime_rows.sh","merged_flip_rows.sh","fling_probe.sh","gate_walk.sh"]'), inputs.script || 'split_rows.sh')
         run: |
           sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
           sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
@@ -167,15 +173,34 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/${{ inputs.script || 'split_rows.sh' }} apk/app-debug.apk split-out
-
-      # The results file is what QA rules on and what the fix owner quotes; without the build it was run
-      # against, a PASS cannot be tied to a build (and after a history rewrite every SHA in the prose moves).
+          script: >
+            APK=apk/app-debug.apk; if [ "${{ inputs.script }}" = "head_frames.sh" ]; then APK=apk-rel/app-release.apk; fi;
+            bash tools/qa/${{ inputs.script || 'split_rows.sh' }} "$APK" split-out; rc=$?;
+            mkdir -p split-out; printf '%s' "$APK" > split-out/installed-apk.txt;
+            if [ -f split-out/results.md ]; then adb shell dumpsys package app.keyport.ide 2>/dev/null | grep -m1 versionCode | tr -d '\r' | sed 's/^ */Installed on the device: /' >> split-out/results.md; fi;
+            exit $rc
       - name: Anchor the results to the tested build
         if: always()
         run: |
           f=split-out/results.md
-          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+          if [ -f "$f" ]; then
+            printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
+            # The bytes this run actually installed, so the row set cannot be tied to a different build later.
+            # The emulator step writes the APK path it used to split-out/installed-apk.txt, so this line follows
+            # the file that was installed rather than a glob of the download dir - which named the debug APK on
+            # a run that installed the release one. A script that hashes its own APK writes its own line, and
+            # then this one is skipped instead of printing a second, possibly different, answer.
+            if ! grep -q '^Tested APK (' "$f"; then
+              if [ -f split-out/installed-apk.txt ]; then
+                a=$(cat split-out/installed-apk.txt)
+                [ -f "$a" ] && printf 'Tested APK: %s %s bytes sha256 %s\n' "$(basename "$a")" "$(stat -c%s "$a")" "$(sha256sum "$a" | cut -d' ' -f1)" >> "$f"
+              else
+                for a in apk/*.apk; do
+                  [ -f "$a" ] && printf 'Tested APK: %s %s bytes sha256 %s\n' "$(basename "$a")" "$(stat -c%s "$a")" "$(sha256sum "$a" | cut -d' ' -f1)" >> "$f"
+                done
+              fi
+            fi
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

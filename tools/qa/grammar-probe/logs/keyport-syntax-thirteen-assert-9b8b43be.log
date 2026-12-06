@@ -1,0 +1,13 @@
+PASS | CLEAN-LOADS-ALL | loaded 9, failed 0
+PASS | DROP-FILE-ONE-LOST | loaded 8, failed 1
+PASS | DROP-FILE-LOGGED | logged 1
+PASS | DROP-SCOPE-ONE-LOST | loaded 8, failed 1
+PASS | DROP-SCOPE-LOGGED | logged 1
+PASS | INDEX-MISSING-LOGGED | logged 1 (green: flip KR=0)
+PASS | INDEX-CORRUPT-LOGGED | logged 1 (green: flip KR=0)
+PASS | LANGCONF-MISSING-LOGGED | logged 1; css still loaded: 3 (green: flip KR=0)
+PASS | INDEX-MISSING-TEXT | log has: did not load: index file not found
+PASS | INDEX-MALFORMED-TEXT | log has: index is not valid JSON
+PASS | INDEX-NOLANGS-TEXT | log has: index has no languages list
+PASS | LANGCONF-TEXT | log has: is missing, so it highlights but does not fold
+FAIL count: 0 (KNOWN-RED rows are not PASS)

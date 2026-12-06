@@ -65,6 +65,7 @@ fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsy
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # dismiss the app's all-files prompt once, never tap its Allow
 
 # ---------------------------------------------------------------------------------------------
 # tablet_rows.sh - R15 tablet width and split-screen rows (kp-tablet).
@@ -101,8 +102,8 @@ want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 openf() { want_open; sleep 1; tapt tt '^ *lt\.py$'; sleep 3
   for i in $(seq 1 6); do texts "of$i" >/dev/null 2>&1; grep -q 'lt\.py' "$OUT/of$i.xml" && return 0; sleep 1; done
   return 1; }
-safopen() { cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
-  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; }
+safopen() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2
+  tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf; }
 splitkey() { adb shell input keycombination $CTRL 73; sleep 2; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }

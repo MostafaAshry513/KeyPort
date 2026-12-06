@@ -257,8 +257,8 @@ adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documen
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
 for try in 1 2 3; do
-  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
-  texts openchk >/dev/null 2>&1; grep -q 'kpproj' "$OUT/openchk.xml" && break
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 tapt t '^ *sp.py$'; sleep 3; want_close
 if want PY; then
@@ -279,7 +279,7 @@ adb shell input keyevent 66; sleep 1.2; shot accept-pyok-after; LA=$(status apok
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PYK1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK=$(( ${PYK1:-0} + ${PYK2:-0} ))
 PYKE=0; want PY && PYKE=$((PYKE+1)); want PYOK && PYKE=$((PYKE+1))   # saved A.mro|A.one lines = the PY rows this shard ran
-res ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s (accept-pyok-before.png: fresh jedi list) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one lines=$PYK, expect $PYKE)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYK" = "$PYKE" ] && echo 1 || echo 0) "see accept-pyok-before.png accept-pyok-after.png"
+res ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s (accept-pyok-before.png: fresh jedi list) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one lines=$PYK, expect $PYKE)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYK" = "$PYKE" ] && echo 1 || echo 0) "see accept-pyok-before.png accept-pyok-after.png"
 fi
 if want PYZ; then
 # keys: Ctrl+End, Enter, A, period, z, [wait 2s, frame], Enter, [frame]

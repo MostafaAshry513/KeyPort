@@ -60,8 +60,8 @@ for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
 
 # open kptree via the SAF picker (retry: the picker sometimes lands on the locked root)
 for try in 1 2 3; do
-  cshift o; sleep 5; tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
-  texts openchk >/dev/null 2>&1; grep -q 'kptree' "$OUT/openchk.xml" && break
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kptree' "$OUT/openchk.xml" && break
 done
 grep -q 'kptree' "$OUT/openchk.xml" || { echo '| T03-OPEN | open kptree via SAF picker | FAIL | folder never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 
