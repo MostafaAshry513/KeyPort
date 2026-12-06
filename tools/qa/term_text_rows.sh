@@ -11,6 +11,11 @@
 # WHAT THE NODE IS, because the rows depend on it: the visible region of the active buffer, rows top..top+mRows-1,
 # the same slice the renderer draws - not the scrollback. TXT5 is the row that proves the bound rather than trusting it.
 #
+# WHAT IT COSTS: nothing per frame. The node is built PER QUERY, inside onInitializeAccessibilityNodeInfo, which
+# onDraw never calls - so a keystroke in the terminal costs what it cost before this node existed. One query copies
+# the visible region once: mRows x mColumns characters, a few KB. Do not add a cache to fix a per-frame cost that
+# does not exist; the thing to watch is a dump rate, not a frame rate.
+#
 # EXPECT=fix (default): every row must pass.
 # EXPECT=notext: the same steps against a build without the node (tools/qa/mutations/terminal-text-off.patch). The six
 # text rows must come back RED and the two route rows must stay GREEN, so a red row is attributable to the missing node
