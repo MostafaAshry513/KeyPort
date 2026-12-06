@@ -14,6 +14,13 @@
 # GRAMMAR_OFF=1 runs the same steps against a build with the extra grammars removed from the assets
 # (tools/qa/mutations/grammars-off.patch). Every row must FAIL there and F13CTL passes only when all nine do:
 # a grammar that quietly fails to load would look exactly like a grammar that works.
+#
+# GRAMMARS_BROKEN=1 runs against a build whose languages-extra.json is truncated mid-string
+# (tools/qa/mutations/grammars-broken.patch). F13BROKEN then requires the app to name that file in logcat, to still
+# be running, and to still resolve source.python from languages.json. On an intact build the same row requires the
+# absence of that line and the presence of the count the app reports after loading. Before the fix in Syntax.init
+# the parse error was swallowed by runCatching, so on the broken build the app lost all nine grammars and said
+# nothing at all: the row reads the one line that separates the two behaviours.
 APK=$1; OUT=${2:-f13-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -104,6 +111,25 @@ grammar_row F13-C     f13.c      source.c          "C grammar"
 grammar_row F13-CPP   f13.cpp    source.cpp        "C++ grammar"
 grammar_row F13-RS    f13.rs     source.rust       "Rust grammar"
 grammar_row F13-DOCKER Dockerfile source.dockerfile "Dockerfile grammar"
+
+# ===== the definition file itself: a broken one must be reported, not swallowed =====
+printf 'def main():\n    print("hi")\n' > /tmp/f13in/f13.py
+markl
+UNREAD=$(grep -c 'languages-extra\.json -> unreadable' "$OUT/logcat-full.txt")
+COUNT=$(grep -o 'languages-extra\.json -> [0-9]* grammars' "$OUT/logcat-full.txt" | tail -1)
+if [ "${GRAMMARS_BROKEN:-0}" = 1 ]; then
+  # the app came up with a file it could not parse: it must say which file, and must still work otherwise
+  ALIVE=0; alive && ALIVE=1
+  markl; openfile f13.py; sleep 2
+  PYRES=$(logtail | grep -c 'tm: source.python -> resolved')
+  B_OK=$([ "$UNREAD" -ge 1 ] && [ "$ALIVE" = 1 ] && [ "$PYRES" -ge 1 ] && echo 1 || echo 0)
+  res F13BROKEN "broken languages-extra.json: the app names the file it could not parse instead of losing nine grammars quietly (unreadable lines: $UNREAD, app running: $ALIVE, python still resolved: $PYRES)" \
+    $B_OK "logcat-full.txt; count line: '${COUNT:-none}'"
+else
+  B_OK=$([ "$UNREAD" = 0 ] && [ -n "$COUNT" ] && echo 1 || echo 0)
+  res F13BROKEN "intact languages-extra.json: no 'unreadable' line, and the app reports the grammars it loaded" \
+    $B_OK "logcat-full.txt; count line: '${COUNT:-none}', unreadable lines: $UNREAD"
+fi
 
 if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
   CTRL_OK=1; [ "$ROWPASS" = 0 ] || CTRL_OK=0
