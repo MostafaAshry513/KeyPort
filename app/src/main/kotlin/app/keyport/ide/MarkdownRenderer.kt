@@ -119,7 +119,9 @@ class MarkdownParser {
         require(maxBlocks > 0) { "maxBlocks must be positive" }
         // This instance, not a second one: Markdown.parseHead already built one to reach this method, and building
         // another here was two allocations per call where one does.
-        unresolvedRef = false
+        // Both pieces of carried state are reset here, so a reused instance starts where a fresh one does and this
+        // method does not depend on its caller handing it a clean parser.
+        refs.clear(); unresolvedRef = false
         val lines = splitLines(src)
         val (blocks, next) = parseBlocksUpTo(lines, maxBlocks)
         return Head(blocks, lines, next, HashMap(refs), unresolvedRef)

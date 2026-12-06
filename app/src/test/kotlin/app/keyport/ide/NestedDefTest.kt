@@ -31,6 +31,31 @@ class NestedDefTest {
         agree("link before the def", "- [y]: /B\n\nsee [a][y]\n\nmid\n\n[y]: /A\n", 3)
     }
 
+    /**
+     * parseHead resets the state it carries, so an instance used for more than one document behaves like a fresh one.
+     * Without that reset the second document would inherit the first one's reference table, which is the same class of
+     * defect as the unsound skip: state that lives in an instance and is nobody's job to clear.
+     */
+    @Test
+    fun aReusedParserStartsClean() {
+        val first = "- [y]: /B\n\nsee [a][y]\n\n[y]: /A\n"
+        val second = "see [a][y]\n\n[y]: /C\n"
+        val reused = MarkdownParser()
+        reused.parseHead(first, 2)
+        val afterFirst = reused.parseHead(second, 2)
+        val fresh = MarkdownParser().parseHead(second, 2)
+        assertEquals(
+            "a reused instance must parse the second document like a fresh one",
+            fresh.blocks.toString() + "|" + fresh.nextIndex,
+            afterFirst.blocks.toString() + "|" + afterFirst.nextIndex
+        )
+        assertEquals(
+            "the head's reference table must hold only the second document's definitions",
+            HashMap(fresh.refs),
+            HashMap(afterFirst.refs)
+        )
+    }
+
     @Test
     fun theFuzzAgreesWithOnePass() {
         val rnd = Random(11)
