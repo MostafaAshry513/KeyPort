@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +24,9 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ChromeScreenshotTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    /** SBX: the producer records that it ran in this sandbox. Read by ZzzSandboxMarkerReadTest. */
+    @Before fun markSandbox() { SandboxMarker.write("ChromeScreenshotTest") }
     private val rows = (1..14).map { "src/pkg/module_$it.py" }
 
     private fun palette(name: String, sel: Int) {
