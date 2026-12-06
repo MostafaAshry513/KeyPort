@@ -27,6 +27,9 @@ tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl
 want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+desc()  { grep -o 'content-desc="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/content-desc="//;s/"$//'; }
+marker(){ desc "$1" | grep -qiE "$2" && echo 1 || echo 0; }          # 1 = the node is in the dump
+lnof()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }             # the line the caret is on
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
   grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
@@ -45,6 +48,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+. "$(dirname "$0")/ux2_exits_pred.sh"   # the UX2-EXITS verdict, tested in ux2_exits_selftest.sh
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -95,13 +99,24 @@ land() { adb shell settings put system accelerometer_rotation 0; adb shell setti
 port() { adb shell settings put system user_rotation 0; sleep 3; }
 port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close
 # palette: open with ctrl+shift+p, tap the on-screen Close; frames before/after
-cshift p; sleep 1.5; shot ux2-palette-open
-tapt pc '(?i)close palette' || adb shell input tap 1020 175; sleep 1.5; shot ux2-palette-closed
+cshift p; sleep 1.5; shot ux2-palette-open; texts ux2-palette-open >/dev/null; P0=$(marker ux2-palette-open 'close palette'); PB=$(lnof ux2-palette-open)
+tapt pc '(?i)close palette' || adb shell input tap 1020 175; sleep 1.5; shot ux2-palette-closed; texts ux2-palette-closed >/dev/null
+P1=$(marker ux2-palette-closed 'close palette'); key down; sleep 1; texts ux2-palette-after >/dev/null; PA=$(lnof ux2-palette-after); key up; sleep 1
 # find: ctrl+f, then close
-ctrl f; sleep 1.5; shot ux2-find-open; tapt fc '(?i)close find' || adb shell input tap 1030 300; sleep 1.5; shot ux2-find-closed
+ctrl f; sleep 1.5; shot ux2-find-open; texts ux2-find-open >/dev/null; F0=$(marker ux2-find-open 'close find'); FB=$(lnof ux2-find-open)
+tapt fc '(?i)close find' || adb shell input tap 1030 300; sleep 1.5; shot ux2-find-closed; texts ux2-find-closed >/dev/null
+F1=$(marker ux2-find-closed 'close find'); key down; sleep 1; texts ux2-find-after >/dev/null; FA=$(lnof ux2-find-after); key up; sleep 1
 # goto: ctrl+g, then close
-ctrl g; sleep 1.5; shot ux2-goto-open; tapt gc '(?i)close go to line' || adb shell input tap 1030 300; sleep 1.5; shot ux2-goto-closed
-resm UX2-EXITS "palette, find and go-to-line each show an on-screen Close that returns to the editor (ux2-*.png)" 1 "see ux2-*.png"
+ctrl g; sleep 1.5; shot ux2-goto-open; texts ux2-goto-open >/dev/null; G0=$(marker ux2-goto-open 'close go to line'); GB=$(lnof ux2-goto-open)
+tapt gc '(?i)close go to line' || adb shell input tap 1030 300; sleep 1.5; shot ux2-goto-closed; texts ux2-goto-closed >/dev/null
+G1=$(marker ux2-goto-closed 'close go to line'); key down; sleep 1; texts ux2-goto-after >/dev/null; GA=$(lnof ux2-goto-after); key up; sleep 1
+# UX2-EXITS measured instead of looked at. Each bar's Close is a contentDescription node, so the dump has it:
+# present before the tap (the control - a bar that never opened must not pass), absent after it, and the caret
+# then moves one line down, which only happens if the editor has focus and not the bar's own field.
+EOK=0; [ "$(panel_ok "$P0" "$P1" "$PB" "$PA" && echo 1 || echo 0)" = 1 ] && \
+[ "$(panel_ok "$F0" "$F1" "$FB" "$FA" && echo 1 || echo 0)" = 1 ] && \
+[ "$(panel_ok "$G0" "$G1" "$GB" "$GA" && echo 1 || echo 0)" = 1 ] && EOK=1
+res UX2-EXITS "palette, find and go-to-line each show an on-screen Close that returns to the editor: the Close node is present before the tap and gone after it, and the caret then moves one line down (focus back in the editor, not in the bar field)" "$EOK" "palette open=$P0 closed=$P1 ln $PB->$PA | find open=$F0 closed=$F1 ln $FB->$FA | goto open=$G0 closed=$G1 ln $GB->$GA"
 
 # ---- portrait menu bar follows the open group (F10, then Right x4 and x8) ----
 port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close
