@@ -106,4 +106,52 @@ class PureLogicTest {
         val t = StatusLine.text("Go", "Ln 2, Col 3", "main > f", 2, true, true, false, "UTF-8", "ayu-dark", hint = false)
         assertEquals("Go   Ln 2, Col 3   main > f   2 problems   remote   read-only   UTF-8   ayu-dark   ", t)
     }
+
+    @Test fun statusLineShowsAMessageInsteadOfTheHint() {
+        val msg = "Deleted. 1 open tab(s) keep their unsaved text; save as to keep them."
+        val t = StatusLine.text("Python", "Ln 1, Col 1", "", 0, false, false, false, null, "darcula", message = msg)
+        assertTrue(t.endsWith(msg))
+        assertFalse(t.contains(StatusLine.HINT))
+    }
+
+    @Test fun statusLineKeepsTheHintWithoutAMessage() {
+        val t = StatusLine.text("Python", "Ln 1, Col 1", "", 0, false, false, false, null, "darcula")
+        assertTrue(t.endsWith(StatusLine.HINT))
+    }
+
+    @Test fun compactStatusLineShowsTheMessage() {
+        val msg = "Deleted. 1 open tab(s) keep their unsaved text; save as to keep them."
+        val t = StatusLine.compact("Python", "Ln 1, Col 1", 0, false, false, null, msg)
+        assertTrue(t.contains(msg))
+    }
+
+    private val pyDoc = "def greet(name):\n    return name\n\nx = 1\n    greet(\"again\")\n"
+
+    @Test fun lspOutcomeWordSaysWhenTheCaretIsNotOnAnIdentifier() {
+        // The shape that made two device rows unreadable: the caret parked on the indent, where the server is right
+        // to answer nothing. The word is what tells a row which of the two it was.
+        assertEquals("", LspOutcome.wordAt(pyDoc, 4, 0))
+        assertEquals("", LspOutcome.wordAt(pyDoc, 4, 3))
+        assertEquals("greet", LspOutcome.wordAt(pyDoc, 4, 4))
+        assertEquals("greet", LspOutcome.wordAt(pyDoc, 4, 8))
+        assertEquals("greet", LspOutcome.wordAt(pyDoc, 4, 9)) // caret just past the word, on the '('
+        assertEquals("greet", LspOutcome.wordAt(pyDoc, 0, 4))
+        assertEquals("return", LspOutcome.wordAt(pyDoc, 1, 4))
+        assertEquals("x", LspOutcome.wordAt(pyDoc, 3, 0))
+        assertEquals("", LspOutcome.wordAt(pyDoc, 2, 0)) // blank line
+        assertEquals("", LspOutcome.wordAt(pyDoc, 9, 0)) // past the last line
+    }
+
+    @Test fun lspOutcomeLineHasOneStableShape() {
+        assertEquals("op=def result=empty caret0=7:0 word=- uri=file:///a.py",
+            LspOutcome.line("def", "empty", 7, 0, "file:///a.py"))
+        assertEquals("op=refs result=ok caret0=7:4 word=greet uri=file:///a.py detail=n=3",
+            LspOutcome.line("refs", "ok", 7, 4, "file:///a.py", word = "greet", detail = "n=3"))
+        // A detail carrying a newline must not split the record in two: the second half would be invisible to a grep.
+        val one = LspOutcome.line("format", "error", 1, 2, "file:///a.py", null, "line one\nline two")
+        assertEquals(1, one.lines().size)
+        assertTrue(one.endsWith("detail=line one line two"))
+        // Keys in a fixed order whatever the values are, so a row can match on the prefix.
+        assertTrue(LspOutcome.line("hover", "ok", 0, 0, "file:///b.py", "x").startsWith("op=hover result=ok caret0=0:0 word=x uri=file:///b.py"))
+    }
 }
