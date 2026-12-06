@@ -119,8 +119,19 @@ class GitRemote(private val exec: (String) -> String) {
      * `--unidiff-zero` is required because the patch carries no context lines: without it git refuses a `-U0` hunk
      * ("patch does not apply") even though the text matches.
      */
-    private fun applyToIndex(dir: String, patch: String, reverse: Boolean): String =
-        exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --unidiff-zero --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>&1")
+    private fun applyToIndex(dir: String, patch: String, reverse: Boolean): String {
+        // stdout only, with the exit status on its own marker. `git apply` prints nothing at all when it succeeds, so
+        // with `2>&1` a success whose only output is a warning ("unable to access .../.config/git/attributes") hands
+        // the pane footer that warning as its first line - and the footer shows git's first line instead of "staged".
+        // The reader of this string is a person: a warning where the outcome belongs takes the confirmation away.
+        val r = exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --unidiff-zero --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>/dev/null; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return r.trim()
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        val out = r.substring(0, i).trim()
+        if (code != "0") throw IllegalStateException(out.ifEmpty { "git apply exited ${code.ifEmpty { "?" }}" })
+        return out
+    }
 
     /**
      * The hunks the working tree has and the index does not: what [stageHunks] numbers. [hunks] is the diff against
