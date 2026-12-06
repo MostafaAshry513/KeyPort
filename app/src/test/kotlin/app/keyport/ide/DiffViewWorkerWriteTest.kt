@@ -13,7 +13,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * WW: the durable row for the non-idle defect, and the only one on this board with no ordering in it.
+ * WW: the durable guard for the non-idle defect, and the only row on this board with no ordering in it.
+ *
+ * IT IS NOT THE REPRODUCTION, and it must not be quoted as one. Run alone, in a JVM with nothing else in it, it is
+ * GREEN (47634840668, 1 test, 0 failures, 6.145s): one state, one worker write and one composition are not enough.
+ * The defect needs the ordering, which is what the factorial shows - S7 fails if and only if ChromeScreenshotTest
+ * and DiffViewEndFillTest both ran before it. This row exists to go red the day the publish becomes unsafe again,
+ * and to be the one assertion on this board that never depends on what ran first.
  *
  * One DiffViewState, one worker write, one composition. Nothing else runs in the JVM, so a failure here is the
  * defect itself and not an artefact of which class ran first. DiffViewState builds its WorkingDiff on a background
