@@ -95,6 +95,10 @@ tt_invalid() { # results.md -> rows that measured nothing or never ran: MANUAL w
   # MANUAL in the verdict column with 'NO-SIGNAL:' at the front of the evidence is how tools/qa's resn() writes a row
   # that measured nothing, and it is the only thing this script writes MANUAL for, so the two together are the signal.
   grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:' "$1" || true; }
+tt_written() { # results.md -> rows that carry a verdict. The header and the '---' separator are not rows: the first
+  # population line this script printed said "written: 10" for eight rows because it counted every line starting '| '.
+  # A population line that is itself uncounted is the same defect it exists to catch.
+  grep -cE '^\| [^|]+ \| [^|]* \| (PASS|FAIL|MANUAL|SKIP) \|' "$1" || true; }
 
 # Every row this script intends to write, in the order it writes them. The run compares this list with results.md at the
 # end: a row that never got written is a SKIP row with a reason, not silence.
@@ -174,11 +178,21 @@ res TXT-OPEN "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H"
 # ---- on. It writes to HOME (~ = context.filesDir, where the shell starts) and not to /sdcard/Download: that path came
 # ---- back empty on run 47713520357 and a path the app may not be allowed to write proves nothing about the shell.
 NONCE=$(date +%s)
-rmp tt_route.txt; line "echo TTSHELL > ~/tt_route.txt"; sleep 3
-R=$(rdp tt_route.txt); T=$(termtext nr); TOY=$(t_occ "$T" 'Unknown command')
-if [ "$R" = TTSHELL ]; then res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says 'TTSHELL')" 1 "nr.xml files/tt_route.txt"
+rmp tt_route.txt
+# ABSOLUTE, inside the app's own data dir - not '~/'. On run 47715576660 the screen showed the command and a fresh
+# prompt, and files/tt_route.txt did not exist afterwards: a tilde is expanded only by a shell that set HOME, and this
+# row is about the shell taking typed input, not about which directory HOME names. The retry is for the other half of
+# that run - the same command landed on the mutated build and not on the feature build, so the row was racing a shell
+# that was still starting. Typing the same line twice is harmless; the attempt count goes in the evidence.
+ATT=0; R=""
+while [ "$ATT" -lt 3 ]; do
+  ATT=$((ATT+1)); line "echo TTSHELL > /data/data/$PKG/files/tt_route.txt"; sleep 3
+  R=$(rdp tt_route.txt); [ "$R" = TTSHELL ] && break
+done
+T=$(termtext nr); TOY=$(t_occ "$T" 'Unknown command')
+if [ "$R" = TTSHELL ]; then res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says 'TTSHELL', attempt $ATT)" 1 "nr.xml files/tt_route.txt"
 elif [ "$TOY" -ge 1 ]; then resn TXT-ROUTE "the terminal's shell runs a typed command" "the pane answered from the toy prompt ('Unknown command' on screen), so no shell ran the command and the file was never written"
-else res TXT-ROUTE "the terminal's shell runs a typed command (file says '${R:-nothing}')" 0 "nr.xml files/tt_route.txt"; fi
+else res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says '${R:-nothing}' after $ATT attempt(s))" 0 "nr.xml files/tt_route.txt"; fi
 
 # ---- TXT0: the node itself.
 T=$(termtext n0); N=$(t_count "$T")
@@ -233,7 +247,7 @@ MISSING=0
 for r in $ROWS; do
   grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); }
 done
-{ echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(grep -c '^| ' "$OUT/results.md"); skipped: $MISSING"; } >> "$OUT/results.md"
+{ echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(tt_written "$OUT/results.md"); skipped: $MISSING"; } >> "$OUT/results.md"
 cat "$OUT/results.md"
 BAD=$(tt_bad "$OUT/results.md" "$EXPECT")
 EMPTY=$(tt_invalid "$OUT/results.md")
