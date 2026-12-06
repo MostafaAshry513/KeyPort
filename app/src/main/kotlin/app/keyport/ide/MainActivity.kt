@@ -1817,7 +1817,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
         diffView?.let { v ->
             v.handleKey(event)
-            if (v.closeRequested) diffView = null
+            if (v.closeRequested) { v.dispose(); diffView = null }
             return true
         }
         if (openMenu != null) return menuKey(event)

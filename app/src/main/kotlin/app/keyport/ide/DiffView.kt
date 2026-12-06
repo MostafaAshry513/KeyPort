@@ -53,15 +53,30 @@ class DiffViewState(
     var closeRequested by mutableStateOf(false)
     private var gen = 0
 
+    // One worker for this pane, not one thread per reload. reload() runs on open, on every save and on every change
+    // the pane follows, so a raw Thread per call left a thread running for each refresh - a leak in the app, and in
+    // the tests a thread that outlived the case that started it. A single thread serialises the scans and the handle
+    // lets a new reload cancel the one it supersedes; the gen counter stays as the belt, cancellation is the brace.
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "kp-diff") }
+    private var job: java.util.concurrent.Future<*>? = null
+
     init { reload() }
+
+    /** Stop the worker. Called when the pane closes, so a closed pane leaves nothing running. */
+    fun dispose() {
+        job?.cancel(true)
+        job = null
+        worker.shutdownNow()
+    }
 
     /** Re-read HEAD and rebuild the rows. Keeps the scroll position so a save does not jump the view. */
     fun reload() {
         val g = ++gen
         status = "Reading HEAD..."
-        Thread {
+        job?.cancel(true)
+        job = worker.submit(Runnable {
             val base = try { head() } catch (e: Throwable) { DiffBase.Unavailable(e.message ?: "cannot read HEAD") }
-            if (g != gen) return@Thread
+            if (g != gen) return@Runnable
             when (base) {
                 is DiffBase.Unavailable -> {
                     diff = null
@@ -73,7 +88,7 @@ class DiffViewState(
                 }
                 else -> {
                     val d = WorkingDiffBuilder.build(if (base is DiffBase.Text) base.text else null, buffer(), context)
-                    if (g != gen) return@Thread
+                    if (g != gen) return@Runnable
                     diff = d
                     status = when {
                         d.binary -> d.note
@@ -83,7 +98,7 @@ class DiffViewState(
                 }
             }
             clampTop()
-        }.start()
+        })
     }
 
     /** Called when the file was just saved: the buffer is what is on disk now, so the diff must be rebuilt. */
