@@ -5,6 +5,7 @@ import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -198,6 +199,78 @@ class GitStageBlameTest {
         assertTrue("the chosen change is in the commit", inCommit.contains("line 9 B"))
         assertFalse("the first change must not come with it", inCommit.contains("line 5 A"))
         assertTrue("the first change is still in the working tree", repo.read("c.txt").contains("line 5 A"))
+    }
+
+    // ---- R11a: the pane stages the change block the view is on -----------------------------------------------
+
+    /** A file whose two changes are far enough apart to be two blocks in the pane and two hunks in the index. */
+    private fun twoHunkRepo(): Repo {
+        val repo = Repo("pane")
+        repo.write("p.txt", lines(20))
+        repo.commitAll("base")
+        repo.write("p.txt", lines(20).replace("line 3\n", "line 3 FIRST\n").replace("line 17\n", "line 17 SECOND\n"))
+        return repo
+    }
+
+    /** Exactly what the pane draws: the base text against the file on disk, three context lines around each block. */
+    private fun paneDiff(repo: Repo, path: String) =
+        WorkingDiffBuilder.build(repo.fileAt("HEAD", path), repo.read(path), WorkingDiffBuilder.DEFAULT_CONTEXT)
+
+    /** The pane's blocks and the hunks `git add` numbers have to be the same list, or Enter stages the wrong change. */
+    @Test fun everyPaneBlockMapsToItsOwnHunk() {
+        val repo = twoHunkRepo()
+        val d = paneDiff(repo, "p.txt")
+        val hunks = GitParse.parseHunks(repo.git("diff --no-color -U0 -- p.txt"))
+        assertEquals("two blocks in the pane, or this proves nothing", 2, d.changeStarts().size)
+        assertEquals("two hunks in the index, or this proves nothing", 2, hunks.size)
+        val mapped = d.changeStarts().map { st -> GitPatch.hunkIndexForNewLine(hunks, d.anchorOf(d.blockAt(st)!!)) }
+        assertEquals("each block maps to its own hunk, in order", listOf(0, 1), mapped)
+    }
+
+    /** A block that only deletes has no new lines: it has to anchor on the line the deleted text sat after. */
+    @Test fun aDeletionOnlyBlockMapsToItsHunk() {
+        val repo = Repo("del")
+        repo.write("d.txt", lines(12))
+        repo.commitAll("base")
+        repo.write("d.txt", lines(12).replace("line 5\n", ""))
+        val d = paneDiff(repo, "d.txt")
+        val b = d.blockAt(d.changeStarts()[0])!!
+        val hunks = GitParse.parseHunks(repo.git("diff --no-color -U0 -- d.txt"))
+        assertEquals(1, hunks.size)
+        assertEquals(5, d.anchorOf(b))
+        assertEquals(0, GitPatch.hunkIndexForNewLine(hunks, d.anchorOf(b)))
+    }
+
+    /** The R11a acceptance without the drawing: the block under the view is staged, the other stays in the tree. */
+    @Test fun thePaneStagesTheChangeBlockTheViewIsOn() {
+        val repo = twoHunkRepo()
+        val git = repo.remote()
+        val d = paneDiff(repo, "p.txt")
+        val second = d.blockAt(d.changeStarts()[1])!!
+        val hunks = GitParse.parseHunks(repo.git("diff --no-color -U0 -- p.txt"))
+        val idx = GitPatch.hunkIndexForNewLine(hunks, d.anchorOf(second))
+        assertNotNull("the block under the view has to resolve to a hunk", idx)
+        git.stageHunks(repo.root.path, "p.txt", setOf(idx!!))
+        repo.commitStaged("the block under the view")
+
+        val inCommit = repo.fileAt("HEAD", "p.txt")
+        assertTrue("the block under the view is in the commit", inCommit.contains("line 17 SECOND"))
+        assertFalse("the other block must not be in the commit", inCommit.contains("line 3 FIRST"))
+        assertTrue("the other block is still in the working tree", repo.read("p.txt").contains("line 3 FIRST"))
+        assertEquals("the file is still one changed file, with the block the reader did not take",
+            1, git.unstagedHunks(repo.root.path, "p.txt").size)
+    }
+
+    /** Control: the same flow against whole-file staging takes both blocks, so the property above can go red. */
+    @Test fun thePanePropertyFailsWhenTheBlockStagesTheWholeFile() {
+        val repo = twoHunkRepo()
+        val d = paneDiff(repo, "p.txt")
+        val second = d.blockAt(d.changeStarts()[1])!!
+        assertTrue("the anchor has to exist for the control to mean anything", d.anchorOf(second) > 1)
+        stageWholeFile(repo, "p.txt")
+        repo.commitStaged("whole file")
+        assertTrue("with whole-file staging the commit takes the block the reader did not pick",
+            repo.fileAt("HEAD", "p.txt").contains("line 3 FIRST"))
     }
 
     // ---- blame ---------------------------------------------------------------------------------------------
