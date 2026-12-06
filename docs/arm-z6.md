@@ -41,3 +41,38 @@ field is `@Volatile` so the spin can see the worker's write.
 `@After`; `KPDIFF BEFORE z7 count=N` before Z7 composes, with the count and thread names in the assertion message.
 
 No product code changed. The `DiffView.kt:60` leak stays noted and untouched.
+
+## Result: run 47653523716, attempt 1, read from the XML
+
+Arm head `2c24e97`. 4 classes, 14 tests, and the run exited GREEN - nothing in it failed. A filtered dispatch is not
+red by construction: the census step does not run when `test_filter` is set, so a green here means every test in the
+filter passed, never that the census passed.
+
+| class | result |
+| --- | --- |
+| `A0RootSizeTest` | 1/1 pass 1.770s |
+| `ChromeScreenshotTest` | 6/6 pass 4.267s |
+| `DiffViewZ6PlainFieldEndFillTest` | 6/6 PASS 0.371s. `BEFORE count=0`, `POLL done reached=0`, `DISPOSE left=0`, `AFTER count=0` in every cell |
+| `DiffViewZ7PaletteAfterPlainFieldTest` | **PASS 0.058s**. `KPDIFF BEFORE z7 count=0`, `KPDIFF AFTER z7 count=0` |
+
+### The differential, both sides
+
+| cell | predecessors | result |
+| --- | --- | --- |
+| Z2, run 47652001429 | Chrome + Z1, the `mutableStateOf` holder, disposed, count=0 | HUNG 60.073s |
+| Z7, run 47653523716 | Chrome + Z6, the plain `@Volatile` field holder, disposed, count=0 | IDLED 0.058s |
+
+Same population shape, same prefix depth, same `PaletteView("> ", "", false, "", listOf("alpha","beta"), 0)`, same
+`waitForIdle`, same 30.dp row guard, same zero-thread precondition. Between Z1 and Z6 the holder's two fields are the
+only difference: `mutableStateOf` versus a plain `@Volatile` field, with the same six bodies, the same six fixtures,
+the same single-thread executor named `kp-diff`, the same 5000ms spin and the same `@After`.
+
+**So the carrier is the off-thread `mutableStateOf` write.** `DiffView.kt:82-93` writes `diff` and `status`
+(`DiffView.kt:46`, `:48`) from the worker thread, and that is what leaves the composition unable to settle. It is an
+app defect in `DiffViewState`, and the fix is a main-thread hand-off there.
+
+### What this does not claim
+
+This is a filtered population of four classes. What it supports is "a filtered population idles when the write is
+removed". The stronger statement needs the full 66-class suite on the fix, census green and `EXPECTED` emptied in the
+same commit. Attempt counts are not part of the result: 0.058s against 60.073s is the result.
