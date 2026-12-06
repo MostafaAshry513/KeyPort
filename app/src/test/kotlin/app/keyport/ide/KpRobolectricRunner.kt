@@ -94,5 +94,12 @@ class KpRobolectricRunner(testClass: Class<*>) : RobolectricTestRunner(testClass
         }
         record("KPRUNNER class=$fqcn method=${method.name}")
         flushLine?.let { record(it) }
+        // THE CONTROL HOOK: the same registration as kp-arm-flushloop, with no flush in it.
+        try {
+            val idle: Class<*> = sandbox.bootstrappedClass<Any>(KpFlushIdle::class.java)
+            idle.getMethod("arm").invoke(null)
+        } catch (e: Throwable) {
+            record("KPRUNNER_ARM_FAILED ${e::class.java.name}: ${e.message}")
+        }
     }
 }
