@@ -4617,6 +4617,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val orderKeys = prefs.getString("order", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         val activeKey = prefs.getString("activeKey", null)
         val metas = HotStore.metaDecode(prefs.getString("hotmeta", null))
+        // Parsed once: both restore branches below ask the same question and must answer it the same way.
+        val eols = HotStore.eolDecode(prefs.getString("hoteol", null))
         Thread {
             val loaded = ArrayList<Doc>()
             for (s in saved) {
@@ -4639,7 +4641,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         if (meta != null && meta.remote != null) { it.remote = meta.remote; it.remoteMtime = meta.remoteMtime }
                         // The charset hot-exit stored, so a windows-1252 file on the server is not uploaded as UTF-8
                         // after a restart; an older store has none and restores as UTF-8, as it always did.
-                        it.enc = HotStore.restoredEncoding(meta, HotStore.eolDecode(prefs.getString("hoteol", null))[e.id])
+                        it.enc = HotStore.restoredEncoding(meta, eols[e.id])
                         if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
@@ -4651,7 +4653,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
                         it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
                     else {
-                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; HotStore.eolDecode(prefs.getString("hoteol", null))[e.id]?.let { le -> it.enc = EncodingInfo("UTF-8", false, le, false, false, true) } })
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]) })
                         unavailable.add(e.name)
                     }
                 }
