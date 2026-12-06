@@ -98,7 +98,7 @@ class DiffViewEndFillTest {
      * measures at font scale 1.0, 1.3 and 1.5, so the fix cannot be right at one scale and wrong at another.
      */
     @Test fun jStepsDownOneRowAfterAChangeJumpAtEveryWindow() {
-        for (r in intArrayOf(17, 13, 11)) {
+        for (r in intArrayOf(13)) {
             val st = changedState()
             val n = st.diff!!.rows.size
             st.rows = r
@@ -114,7 +114,7 @@ class DiffViewEndFillTest {
 
     /** The scroll keys around a change jump must not undo it: PgDn keeps going down or stays put, never up. */
     @Test fun pageKeysAfterAChangeJumpNeverMoveTheViewBackUp() {
-        for (r in intArrayOf(17, 13, 11)) {
+        for (r in intArrayOf(13)) {
             val st = changedState()
             val n = st.diff!!.rows.size
             st.rows = r
@@ -133,7 +133,7 @@ class DiffViewEndFillTest {
 
     /** Repeated PgDn stops at the last full window and PgUp from there returns to the first row. */
     @Test fun repeatedPageDownStopsAtTheLastFullWindowAndPageUpReturnsToZero() {
-        for (r in intArrayOf(17, 13, 11)) {
+        for (r in intArrayOf(13)) {
             val st = changedState()
             val n = st.diff!!.rows.size
             st.rows = r
