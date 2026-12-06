@@ -43,11 +43,15 @@ class DiffViewState(
     private val buffer: () -> String,
     private val context: Int = WorkingDiffBuilder.DEFAULT_CONTEXT,
 ) {
-    var diff by mutableStateOf<WorkingDiff?>(null)
+    // ARM f: plain volatile fields instead of Compose state. The worker does the same work and the tests poll
+    // exactly as before; the one thing removed is a snapshot write from a background thread. Volatile, not plain,
+    // so the polling thread is guaranteed to see the write - without it this arm would go red for its own
+    // invisibility rather than for the effect under test.
+    @Volatile var diff: WorkingDiff? = null
         private set
-    var status by mutableStateOf("Reading HEAD...")
+    @Volatile var status: String = "Reading HEAD..."
         private set
-    var top by mutableIntStateOf(0)
+    @Volatile var top: Int = 0
     var col by mutableIntStateOf(0)   // horizontal pan in characters, for a line wider than the screen
     var rows by mutableIntStateOf(30)
     var closeRequested by mutableStateOf(false)
