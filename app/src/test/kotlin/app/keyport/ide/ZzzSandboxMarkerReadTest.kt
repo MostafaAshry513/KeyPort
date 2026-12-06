@@ -23,7 +23,15 @@ class ZzzSandboxMarkerReadTest {
         println("MARKER_VISIBLE_early_writer=" + seen.contains("AaaSandboxMarkerWriteTest"))
         println("MARKER_VISIBLE_producer=" + seen.contains("ChromeScreenshotTest"))
         println("MARKER_THREADS=" + Thread.getAllStackTraces().keys.map { it.name }.filter { "Main" in it || "SDK" in it }.distinct())
-        assertTrue("two test classes in one run have to share a sandbox, otherwise every cross-class result in this " +
-            "bisect is unread; saw " + seen + " with loader " + SandboxMarker.loaderId(), seen.isNotEmpty())
+        // Two assertions, one per question.
+        // Calibration: same @Config(sdk=34), no qualifiers on either side. This must always hold; if it does not,
+        // the marker machinery itself is broken and the second assertion means nothing.
+        assertTrue("CALIBRATION: a writer with the same config as the reader has to be visible, saw " + seen +
+            " with loader " + SandboxMarker.loaderId(), seen.contains("AaaSandboxMarkerWriteTest"))
+        // The question: ChromeScreenshotTest carries per-method qualifiers, so Robolectric may put it in another
+        // sandbox. This one is allowed to go red, and red is the answer we are looking for.
+        assertTrue("QUESTION: a class with different @Config is in a different sandbox, so a static written there is " +
+            "invisible here. ChromeScreenshotTest not visible: seen " + seen + ", loaders " + SandboxMarker.loaderOf("ChromeScreenshotTest") +
+            " vs " + SandboxMarker.loaderId(), seen.contains("ChromeScreenshotTest"))
     }
 }

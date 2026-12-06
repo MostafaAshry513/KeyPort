@@ -11,14 +11,15 @@ package app.keyport.ide
 object SandboxMarker {
     private val writers = LinkedHashSet<String>()
     private val loaderAtWrite = LinkedHashMap<String, String>()
-    private val pidAtWrite = LinkedHashMap<String, Long>()
+    private val pidAtWrite = LinkedHashMap<String, String>()
 
     @JvmStatic fun loaderId(): String {
         val cl = SandboxMarker::class.java.classLoader
         return cl?.javaClass?.name + "@" + Integer.toHexString(System.identityHashCode(cl))
     }
 
-    @JvmStatic fun pid(): Long = ProcessHandle.current().pid()
+    /** Guarded: if this fails to link the reader must print the failure, not die of NoClassDefFoundError. */
+    @JvmStatic fun pid(): String = runCatching { android.os.Process.myPid().toString() }.getOrElse { "pid-unavailable:" + it::class.java.simpleName }
 
     @JvmStatic fun write(name: String) {
         writers.add(name)
@@ -28,7 +29,7 @@ object SandboxMarker {
 
     @JvmStatic fun seen(): List<String> = writers.toList()
     @JvmStatic fun loaderOf(name: String): String? = loaderAtWrite[name]
-    @JvmStatic fun pidOf(name: String): Long? = pidAtWrite[name]
+    @JvmStatic fun pidOf(name: String): String? = pidAtWrite[name]
     @JvmStatic fun line(): String =
         "MARKER now loader=" + loaderId() + " pid=" + pid() + " seen=" + seen() + " loaders=" + loaderAtWrite + " pids=" + pidAtWrite
 }
