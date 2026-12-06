@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +54,8 @@ import androidx.compose.foundation.clickable
  * trigger.
  *
  *   a   intact PaletteView - the control. Must hang or the run is void.
+ *   g1  the INTACT PaletteView inside Box(Modifier.size(420.dp, 400.dp)) - both dimensions pinned, not just the
+ *       width. If it idles while a hangs, geometry is the variable whatever the root is doing.
  *   q2  p5 with the panel width forced to 560.dp - the value paletteBare ran at and hung
  *   k2  the full body with BoxWithConstraints replaced by a plain Box and the same configuration-derived sizes,
  *       everything else present (effect, scroll, clickable, onSizeChanged, per-row background)
@@ -162,6 +165,17 @@ class DiffViewZScaffoldTest {
         rule.setContent { paletteWidePanel(listOf("alpha", "beta"), 0) }
         rule.waitForIdle()
         rowTagHeightIsAtLeast30()
+    }
+
+    /** g1: the intact PaletteView inside a Box with BOTH dimensions pinned, after the pair. */
+    @Test fun g1IntactPaletteInPinnedBoxReachesIdle() {
+        rule.setContent {
+            Box(Modifier.size(420.dp, 400.dp)) {
+                PaletteView("> ", "", false, "", listOf("alpha", "beta"), 0)
+            }
+        }
+        rule.waitForIdle()
+        textRowHeightIsAtLeast30()
     }
 
     @Test fun k2FullBodyWithoutBoxWithConstraintsReachesIdle() {
