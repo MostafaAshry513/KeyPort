@@ -52,6 +52,8 @@
 # whole and red this row - the selftest prints that case, so the assumption is visible rather than implied. A
 # wrap that inserts a backslash continuation is accepted (the predicate drops a trailing backslash), a wrap that
 # loses or reorders a token is not.
+# The fixture line is 92 characters, deliberately over every default, because a line of exactly 88 is left alone by
+# black and would prove nothing.
 # PY6C's fixture deliberately does NOT carry the long line: an already-formatted file must come back
 # byte-identical, and byte-identical is only formatter-agnostic for a file every formatter already agrees on.
 # PY6C's red rests on one assumption that only a device can settle: pylsp returns no edits for a file that is
@@ -99,8 +101,14 @@ py4_ok() { # before-file  after-file  prompt-shown
   # and the saved file is the before-file with exactly that identifier renamed, nothing else touched
   [ "$(printf '%s' "$2")" = "$(printf '%s' "$1" | sed 's/\bgreet\b/welcome/g')" ] && echo 1 || echo 0; }
 py4c_ok() { # before-file  after-the-rename  after-renaming-back
+  # (1) the middle state is not the original: a build where nothing renamed at all
+  #     (mutations/python-lsp-off.patch) dies here, before the trip back is looked at
   [ "$(printf '%s' "$2")" != "$(printf '%s' "$1")" ] || { echo 0; return; }
+  # (2) the middle state is a FULL rename: this is the condition that catches mutations/rename-half.patch. Under that
+  #     mutation the round trip returns the file byte-identical - the definition is renamed and renamed back, the two
+  #     call sites are untouched in both directions - so (1) and (3) both pass and only this one fails
   [ "$(printf '%s' "$2")" = "$(printf '%s' "$1" | sed 's/\bgreet\b/welcome/g')" ] || { echo 0; return; }
+  # (3) and the trip back is exact: a rename that also edited something else leaves the file different
   [ "$(printf '%s' "$3")" = "$(printf '%s' "$1")" ] && echo 1 || echo 0; }
 py5_ok() { # caret-before  caret-after-Enter (the first symbol, line 1)
   { [ "$1" = 11 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
@@ -295,7 +303,7 @@ I4C=$(catfile); printf '%s\n' "$I4C" > "$OUT/py4c-mid.py"
 goto 1; right; right; right; right; sleep 1
 $ADB shell input keyevent $F2; sleep 3; txt greet; key enter; sleep 6; ctrl s; sleep 4
 F4C=$(catfile); printf '%s\n' "$F4C" > "$OUT/py4c-saved.py"
-res PY4C "the control: rename 'greet' to 'welcome' and back to 'greet' leaves the saved file byte-identical to the original ($(printf '%s' "$F4C" | wc -c | tr -d ' ') bytes, original $(printf '%s' "$B4C" | wc -c | tr -d ' '))" \
+res PY4C "the control: rename 'greet' to 'welcome' so the saved file is the original with all three occurrences renamed and is not the original, then rename back to 'greet' so it is byte-identical to the original ($(printf '%s' "$F4C" | wc -c | tr -d ' ') bytes, original $(printf '%s' "$B4C" | wc -c | tr -d ' '))" \
   "$(py4c_ok "$B4C" "$I4C" "$F4C")" "py4c-mid.py py4c-saved.py"
 
 # ===== PY5: Alt+O lists the Python symbols and Enter jumps to the first one. =====
