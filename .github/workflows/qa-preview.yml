@@ -25,7 +25,8 @@ on:
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Two sides in one job for a pair, so the cap has to hold both row sets.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -127,11 +128,24 @@ jobs:
               } >> "$f"
             }
             after=$(ls apk/*.apk | head -1); before=$(ls apkb/*.apk | head -1)
+            nproc > /tmp/kp-nproc; cat /proc/loadavg > /tmp/kp-la-0
             bash tools/qa/preview_rows.sh "$after" preview-after; echo "AFTER_RC=$?" >> "$GITHUB_ENV"
+            cat /proc/loadavg > /tmp/kp-la-1
             snap preview-after "$after" "run ${{ steps.dl.outputs.run }}"
             adb uninstall app.keyport.ide >/dev/null 2>&1
             bash tools/qa/preview_rows.sh "$before" preview-before; echo "BEFORE_RC=$?" >> "$GITHUB_ENV"
+            cat /proc/loadavg > /tmp/kp-la-2
             snap preview-before "$before" "run ${{ steps.dlb.outputs.run }}"
+            cp /tmp/kp-la-0 /tmp/kp-la-1 /tmp/kp-la-2 /tmp/kp-nproc split-out-load/ 2>/dev/null || { mkdir -p split-out-load; cp /tmp/kp-la-0 /tmp/kp-la-1 /tmp/kp-la-2 /tmp/kp-nproc split-out-load/; }
+
+      - name: Pair summary, both sides from this one job
+        if: always()
+        run: |
+          # Both sides were measured in this job, so they carried the same runner load. The numbers and the
+          # ratio come from the KPPreview epoch lines in each side's logcat, and the load lines say what the
+          # machine was doing - two runs of the same APK on this project differed by 2.4x on load alone.
+          python3 tools/qa/pair_summary.py preview-after preview-before split-out-load | tee pair.md
+          { echo; echo '## Pair (both sides, this job)'; echo '```'; cat pair.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -140,6 +154,8 @@ jobs:
           path: |
             preview-after/
             preview-before/
+            split-out-load/
+            pair.md
           if-no-files-found: warn
 
       - name: Summary
