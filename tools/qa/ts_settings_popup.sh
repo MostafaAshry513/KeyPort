@@ -124,17 +124,35 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   adb shell input keyevent 66; sleep 1.2; shot tss-settings-after; LA=$(status tsa)
   res ACCEPT-SETTINGS-POPUP-TS "remote TS: IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND foo. popup appears (tss-settings-before.png) and Enter commits foo.alpha (status '$LA', expect Ln $LB, Col 10)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && echo "$LA" | grep -q "Ln $LB, Col 10" && echo 1 || echo 0) "see tss-settings-before.png tss-settings-after.png"
 
-  # TSS-ESC-TAB: one targeted Esc/Tab row (QA) - Esc clears a selection with no popup, Tab inserts indent
+  # TSS-ESC-TAB: the Esc and Tab accept guards on the remote TS path, brought up to the ASP shape
+  # (stack_restore_rows.sh ASP-ESC-GUARD / ASP-TAB-GUARD: same mechanism, different server - here the
+  # members come from tsserver over ssh, there from the local grammar). Four things, all measured:
+  #   (a) Esc clears a 3-char selection and does not commit it;
+  #   (b) Esc with the popup up closes it - the 'alpha' item node is in the dump before and gone after -
+  #       and leaves the caret exactly where typing put it, so the Enter after it is a plain newline;
+  #   (c) Tab on a line whose member list is empty (control: no 'alpha' node up, so there is nothing to
+  #       accept) inserts an indent, and the caret moves right by the indent only;
+  #   (d) nothing was committed: TSS-FILE reads the saved file back and requires one foo.alpha per
+  #       commit, the foo. line the Esc closed over still bare, and the foo.zz line still holding its zz.
   goto 1
   adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4; adb shell input keycombination $SHIFT 22; sleep 0.4
   SB=$(texts tesb | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
   adb shell input keyevent 111; sleep 1; SA=$(texts tesa | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+( \([0-9]+ selected\))?')
-  adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keyevent 61; sleep 1; ST=$(status tstab)
-  res TSS-ESC-TAB "Esc with no popup clears a selection (before '$SB' must hold '3 selected'; after '$SA' no 'selected'); Tab on a new line indents (status '$ST', expect Col 3-9)" $(echo "$SB" | grep -q '(3 selected)' && ! echo "$SA" | grep -q 'selected' && echo "$ST" | grep -qE 'Col [3-9]' && echo 1 || echo 0) "targeted Esc/Tab after the fix"
+  type_foo; sleep 8; shot tsstesc-before; texts tsstesc-before >/dev/null
+  EB=$(stln tsstesc-before); SM=$(status tsstesc-before); E0=$(grep -c 'text="alpha"' "$OUT/tsstesc-before.xml")
+  adb shell input keyevent 111; sleep 1; texts tsstesc-closed >/dev/null
+  E1=$(grep -c 'text="alpha"' "$OUT/tsstesc-closed.xml"); SN=$(status tsstesc-closed)
+  adb shell input keyevent 66; sleep 1.2; EE=$(status tsstesc-enter)
+  TB=$(stln tsstesc-enter); key f; key o; key o; key period; key z; key z; sleep 4; shot tssttab-before; texts tssttab-before >/dev/null
+  T0=$(grep -c 'text="alpha"' "$OUT/tssttab-before.xml")
+  adb shell input keyevent 61; sleep 1.2; TA=$(status tssttab-after)
+  res TSS-ESC-TAB "Esc: selection cleared ('$SB' -> '$SA', no 'selected' after); with the popup up (alpha nodes $E0) Esc closes it ($E1) with the caret unmoved ('$SM' -> '$SN') and the Enter after it a plain newline ('$EE', expect Ln $((EB+1)), Col 1); Tab: with no member up (alpha nodes $T0) it indents instead of accepting ('$TA', expect Ln $TB, Col 8-14); nothing committed - TSS-FILE proves the file" $( [ "$E0" -ge 1 ] && [ "$E1" -eq 0 ] && [ "$SM" = "$SN" ] && echo "$EE" | grep -q "Ln $((EB+1)), Col 1" && echo "$SB" | grep -q 'selected' && ! echo "$SA" | grep -q 'selected' && [ "$T0" -eq 0 ] && echo "$TA" | grep -qE "Ln $TB, Col ([8-9]|1[0-4])" && echo 1 || echo 0 ) "see tesb.xml tesa.xml tsstesc-before.png tsstesc-closed.png tssttab-before.png"
 
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
   FA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts)
-  res TSS-FILE "saved remote foo.ts holds one foo.alpha per commit (lines=$FA, expect 2)" $([ "$FA" = 2 ] && echo 1 || echo 0) "tail: $(tail -4 /home/qa/foo.ts | tr '\n' '|')"
+  FD=$(grep -c -E '^foo\.[[:space:]]*$' /home/qa/foo.ts)
+  FZ=$(grep -c -E '^[[:space:]]*foo\.zz[[:space:]]*$' /home/qa/foo.ts)
+  res TSS-FILE "saved remote foo.ts holds one foo.alpha per commit (lines=$FA, expect 2) and the guard lines as typed: the foo. the Esc closed over still bare ($FD, expect 1), the foo.zz line still holding its zz ($FZ, expect 1)" $([ "$FA" = 2 ] && [ "$FD" = 1 ] && [ "$FZ" = 1 ] && echo 1 || echo 0) "tail: $(tail -6 /home/qa/foo.ts | tr '\n' '|')"
 else
   res TSS-WARMUP "skipped: no ssh or no typescript-language-server" 0 "prereq missing"
 fi

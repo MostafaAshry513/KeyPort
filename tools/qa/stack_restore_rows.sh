@@ -164,6 +164,11 @@ res KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: 
 resm KPINSET-IME-VIS "(a) kpinset-ime-before.png: editor with the IME up in landscape; (b) kpinset-ime-after.png: no stale blank band left where the keyboard was, and kpinset-ime-port-after.png still draws sp.py; (c) kpinset-ime-settings.png / kpinset-ime-port.png: the Settings panel is full and the editor stays visible beside it (judged)" 1 "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-port-after.png kpinset-ime-after.png"
 port; sleep 2
 
+# OVERLAP with tools/qa/ts_settings_popup.sh TSS-ESC-TAB: same mechanism, different server. Here the
+# completion members come from the local grammar (A. -> mro/one); there they come from tsserver over ssh
+# (foo. -> alpha/beta). It is the same guard on both: Esc closes the popup without committing, Tab indents
+# instead of accepting. A fix to one is a claim about the other - check both, because the remote path is
+# the one that broke (run 47231175848) and a local-only fix reads green here while it is still red there.
 # ASP-ESC-GUARD: the Esc accept-guard once on the stack: A. -> wait -> Esc closes the popup, the A. line
 # untouched, caret unchanged (Col 3); Enter after is a plain newline.
 adb shell input tap 400 600; sleep 2
