@@ -19,6 +19,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Fold | fold/unfold, all, wrap interaction, panes | y | gutter tap | fold_rows FOLD0-14 | PASS-run (30e); needs rerun on later builds |
 | Split view | split, focus panes, shared doc | y | tap pane | R06; landscape L4 | PASS-run (kbd) |
 | View | zoom, word wrap, sidebar, markdown preview | y | - | F15; qa_features EF09-EF11 | partial |
+| Snippets / tab stops | prefix expansion, placeholder order, Shift+Tab prev(), nested stop, $0 body stop, $1 mirrors, a language with no snippets, user snippets.json (unscoped and python-scoped) | y | - | F15; snippet_rows.sh SNP-EXPAND, SNP-STOPS, SNP-BACK, SNP-NESTED, SNP-FINAL, SNP-MIRROR, SNP-PLAIN, SNP-USER-GLOBAL, SNP-USER-TXT-BUILTIN, SNP-USER-SCOPE, SNP-USER-SCOPED | ROW (gate matrix, needs hw.keyboard=no; the four SNP-USER rows need kp-user-snippets 29aeb0c) |
 | Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06, R05, R08; qa_touch TT*, GT5-GT8 | local shell is not bash (product); touch scroll absent (product) |
 | SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11, F12, R03, R04, R09 remote | partial; needs the QA server, not the user's VPS |
 | Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | F13 (status only) | mostly NONE |
