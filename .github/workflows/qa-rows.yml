@@ -197,6 +197,9 @@ jobs:
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
 
+      - name: Pillow for the pixel measurement (UX2-CLIPARROW reads -1 without it)
+        run: python3 -m pip install --quiet pillow
+
       - name: Run ux2_rows on the pinned APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -343,3 +346,220 @@ jobs:
         if: always()
         run: |
           { echo '## R12 remote language server'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat r12-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # TSS: ts_settings_popup.sh, the Settings-popup rows on the remote TypeScript path (TSS-PRE .. TSS-FILE).
+  # It needs the runner's throwaway sshd and tsserver, which it installs itself. Its TSS-ESC-TAB is the
+  # Esc/Tab accept guard on the remote path - the same guard stack_restore_rows.sh keeps on the local one
+  # (ASP-ESC-GUARD / ASP-TAB-GUARD), same mechanism, different server. Both are checked because the
+  # remote one is the path that broke.
+  tss:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Pillow for the pixel measurement (TSS remote TS accept guards-CLIPARROW reads -1 without it)
+        run: python3 -m pip install --quiet pillow
+
+      - name: Run ts_settings_popup on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/ts_settings_popup.sh apk/app-debug.apk tss-out
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=tss-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-ts_settings_popup.sh
+          path: tss-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## TSS: the Settings popup on the remote TypeScript path'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat tss-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # BREADCRUMB: breadcrumb_rows.sh, the R13 symbol-path rows BC0-BC5 (the breadcrumb is the symbol path
+  # in the status line). It has never been dispatched either.
+  breadcrumb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Pillow for the pixel measurement (Breadcrumb symbol path-CLIPARROW reads -1 without it)
+        run: python3 -m pip install --quiet pillow
+
+      - name: Run breadcrumb_rows on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/breadcrumb_rows.sh apk/app-debug.apk breadcrumb-out
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=breadcrumb-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-breadcrumb_rows.sh
+          path: breadcrumb-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## Breadcrumb: the R13 symbol-path rows'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat breadcrumb-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
