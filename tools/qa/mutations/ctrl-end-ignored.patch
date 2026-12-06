@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index bd98d37..6cc1450 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -1791,7 +1791,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             KeyEvent.KEYCODE_DPAD_LEFT -> { ed.move('L', shift); return true }
+             KeyEvent.KEYCODE_DPAD_RIGHT -> { ed.move('R', shift); return true }
+             KeyEvent.KEYCODE_MOVE_HOME -> { ed.move('H', shift); return true }
+-            KeyEvent.KEYCODE_MOVE_END -> { ed.move('E', shift); return true }
++            KeyEvent.KEYCODE_MOVE_END -> { return true }
+         }
+         val u = event.unicodeChar
+         if (u >= 32 && u != 127) { ed.type(String(Character.toChars(u))); return true }

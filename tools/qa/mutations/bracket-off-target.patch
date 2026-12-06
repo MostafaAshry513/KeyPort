@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/BracketTools.kt b/app/src/main/kotlin/app/keyport/ide/BracketTools.kt
+index 17082d9..3f2f217 100644
+--- a/app/src/main/kotlin/app/keyport/ide/BracketTools.kt
++++ b/app/src/main/kotlin/app/keyport/ide/BracketTools.kt
+@@ -90,7 +90,7 @@ object BracketTools {
+     /** Caret position to jump to for "go to matching bracket" (just after the match for closers, before for openers). */
+     fun jumpTarget(text: String, caret: Int): Int? {
+         val (p, m) = matchAt(text, caret) ?: return null
+-        return if (m > p) m + 1 else m
++        return caret + 1
+     }
+ 
+     /** Index of the innermost unclosed opening bracket before caret (for "select enclosing"). */
