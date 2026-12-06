@@ -23,9 +23,17 @@
 #
 # PY4C and PY6C are controls and are written with res, not row: under LSP_OFF the file is left alone, which is
 # what PY6C asserts, so inverting it there would be meaningless. PY4C does go red on that build, because it
-# asserts the round trip happened at all. PY6C's red needs a formatter that rewrites a file needing no
-# formatting; that mutation does not exist in tools/qa/mutations, and its predicate is proven able to return 0
-# by the selftest's mangled-file cases rather than by a device build.
+# asserts the round trip happened at all.
+#
+# Which build turns each row red - no row in this script is left without one:
+#   PY1 PY2 PY3 PY4 PY5 PY6 PY7   mutations/python-lsp-off.patch   the server never starts
+#   PY4  PY4C                     mutations/rename-half.patch     one of the three edits applied, so the saved
+#                                                                 file is a half-rename and never comes back
+#   PY6C                          mutations/format-reflow.patch   a file needing no formatting is rewritten anyway
+# PY6C's red rests on one assumption that only a device can settle: pylsp returns no edits for a file that is
+# already formatted, so the mutated branch is the one that runs. If it returned a no-op edit instead, the file
+# would stay identical and PY6C would stay green on that build - which is why the selftest also feeds it the
+# rewritten file directly, so the predicate itself is known to be able to return 0.
 #
 # Both PY4 and PY6 need the embedded Python language server alive: F2 is textDocument/rename and Alt+Shift+F is
 # textDocument/formatting (MainActivity lspRename / lspFormat), and there is no in-process fallback for either.
