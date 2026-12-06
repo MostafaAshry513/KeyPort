@@ -46,6 +46,18 @@ ideal to aim at: F07 (:255) requires the typed `zz` in the server file, and R09 
 on disk after APPLY. A row that asserts a file did NOT change (F06, :105) cannot fail on a build that does nothing;
 it carries a NO-CONTROL marker rather than a rewrite, because that assertion is the point of the row.
 
+## 7. A number in a comment states how it is reproduced
+A comment may state a number only if it also states how that number is reproduced, because a number without its
+method is not wrong, it is undefined, and an undefined number invites the next reader to re-derive it: `app/src/test`
+measured three ways on this tree gives 88 line-anchored top-level class declarations, 121 declarations (118 distinct
+names), and 76 top-level classes holding a `@Test`. That is why the census compares `EXPECTED_CLASSES` against the
+run's own artifact, which prints `Population: N classes reported`, and names the reference run, rather than against
+a grep of the tree. A tree-derived count may be kept as a tripwire - if the run reports 76 or more classes the
+constant is stale and the run says so - but never as the gate's population. The figures above are one scanner's: a
+narrower one (class/object, modifiers and annotations on the same line) gives 86 line-anchored declarations, 99 at
+any indentation, 98 distinct names and the same 76 with a `@Test`. Two scanners, two answers, which is the point -
+the constant is compared against the run, and these numbers are only here to show why it has to be.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
