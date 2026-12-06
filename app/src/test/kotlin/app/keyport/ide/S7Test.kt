@@ -45,7 +45,7 @@ class S7Test {
         }
         println(
             "KPPROBE[s11arm] liveThreads=${stacks.size} interpreterWaitThreads=${waiters.size} " +
-                waiters.entries.joinToString(" ") { "'${it.key.name}' state=${it.key.state} daemon=${it.key.isDaemon}" },
+                waiters.joinToString(" ") { "'${it.key.name}' state=${it.key.state} daemon=${it.key.isDaemon}" },
         )
         val shadow = shadowOf(Looper.getMainLooper()) as ShadowPausedLooper
         println("KPPROBE[s11arm] pending=${pendingCount()} idle=${shadow.isIdle} nextTask=${shadow.nextScheduledTaskTime}")

@@ -89,7 +89,32 @@ jobs:
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
         run: |
           gradle :app:testDebugUnitTest --stacktrace \
-            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.S7Test'
+            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.S7Test' \
+            2>&1 | tee /tmp/unit-test-output.log
+
+      # AN ARM THAT MEASURED NOTHING HAS TO SAY SO IN A FILE, NOT ONLY IN A LOG. Two arms went red because the test
+      # source did not compile, uploaded no XML, and were one glance away from being read as results. The census below
+      # already fails on an empty population, but its summary is only visible to whoever can open the job, so this step
+      # writes the same fact into an artifact QA can download without logs, and it carries the compiler error with it.
+      - name: Arm proof of life
+        if: always()
+        run: |
+          mkdir -p arm-status
+          n=$(ls app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
+          if [ "$n" -eq 0 ]; then
+            {
+              echo 'ARM_VOID=no-test-results'
+              echo 'The unit-test step produced no XML, so this arm measured nothing. Its result is not a result.'
+              grep -E '^e: file|Execution failed for task' /tmp/unit-test-output.log 2>/dev/null | head -20
+            } > arm-status/arm-status.txt
+          else
+            echo "ARM_OK classes=$n" > arm-status/arm-status.txt
+          fi
+          cat arm-status/arm-status.txt
+          if [ "$n" -lt 2 ]; then
+            echo "**ARM_VOID: $n test-result files, 2 classes expected. This run certifies nothing.**"
+            exit 1
+          fi
 
       # THE CENSUS DECIDES THE BUILD, and it is conditional rather than non-blocking. A step that never fails is the
       # same lie as a step that retries: this morning's green came from a retry overwriting attempt 1, and a
@@ -265,6 +290,13 @@ jobs:
         with:
           name: unit-test-reports
           path: app/build/test-results/testDebugUnitTest/*.xml
+
+      - name: Upload arm status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-status
+          path: arm-status/arm-status.txt
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
