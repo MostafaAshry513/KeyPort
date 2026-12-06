@@ -37,3 +37,26 @@ internal fun applyResultMessage(verb: String, out: String): String {
     val first = out.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80) ?: ""
     return if (first.isEmpty()) "${verb}d" else first
 }
+
+/**
+ * Two-step confirmation for a destructive key in the diff pane.
+ *
+ * Discarding a hunk cannot be undone, and the pane's keys are single presses that a phone keyboard sends easily by
+ * accident. The first press arms the block under the view and says so; only a second press on the same block does
+ * it, and moving to another block disarms, so a stray key never destroys work it was not pointed at.
+ */
+internal class DiscardGate {
+    private var armed: Int? = null
+
+    /** True when this press should discard. */
+    fun press(anchor: Int): Boolean {
+        if (armed == anchor) { armed = null; return true }
+        armed = anchor
+        return false
+    }
+
+    /** What the footer says about the press that did not discard. */
+    fun prompt(anchor: Int): String = if (armed == anchor) "D again discards this hunk" else ""
+
+    fun disarm() { armed = null }
+}
