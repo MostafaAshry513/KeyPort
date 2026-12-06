@@ -378,12 +378,12 @@ jobs:
           # affordable because the constant is bumped in the same commit as any test addition, and because this census
           # and the runner gate read the same tree - so a population change is declared in the diff instead of being
           # absorbed by the check.
-          EXPECTED_CLASSES = 72
+          EXPECTED_CLASSES = 73
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 391 is 386 plus the five methods these commits add to PureLogicTest: three for the
           # status-line message, two for the outcome line. 386 was 381 plus GrammarIndexTest's five, and both
           # bumps are on this tree - the branch's own 386 was counted from 381 and would have hidden five tests.
-          EXPECTED_TESTS = 420
+          EXPECTED_TESTS = 429
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()

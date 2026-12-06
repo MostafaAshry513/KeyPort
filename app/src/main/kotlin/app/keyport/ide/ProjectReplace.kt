@@ -98,15 +98,28 @@ object ProjectReplace {
 
     private fun expand2(repl: String, o: SearchOpts, m: MatchResult): String = expand(m, replacement(repl, o), o.regex)
 
-    /** Matching lines for the search palette: (1-based line, trimmed preview). */
+    /**
+     * Matching lines for the search palette: (1-based line, trimmed preview).
+     *
+     * Matches are found in the whole text, not line by line: the regex is compiled with MULTILINE and may span a line
+     * break, and a per-line test both hid those matches from the palette while replaceAll applied them and listed a
+     * match that starts on a line with no match of its own. A match that spans lines is listed on the line it starts on.
+     */
     fun matchLines(text: String, re: Regex, limit: Int): List<Pair<Int, String>> {
+        if (limit <= 0) return emptyList()
         val out = ArrayList<Pair<Int, String>>()
         var line = 1
-        var pos = 0
-        for (l in text.split("\n")) {
-            if (re.containsMatchIn(l)) { out.add(line to l.trim().take(80)); if (out.size >= limit) break }
-            line++
-            pos += l.length + 1
+        var lineStart = 0
+        var scanned = 0
+        var lastLine = -1
+        for (m in re.findAll(text)) {
+            val at = m.range.first
+            while (scanned < at) { if (text[scanned] == '\n') { line++; lineStart = scanned + 1 }; scanned++ }
+            if (line == lastLine) continue
+            lastLine = line
+            var le = text.indexOf('\n', lineStart); if (le < 0) le = text.length
+            out.add(line to text.substring(lineStart, le).trim().take(80))
+            if (out.size >= limit) break
         }
         return out
     }
