@@ -89,117 +89,20 @@ jobs:
   control:
     needs: prepare
     # HELD, and named here so nobody reads their absence as "no rows exist":
-    #   r06_focus_rows.sh     held until QA's fix lands. Its certification row is inverted twice (row() inverts on
-    #                         a control build, and FOCUSCTL tests for a PASS on the control row), so it passes
-    #                         exactly when the control failed.
-    #   f13_grammar_rows.sh   held until the grammar-load signal exists; its rows assert on logcat lines the app
-    #                         has never emitted.
-    #   python_lsp_rows.sh rename-half  held until its guard name is published in dev E's header map.
+    #   r06_focus_rows.sh    held until QA's fix lands. Its certification row was inverted twice (row() inverts
+    #                        on a control build, and FOCUSCTL tested for a PASS on the control row), so it passed
+    #                        exactly when the control failed. The inversion itself is fixed on main; the script
+    #                        stays held until it has been run once here.
+    #   breadcrumb_rows.sh   held: its real head is a tarball dev D had not pushed, and the remote branch under
+    #                        that name predates tonight and was written against a different base.
+    #   f13_grammar_rows.sh  held until the grammar-load signal exists: its rows assert on logcat lines the app
+    #                        has never emitted.
+    #   kp-r03-tab-rows      held: its three rows have no mutation patch yet, so their precondition is doing a
+    #                        control's work. They are precondition-checked, not control-proven, and the matrix
+    #                        records that distinction per entry rather than letting it blur.
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
-    # HELD, and named here so nobody reads their absence as "no rows exist":
-    #   r06_focus_rows.sh   held until QA's fix lands: its certification row is inverted twice and passes exactly
-    #                       when the control failed.
-    #   breadcrumb_rows.sh  held: its real head is a tarball dev D has not pushed; the remote branch of that name
-    #                       predates tonight and was written against a different base.
-    #   f13_grammar_rows.sh held until the grammar-load signal exists: its rows assert on logcat lines the app has
-    #                       never emitted.
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.m.outputs.matrix }}
-    steps:
-      - id: m
-        env:
-          ONLY: ${{ inputs.only }}
-          SKIP_MUTATIONS: ${{ inputs.skip_mutations }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          entries = [
-            # script, patches, guards, why_no_guard
-            ('f19_rows.sh', '', '', ''),
-            ('python_lsp_rows.sh', '', '', ''),
-            ('f19_rows.sh', 'tools/qa/mutations/eol-normalise.patch', 'EOL_OFF=1', ''),
-            ('f19_rows.sh', 'tools/qa/mutations/bom-add.patch', 'BOM_OFF=1', ''),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', ''),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
-             'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists'),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
-             'the mutation changes what PY6C measures; no row is inverted, so no guard exists'),
-          ]
-          only = os.environ.get('ONLY', '').strip()
-          skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
-          kept = [e for e in entries
-                  if (not only or e[0] == only) and (not skip or not e[1])]
-          if not kept:
-              raise SystemExit('no matrix entry matches only=%r skip_mutations=%r' % (only, skip))
-          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w) for s, p, g, w in kept]
-          print('entries: %d of %d' % (len(inc), len(entries)))
-          for e in inc:
-              print('  %-20s %-45s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-'))
-          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\n')
-          PY
-
-  control:
-    needs: prepare
-    # HELD, and named here so nobody reads their absence as "no rows exist":
-    #   r06_focus_rows.sh     held until QA's fix lands. Its certification row is inverted twice (row() inverts on
-    #                         a control build, and FOCUSCTL tests for a PASS on the control row), so it passes
-    #                         exactly when the control failed.
-    #   f13_grammar_rows.sh   held until the grammar-load signal exists; its rows assert on logcat lines the app
-    #                         has never emitted.
-    #   python_lsp_rows.sh rename-half  held until its guard name is published in dev E's header map.
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # NO-MUTATION ENTRIES FIRST. Several rows are supposed to be green on the normal build and red on the
-          # mutated one; running only mutated builds would hide half of each row's evidence.
-          - script: f19_rows.sh
-            patches: ''
-            guards: ''
-            why_no_guard: ''
-          - script: python_lsp_rows.sh
-            patches: ''
-            guards: ''
-            why_no_guard: ''
-          # f19: two mutations, two guards, read from the branch's own header (EOL_OFF reddens S1 and S5,
-          # BOM_OFF reddens S4).
-          - script: f19_rows.sh
-            patches: tools/qa/mutations/eol-normalise.patch
-            guards: 'EOL_OFF=1'
-            why_no_guard: ''
-          - script: f19_rows.sh
-            patches: tools/qa/mutations/bom-add.patch
-            guards: 'BOM_OFF=1'
-            why_no_guard: ''
-          # python_lsp_rows: python-lsp-off kills the server, so the rows must be INVERTED to mean anything,
-          # which is what LSP_OFF=1 does.
-          - script: python_lsp_rows.sh
-            patches: tools/qa/mutations/python-lsp-off.patch
-            guards: 'LSP_OFF=1'
-            why_no_guard: ''
-          # rename-half and format-reflow need NO guard, and that is a fact read from the branch rather than an
-          # omission: they change the product behaviour the rows measure (rename-half applies one edit, so the
-          # saved file still holds two of the three 'greet' occurrences; format-reflow rewrites a file that needs
-          # no formatting, so PY6C's byte-identical assertion fails). An env var would have nothing to invert.
-          - script: python_lsp_rows.sh
-            patches: tools/qa/mutations/rename-half.patch
-            guards: ''
-            why_no_guard: 'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists'
-          - script: python_lsp_rows.sh
-            patches: tools/qa/mutations/format-reflow.patch
-            guards: ''
-            why_no_guard: 'the mutation changes what PY6C measures; no row is inverted, so no guard exists'
-    # HELD, and named here so nobody reads their absence as "no rows exist":
-    #   r06_focus_rows.sh   held until QA's fix lands. Its certification row is inverted twice (row() inverts on a
-    #                       control build, and FOCUSCTL tests for a PASS on the control row), so it passes exactly
-    #                       when the control failed.
-    #   breadcrumb_rows.sh  held: its real head is a tarball dev D has not pushed, and the remote branch under that
-    #                       name predates tonight and was written against a different base.
-    #   f13_grammar_rows.sh held until the grammar-load signal exists; its rows assert on logcat lines the app has
-    #                       never emitted.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
