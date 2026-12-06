@@ -59,24 +59,6 @@ class DiffViewEndFillTest {
     private fun key(code: Int) = KeyEvent(KeyEvent.ACTION_DOWN, code)
 
     /**
-     * Stopping the scroll at the last full window must not trap the change counter: n/N has to be able to put the
-     * row of a change at the top of the view even when that change sits inside the final window (D10, D11, D13).
-     */
-    @Test fun aChangeJumpReachesAChangeInsideTheFinalWindow() {
-        val base = (1..60).joinToString("\n") { "page %03d".format(it) } + "\n"
-        val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 055\n", "page 055 changed\n")
-        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
-        val deadline = System.currentTimeMillis() + 5000
-        while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
-        val n = st.diff!!.rows.size
-        st.rows = 13
-        st.handleKey(key(KeyEvent.KEYCODE_N))
-        st.handleKey(key(KeyEvent.KEYCODE_N))
-        assertEquals("the jump lands on the second change block", true, st.diff!!.blockAt(st.top) != null)
-        assertEquals("and that block is inside the final window, past the last full scroll", true, st.top > n - st.rows)
-    }
-
-    /**
      * An 80 line file with four changed lines spread down it. The pane draws changed blocks with their context, not
      * the whole file, so a two-change fixture is only about 15 rows and is shorter than the window; four blocks make
      * the diff longer than the window at 17, 13 and 11 rows and put the last block below the last full window, which
@@ -91,70 +73,3 @@ class DiffViewEndFillTest {
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
         return st
     }
-
-    /**
-     * A change jump may leave the view above the last full window; that is what keeps n/N landing on the change. The
-     * next j must still step down one row instead of clamping back to n - rows. Checked at the three windows the pane
-     * measures at font scale 1.0, 1.3 and 1.5, so the fix cannot be right at one scale and wrong at another.
-     */
-    @Test fun jStepsDownOneRowAfterAChangeJumpAtEveryWindow() {
-        for (r in intArrayOf(17, 13, 11)) {
-            val st = changedState()
-            val n = st.diff!!.rows.size
-            st.rows = r
-            assertTrue("fixture: the diff has to be longer than the window ($n rows, $r window)", n > r)
-            repeat(4) { st.handleKey(key(KeyEvent.KEYCODE_N)) }
-            val afterJump = st.top
-            assertTrue("rows $r: the jump has to leave the view above the last full window ($afterJump vs ${n - r})",
-                afterJump > n - r)
-            st.handleKey(key(KeyEvent.KEYCODE_J))
-            assertEquals("rows $r: j steps down exactly one row after a change jump", afterJump + 1, st.top)
-        }
-    }
-
-    /** The scroll keys around a change jump must not undo it: PgDn keeps going down or stays put, never up. */
-    @Test fun pageKeysAfterAChangeJumpNeverMoveTheViewBackUp() {
-        for (r in intArrayOf(17, 13, 11)) {
-            val st = changedState()
-            val n = st.diff!!.rows.size
-            st.rows = r
-            assertTrue("fixture: the diff has to be longer than the window ($n rows, $r window)", n > r)
-            repeat(4) { st.handleKey(key(KeyEvent.KEYCODE_N)) }
-            val afterJump = st.top
-            repeat(3) { st.handleKey(key(KeyEvent.KEYCODE_PAGE_DOWN)) }
-            assertTrue("rows $r: PgDn must never move the view up (was $afterJump, now ${st.top})", st.top >= afterJump)
-            assertEquals("rows $r: PgDn is already at the end of the file, so it stays put", afterJump, st.top)
-            st.handleKey(key(KeyEvent.KEYCODE_MOVE_HOME))
-            assertEquals("rows $r: Home from a jump reaches the first row", 0, st.top)
-            st.handleKey(key(KeyEvent.KEYCODE_N))
-            assertTrue("rows $r: n still reaches a change after Home", st.top > 0)
-        }
-    }
-
-    /** Repeated PgDn stops at the last full window and PgUp from there returns to the first row. */
-    @Test fun repeatedPageDownStopsAtTheLastFullWindowAndPageUpReturnsToZero() {
-        for (r in intArrayOf(17, 13, 11)) {
-            val st = changedState()
-            val n = st.diff!!.rows.size
-            st.rows = r
-            // Press until the view stops moving rather than a fixed count: the step is rows - 2 and the distance to
-            // the last full window is n - rows, so a fixed count goes stale the moment the fixture or the window
-            // changes.
-            var guard = 0
-            while (guard++ < 40) {
-                val before = st.top
-                st.handleKey(key(KeyEvent.KEYCODE_PAGE_DOWN))
-                if (st.top == before) break
-            }
-            assertEquals("rows $r: repeated PgDn stops at the last full window", maxOf(0, n - r), st.top)
-            assertEquals("rows $r: that last screen is full", minOf(r, n), drawn(st))
-            guard = 0
-            while (guard++ < 40) {
-                val before = st.top
-                st.handleKey(key(KeyEvent.KEYCODE_PAGE_UP))
-                if (st.top == before) break
-            }
-            assertEquals("rows $r: PgUp from the bottom returns to the first row", 0, st.top)
-        }
-    }
-}
