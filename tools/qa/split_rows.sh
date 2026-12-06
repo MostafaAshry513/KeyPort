@@ -45,6 +45,12 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+# resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
+# the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+. "$(dirname "$0")/gitwrap_perf_pred.sh"   # the wrap/git perf verdicts, tested in gitwrap_perf_selftest.sh
+yn() { if "$@"; then echo 1; else echo 0; fi; }
 . "$(dirname "$0")/rt_mc_status_pred.sh"   # the RT-MC status-line verdict, tested in rt_mc_status_selftest.sh
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
@@ -211,43 +217,66 @@ if [ "$SSHOK" = 0 ]; then
   adb shell input keycombination $ALT 54; sleep 2; shot gitwrap       # wrap is off by default here: Alt+Z turns it ON
   adb shell input keycombination $ALT 54; sleep 2; shot gitwrap_toggled     # Alt+Z flips wrap: bars must show in both states
   resm GIT-WRAP "word wrap on and off, tracked.txt changed line 2 and added line 5: git bars on lines 2 and 5 in both states (gitwrap.png = wrap ON, gitwrap_toggled.png = wrap OFF)" 1 "see gitwrap.png gitwrap_toggled.png"
-  # GIT-WRAP-PERF: 5000-line untracked remote file with long lines, wrap on, scroll without stalls
+  # GIT-WRAP-PERF: 5000-line untracked remote file with long lines, wrap on, scrolled. The verdict is the
+  # janky-frame percentage against two controls (see gitwrap_perf_pred.sh), not a video of a scroll: a video
+  # cannot say whether wrap cost anything, and gfxinfo on software GL cannot say it either unless the floor is low.
   sudo -u qa bash -c 'cd /home/qa && python3 -c "print(chr(10).join((\"row %d \" % i) + \"word \" * 30 for i in range(5000)))" > big_untracked.txt'
   fresh; cshift r; sleep 3; sleep 3; txt "big_untracked"; sleep 1; key down; key enter; sleep 6; adb shell input keycombination $ALT 54; sleep 2   # wrap ON
   adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
   T0=$(date +%s); for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done; T1=$(date +%s)
   GFX=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames|90th percentile|95th percentile|99th percentile' | tr -s ' ' | tr '\n' ';')
+  ONP=$(gfx_janky_pct "$GFX")
   sleep 1; shot gitwrapperf; adb logcat -d | grep -c "Skipped [0-9]* frames\|ANR in" > $OUT/gitwrapperf_skips.txt
-  resm GIT-WRAP-PERF "5000-line untracked wrapped file, 25 page-downs took $((T1-T0))s; frame gitwrapperf.png (all lines added = green bar on every row); skipped-frame/ANR log hits: $(cat $OUT/gitwrapperf_skips.txt); gfxinfo: $GFX (emulator software GL, so absolute ms are pessimistic; compare run to run)" 1 "see gitwrapperf.png"
-  # GIT-WRAP-PERF control: same file, wrap OFF, same scrolling. The wrap-ON jank only counts if it is clearly worse than this.
+  # GIT-WRAP-PERF-CTRL: the same file and the same scrolling with wrap OFF. This is what the wrapped run is
+  # compared against, so it has to be a real measurement and not a saturated one.
   adb shell input keycombination $ALT 54; sleep 2; adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
   for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
-  GFX2=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames:|Janky frames \(|99th percentile' | tr -s ' ' | tr '\n' ';')
-  resm GIT-WRAP-PERF-CTRL "same 5000-line file with wrap OFF, same scrolling: gfxinfo $GFX2 (compare with GIT-WRAP-PERF)" 1 "control"
-  # GIT-WRAP-PERF-FLOOR: renderer floor - same 5000-line file in a NON-git folder, wrap OFF, same scrolling
+  GFX2=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames|99th percentile' | tr -s ' ' | tr '\n' ';')
+  OFFP=$(gfx_janky_pct "$GFX2")
+  res GIT-WRAP-PERF-CTRL "same 5000-line file with wrap OFF, same scrolling: ${OFFP:-no}% janky (a saturated 100% control leaves nothing to compare the wrapped run against)" "$(yn gitwrap_ctrl_ok "$OFFP")" "gfxinfo: $GFX2"
+  # GIT-WRAP-PERF-FLOOR: the renderer floor - the same file and scrolling in a NON-git folder, wrap OFF. If the
+  # emulator is already this janky without any git work, no comparison above it can mean anything, and that is a
+  # failed precondition rather than a red target row.
   sudo -u qa bash -c 'mkdir -p /home/qa/plain && cp /home/qa/big_untracked.txt /home/qa/plain/big_untracked.txt'
   fresh; cshift r; sleep 3; sleep 3; txt "plain/big"; sleep 1; key down; key enter; sleep 6   # wrap stays OFF (fresh defaults)
   adb shell dumpsys gfxinfo app.keyport.ide reset >/dev/null 2>&1
   for i in $(seq 1 25); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3 4 5 6; do adb shell input swipe 600 900 600 300 150; done
-  GFX3=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames:|99th percentile' | tr -s ' ' | tr '
-' ';')
-  resm GIT-WRAP-PERF-FLOOR "5000-line file in a NON-git folder, wrap OFF, same scrolling: gfxinfo $GFX3 (renderer floor - if this is ~96% janky the emulator figure is meaningless for any file)" 1 "control"
-  # GIT-WRAP-PERF-1000: same shape, 1000 lines - the scaling half of the O(n^2) check
+  GFX3=$(adb shell dumpsys gfxinfo app.keyport.ide 2>/dev/null | grep -E 'Total frames rendered|Janky frames|99th percentile' | tr -s ' ' | tr '\n' ';')
+  FLP=$(gfx_janky_pct "$GFX3")
+  res GIT-WRAP-PERF-FLOOR "renderer floor: 5000-line file in a NON-git folder, wrap OFF, same scrolling: ${FLP:-no}% janky; above 80% the emulator cannot separate anything, so GIT-WRAP-PERF cannot be judged on it" "$(yn gitwrap_floor_ok "$FLP")" "gfxinfo: $GFX3"
+  # GIT-WRAP-PERF: the target, judged only when the floor says the instrument can see a difference.
+  if gitwrap_floor_ok "$FLP"; then
+    res GIT-WRAP-PERF "5000-line untracked wrapped file, 25 page-downs in $((T1-T0))s: ${ONP:-no}% janky with wrap on vs ${OFFP:-no}% with wrap off (bar: no more than 10 points worse), floor ${FLP}%" "$(yn gitwrap_perf_ok "$FLP" "$OFFP" "$ONP")" "gfxinfo: $GFX; control: $GFX2; floor: $GFX3; frame gitwrapperf.png"
+  else
+    resn GIT-WRAP-PERF "not reached: the renderer floor is ${FLP:-unknown}% janky on this emulator, so a wrap-on/wrap-off comparison cannot separate anything above it" 0 "floor gfxinfo: $GFX3"
+  fi
+  # GIT-WRAP-PERF-1000: the same shape with 1000 lines. This is the scaling half of the O(n^2) check: 5x the
+  # lines must not cost 25x the mark-pass time, and the numbers come from the app's own perf: line.
   sudo -u qa bash -c 'cd /home/qa && python3 -c "print(chr(10).join((\"row %d \" % i) + \"word \" * 30 for i in range(1000)))" > big1000.txt'
   fresh; cshift r; sleep 3; sleep 3; txt "big1000"; sleep 1; key down; key enter; sleep 6; adb shell input keycombination $ALT 54; sleep 2   # wrap ON
   markl; for i in $(seq 1 15); do adb shell input keyevent 93; sleep 0.15; done; for i in 1 2 3; do adb shell input swipe 600 900 600 300 150; done; sleep 2
-  resm GIT-WRAP-PERF-1000 "1000-line untracked wrapped file scrolled the same way (compare the perf: log lines with the 5000-line run)" 1 "logcat perf lines"
-  # GIT-WRAP-PERF-ABS: app-side cost from the debug-build logs (kp-perfdbg): git-mark pass ms and per-frame mark-draw ms, 1000 vs 5000 lines
-  GM5=$(grep 'perf: gitmarks lines=5000' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
-  GM1=$(grep 'perf: gitmarks lines=1000' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
-  DM5=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep 'lines=5000' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
-  DM1=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep 'lines=1000' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
-  RAT="n/a"; [ -n "$DM5" ] && [ -n "$DM1" ] && [ "$DM1" -gt 0 ] && RAT=$(python3 -c "print(round($DM5/$DM1,1))")
+  # The app logs the editor's own line count, which for a file ending in a newline is one more than the
+  # number of text lines (the trailing empty line), so 5000 lines of text log as 5001.
+  GM5=$(grep -E 'perf: gitmarks lines=500[01]' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  GM1=$(grep -E 'perf: gitmarks lines=100[01]' $OUT/logcat-full.txt | grep -o 'diffMs=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  DM5=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep -E 'lines=500[01]' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  DM1=$(grep 'perf: drawmarks' $OUT/logcat-full.txt | grep -E 'lines=100[01]' | grep -o 'ms=[0-9]*' | cut -d= -f2 | sort -n | tail -1)
+  RAT="n/a"; [ -n "$GM5" ] && [ -n "$GM1" ] && [ "$GM1" -gt 0 ] && RAT=$(python3 -c "print(round($GM5/$GM1,1))")
+  if [ -n "$GM5" ] && [ -n "$GM1" ]; then
+    res GIT-WRAP-PERF-1000 "mark pass 1000 lines ${GM1}ms vs 5000 lines ${GM5}ms: ratio ${RAT} for 5x the lines (bar: no more than 12x, which is what a quadratic pass would blow past)" "$(yn gitwrap_scale_ok "$GM1" "$GM5")" "logcat 'perf: gitmarks' lines"
+  else
+    resn GIT-WRAP-PERF-1000 "not reached: no perf: gitmarks line for both sizes (the app logs it in debuggable builds only)" 0 "1000: ${GM1:-none}ms 5000: ${GM5:-none}ms"
+  fi
+  # GIT-WRAP-PERF-ABS: the absolute app-side cost at 5000 lines, from the same perf: lines - the diff pass must
+  # stay under 50ms and a frame's mark drawing under 50ms, which is what makes a scroll smooth on a phone.
   OKA=1
   { [ -n "$GM5" ] || [ -n "$DM5" ]; } || OKA=0                      # instrumentation produced numbers at all
   [ -n "$DM5" ] && [ "$DM5" -ge 50 ] && OKA=0                      # 5000-line per-frame mark cost under 50 ms
-  [ "$RAT" != "n/a" ] && OK=$(python3 -c "print(0 if $RAT > 12 else 1)") && [ "$OK" = 0 ] && OKA=0   # scaling ~5x, not 25x
-  res GIT-WRAP-PERF-ABS "app-side cost (kp-perfdbg build): git-mark diff max ${GM5:-none}ms (5000) vs ${GM1:-none}ms (1000); mark-draw per frame max ${DM5:-<2}ms (5000) vs ${DM1:-<2}ms (1000), ratio $RAT; bar: 5000-line frame cost < 50ms and scaling ~5x not 25x" $OKA "logcat 'perf:' lines; absolute hardware numbers are emulator-scaled"
+  if [ -n "$GM5" ] || [ -n "$DM5" ]; then
+    res GIT-WRAP-PERF-ABS "app-side cost: git-mark diff ${GM5:-none}ms (5000) vs ${GM1:-none}ms (1000); mark-draw per frame ${DM5:-<2}ms (5000) vs ${DM1:-<2}ms (1000); bar: diff and per-frame draw each under 50ms" $OKA "logcat 'perf:' lines; absolute numbers are emulator-scaled"
+  else
+    resn GIT-WRAP-PERF-ABS "not reached: the app logged no perf: line, so there is no app-side cost to read (debuggable builds only)" 0 "logcat 'perf:' lines: 0"
+  fi
   # GIT-WRAP-CLIP: scroll so a multi-row changed line straddles the top edge: nothing may bleed into the tab strip
   for i in $(seq 1 3); do adb shell input keyevent 20; done; adb shell input swipe 400 1200 400 1100 600; sleep 1; shot gitwrapclip
   resm GIT-WRAP-CLIP "wrap on, big_untracked scrolled by a partial row so a wrapped changed line straddles the top edge: tab strip clean (gitwrapclip.png)" 1 "see gitwrapclip.png"

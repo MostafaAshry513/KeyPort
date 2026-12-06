@@ -315,6 +315,13 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
     @Volatile var gitMarks: List<GitHunk> = emptyList()
     /** Per-editor sequence for the debounced git-gutter refresh, so each split pane refreshes on its own. */
     val gitSeq = java.util.concurrent.atomic.AtomicInteger()
+    /**
+     * Debug builds only: the worst git-mark draw of the last 30 frames, logged once per 30 frames.
+     * QA row GIT-WRAP-PERF-ABS reads these lines (tools/qa/split_rows.sh); a release build never logs.
+     */
+    private val perfLog = (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    private var dmMaxMs = 0L
+    private var dmFrames = 0
     private val gmAdd = Paint().apply { color = 0xFF3FB950.toInt(); style = Paint.Style.FILL }
     private val gmChg = Paint().apply { color = 0xFF4C9BE8.toInt(); style = Paint.Style.FILL }
     private val gmDel = Paint().apply { color = 0xFFE5484D.toInt(); style = Paint.Style.FILL }
@@ -721,10 +728,22 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
         try {
             drawFoldMarkers(canvas)
             drawFoldArrows(canvas)
+            val pt0 = if (perfLog) System.nanoTime() else 0L
             drawGitMarks(canvas)
+            if (perfLog) perfDrawMarks(pt0)
             drawExtras(canvas)   // extra carets and selections are view coordinates too
         } finally { canvas.restoreToCount(ovCount) }
         drawBreakpoints(canvas)   // laid out in content coordinates (the scroll translation is still applied)
+    }
+
+    /** Emits `perf: drawmarks lines=<n> ms=<worst of the window>` so a QA row can read the cost instead of judging a video. */
+    private fun perfDrawMarks(t0: Long) {
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        if (ms > dmMaxMs) dmMaxMs = ms
+        if (++dmFrames >= 30) {
+            android.util.Log.d("KpPerf", "perf: drawmarks lines=${text.lineCount} ms=$dmMaxMs frames=$dmFrames")
+            dmMaxMs = 0; dmFrames = 0
+        }
     }
 
     private fun drawExtras(canvas: Canvas) {
