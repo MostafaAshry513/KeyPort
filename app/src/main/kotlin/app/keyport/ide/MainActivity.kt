@@ -1467,7 +1467,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
                 if (focused) snippetSession = null
-                if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
+                if (Languages.of(doc.scope)?.id == "python") warmLsp() else warmRemoteLsp(doc)
                 val keepLine = doc.caretLine; val keepCol = doc.caretCol
                 val savedFolds = doc.foldsFor(primary).copyOf()
                 ed.setText(doc.content)
@@ -3158,7 +3158,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Python signature help: shows the function signature in a bar while the cursor is inside call parentheses. */
     private fun scheduleSignature() {
         val doc0 = docs.getOrNull(active) ?: return
-        if (doc0.scope != "source.python") { if (sigText.isNotEmpty()) sigText = ""; return }
+        if (Languages.of(doc0.scope)?.id != "python") { if (sigText.isNotEmpty()) sigText = ""; return }
         val seq = ++sigSeq
         // Evaluate the caret when the timer fires, so auto-closed brackets and fast typing settle first.
         handler.postDelayed({
@@ -3239,12 +3239,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private val lspDiags = java.util.concurrent.ConcurrentHashMap<String, List<Diagnostic>>()
 
     /** True when features for this tab go through a server-side language server instead of the embedded pylsp. */
-    private fun hasLspFor(doc: Doc) = doc.scope == "source.python" || (doc.remote != null && RemoteLangs.forScope(doc.scope) != null)
+    private fun hasLspFor(doc: Doc) = Languages.of(doc.scope)?.id == "python" || (doc.remote != null && RemoteLangs.forScope(doc.scope) != null)
     private fun lspLangId(doc: Doc) = Languages.of(doc.scope)?.lspId ?: "plaintext"
 
     /** The language client for a tab: pylsp for Python, else the server-side one for its language (started on first use). Call off the UI thread. */
     private fun clientFor(doc: Doc, explicit: Boolean = true): LspClient? {
-        val lang = if (doc.scope == "source.python") null else (if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null)
+        val lang = if (Languages.of(doc.scope)?.id == "python") null else (if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null)
         return if (lang == null) ensureLsp() else ensureRemoteLsp(doc, lang, explicit)
     }
 
@@ -3548,7 +3548,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun showPreview() {
         val d = docs.getOrNull(active) ?: return
-        if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
+        if (Languages.of(d.scope)?.id != "markdown") { toast("Preview works for .md files"); return }
         // Returns what to draw now (the old pane, or the top of the document on a first preview) and
         // calls back with the parsed model; a result superseded by a newer preview is dropped.
         preview = previewLoader.load(d.content.toString(), preview) { preview = it }

@@ -21,25 +21,6 @@ object Syntax {
     val themes = listOf("darcula", "ayu-dark", "solarized_dark", "quietlight")
     val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark")
 
-    private val extToScope = mapOf(
-        "py" to "source.python", "pyw" to "source.python",
-        "kt" to "source.kotlin", "kts" to "source.kotlin",
-        "java" to "source.java",
-        "js" to "source.js", "mjs" to "source.js", "cjs" to "source.js",
-        "json" to "source.json",
-        "xml" to "text.xml", "svg" to "text.xml",
-        "html" to "text.html.basic", "htm" to "text.html.basic",
-        "css" to "source.css",
-        "md" to "text.html.markdown", "markdown" to "text.html.markdown",
-        "c" to "source.c", "h" to "source.c",
-        "cpp" to "source.cpp", "cc" to "source.cpp", "cxx" to "source.cpp", "c++" to "source.cpp",
-        "hpp" to "source.cpp", "hh" to "source.cpp", "hxx" to "source.cpp", "h++" to "source.cpp", "ino" to "source.cpp",
-        "go" to "source.go", "rs" to "source.rust",
-        "ts" to "source.ts", "mts" to "source.ts", "cts" to "source.ts",
-        "yaml" to "source.yaml", "yml" to "source.yaml", "toml" to "source.toml",
-        "sql" to "source.sql", "dockerfile" to "source.dockerfile",
-        "sh" to "source.shell", "bash" to "source.shell", "zsh" to "source.shell",
-    )
 
     private var appCtx: Context? = null
     private val loadedThemes = HashSet<String>()
