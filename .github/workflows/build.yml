@@ -378,12 +378,20 @@ jobs:
           # affordable because the constant is bumped in the same commit as any test addition, and because this census
           # and the runner gate read the same tree - so a population change is declared in the diff instead of being
           # absorbed by the check.
-          EXPECTED_CLASSES = 71
+          EXPECTED_CLASSES = 72
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 381 was 375 plus the six rows of DiagnosticsDispatchTest; 403 is that plus the 22 rows
           # this branch adds (GitHunkDiscardTest 3, GitStageBlameTest 15, GitTextTest 4), bumped here because the
           # branch was cut before the constants existed and rebasing must not rewrite the commits that add them.
-          EXPECTED_TESTS = 403
+          # 416 is 403 plus the 13 rows this branch adds: HunkMappingTest 12 (theFirstNewLineOfAHunkMapsToThatHunk,
+          # theLastNewLineOfAHunkMapsToItAndTheNextLineDoesNot, aLineInTheGapBetweenTwoHunksMapsToNothing,
+          # aLineAboveTheFirstHunkMapsToNothing, anEmptyHunkListMapsToNothing, aHunkAtTheTopOfANewFileMapsFromLineOne,
+          # aHunkAtTheEndOfTheFileMapsItsLastLines, twoHunksThatTouchKeepTheirOwnLines,
+          # aDeletionOnlyHunkMapsTheLineItSatAfter, aDeletionOnlyHunkAtTheTopOfTheFileMapsLineOne,
+          # theStubMapAnswersEveryDiscriminatingCaseDifferently,
+          # theStubIsAccidentallyRightOnTwoCasesAndTheyAreNotEvidenceForTheMap) and GitStageBlameTest 1
+          # (thePanePropertyFailsWhenTheMapIsTheFirstHunkStub), which is the control beside the pane property.
+          EXPECTED_TESTS = 416
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
