@@ -86,7 +86,16 @@ object Syntax {
             return
         }
         if (defs.isEmpty()) {
-            android.util.Log.e("KeyPort", "tm: $path -> declares no grammars; the extra languages have no grammar")
+            // LanguageDefinitionReader.read returns an empty list both for a file that declares no grammars and for
+            // one it could not open (tryGetInputStream returns null when the asset is absent), so name the cause
+            // instead of guessing: an asset that will not open is missing, which is a different defect from a file
+            // that opens and declares nothing. A log that names the wrong cause is worse than no log.
+            val ctx = appCtx
+            val missing = ctx != null && try { ctx.assets.open(path).close(); false }
+                catch (e: java.io.FileNotFoundException) { true } catch (e: Throwable) { false }
+            android.util.Log.e("KeyPort", if (missing)
+                "tm: $path -> missing; the extra languages have no grammar"
+            else "tm: $path -> declares no grammars; the extra languages have no grammar")
             return
         }
         GrammarRegistry.getInstance().loadGrammars(defs)
