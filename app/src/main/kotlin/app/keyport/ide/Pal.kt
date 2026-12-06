@@ -18,6 +18,10 @@ object Pal {
     )
 
     var name by mutableStateOf("darcula")
+
+    /** The themes this palette has colours for. Checked against Settings.THEMES, because [p] falls back to
+     *  darcula for a name it does not know, which would leave the chrome on one theme and the editor on another. */
+    val themeNames: List<String> get() = table.keys.toList()
     private val p: P get() = table[name] ?: table.getValue("darcula")
     val bg: Color get() = Color(p.bg)
     val panel: Color get() = Color(p.panel)

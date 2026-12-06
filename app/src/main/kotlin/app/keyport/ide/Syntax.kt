@@ -17,7 +17,10 @@ import org.eclipse.tm4e.core.registry.IThemeSource
 object Syntax {
     private var ready = false
 
-    val themes = listOf("darcula", "ayu-dark", "solarized_dark", "quietlight")
+    // One list, in Settings, because the cycle (MainActivity.cycleTheme, Settings.cycleTheme), the chrome
+    // palette (Pal.table) and the theme files in assets all have to name the same four themes. A second
+    // copy here is how the editor and the chrome end up on different themes with nothing thrown.
+    val themes = Settings.THEMES
     val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark")
 
     private val extToScope = mapOf(
