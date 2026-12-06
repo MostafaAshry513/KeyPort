@@ -31,8 +31,10 @@ ORDERED=$'keyport$ echo TXT2A\nTXT2A\nkeyport$ echo TXT2B\nTXT2B\nkeyport$ echo 
 UNORDERED=$'keyport$ echo TXT2C\nTXT2C\nkeyport$ echo TXT2B\nTXT2B\nkeyport$ echo TXT2A\nTXT2A\nkeyport$ '
 CLEARED=$'keyport$ '
 STALE=$'keyport$ echo TXT3MARK\nTXT3MARK\nkeyport$ '
-KEYTWICE=$'keyport$ key\nssh-rsa AAAAB3Nza test\nkeyport$ key\nssh-rsa AAAAB3Nza test\nkeyport$ '
-KEYONCE=$'keyport$ key\nssh-rsa AAAAB3Nza test\nkeyport$ '
+# The key row counts 'Public key (copied)', the header line, not 'ssh-rsa': two prints overflow a 24-row
+# screen and the first print's prefix scrolls away (run 47713520357), so the fixtures carry one header per print.
+KEYTWICE=$'keyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ '
+KEYONCE=$'keyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ '
 VISIBLE=$(python3 -c "print('\n'.join('L%03d' % i for i in range(177,201)))")
 TRANSCRIPT=$(python3 -c "print('\n'.join('L%03d' % i for i in range(1,201)))")
 
@@ -60,7 +62,7 @@ chk "TXT2 one output missing"                    0 "$(tt2_ok "$ORDERED" TXT2A TT
 chk "TXT3 the marker still on screen"            0 "$(tt3_ok "$STALE" TXT3MARK)"
 chk "TXT3 an unknown-command message"            0 "$(tt3_ok "$CLEARED"$'\nsh: foo: not found' TXT3MARK)"
 chk "TXT4 only one key printed"                  0 "$(tt4_ok "$KEYONCE")"
-chk "TXT4 three keys printed"                    0 "$(tt4_ok "$KEYTWICE"$'\nssh-rsa AAAAB3Nza test')"
+chk "TXT4 three keys printed"                     0 "$(tt4_ok "$KEYTWICE"$'\nPublic key (copied). Append it')"
 chk "TXT5 the whole transcript, not the screen"  0 "$(tt5_ok "$TRANSCRIPT" L200 L001)"
 chk "TXT5 screen-sized but the old line is there" 0 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" L001)" L200 L001)"
 
@@ -86,6 +88,17 @@ mkfix notextroute.md FAIL
 row TXT-ROUTE FAIL notextroute.md
 chk "a control run whose route broke is red"     1 "$(tt_bad "$T/notextroute.md" notext 2>/dev/null | tail -1)"
 rm -rf "$T"
+
+echo "== a row that measured nothing is invalid, not green =="
+TM=$(mktemp -d)
+row() { printf '| %s | what it proves | %s | evidence |\n' "$1" "$2" >> "$3"; }
+: > "$TM/toy.md"; row TXT-OPEN PASS "$TM/toy.md"; row TXT-ROUTE NO-SIGNAL "$TM/toy.md"; row TXT0 PASS "$TM/toy.md"
+chk "one NO-SIGNAL row makes the run invalid"    1 "$(tt_invalid "$TM/toy.md")"
+: > "$TM/clean.md"; row TXT-OPEN PASS "$TM/clean.md"; row TXT0 PASS "$TM/clean.md"
+chk "no NO-SIGNAL row, nothing to invalidate"    0 "$(tt_invalid "$TM/clean.md")"
+: > "$TM/skip.md"; row TXT4 SKIP "$TM/skip.md"
+chk "a SKIP row counts too"                      1 "$(tt_invalid "$TM/skip.md")"
+rm -rf "$TM"
 
 echo "== the control's mutation still says what the control assumes =="
 MUT=$HERE/mutations/terminal-text-off.patch
