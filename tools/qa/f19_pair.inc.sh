@@ -21,7 +21,12 @@ printf 'lf1\nlf2\nlf3\n' > /tmp/lfonly.txt; adb push /tmp/lfonly.txt /sdcard/Dow
 LFPRE=$(EOLBYTES lfonly.txt)
 saf_open lfonly.txt 4; adb shell input tap 400 700; sleep 1
 cshift p; sleep 2; txt "line endings"; sleep 2
-EOLT=0; tapt e19p 'Line Endings -> CRLF' && { sleep 1; EOLT=$(texts e19t | grep -c 'Line endings: CRLF' || true); }
+# The palette entry is "Edit: Line Endings -> CRLF", but the dump is XML and carries it as "&gt;", and
+# tap_text matches its ERE against the raw text attribute. A pattern written with a literal "->" matches
+# nothing at all, the tap silently does not happen, and the row then reports NO-SIGNAL for a command that was
+# sitting on the screen - which is exactly what this row did on three control legs before the pattern was
+# written in the escaped form. Patterns here match the dump, not the source.
+EOLT=0; tapt e19p 'Edit: Line Endings -&gt; CRLF' && { sleep 1; EOLT=$(texts e19t | grep -c 'Line endings: CRLF' || true); }
 CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.txt)
 if [ "$LFPRE" != "3 0 0" ]; then
   resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
@@ -36,7 +41,7 @@ printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Downlo
 CRPRE=$(EOLBYTES crlfr.txt)
 saf_open crlfr.txt 4; adb shell input tap 400 700; sleep 1
 cshift p; sleep 2; txt "line endings"; sleep 2
-EOLT2=0; tapt e19p2 'Line Endings -> LF' && { sleep 1; EOLT2=$(texts e19t2 | grep -c 'Line endings: LF' || true); }
+EOLT2=0; tapt e19p2 'Edit: Line Endings -&gt; LF' && { sleep 1; EOLT2=$(texts e19t2 | grep -c 'Line endings: LF' || true); }
 CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt)
 if [ "$CRPRE" != "0 2 2" ]; then
   resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
