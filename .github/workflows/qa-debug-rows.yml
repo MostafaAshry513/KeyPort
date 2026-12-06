@@ -1,0 +1,154 @@
+name: KeyPort R14 debug rows
+
+# R14 device rows: pdb in the server terminal over SSH, F9 breakpoint toggle, F10 step, F6 continue.
+# One dispatch runs the SAME row three times on one emulator, which is the control:
+#   base       the branch as pushed                    -> DBG1 and DBG2 must PASS
+#   route-off  the pdb key route disabled              -> DBG1 must FAIL (DBG1-CONTROL must PASS)
+#   f9-off     the F9 handler removed (main's code)    -> DBG1 must FAIL (DBG1-CONTROL must PASS)
+# The two mutation builds are what prove the row is exercising the key route and not passing on a
+# default: a build where the row still passes fails this workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+
+jobs:
+  rows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Chaquopy (embedded Python for completion) needs Python 3.11 on the build machine
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/keyport-ci.jks
+          fi
+
+      # Same debug key for all three APKs, so each installs over the previous one.
+      - name: Build base, pdb-route-off and f9-off APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eux
+          mkdir -p apk
+          gradle :app:assembleDebug --stacktrace -q
+          cp app/build/outputs/apk/debug/app-debug.apk apk/base.apk
+          git apply tools/qa/mutations/pdb-route-off.patch
+          git diff -- app/src/main/kotlin/app/keyport/ide/DebugKeys.kt
+          gradle :app:assembleDebug --stacktrace -q
+          cp app/build/outputs/apk/debug/app-debug.apk apk/route-off.apk
+          git checkout -- app/src/main/kotlin/app/keyport/ide/DebugKeys.kt
+          git apply tools/qa/mutations/f9-off.patch
+          git diff -- app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+          gradle :app:assembleDebug --stacktrace -q
+          cp app/build/outputs/apk/debug/app-debug.apk apk/f9-off.apk
+          git checkout -- app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+          ls -l apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Throwaway sshd and a python3 for the pdb session (runner only, never the user's VPS)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server python3
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo mkdir -p /home/qa/.ssh && sudo chmod 700 /home/qa/.ssh && sudo chown qa:qa /home/qa/.ssh
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
+          sudo -u qa python3 -V
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v3-dbgrows
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v3-dbgrows
+
+      - name: Run the row on the base build and on the two mutation builds
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: |
+            bash tools/qa/debug_rows.sh apk/base.apk out-base
+            DBG_EXPECT_RED=1 bash tools/qa/debug_rows.sh apk/route-off.apk out-route-off
+            DBG_EXPECT_RED=1 bash tools/qa/debug_rows.sh apk/f9-off.apk out-f9-off
+
+      # The verdict of the whole workflow: the row passes on the branch and goes red on each build whose
+      # key route is off. Anything else is a row that cannot fail.
+      - name: Control verdict
+        if: always()
+        run: |
+          ok=1
+          grep -q '| DBG1 | .*| PASS |' out-base/results.md || { echo 'base: DBG1 is not PASS'; ok=0; }
+          grep -q '| DBG2 | .*| PASS |' out-base/results.md || { echo 'base: DBG2 is not PASS'; ok=0; }
+          for d in out-route-off out-f9-off; do
+            grep -q '| DBG1 | .*| FAIL |' "$d/results.md" || { echo "$d: DBG1 did not go red"; ok=0; }
+            grep -q '| DBG1-CONTROL | .*| PASS |' "$d/results.md" || { echo "$d: the control row is not PASS"; ok=0; }
+          done
+          { echo '## base'; cat out-base/results.md; echo '## pdb route off'; cat out-route-off/results.md; echo '## f9 off'; cat out-f9-off/results.md; } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ $ok = 1 ]
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-debug-rows
+          path: |
+            out-base/
+            out-route-off/
+            out-f9-off/
+          if-no-files-found: warn
