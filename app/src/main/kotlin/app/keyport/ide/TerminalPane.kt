@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -195,6 +196,46 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     fun showSshKey() { ui.post { leaveShell(); showKey() } }
     val hasShell: Boolean get() = shell != null
     private var top = 0
+
+    init {
+        // The pane draws its text on a canvas, so without this the accessibility tree has an empty View where the
+        // terminal is: nothing can read what the terminal shows, not TalkBack and not a QA row.
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+    }
+
+    /**
+     * What the terminal shows, as the accessibility layer reads it: the visible region, not the scrollback.
+     *
+     * The rows drawn are [top] to `top + mRows - 1` of the active buffer, which is the same slice
+     * [TerminalRenderer.render] draws and the same one copy mode and the search read, so a row that reads this reads
+     * what is on screen. Trailing blank rows are dropped: the screen is taller than its text, and a block of trailing
+     * newlines is noise to a reader.
+     */
+    internal fun visibleText(): String {
+        val e = emu ?: return ""
+        if (e.mRows <= 0 || e.mColumns <= 0) return ""
+        val t = try {
+            e.screen.getSelectedText(0, top, e.mColumns - 1, top + e.mRows - 1, true, false)
+        } catch (_: Throwable) { return "" }
+        var end = t.length
+        while (end > 0 && (t[end - 1] == '\n' || t[end - 1] == ' ')) end--
+        return t.substring(0, end)
+    }
+
+    /** The class name the accessibility tree reports for this pane, so a reader can tell the terminal from its chrome. */
+    override fun getAccessibilityClassName(): CharSequence = "app.keyport.ide.TerminalPane"
+
+    /**
+     * The node is built when a client asks for it - a uiautomator dump, a TalkBack focus - and never in [onDraw], so
+     * this costs nothing per frame and nothing per keystroke. What it costs per query is one copy of the visible
+     * region: a screen is `mRows` x `mColumns` characters (24 x 80 by default), so a few KB of chars and one string.
+     */
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        val t = visibleText()
+        if (t.isNotEmpty()) info.contentDescription = t
+    }
+
     @Volatile private var session: Session? = null
     @Volatile private var channel: ChannelShell? = null
     @Volatile private var connected = false
