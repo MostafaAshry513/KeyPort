@@ -145,6 +145,37 @@ def by_id(script_dir, ids_filter):
     return 0
 
 
+def orphans(script_dir, repo_root):
+    """Scripts that exist and that nothing invokes, with the row ids they would add.
+
+    A vacuous row at least lands in a results file and can be caught by reading it. An orphan script
+    produces no result AND nothing reports its absence, so the rows inside it are invisible twice. This
+    is a static reachability check: it does not claim a referenced script actually runs, only that an
+    unreferenced one cannot.
+    """
+    index = {}
+    for root, dirs, files in os.walk(repo_root):
+        dirs[:] = [d for d in dirs if d not in ('.git', 'build', '.gradle', 'node_modules')]
+        for f in files:
+            if f.endswith(('.sh', '.py', '.yml', '.yaml', '.md', '.kts', '.gradle', '.json', '.txt')):
+                path = os.path.join(root, f)
+                try:
+                    with open(path, encoding='utf-8', errors='replace') as fh:
+                        index[path] = fh.read()
+                except OSError:
+                    continue
+    scripts = sorted(f for f in os.listdir(script_dir) if f.endswith('.sh'))
+    found = []
+    for name in scripts:
+        if not [p for p, t in index.items() if name in t and os.path.basename(p) != name]:
+            found.append((name, sorted(set(declared(os.path.join(script_dir, name))))))
+    print('ROWCOUNT_ORPHANS %d of %d scripts under %s are referenced by nothing in the tree.'
+          % (len(found), len(scripts), script_dir))
+    for name, ids in found:
+        print('ROWCOUNT_ORPHAN %s declares %d rows: %s' % (name, len(ids), ' '.join(ids) or '(none)'))
+    return 0
+
+
 def self_test():
     """The tool must separate a complete run from a run that lost a row."""
     import tempfile
@@ -186,11 +217,15 @@ def main():
     ap.add_argument('--script-dir', default='tools/qa')
     ap.add_argument('--declared')
     ap.add_argument('--by-id', action='store_true')
+    ap.add_argument('--orphans', action='store_true')
+    ap.add_argument('--repo-root', default='.')
     ap.add_argument('--ids', help='comma separated filter for --by-id')
     ap.add_argument('--summary')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    if a.orphans:
+        return orphans(a.script_dir, a.repo_root)
     if a.by_id:
         return by_id(a.script_dir, set(filter(None, (a.ids or '').split(','))))
     if a.declared:

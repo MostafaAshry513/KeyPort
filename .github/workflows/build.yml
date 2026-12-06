@@ -412,19 +412,43 @@ jobs:
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
+          # A COUNT MISMATCH HAS TWO CAUSES AND THEY NEED DIFFERENT ACTIONS. A truncated run needs the run
+          # repeated; a branch that added tests needs a constant bumped. The red used to read only as the first,
+          # which is how a branch that had simply not bumped 381 cost a night of re-running. So the message says
+          # both numbers, the exact lines to change, and the classes this tree has, and it says which of the two
+          # causes each direction means.
           if len(rows) != EXPECTED_CLASSES or never_ran:
-              print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported, delta {len(rows) - EXPECTED_CLASSES:+d}.**'
+              print(f'**CENSUS_INCOMPLETE: {len(rows)} classes reported, {EXPECTED_CLASSES} expected, delta {len(rows) - EXPECTED_CLASSES:+d}.**'
                     + (f' Never ran at all: {", ".join(never_ran)}.' if never_ran else ''))
               print()
-              print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
-              print('subset of the classes, which is exactly how a cancelled run would have gone green.')
+              if len(rows) > EXPECTED_CLASSES:
+                  print('MORE CLASSES THAN THE CONSTANT. If this branch added test classes, the constant is stale and')
+                  print('this is not a truncated run. Bump it in this branch, in the same commit that adds the test:')
+                  print(f'    .github/workflows/build.yml:  EXPECTED_CLASSES = {len(rows)}   EXPECTED_TESTS = {total}')
+              else:
+                  print('FEWER CLASSES THAN THE CONSTANT, so a class did not run. A run that stopped early cannot')
+                  print('certify a suite it did not finish: every check below would pass on a subset of the classes,')
+                  print('which is exactly how a cancelled run would have gone green. Do not lower the constant.')
+              print('Classes this tree reported (name, tests):')
+              for n, t, f, _, _ in sorted(rows):
+                  print(f'    {n} ({t})')
+              print()
+              print('A run that stopped early cannot certify a suite it did not finish.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
               sys.exit(1)
           if total != EXPECTED_TESTS:
               print(f'**CENSUS_INCOMPLETE: {total} tests reported, {EXPECTED_TESTS} expected, delta {total - EXPECTED_TESTS:+d}.**')
               print()
-              print('Every class is here and the method count is not, so a test was deleted or silently skipped inside a')
-              print('class that still looks green. Bump the constant in the same commit as the change, or find the test.')
+              if total > EXPECTED_TESTS:
+                  print('MORE TESTS THAN THE CONSTANT. If this branch added test methods, bump both constants in this')
+                  print('branch, in the same commit that adds them:')
+                  print(f'    .github/workflows/build.yml:  EXPECTED_CLASSES = {len(rows)}   EXPECTED_TESTS = {total}')
+              else:
+                  print('Every class is here and the method count is not, so a test was deleted or silently skipped')
+                  print('inside a class that still looks green. Do not lower the constant; find the test.')
+              print('Classes this tree reported (name, tests):')
+              for n, t, f, _, _ in sorted(rows):
+                  print(f'    {n} ({t})')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
               sys.exit(1)
           # THE RECOVERED FOUR, BOTH DIRECTIONS, from the XML itself rather than from the class-level summary above.
