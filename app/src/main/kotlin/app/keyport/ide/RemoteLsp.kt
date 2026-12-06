@@ -25,9 +25,8 @@ object RemoteLangs {
 
     fun forScope(scope: String?): RemoteLang? = all.firstOrNull { scope in it.scopes }
 
-    fun languageId(scope: String?): String = when (scope) {
-        "source.ts" -> "typescript"; "source.js" -> "javascript"; "source.go" -> "go"; "source.kotlin" -> "kotlin"; else -> "plaintext"
-    }
+    /** The LSP languageId for a scope, from the language table; "plaintext" when the app has no grammar for it. */
+    fun languageId(scope: String?): String = Languages.of(scope)?.lspId ?: "plaintext"
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 

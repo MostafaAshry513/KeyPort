@@ -3240,7 +3240,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** True when features for this tab go through a server-side language server instead of the embedded pylsp. */
     private fun hasLspFor(doc: Doc) = doc.scope == "source.python" || (doc.remote != null && RemoteLangs.forScope(doc.scope) != null)
-    private fun lspLangId(doc: Doc) = if (doc.scope == "source.python") "python" else RemoteLangs.languageId(doc.scope)
+    private fun lspLangId(doc: Doc) = Languages.of(doc.scope)?.lspId ?: "plaintext"
 
     /** The language client for a tab: pylsp for Python, else the server-side one for its language (started on first use). Call off the UI thread. */
     private fun clientFor(doc: Doc, explicit: Boolean = true): LspClient? {
@@ -3402,9 +3402,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun selectEnclosingBrackets() {
         val ed = editor ?: return
         val str = ed.text.toString()
-        val sc = docs.getOrNull(active)?.scope
-        val p = EditOps.commentPrefix(sc)?.trim()
-        val mask = BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
+        val mask = BracketTools.maskFor(str, Languages.forScope(docs.getOrNull(active)?.scope))
         val r = BracketTools.selectEnclosing(str, ed.cursor.left, ed.cursor.right, mask) ?: run { toast("No enclosing brackets"); return }
         val a = ed.text.indexer.getCharPosition(r.first)
         val b = ed.text.indexer.getCharPosition(r.second)
@@ -3421,7 +3419,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun jumpBracket() {
         val ed = editor ?: return
         val text = ed.text.toString()
-        val t = BracketTools.jumpTarget(text, ed.cursor.left) ?: run { toast("No matching bracket"); return }
+        val t = BracketTools.jumpTarget(text, ed.cursor.left, Languages.forScope(docs.getOrNull(active)?.scope))
+            ?: run { toast("No matching bracket"); return }
         val p = ed.text.indexer.getCharPosition(t)
         ed.setSelection(p.line, p.column)
     }
