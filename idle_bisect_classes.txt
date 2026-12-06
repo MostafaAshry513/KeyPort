@@ -1,0 +1,9 @@
+# kp-pop-c population, in execution (scanner) order. Filter derived from this file:
+#   *ChromeScreenshotTest,*DiffViewEndFillTest,*ArabicInputTest,*BannerWrapTest,*S7Test
+# Question: the full suite has THREE compose-rule holders before S7; every filtered arm has one. Does a third rule
+# holder before the subject move S7 from one failing method to seven?
+app.keyport.ide.ArabicInputTest
+app.keyport.ide.BannerWrapTest
+app.keyport.ide.ChromeScreenshotTest
+app.keyport.ide.DiffViewEndFillTest
+app.keyport.ide.S7Test
