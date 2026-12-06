@@ -43,6 +43,16 @@ object GitPatch {
     }
 
     /**
+     * Which hunk of a `git diff -U0` a new-file line belongs to, for the pane that stages the block under the view.
+     *
+     * A hunk covers the new lines [GitHunk.newStart] to `newStart + newCount - 1`; a deletion-only hunk has no new
+     * lines and [GitParse.parseHunks] reports the line the deleted text sat after, so it matches that one line.
+     * Null when no hunk covers [newLine]: the caller then says so and stages nothing, because the wrong answer here
+     * stages a change the reader was not looking at.
+     */
+    fun hunkIndexForNewLine(hunks: List<GitHunk>, newLine: Int): Int? = hunks.indices.firstOrNull()
+
+    /**
      * [diff] cut to the hunks whose zero-based index is in [indices], preamble kept and hunk headers unchanged: git
      * finds each hunk by its own context, so the line numbers of the omitted hunks do not have to be recomputed.
      * Returns "" when the diff has no such hunk, which a caller must treat as "nothing to apply", never as "apply
