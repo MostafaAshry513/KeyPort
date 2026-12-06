@@ -168,7 +168,13 @@ PYX
 ) || return 0
   adb shell input tap $xy; sleep 2
 }
-rfile() { ctrl n; sleep 2
+# v10: Ctrl+N is not reachable from the terminal. v8's dump shows the state that broke it: after the SSH prereq the
+# active tab is "Terminal 1/1  local" filling the editor area, so Ctrl+N went to the pty as readline next-line and no
+# doc was created - ensure_editor_focus then tapped the midpoint of a terminal and read focus=TERMINAL, correctly.
+# The palette opens from any focus (v8's logcat: focus=PALETTE, then TERMINAL), and "File: New File" is the same
+# newDoc() that Ctrl+N runs (MainActivity.kt:293), so bootstrap the tab through the palette instead of a chord that
+# the focused surface can eat.
+rfile() { palcmd "File: New File"; sleep 2
   if ! ensure_editor_focus; then
     res "RFILE-FOCUS-$1" "editor focus before the gated Ctrl+Shift+R for $1" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
     echo "r12: no editor focus before Ctrl+Shift+R for $1 (focus=$FOCUS_SEEN) - stopping the arm instead of blaming the feature" >&2
