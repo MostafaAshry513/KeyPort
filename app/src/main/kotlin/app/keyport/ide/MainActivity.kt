@@ -3229,7 +3229,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun lspSync(c: LspClient, uri: String, text: String, languageId: String = "python") = synchronized(lspLock) {
         val v = (lspVersions[uri] ?: 0) + 1
         lspVersions[uri] = v
-        if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.didChangeFull(uri, v, text)
+        if (lspOpen.add(uri)) c.didOpen(uri, languageId, v, text) else c.sync(uri, v, text)
     }
 
     // ---- Language servers on the SSH server (TypeScript/JavaScript, Go, Kotlin) ----

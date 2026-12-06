@@ -222,7 +222,8 @@ class LspClient(
             isRunning = true
             true
         } catch (e: Throwable) {
-            lastError = e.message
+            // A bare null message tells the user and the log nothing: name the failure at least.
+            lastError = e.message ?: e.javaClass.simpleName
             closeTransport()
             false
         }
@@ -281,6 +282,19 @@ class LspClient(
             "textDocument/didChange",
             mapOf("textDocument" to mapOf("uri" to uri, "version" to version), "contentChanges" to payload),
         )
+    }
+
+    /**
+     * Sends [text] as the document's new content, in the cheapest form that is also exact: nothing when the text
+     * has not moved, one range edit when a single contiguous change describes it, the whole text otherwise. The
+     * copy kept here is updated in step, so the next edit is measured against what the server actually holds.
+     */
+    fun sync(uri: String, version: Int, text: String) {
+        val d = docs[uri] ?: return
+        if (d.text == text) { d.version = version; return }
+        val change = if (syncKind == 2) TextSync.singleChange(d.text, text) else null
+        if (change != null) { d.version = version; d.text = text; didChange(uri, version, listOf(change)) }
+        else didChangeFull(uri, version, text)
     }
 
     /** Replaces the whole document (use after reload from disk or when incremental tracking is lost). */
