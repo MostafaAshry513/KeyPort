@@ -117,7 +117,7 @@ printf 'def main():\n    print("hi")\n' > /tmp/f13in/f13.py
 markl
 UNREAD=$(grep -c 'languages-extra\.json -> unreadable' "$OUT/logcat-full.txt")
 COUNT=$(grep -o 'languages-extra\.json -> [0-9]* grammars' "$OUT/logcat-full.txt" | tail -1)
-if [ "${GRAMMARS_BROKEN:-0}" = 1 ]; then
+if [ "${GRAMMARS_BROKEN:-1}" = 1 ]; then
   # the app came up with a file it could not parse: it must say which file, and must still work otherwise
   ALIVE=0; alive && ALIVE=1
   markl; openfile f13.py; sleep 2
