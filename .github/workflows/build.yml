@@ -5,12 +5,6 @@ on:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
-    inputs:
-      expect_failure:
-        description: Run the unit-test/release step once for an intentional red-first test
-        required: false
-        default: false
-        type: boolean
 
 # A newer build on the same ref supersedes an older one still running.
 concurrency:
@@ -113,32 +107,91 @@ jobs:
               'app.keyport.ide.S9Test': '47633225363 (1/1)',
               'app.keyport.ide.RtlScreenshotTest': '47629050054 attempt 1 (intermittent; green in 47633225363)',
           }
+          # INTERMITTENT ENTRIES ARE NOT REQUIRED TO FAIL. A flag rather than a comment, because a comment cannot be checked
+          # by the script: on a run where the flake does not fire, requiring the failure would turn the gate red on noise, and
+          # a red nobody trusts is worse than the green that lies. They must still RUN, and if they do fail they must fail in
+          # the shape recorded here - a new method or a new exception is news and is treated as unexpected.
+          INTERMITTENT = {
+              'app.keyport.ide.RtlScreenshotTest': {
+                  'methods': {'arabicTextSurvivesEditOps'},
+                  'exceptions': {'java.lang.ArrayIndexOutOfBoundsException'},
+              },
+          }
+          # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
+          # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
+          # never existed. The only way to know a run was truncated is to say how big a whole one is.
+          # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
+          # script reads, so the constant carries its population and can be re-derived from that run at any time.
+          EXPECTED_CLASSES = 66
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
               fail = int(root.get('failures') or 0) + int(root.get('errors') or 0)
               methods = [tc.get('name') for tc in root.iter('testcase')
                          if tc.find('failure') is not None or tc.find('error') is not None]
-              rows.append((root.get('name'), int(root.get('tests') or 0), fail, methods))
-          total = sum(t for _, t, _, _ in rows)
-          failing = {n for n, _, f, _ in rows if f}
+              kinds = set()
+              for tc in root.iter('testcase'):
+                  for el in (tc.find('failure'), tc.find('error')):
+                      if el is not None and el.get('type'):
+                          kinds.add(el.get('type'))
+              rows.append((root.get('name'), int(root.get('tests') or 0), fail, methods, kinds))
+          total = sum(t for _, t, _, _, _ in rows)
+          failing = {n for n, _, f, _, _ in rows if f}
+          shapes = {n: (ms, ks) for n, _, f, ms, ks in rows if f}
           expected = sorted(failing & set(EXPECTED))
           unexpected = sorted(failing - set(EXPECTED))
           print('## Unit test census')
           print()
+          if not rows:
+              print('**CENSUS_EMPTY: no test results were found, so the suite did not run.**')
+              print()
+              print('This is not a verdict about the code and it is certainly not a green one: there is no population to')
+              print('judge. The build is RED because the census saw nothing.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=empty\n')
+              sys.exit(1)
           print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
+          print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
           print()
+          never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
+          if len(rows) < EXPECTED_CLASSES or never_ran:
+              print(f'**CENSUS_INCOMPLETE: {len(rows)} of {EXPECTED_CLASSES} classes reported.**'
+                    + (f' Never ran at all: {", ".join(never_ran)}.' if never_ran else ''))
+              print()
+              print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
+              print('subset of the classes, which is exactly how a cancelled run would have gone green.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
+              sys.exit(1)
           print('Expected failing set, and the run that established each entry:')
           for name in sorted(EXPECTED):
               mark = 'FAIL' if name in failing else 'pass'
-              print(f'- {mark} {name} - {EXPECTED[name]}')
+              note = ' [intermittent: not required to fail]' if name in INTERMITTENT else ''
+              print(f'- {mark} {name} - {EXPECTED[name]}{note}')
           for name in expected:
-              methods = sorted(m for n, _, _, ms in rows if n == name for m in ms)
+              methods = sorted(m for n, _, _, ms, _ in rows if n == name for m in ms)
               print()
               print(f'- known red {name}: {len(methods)} method(s) - {", ".join(methods)}')
+          # A FLAKE THAT CHANGES SHAPE IS NEWS. RTL is allowed to pass; it is not allowed to fail in a way nobody recorded.
+          reshaped = []
+          for name, shape in sorted(INTERMITTENT.items()):
+              if name not in failing:
+                  continue
+              methods, kinds = shapes[name]
+              new_methods = sorted(set(methods) - shape['methods'])
+              new_kinds = sorted(kinds - shape['exceptions'])
+              if new_methods or new_kinds:
+                  reshaped.append((name, new_methods, new_kinds))
+          if reshaped:
+              for name, new_methods, new_kinds in reshaped:
+                  print()
+                  print(f'**UNEXPECTED FAILURE SHAPE {name}**: new method(s) {new_methods}, new exception type(s) {new_kinds}.')
+              print()
+              print('That class is allowed to be red or green; it is not allowed to be red differently from the record.')
+              print('CENSUS_VERDICT=unexpected')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=unexpected\n')
+              sys.exit(1)
           if unexpected:
               for name in unexpected:
-                  methods = sorted(m for n, _, _, ms in rows if n == name for m in ms)
+                  methods = sorted(m for n, _, _, ms, _ in rows if n == name for m in ms)
                   print()
                   print(f'**UNEXPECTED FAILURE {name}**: {", ".join(methods)}')
               print()
@@ -147,10 +200,19 @@ jobs:
               print('CENSUS_VERDICT=unexpected')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=unexpected\n')
               sys.exit(1)
-          if not failing:
+          # EACH ENTRY ON ITS OWN, EXCEPT THE FLAGGED FLAKES. Checking the expected reds only as a group means one of them
+          # recovering while another still fails exits 0 - a partial fix would silently narrow the gate's contract instead of
+          # announcing itself. The intermittent entries are excluded here and only here: they must still run, and they are
+          # still checked for shape above.
+          vanished = sorted(set(EXPECTED) - failing - set(INTERMITTENT))
+          if vanished:
+              for name in vanished:
+                  print()
+                  print(f'**EXPECTED RED MISSING: {name}** - it is in EXPECTED and it did not fail in this run.')
               print()
-              print('**THE SUITE IS GREEN.** Every expected red is gone. That is a RED until someone removes the')
-              print('entries from EXPECTED deliberately: a silent fix is a silent change to the gate contract.')
+              print('That is a change to the gate contract, whether it is a fix or not. Remove the entry deliberately if the')
+              print('red is genuinely gone; until then the build is RED, because a green here would be a narrowing nobody saw.')
+              open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=missing\n')
               sys.exit(1)
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
