@@ -120,7 +120,30 @@ jobs:
           # below while this attempt's runner never ran, so the file is deleted before the suite, never after.
           rm -f arm-status/kp-runner.txt
           mkdir -p arm-status
-          gradle :app:testDebugUnitTest --stacktrace
+          gradle :app:testDebugUnitTest --stacktrace \
+            --tests 'app.keyport.ide.S7Test.tappingATabSelectsIt' \
+            2>&1 | tee /tmp/unit-test-output.log
+
+      # AN ARM THAT MEASURED NOTHING HAS TO SAY SO IN A FILE, NOT ONLY IN A LOG.
+      - name: Arm proof of life
+        if: always()
+        run: |
+          mkdir -p arm-status
+          n=$(ls app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | wc -l)
+          if [ "$n" -eq 0 ]; then
+            {
+              echo 'ARM_VOID=no-test-results'
+              echo 'The unit-test step produced no XML, so this arm measured nothing. Its result is not a result.'
+              grep -E '^e: file|Execution failed for task' /tmp/unit-test-output.log 2>/dev/null | head -20
+            } > arm-status/arm-status.txt
+          else
+            echo "ARM_OK classes=$n" > arm-status/arm-status.txt
+          fi
+          cat arm-status/arm-status.txt
+          if [ "$n" -ne 1 ]; then
+            echo "**ARM_VOID: $n test-result files, exactly 1 class expected. This run certifies nothing.**"
+            exit 1
+          fi
 
       # A DECLARED TREATMENT THAT WAS NEVER APPLIED IS THE FAILURE THIS EXISTS TO CATCH. The flush is applied by
       # KpRobolectricRunner.beforeTest, and that runner writes one KPRUNNER line per method from host code, so the
@@ -228,22 +251,8 @@ jobs:
           import glob, os, sys, xml.etree.ElementTree as ET
           # The expected failing set, with the runs that established each entry. Kept here rather than in a branch file
           # so the gate's definition of "known" is auditable from the run page.
-          EXPECTED = {
-              'app.keyport.ide.S7Test': '47633225363 (7/7 in the full suite), 47630406757 (1/7 filtered)',
-              'app.keyport.ide.S8Test': '47633225363 (9/9)',
-              'app.keyport.ide.S9Test': '47633225363 (1/1)',
-              'app.keyport.ide.RtlScreenshotTest': '47629050054 attempt 1 (intermittent; green in 47633225363)',
-          }
-          # INTERMITTENT ENTRIES ARE NOT REQUIRED TO FAIL. A flag rather than a comment, because a comment cannot be checked
-          # by the script: on a run where the flake does not fire, requiring the failure would turn the gate red on noise, and
-          # a red nobody trusts is worse than the green that lies. They must still RUN, and if they do fail they must fail in
-          # the shape recorded here - a new method or a new exception is news and is treated as unexpected.
-          INTERMITTENT = {
-              'app.keyport.ide.RtlScreenshotTest': {
-                  'methods': {'arabicTextSurvivesEditOps'},
-                  'exceptions': {'java.lang.ArrayIndexOutOfBoundsException'},
-              },
-          }
+          EXPECTED = {}
+          INTERMITTENT = {}
           # HOW BIG A WHOLE RUN IS. A run cancelled after the expected reds, with every other class never run, has failing
           # equal to a SUBSET of EXPECTED - so every check below passes on it and the gate goes green on a population that
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
@@ -253,10 +262,11 @@ jobs:
           # affordable because the constant is bumped in the same commit as any test addition, and because this census
           # and the runner gate read the same tree - so a population change is declared in the diff instead of being
           # absorbed by the check.
-          EXPECTED_CLASSES = 67
+          # ONE CLASS AND ONE METHOD ON THIS ARM, checked two-sided like the suite.
+          EXPECTED_CLASSES = 1
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 375 is the testcase count of that same artifact.
-          EXPECTED_TESTS = 375
+          EXPECTED_TESTS = 1
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
@@ -399,12 +409,7 @@ jobs:
           # DELIBERATELY WIDE, BECAUSE IT SEPARATES MECHANISMS, NOT RUNNERS. Attempts scale with runner throughput -
           # Chrome took 8.6s against 5.7s on a slower runner tonight, a 1.5x swing - so a floor tight enough to notice a
           # slow runner is a false red on the one check that is supposed to be about shape.
-          EXPECTED = {
-              'S7Test.tappingATabSelectsIt': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
-              'S8Test.paletteRowsAreAtLeast30dpTall': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
-              'S8Test.paletteCloseButtonCallsOnClose': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
-              'S9Test.ctrlBacktickMovesFocusToTerminalAndTextFollows': ('androidx.test.espresso.AppNotIdleException', 500000, 20000000),
-          }
+          EXPECTED = {}
           seen = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
