@@ -16,6 +16,7 @@ on:
       - 'tools/qa/pty_rows.sh'
       - 'tools/qa/QA_MATRIX.md'
       - 'tools/qa/doc_rows_check.py'
+      - 'tools/qa/ROW_INDEX.md'
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -31,16 +32,15 @@ jobs:
   docs:
     # Static, no emulator: the matrix and the scripts must name the same rows. A doc id with no row in any
     # script fails this job - QA_MATRIX claimed "F19 x2" for a byte-exact save while no F19 row existed.
-    # The reverse direction is reported, not enforced, until the census inventory file lands; a row nobody
-    # documents is the same disease with the opposite sign, and it is named in the log either way.
+    # The reverse direction compares against ROW_INDEX.md, which is generated from the scripts, so a new row
+    # is documented the moment --emit-index runs and a hand-edit or a stale index fails the job.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Every row id in the matrix is declared by a script
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction doc
-      - name: Rows that no document names (reporting until the census inventory exists)
-        continue-on-error: true
+      - name: Every row a script declares is in ROW_INDEX.md, and the index is not stale
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction rows
 
   features:
