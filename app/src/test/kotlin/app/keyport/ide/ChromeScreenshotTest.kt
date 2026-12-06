@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.AfterClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +23,12 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ChromeScreenshotTest {
+    companion object {
+        @JvmStatic
+        @AfterClass
+        fun kpWhereClassEnd() = KpWhere.probe("ChromeScreenshotTest")
+    }
+
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private val rows = (1..14).map { "src/pkg/module_$it.py" }
 

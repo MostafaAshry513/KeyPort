@@ -3,6 +3,7 @@ package app.keyport.ide
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.AfterClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -20,6 +21,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DiffViewEndFillTest {
+    companion object {
+        @JvmStatic
+        @AfterClass
+        fun kpWhereClassEnd() = KpWhere.probe("DiffViewEndFillTest")
+    }
+
     private fun state(lines: Int): DiffViewState {
         val body = (1..lines).joinToString("\n") { "page %03d".format(it) } + "\n"
         val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })

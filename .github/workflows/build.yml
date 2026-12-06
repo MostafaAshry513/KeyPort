@@ -91,7 +91,8 @@ jobs:
           gradle :app:testDebugUnitTest --stacktrace \
             --tests 'app.keyport.ide.ChromeScreenshotTest' \
             --tests 'app.keyport.ide.DiffViewEndFillTest' \
-            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.ZzComposeProbeTest' \
+            --tests 'app.keyport.ide.S11Test' \
+            --tests 'app.keyport.ide.S7Test.crlfFileKeepsCrlfAfterAnEdit' \
             2>&1 | tee /tmp/unit-test-output.log
 
       # AN ARM THAT MEASURED NOTHING HAS TO SAY SO IN A FILE, NOT ONLY IN A LOG. Two arms went red because the test
@@ -288,7 +289,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: arm-status
-          path: arm-status/arm-status.txt
+          path: |
+            arm-status/arm-status.txt
+            arm-status/kp-snapshot.txt
+            arm-status/kp-where.txt
           if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4

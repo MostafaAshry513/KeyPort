@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.AfterClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -43,6 +44,12 @@ class DenyProvider : ContentProvider() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S11Test {
+    companion object {
+        @JvmStatic
+        @AfterClass
+        fun kpWhereClassEnd() = KpWhere.probe("S11Test")
+    }
+
     private fun field(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)
 
     private fun docsOf(a: MainActivity): List<Pair<String, String>> {
