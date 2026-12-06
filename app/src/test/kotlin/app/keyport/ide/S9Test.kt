@@ -4,7 +4,6 @@ import android.view.KeyEvent
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
-import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,12 +15,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S9Test {
-    companion object {
-        @JvmStatic
-        @BeforeClass
-        fun kpFlushClass() = KpFlush.run("S9Test")
-    }
-
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private fun field(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)
