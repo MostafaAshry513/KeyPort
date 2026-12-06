@@ -90,9 +90,9 @@ jobs:
             # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
             # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
             # carry an environment; this job does not need it.
-            ('term_text_rows.sh', '', '', '', 'kp-term-text-node'),
+            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r2'),
             ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
-             'kp-term-text-node'),
+             'kp-term-text-node-r2'),
           ]
           only = os.environ.get('ONLY', '').strip()
           skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
@@ -275,12 +275,14 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          # ONE LINE, AND THAT IS THE POINT. This action runs its script one LINE at a time, each as its own
+          # `/usr/bin/sh -c`, so an `export` on one line is gone before the next line runs. Every guard this workflow
+          # declares was being dropped: run 47715576660 applied terminal-text-off.patch, exported EXPECT=notext, and the
+          # script still took its no-mutation branch and counted six red text rows as six product failures - a control
+          # run reported as the opposite of what it measured. The export, the check that shows what was exported, and
+          # the run share one line so they share one shell.
           script: |
-            set -u
-            # The guards are exported here, from the entry, so the script sees exactly what the entry declared.
-            for g in $GUARDS; do export "$g"; done
-            env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF)=' || echo 'no guard exported'
-            bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
+            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
 
       - name: Anchor the results to this build, its patches and its guards
         if: always()
