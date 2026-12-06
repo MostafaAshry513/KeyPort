@@ -94,5 +94,13 @@ class KpRobolectricRunner(testClass: Class<*>) : RobolectricTestRunner(testClass
         }
         record("KPRUNNER class=$fqcn method=${method.name}")
         flushLine?.let { record(it) }
+        // THE PROBE HOOK: an Espresso IdlingResource that reads and counts the pending set from inside the idle loop
+        // and never flushes it. The tag is the method, so every probe line can be attributed to one test method.
+        try {
+            val probe: Class<*> = sandbox.bootstrappedClass<Any>(KpIdleProbe::class.java)
+            probe.getMethod("arm", String::class.java).invoke(null, "$fqcn#${method.name}")
+        } catch (e: Throwable) {
+            record("KPRUNNER_ARM_FAILED ${e::class.java.name}: ${e.message}")
+        }
     }
 }

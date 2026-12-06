@@ -118,7 +118,7 @@ jobs:
         run: |
           # A STALE RECORD IS WORSE THAN NO RECORD. Lines from an earlier attempt would satisfy the treatment check
           # below while this attempt's runner never ran, so the file is deleted before the suite, never after.
-          rm -f arm-status/kp-runner.txt
+          rm -f arm-status/kp-runner.txt arm-status/kp-idle.txt
           mkdir -p arm-status
           gradle :app:testDebugUnitTest --stacktrace
 
