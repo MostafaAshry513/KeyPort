@@ -69,10 +69,11 @@ class GitRemote(private val exec: (String) -> String) {
      * changes a few lines apart into one hunk, so index 0 would be both of them and the commit would take a change
      * nobody chose. A `-U0` patch only applies with `--unidiff-zero`, which is why [applyToIndex] passes it.
      */
-    fun stageHunks(dir: String, path: String, indices: Set<Int>): String {
-        val patch = GitPatch.select(git(dir, "diff --no-color -U0 -- ${q(path)}"), indices)
-        return if (patch.isEmpty()) "no hunk $indices in $path" else applyToIndex(dir, patch, reverse = false)
-    }
+    /**
+     * CONTROL BUILD ONLY: staging stubbed out to the whole file, the bug R11a exists to remove. The device rows run
+     * against this build with EXPECT=stub and must come back red; if they pass here they prove nothing on the fix.
+     */
+    fun stageHunks(dir: String, path: String, indices: Set<Int>): String = stage(dir, path)
 
     /** Unstage the hunks at [indices] of the file's staged diff, leaving the rest of the index as it was. */
     fun unstageHunks(dir: String, path: String, indices: Set<Int>): String {
