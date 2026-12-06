@@ -10,9 +10,11 @@ import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -43,6 +45,31 @@ class DenyProvider : ContentProvider() {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S11Test {
+    private val controllers = ArrayList<ActivityController<MainActivity>>()
+
+    /**
+     * Destroy the activities this class built. Nothing in this file did before this branch: it builds two real
+     * MainActivity instances and leaves both alive, and MainActivity's own cleanup at :2537-2545 therefore never runs.
+     * This arm exists to find out whether that is what the next compose class inherits.
+     *
+     * A throwable here is the finding, not a nuisance, so it is printed verbatim rather than rethrown: the class's own
+     * result has to stay readable while the failure is still on the record.
+     */
+    @After
+    fun tearDownTheActivitiesItBuilt() {
+        var destroyed = 0
+        for (c in controllers) {
+            try {
+                c.destroy()
+                destroyed++
+            } catch (t: Throwable) {
+                println("KPPROBE[destroy] threw ${t.javaClass.name}: ${t.message}")
+            }
+        }
+        println("KPPROBE[destroy] built=${controllers.size} destroyed=$destroyed")
+        controllers.clear()
+    }
+
     private fun field(o: Any, n: String): Any? = o.javaClass.getDeclaredField(n).also { it.isAccessible = true }.get(o)
 
     private fun docsOf(a: MainActivity): List<Pair<String, String>> {
@@ -62,7 +89,9 @@ class S11Test {
         Robolectric.buildContentProvider(TaProvider::class.java).create("app.keyport.test")
         val uri = Uri.parse("content://app.keyport.test/1000000020")
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val a = Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
+        val c = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
+        controllers.add(c)
+        val a = c.get()
         waitFor(a) { docsOf(a).any { it.second.contains("hello from ta") } }
         val docs = docsOf(a)
         assertTrue("a tab with the file text: $docs", docs.any { it.second.contains("hello from ta") })
@@ -77,7 +106,9 @@ class S11Test {
         Robolectric.buildContentProvider(DenyProvider::class.java).create("app.keyport.deny")
         val uri = Uri.parse("content://app.keyport.deny/1000000020")
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain")
-        val a = Robolectric.buildActivity(MainActivity::class.java, intent).setup().get()
+        val c = Robolectric.buildActivity(MainActivity::class.java, intent).setup()
+        controllers.add(c)
+        val a = c.get()
         val end = System.currentTimeMillis() + 8000
         var d: android.app.AlertDialog? = null
         while (d == null && System.currentTimeMillis() < end) {
