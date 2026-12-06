@@ -1,23 +1,10 @@
-# The k=17 idle-bisect class list, in execution order.
-# Read from the unit-test-reports artifact of run 47626528018 (branch kp-idle-bisect, 2a54652):
-# 18 TEST-*.xml files, these 17 classes plus S7Test appended as the subject.
+# The k=17 filter as dispatched for the DiffViewEndFillTest bisect.
+# Source run: 47626528018 (branch kp-idle-bisect, 2a54652). Its unit-test-reports artifact holds 18 TEST-*.xml:
+# these 17 classes plus S7Test appended as the subject. The run is the failing first attempt (100 tests, 1 failure).
+# ORDER: sorted by each XML's `timestamp` attribute (test start) in that run. In that order DiffViewEndFillTest is
+# 14th of these 17 and S7Test runs last. For this particular list the timestamp order happens to equal class-name
+# order; that is a property of this run, not a claim that the two orders agree in general.
+# NOT USABLE AS AN ORDER: the 66-class order read from run 47626597733. That artifact holds the green retry attempt
+# (370 tests, 0 failures) and starts with S7Test, S8Test, S9Test - the classes that failed in attempt 1 - so it
+# records a retry order, not the order of the attempt that failed.
 # AtomicUploadTest is real: it is a second top-level class inside PersistTest.kt (:94), with five tests.
-# EditorScreenshotTest is NOT in this list - it is position 18 of the full 66-class order, never a k entry.
-# A class named here that has no TEST-*.xml in the artifact is a phantom: git grep the declaration, not the filename.
-app.keyport.ide.AllFilesAccessTest
-app.keyport.ide.AllFilesCopyWidenTest
-app.keyport.ide.AllFilesPromptCopyTest
-app.keyport.ide.ArabicInputTest
-app.keyport.ide.AtomicUploadTest
-app.keyport.ide.BannerWrapTest
-app.keyport.ide.BigViewerGeometryTest
-app.keyport.ide.BracketImeTest
-app.keyport.ide.BracketToolsTest
-app.keyport.ide.BugfixTest
-app.keyport.ide.ChromeScreenshotTest
-app.keyport.ide.DebugKeysTest
-app.keyport.ide.DiagnosticsTest
-app.keyport.ide.DiffViewEndFillTest
-app.keyport.ide.DiffViewRowHeightTest
-app.keyport.ide.DrawerTopTest
-app.keyport.ide.EditOpsTest
