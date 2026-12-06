@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/Languages.kt b/app/src/main/kotlin/app/keyport/ide/Languages.kt
+index 2b69982..0ca5a2a 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Languages.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Languages.kt
+@@ -95,7 +95,7 @@ object Languages {
+         forScope(scope)?.let { return it.display }
+         val ext = fileName?.substringAfterLast('.', "")?.lowercase().orEmpty()
+         val noDot = fileName == null || ext == fileName.lowercase()
+-        return if (ext.isEmpty() || noDot) "Plain text" else "Plain text, no grammar for .$ext"
++        return "Plain text" // QA mutation statusline-off: a grammarless file says nothing about why
+     }
+ 
+     fun forScope(scope: String?): LangSpec? = byScope[scope?.trim()]

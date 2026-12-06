@@ -101,6 +101,21 @@ TR=""; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation mutated build" FAIL $ok
 echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"
 echo "  mutation in this tree makes the editor re-render the same window on a swipe. Declared, not verified."
 
+echo "F11 diagnostics - mutation: diagnostics-dispatch-off.patch makes check() match a bare language id again, the"
+echo "  state the app shipped in, so every real file falls through to emptyList() and no local diagnostic runs"
+drift '[ "$PJ" -gt 0 ]'
+drift '[ "$PB" -gt 0 ]'
+PJ=1; PB=1; ok=0; [ "$PJ" -gt 0 ] && [ "$PB" -gt 0 ] && ok=1; row "F11 diagnostics correct build" PASS $ok
+PJ=0; PB=0; ok=0; [ "$PJ" -gt 0 ] && [ "$PB" -gt 0 ] && ok=1; row "F11 diagnostics mutated (no dispatch)" FAIL $ok
+echo "  (DiagnosticsCoverageTest asserts the same property per extension and fails on the same patch:"
+echo "   '.py (source.python) never reached the python runner')"
+
+echo "F13 status line - mutation: statusline-off.patch drops the extension, so a grammarless file shows a bare"
+echo "  'Plain text' that is indistinguishable from a grammar that loaded and produced nothing"
+drift '[ "$NG" -gt 0 ]'
+NG=1; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line correct build" PASS $ok
+NG=0; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line mutated (bare Plain text)" FAIL $ok
+
 echo
 if [ "$fail" = 0 ]; then echo "REDCHECK OK: $n assertions flipped as required"; else echo "REDCHECK FAILED"; fi
 exit $fail

@@ -325,6 +325,14 @@ dl broken.kt 'fun f() {\n  println(1)\n'
 saf_open broken.kt 6; adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97b-problems-bracket; texts s97b >/dev/null
 PB=$(grep -c "never closed" "$OUT/s97b.xml")
 res F11 "unclosed bracket raises a problem: Problems says \"'{' is never closed\"" $([ "$PB" -gt 0 ] && echo 1 || echo 0) "message nodes: $PB; see 97b-problems-bracket.png"
+
+# F13 grammar honesty: a file the table has no grammar for must say so in the status bar. Before this, a .rb file showed
+# "Plain text", which is exactly what a grammar that loaded and produced nothing shows - the same silent-state defect
+# as the truncation. statusline-off.patch removes the naming and this row goes red on it.
+dl notes.rb 'puts 1\n'
+saf_open notes.rb 4; sleep 2; texts s98 >/dev/null
+NG=$(grep -c "no grammar for .rb" "$OUT/s98.xml")
+res F13 "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$NG" -gt 0 ] && echo 1 || echo 0) "nodes: $NG"
 # F14 hover / definition / rename on f.py (caret on hello at line 3)
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
 H=$(texts s82 | grep -c 'Esc closes'); res F14 "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H"
