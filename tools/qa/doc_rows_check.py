@@ -176,6 +176,14 @@ def main():
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
+    if a.emit_index:                     # generating the index needs the scripts only, not a doc
+        srows = script_rows(a.scripts)
+        open(a.emit_index, 'w').write(render_index(srows))
+        print('wrote %s: %d rows, %d manual, %d control'
+              % (a.emit_index, len(srows),
+                 sum(1 for v in srows.values() for d in v if d['kind'] == 'manual'),
+                 sum(1 for v in srows.values() for d in v if d['kind'] == 'control')))
+        return 0
     docs = a.doc or ['QA_MATRIX.md']
     doc, per_doc = {}, {}
     for d in docs:
@@ -187,21 +195,15 @@ def main():
             doc.setdefault(k, []).extend(v)
     srows = script_rows(a.scripts)
     rows = {k: ['%s:%d' % (d['script'], d['line']) for d in v] for k, v in srows.items()}
-    if a.emit_index:
-        open(a.emit_index, 'w').write(render_index(srows))
-        print('wrote %s: %d rows, %d manual, %d control'
-              % (a.emit_index, len(rows), sum(1 for v in srows.values() for d in v if d['kind'] == 'manual'),
-                 sum(1 for v in srows.values() for d in v if d['kind'] == 'control')))
-        return 0
     inv = inventory_ids(a.inventory)
     idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')
     stale = False
-    if os.path.exists(idx_path):
+    if os.path.exists(idx_path):   # read for ids, and compared against a fresh render for freshness
         inv.update(inventory_ids(idx_path))
         on_disk = open(idx_path, errors='ignore').read().rstrip('\n')
         if on_disk != render_index(srows).rstrip('\n'):
             stale = True
-            print('STALE: %s does not match the scripts; regenerate with --emit-index' % idx_path)
+            print('STALE: %s does not match the scripts; regenerate with --emit-index and commit it' % idx_path)
     # A doc id is also satisfied by a row that extends it: the matrix names T03, the script declares
     # T03-VISUAL. Without this the tool reports naming differences as missing rows and becomes noise, and
     # noise is how a real miss (F19, which had no row at all) gets ignored.
@@ -230,7 +232,7 @@ def main():
     bad = 0
     if a.direction in ('both', 'doc') and missing_in_scripts: bad = 1
     if a.direction in ('both', 'rows') and unlisted: bad = 1
-    if stale and a.direction in ('both', 'rows'): bad = 1
+    if stale: bad = 1   # a committed generated file that disagrees with the scripts is stale in any direction
     return bad
 
 
