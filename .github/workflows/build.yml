@@ -383,12 +383,17 @@ jobs:
           # a constant that quoted one would be re-derived wrong by the next person and quoted by the one after.
           # The census counts what RAN, which is the only population a gate can compare against. If a run ever
           # reports more classes than this, the constant is stale and the run says so.
-          EXPECTED_CLASSES = 74
+          # THIS BRANCH ADDS THREE: 77 is 74 plus GitTextTest, GitHunkDiscardTest and GitStageBlameTest,
+          # each a single class that reports. No run has reported 77 yet - this branch's own gate run is the
+          # first that can, and if it reports a different number then this line is stale and the run says so.
+          EXPECTED_CLASSES = 77
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 391 is 386 plus the five methods these commits add to PureLogicTest: three for the
           # status-line message, two for the outcome line. 386 was 381 plus GrammarIndexTest's five, and both
           # bumps are on this tree - the branch's own 386 was counted from 381 and would have hidden five tests.
-          EXPECTED_TESTS = 438
+          # 460 is 438 plus the 22 @Test methods those three classes declare (4 + 3 + 15), counted in the
+          # files on this tree rather than carried from the base.
+          EXPECTED_TESTS = 460
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
