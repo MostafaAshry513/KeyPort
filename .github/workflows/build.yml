@@ -87,7 +87,9 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        run: gradle :app:testDebugUnitTest --stacktrace
+        run: |
+          gradle :app:testDebugUnitTest --stacktrace \
+            --tests 'app.keyport.ide.S11Test' --tests 'app.keyport.ide.S7Test'
 
       # THE CENSUS DECIDES THE BUILD, and it is conditional rather than non-blocking. A step that never fails is the
       # same lie as a step that retries: this morning's green came from a retry overwriting attempt 1, and a
@@ -122,7 +124,11 @@ jobs:
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
           # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
           # script reads, so the constant carries its population and can be re-derived from that run at any time.
-          EXPECTED_CLASSES = 66
+          # 2 on this branch, and deliberately: this is a filtered arm of exactly two classes, S11Test and S7Test,
+          # and the population line has to say 2 of 2 or it is not describing the run. The census will still fire
+          # EXPECTED RED MISSING for S8Test and S9Test, which is correct and expected here: a filtered arm is
+          # never a census pass and this one is read from the test step's own class results.
+          EXPECTED_CLASSES = 2
           rows = []
           suite_time = {}
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
@@ -236,64 +242,6 @@ jobs:
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
                 % len(failing))
-          PY
-
-      # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
-      # says what it expects: it fails, and it fails for the reason already established (CS+DFE+S7 red, CS+S7 and
-      # DFE+S7 green). If it ever comes back green, the poison is gone and this row and its note go with it.
-      - name: Known-red row, compose classes after the pair
-        id: knownred
-        continue-on-error: true
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        run: |
-          gradle :app:testDebugUnitTest --stacktrace \
-            --tests '*ChromeScreenshotTest' --tests '*DiffViewEndFillTest' --tests '*S7Test'
-
-      - name: Known-red row report
-        if: always()
-        run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import glob, xml.etree.ElementTree as ET
-          rows = []
-          for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
-              root = ET.parse(path).getroot()
-              fail = int(root.get('failures') or 0) + int(root.get('errors') or 0)
-              methods = [tc.get('name') for tc in root.iter('testcase')
-                         if tc.find('failure') is not None or tc.find('error') is not None]
-              rows.append((root.get('name').split('.')[-1], int(root.get('tests') or 0), fail, methods))
-          print()
-          print('## Known-red row: ChromeScreenshotTest + DiffViewEndFillTest + S7Test')
-          print()
-          if not rows:
-              print('NO XML - the row did not run, so it proves nothing either way.')
-          else:
-              for name, tests, fail, _ in sorted(rows):
-                  print(f'- {name}: {tests} tests, {fail} failing')
-              s7 = [r for r in rows if r[0] == 'S7Test']
-              green = all(f == 0 for _, _, f, _ in rows)
-              # Right reason: exactly one failure, in the one method that composes its own content. A row that goes
-              # red because the class could not load, or because the build broke, is not this row.
-              if green:
-                  print()
-                  print('**KNOWN-RED ROW IS GREEN.** The poison may be fixed. Re-read the record before treating')
-                  print('this as a passing row: it was red in every population that contained the pair.')
-              elif not s7:
-                  print()
-                  print('**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7Test produced no result at all.')
-              else:
-                  methods = s7[0][3]
-                  if len(methods) == 1 and methods[0] == 'tappingATabSelectsIt':
-                      print()
-                      print('Known-red row red for the right reason: one failure, in tappingATabSelectsIt, the')
-                      print('single S7 method that composes its own content.')
-                  else:
-                      print()
-                      print(f'**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7 failing methods were {methods},')
-                      print('expected exactly [tappingATabSelectsIt].')
           PY
 
       - name: Save Robolectric Maven cache

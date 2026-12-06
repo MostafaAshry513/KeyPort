@@ -3,6 +3,8 @@ package app.keyport.ide
 import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Looper
+import android.os.Message
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -12,20 +14,65 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowPausedLooper
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S7Test {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    /**
+     * Print-only: what the prefix left running. Robolectric resets the looper and its shadows between classes but it
+     * does not kill threads, so a leaked thread would be invisible at every class boundary and would re-arm itself
+     * inside the class that runs it. This says whether such a thread is alive here, and how deep the queue is.
+     */
+    @Before
+    fun probeWhatThePrefixLeftBehind() {
+        val stacks = Thread.getAllStackTraces()
+        val waiters = stacks.entries.filter { e ->
+            e.value.any { f -> f.className.startsWith("app.keyport") && f.methodName.contains("onCreate\$lambda") }
+        }
+        println(
+            "KPPROBE[s11arm] liveThreads=${stacks.size} interpreterWaitThreads=${waiters.size} " +
+                waiters.entries.joinToString(" ") { "'${it.key.name}' state=${it.key.state} daemon=${it.key.isDaemon}" },
+        )
+        val shadow = shadowOf(Looper.getMainLooper()) as ShadowPausedLooper
+        println("KPPROBE[s11arm] pending=${pendingCount()} idle=${shadow.isIdle} nextTask=${shadow.nextScheduledTaskTime}")
+    }
+
+    private fun pendingCount(): String {
+        val queue = Looper.getMainLooper().queue
+        var c: Class<*>? = queue.javaClass
+        while (c != null) {
+            try {
+                val f = c.getDeclaredField("mMessages")
+                f.isAccessible = true
+                var m = f.get(queue) as? Message
+                val nf = Message::class.java.getDeclaredField("next")
+                nf.isAccessible = true
+                var n = 0
+                while (m != null && n < 2000) {
+                    n++
+                    m = nf.get(m) as? Message
+                }
+                return n.toString()
+            } catch (e: NoSuchFieldException) {
+                c = c.superclass
+            }
+        }
+        return "UNAVAILABLE"
+    }
 
     @Test fun tappingATabSelectsIt() {
         val picked = ArrayList<Int>()
