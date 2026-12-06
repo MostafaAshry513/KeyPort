@@ -128,6 +128,9 @@ class DiffViewState(
      * Enter: hand the change block under the view to [applyBlock] and re-read the base, so the pane shows what is
      * left. With the view on context between two blocks there is nothing to apply, and the footer says so rather
      * than acting on the nearest change.
+     *
+     * [applyBlock] runs off the UI thread: it shells out over SSH, and the pane already reads its base on a thread,
+     * so a slow server must not freeze the frame the reader is looking at.
      */
     private fun applyCurrentBlock() {
         val apply = applyBlock ?: return
@@ -135,8 +138,13 @@ class DiffViewState(
         val b = d.blockAt(top)
         if (b == null) { message = "put the view on a change (n / N) to ${applyVerb} it"; return }
         val line = d.anchorOf(b)
-        message = apply(line).lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80) ?: ""
-        reload()
+        message = "${applyVerb}ing..."
+        Thread {
+            val out = try { apply(line) } catch (e: Throwable) { e.message ?: "failed" }
+            val first = out.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(80) ?: ""
+            message = if (first.isEmpty()) "${applyVerb}d" else first
+            reload()
+        }.start()
     }
 
     /** How far the widest row can be panned, so h/l never walks past the end of the longest line. */
