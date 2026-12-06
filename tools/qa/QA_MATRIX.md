@@ -39,7 +39,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | R04 remote tree in sidebar | Alt+E, remote open/create/rename/delete, focus | y | - | y | F11 (Alt+E); T04 x11 (open asserts server content; ops asserted on the server; TREEFOCUS keeps the tree focused) |
 | R05 multiple terminals, copy mode | second terminal, switch, copy, search, close | y | - | - | R05 x3 |
 | R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06 x8 |
-| R07 multi-cursor | Ctrl+Alt+Down, Ctrl+D, undo, Esc | y | - | - | R07 x7, RT-MC (two carets counted in pixels: rows vs the one-caret control, growth, Esc clears) |
+| R07 multi-cursor | Ctrl+Alt+Down, Ctrl+D, undo, Esc | y | - | - | R07 x7, RT-MC (status line says (N selected) [K carets], and the drawn selection is counted in pixels against a one-caret control), RT-MC-LTR (the same model check on LTR lines) |
 | R08 keymap, keybindings.json | user bindings, removal, regression | y | - | - | R08 x5 |
 | R09 replace in files | plan, apply, undo byte-exact | y | - | - | R09 x2 |
 | R10 tasks and run configs | run a command in the terminal | - | - | - | none |
