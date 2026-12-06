@@ -1,0 +1,210 @@
+run_id,arm,class,start,suite_seconds,tests,failures,holds_compose_rule,capture_calls
+47625638513,k15,AllFilesAccessTest,08:03:02,0.02,8,0,no,0
+47625638513,k15,AllFilesCopyWidenTest,08:03:02,0.0,6,0,no,0
+47625638513,k15,AllFilesPromptCopyTest,08:03:02,0.01,5,0,no,0
+47625638513,k15,ArabicInputTest,08:03:02,9.31,2,0,yes,0
+47625638513,k15,AtomicUploadTest,08:03:11,0.01,5,0,no,0
+47625638513,k15,BannerWrapTest,08:03:11,0.39,4,0,yes,0
+47625638513,k15,BigViewerGeometryTest,08:03:12,0.01,4,0,no,0
+47625638513,k15,BracketImeTest,08:03:12,1.65,12,0,no,0
+47625638513,k15,BracketToolsTest,08:03:13,0.01,10,0,no,0
+47625638513,k15,BugfixTest,08:03:13,0.01,6,0,no,0
+47625638513,k15,ChromeScreenshotTest,08:03:13,2.33,6,0,yes,3
+47625638513,k15,DebugKeysTest,08:03:16,0.0,2,0,no,0
+47625638513,k15,DiagnosticsTest,08:03:16,0.0,7,0,no,0
+47625638513,k15,DrawerTopTest,08:03:16,0.0,4,0,no,0
+47625638513,k15,EditOpsTest,08:03:16,0.0,3,0,no,0
+47625638513,k15,S7Test,08:03:16,0.64,7,0,yes,0
+47626180263,k16,AllFilesAccessTest,08:08:34,0.02,8,0,no,0
+47626180263,k16,AllFilesCopyWidenTest,08:08:34,0.0,6,0,no,0
+47626180263,k16,AllFilesPromptCopyTest,08:08:34,0.0,5,0,no,0
+47626180263,k16,ArabicInputTest,08:08:34,7.28,2,0,yes,0
+47626180263,k16,AtomicUploadTest,08:08:42,0.0,5,0,no,0
+47626180263,k16,BannerWrapTest,08:08:42,0.29,4,0,yes,0
+47626180263,k16,BigViewerGeometryTest,08:08:42,0.01,4,0,no,0
+47626180263,k16,BracketImeTest,08:08:42,1.42,12,0,no,0
+47626180263,k16,BracketToolsTest,08:08:43,0.0,10,0,no,0
+47626180263,k16,BugfixTest,08:08:43,0.01,6,0,no,0
+47626180263,k16,ChromeScreenshotTest,08:08:43,1.77,6,0,yes,3
+47626180263,k16,DebugKeysTest,08:08:45,0.0,2,0,no,0
+47626180263,k16,DiagnosticsTest,08:08:45,0.0,7,0,no,0
+47626180263,k16,DiffViewRowHeightTest,08:08:45,0.0,3,0,no,0
+47626180263,k16,DrawerTopTest,08:08:45,0.0,4,0,no,0
+47626180263,k16,EditOpsTest,08:08:45,0.0,3,0,no,0
+47626180263,k16,S7Test,08:08:45,0.54,7,0,yes,0
+47626528018,k17,AllFilesAccessTest,08:13:19,0.02,8,0,no,0
+47626528018,k17,AllFilesCopyWidenTest,08:13:19,0.01,6,0,no,0
+47626528018,k17,AllFilesPromptCopyTest,08:13:19,0.0,5,0,no,0
+47626528018,k17,ArabicInputTest,08:13:20,8.67,2,0,yes,0
+47626528018,k17,AtomicUploadTest,08:13:28,0.0,5,0,no,0
+47626528018,k17,BannerWrapTest,08:13:28,0.38,4,0,yes,0
+47626528018,k17,BigViewerGeometryTest,08:13:29,0.01,4,0,no,0
+47626528018,k17,BracketImeTest,08:13:29,1.56,12,0,no,0
+47626528018,k17,BracketToolsTest,08:13:30,0.01,10,0,no,0
+47626528018,k17,BugfixTest,08:13:30,0.01,6,0,no,0
+47626528018,k17,ChromeScreenshotTest,08:13:30,2.13,6,0,yes,3
+47626528018,k17,DebugKeysTest,08:13:32,0.0,2,0,no,0
+47626528018,k17,DiagnosticsTest,08:13:32,0.0,7,0,no,0
+47626528018,k17,DiffViewEndFillTest,08:13:32,0.26,6,0,no,0
+47626528018,k17,DiffViewRowHeightTest,08:13:33,0.0,3,0,no,0
+47626528018,k17,DrawerTopTest,08:13:33,0.0,4,0,no,0
+47626528018,k17,EditOpsTest,08:13:33,0.0,3,0,no,0
+47626528018,k17,S7Test,08:13:33,60.49,7,1,yes,0
+47630326747,kp-dose (12 constructions),DiffViewEndFillTest,08:57:16,3.32,6,0,no,0
+47630326747,kp-dose (12 constructions),S7Test,08:57:19,4.08,7,0,yes,0
+47630328428,kp-pub,AllFilesAccessTest,08:57:03,0.02,8,0,no,0
+47630328428,kp-pub,AllFilesCopyWidenTest,08:57:03,0.0,6,0,no,0
+47630328428,kp-pub,AllFilesPromptCopyTest,08:57:03,0.0,5,0,no,0
+47630328428,kp-pub,ArabicInputTest,08:57:03,7.02,2,0,yes,0
+47630328428,kp-pub,AtomicUploadTest,08:57:10,0.0,5,0,no,0
+47630328428,kp-pub,BannerWrapTest,08:57:10,0.33,4,0,yes,0
+47630328428,kp-pub,BigViewerGeometryTest,08:57:10,0.01,4,0,no,0
+47630328428,kp-pub,BracketImeTest,08:57:10,1.38,12,0,no,0
+47630328428,kp-pub,BracketToolsTest,08:57:11,0.0,10,0,no,0
+47630328428,kp-pub,BugfixTest,08:57:11,0.01,6,0,no,0
+47630328428,kp-pub,ChromeScreenshotTest,08:57:11,1.58,6,0,yes,3
+47630328428,kp-pub,DebugKeysTest,08:57:13,0.0,2,0,no,0
+47630328428,kp-pub,DiagnosticsTest,08:57:13,0.01,7,0,no,0
+47630328428,kp-pub,DiffViewEndFillTest,08:57:13,0.24,6,0,no,0
+47630328428,kp-pub,DiffViewRowHeightTest,08:57:13,0.0,3,0,no,0
+47630328428,kp-pub,DrawerTopTest,08:57:13,0.0,4,0,no,0
+47630328428,kp-pub,EditOpsTest,08:57:13,0.0,3,0,no,0
+47630328428,kp-pub,S7Test,08:57:13,60.43,7,1,yes,0
+47630332113,kp-drain,AllFilesAccessTest,08:57:16,0.02,8,0,no,0
+47630332113,kp-drain,AllFilesCopyWidenTest,08:57:16,0.0,6,0,no,0
+47630332113,kp-drain,AllFilesPromptCopyTest,08:57:16,0.01,5,0,no,0
+47630332113,kp-drain,ArabicInputTest,08:57:16,9.37,2,0,yes,0
+47630332113,kp-drain,AtomicUploadTest,08:57:25,0.01,5,0,no,0
+47630332113,kp-drain,BannerWrapTest,08:57:25,0.38,4,0,yes,0
+47630332113,kp-drain,BigViewerGeometryTest,08:57:26,0.01,4,0,no,0
+47630332113,kp-drain,BracketImeTest,08:57:26,1.89,12,0,no,0
+47630332113,kp-drain,BracketToolsTest,08:57:28,0.0,10,0,no,0
+47630332113,kp-drain,BugfixTest,08:57:28,0.01,6,0,no,0
+47630332113,kp-drain,ChromeScreenshotTest,08:57:28,2.17,6,0,yes,3
+47630332113,kp-drain,DebugKeysTest,08:57:30,0.0,2,0,no,0
+47630332113,kp-drain,DiagnosticsTest,08:57:30,0.01,7,0,no,0
+47630332113,kp-drain,DiffViewEndFillTest,08:57:30,1.18,6,0,no,0
+47630332113,kp-drain,DiffViewRowHeightTest,08:57:31,0.0,3,0,no,0
+47630332113,kp-drain,DrawerTopTest,08:57:31,0.0,4,0,no,0
+47630332113,kp-drain,EditOpsTest,08:57:31,0.0,3,0,no,0
+47630332113,kp-drain,S7Test,08:57:31,60.67,7,1,yes,0
+47630406757,s11,ChromeScreenshotTest,08:57:27,6.19,6,0,yes,3
+47630406757,s11,DiffViewEndFillTest,08:57:33,0.26,6,0,no,0
+47630406757,s11,S7Test,08:57:33,60.44,7,1,yes,0
+47630863704,cs+s7,ChromeScreenshotTest,09:03:07,7.11,6,0,yes,3
+47630863704,cs+s7,S7Test,09:03:14,0.6,7,0,yes,0
+47631321334,kp-rev,ChromeScreenshotTest,09:08:19,8.12,6,0,yes,3
+47631321334,kp-rev,DiffViewEndFillTest,09:08:27,0.28,6,0,no,0
+47631321334,kp-rev,S7Test,09:08:28,60.66,7,1,yes,0
+47631324964,kp-dose1 (1 construction),DiffViewEndFillTest,09:07:55,2.25,6,0,no,0
+47631324964,kp-dose1 (1 construction),S7Test,09:07:57,3.08,7,0,yes,0
+47631885140,kp-null,ChromeScreenshotTest,09:17:28,6.41,6,0,yes,3
+47631885140,kp-null,ComposeRootProbeTest,09:17:34,2.06,1,0,no,0
+47631885140,kp-null,DiffViewEndFillTest,09:17:36,0.26,6,0,no,0
+47631885140,kp-null,S7Test,09:17:37,60.55,7,1,yes,0
+47632640675,kp-null2,ChromeScreenshotTest,09:22:42,6.3,6,0,yes,3
+47632640675,kp-null2,DiffViewEndFillTest,09:22:49,0.26,6,0,no,0
+47632640675,kp-null2,DiffViewZProbeTest,09:22:49,2.06,1,0,no,0
+47632640675,kp-null2,S7Test,09:22:51,60.45,7,1,yes,0
+47632730042,kp-rtl-redfirst,EditOpsDuplicateTest,09:24:02,5.04,3,0,no,0
+47632841421,kp-trivial,ChromeScreenshotTest,09:25:39,8.15,6,0,yes,3
+47632841421,kp-trivial,DiffViewEndFillTest,09:25:48,0.29,6,0,no,0
+47632841421,kp-trivial,DiffViewZProbeTest,09:25:48,2.14,2,0,no,0
+47632841421,kp-trivial,S7Test,09:25:50,60.66,7,1,yes,0
+47632845472,kp-sleep 2000ms,ChromeScreenshotTest,09:25:10,7.06,6,0,yes,3
+47632845472,kp-sleep 2000ms,DiffViewEndFillTest,09:25:17,0.25,6,0,no,0
+47632845472,kp-sleep 2000ms,DiffViewYSleepTest,09:25:18,2.02,1,0,no,0
+47632845472,kp-sleep 2000ms,S7Test,09:25:20,60.55,7,1,yes,0
+47633099456,kp-looper,ChromeScreenshotTest,09:27:59,7.6,6,0,yes,3
+47633099456,kp-looper,DiffViewEndFillTest,09:28:07,0.25,6,0,no,0
+47633099456,kp-looper,RtlScreenshotTest,09:28:07,0.91,4,0,no,2
+47633101302,kp-looper-ctl-pair,ChromeScreenshotTest,09:27:34,5.84,6,0,yes,3
+47633101302,kp-looper-ctl-pair,DiffViewEndFillTest,09:27:40,0.23,6,0,no,0
+47633101302,kp-looper-ctl-pair,RtlScreenshotTest,09:27:41,0.79,4,0,no,2
+47633103248,kp-looper-ctl-cs,ChromeScreenshotTest,09:28:22,8.93,6,0,yes,3
+47633103248,kp-looper-ctl-cs,RtlScreenshotTest,09:28:31,1.45,4,0,no,2
+47633105169,kp-looper-ctl-dfe,DiffViewEndFillTest,09:27:50,2.2,6,0,no,0
+47633105169,kp-looper-ctl-dfe,RtlScreenshotTest,09:27:52,4.34,4,0,no,2
+47633225363,kp-full2,AllFilesAccessTest,09:29:44,0.02,8,0,no,0
+47633225363,kp-full2,AllFilesCopyWidenTest,09:29:44,0.0,6,0,no,0
+47633225363,kp-full2,AllFilesPromptCopyTest,09:29:44,0.0,5,0,no,0
+47633225363,kp-full2,ArabicInputTest,09:29:44,8.52,2,0,yes,0
+47633225363,kp-full2,AtomicUploadTest,09:29:52,0.0,5,0,no,0
+47633225363,kp-full2,BannerWrapTest,09:29:52,0.36,4,0,yes,0
+47633225363,kp-full2,BigViewerGeometryTest,09:29:53,0.01,4,0,no,0
+47633225363,kp-full2,BracketImeTest,09:29:53,1.6,12,0,no,0
+47633225363,kp-full2,BracketToolsTest,09:29:54,0.01,10,0,no,0
+47633225363,kp-full2,BugfixTest,09:29:54,0.01,6,0,no,0
+47633225363,kp-full2,ChromeScreenshotTest,09:29:54,2.2,6,0,yes,3
+47633225363,kp-full2,DebugKeysTest,09:29:56,0.0,2,0,no,0
+47633225363,kp-full2,DiagnosticsTest,09:29:56,0.0,7,0,no,0
+47633225363,kp-full2,DiffViewEndFillTest,09:29:56,0.26,6,0,no,0
+47633225363,kp-full2,DiffViewRowHeightTest,09:29:57,0.0,3,0,no,0
+47633225363,kp-full2,DrawerTopTest,09:29:57,0.0,4,0,no,0
+47633225363,kp-full2,EditOpsTest,09:29:57,0.0,3,0,no,0
+47633225363,kp-full2,EditorScreenshotTest,09:29:57,0.39,2,0,no,1
+47633225363,kp-full2,EncodingAuditTest,09:29:57,0.09,4,0,no,0
+47633225363,kp-full2,EncodingFallbackTest,09:29:57,0.0,3,0,no,0
+47633225363,kp-full2,FindAuditTest,09:29:57,0.0,5,0,no,0
+47633225363,kp-full2,FocusRoutingTest,09:29:57,0.77,5,0,no,2
+47633225363,kp-full2,FocusTouchTest,09:29:58,0.24,3,0,no,0
+47633225363,kp-full2,FoldArrowWrapTest,09:29:58,0.22,2,0,no,0
+47633225363,kp-full2,FoldGitScrollTest,09:29:58,0.27,4,0,no,0
+47633225363,kp-full2,FoldStateTest,09:29:59,0.0,13,0,no,0
+47633225363,kp-full2,FreshTest,09:29:59,0.0,2,0,no,0
+47633225363,kp-full2,GutterMarksTest,09:29:59,0.16,2,0,no,0
+47633225363,kp-full2,HotMetaTest,09:29:59,0.01,3,0,no,0
+47633225363,kp-full2,HoverFenceTest,09:29:59,0.0,5,0,no,0
+47633225363,kp-full2,ImeBridgeTest,09:29:59,0.15,5,0,no,0
+47633225363,kp-full2,ImeMcTest,09:29:59,1.38,16,0,no,0
+47633225363,kp-full2,InPlaceFallbackTest,09:30:01,0.0,2,0,no,0
+47633225363,kp-full2,IndentStyleTest,09:30:01,0.0,5,0,no,0
+47633225363,kp-full2,KeymapTest,09:30:01,0.01,5,0,no,0
+47633225363,kp-full2,LineDiffTest,09:30:01,0.0,12,0,no,0
+47633225363,kp-full2,LinkAuditTest,09:30:01,0.0,3,0,no,0
+47633225363,kp-full2,LinkInputUtf8Test,09:30:01,0.17,5,0,no,0
+47633225363,kp-full2,LinkMirrorTest,09:30:01,0.0,4,0,no,0
+47633225363,kp-full2,LinkSecTest,09:30:01,0.02,4,0,no,0
+47633225363,kp-full2,LocalShellTest,09:30:01,0.0,7,0,no,0
+47633225363,kp-full2,LspAuditTest,09:30:01,0.01,12,0,no,0
+47633225363,kp-full2,MultiAuditTest,09:30:01,0.0,5,0,no,0
+47633225363,kp-full2,PersistTest,09:30:01,0.01,10,0,no,0
+47633225363,kp-full2,PureLogicTest,09:30:01,0.0,19,0,no,0
+47633225363,kp-full2,RemoteLspTest,09:30:01,0.0,8,0,no,0
+47633225363,kp-full2,RemoteStampTest,09:30:01,0.0,4,0,no,0
+47633225363,kp-full2,ResizeGateTest,09:30:01,0.0,10,0,no,0
+47633225363,kp-full2,RtlMcDrawTest,09:30:01,0.22,3,0,no,0
+47633225363,kp-full2,RtlScopeTest,09:30:01,0.62,3,0,no,2
+47633225363,kp-full2,RtlScreenshotTest,09:30:02,0.51,4,0,no,2
+47633225363,kp-full2,S10Test,09:30:02,0.18,4,0,no,0
+47633225363,kp-full2,S11HoldTest,09:30:02,0.0,1,0,no,0
+47633225363,kp-full2,S11PureTest,09:30:02,0.12,4,0,no,0
+47633225363,kp-full2,S11Test,09:30:02,0.62,2,0,no,0
+47633225363,kp-full2,S13CaretTest,09:30:03,0.09,1,0,no,0
+47633225363,kp-full2,S13Test,09:30:03,0.2,3,0,no,0
+47633225363,kp-full2,S7Test,09:30:03,420.15,7,7,yes,0
+47633225363,kp-full2,S8Test,09:37:04,540.17,9,9,yes,0
+47633225363,kp-full2,S9ShellTest,09:46:04,1.75,3,0,no,0
+47633225363,kp-full2,S9Test,09:46:05,60.02,1,1,yes,0
+47633225363,kp-full2,SettingsAuditTest,09:47:05,0.0,6,0,no,0
+47633225363,kp-full2,SnippetHugeNumberTest,09:47:05,0.0,3,0,no,0
+47633225363,kp-full2,SshTargetTest,09:47:05,0.0,8,0,no,0
+47633225363,kp-full2,Ux1Test,09:47:05,0.0,4,0,no,0
+47633225363,kp-full2,WorkingDiffTest,09:47:05,0.03,22,0,no,0
+47633373119,kp-sleep-null (before the pair),AaaSleepNullTest,09:31:40,4.6,1,0,no,0
+47633373119,kp-sleep-null (before the pair),ChromeScreenshotTest,09:31:45,6.36,6,0,yes,3
+47633373119,kp-sleep-null (before the pair),DiffViewEndFillTest,09:31:51,0.31,6,0,no,0
+47633373119,kp-sleep-null (before the pair),S7Test,09:31:52,60.6,7,1,yes,0
+47633395839,kp-sleep-curve 500ms,ChromeScreenshotTest,09:32:08,8.62,6,0,yes,3
+47633395839,kp-sleep-curve 500ms,DiffViewEndFillTest,09:32:16,0.31,6,0,no,0
+47633395839,kp-sleep-curve 500ms,DiffViewYSleepA500Test,09:32:17,0.52,1,0,no,0
+47633395839,kp-sleep-curve 500ms,S7Test,09:32:17,60.64,7,1,yes,0
+47633398007,kp-sleep-curve 2000ms,ChromeScreenshotTest,09:31:27,7.31,6,0,yes,3
+47633398007,kp-sleep-curve 2000ms,DiffViewEndFillTest,09:31:34,0.26,6,0,no,0
+47633398007,kp-sleep-curve 2000ms,DiffViewYSleepB2000Test,09:31:35,2.02,1,0,no,0
+47633398007,kp-sleep-curve 2000ms,S7Test,09:31:37,60.55,7,1,yes,0
+47633400052,kp-sleep-curve 10000ms,ChromeScreenshotTest,09:31:17,5.56,6,0,yes,3
+47633400052,kp-sleep-curve 10000ms,DiffViewEndFillTest,09:31:23,0.27,6,0,no,0
+47633400052,kp-sleep-curve 10000ms,DiffViewYSleepC10000Test,09:31:23,10.02,1,0,no,0
+47633400052,kp-sleep-curve 10000ms,S7Test,09:31:33,60.45,7,1,yes,0
+47634024367,kp-s7-alone,S7Test,09:38:24,5.73,7,0,yes,0
