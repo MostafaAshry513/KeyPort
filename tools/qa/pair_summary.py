@@ -65,6 +65,21 @@ def side(d):
             "bytes": nbytes, "tail": tail, "kind": kind}
 
 
+def prov(d):
+    """Build id and APK line as the side's own results.md recorded them, not as the dispatch inputs said."""
+    f = os.path.join(d, "results.md")
+    if not os.path.exists(f):
+        return "no results.md"
+    build = apk = None
+    for l in open(f, errors="replace"):
+        l = l.strip()
+        if l.startswith("Tested build:") and build is None:
+            build = l
+        if l.startswith("Tested APK") and apk is None:
+            apk = l
+    return "; ".join(x for x in (build, apk) if x) or "results.md carries no identity lines"
+
+
 def load(d):
     if not d:
         return {}
@@ -85,6 +100,8 @@ def main():
     load_dir = sys.argv[3] if len(sys.argv) > 3 else None
     a, b = side(after_dir), side(before_dir)
     print("Pair, both sides measured in this job:")
+    print("  after  %s: %s" % (after_dir, prov(after_dir)))
+    print("  before %s: %s" % (before_dir, prov(before_dir)))
     for label, s in (("before", b), ("after", a)):
         if not s["opens"]:
             print("  %-6s %s: no KPPreview lines (not an instrumented build)" % (label, s["dir"]))
