@@ -10,6 +10,7 @@ import io.github.rosemoe.sora.langs.textmate.registry.GrammarRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry
 import io.github.rosemoe.sora.langs.textmate.registry.model.ThemeModel
 import io.github.rosemoe.sora.langs.textmate.registry.provider.AssetsFileResolver
+import io.github.rosemoe.sora.langs.textmate.registry.reader.LanguageDefinitionReader
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import org.eclipse.tm4e.core.registry.IThemeSource
 
@@ -63,8 +64,33 @@ object Syntax {
         loadTheme(if (initialTheme in themes) initialTheme else themes[0])
         ThemeRegistry.getInstance().setTheme(if (initialTheme in themes) initialTheme else themes[0])
         GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
-        runCatching { GrammarRegistry.getInstance().loadGrammars("textmate/languages-extra.json") }
+        loadExtraGrammars()
         ready = true
+    }
+
+    /**
+     * Loads the extra grammars, and says so when it cannot.
+     *
+     * Only the read and parse is caught. A definition file that cannot be parsed is reported by name and skipped,
+     * because losing it costs nine languages while the rest of the app still works; but it must be reported,
+     * since the only other symptom is a crash the first time someone opens one of those files. Anything thrown
+     * while loading a definition that did parse is deliberately not caught: that is a real fault, and swallowing
+     * it is how the app ends up with no colouring while looking healthy.
+     */
+    private fun loadExtraGrammars() {
+        val path = "textmate/languages-extra.json"
+        val defs: List<*> = try {
+            LanguageDefinitionReader.read(path)
+        } catch (e: Throwable) {
+            android.util.Log.e("KeyPort", "tm: $path -> unreadable: ${e.javaClass.simpleName}: ${e.message}; its grammars are not registered")
+            return
+        }
+        if (defs.isEmpty()) {
+            android.util.Log.e("KeyPort", "tm: $path -> declares no grammars; the extra languages have no grammar")
+            return
+        }
+        GrammarRegistry.getInstance().loadGrammars(defs)
+        android.util.Log.i("KeyPort", "tm: $path -> ${defs.size} grammars")
     }
 
     fun setTheme(name: String) {
