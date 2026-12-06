@@ -8,7 +8,7 @@ TYPE AND EDIT (soft keyboard)
 3. Hardware/IME letter over a one-char selection replaces it, never a NUL (BRACKET-ONECHAR). Exists.
 4. Brackets: ( [ { auto-close, type-over, Backspace removes pair, Enter between {} gives 3 lines, none inside strings/comments (bracket_rows). Exists; soft-key path asserted in BracketImeTest, Gboard stays MANUAL.
 5. Select Enclosing Brackets (Ctrl+Alt+]) grows 4 steps; plain ']' still types (ENCLOSE, PLAINCLOSE). Exists.
-6. Completion popup: shows under the caret, accept inserts, flips above at the bottom, never covers the caret row, stays inside the screen (merged_flip_rows + completion_ime_rows together). Exists.
+6. Completion popup: shows under the caret, accept inserts, flips above at the bottom, never covers the caret row, stays inside the screen (merged_flip_rows + completion_ime_rows together). Exists. The session-life half (popup still opens after a Settings visit, and only when there is something to complete) is measured by r02_popup_rows.sh.
 7. Arabic typing and RTL line (Gboard Arabic). MANUAL by design (runner has no Arabic keyboard); unit test through the InputConnection stays.
 
 SELECT, SCROLL
