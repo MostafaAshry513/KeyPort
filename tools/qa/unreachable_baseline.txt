@@ -37,5 +37,4 @@ viewer_fit.sh
 breadcrumb_rows.sh
 f13_grammar_rows.sh
 popup_themes.sh
-r06_focus_rows.sh
 ux1_rows.sh
