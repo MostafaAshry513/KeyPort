@@ -168,6 +168,15 @@ class PureLogicTest {
         assertEquals("", LspOutcome.wordAt(pyDoc, 9, 0)) // past the last line
     }
 
+    @Test fun lspOutcomeStatusLineNamesTheSite() {
+        // A row asserts which command answered, not the wording: the id is the stable half of the record.
+        assertEquals("op=status result=said id=fold.none detail=No block to fold here",
+            LspOutcome.status("fold.none", "No block to fold here"))
+        val one = LspOutcome.status("lsp.norefs", "No references\nsecond line")
+        assertEquals(1, one.lines().size)
+        assertTrue(one.endsWith("detail=No references second line"))
+    }
+
     @Test fun lspOutcomeLineHasOneStableShape() {
         assertEquals("op=def result=empty caret0=7:0 word=- uri=file:///a.py",
             LspOutcome.line("def", "empty", 7, 0, "file:///a.py"))
