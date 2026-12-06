@@ -155,7 +155,12 @@ jobs:
             const z = await github.rest.actions.downloadArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id, archive_format: 'zip' });
             fs.writeFileSync('apk.zip', Buffer.from(z.data));
             core.setOutput('run', String(runId));
-      - run: unzip -o apk.zip -d apk && mkdir -p split-out && python3 tools/qa/apk_check.py apk/app-debug.apk > split-out/apk-check.txt 2>&1; true
+      # Not masked, deliberately. apk_check.py prints a row per check and never exits on a FAIL row, so a
+      # nonzero exit here means the checker itself broke - a traceback, a missing aapt2 path, an APK that
+      # will not read. That is a real failure and it used to be hidden by a trailing `; true`, which is how
+      # this job came to fail in the reporting step below instead of here.
+      - name: APK static checks, no device
+        run: unzip -o apk.zip -d apk && mkdir -p split-out && python3 tools/qa/apk_check.py apk/app-debug.apk > split-out/apk-check.txt 2>&1
       # A detector, not coverage: it asks whether each of the eight language conversions has a test that names it,
       # which catches a converter nobody tests at all. It is red today for known reasons while the one language
       # table lands, so it stays non-blocking until it reads 8 of 8, and becomes blocking the moment it is green.
@@ -163,10 +168,15 @@ jobs:
       - name: Conversions have a test
         run: python3 tools/qa/converter_tests.py --self-check
         continue-on-error: true
+      # always(): the rows and the artifact are what a reader needs when the check above is red, so they are
+      # written either way. Every count is `|| true` because a count of zero matches is a legitimate answer:
+      # `grep -c` prints 0 and exits 1, and under the default `bash -e` that killed the step before it wrote
+      # a single row. A count that is allowed to be zero must not be able to fail a job.
       - name: Result rows
+        if: always()
         run: |
           f=split-out/results.md
-          F=$(grep -c '|FAIL|' split-out/apk-check.txt); P=$(grep -c '|PASS|' split-out/apk-check.txt)
+          F=$(grep -c '|FAIL|' split-out/apk-check.txt || true); P=$(grep -c '|PASS|' split-out/apk-check.txt || true)
           printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > $f
           printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
           printf 'apk-static: 1 rows\n\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
@@ -197,8 +207,10 @@ jobs:
           for j in $EXPECTED; do
             f="res/results-$j/results.md"
             if [ ! -s "$f" ]; then printf '| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - |\n' "$j" >> $out; BAD=1; continue; fi
-            P=$(grep -c '| PASS |' "$f"); M=$(grep -c '| MANUAL |' "$f"); F=$(grep -c '| FAIL |' "$f"); NC=$(grep '| MANUAL |' "$f" | grep -c 'NO-SIGNAL\|NO-CONTROL')
-            TB=$(grep -o 'Tested build: run [0-9]*' "$f" | tail -1 | grep -o '[0-9]*$')
+            # Every one of these is `|| true`: a job with no MANUAL rows, or a results.md with no tested-build
+            # line, is a verdict this step has to report, not a reason to abort before reporting anything.
+            P=$(grep -c '| PASS |' "$f" || true); M=$(grep -c '| MANUAL |' "$f" || true); F=$(grep -c '| FAIL |' "$f" || true); NC=$(grep '| MANUAL |' "$f" | grep -c 'NO-SIGNAL\|NO-CONTROL' || true)
+            TB=$(grep -o 'Tested build: run [0-9]*' "$f" | tail -1 | grep -o '[0-9]*$' || true)
             V=OK
             if [ "$TB" != "$BUILD_RUN" ]; then V="FAIL (tested build '$TB', expected $BUILD_RUN)"; BAD=1; fi
             if [ "$F" != 0 ]; then V="FAIL"; BAD=1; fi
