@@ -17,15 +17,37 @@ object HotStore {
 
     data class Entry(val id: String, val uri: String, val name: String, val text: String)
 
-    /** Per-tab facts that must survive a kill: the disk mtime the text was based on and, for a remote tab, its server path. */
-    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?)
+    /**
+     * Per-tab facts that must survive a kill: the disk mtime the text was based on, for a remote tab its server
+     * path, and the charset the tab saves with. The charset is here because a tab restored without it came back
+     * as UTF-8 and then uploaded a windows-1252 server file as UTF-8 with a plain "Uploaded".
+     */
+    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?, val enc: String? = null)
     fun metaEncode(m: Map<String, Meta>): String = m.entries.joinToString("\n") { (k, v) ->
-        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}" }
+        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}\t${v.enc ?: ""}" }
+    /**
+     * Reads both shapes. A meta written before the charset was stored has four fields and no charset, and that
+     * is not an error: it restores as UTF-8, which is exactly what it did then, so there is no migration and an
+     * old hot-exit store keeps working.
+     */
     fun metaDecode(s: String?): Map<String, Meta> = (s ?: "").lines().mapNotNull { l ->
-        val p = l.split("\t", limit = 4)
+        val p = l.split("\t", limit = 5)
         if (p.size < 4) return@mapNotNull null
-        p[0] to Meta(p[1].toLongOrNull() ?: 0L, p[2].toLongOrNull() ?: 0L, p[3].ifEmpty { null })
+        p[0] to Meta(p[1].toLongOrNull() ?: 0L, p[2].toLongOrNull() ?: 0L, p[3].ifEmpty { null },
+            p.getOrNull(4)?.ifEmpty { null })
     }.toMap()
+    /** The charset a restored tab saves with: the one hot-exit stored, or UTF-8 - what every older meta restores as. */
+    fun restoredCharset(m: Meta?): String = m?.enc ?: "UTF-8"
+
+    /**
+     * The encoding a restored tab gets, or null when the tab had none stored and never had line endings recorded
+     * either - in which case the tab keeps no encoding, exactly as before. This is the whole restore decision in
+     * one place so it can be asserted without an Activity: after a restart the tab must save with the charset that
+     * was persisted, not with UTF-8.
+     */
+    fun restoredEncoding(m: Meta?, eol: LineEnding?): EncodingInfo? =
+        if (eol == null && m?.enc == null) null
+        else EncodingInfo(restoredCharset(m), false, eol ?: LineEnding.LF, false, false, true)
     /** Stable position of a tab across restarts: its file uri, or the id of its hot copy. */
     fun orderOf(keys: List<String>, key: String): Int = keys.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it }
 
