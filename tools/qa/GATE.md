@@ -33,6 +33,19 @@ went red with "this.mBase is null" and the build was correctly refused. A gate t
 compiles, or only runs tests that never instantiate the Activity, cannot see this class of defect; that is the
 argument for the census and for at least one row per screen that builds the real Activity.
 
+## 6. A row that asserts on saved bytes proves the write first
+A row that reads back bytes the app is supposed to have written must first require evidence that the app wrote them:
+a typed marker present in those bytes, or the upload toast where the path has one (`Uploaded <name>`,
+MainActivity.kt:4554), and it reports NO-SIGNAL, never PASS, when the evidence is absent. Without that, the row
+cannot tell "wrote the wrong bytes" from "wrote nothing", because a save that arms the conflict guard
+(MainActivity.write:4576 for the local path, MainActivity.save:4535 and :4540 for the remote one) returns before it
+touches the file and leaves the fixture exactly in the state the row expects: F19's windows-1252 row
+(run_f01_f22.sh:450) reads the fixture's own `e9` and calls it a correct save, and F12's variants B and C (:262,
+:268) assert the fixture's own `line1`. Two rows already do it, and they are the pattern to copy rather than an
+ideal to aim at: F07 (:255) requires the typed `zz` in the server file, and R09 (:493) requires `HOLA` in the file
+on disk after APPLY. A row that asserts a file did NOT change (F06, :105) cannot fail on a build that does nothing;
+it carries a NO-CONTROL marker rather than a rewrite, because that assertion is the point of the row.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
