@@ -1,5 +1,7 @@
 package app.keyport.ide
 
+import android.util.Log
+
 /*
  * Preview pipeline: parse and flatten Markdown off the main thread, then hand the UI a display model
  * that is cheap to draw. Pure Kotlin/JVM: no Compose, no Android, no Handler.
@@ -205,8 +207,10 @@ object MdPreview {
             val mine = synchronized(this) { ++seq }
             // A re-preview keeps what is on screen; a first preview shows the top of the document.
             val shown = previous?.takeUnless { it.placeholder } ?: MdDisplay.pending(text)
+            val t0 = System.nanoTime()
             executor.execute {
                 if (mine != seq) return@execute
+                val th0 = System.nanoTime()
                 val model = try {
                     MdDisplay(MdFlatten.display(parse(text)), placeholder = false)
                 } catch (t: Throwable) {
@@ -214,6 +218,10 @@ object MdPreview {
                     MdDisplay(listOf(MdItem.Para(listOf(MdPiece("Preview failed: ${t.message ?: t.javaClass.simpleName}")))),
                         placeholder = false)
                 }
+                // One pass on this tree: the whole document is parsed before anything is posted, so this
+                // line is the counterpart of the head build's t=head + t=tail and nothing more.
+                Log.i("KPPreview", "t=parse:" + (System.nanoTime() - th0) / 1_000_000 + " queued:" + (th0 - t0) / 1_000_000 +
+                    " items:" + model.items.size + " bytes:" + text.length)
                 mainPost(Runnable {
                     if (mine == seq) onReady(model)
                 })

@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.util.Log
 import androidx.compose.ui.viewinterop.AndroidView
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -3536,7 +3537,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (d.scope != "text.html.markdown") { toast("Preview works for .md files"); return }
         // Returns what to draw now (the old pane, or the top of the document on a first preview) and
         // calls back with the parsed model; a result superseded by a newer preview is dropped.
-        preview = previewLoader.load(d.content.toString(), preview) { preview = it }
+        Log.i("KPPreview", "t=open bytes:" + d.content.length)
+        preview = previewLoader.load(d.content.toString(), preview) { preview = it; Log.i("KPPreview", "t=fullpost items:" + it.items.size) }
     }
 
     private fun selectRange(a: Int, b: Int) {
