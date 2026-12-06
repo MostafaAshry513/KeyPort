@@ -26,10 +26,15 @@ import org.robolectric.annotation.GraphicsMode
  * Every cell is a single setContent plus waitForIdle, and the datum is the elapsed wall time of that waitForIdle,
  * printed with the cell's name. A cell that hangs raises AppNotIdleException at 60s and its XML row carries the time.
  *
- * Order matters and it is alphabetical, so the controls run first: Pa (Text), Pb (Box), Pc (DiffView.Content with a
- * diff already delivered), Pd (DiffView.Content whose diff never arrives). Pc is the only cell that reaches
- * DiffView.kt:202 `SideEffect { s.rows = rows }`, because the diff is in the state before the first composition; kp-vol
- * already showed the SideEffect is not NECESSARY for the Z2 hang, so Pc can only name it sufficient at most.
+ * NO TEST ON MAIN OR ON ANY ARM HAS EVER COMPOSED DiffView.Content. Every hang in this investigation is a palette cell
+ * standing in for the pane, so these four cells are the first thing that measures whether the pane itself settles.
+ *
+ * Order matters and it is alphabetical, so the controls run first and the no-diff cell runs before the with-diff one:
+ * Pa (Text), Pb (Box), Pc (DiffView.Content whose diff never arrives), Pd (DiffView.Content with a diff already
+ * delivered). The no-diff cell sorts first because a 60s AppNotIdleException in front of the other would make its
+ * green unattributable. Pd is the only cell that reaches DiffView.kt:202 `SideEffect { s.rows = rows }`, because the
+ * diff is in the state before the first composition; kp-vol2 already showed the SideEffect is not NECESSARY for the Z2
+ * hang, so Pd can only name it sufficient at most.
  */
 private fun elapsed(start: Long) = System.currentTimeMillis() - start
 
@@ -78,39 +83,52 @@ class DiffViewZPbControlBoxTest {
     }
 }
 
-/** Pc, the subject with content: the real pane, its diff already in the state before the first composition. */
+/** Pc, the subject without content: the same pane while its diff never arrives. Sorts before Pd on purpose. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
-class DiffViewZPcContentWithDiffTest {
+class DiffViewZPcContentNoDiffTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun pcThePaneSettlesWithADiff() {
-        val st = stateWithDiff(60)
-        println("KPSETTLE cell=pc diffRows=" + (st.diff?.rows?.size ?: -1) + " threads=" + kpDiffCount())
+    @Test fun pcThePaneSettlesWithNoDiff() {
+        val st = stateWithoutDiff()
+        println("KPSETTLE cell=pc diffNull=" + (st.diff == null) + " status=" + st.status + " threads=" + kpDiffCount())
         val t0 = System.currentTimeMillis()
         rule.setContent { DiffView.Content(st) }
         rule.waitForIdle()
-        println("KPSETTLE cell=pc result=idle ms=" + elapsed(t0) + " rows=" + st.rows + " top=" + st.top)
+        println("KPSETTLE cell=pc result=idle ms=" + elapsed(t0) + " rows=" + st.rows)
         st.dispose()
         println("KPSETTLE cell=pc threadsAfter=" + waitForKpDiffZero())
     }
 }
 
-/** Pd, the subject without content: the same pane while its diff never arrives, which is the branch kp-vol composes. */
+/**
+ * Pd, the subject with content: the real pane, its diff already in the state before the first composition.
+ *
+ * The rows probe is what makes this cell able to report its own subject: nothing on this path reads st.rows, so
+ * setting it to -1 before setContent is inert, and the only thing that can put it above zero is
+ * DiffView.kt:202 `SideEffect { s.rows = rows }` actually running. A cell that prints 30 whether the side effect ran
+ * or not cannot report the case it exists to observe.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
-class DiffViewZPdContentNoDiffTest {
+class DiffViewZPdContentWithDiffTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun pdThePaneSettlesWithNoDiff() {
-        val st = stateWithoutDiff()
-        println("KPSETTLE cell=pd diffNull=" + (st.diff == null) + " status=" + st.status + " threads=" + kpDiffCount())
+    @Test fun pdThePaneSettlesWithADiff() {
+        val st = stateWithDiff(60)
+        println("KPSETTLE cell=pd diffRows=" + (st.diff?.rows?.size ?: -1) + " threads=" + kpDiffCount())
+        st.rows = -1
         val t0 = System.currentTimeMillis()
         rule.setContent { DiffView.Content(st) }
         rule.waitForIdle()
-        println("KPSETTLE cell=pd result=idle ms=" + elapsed(t0) + " rows=" + st.rows)
+        println("KPSETTLE cell=pd result=idle ms=" + elapsed(t0) + " rows=" + st.rows + " top=" + st.top)
+        org.junit.Assert.assertTrue(
+            "pd has to report its own subject: rows=" + st.rows + " means DiffView.kt:202 never ran, so this cell " +
+                "measured nothing about the pane's diff branch",
+            st.rows > 0,
+        )
         st.dispose()
         println("KPSETTLE cell=pd threadsAfter=" + waitForKpDiffZero())
     }
