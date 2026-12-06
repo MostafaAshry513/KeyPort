@@ -44,6 +44,9 @@ import org.robolectric.annotation.GraphicsMode
  * trigger.
  *
  *   a   intact PaletteView - the control. Must hang or the run is void.
+ *   q2  p5 with the panel width forced to 560.dp - the value paletteBare ran at and hung
+ *   k2  the full body with BoxWithConstraints replaced by a plain Box and the same configuration-derived sizes,
+ *       everything else present (effect, scroll, clickable, onSizeChanged, per-row background)
  *   f2  the rows alone, each row at an explicit 30dp floor and tagged, so the guard reads the row box rather than
  *       the Text node inside the padding (f's 15.0dp was that misread, not a vacuous pass).
  *   p1  + the outer Box(Modifier.fillMaxSize(), contentAlignment = TopCenter)
@@ -104,10 +107,10 @@ class DiffViewZScaffoldTest {
                 val topPad = if (maxHeight < 480.dp) 4.dp else 48.dp
                 val maxH = (maxHeight - topPad - 4.dp).coerceAtLeast(80.dp)
                 val w = (if (maxWidth >= 600.dp) 560.dp else 420.dp).coerceAtMost((maxWidth - 16.dp).coerceAtLeast(200.dp))
-                line = "ARM_ROOT BWC_W=${maxWidth} BWC_H=${maxHeight} " +
+                line = "ARM_ROOT QUALIFIERS=${org.robolectric.RuntimeEnvironment.getQualifiers()} BWC_W=${maxWidth} BWC_H=${maxHeight} " +
                     "CFG_W=${cfg.screenWidthDp}.dp CFG_H=${cfg.screenHeightDp}.dp " +
                     "DENSITY=${den.density} DPI=${cfg.densityDpi} " +
-                    "BWC_PX_W=${maxWidth.toPx()} BWC_PX_H=${maxHeight.toPx()} " +
+                    "BWC_PX_W=${with(den) { maxWidth.toPx() }} BWC_PX_H=${with(den) { maxHeight.toPx() }} " +
                     "DERIVED topPad=${topPad} maxH=${maxH} w=${w}"
             }
         }
@@ -144,6 +147,18 @@ class DiffViewZScaffoldTest {
         rule.setContent { paletteWithHeaderRow(listOf("alpha", "beta"), 0) }
         rule.waitForIdle()
         rowTagHeightIsAtLeast30()
+    }
+
+    @Test fun q2WidePanelReachesIdle() {
+        rule.setContent { paletteWidePanel(listOf("alpha", "beta"), 0) }
+        rule.waitForIdle()
+        rowTagHeightIsAtLeast30()
+    }
+
+    @Test fun k2FullBodyWithoutBoxWithConstraintsReachesIdle() {
+        rule.setContent { paletteNoBoxWithConstraints("> ", "", false, "", listOf("alpha", "beta"), 0) }
+        rule.waitForIdle()
+        textRowHeightIsAtLeast30()
     }
 
     @Test fun p5WithPaletteBackgroundsReachesIdle() {
@@ -270,6 +285,81 @@ private fun paletteWithBackgrounds(labels: List<String>, selected: Int, headerSe
             }
             Column(Modifier.weight(1f, fill = false)) {
                 paletteRowsOnly(labels, selected)
+            }
+        }
+    }
+}
+
+/** q2: p5 with the panel width forced to 560.dp - the value j of 47641062589 ran at and hung. */
+@Composable
+private fun paletteWidePanel(labels: List<String>, selected: Int) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.padding(top = 48.dp).width(560.dp).heightIn(max = 400.dp).background(Pal.panel)) {
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().background(Pal.line), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Row(Modifier.weight(1f).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "> ", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                    )
+                    Text(
+                        "", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.background(if (false) Pal.sel else Color.Transparent),
+                    )
+                    Text(
+                        "\u2588", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                    )
+                }
+            }
+            Column(Modifier.weight(1f, fill = false)) {
+                paletteRowsOnly(labels, selected)
+            }
+        }
+    }
+}
+
+/** k2: the full body with BoxWithConstraints replaced by a plain Box and the three sizes computed by the same
+ *  expressions from LocalConfiguration. Everything else present: the LaunchedEffect, the verticalScroll, both
+ *  onSizeChanged writes, the per-row clickable and background, the header Row, the hint and the close button. */
+@Composable
+private fun paletteNoBoxWithConstraints(headerPrefix: String, headerText: String, headerSel: Boolean, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}, onClose: (() -> Unit)? = null) {
+    Box(modifier.fillMaxSize()) {
+    var rowH by remember { mutableIntStateOf(0) }
+    LaunchedEffect(selected, viewH, rowH) {
+        if (viewH <= 0 || rowH <= 0) return@LaunchedEffect
+        val target = ScrollMath.keepInView(selected, rowH, scroll.value, viewH)
+        if (target != scroll.value) scroll.scrollTo(target)
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.padding(top = topPad).width(w).heightIn(max = maxH).background(Pal.panel)) {
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().background(Pal.line), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Row(Modifier.weight(1f).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (headerPrefix.isNotEmpty()) Text(
+                        headerPrefix, color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                    )
+                    // The field text carries the selection highlight; the block caret stays outside it so a
+                    // selected field still shows where typing will land.
+                    Text(
+                        headerText, color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.background(if (headerSel) Pal.sel else Color.Transparent),
+                    )
+                    Text(
+                        "\u2588", color = Pal.hi, fontFamily = FontFamily.Monospace, fontSize = 15.sp, maxLines = 1,
+                    )
+                }
+                if (onClose != null) KpIconButton(KpIcons.CLOSE, 16.dp, "Close palette", Modifier.padding(end = 4.dp)) { onClose() }
+            }
+            if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+            Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }.verticalScroll(scroll)) {
+                labels.forEachIndexed { i, l ->
+                    Text(
+                        l, fontSize = 13.sp, maxLines = 1,
+                        color = if (i == selected) Pal.hi else Pal.text2,
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { onRowTap(i) }
+                            .onSizeChanged { if (i == 0) rowH = it.height }
+                            .background(if (i == selected) Pal.sel else Color.Transparent)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
             }
         }
     }
