@@ -11,10 +11,24 @@
 #   PY2 definition the caret status line (Ln N) moves to the definition's line
 #   PY3 references Shift+F12 lists them and Enter jumps the caret to a reference line; an empty list leaves
 #                  the caret where it was, so this row goes red when references do not come back
-#   PY4 rename     the SAVED file on /sdcard/Download contains the new name
+#   PY4 rename     the SAVED file on /sdcard/Download, read BEFORE and AFTER: 'greet' occurs three times in
+#                  the fixture (the def and both calls) and the saved file must be the before-file with exactly
+#                  those three renamed - one half-rename, one extra edit or a mangled file all fail it
+#   PY4C control   rename, then rename back: the file returns byte-identical to the original
 #   PY5 outline    Alt+O lists the symbols and Enter jumps the caret to the first symbol's line
-#   PY6 format     the SAVED file contains the formatted line "x = 1 + 2"
+#   PY6 format     the SAVED file, before and after: the raw line is gone, the spaced line is there, and the
+#                  code lines are untouched - a formatter that edits something else fails it
+#   PY6C control   a file that is already formatted must come back byte-identical
 #   PY7 warm-up    a cold start's first language request answers: "lsp: ready" in logcat, then the hover text
+#
+# PY4C and PY6C are controls and are written with res, not row: under LSP_OFF the file is left alone, which is
+# what PY6C asserts, so inverting it there would be meaningless. PY4C does go red on that build, because it
+# asserts the round trip happened at all. PY6C's red needs a formatter that rewrites a file needing no
+# formatting; that mutation does not exist in tools/qa/mutations, and its predicate is proven able to return 0
+# by the selftest's mangled-file cases rather than by a device build.
+#
+# Both PY4 and PY6 need the embedded Python language server alive: F2 is textDocument/rename and Alt+Shift+F is
+# textDocument/formatting (MainActivity lspRename / lspFormat), and there is no in-process fallback for either.
 #
 # NOT covered here, and not claimed as covered: the F14 acceptance line "a dead server restarts". Killing the
 # embedded pylsp and proving the client restarts it needs a way to kill the Chaquopy interpreter from outside
@@ -34,12 +48,32 @@ py2_ok() { # caret-before  caret-after-definition
   { [ "$1" = 8 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
 py3_ok() { # caret-before  caret-after-Enter (a reference line: 1 the definition, 7 the other call)
   { [ "$1" = 8 ] && { [ "$2" = 1 ] || [ "$2" = 7 ]; }; } && echo 1 || echo 0; }
-py4_ok() { # prompt-shown  saved-file
-  { [ "$1" = yes ] && printf '%s' "$2" | grep -q 'def welcome(' && ! printf '%s' "$2" | grep -q 'def greet('; } && echo 1 || echo 0; }
+occ() { printf '%s' "$1" | grep -o "\b$2\b" | wc -l | tr -d ' '; }
+py4_ok() { # before-file  after-file  prompt-shown
+  [ "$3" = yes ] || { echo 0; return; }
+  # there was something to rename, and it was not already renamed
+  [ "$(occ "$1" greet)" = 3 ] && [ "$(occ "$1" welcome)" = 0 ] || { echo 0; return; }
+  # all three are renamed and none is left
+  [ "$(occ "$2" welcome)" = 3 ] && [ "$(occ "$2" greet)" = 0 ] || { echo 0; return; }
+  # and the saved file is the before-file with exactly that identifier renamed, nothing else touched
+  [ "$(printf '%s' "$2")" = "$(printf '%s' "$1" | sed 's/\bgreet\b/welcome/g')" ] && echo 1 || echo 0; }
+py4c_ok() { # before-file  after-the-rename  after-renaming-back
+  [ "$(printf '%s' "$2")" != "$(printf '%s' "$1")" ] || { echo 0; return; }
+  [ "$(printf '%s' "$2")" = "$(printf '%s' "$1" | sed 's/\bgreet\b/welcome/g')" ] || { echo 0; return; }
+  [ "$(printf '%s' "$3")" = "$(printf '%s' "$1")" ] && echo 1 || echo 0; }
 py5_ok() { # caret-before  caret-after-Enter (the first symbol, line 1)
   { [ "$1" = 11 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
-py6_ok() { # file-before-was-unformatted  saved-file
-  { [ "$1" = yes ] && printf '%s' "$2" | grep -q 'x = 1 + 2'; } && echo 1 || echo 0; }
+py6_ok() { # before-file  after-file
+  # it started unformatted and ended formatted: the raw line gone, the spaced line there, one of each
+  [ "$(printf '%s' "$1" | grep -c '^x=1+2$')" = 1 ] && [ "$(printf '%s' "$1" | grep -c '^x = 1 + 2$')" = 0 ] || { echo 0; return; }
+  [ "$(printf '%s' "$2" | grep -c '^x=1+2$')" = 0 ] && [ "$(printf '%s' "$2" | grep -c '^x = 1 + 2$')" = 1 ] || { echo 0; return; }
+  # and it formatted the file rather than rewriting it: the code lines are still there verbatim
+  printf '%s' "$2" | grep -qx 'def greet(name):' &&
+    printf '%s' "$2" | grep -qx '    return "hi " + name' &&
+    printf '%s' "$2" | grep -qx '    print(greet("world"))' && echo 1 || echo 0; }
+py6c_ok() { # before-file  after-file  (both must be the already-formatted fixture, unchanged)
+  [ "$(printf '%s' "$1" | grep -c '^x = 1 + 2$')" = 1 ] &&
+    [ "$(printf '%s' "$2")" = "$(printf '%s' "$1")" ] && echo 1 || echo 0; }
 py7_ok() { # hover-answered (0 = yes)  logcat-has-lsp-ready
   { [ "$1" = 0 ] && [ "$2" = yes ]; } && echo 1 || echo 0; }
 
@@ -110,7 +144,21 @@ polltext() { # id tries needle -> the dump shows needle (each dump is ~1.5s)
 palwait() { # id : the palette is open in LIST mode (its "> " header prefix is the only text it renders)
   local i; for i in $(seq 1 15); do texts "$1" | grep -qE '^> ?$' && return 0; sleep 1; done; return 1; }
 catfile() { $ADB exec-out cat /sdcard/Download/pylsp.py 2>/dev/null; }
-fixture() { cat > "$FIX" <<'PYF'
+fixture() { # [$1 = fmt] writes the fixture; "fmt" is the same file with its one raw line already formatted
+  if [ "${1:-raw}" = fmt ]; then cat > "$FIX" <<'PYF'
+def greet(name):
+    """Say hello to name."""
+    return "hi " + name
+
+
+def main():
+    print(greet("world"))
+    greet("again")
+
+
+x = 1 + 2
+PYF
+  else cat > "$FIX" <<'PYF'
 def greet(name):
     """Say hello to name."""
     return "hi " + name
@@ -123,10 +171,11 @@ def main():
 
 x=1+2
 PYF
+  fi
 }
 # The fixture is rewritten and re-pushed before every row: rename and format change the saved file.
-openfix() {
-  fixture; $ADB push "$FIX" /sdcard/Download/pylsp.py >/dev/null
+openfix() { # [$1 = fmt]  (the fixture variant, passed through)
+  fixture "${1:-raw}"; $ADB push "$FIX" /sdcard/Download/pylsp.py >/dev/null
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/pylsp.py >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
   local n=0 ok=0
@@ -176,16 +225,27 @@ R1=$(stlnr py3c)
 row PY3 "Shift+F12 lists the references of 'greet' (palette open: $([ "$PAL" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $R0 to Ln $R1 (expect a reference line, 1 or 7)" \
   "$(py3_ok "$R0" "$R1")" "py3a.xml py3b.xml py3c.xml"
 
-# ===== PY4: F2 renames a local symbol and the saved file carries the new name. =====
+# ===== PY4: F2 renames a local symbol. The verdict is the SAVED FILE, read before and after. =====
 openfix; goto 1; right; right; right; right; sleep 1
+B4=$(catfile); printf '%s\n' "$B4" > "$OUT/py4-before.py"
 $ADB shell input keyevent $F2; sleep 3
 texts py4a | grep -q 'Rename to' && PROMPT=yes || PROMPT=no
 txt welcome; key enter; sleep 6
 ctrl s; sleep 4
-F4=$(catfile)
-echo "$F4" > "$OUT/py4-saved.py"
-row PY4 "F2 renames 'greet' to 'welcome' (prompt shown: $PROMPT) and Ctrl+S saves it (saved file: 'def welcome(' x$(echo "$F4" | grep -c 'def welcome('), 'def greet(' x$(echo "$F4" | grep -c 'def greet('))" \
-  "$(py4_ok "$PROMPT" "$F4")" "py4a.xml py4-saved.py"
+F4=$(catfile); printf '%s\n' "$F4" > "$OUT/py4-saved.py"
+row PY4 "F2 renames 'greet' to 'welcome' (prompt: $PROMPT) and Ctrl+S saves it: the before-file had 'greet' x$(occ "$B4" greet), the saved file has 'greet' x$(occ "$F4" greet) and 'welcome' x$(occ "$F4" welcome) (expect 0 and 3), and it is the before-file with nothing else changed" \
+  "$(py4_ok "$B4" "$F4" "$PROMPT")" "py4a.xml py4-before.py py4-saved.py"
+
+# ===== PY4C: the control. Rename, then rename back, and the file returns byte-identical. =====
+openfix; goto 1; right; right; right; right; sleep 1
+B4C=$(catfile)
+$ADB shell input keyevent $F2; sleep 3; txt welcome; key enter; sleep 6; ctrl s; sleep 4
+I4C=$(catfile); printf '%s\n' "$I4C" > "$OUT/py4c-mid.py"
+goto 1; right; right; right; right; sleep 1
+$ADB shell input keyevent $F2; sleep 3; txt greet; key enter; sleep 6; ctrl s; sleep 4
+F4C=$(catfile); printf '%s\n' "$F4C" > "$OUT/py4c-saved.py"
+res PY4C "the control: rename 'greet' to 'welcome' and back to 'greet' leaves the saved file byte-identical to the original ($(printf '%s' "$F4C" | wc -c | tr -d ' ') bytes, original $(printf '%s' "$B4C" | wc -c | tr -d ' '))" \
+  "$(py4c_ok "$B4C" "$I4C" "$F4C")" "py4c-mid.py py4c-saved.py"
 
 # ===== PY5: Alt+O lists the Python symbols and Enter jumps to the first one. =====
 openfix; goto 11; sleep 1
@@ -197,14 +257,23 @@ O1=$(stlnr py5c)
 row PY5 "Alt+O lists the pylsp document symbols (palette open: $([ "$PAL5" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $O0 to Ln $O1 (expect Ln 1, the first symbol)" \
   "$(py5_ok "$O0" "$O1")" "py5a.xml py5b.xml py5c.xml"
 
-# ===== PY6: Alt+Shift+F formats the file and Ctrl+S saves the formatted text. =====
+# ===== PY6: Alt+Shift+F formats. The verdict is the SAVED FILE, read before and after. =====
 openfix; goto 11; sleep 1
-B6=$(catfile); echo "$B6" | grep -q 'x=1+2' && RAW=yes || RAW=no
+B6=$(catfile); printf '%s\n' "$B6" > "$OUT/py6-before.py"
 ashift f; sleep 6
 ctrl s; sleep 4
-F6=$(catfile); echo "$F6" > "$OUT/py6-saved.py"
-row PY6 "Alt+Shift+F formats (before: unformatted 'x=1+2' present: $RAW) and Ctrl+S saves it (saved file has 'x = 1 + 2': x$(echo "$F6" | grep -c 'x = 1 + 2'))" \
-  "$(py6_ok "$RAW" "$F6")" "py6-saved.py"
+F6=$(catfile); printf '%s\n' "$F6" > "$OUT/py6-saved.py"
+row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | grep -c '^x=1+2$') -> x$(printf '%s' "$F6" | grep -c '^x=1+2$'), 'x = 1 + 2' appears x$(printf '%s' "$F6" | grep -c '^x = 1 + 2$'), and the code lines are untouched" \
+  "$(py6_ok "$B6" "$F6")" "py6-before.py py6-saved.py"
+
+# ===== PY6C: the control. A file that is already formatted must come back byte-identical. =====
+openfix fmt; goto 11; sleep 1
+B6C=$(catfile); printf '%s\n' "$B6C" > "$OUT/py6c-before.py"
+ashift f; sleep 6
+ctrl s; sleep 4
+F6C=$(catfile); printf '%s\n' "$F6C" > "$OUT/py6c-after.py"
+res PY6C "the control: an already-formatted file, Alt+Shift+F + Ctrl+S leaves it byte-identical ($(printf '%s' "$F6C" | wc -c | tr -d ' ') bytes, before $(printf '%s' "$B6C" | wc -c | tr -d ' '))" \
+  "$(py6c_ok "$B6C" "$F6C")" "py6c-before.py py6c-after.py"
 
 # ===== PY7: the first language request after a cold start answers (server warm-up). =====
 markl; openfix; goto 1; right; right; right; right; sleep 1
