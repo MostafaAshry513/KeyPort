@@ -102,6 +102,13 @@ class PureLogicTest {
         assertTrue(t.startsWith("Python   Ln 1, Col 1   darcula   Ctrl+P"))
     }
 
+    @Test fun statusLineCarriesTheServerState() {
+        val t = StatusLine.text("Kotlin", "Ln 3, Col 19", "", 0, true, false, false, "UTF-8", "darcula", hint = false, lsp = "kotlin-language-server: not found on the server")
+        assertEquals("Kotlin   Ln 3, Col 19   remote   UTF-8   kotlin-language-server: not found on the server   darcula   ", t)
+        assertEquals("Plain text  Ln 1, Col 1", StatusLine.compact("", "", 0, false, false, null))
+        assertEquals("Kotlin  Ln 3, Col 19  remote  kotlin-language-server: did not start", StatusLine.compact("Kotlin", "Ln 3, Col 19", 0, true, false, null, "kotlin-language-server: did not start"))
+    }
+
     @Test fun statusLineOptionalParts() {
         val t = StatusLine.text("Go", "Ln 2, Col 3", "main > f", 2, true, true, false, "UTF-8", "ayu-dark", hint = false)
         assertEquals("Go   Ln 2, Col 3   main > f   2 problems   remote   read-only   UTF-8   ayu-dark   ", t)

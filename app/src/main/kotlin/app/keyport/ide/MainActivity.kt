@@ -1320,8 +1320,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                 )
                             }
                             if (!showTerm && !squeezed) Text(
-                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) })
-                                else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName),
+                                text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, doc?.lspState)
+                                else StatusLine.text(Syntax.languageName(doc?.scope), cursorText, crumbs, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.light == true, doc?.enc?.let { EncodingTools.label(it) }, themeName, lsp = doc?.lspState),
                                 color = Pal.text2,
                                 fontSize = 11.sp,
                                 modifier = Modifier.fillMaxWidth().background(Pal.panel)
@@ -3250,6 +3250,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private val remoteLspFailedAt = HashMap<String, Long>()
     private val remoteLspRetryMs = 60_000L
 
+    /** A Toast is not a record: it is not in logcat, not in a UI dump, and it is gone in two seconds. */
+    private fun lspLog(msg: String) { android.util.Log.i("KeyPort", "lsp " + msg) }
+
+    /** Why a remote server is not running, kept on the tab so the status line can show it after the toast is gone. */
+    private fun lspRemoteState(doc: Doc, state: String?) { if (doc.lspState != state) doc.lspState = state }
+
     /** Passive callers (typing, warm-up) skip a server that failed to start in the last minute; explicit feature use retries at once. */
     private fun ensureRemoteLsp(doc: Doc, lang: RemoteLang, explicit: Boolean = true): LspClient? = synchronized(remoteStartLock) {
         val path = doc.remote ?: return null
@@ -3259,18 +3265,46 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         remoteLsp[key]?.let { if (it.isRunning) return it }
         val failed = remoteLspFailedAt[key]
         if (!explicit && failed != null && System.currentTimeMillis() - failed < remoteLspRetryMs) return null
-        val present = runCatching { remoteFs.exec(RemoteLangs.checkCommand(lang)) }.getOrDefault("")
+        // A failed exec and a missing binary both used to arrive here as the empty string, so a broken transport
+        // told the user to install software they already had. Keep them apart: null means the check never ran.
+        var checkError: String? = null
+        val present = try { remoteFs.exec(RemoteLangs.checkCommand(lang), 20_000) } catch (e: Throwable) {
+            checkError = e.message ?: e.javaClass.simpleName
+            null
+        }
+        lspLog("remote " + lang.id + " root=" + root + " check=" + (present?.trim()?.replace('\n', ' ')?.take(200) ?: "FAILED: " + checkError))
+        if (present == null) {
+            lspRemoteState(doc, lang.bin + ": could not reach the server")
+            if (explicit || failed == null) runOnUiThread { toast("${lang.bin}: could not reach the server" + (checkError?.let { ": " + it.take(120) } ?: "")) }
+            remoteLspFailedAt[key] = System.currentTimeMillis()
+            return null
+        }
         if (!present.contains("KP_OK")) {
+            lspRemoteState(doc, lang.bin + ": not found on the server")
             if (explicit || failed == null) runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
             remoteLspFailedAt[key] = System.currentTimeMillis()
             return null
         }
         val tsPath = if (lang.id == "ts") runCatching { remoteFs.exec(RemoteLangs.tsserverPathCommand(root)) }.getOrDefault("").trim().lineSequence().lastOrNull { it.startsWith("/") } else null
-        val c = LspClient({ remoteFs.openStdio(RemoteLangs.startCommand(lang, root)) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000, initializationOptions = RemoteLangs.initializationOptions(lang, tsPath))
+        val startCmd = RemoteLangs.startCommand(lang, root)
+        lspLog("remote " + lang.id + " start: " + startCmd)
+        val c = LspClient({ remoteFs.openStdio(startCmd) }, rootUri = RemoteLangs.fileUri(root), requestTimeoutMs = 30_000, initializationOptions = RemoteLangs.initializationOptions(lang, tsPath))
         c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
         val rootUri = RemoteLangs.fileUri(root)
-        c.onDisconnected = { synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) } }
-        if (!c.start()) { if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }; remoteLspFailedAt[key] = System.currentTimeMillis(); return null }
+        c.onDisconnected = {
+            lspLog("remote " + lang.id + " disconnected")
+            lspRemoteState(doc, lang.bin + ": disconnected")
+            synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) }
+        }
+        if (!c.start()) {
+            lspLog("remote " + lang.id + " did not start: " + (c.lastError ?: "no reason reported"))
+            lspRemoteState(doc, lang.bin + ": did not start")
+            if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }
+            remoteLspFailedAt[key] = System.currentTimeMillis()
+            return null
+        }
+        lspLog("remote " + lang.id + " started: " + RemoteLangs.fileUri(root))
+        lspRemoteState(doc, null)
         remoteLspFailedAt.remove(key)
         remoteLsp[key] = c
         c

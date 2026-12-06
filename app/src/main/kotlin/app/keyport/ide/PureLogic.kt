@@ -116,19 +116,20 @@ object Retry {
 /** Status line text. Pure so the layout of the line can be unit tested. */
 object StatusLine {
     /** Short windows: only what fits and matters, never blank. */
-    fun compact(language: String, cursor: String, problems: Int, remote: Boolean, readOnly: Boolean, encoding: String?): String = buildString {
+    fun compact(language: String, cursor: String, problems: Int, remote: Boolean, readOnly: Boolean, encoding: String?, lsp: String? = null): String = buildString {
         append(language.ifEmpty { "Plain text" }).append("  ").append(cursor.ifEmpty { "Ln 1, Col 1" })
         if (problems > 0) append("  ").append(problems).append(" problems")
         if (remote) append("  remote")
         if (readOnly) append("  read-only")
         if (encoding != null) append("  ").append(encoding)
+        if (lsp != null) append("  ").append(lsp)
     }
 
     const val HINT = "Ctrl+P files  Ctrl+Shift+P commands  Ctrl+F find  Ctrl+G line  Ctrl+B tree  Ctrl+` terminal"
 
     fun text(
         language: String, cursor: String, crumbs: String, problems: Int, remote: Boolean,
-        readOnly: Boolean, light: Boolean, encoding: String?, theme: String, hint: Boolean = true,
+        readOnly: Boolean, light: Boolean, encoding: String?, theme: String, hint: Boolean = true, lsp: String? = null,
     ): String = buildString {
         append(language).append("   ").append(cursor).append("   ")
         if (crumbs.isNotEmpty()) append(crumbs).append("   ")
@@ -136,6 +137,7 @@ object StatusLine {
         if (remote) append("remote   ")
         if (readOnly) append("read-only   ") else if (light) append("light mode   ")
         if (encoding != null) append(encoding).append("   ")
+        if (lsp != null) append(lsp).append("   ")
         append(theme).append("   ")
         if (hint) append(HINT)
     }

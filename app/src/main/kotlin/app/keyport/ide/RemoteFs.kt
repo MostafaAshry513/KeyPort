@@ -180,7 +180,13 @@ class RemoteFs(private val vault: SshVault) {
             val deadline = System.currentTimeMillis() + timeoutMs
             while (true) {
                 while (input.available() > 0) { val n = input.read(chunk); if (n < 0) break; buf.write(chunk, 0, n) }
-                if (ch.isClosed && input.available() <= 0) break
+                if (ch.isClosed) {
+                    // Closed can be visible a moment before the last bytes are readable. Treating one empty
+                    // available() as the end dropped the tail, and callers read that as "the command printed nothing".
+                    val grace = System.currentTimeMillis() + 300
+                    while (System.currentTimeMillis() < grace && input.available() <= 0) Thread.sleep(10)
+                    if (input.available() <= 0) break
+                }
                 if (System.currentTimeMillis() > deadline) error("remote command timed out after ${timeoutMs / 1000}s")
                 Thread.sleep(30)
             }
