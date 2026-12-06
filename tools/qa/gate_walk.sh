@@ -82,6 +82,8 @@ adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null
 echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')" >> "$OUT/results.md"
 
 # ---- node helpers (uiautomator text/content-desc, bounds) and the px sampler used by the node rows ----------
+# resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
+# the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 px() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
