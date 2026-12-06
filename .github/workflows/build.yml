@@ -100,21 +100,41 @@ jobs:
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import glob, xml.etree.ElementTree as ET
+          # The expected failing set. This is the census: these four are the compose-rule classes plus the one that
+          # crashed once, and they are red today for a reason already established. Anything outside this set is not a
+          # known red, it is a signal, and a permanently red build that nobody reads is no better than a green one
+          # that lies.
+          EXPECTED = {'app.keyport.ide.S7Test', 'app.keyport.ide.S8Test',
+                      'app.keyport.ide.S9Test', 'app.keyport.ide.RtlScreenshotTest'}
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
               fail = int(root.get('failures') or 0) + int(root.get('errors') or 0)
-              rows.append((root.get('name'), int(root.get('tests') or 0), fail))
-          total = sum(t for _, t, _ in rows)
-          bad = sorted(n for n, _, f in rows if f)
+              methods = [tc.get('name') for tc in root.iter('testcase')
+                         if tc.find('failure') is not None or tc.find('error') is not None]
+              rows.append((root.get('name'), int(root.get('tests') or 0), fail, methods))
+          total = sum(t for _, t, _, _ in rows)
+          failing = {n for n, _, f, _ in rows if f}
+          expected = sorted(failing & EXPECTED)
+          unexpected = sorted(failing - EXPECTED)
           print('## Unit test census (INFO - this is not a signal)')
           print()
-          print(f'{len(rows)} classes, {total} tests, {len(bad)} failing classes on the single attempt.')
-          for name in bad:
-              print(f'- FAIL {name}')
+          print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
+          for name in expected:
+              methods = sorted(m for n, _, _, ms in rows if n == name for m in ms)
+              print(f'- expected FAIL {name}: {len(methods)} method(s) - {", ".join(methods)}')
+          for name in unexpected:
+              print()
+              print(f'**UNEXPECTED FAILURE {name}**')
+              methods = sorted(m for n, _, _, ms in rows if n == name for m in ms)
+              print(f'- not in the expected set: {", ".join(methods)}')
+          if not failing:
+              print()
+              print('**THE SUITE IS GREEN.** The expected reds are gone; re-read the record before trusting it.')
           print()
           print('This census is read as a list of names. It never rolls up to a PASS or a FAIL: a verdict here is')
-          print('overwritable by a retry, and a retry-green build is not a passing suite.')
+          print('overwritable by a retry, and a retry-green build is not a passing suite. Expected failures are the')
+          print('census; an UNEXPECTED FAILURE line is the signal.')
           PY
 
       # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
@@ -141,20 +161,38 @@ jobs:
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
               fail = int(root.get('failures') or 0) + int(root.get('errors') or 0)
-              rows.append((root.get('name').split('.')[-1], int(root.get('tests') or 0), fail))
+              methods = [tc.get('name') for tc in root.iter('testcase')
+                         if tc.find('failure') is not None or tc.find('error') is not None]
+              rows.append((root.get('name').split('.')[-1], int(root.get('tests') or 0), fail, methods))
           print()
           print('## Known-red row: ChromeScreenshotTest + DiffViewEndFillTest + S7Test')
           print()
           if not rows:
               print('NO XML - the row did not run, so it proves nothing either way.')
           else:
-              for name, tests, fail in sorted(rows):
+              for name, tests, fail, _ in sorted(rows):
                   print(f'- {name}: {tests} tests, {fail} failing')
-              green = all(f == 0 for _, _, f in rows)
+              s7 = [r for r in rows if r[0] == 'S7Test']
+              green = all(f == 0 for _, _, f, _ in rows)
+              # Right reason: exactly one failure, in the one method that composes its own content. A row that goes
+              # red because the class could not load, or because the build broke, is not this row.
               if green:
                   print()
-                  print('**KNOWN-RED ROW IS GREEN.** The poison may be fixed. Re-read the record before treating this')
-                  print('as a passing row: this row was red on every population that contained the pair.')
+                  print('**KNOWN-RED ROW IS GREEN.** The poison may be fixed. Re-read the record before treating')
+                  print('this as a passing row: it was red in every population that contained the pair.')
+              elif not s7:
+                  print()
+                  print('**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7Test produced no result at all.')
+              else:
+                  methods = s7[0][3]
+                  if len(methods) == 1 and methods[0] == 'tappingATabSelectsIt':
+                      print()
+                      print('Known-red row red for the right reason: one failure, in tappingATabSelectsIt, the')
+                      print('single S7 method that composes its own content.')
+                  else:
+                      print()
+                      print(f'**KNOWN-RED ROW FAILED FOR THE WRONG REASON**: S7 failing methods were {methods},')
+                      print('expected exactly [tappingATabSelectsIt].')
           PY
 
       - name: Save Robolectric Maven cache
