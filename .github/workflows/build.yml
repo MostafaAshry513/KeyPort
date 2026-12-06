@@ -89,7 +89,6 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        env:
           TEST_FILTER: ${{ github.event.inputs.test_filter }}
         run: |
           if [ -n "$TEST_FILTER" ]; then
