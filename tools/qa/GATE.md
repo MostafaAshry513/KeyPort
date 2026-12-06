@@ -74,6 +74,14 @@ The same rule applies to what is on the remote rather than in the tree: a claim 
 main had already moved past, three times in a row, and agreed with itself every time; `git fetch` had the real one.
 A tool that repeats the same stale answer is not corroboration - it is the same read twice.
 
+## 9. An example cites a line so it can be read tonight, and a name so it can be found tomorrow
+Every example in this file that cites a line also names the thing at that line - a function, a row id, a helper -
+because the coordinate drifts and the name does not: the write-proof rule points at F19's windows-1252 row and the
+EOLBYTES helper rather than at a line in run_f01_f22.sh, and the restore example points at
+`HotStore.restoredEncoding` and `Persist.Meta` rather than at a MainActivity line, which moved twice tonight. A
+citation whose subject cannot be found again from what is written beside it is a dead citation, and keeping it alive
+costs one noun.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix

@@ -548,4 +548,8 @@ kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
 # #71: a FAIL row must fail the job
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+# A NO-SIGNAL row measured nothing: not a product failure, and never a pass. Exit 2 so a run whose rows could not reach
+# their subject can never be read as green - the F19 line-ending pair's three NO-SIGNAL branches are exactly that shape,
+# and before this gate the job exited 0 with them sitting in the file.
+if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; exit 2; fi
 exit 0
