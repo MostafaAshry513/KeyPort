@@ -27,7 +27,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | F15 snippets with tab stops | for<Tab>, stops, Esc | y | - | - | F15 x2 |
 | F16 markdown preview | Ctrl+Shift+V renders | y | - | - | F15 (md preview row) |
 | F17 settings.json live apply | Ctrl+,, autosave, keys | y | - | - | F17 x2, EF17, EF18 |
-| F18 bracket jump, outline | Ctrl+Shift+\ | y | - | - | F18, BRACKET-JUMP-SAME (a '[' jumps to its partner), BRACKET-JUMP-STRING and BRACKET-JUMP-COMMENT (a bracket inside a string or a comment must not jump), BRACKET-JUMP-NONE (the 's' of s$U(p[q]r) must not jump) - all four in one pass, so case 1 is the positive control for cases 2-4 and no mutation build is needed |
+| F18 bracket jump, outline | Ctrl+Shift+\ | y | - | - | F18, BRACKET-JUMP-CHANNEL (PRECONDITION: channel=ready counted from logcat before the four cases, resn so MANUAL with NO-SIGNAL and never a pass - a stale or release build says it measured nothing instead of reporting bracket findings), BRACKET-JUMP-SAME (a '[' jumps to its partner), BRACKET-JUMP-STRING and BRACKET-JUMP-COMMENT (a bracket inside a string or a comment must not jump), BRACKET-JUMP-NONE (the 's' of s$U(p[q]r) must not jump) - all four in one pass, so case 1 is the positive control for cases 2-4 and no mutation build is needed |
 | F19 encoding and CRLF | byte-exact save, windows-1252 | y | - | y | F19 x2, F12 |
 | F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20 x2, HF2, HF3, MA09 |
 | F21 emulator build, logcat | install, KeyPort tag lines | y | - | - | F21 x2 |

@@ -125,6 +125,32 @@ class PureLogicTest {
         assertTrue(t.contains(msg))
     }
 
+    /**
+     * The empty-result messages that moved from a toast to the status line (29 sites, three of which are the same
+     * "not in a git repo" and share one helper). The wording is the user-facing text, so it has to survive both
+     * line shapes verbatim: a truncating or filtering line would silently lose the only record of what happened.
+     */
+    @Test fun statusLineKeepsEveryConvertedMessageVerbatim() {
+        val msgs = listOf(
+            "No block to fold here", "Nothing folded on this line", "No enclosing block",
+            "No runner for main.py. Add a task in tasks.json", "Not debugging. Ctrl+F5 starts pdb",
+            "Nothing to rerun yet", "No file:line locations in the terminal output",
+            "No room is open - pair devices first", "No devices linked. Room code: 123456",
+            "No split. Ctrl+\\ splits the editor", "No enclosing brackets", "No matching bracket",
+            "No symbols found", "No definition found", "No references", "No symbols",
+            "Nothing to format (or no formatter)", "No branches (not a git repo?)", "Not in a git repo",
+            "No commits (not a git repo?)", "No changes vs HEAD",
+            "No matches (3 files skipped: binary, huge or unreadable)", "Nothing selected",
+            "Nothing to undo", "No recent files", "No recent folders",
+        )
+        for (m in msgs) {
+            val t = StatusLine.text("Python", "Ln 1, Col 1", "", 0, false, false, false, null, "darcula", message = m)
+            assertTrue("text lost <$m>: <$t>", t.contains(m))
+            val c = StatusLine.compact("Python", "Ln 1, Col 1", 0, false, false, null, m)
+            assertTrue("compact lost <$m>: <$c>", c.contains(m))
+        }
+    }
+
     private val pyDoc = "def greet(name):\n    return name\n\nx = 1\n    greet(\"again\")\n"
 
     @Test fun lspOutcomeWordSaysWhenTheCaretIsNotOnAnIdentifier() {
