@@ -50,8 +50,8 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | R15 Arabic, IME, tablet, foldable | Arabic typing, rotate, landscape, fold | y | y | - | HF2, HF3, L1-L9, R15a x11, FOLD0-FOLD14, MA09, MA10 |
 | R16 performance and stability | cold start, 5000 files, 30 min, memory | y | - | - | R16a x9 |
 | R17 final acceptance | the user's own daily checklist | - | - | - | his sign-off, not automatable |
-| UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-BINARY, UX1-SETTINGS, UX1-MENU (MANUAL, visual) |
-| UX2 bars and menu bar | palette/find/go-to Close returns to the editor, menu bar follows the open group, chrome budget, settings panel, chevron | y | - | - | UX2-EXITS (Close node present before the tap, gone after, caret moves a line), UX2-MENUSCROLL (MANUAL, visual), UX2-SETTINGS (MANUAL, visual), UX2-CHROME, UX2-KBSHIFT, UX2-CLIPARROW (MANUAL, visual) |
+| UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-BINARY, UX1-SETTINGS, UX1-MENU-BAR (eleven groups and the overflow state from the menu-row log line), UX1-MENU (MANUAL, visual: the dropdown above the nav bar has no signal) |
+| UX2 bars and menu bar | palette/find/go-to Close returns to the editor, menu bar follows the open group, chrome budget, settings panel, chevron | y | - | - | UX2-EXITS (Close node present before the tap, gone after, caret moves a line), UX2-MENUSCROLL (the open group's own item nodes after each Right), UX2-MENUSCROLL-PRE (the precondition: F10 opened a menu at all), UX2-SETTINGS (MANUAL, visual), UX2-CHROME, UX2-KBSHIFT, UX2-CLIPARROW (MANUAL, visual) |
 
 ## Known gaps
 
