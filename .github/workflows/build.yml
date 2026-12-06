@@ -101,6 +101,12 @@ jobs:
           import glob, os, sys, xml.etree.ElementTree as ET
           # The expected failing set, with the runs that established each entry. Kept here rather than in a branch file
           # so the gate's definition of "known" is auditable from the run page.
+          # READ THIS BEFORE READING THIS BRANCH'S RESULT. kp-census-daemon makes the interpreter-wait thread daemon
+          # and guards its hand-off. If that fixes the seventeen, S7Test, S8Test and S9Test stop failing, the entries
+          # below stop being met, the census writes CENSUS_VERDICT=missing, and the decider exits 1. So on this branch
+          # GREEN MEANS THE FIX DID NOT WORK and RED WITH "EXPECTED RED MISSING" MEANS IT DID. That inversion is written
+          # here, next to the entries it applies to, because a red that means success is exactly the thing that gets
+          # read backwards later. If it works, these three entries come out in the same change that reports it.
           EXPECTED = {
               'app.keyport.ide.S7Test': '47633225363 (7/7 in the full suite), 47630406757 (1/7 filtered)',
               'app.keyport.ide.S8Test': '47633225363 (9/9)',
