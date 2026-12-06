@@ -94,5 +94,15 @@ class KpRobolectricRunner(testClass: Class<*>) : RobolectricTestRunner(testClass
         }
         record("KPRUNNER class=$fqcn method=${method.name}")
         flushLine?.let { record(it) }
+        // THE IN-LOOP FLUSH. The flush above runs before any rule is built, and the composition's first frame has not
+        // authored its pending set yet, so four tests used to spin for 60s each outside its reach. This arms an Espresso
+        // IdlingResource that applies the snapshot from inside the wait loop, tagged with the method, and writes its
+        // first call and first flush to arm-status/kp-idle.txt. The treatment gate requires that file.
+        try {
+            val idle: Class<*> = sandbox.bootstrappedClass<Any>(KpIdleFlush::class.java)
+            idle.getMethod("arm", String::class.java).invoke(null, "$fqcn#${method.name}")
+        } catch (e: Throwable) {
+            record("KPRUNNER_IDLE_ARM_FAILED ${e::class.java.name}: ${e.message}")
+        }
     }
 }
