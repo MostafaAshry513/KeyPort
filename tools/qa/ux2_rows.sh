@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# KeyPort code-folding QA rows SPLIT rows SP1-SP5 (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
+# KeyPort UX2 rows (adb on an emulator): the bars and the menu bar. Usage: ux2_rows.sh app-debug.apk outdir
 # Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
@@ -38,6 +38,14 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+panel_ok() { # $1 Close-node count before the tap, $2 after it, $3 caret line before, $4 after
+  # The row's claim, in one place: the bar opened (its Close node was in the dump), the tap closed it
+  # (the node is gone), and the editor has focus afterwards (the caret moved one line down). Anything
+  # less - a helper that returns 1 because the panel "cannot be detected" - is worse than a failing
+  # row, because it reports a measurement nobody took. If a bar's Close node ever stops being a
+  # contentDescription, this returns non-zero and UX2-EXITS says so instead of passing.
+  [ "${1:-0}" -ge 1 ] && [ "${2:-1}" -eq 0 ] && [ "${3:-0}" -gt 0 ] && [ "${4:-0}" -eq "$(( ${3:-0} + 1 ))" ]
+}
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
@@ -168,7 +176,7 @@ for m in re.finditer(r'<node [^>]*>',x):
     if b: H=max(H,int(b.group(4)))
 for m in re.finditer(r'<node [^>]*>',x):
     n=m.group(0)
-    if 'CodeEditor' in n:
+    if 'content-desc="Code editor"' in n:   # the marker MainActivity puts on the editor View
         b=list(map(int,re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n).groups())); print(b[1],b[3]-b[1],H); sys.exit(0)
 print(0,0,H)
 PYX
