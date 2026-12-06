@@ -13,6 +13,12 @@ name: KeyPort control builds
 # 1. An entry that applies a patch MUST name the guard its script reads. A run that applies the patch and
 #    forgets the guard produces a green that means nothing, which is the exact failure this job exists to end.
 #    The preflight step fails an entry with patches but no guards, and fails a patch file that is not there.
+#    AND THE GUARD MUST ARRIVE. This action runs `script:` one LINE at a time, each as its own /usr/bin/sh -c, so
+#    an `export` on a line of its own is gone before the next line runs: a guard loop written across lines is
+#    silently a no-op here, and the symptom is not an error but a plausible green - the run reports the
+#    no-mutation expectation on a mutated build and looks exactly like a pass. Keep the export, the env check and
+#    the run on ONE line. Run 47715576660 is what the broken shape looks like: six text rows red on a build whose
+#    script had been told nothing, reported as six product failures.
 # 2. Every result is attributable: the results file gets the ref, the built sha, every patch applied and every
 #    guard exported, appended before upload. A verdict with no patch name attached is not a result.
 # 3. Every script has a no-mutation entry as well as its mutated ones: several rows are supposed to be green on
@@ -20,6 +26,10 @@ name: KeyPort control builds
 # 4. Entries can name more than one patch (comma separated). python_lsp_rows needs python-lsp-off and
 #    rename-half as separate runs; f13 needs grammars-off and grammars-broken.
 #
+# 5. Every entry states the outcome it expects, and this job asserts it in both directions: a mutation leg that
+#    fails to red a row is a red job, and a plain leg that reds one is a red job. Rule 1 keeps a guard from being
+#    lost; this rule means the run's own rows decide the job, so a control job can go red on a red script - which,
+#    before this column existed, it could not, and its green was the absence of a verdict rather than one.
 # PROMOTION: a script moves into qa-full-gate.yml's required matrix after two consecutive green runs here with
 # its control recorded. Promotion edits the matrix; it does not delete this job, which stays the place new
 # scripts land.
@@ -62,7 +72,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os
-          # script, patches, guards, why_no_guard, ref
+          # script, patches, guards, why_no_guard, ref, expect ('red' for a mutation leg, otherwise 'green')
           # ref names the tree an entry was written for, and empty means any tree that carries its files.
           # A dispatch runs only the entries written for its own ref, so a main dispatch cannot be judged by
           # a branch's files and a branch dispatch cannot quietly skip one of its own entries.
@@ -80,23 +90,35 @@ jobs:
             ('f19_rows.sh', '', '', '', 'kp-f19-roundtrip'),
             ('f19_rows.sh', 'tools/qa/mutations/eol-normalise.patch', 'EOL_OFF=1', '', 'kp-f19-roundtrip'),
             ('f19_rows.sh', 'tools/qa/mutations/bom-add.patch', 'BOM_OFF=1', '', 'kp-f19-roundtrip'),
-            # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
-            # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
-            # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
-            # body, so its no-mutation leg would have redded for exactly the reason the mutation exists.
-            ('f19_pair_rows.sh', '', '', '', 'kp-f19-control'),
-            ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-lf.patch', '',
-             'the mutation inverts nothing: encode writes LF whatever ending is asked for, so the forward row reds '
-             'directly (3 0 0 against an expected 0 3 3) and the reverse row still passes (2 0 0)', 'kp-f19-control'),
-            ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
-             'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
-             'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)', 'kp-f19-control'),
             ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows'),
             ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
              'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
              'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
              'kp-r03-tab-rows'),
+            # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
+            # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
+            # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
+            # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
+            # carry an environment; this job does not need it.
+            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r2'),
+            ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
+             'kp-term-text-node-r2'),
+            # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
+            # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
+            # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
+            # body, so its no-mutation leg would have redded for exactly the reason the mutation exists.
+            ('f19_pair_rows.sh', '', '', '', 'kp-f19-control', 'green'),
+            ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-lf.patch', '',
+             'the mutation inverts nothing: encode writes LF whatever ending is asked for, so the forward row reds '
+             'directly (3 0 0 against an expected 0 3 3) and the reverse row still passes (2 0 0)',
+             'kp-f19-control', 'red'),
+            ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
+             'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
+             'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
+             'kp-f19-control', 'red'),
           ]
+          # An entry that predates the expect column keeps the default, so the column is additive.
+          entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
           only = os.environ.get('ONLY', '').strip()
           skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
           tree = os.environ.get('REF', '').strip()
@@ -111,10 +133,11 @@ jobs:
                   and (not only or e[0] == only) and (not skip or not e[1])]
           if not kept:
               raise SystemExit('no matrix entry matches only=%r skip_mutations=%r' % (only, skip))
-          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w, ref=r) for s, p, g, w, r in kept]
+          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w, ref=r, expect=x or 'green')
+                 for s, p, g, w, r, x in kept]
           print('entries: %d of %d' % (len(inc), len(entries)))
           for e in inc:
-              print('  %-20s %-45s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-'))
+              print('  %-20s %-45s %-12s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-', e['expect']))
           open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\n')
           PY
 
@@ -278,12 +301,14 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          # ONE LINE, AND THAT IS THE POINT. This action runs its script one LINE at a time, each as its own
+          # `/usr/bin/sh -c`, so an `export` on one line is gone before the next line runs. Every guard this workflow
+          # declares was being dropped: run 47715576660 applied terminal-text-off.patch, exported EXPECT=notext, and the
+          # script still took its no-mutation branch and counted six red text rows as six product failures - a control
+          # run reported as the opposite of what it measured. The export, the check that shows what was exported, and
+          # the run share one line so they share one shell.
           script: |
-            set -u
-            # The guards are exported here, from the entry, so the script sees exactly what the entry declared.
-            for g in $GUARDS; do export "$g"; done
-            env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF)=' || echo 'no guard exported'
-            bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
+            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
 
       - name: Anchor the results to this build, its patches and its guards
         if: always()
@@ -304,6 +329,39 @@ jobs:
           else
             echo "::error::no results.md was written by $SCRIPT - the script did not run"
             exit 1
+          fi
+
+      - name: Assert the outcome this entry expected
+        if: always()
+        env:
+          EXPECT: ${{ matrix.expect }}
+          SCRIPT: ${{ matrix.script }}
+          PATCHES: ${{ matrix.patches }}
+        run: |
+          set -eu
+          f=control-out/results.md
+          [ -f "$f" ] || { echo "::error::no results.md from $SCRIPT"; exit 1; }
+          n_fail=$(grep -c '| FAIL |' "$f" || true)
+          n_pass=$(grep -c '| PASS |' "$f" || true)
+          expect="${EXPECT:-green}"
+          echo "expect=$expect  PASS rows=$n_pass  FAIL rows=$n_fail  patch=${PATCHES:-none}"
+          if [ "$expect" = red ]; then
+            if [ "$n_fail" -eq 0 ]; then
+              echo "::error::this is a mutation leg and no row went red - the mutation did not reach the row, so this control proves nothing"
+              grep '| PASS |' "$f" || true
+              exit 1
+            fi
+          else
+            if [ "$n_fail" -gt 0 ]; then
+              echo "::error::$n_fail row(s) failed on a build that was expected to pass them"
+              grep '| FAIL |' "$f" || true
+              exit 1
+            fi
+            if [ "$n_pass" -eq 0 ]; then
+              echo "::error::no row passed and none failed: every row was a precondition or a manual note, so this leg measured nothing"
+              cat "$f"
+              exit 1
+            fi
           fi
 
       - uses: actions/upload-artifact@v4
