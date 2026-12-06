@@ -219,6 +219,13 @@ Acceptance:
 - F2 renames a local symbol; Alt+O lists symbols; Alt+Shift+F formats (black)
 - First request after app start works (server warm-up) and a dead server restarts
 
+Rows: `tools/qa/python_lsp_rows.sh` (PY0-PY7) asserts the first two lines and the warm-up from durable effects:
+the hover text node in the dump, the caret line after a definition, references or outline jump, and the saved
+file after a rename or a format. Control: `tools/qa/mutations/python-lsp-off.patch` disables the Python
+language client, and with `LSP_OFF=1` every row must fail. NOT covered: "a dead server restarts". Killing the
+embedded pylsp and proving the client restarts it needs a way to kill the Chaquopy interpreter from outside the
+app, which the app does not expose, so that acceptance line is unproven and this row does not count it.
+
 ### F15 Snippets with tab stops (1.4 points)
 Acceptance:
 - `def`+Tab expands; Tab/Shift+Tab move between stops; Esc ends the session
