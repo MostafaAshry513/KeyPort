@@ -58,7 +58,10 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   if ! logwait 'ssh: shell open' 40; then res R12-KT-PRE 'SSH shell open' 0 'SSH setup failed, not a negative control'; exit 2; fi
   line exit; sleep 2
   # rfile is a helper defined after the original source's early return, so define it locally.
-  cshift r; sleep 4; txt KpR12Main.kt; key down; key enter; sleep 8
+  # Ctrl+Shift+R only routes to the remote palette while focus is the editor (MainActivity.kt:1939), and closing
+  # the SSH shell leaves focus in the terminal, so put it back first. r12_rows.sh gets this for free from the
+  # fresh() it calls before every rfile; this arm has to do it explicitly.
+  tapup; cshift r; sleep 4; txt KpR12Main.kt; sleep 1; key down; key enter; sleep 8
   # Use dynamic editor bounds instead of the portrait-only tapup coordinate.
   size=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
   adb shell input tap "$(( ${size%x*} / 2 ))" "$(( ${size#*x} / 2 ))"
