@@ -1,0 +1,7 @@
+# kp-pop-a population, in execution (scanner) order. The filter passed to build.yml is derived from this file:
+#   *ChromeScreenshotTest,*DiffViewEndFillTest,*ArabicInputTest,*S7Test
+# Question: with the pair AND one more compose-rule class in the JVM, does S7 go from one failing method to seven?
+app.keyport.ide.ArabicInputTest
+app.keyport.ide.ChromeScreenshotTest
+app.keyport.ide.DiffViewEndFillTest
+app.keyport.ide.S7Test
