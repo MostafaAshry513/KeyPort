@@ -8,6 +8,8 @@
 # v5.2: rows for the lazy rewrite: peak PSS across the five cycles, the scroll keys through the
 # controller, End/Home, close-during-render, a 120-line code block for the slice seams, small-file
 # first content against the 330 KB one.
+# v5.6: head-parse rows: a document under the head (PV16), End pressed inside the tail window (PV17), and the
+# jump that window can cause (PV17j, NO-SIGNAL when the dump does not land inside the window).
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -125,13 +127,23 @@ while sum(map(len,out))<330000:
     out.append("\n## Section %d\n\nSome **bold** and *italic* text with `code` and a [link](http://x.test/%d) and ~~strike~~ words to fill the line number %d.\n\n- item one %d\n- item two with **bold**\n  - nested item\n1. first\n2. second\n\n```kotlin\nfun f%d(x: Int) = x * %d\n```\n\n| a | b |\n|---|---|\n| %d | **%d** |\n"%(i,i,i,i,i,i,i,i))
 open('/tmp/big.md','w').write(''.join(out))
 open('/tmp/small.md','w').write("# Small Title\n\nhello **world**\n")
+open('/tmp/head.md','w').write("# Head Small Title\n" + "".join("\nhead-block-%02d with **bold** and `code`\n"%n for n in range(1,40)))
+# v5.6: a ~700 KB document with a unique end marker: the tail window of a small document is too short for one dump
+# to land inside it, so the End-during-the-tail row needs the bigger fixture to have a measurable window.
+j=0; tl=["# Tail Title\n"]
+while sum(map(len,tl))<700000:
+    j+=1
+    tl.append("\n## Tail Section %d\n\nParagraph %d with **bold** text and `code` and a [link](http://x.test/t%d).\n"%(j,j,j))
+tl.append("\nEND-OF-DOCUMENT-MARKER\n")
+open('/tmp/tail.md','w').write(''.join(tl))
+
 PYX
 ls -l /tmp/big.md | awk '{print "big.md bytes",$5}' >> "$OUT/results.md"
 # v5.3: the break row is only readable if the document itself still carries the markers. Check the
 # bytes here, so a lost trailing space says "the document lost them" instead of blaming the renderer.
 HB2=$(grep -c 'hard break line one  $' /tmp/big.md); HB1=$(grep -c 'backslash hard break line one\\$' /tmp/big.md)
 echo "| DOC | the generated file itself: lines ending in two spaces: $HB2, lines ending in a backslash: $HB1 (each should be 1) | INFO | /tmp/big.md |" >> "$OUT/results.md"
-for f in big.md small.md; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
+for f in big.md small.md head.md tail.md; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
 sleep 3
 viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; tapt "vd-$1" "^$1\$" || tapt "vd2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 4; }
 pane() { texts "$1" | grep -qx "$2"; }                 # exact node text: the rendered heading has no '#', the editor source does
@@ -156,6 +168,39 @@ d=[(int(r[b])-int(r[a]))/1e6 for r in R if len(r)>max(a,b)]
 print('frames=%d worst_frame_ms=%.0f over_16ms=%d' % (len(d), max(d) if d else 0, sum(1 for x in d if x>16.7)))
 PYX
 }
+# v5.6 helpers for the head-parse rows (PV16, PV17, PV17j). The preview always takes the head path
+# (MdPreview.HEAD_BLOCKS = 60 blocks), so a document under 60 blocks is parsed twice: once for the head, then
+# parseTail re-reads the head and finds no tail.
+logmark() { adb shell log -t KPTEST "$1" >/dev/null 2>&1; }
+mkline()  { grep -n "KPTEST *: *$1\$" "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d: -f1; }
+aftermark(){ awk -v L="$(mkline "$1")" 'L!="" && NR>L' "$OUT/logcat-full.txt"; }
+rawshot() { adb exec-out screencap > "$OUT/$1.raw"; }
+mkseq()   { grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -o 'head-block-[0-9][0-9]' | tr '\n' ' '; }
+# topblock dump-name : "position|text" of the topmost visible document block. Raw source ("## Tail Section 12") and
+# the rendered heading ("Tail Section 12") answer the same position, so the identity survives the tail replacing the
+# pending block, and a real jump to another part of the document changes it. Positions are document order within the
+# fixture: a section heading is 2n-1, its paragraph 2n, head-block-NN is NN, the end marker is 999999.
+topblock() {
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); rows=[]
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not (t and b): continue
+    s=t.group(1); pos=None
+    for pat,fn in ((r'Tail Section (\d+)',lambda g:2*int(g)-1),(r'Paragraph (\d+)',lambda g:2*int(g)),
+                   (r'head-block-(\d+)',lambda g:int(g)),(r'END-OF-DOCUMENT-MARKER',lambda g:999999),
+                   (r'Head Small Title',lambda g:0)):
+        mm=re.search(pat,s)
+        if mm: pos=fn(mm.group(1) if mm.groups() else 0); break
+    if pos is not None:
+        rows.append((int(b.group(2)),pos,re.search(r'(Tail Section \d+|Paragraph \d+|head-block-\d+|END-OF-DOCUMENT-MARKER|Head Small Title)',s).group(1)))
+rows.sort()
+print('%d|%s'%(rows[0][1],rows[0][2]) if rows else 'none|none')
+PYX
+}
+
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1
 viewdoc big.md
 waitnode pv0 'big.md' && res PV0 "big.md opened as a tab" 1 "pv0.xml" || res PV0 "big.md opened as a tab" 0 "pv0.xml"
@@ -275,6 +320,79 @@ T0=$(date +%s.%N); cshift v
 F14=0; for i in $(seq 1 40); do texts pv14b >/dev/null; grep -q 'text="Small Title"' "$OUT/pv14b.xml" && { F14=1; break; }; sleep 0.5; done
 T1=$(date +%s.%N); SMALL_S=$(python3 -c "print(round($T1-$T0,1))")
 res PV14 "small file reaches content (reached: $F14, key to content about ${SMALL_S}s; compare PV1 at ${OPEN_S}s on the 330 KB file)" $([ "$F14" = 1 ] && echo 1 || echo 0) "pv14b.xml"
+key esc
+# v5.6 PV16: a document under HEAD_BLOCKS (60) is the whole document in the head, so parseTail re-reads it and the
+# tail is empty: correct, but two passes where one would do. The row records the pass count (one head line, one tail
+# line) so a change that turns it into three passes shows up as a number, proves the model still holds the whole
+# document (first and last block both reachable), and records the top-of-document render signature so the same row on
+# the one-pass build in this run is a one-line diff of two strings. NO-SIGNAL when the build prints no KPPreview
+# parse lines: then the pass count and the empty tail cannot be read, and the row records the signature only.
+viewdoc head.md; waitnode pv16 'head\.md'
+logmark pv16-open
+cshift v; waitpane pv16a 'Head Small Title' 40
+logwait 't=tail:' 20
+sleep 1
+AFTER16=$(aftermark pv16-open)
+NH16=$(echo "$AFTER16" | grep -c 't=head:')
+NT16=$(echo "$AFTER16" | grep -c 't=tail:')
+HB16=$(echo "$AFTER16" | grep -o 'blocks:[0-9]*' | tail -1 | cut -d: -f2)
+TI16=$(echo "$AFTER16" | grep -o 'items:[0-9]*' | tail -1 | cut -d: -f2)
+adb shell input keyevent 122; sleep 1; dump pv16h; shot PV16-home
+SEQ16=$(mkseq pv16h); SIG16=$(printf '%s' "$SEQ16" | sha1sum | cut -c1-12); TOP16=$(topblock pv16h)
+adb shell input keyevent 123; sleep 1.5; dump pv16e
+grep -q 'head-block-39' "$OUT/pv16e.xml" && L39=1 || L39=0
+grep -q 'head-block-01' "$OUT/pv16h.xml" && F01=1 || F01=0
+grep -q 'Rendering preview' "$OUT/pv16e.xml" && PH16=1 || PH16=0
+D16=0; [ "$NH16" = 1 ] && [ "$NT16" = 1 ] && [ "$TI16" = "$HB16" ] && [ "$L39" = 1 ] && [ "$F01" = 1 ] && [ "$PH16" = 0 ] && D16=1
+EV16="passes head=$NH16 tail=$NT16 head_blocks=$HB16 tail_items=$TI16; first block after Home: $F01 (top $TOP16); last block reachable: $L39; stand-in left: $PH16; render_sig=$SIG16 seq=${SEQ16% }"
+if [ "$NH16" = 0 ] || [ "$NT16" = 0 ]; then
+  echo "| PV16 | small document under the head (40 blocks): the whole document in the head, the tail empty, two passes recorded | NO-SIGNAL | no KPPreview parse line, so the pass count and the empty tail cannot be read (not the trace build); $EV16 |" >> "$OUT/results.md"; echo "PV16 NO-SIGNAL $EV16"
+else
+  res PV16 "small document under the head (40 blocks): the whole document in the head, the tail empty (tail items == head blocks), two passes recorded, first and last block reachable" $D16 "$EV16"
+fi
+key esc
+# v5.6 PV17: End pressed inside the tail window. End scrolls to the last item the model has at that moment (the head
+# plus the 30 pending lines); then the tail replaces the pending block with the rest of a ~700 KB document. This row is
+# the part that is reliably measurable: the press landed before the tail line, End put the reader past the head, the
+# tail completed with no stand-in left, and a second End reaches the document end. NO-SIGNAL when the press landed
+# after the tail line: then the chord was not tested in the window.
+viewdoc tail.md; waitnode pv17 'tail\.md'
+logmark pv17-open
+cshift v
+logwait 't=headpost' 20
+logmark pv17-end; T17A=$(date +%s%N); adb shell input keyevent 123; rawshot pv17-a
+logmark pv17-a; dump pv17a; logmark pv17-a2; T17B=$(date +%s%N)
+DUMP17=$(( (T17B - T17A) / 1000000 ))
+logwait 't=tail:' 40; T17C=$(date +%s%N)
+PRESS2TAIL=$(( (T17C - T17A) / 1000000 ))
+sleep 1.5; rawshot pv17-b; dump pv17b; shot PV17
+E17=$(mkline pv17-end); A2=$(mkline pv17-a2)
+TAIL17=$(awk -v L="$E17" 'L!="" && NR>L && /t=tail:/ {print NR; exit}' "$OUT/logcat-full.txt")
+INWIN=no; [ -n "$TAIL17" ] && [ "$TAIL17" -gt "$E17" ] && INWIN=yes
+TOPA=$(topblock pv17a); TOPB=$(topblock pv17b)
+PASTA=${TOPA%%|*}; PASTB=${TOPB%%|*}
+PASTHEAD=0; case "$PASTA" in ''|none) PASTHEAD=0 ;; *) [ "$PASTA" -ge 20 ] && PASTHEAD=1 ;; esac
+grep -q 'Rendering preview' "$OUT/pv17b.xml" && PH17=1 || PH17=0
+adb shell input keyevent 123; waitnode pv17e 'END-OF-DOCUMENT-MARKER' && END17=1 || END17=0
+EV17="press_to_tail_ms=$PRESS2TAIL dump_ms=$DUMP17 in_window=$INWIN; top block at the press: $TOPA; after the tail: $TOPB; stand-in after the tail: $PH17; end marker after a second End: $END17"
+D17=0; [ "$INWIN" = yes ] && [ "$PASTHEAD" = 1 ] && [ "$PH17" = 0 ] && [ "$END17" = 1 ] && D17=1
+if [ "$INWIN" = no ]; then
+  echo "| PV17 | End pressed inside the tail window puts the reader past the head, the tail completes and a second End reaches the document end | NO-SIGNAL | the press landed after the tail line, so the window was missed; $EV17 |" >> "$OUT/results.md"; echo "PV17 NO-SIGNAL $EV17"
+else
+  res PV17 "End pressed inside the tail window puts the reader past the head, the tail completes with no stand-in left, and a second End reaches the document end" $D17 "$EV17"
+fi
+# v5.6 PV17j: the jump itself. The dump right after the press is the only reading taken while the pending block was
+# still on screen; if it landed before the tail line, the block under the reader must be the same one after the tail,
+# within two document positions. When the dump landed after the tail (it takes about a second against a window of a
+# few hundred ms) the row says NO-SIGNAL and records both times, rather than compare two post-tail dumps and pass by
+# luck.
+if [ -n "$A2" ] && [ -n "$TAIL17" ] && [ "$TAIL17" -gt "$A2" ]; then
+  JDIFF=$(( PASTB > PASTA ? PASTB - PASTA : PASTA - PASTB ))
+  [ "$JDIFF" -le 2 ] && JUMP=same || JUMP=moved
+  res PV17j "the block under the reader does not jump when the tail lands under an End press (position $PASTA at the press, $PASTB after the tail, allowed 2)" $([ "$JUMP" = same ] && echo 1 || echo 0) "pv17a.xml pv17b.xml; top block at the press: $TOPA, after the tail: $TOPB, delta=$JDIFF, jump: $JUMP; press_to_tail_ms=$PRESS2TAIL dump_ms=$DUMP17"
+else
+  echo "| PV17j | the block under the reader does not jump when the tail lands under an End press | NO-SIGNAL | no dump inside the tail window (press_to_tail_ms=$PRESS2TAIL dump_ms=$DUMP17); the window is shorter than one dump, so the row cannot tell a jump from the tail landing |" >> "$OUT/results.md"; echo "PV17j NO-SIGNAL"
+fi
 key esc
 # v5.1: heap after the whole run, the OOM evidence lives here
 alive && { MI=$(adb shell dumpsys meminfo $PKG | grep -E "Java Heap:|Native Heap:|TOTAL PSS|TOTAL:" | tr -s ' ' | tr '\n' ';'); echo "| PV9 | heap after the run (informational) | MEASURE | $MI |" >> "$OUT/results.md"; } || echo "| PV9 | heap after the run (informational) | MEASURE | app not running |" >> "$OUT/results.md"
