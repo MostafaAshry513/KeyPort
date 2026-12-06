@@ -46,6 +46,15 @@ ideal to aim at: F07 (:255) requires the typed `zz` in the server file, and R09 
 on disk after APPLY. A row that asserts a file did NOT change (F06, :105) cannot fail on a build that does nothing;
 it carries a NO-CONTROL marker rather than a rewrite, because that assertion is the point of the row.
 
+A Toast is not a proof. It is not in the accessibility tree, so a dump cannot see it, and a check that greps the dump
+for a toast's text passes on every build whether the toast appeared or not. Two rows were built that way tonight: F19's
+pair counted `Line endings: CRLF` after tapping Change-line-ending, and the charset row looked for `as UTF-8`. Both read
+zero on a build where the command had run, which sent the F19 pair to NO-SIGNAL on every leg of every run for a night,
+and would have made the charset row pass on the build the fix replaced. What can be seen is the status line: it carries
+the charset and the line ending (`StatusLine.compact` through `EncodingTools.label`) and the dumps show it flipping
+`UTF-8  LF` to `UTF-8  CRLF` on the tap. Prefer a value the app renders into a view; a toast is a message to a person,
+not evidence for a script.
+
 ## 7. A number in a comment states how it is reproduced
 A comment may state a number only if it also states how that number is reproduced, because a number without its
 method is not wrong, it is undefined, and an undefined number invites the next reader to re-derive it: `app/src/test`
