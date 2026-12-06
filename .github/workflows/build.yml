@@ -102,7 +102,106 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           # Robolectric fetches android-all via HttpURLConnection; use explicit network timeouts.
           JAVA_TOOL_OPTIONS: -Dsun.net.client.defaultConnectTimeout=60000 -Dsun.net.client.defaultReadTimeout=120000
-        run: gradle :app:testDebugUnitTest --stacktrace
+        run: |
+          # A STALE RECORD IS WORSE THAN NO RECORD. Lines from an earlier attempt would satisfy the treatment check
+          # below while this attempt's runner never ran, so the file is deleted before the suite, never after.
+          rm -f arm-status/kp-runner.txt
+          mkdir -p arm-status
+          gradle :app:testDebugUnitTest --stacktrace
+
+      # A DECLARED TREATMENT THAT WAS NEVER APPLIED IS THE FAILURE THIS EXISTS TO CATCH. The flush is applied by
+      # KpRobolectricRunner.beforeTest, and that runner writes one KPRUNNER line per method from host code, so the
+      # record survives a class that hangs. This step joins those lines to the XML by the testcase classname attribute
+      # and requires the counts to be equal per class, in both directions: a class that ran tests with no lines is a
+      # treatment that did not reach it, and more lines than tests is a record of methods that did not run. Neither
+      # is a list of exclusions, and neither can be satisfied by an empty file.
+      - name: Every class ran under the treatment
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, os, sys, xml.etree.ElementTree as ET
+
+          LOG = 'arm-status/kp-runner.txt'
+          ran = {}
+          for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              root = ET.parse(path).getroot()
+              for tc in root.iter('testcase'):
+                  cn = tc.get('classname') or root.get('name')
+                  ran[cn] = ran.get(cn, 0) + 1
+          print()
+          print('## Treatment applied')
+          print()
+          if not ran:
+              print('**TREATMENT NOT CHECKABLE: no test results were found, so there is no population to check the**')
+              print('**record against. This is not a verdict about the treatment.**')
+              sys.exit(1)
+          if not os.path.exists(LOG):
+              print('**TREATMENT FILE ABSENT: the runner never wrote; the runner is not in this tree or never ran**')
+              print()
+              print('The runner writes this file from host code in beforeTest, before any rule is built, so a class')
+              print('that hung would still have left its line. No file at all means no class in this run was flushed.')
+              # WHERE IT WENT, IF IT WENT SOMEWHERE ELSE. A red that cannot be diagnosed costs another run.
+              stray = []
+              for dirpath, dirnames, files in os.walk('.'):
+                  dirnames[:] = [d for d in dirnames if d not in ('.git', 'build', '.gradle', 'node_modules')]
+                  if 'kp-runner.txt' in files:
+                      stray.append(os.path.join(dirpath, 'kp-runner.txt'))
+              print()
+              print('Any kp-runner.txt in the workspace: %s' % (stray or 'none'))
+              sys.exit(1)
+          reported = {}
+          unreadable = []
+          for raw in open(LOG, encoding='utf-8', errors='replace'):
+              line = raw.strip()
+              if not line:
+                  continue
+              if line.startswith('KPFLUSH') or line.startswith('KPRUNNER_'):
+                  continue
+              if not line.startswith('KPRUNNER '):
+                  unreadable.append(line)
+                  continue
+              fields = dict(p.split('=', 1) for p in line.split(' ')[1:] if '=' in p)
+              cls = fields.get('class')
+              if not cls or not fields.get('method'):
+                  unreadable.append(line)
+                  continue
+              reported[cls] = reported.get(cls, 0) + 1
+          print('%d classes and %d methods in the XML; %d classes and %d methods reported by the runner.'
+                % (len(ran), sum(ran.values()), len(reported), sum(reported.values())))
+          if unreadable:
+              for line in unreadable[:10]:
+                  print()
+                  print('**TREATMENT LINE UNREADABLE: %s**' % line)
+              sys.exit(1)
+          bad = False
+          for cls in sorted(c for c, n in ran.items() if not reported.get(c)):
+              print()
+              print('**TREATMENT NOT APPLIED: %s ran %d tests and the runner reported none.**' % (cls, ran[cls]))
+              bad = True
+          for cls, n, m in sorted((c, ran[c], reported[c]) for c in ran if 0 < reported.get(c, 0) < ran[c]):
+              print()
+              print('**TREATMENT PARTIAL: %s ran %d tests and the runner reported %d.**' % (cls, n, m))
+              bad = True
+          for cls, m, n in sorted((c, reported[c], ran[c]) for c in reported if c in ran and reported[c] > ran[c]):
+              print()
+              print('**TREATMENT OVER-REPORTED: %s ran %d tests and the runner reported %d; the file carries lines**'
+                    % (cls, n, m))
+              print('**for methods that did not run.**')
+              bad = True
+          for cls in sorted(c for c in reported if c not in ran):
+              print()
+              print('**TREATMENT FOR A CLASS THAT DID NOT RUN: %s reported %d methods and the XML has none.**'
+                    % (cls, reported[cls]))
+              bad = True
+          if bad:
+              print()
+              print('A treatment was declared and cannot be shown to have been applied to every class that ran, so this')
+              print('run says nothing about it. The build is RED.')
+              sys.exit(1)
+          print()
+          print('Every class that ran reported one line per method: %d lines for %d methods.'
+                % (sum(reported.values()), sum(ran.values())))
+          PY
 
       # THE CENSUS DECIDES THE BUILD, and it is conditional rather than non-blocking. A step that never fails is the
       # same lie as a step that retries: this morning's green came from a retry overwriting attempt 1, and a
@@ -346,6 +445,14 @@ jobs:
           name: unit-test-reports
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: ignore
+
+      - name: Upload arm status
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arm-status
+          path: arm-status/
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
