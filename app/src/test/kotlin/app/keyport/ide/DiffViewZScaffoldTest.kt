@@ -345,6 +345,14 @@ private fun paletteWidePanel(labels: List<String>, selected: Int) {
 @Composable
 private fun paletteNoBoxWithConstraints(headerPrefix: String, headerText: String, headerSel: Boolean, hint: String, labels: List<String>, selected: Int, modifier: Modifier = Modifier, onRowTap: (Int) -> Unit = {}, onClose: (() -> Unit)? = null) {
     Box(modifier.fillMaxSize()) {
+    val cfg = LocalConfiguration.current
+    val maxWidth = cfg.screenWidthDp.dp
+    val maxHeight = cfg.screenHeightDp.dp
+    val topPad = if (maxHeight < 480.dp) 4.dp else 48.dp
+    val maxH = (maxHeight - topPad - 4.dp).coerceAtLeast(80.dp)
+    val w = (if (maxWidth >= 600.dp) 560.dp else 420.dp).coerceAtMost((maxWidth - 16.dp).coerceAtLeast(200.dp))
+    val scroll = rememberScrollState()
+    var viewH by remember { mutableIntStateOf(0) }
     var rowH by remember { mutableIntStateOf(0) }
     LaunchedEffect(selected, viewH, rowH) {
         if (viewH <= 0 || rowH <= 0) return@LaunchedEffect
@@ -370,7 +378,7 @@ private fun paletteNoBoxWithConstraints(headerPrefix: String, headerText: String
                 }
                 if (onClose != null) KpIconButton(KpIcons.CLOSE, 16.dp, "Close palette", Modifier.padding(end = 4.dp)) { onClose() }
             }
-            if (hint.isNotEmpty()) Text(hint, color = dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
+            if (hint.isNotEmpty()) Text(hint, color = Pal.dim, fontSize = 13.sp, modifier = Modifier.padding(10.dp))
             Column(Modifier.weight(1f, fill = false).onSizeChanged { viewH = it.height }.verticalScroll(scroll)) {
                 labels.forEachIndexed { i, l ->
                     Text(
