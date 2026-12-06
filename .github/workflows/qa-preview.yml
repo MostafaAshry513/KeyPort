@@ -120,30 +120,26 @@ jobs:
           # The emulator action runs each LINE of script: as its own sh -c, so this must stay one line.
           # The work lives in tools/qa/preview_pair_run.sh: both row sets, the identity lines for each side,
           # and the load capture. A multi-line function written inline here dies on its own first line.
-          script: bash tools/qa/preview_pair_run.sh "$(ls apk/*.apk | head -1)" "$(ls apkb/*.apk | head -1)" "${{ steps.dl.outputs.run }}" "${{ steps.dlb.outputs.run }}"
+          # On this scratch branch only: the scale measure replaces the pair rows, because a workflow that has
+          # never been on the default branch cannot be dispatched by its own file name (404), while this
+          # registered one runs whatever its ref carries.
+          script: bash tools/qa/preview_scale.sh "$(ls apk/*.apk | head -1)" "$(ls apkb/*.apk | head -1)" scale-out
 
-      - name: Pair summary, both sides from this one job
+      - name: Scale summary, both sides from this one job
         if: always()
         run: |
-          # Both sides were measured in this job, so they carried the same runner load. The numbers and the
-          # ratio come from the KPPreview epoch lines in each side's logcat, and the load lines say what the
-          # machine was doing - two runs of the same APK on this project differed by 2.4x on load alone.
-          python3 tools/qa/pair_summary.py preview-after preview-before split-out-load | tee pair.md
-          { echo; echo '## Pair (both sides, this job)'; echo '```'; cat pair.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo '## Scale measure (both sides, this job)'; echo '```'; cat scale-out/results.md 2>/dev/null || echo 'no results'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: preview-results
           path: |
-            preview-after/
-            preview-before/
-            split-out-load/
-            pair.md
+            scale-out/
           if-no-files-found: warn
 
       - name: Summary
         if: always()
         run: |
-          { echo '## KeyPort Preview QA (after)'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat preview-after/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## KeyPort preview scale measure'; echo; echo "after APK from build run ${{ steps.dl.outputs.run }}, before APK from ${{ steps.dlb.outputs.run }}"; echo; cat scale-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
 # run 1796483291 (v5.3 harness: lazy-rewrite rows; after = RELEASE apk of trace build 47550856180 on c4f536a, before = RELEASE apk of 47525850403)
