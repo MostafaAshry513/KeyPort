@@ -79,7 +79,9 @@ object Syntax {
      */
     private fun loadExtraGrammars() {
         val path = "textmate/languages-extra.json"
-        val defs: List<*> = try {
+        // Typed by inference, not as List<*>: loadGrammars takes List<GrammarDefinition>, and a star projection
+        // does not satisfy it - which is what the first build of this change failed on (Syntax.kt:101).
+        val defs = try {
             LanguageDefinitionReader.read(path)
         } catch (e: Throwable) {
             android.util.Log.e("KeyPort", "tm: $path -> unreadable: ${e.javaClass.simpleName}: ${e.message}; its grammars are not registered")
