@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# KeyPort R11a rows: stage ONE hunk of a two-hunk file from the git panel and from the git palette, on the emulator.
+# Usage: r11a_hunk_rows.sh app-debug.apk outdir
+# Needs the throwaway sshd on the runner (qa@10.0.2.2, never the user's VPS) and owns its fixture at /home/qa/r11a.
+#
+# EXPECT=fix (default): the rows assert the route works - the hunk under the view is in the commit and the other
+# hunk is still in the working tree.
+# EXPECT=stub: the SAME steps against the control build, whose stageHunks stages the whole file. The rows must go
+# red there, so the control rows PASS only when the route failed. That is the control that makes these rows mean
+# something: a row that cannot fail on whole-file staging is a green that cannot go red.
+#
+# The assertions read the server repo (git show HEAD:two.txt and the file on disk), never the pane's footer text:
+# a footer saying "staged" is not evidence that anything was staged.
+APK=$1; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66 [esc]=111 [up]=19 [down]=20 [left]=21 [right]=22)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+# Ctrl+Enter is the second action of a git panel or git palette row: it opens the file's hunks.
+centry(){ adb shell input keycombination $CTRL 66; sleep 1; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; sleep 1; }
+KBOK=0
+kbup()  { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
+hidekb(){ [ "$KBOK" = 1 ] || return 0; local i; for i in 1 2 3; do kbup || return 0; adb shell input keyevent 4; sleep 1; done; }
+shot()  { hidekb; adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { hidekb; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
+has()   { grep -q "$1" "$OUT/$2.xml"; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){
+  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+tap_text() {
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; dump boot; has 'Ln [0-9]*, Col' boot && break; has "isn't responding" boot && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+
+# --- the fixture: one file, two changes far enough apart to be two hunks (line 3 and line 25 of a 30-line file).
+# --- The script owns it so it can run from any QA workflow, and rebuilds it between the two routes.
+make_fixture() {
+  sudo -u qa bash -c '
+    set -e
+    rm -rf /home/qa/r11a && mkdir -p /home/qa/r11a && cd /home/qa/r11a
+    git init -q . && git config user.email qa@example.com && git config user.name qa && git config commit.gpgsign false
+    seq 1 30 | sed "s/.*/line &/" > two.txt
+    git add two.txt && git commit -qm base
+    sed -i "3s/.*/line 3 FIRST/" two.txt
+    sed -i "25s/.*/line 25 SECOND/" two.txt
+  '
+}
+make_fixture
+HUNKS=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
+if [ "$HUNKS" = 2 ]; then
+  res FIXTURE "the fixture holds exactly two unstaged hunks in one file (line 3 and line 25)" 1 "git diff -U0 shows $HUNKS hunks"
+else
+  res FIXTURE "the fixture holds exactly two unstaged hunks in one file (line 3 and line 25)" 0 "git diff -U0 shows $HUNKS hunks, expected 2"
+  kill $LCPID 2>/dev/null; exit 1
+fi
+commit_has() { sudo -u qa git -C /home/qa/r11a show HEAD:two.txt 2>/dev/null | grep -c -- "$1"; }
+work_has()   { sudo -u qa cat /home/qa/r11a/two.txt 2>/dev/null | grep -c -- "$1"; }
+commits()    { sudo -u qa git -C /home/qa/r11a rev-list --count HEAD 2>/dev/null; }
+
+# Landscape, the same phone the screenshot tests use, and no soft keyboard over the frames.
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
+adb shell wm size 1604x720; adb shell wm density 280; sleep 4
+for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
+
+# --- the app's ssh key, authorized on the throwaway sshd, then the shell the remote git commands ride on
+fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
+PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done
+res KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
+KBOK=1
+echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
+SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
+res SSH "ssh to the test server opens a shell (prerequisite: every git command here runs over it)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
+line exit; sleep 2
+palcmd "Terminal: Close Terminal"; sleep 2
+tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
+
+# --- open the fixture repo's file so the remote working folder is the repo the git panel reads
+CDONE=0
+openfile() { # name
+  palcmd "Remote: Browse Server Files (SFTP)"; sleep 3
+  if [ "$CDONE" != 1 ]; then txt "r11a"; sleep 1; key enter; sleep 5; CDONE=1; fi
+  txt "$1"; sleep 2; key enter; sleep 7
+}
+openfile two.txt
+
+# ===== route 1: the git panel, Ctrl+Enter on the changed file, Enter stages the hunk under the view =====
+panel_git() { palcmd "View: Git Panel"; sleep 3; }
+panel_git
+dump pan0; shot r11a-panel
+res PANEL-LIST "the git panel lists the changed file two.txt" $(has 'two\.txt' pan0 && echo 1 || echo 0) "frame r11a-panel.png; two.txt in the panel dump: $(has 'two\.txt' pan0 && echo yes || echo no)"
+# Refresh (row 0) then Commit staged... (row 1) then the change (row 2): two steps down from the top.
+key j; key j
+dump pan1
+centry
+sleep 4; dump pane1; shot r11a-pane-panel
+res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane1 && echo 1 || echo 0) "frame r11a-pane-panel.png; pane title in dump: $(has 'stage a hunk' pane1 && echo yes || echo no)"
+key n; sleep 1; shot r11a-block1     # the view lands on the first change block
+key enter; sleep 5; shot r11a-staged1
+key esc; sleep 2
+# commit what the index holds, from the panel's own row
+panel_git; key j; sleep 1; key enter; sleep 2; txt "r11a panel hunk"; key enter; sleep 6
+shot r11a-committed1
+C1_FIRST=$(commit_has "line 3 FIRST"); C1_SECOND=$(commit_has "line 25 SECOND"); W1_SECOND=$(work_has "line 25 SECOND")
+FIX1=0; [ "$C1_FIRST" -ge 1 ] && [ "$C1_SECOND" -eq 0 ] && [ "$W1_SECOND" -ge 1 ] && FIX1=1
+E1="HEAD:two.txt has 'line 3 FIRST' x$C1_FIRST, 'line 25 SECOND' x$C1_SECOND; the file on disk still has 'line 25 SECOND' x$W1_SECOND; commits $(commits)"
+res R11A-PANEL "panel route: the commit takes only the hunk under the view and the other hunk stays in the working tree" $FIX1 "$E1"
+if [ "$EXPECT" = stub ]; then
+  res R11A-CTL-PANEL "control: on the stub build the panel row must be RED (whole-file staging takes both hunks)" $([ "$FIX1" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E1"
+fi
+
+# ===== route 2: the git palette, same chord, and the SECOND block, so the anchor has to follow the view =====
+make_fixture
+HUNKS2=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
+res FIXTURE2 "the fixture is rebuilt for the palette route (two hunks again)" $([ "$HUNKS2" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS2 hunks"
+cshift g; sleep 4; dump pal0; shot r11a-palette
+res PALETTE-LIST "the git palette lists the changed file" $(has 'two\.txt' pal0 && echo 1 || echo 0) "frame r11a-palette.png; two.txt in the palette dump: $(has 'two\.txt' pal0 && echo yes || echo no)"
+centry
+sleep 4; dump pane2; shot r11a-pane-palette
+res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; pane title in dump: $(has 'stage a hunk' pane2 && echo yes || echo no)"
+key n; sleep 1; key n; sleep 1; shot r11a-block2   # the view lands on the SECOND change block
+key enter; sleep 5; shot r11a-staged2
+key esc; sleep 2
+panel_git; key j; sleep 1; key enter; sleep 2; txt "r11a palette hunk"; key enter; sleep 6
+shot r11a-committed2
+C2_FIRST=$(commit_has "line 3 FIRST"); C2_SECOND=$(commit_has "line 25 SECOND"); W2_FIRST=$(work_has "line 3 FIRST")
+FIX2=0; [ "$C2_SECOND" -ge 1 ] && [ "$C2_FIRST" -eq 0 ] && [ "$W2_FIRST" -ge 1 ] && FIX2=1
+E2="HEAD:two.txt has 'line 25 SECOND' x$C2_SECOND, 'line 3 FIRST' x$C2_FIRST; the file on disk still has 'line 3 FIRST' x$W2_FIRST"
+res R11A-PALETTE "palette route: the block under the view is the one staged, and it is the second block, not the first" $FIX2 "$E2"
+if [ "$EXPECT" = stub ]; then
+  res R11A-CTL-PALETTE "control: on the stub build the palette row must be RED (the second block cannot be staged alone)" $([ "$FIX2" = 0 ] && echo 1 || echo 0) "the row above must read FAIL here; $E2"
+fi
+
+kill $LCPID 2>/dev/null; cat "$OUT/results.md"
+if [ "$EXPECT" = stub ]; then
+  # The control run is supposed to show the feature rows red; it is green only when both control rows held.
+  BAD=$(grep -E '\| R11A-CTL-[A-Z]+ \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+else
+  BAD=$(grep -c '| FAIL |' "$OUT/results.md")
+fi
+echo "rows that must not have failed: $BAD"
+[ "$BAD" = 0 ]
