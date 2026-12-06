@@ -8,6 +8,7 @@
 # Rows: R12PRE R12INSTALL R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT (TypeScript), R12-GO-DIAG R12-GO-DEF (Go).
 # R12-HOVER stays a resm row in lsp_rows.sh. Kotlin (kotlin-language-server) is not covered: see QA_MATRIX R12.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/welcome.sh"   # welcome_marker / close_welcome_tab
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -60,27 +61,17 @@ PYX
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 # v4: the 30x1s wait used to fall through silently, so a leg could run against an app that never booted and the
 # results said nothing about it. It returns 1 and records a BOOT FAIL now - the preview_scale.sh prerequisite rule.
-welcome_up() { texts boot >/dev/null 2>&1; grep -q "Start typing, or:" "$OUT/boot.xml" 2>/dev/null; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   local ok=1
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
   sleep 1
-  # After pm clear the app's first tab is Welcome, not a file: MainActivity.startDoc() calls newDoc(true), so the
-  # editor area shows the WelcomePanel and the status line reads "Plain text  Ln 1, Col 1" for that document. That is
-  # why a status-line wait proves nothing here, and why v5's fixed point landed inside the panel. It is a TAB, not a
-  # modal: the dump carries a "Close tab Welcome" node, and its own status line is honest. Two ways to close it, both
-  # in the source: the "Don't show this again" text is clickable and runs applySettings(showWelcome=false) plus
-  # closeWelcomeTabs() (MainActivity.kt:1380), and Ctrl+W on the active tab runs the same closeActive path. Take the
-  # keyboard one, so no coordinate can be wrong: Ctrl+W, re-dump, three tries. Esc afterwards, because with focus on
-  # the terminal Esc is what moves it to the editor (MainActivity.kt:238).
-  local i
-  for i in 1 2 3; do
-    welcome_up || break
-    ctrl w; sleep 2
-  done
-  if welcome_up; then
-    res WELCOME-TAB 'the app start document (the Welcome tab) closes, so the editor area holds a real document' 0 "the Welcome tab is still the active document after Ctrl+W three times; the editor area shows the start panel, not a file"
+  # The app's first tab after a clean start is Welcome, not a file, and its own status line reads "Plain text
+  # Ln 1, Col 1" - a true statement about that document, so the boot wait above cannot tell an editor from it.
+  # Close it with the shared guard (tools/qa/lib/welcome.sh), which asserts exactly one thing: no Welcome tab.
+  local wm
+  if ! wm=$(close_welcome_tab 3); then
+    res WELCOME-TAB 'the app start document (the Welcome tab) closes, so the editor area holds a real document' 0 "the Welcome tab is still present after Ctrl+W three times; matched: ${wm:-no marker, the dump did not load}"
     echo "r12: the Welcome tab would not close - stopping the leg instead of blaming the next property" >&2
     exit 2
   fi
