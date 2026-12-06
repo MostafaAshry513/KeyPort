@@ -3,6 +3,19 @@
 # How long the preview takes to show parsed markdown at two document sizes, on two APKs in the same job.
 # Usage: preview_scale.sh <after-apk> <before-apk> [out-dir]
 #
+# A run that cannot establish its starting point has no result to report, and this file now says so with an exit
+# code. It did not always: run 47617171102 installed neither APK, wrote BOOT FAIL and INSTALL FAIL, had every one
+# of its 14 after-samples hit the poll cap, and still finished SUCCESS, so a comparison between two
+# timeouts looked like a comparison between two builds. Two rules, and they are the point of the file:
+#   1. PREFLIGHT, IDENTITY, BOOT, INSTALL and OPEN are prerequisites. Any of them FAIL, or no sample being
+#      verified at all, writes a RESULT row saying there is no comparison and exits nonzero. A run whose
+#      prerequisite failed must never return success.
+#   2. A sample is a MEASURE only when the rendered title was actually seen, or the end of the document was
+#      reached. A poll that hits its cap is a TIMEOUT row with no millisecond figure, and it never enters
+#      samples.tsv or the medians.
+# The red control for this file is a run with a deliberately broken before-APK path: it must exit nonzero, and it
+# now fails at PREFLIGHT in seconds instead of after half an hour of polling.
+#
 # Why the criterion is a dump and not a log line: main prints no preview timing at all, so any number that
 # exists on both builds has to come from the screen. The pane is showing the parsed model when a node's text
 # is the rendered heading exactly ("Scale Large Title"), which no stand-in can produce - main draws the raw
@@ -16,8 +29,6 @@ APK_A=$1; APK_B=$2; OUT=${3:-scale-out}; PKG=app.keyport.ide
 . "$(dirname "$0")/lib_cell.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/samples.tsv"
 printf '| Step | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
-adb wait-for-device
-adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 CTRL=113; SHIFT=59
 declare -A K=([v]=50 [esc]=111 [end]=123)
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
@@ -27,10 +38,34 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 pane()  { texts "$1" | grep -qx "$2"; }
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" 2>/dev/null | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" 2>/dev/null && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" 2>/dev/null && return 0; return 1; }
+# The per-side logcat is logcat-<side>-full.txt; reading a single logcat-full.txt here meant the crash check
+# could never fire, which is the same defect as a row that cannot go red. The side is passed in.
+crashed(){ local f="$OUT/logcat-${1:-after}-full.txt"; grep -A3 "FATAL EXCEPTION" "$f" 2>/dev/null | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$f" 2>/dev/null && return 0
+  grep -q "Cmdline: $PKG\$" "$f" 2>/dev/null && return 0; return 1; }
 row() { echo "| $1 | $2 | $3 | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
+# A prerequisite row, unlike an ordinary one, decides the run's exit code. See rule 1 in the header.
+PREREQ_FAIL=0
+prereq() { row "$1" "$2" "$3" "$4"; [ "$3" = FAIL ] && PREREQ_FAIL=1; return 0; }
+# Preflight, before anything touches the device: both APKs have to exist as files. This is what makes the red
+# control cheap - a broken path fails here in seconds rather than after the other side has been measured.
+# It sits after row()/prereq() because it writes rows through them, and before every adb call in this file.
+for _pair in "after:$APK_A" "before:$APK_B"; do
+  _side=${_pair%%:*}; _apk=${_pair#*:}
+  if [ -f "$_apk" ] && [ -s "$_apk" ]; then
+    prereq PREFLIGHT "$_side APK path is a readable file: $_apk" PASS "$(stat -c%s "$_apk" 2>/dev/null) bytes"
+  else
+    prereq PREFLIGHT "$_side APK path is a readable file: $_apk" FAIL "missing or empty, so nothing can be measured"
+  fi
+done
+if [ "$PREREQ_FAIL" = 1 ]; then
+  row RESULT "no comparison: an APK path is missing, so no build was measured" FAIL "preflight failed; exiting nonzero"
+  echo "preview_scale: preflight failed, no measurement, exiting nonzero" >&2
+  exit 1
+fi
+# The device is touched for the first time here, after both APK paths are known to be real files.
+adb wait-for-device
+adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 ms()  { python3 -c "print(int(round(($2-$1)*1000)))"; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -113,10 +148,16 @@ measure() {   # side doc idx title endmark
   [ -z "$stages" ] && stages='no KPPreview lines (build prints none)'
   local why=''
   alive || why=' app not running;'
-  crashed && why="$why crash in logcat;"
-  row "S$idx" "$side $doc open $idx ($cold): rendered title on screen" MEASURE \
-    "title_ms=$title_ms polls=$polls end_ms=$end_ms end_ok=$end_ok end_polls=$ep first_paint_capture=$fpcap standin_raw_lines=$first_raw standin_rendering_label=$first_rp stages=$stages$why"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$side" "$doc" "$idx" "$cold" "$title_ms" "$polls" "$end_ms" "$end_ok" >> "$OUT/samples.tsv"
+  crashed "$side" && why="$why crash in logcat;"
+  # Rule 2: a measurement only when the rendered title was seen, or the end of the document was reached.
+  if [ "$got" = 1 ] || [ "$end_ok" = 1 ]; then
+    row "S$idx" "$side $doc open $idx ($cold): rendered title on screen" MEASURE \
+      "title_ms=$title_ms polls=$polls end_ms=$end_ms end_ok=$end_ok end_polls=$ep first_paint_capture=$fpcap standin_raw_lines=$first_raw standin_rendering_label=$first_rp stages=$stages$why"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$side" "$doc" "$idx" "$cold" "$title_ms" "$polls" "$end_ms" "$end_ok" >> "$OUT/samples.tsv"
+  else
+    row "S$idx" "$side $doc open $idx ($cold): the rendered title never appeared within the poll cap" TIMEOUT \
+      "title_ms=not measured polls=$polls (cap) end_ms=$end_ms end_ok=$end_ok first_paint_capture=$fpcap standin_raw_lines=$first_raw standin_rendering_label=$first_rp stages=$stages$why"
+  fi
   # Close the pane and wait for it to be gone, so the next open starts from the editor.
   for i in $(seq 1 10); do key esc; pane "$tag-close" "$title" || break; done
   sleep 0.5
@@ -124,11 +165,11 @@ measure() {   # side doc idx title endmark
 
 run_side() {   # side apk
   local side=$1 apk=$2 f
-  adb install -r -t "$apk" >/dev/null || { row INSTALL "$side APK installs" FAIL "adb install failed for $apk"; return 1; }
+  adb install -r -t "$apk" >/dev/null || { prereq INSTALL "$side APK installs" FAIL "adb install failed for $apk"; return 1; }
   local ver sha sz
   ver=$(adb shell dumpsys package $PKG | grep -m1 versionCode | tr -d ' \r')
   sz=$(stat -c%s "$apk" 2>/dev/null || echo '?'); sha=$(sha256sum "$apk" | cut -d' ' -f1)
-  row IDENTITY "$side APK: $(basename "$apk") $sz bytes sha256 ${sha:0:16} $ver" INFO "$apk"
+  prereq IDENTITY "$side APK: $(basename "$apk") $sz bytes sha256 ${sha:0:16} $ver" INFO "$apk"
   adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
   adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
   adb shell wm size 1604x720; adb shell wm density 280; sleep 4
@@ -147,17 +188,38 @@ run_side() {   # side apk
     adb shell am start -n $PKG/.MainActivity >/dev/null
     local up=0
     for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && { up=1; break; }; sleep 0.5; done
-    row BOOT "$side $doc: the editor is up before opening ($name)" "$([ "$up" = 1 ] && echo PASS || echo FAIL)" "boot.xml"
+    prereq BOOT "$side $doc: the editor is up before opening ($name)" "$([ "$up" = 1 ] && echo PASS || echo FAIL)" "boot.xml"
     viewdoc "$name"
-    waitnode "tab-$side-$doc" '^scale_(small|large)\.md$' || true
+    # A fixture that never opens has no samples. Recording that as a prerequisite stops ten opens from spending
+    # three minutes each on a pane that was never there, and stops the run from reporting success afterwards.
+    if waitnode "tab-$side-$doc" '^scale_(small|large)\.md$'; then
+      prereq OPEN "$side $doc: the document tab is open before the samples" PASS "tab-$side-$doc.xml"
+    else
+      prereq OPEN "$side $doc: the document tab is open before the samples" FAIL "the tab never appeared in the dump"
+      continue
+    fi
     sleep 2
     for i in $(seq 1 "$n"); do measure "$side" "$doc" "$i" "$title" "$endmark"; done
   done
   kill "$(cat "$OUT/lc-$side.pid")" 2>/dev/null || true
 }
 
-run_side after  "$APK_A"
-run_side before "$APK_B"
+run_side after  "$APK_A" || true   # its own prerequisite rows carry the failure; the gate below decides the exit
+run_side before "$APK_B" || true
+
+# Rule 1 again, now for the device side: if any prerequisite failed, or no sample was verified, there is no
+# comparison and the medians are not computed. The results file says that in one row rather than leaving a table
+# of timeouts that reads like a result.
+if [ "$PREREQ_FAIL" = 1 ]; then
+  row RESULT "no comparison: a prerequisite row failed, so the medians were not computed" FAIL "see the FAIL rows above; exiting nonzero"
+  echo "preview_scale: prerequisite failed, no comparison, exiting nonzero" >&2
+  exit 1
+fi
+if [ ! -s "$OUT/samples.tsv" ]; then
+  row RESULT "no comparison: every open hit the poll cap, so no sample was verified" FAIL "samples.tsv is empty; exiting nonzero"
+  echo "preview_scale: no verified sample, no comparison, exiting nonzero" >&2
+  exit 1
+fi
 
 # The summary: per side and size, the median of the ten (or four) samples, with the poll cost beside it so a
 # reader can see the resolution the number was measured at.
