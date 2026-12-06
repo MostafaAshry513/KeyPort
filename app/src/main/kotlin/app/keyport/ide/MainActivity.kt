@@ -2920,15 +2920,22 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         return true
     }
 
+    /** The one place that reports the view state F10 asserts on: font size, wrap mode, and which path changed them. */
+    private fun viewState(why: String) {
+        android.util.Log.i("KeyPort", "view: font=${fontSize.toInt()} wrap=$wrap via=$why")
+    }
+
     private fun zoom(d: Float) {
         fontSize = (fontSize + d).coerceIn(8f, 40f)
         listOf(ed1, ed2).forEach { it?.setTextSize(fontSize) }   // both split panes
         prefs.edit().putFloat("font", fontSize).apply()
+        viewState("zoom")
     }
 
     private fun toggleWrap() {
         wrap = !wrap
         listOf(ed1, ed2).forEach { it?.setWordwrap(wrap, true, true) }
+        viewState("wrap")
         toast(if (wrap) "Word wrap on" else "Word wrap off")
     }
 
@@ -3319,8 +3326,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val base = runCatching {
             SettingsCodec.parse(if (settingsFile.exists()) settingsFile.readText() else "", settingsFromPrefs()).settings
         }.getOrElse { settingsFromPrefs() }
-        applySettings(f(base).sanitized())
+        val before = settingsFromPrefs()
+        val s = f(base).sanitized()
+        applySettings(s)
         runCatching { settingsFile.writeText(settingsFromPrefs().toJson()) }
+        // The settings stepper and the wrap toggle reach the same state as zoom()/toggleWrap(); log it here too so a
+        // row wired to the keyboard paths cannot silently stop covering the settings path.
+        if (s.fontSize != before.fontSize || s.wordWrap != before.wordWrap) viewState("settings")
     }
 
     private fun applySettings(s: Settings) {
