@@ -140,12 +140,13 @@ jobs:
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
           # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
           # script reads, so the constant carries its population and can be re-derived from that run at any time.
-          # 74 on this branch, and deliberately: 67 classes as measured in run 47658045573, plus S14IdleProbeTest (the
-          # looper probe, one class) and the six composition probes in ComposeProbes.kt, each named after the class it
-          # must sort behind so the interval they cut is spread evenly. 67 + 1 + 6 = 74. A number that is not the run's
-          # own population would make this check pass or fail for the wrong reason, so it is written here as a fact
-          # about this branch rather than adjusted to whatever the run produced.
-          EXPECTED_CLASSES = 74
+          # 75 on this branch, and deliberately: the bisect branch's 74 (67 classes as measured in run 47658045573,
+          # plus S14IdleProbeTest and the six composition probes in ComposeProbes.kt) plus S14zNoOpProbeTest, the
+          # do-nothing control that sorts immediately after S14IdleProbeTest and immediately before S7Test and
+          # composes nothing at all. 74 + 1 = 75. A number that is not the run's own population would make this
+          # check pass or fail for the wrong reason, so it is written here as a fact about this branch rather than
+          # adjusted to whatever the run produced.
+          EXPECTED_CLASSES = 75
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
               root = ET.parse(path).getroot()
