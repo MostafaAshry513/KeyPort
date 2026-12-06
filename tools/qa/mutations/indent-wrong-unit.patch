@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/EditOps.kt b/app/src/main/kotlin/app/keyport/ide/EditOps.kt
+index caa4ccf..d53df94 100644
+--- a/app/src/main/kotlin/app/keyport/ide/EditOps.kt
++++ b/app/src/main/kotlin/app/keyport/ide/EditOps.kt
+@@ -183,7 +183,7 @@ object EditOps {
+         val t = ed.text
+         t.beginBatchEdit()
+         for (l in a..b) {
+-            if (!out) { if (t.getLineString(l).isNotEmpty()) t.insert(l, 0, IndentStyle.unit) }
++            if (!out) { if (t.getLineString(l).isNotEmpty()) t.insert(l, 0, "        ") }
+             else {
+                 val n = IndentStyle.outdentChars(t.getLineString(l))
+                 if (n > 0) t.delete(l, 0, l, n)

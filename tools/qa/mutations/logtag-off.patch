@@ -1,0 +1,559 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt b/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
+index 1513c5f..883473b 100644
+--- a/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
++++ b/app/src/main/kotlin/app/keyport/ide/FoldingLayout.kt
+@@ -51,7 +51,7 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
+     }
+ 
+     private fun changed() {
+-        android.util.Log.i("KeyPort", "fold-changed folds=${st.ranges.size} by=${Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { it.methodName + ":" + it.lineNumber }}")
++        android.util.Log.i("KPort", "fold-changed folds=${st.ranges.size} by=${Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { it.methodName + ":" + it.lineNumber }}")
+         editor.postInvalidate()
+         val snap = snapshot()
+         (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
+diff --git a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
+index aeeefc9..6852712 100644
+--- a/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
++++ b/app/src/main/kotlin/app/keyport/ide/KpEditor.kt
+@@ -288,7 +288,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+         // no Sora-internal call, and the row fails if the decision stops being taken rather than passing
+         // on a missing log line.
+         val msg = "sticky-rows editorH=$height rowH=$rowH rows=$rows sticky=$want"
+-        if (msg != lastStickyLog) { lastStickyLog = msg; android.util.Log.i("KeyPort", msg) }
++        if (msg != lastStickyLog) { lastStickyLog = msg; android.util.Log.i("KPort", msg) }
+     }
+ 
+     /** Last sticky-rows line written, so the decision log fires on a change and not on every layout pass. */
+@@ -620,7 +620,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+ 
+     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+         if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP)
+-            android.util.Log.i("KeyPort", "ed-key code=$keyCode hasFocus=${hasFocus()} line=${cursor.leftLine}")
++            android.util.Log.i("KPort", "ed-key code=$keyCode hasFocus=${hasFocus()} line=${cursor.leftLine}")
+         return super.onKeyDown(keyCode, event)
+     }
+ 
+@@ -640,11 +640,11 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+         }
+         if (layout is FoldingLayout) {
+             when (e.actionMasked) {
+-                MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); android.util.Log.i("KeyPort", "fold-gutter down x=${e.x.toInt()} y=${e.y.toInt()} hit=$tapLine"); if (tapLine >= 0) return true }
++                MotionEvent.ACTION_DOWN -> { tapLine = hitFold(e); android.util.Log.i("KPort", "fold-gutter down x=${e.x.toInt()} y=${e.y.toInt()} hit=$tapLine"); if (tapLine >= 0) return true }
+                 MotionEvent.ACTION_UP -> if (tapLine >= 0) {
+                     val line = tapLine; tapLine = -1
+                     val upHit = hitFold(e)
+-                    android.util.Log.i("KeyPort", "fold-gutter up line=$line upHit=$upHit folded=${(layout as FoldingLayout).isFoldedStart(line)}")
++                    android.util.Log.i("KPort", "fold-gutter up line=$line upHit=$upHit folded=${(layout as FoldingLayout).isFoldedStart(line)}")
+                     if (upHit == line) {
+                         val fl = layout as FoldingLayout
+                         if (fl.isFoldedStart(line)) fl.unfoldAt(line)
+@@ -678,7 +678,7 @@ class KpEditor(ctx: Context) : CodeEditor(ctx) {
+                 val fm = android.graphics.Matrix(canvas.matrix)
+                 val fv = FloatArray(9); fm.getValues(fv)
+                 val row0 = fl.rowOfLine(r0.startLine)
+-                android.util.Log.w("KeyPort", "fold-draw preY=$drawOffY postY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} chY0=${getCharOffsetY(r0.startLine, 0)} ty=${fv[5]} scrY=${scrollY} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
++                android.util.Log.w("KPort", "fold-draw preY=$drawOffY postY=$offsetY rh=$rh row0=$row0 rowTop0=${getRowTop(row0)} chY0=${getCharOffsetY(r0.startLine, 0)} ty=${fv[5]} scrY=${scrollY} h=$height w=$width startLine=${r0.startLine} lines=${text.lineCount}")
+             }
+         }
+         for (r in rs) {
+diff --git a/app/src/main/kotlin/app/keyport/ide/LinkHost.kt b/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
+index 55d3565..9a64d2d 100644
+--- a/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
++++ b/app/src/main/kotlin/app/keyport/ide/LinkHost.kt
+@@ -119,10 +119,10 @@ class LinkHost(
+                 val s = ServerSocket()
+                 s.reuseAddress = true
+                 s.bind(java.net.InetSocketAddress(a, LinkProtocol.DEFAULT_PORT), 50)
+-                android.util.Log.i("KeyPort", "link-bind ok " + a.hostAddress)
++                android.util.Log.i("KPort", "link-bind ok " + a.hostAddress)
+                 return s
+             } catch (e: Throwable) {
+-                android.util.Log.w("KeyPort", "link-bind FAILED " + a.hostAddress + " try " + n + ": " + e.message)
++                android.util.Log.w("KPort", "link-bind FAILED " + a.hostAddress + " try " + n + ": " + e.message)
+                 try { Thread.sleep(150) } catch (_: InterruptedException) { }
+             }
+         }
+@@ -139,7 +139,7 @@ class LinkHost(
+         openedAt = android.os.SystemClock.uptimeMillis()
+         fails = 0; lockedUntil = 0
+         val sockets = addrs.mapNotNull { a -> bindOne(a) }
+-        if (sockets.none { it.inetAddress.isLoopbackAddress }) android.util.Log.w("KeyPort", "link-bind: no loopback listener")
++        if (sockets.none { it.inetAddress.isLoopbackAddress }) android.util.Log.w("KPort", "link-bind: no loopback listener")
+         if (sockets.isEmpty()) { running = false; ui.post { onState("Could not open the room on this network") }; return }
+         servers = sockets
+         advertise(sockets.first().localPort)
+@@ -210,7 +210,7 @@ class LinkHost(
+                         readLoop(c)
+                     }
+                 }
+-            } catch (e: Throwable) { android.util.Log.w("KeyPort", "link-host onClient ended: " + e.javaClass.simpleName + " " + e.message); runCatching { s.close() } }
++            } catch (e: Throwable) { android.util.Log.w("KPort", "link-host onClient ended: " + e.javaClass.simpleName + " " + e.message); runCatching { s.close() } }
+         }, "link-host-client").start()
+     }
+ 
+@@ -248,7 +248,7 @@ class LinkHost(
+                     else -> { }
+                 }
+             }
+-        } catch (e: Throwable) { android.util.Log.w("KeyPort", "link-host readLoop ended: " + e.javaClass.simpleName + " " + e.message) }
++        } catch (e: Throwable) { android.util.Log.w("KPort", "link-host readLoop ended: " + e.javaClass.simpleName + " " + e.message) }
+         dropClient(c)
+     }
+ 
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index bd98d37..dd9020c 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -852,7 +852,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             }
+             // The row reports where it settled, so a QA row can assert that opening a group by keyboard really
+             // brought it on screen instead of judging the pixels by eye.
+-            android.util.Log.w("KeyPort", "menu-row-open group=$g off=${barScroll.value} w=$barW max=${barScroll.maxValue}")
++            android.util.Log.w("KPort", "menu-row-open group=$g off=${barScroll.value} w=$barW max=${barScroll.maxValue}")
+         }
+         // One line per measured row: whether the group row is wider than the bar at all. At 411dp portrait it is
+         // (File..Run visible, Terminal/Git/Remote hidden); at tablet width it is not.
+@@ -868,7 +868,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             // So w == content means the row wrapped its content, and w > content means it filled the cap.
+             val cw = groupPos.values.maxOfOrNull { it[0] + it[1] } ?: 0
+             val ov = barScroll.maxValue in 1 until Int.MAX_VALUE
+-            android.util.Log.w("KeyPort", "menu-row w=$barW content=$cw max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
++            android.util.Log.w("KPort", "menu-row w=$barW content=$cw max=${barScroll.maxValue} overflow=${if (ov) 1 else 0} groups=${menuGroups.size}")
+         }
+         var barRightPx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.onGloballyPositioned { barRightPx = it.positionInRoot().x.toInt() + it.size.width }) {
+@@ -999,7 +999,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             // App-observed state only: the palette's bridge raises the IME on the way here, so a rootWindowInsets
+             // snapshot reads up (full height) even when the user had put the keyboard down (runs 47211310757, 47214449983).
+             val imeWasUp = keyboardUp
+-            android.util.Log.d("KeyPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus")
++            android.util.Log.d("KPort", "settings-ime keyboardUp=$keyboardUp bridgeIme=$bridgeIme imeShown=$imeShown imeWasUp=$imeWasUp focus=$focus")
+             val prevFocus = focus   // the terminal may own focus with the IME up: restore it there, not into the file (QA pre-review)
+             androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+             keyboardUp = false
+@@ -1102,7 +1102,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+     private fun handleViewIntent(i: Intent?) {
+         if (i == null || (i.action != Intent.ACTION_VIEW && i.action != Intent.ACTION_EDIT)) return
+         val u = i.data ?: return
+-        android.util.Log.i("KeyPort", "view-intent data=$u flags=0x${Integer.toHexString(i.flags)} readGrant=${checkCallingOrSelfUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED}")
++        android.util.Log.i("KPort", "view-intent data=$u flags=0x${Integer.toHexString(i.flags)} readGrant=${checkCallingOrSelfUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED}")
+         i.action = null
+         // Held until session restore finished, so restore cannot override the opened tab.
+         viewQueue.offer(u.toString())?.let { openUri(Uri.parse(it)) }
+@@ -1138,7 +1138,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+         applyOrientationBars()
+         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
+             val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+-            if (up != imeShown) { imeShown = up; android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up") }
++            if (up != imeShown) { imeShown = up; android.util.Log.d("KPort", "settings-ime dispatch imeShown=$up") }
+             androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
+         }
+         androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(window.decorView, object : androidx.core.view.WindowInsetsAnimationCompat.Callback(androidx.core.view.WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+@@ -1147,12 +1147,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 if (animation.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime() != 0) {
+                     val up = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+                     if (up) {
+-                        if (bridgeIme) android.util.Log.d("KeyPort", "settings-ime animation-end show suppressed (bridge-owned)")
+-                        else { restoreShowPending = false; if (!keyboardUp) { keyboardUp = true; android.util.Log.d("KeyPort", "settings-ime animation-end keyboardUp=true") } }
++                        if (bridgeIme) android.util.Log.d("KPort", "settings-ime animation-end show suppressed (bridge-owned)")
++                        else { restoreShowPending = false; if (!keyboardUp) { keyboardUp = true; android.util.Log.d("KPort", "settings-ime animation-end keyboardUp=true") } }
+                     } else if (restoreShowPending) {
+-                        android.util.Log.d("KeyPort", "settings-ime animation-end hide ignored (restore show pending)")
++                        android.util.Log.d("KPort", "settings-ime animation-end hide ignored (restore show pending)")
+                     } else {
+-                        if (keyboardUp || bridgeIme) android.util.Log.d("KeyPort", "settings-ime animation-end keyboardUp=false")
++                        if (keyboardUp || bridgeIme) android.util.Log.d("KPort", "settings-ime animation-end keyboardUp=false")
+                         keyboardUp = false; bridgeIme = false
+                     }
+                 }
+@@ -1222,7 +1222,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                             val layoutSplit = if (!splitOn) "none" else if (wide) "side" else "stack"
+                             val layoutChrome = if (oneRow) 1 else 2
+                             androidx.compose.runtime.LaunchedEffect(cfg.screenWidthDp, cfg.screenHeightDp, layoutSide, sidePanel, layoutSplit, showTerm, squeezed, layoutChrome) {
+-                                android.util.Log.w("KeyPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
++                                android.util.Log.w("KPort", "layout w=${cfg.screenWidthDp} h=${cfg.screenHeightDp} land=${if (landscapeTop) 1 else 0} short=${if (shortH) 1 else 0} squeeze=${if (squeezed) 1 else 0} side=$layoutSide panel=$layoutPanel split=$layoutSplit term=${if (showTerm) 1 else 0} chrome=$layoutChrome rail=46")
+                             }
+                             if (!showTerm) {
+                             if (!splitOn) {
+@@ -1433,7 +1433,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             scheduleGitMarks(ed)
+             if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
+                 // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
+-                android.util.Log.w("KeyPort", "NUL inserted at ${ev.changeStart.index}-${ev.changeEnd.index} text=${ev.changedText.codePoints().toArray().joinToString(",")} cursor=${ed.cursor.left}-${ed.cursor.right}", Throwable("nul-origin"))
++                android.util.Log.w("KPort", "NUL inserted at ${ev.changeStart.index}-${ev.changeEnd.index} text=${ev.changedText.codePoints().toArray().joinToString(",")} cursor=${ed.cursor.left}-${ed.cursor.right}", Throwable("nul-origin"))
+                 ed.post {
+                     val t = ed.text
+                     var i = t.length - 1
+@@ -1809,7 +1809,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> return super.dispatchKeyEvent(event)
+         }
+         if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || event.keyCode == KeyEvent.KEYCODE_DPAD_UP)
+-            android.util.Log.i("KeyPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
++            android.util.Log.i("KPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
+         bigViewer?.let { v ->
+             v.handleKey(event)
+             if (v.closeRequested) bigViewer = null
+@@ -2029,7 +2029,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 val v = window.currentFocus
+                 val ic = v?.onCreateInputConnection(android.view.inputmethod.EditorInfo())
+                 if (ic != null) ic.commitText(pending.toString(), 1)
+-                else android.util.Log.w("KeyPort", "link-text: no focused input for ${pending.length} chars")
++                else android.util.Log.w("KPort", "link-text: no focused input for ${pending.length} chars")
+                 pending.setLength(0)
+             }
+             while (i < s.length) {
+@@ -2212,19 +2212,19 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 // stall naming the step, so a hang shows up as a failure instead of being retried away silently.
+                 fun await(sec: LinkCrypto.Secure?, step: String, want: (Int, ByteArray) -> Boolean): Boolean {
+                     if (sec == null) {
+-                        android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at $step (no session)")
++                        android.util.Log.e("KPort", "link-selftest FAILED: stalled at $step (no session)")
+                         return false
+                     }
+                     val until = android.os.SystemClock.uptimeMillis() + 6000
+                     while (android.os.SystemClock.uptimeMillis() < until) {
+                         val (tt, payload) = try { sec.readFrame() } catch (_: java.net.SocketTimeoutException) { continue }
+                             catch (e: java.io.IOException) {
+-                                android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at $step (${e.javaClass.simpleName})")
++                                android.util.Log.e("KPort", "link-selftest FAILED: stalled at $step (${e.javaClass.simpleName})")
+                                 return false
+                             }
+                         if (want(tt, payload)) return true
+                     }
+-                    android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at $step")
++                    android.util.Log.e("KPort", "link-selftest FAILED: stalled at $step")
+                     return false
+                 }
+ 
+@@ -2239,7 +2239,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                     gotScreen
+                 }
+                 val link1 = bad.sec == null && c1.sec != null && gotScreen
+-                android.util.Log.i("KeyPort", "link-selftest " + (if (link1) "ok" else "FAILED bad=${bad.helloType} sec=${c1.sec != null} screen=$gotScreen"))
++                android.util.Log.i("KPort", "link-selftest " + (if (link1) "ok" else "FAILED bad=${bad.helloType} sec=${c1.sec != null} screen=$gotScreen"))
+ 
+                 // LINK2: the linked device drives the host's own session in the host's project directory
+                 // The host shell can still be starting on a fresh install: wait for it before sending the key.
+@@ -2249,15 +2249,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                     shellUp = term?.let { it.hasShell && it.shellReady } == true
+                     if (!shellUp) Thread.sleep(100)
+                 }
+-                if (shellUp) android.util.Log.i("KeyPort", "link-selftest shell ready after ${android.os.SystemClock.uptimeMillis() - shellT0} ms")
+-                else android.util.Log.e("KeyPort", "link-selftest FAILED: stalled at link2: host shell not ready in 20s")
+-                android.util.Log.i("KeyPort", "link-selftest key sent")
++                if (shellUp) android.util.Log.i("KPort", "link-selftest shell ready after ${android.os.SystemClock.uptimeMillis() - shellT0} ms")
++                else android.util.Log.e("KPort", "link-selftest FAILED: stalled at link2: host shell not ready in 20s")
++                android.util.Log.i("KPort", "link-selftest key sent")
+                 c1.sec?.writeFrame(LinkProtocol.T_KEY, "echo LINKOK7; pwd\n".toByteArray(Charsets.UTF_8))
+                 var firstAfterKey = true
+                 var marker = false
+                 var cwdSeen = ""
+                 await(c1.sec, "link2: no screen frame with the LINKOK7 marker and a pwd within 6s") { tt, payload ->
+-                    if (firstAfterKey) { firstAfterKey = false; android.util.Log.i("KeyPort", "link-selftest first frame after key: type=$tt") }
++                    if (firstAfterKey) { firstAfterKey = false; android.util.Log.i("KPort", "link-selftest first frame after key: type=$tt") }
+                     if (tt == LinkProtocol.T_SCREEN) {
+                         val text = LinkProtocol.decodeScreen(payload).lines.joinToString("\n")
+                         if (text.contains("LINKOK7")) marker = true
+@@ -2268,7 +2268,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 }
+                 val wantCwd = term?.linkCwd() ?: ""
+                 val cwdOk = cwdSeen.isNotEmpty() && (wantCwd.isEmpty() || runCatching { java.io.File(cwdSeen).canonicalPath.startsWith(java.io.File(wantCwd).canonicalPath) }.getOrDefault(cwdSeen.startsWith(wantCwd)))
+-                android.util.Log.i("KeyPort", "link-share " + (if (marker && cwdOk) "ok" else "FAILED marker=$marker cwd=$cwdSeen want=$wantCwd") + " cwd=" + cwdSeen)
++                android.util.Log.i("KPort", "link-share " + (if (marker && cwdOk) "ok" else "FAILED marker=$marker cwd=$cwdSeen want=$wantCwd") + " cwd=" + cwdSeen)
+ 
+                 // LINK3: a second device; terminal-only refused files, promoted reads them, demoted refused again (live access)
+                 val c2 = dial(code)
+@@ -2293,7 +2293,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                         demoted
+                     }
+                     val multi = denied && fullRead && demoted && linkHost.linkedCount >= 2
+-                    android.util.Log.i("KeyPort", "link-multi " + (if (multi) "ok" else "FAILED denied=$denied full=$fullRead demoted=$demoted count=${linkHost.linkedCount}"))
++                    android.util.Log.i("KPort", "link-multi " + (if (multi) "ok" else "FAILED denied=$denied full=$fullRead demoted=$demoted count=${linkHost.linkedCount}"))
+ 
+                     // LINK5: kicking rotates the code - the kicked device cannot rejoin on the old one
+                     linkHost.kick(devId)
+@@ -2301,12 +2301,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                     val kicked = dial(code)
+                     val revoke = kicked.sec == null
+                     kicked.sock.close()
+-                    android.util.Log.i("KeyPort", "link-revoke " + (if (revoke) "ok" else "FAILED: kicked device rejoined"))
++                    android.util.Log.i("KPort", "link-revoke " + (if (revoke) "ok" else "FAILED: kicked device rejoined"))
+                     code = linkHost.code
+                     c2.sock.close()
+                 } else {
+-                    android.util.Log.e("KeyPort", "link-multi FAILED: second device could not link")
+-                    android.util.Log.e("KeyPort", "link-revoke FAILED: skipped")
++                    android.util.Log.e("KPort", "link-multi FAILED: second device could not link")
++                    android.util.Log.e("KPort", "link-revoke FAILED: skipped")
+                 }
+ 
+                 // LINK10: Project mode: promoted guest gets T_LEVEL then a JPEG of the host window, its touch/keys are accepted, demotion re-routes it
+@@ -2345,7 +2345,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                         c3.sock.close()
+                     }
+                     val ok = lvlFull && jpeg && pong && lvlTerm && scr
+-                    android.util.Log.i("KeyPort", "link-mirror " + (if (ok) "ok" else "FAILED level=$lvlFull jpeg=$jpeg pong=$pong demoted=$lvlTerm screen=$scr") + " jpegBytes=$jpegBytes")
++                    android.util.Log.i("KPort", "link-mirror " + (if (ok) "ok" else "FAILED level=$lvlFull jpeg=$jpeg pong=$pong demoted=$lvlTerm screen=$scr") + " jpegBytes=$jpegBytes")
+                 }
+ 
+                 // LINK4: a client whose HMAC proof is wrong never gets a session
+@@ -2355,7 +2355,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 try { LinkProtocol.readFrame(tampered.rawR) } catch (e: Throwable) { cryptoRejected = true }
+                 if (!cryptoRejected) cryptoRejected = tampered.sock.isClosed
+                 tampered.sock.close()
+-                android.util.Log.i("KeyPort", "link-crypto " + (if (cryptoRejected) "ok" else "FAILED: bad HMAC accepted"))
++                android.util.Log.i("KPort", "link-crypto " + (if (cryptoRejected) "ok" else "FAILED: bad HMAC accepted"))
+                 c1.sock.close()
+ 
+                 // LINK6: five wrong codes lock new joins for a minute, even with the right code
+@@ -2364,10 +2364,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 val locked = dial(linkHost.code)
+                 val lockout = locked.helloType == LinkProtocol.T_HELLO_FAIL
+                 locked.sock.close()
+-                android.util.Log.i("KeyPort", "link-lockout " + (if (lockout) "ok" else "FAILED: joins still open after 5 wrong codes"))
++                android.util.Log.i("KPort", "link-lockout " + (if (lockout) "ok" else "FAILED: joins still open after 5 wrong codes"))
+                 linkHost.stop()
+             } catch (e: Throwable) {
+-                android.util.Log.e("KeyPort", "link-selftest FAILED: ${e.message}")
++                android.util.Log.e("KPort", "link-selftest FAILED: ${e.message}")
+                 runCatching { linkHost.stop() }
+             } finally {
+                 // The self-test stopped the room: put hosting back the way it was.
+@@ -3162,7 +3162,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             val col = ed.cursor.leftColumn
+             val lineText = try { ed.text.getLineString(line) } catch (_: Throwable) { return@postDelayed }
+             val ctx = callContext(lineText, col)
+-            android.util.Log.i("KeyPort", "sig: line=$line col=$col ctx=$ctx")
++            android.util.Log.i("KPort", "sig: line=$line col=$col ctx=$ctx")
+             if (ctx == null) { if (sigText.isNotEmpty()) sigText = ""; return@postDelayed }
+             val text = doc.content.toString()
+             val uri = lspUri(doc)
+@@ -3170,14 +3170,14 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             Thread {
+                 try {
+                     val c = ensureLsp()
+-                    if (c == null) { android.util.Log.w("KeyPort", "sig: no lsp"); return@Thread }
++                    if (c == null) { android.util.Log.w("KPort", "sig: no lsp"); return@Thread }
+                     lspSync(c, uri, text)
+                     var h: SignatureHelp? = null
+                     for (attempt in 0..1) {
+                         h = kotlinx.coroutines.runBlocking { LspFeatures(c.asRpc(), 15_000).signatureHelp(uri, line, parenCol + 1) }
+                         if (h != null || seq != sigSeq) break
+                     }
+-                    android.util.Log.i("KeyPort", "sig: result sigs=${h?.signatures?.size}")
++                    android.util.Log.i("KPort", "sig: result sigs=${h?.signatures?.size}")
+                     runOnUiThread {
+                         if (seq != sigSeq) return@runOnUiThread
+                         val sig = h?.signatures?.getOrNull(h.activeSignature.coerceAtLeast(0))
+@@ -3187,7 +3187,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                             sig.label + if (p != null) "   > $p" else ""
+                         }
+                     }
+-                } catch (t: Throwable) { android.util.Log.e("KeyPort", "sig: failed", t) }
++                } catch (t: Throwable) { android.util.Log.e("KPort", "sig: failed", t) }
+             }.start()
+         }, 250)
+     }
+@@ -3206,16 +3206,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+     private fun ensureLsp(): LspClient? = synchronized(lspLock) {
+         lsp?.let { if (it.isRunning) return it }
+         lspOpen.clear()
+-        android.util.Log.i("KeyPort", "lsp: starting pylsp")
+-        val c = LspClient(LspServers.localSocketServer(onError = { android.util.Log.e("KeyPort", "lsp: pylsp crashed", it) }) { port ->
++        android.util.Log.i("KPort", "lsp: starting pylsp")
++        val c = LspClient(LspServers.localSocketServer(onError = { android.util.Log.e("KPort", "lsp: pylsp crashed", it) }) { port ->
+             synchronized(com.chaquo.python.Python::class.java) {
+                 if (!com.chaquo.python.Python.isStarted()) com.chaquo.python.Python.start(com.chaquo.python.android.AndroidPlatform(applicationContext))
+             }
+             com.chaquo.python.Python.getInstance().getModule("keyport_pylsp").callAttr("serve", port)
+         }, requestTimeoutMs = 15_000)
+         c.onDisconnected = { synchronized(lspLock) { lspOpen.clear(); if (lsp === c) lsp = null } }
+-        if (!c.start()) { android.util.Log.e("KeyPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
+-        android.util.Log.i("KeyPort", "lsp: ready")
++        if (!c.start()) { android.util.Log.e("KPort", "lsp: start failed"); runOnUiThread { toast("Python language server did not start") }; return null }
++        android.util.Log.i("KPort", "lsp: ready")
+         lsp = c
+         c
+     }
+@@ -3498,7 +3498,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+     private fun lspFormat() = lspPython { _, f, uri, _, _, text, doc ->
+         val res = kotlinx.coroutines.runBlocking { f.formatChecked(uri, tabSize.coerceIn(Settings.TAB_MIN, Settings.TAB_MAX), IndentStyle.insertSpaces) }
+         val edits = res.getOrNull() ?: emptyList()
+-        res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
++        res.exceptionOrNull()?.let { android.util.Log.w("KPort", "format failed for $uri", it) }
+         runOnUiThread {
+             res.exceptionOrNull()?.let { toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
+             if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
+@@ -4202,7 +4202,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+             b.requestFocus()
+             imm?.restartInput(b)
+             bridgeIme = true   // the overlay's own keyboard: not the user's editor/terminal IME state
+-            android.util.Log.d("KeyPort", "settings-ime bridge show (focus=$focus)")
++            android.util.Log.d("KPort", "settings-ime bridge show (focus=$focus)")
+             b.post { imm?.showSoftInput(b, 0) }
+         } else if (b.hasFocus() && (focus == Focus.EDITOR || focus == Focus.TERMINAL)) {
+             // bridgeIme stays set: the bridge's show animation can still be in flight and its end must stay
+@@ -4372,10 +4372,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                     pr.policy.takeIf { it.mode != FileMode.NORMAL }?.let { toast(it.reason) }
+                 }
+             } catch (e: SecurityException) {
+-                android.util.Log.w("KeyPort", "open $uri: no read permission", e)
++                android.util.Log.w("KPort", "open $uri: no read permission", e)
+                 runOnUiThread { openFailed("No permission to read this file. The app that sent it did not grant read access.", uri, e) }
+             } catch (e: Exception) {
+-                android.util.Log.w("KeyPort", "open $uri failed", e)
++                android.util.Log.w("KPort", "open $uri failed", e)
+                 runOnUiThread { openFailed("Open failed: ${e.message ?: e.javaClass.simpleName}", uri, e) }
+             }
+         }.start()
+diff --git a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
+index e507b9e..39707f0 100644
+--- a/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
++++ b/app/src/main/kotlin/app/keyport/ide/PythonCompletion.kt
+@@ -30,10 +30,10 @@ object PythonRuntime {
+                 val m = Python.getInstance().getModule("completer")
+                 m.callAttr("warmup")
+                 module = m
+-                android.util.Log.i("KeyPort", "python: runtime ready")
++                android.util.Log.i("KPort", "python: runtime ready")
+             } catch (e: Throwable) {
+                 failed = e.toString()
+-                android.util.Log.e("KeyPort", "python: failed: ${e.javaClass.simpleName}")
++                android.util.Log.e("KPort", "python: failed: ${e.javaClass.simpleName}")
+             }
+         }.start()
+     }
+diff --git a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
+index eb5f48d..aa02a5b 100644
+--- a/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
++++ b/app/src/main/kotlin/app/keyport/ide/RemoteFs.kt
+@@ -38,7 +38,7 @@ class RemoteFs(private val vault: SshVault) {
+         s.setConfig("StrictHostKeyChecking", "yes")
+         s.setConfig("PreferredAuthentications", "publickey")
+         s.setServerAliveInterval(20000)
+-        android.util.Log.i("KeyPort", "sftp: connecting")
++        android.util.Log.i("KPort", "sftp: connecting")
+         session = s
+         try {
+             s.connect(15000)
+diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+index 87b3cf9..4c93fdb 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+@@ -82,15 +82,15 @@ object Syntax {
+         val defs = try {
+             LanguageDefinitionReader.read(path)
+         } catch (e: Throwable) {
+-            android.util.Log.e("KeyPort", "tm: $path -> unreadable: ${e.javaClass.simpleName}: ${e.message}; its grammars are not registered")
++            android.util.Log.e("KPort", "tm: $path -> unreadable: ${e.javaClass.simpleName}: ${e.message}; its grammars are not registered")
+             return
+         }
+         if (defs.isEmpty()) {
+-            android.util.Log.e("KeyPort", "tm: $path -> declares no grammars; the extra languages have no grammar")
++            android.util.Log.e("KPort", "tm: $path -> declares no grammars; the extra languages have no grammar")
+             return
+         }
+         GrammarRegistry.getInstance().loadGrammars(defs)
+-        android.util.Log.i("KeyPort", "tm: $path -> ${defs.size} grammars")
++        android.util.Log.i("KPort", "tm: $path -> ${defs.size} grammars")
+     }
+ 
+     fun setTheme(name: String) {
+@@ -142,10 +142,10 @@ object Syntax {
+         val base = try {
+             TextMateLanguage.create(scope, true)
+         } catch (e: Throwable) {
+-            android.util.Log.e("KeyPort", "tm: $scope -> not found")
++            android.util.Log.e("KPort", "tm: $scope -> not found")
+             throw e
+         }
+-        android.util.Log.i("KeyPort", "tm: $scope -> resolved")
++        android.util.Log.i("KPort", "tm: $scope -> resolved")
+         if (scope == "source.python") return PythonLanguage(base, filePath)
+         if (remoteClient != null && remoteUri != null && remoteSync != null && RemoteLangs.forScope(scope) != null) return RemoteCompletionLanguage(base, remoteClient, remoteUri, remoteSync)
+         return base
+diff --git a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
+index 929a269..eb42663 100644
+--- a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
++++ b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
+@@ -307,7 +307,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+             if (needsInstall()) {
+                 starting = true
+                 prepStart = android.os.SystemClock.uptimeMillis()
+-                android.util.Log.i("KeyPort", "term: preparing shell")
++                android.util.Log.i("KPort", "term: preparing shell")
+                 emu = TerminalEmulator(out, cols, rows, 2000, client)
+                 print("KeyPort: preparing shell...\r\n")
+                 val bb = bbPath(); val dir = appletDir()
+@@ -320,11 +320,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+                             val startedOk = startShell(lastCols, lastRows)
+                             if (startedOk) {
+                                 val q = synchronized(startQueue) { val t = startQueue.toString(); startQueue.setLength(0); t }
+-                                android.util.Log.i("KeyPort", "term: shell started ok=true queued=${q.length} after=${android.os.SystemClock.uptimeMillis() - prepStart}")
++                                android.util.Log.i("KPort", "term: shell started ok=true queued=${q.length} after=${android.os.SystemClock.uptimeMillis() - prepStart}")
+                                 if (q.isNotEmpty()) sendRaw(q)
+                             }
+                             else {
+-                                android.util.Log.i("KeyPort", "term: shell started ok=false queued=0 after=${android.os.SystemClock.uptimeMillis() - prepStart}")
++                                android.util.Log.i("KPort", "term: shell started ok=false queued=0 after=${android.os.SystemClock.uptimeMillis() - prepStart}")
+                                 synchronized(startQueue) { startQueue.setLength(0) }
+                                 if (emu == null) emu = TerminalEmulator(out, lastCols, lastRows, 2000, client)
+                                 print("KeyPort terminal. Type 'help'.\r\n")
+@@ -554,7 +554,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+         return true
+     }
+ 
+-    private fun hintFlash(s: String) { android.util.Log.i("KeyPort", "term: $s"); onNotice?.invoke(s) }
++    private fun hintFlash(s: String) { android.util.Log.i("KPort", "term: $s"); onNotice?.invoke(s) }
+ 
+     private fun scroll(d: Int) {
+         val e = emu ?: return
+@@ -650,7 +650,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+         val hostPort = st.hostPort
+         busy = true
+         print("Connecting to $user@$hostPort ...\r\n")
+-        android.util.Log.i("KeyPort", "ssh: connecting")
++        android.util.Log.i("KPort", "ssh: connecting")
+         val cols = emu?.mColumns ?: 80
+         val rows = emu?.mRows ?: 24
+         Thread {
+@@ -675,7 +675,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+                 ch.connect(10000)
+                 channel = ch
+                 vault.saveTarget("$user@$hostPort")
+-                android.util.Log.i("KeyPort", "ssh: shell open")
++                android.util.Log.i("KPort", "ssh: shell open")
+                 ui.post { connected = true; busy = false; title = "$user@$hostPort"; print("Connected.\r\n") }
+                 val inp = ch.inputStream
+                 val buf = ByteArray(8192)
+@@ -693,7 +693,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+             } catch (t: Throwable) {
+                 ui.post {
+                     val m = t.message ?: t.javaClass.simpleName
+-                    android.util.Log.e("KeyPort", "ssh: failed: ${t.javaClass.simpleName}")
++                    android.util.Log.e("KPort", "ssh: failed: ${t.javaClass.simpleName}")
+                     print("\u001b[31mFailed: $m\u001b[0m\r\n")
+                     if (m.contains("changed", true)) print("\u001b[31mHOST KEY CHANGED for $hostPort. Refusing to connect. If you reinstalled the server, run: forget\u001b[0m\r\n")
+                     if (m.contains("Auth", true)) print("Server rejected the key. Run 'key' and add it to authorized_keys.\r\n")
+@@ -722,7 +722,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+ 
+     /** Bytes from the paired terminal phone: into the shell (or the ssh channel) exactly like typed keys. */
+     fun linkInput(b: ByteArray) {
+-        android.util.Log.i("KeyPort", "link-input starting=$starting shell=${shell != null} len=${b.size}")
++        android.util.Log.i("KPort", "link-input starting=$starting shell=${shell != null} len=${b.size}")
+         val t = linkUtf8.decode(b)
+         linkTextForTest?.invoke(t)
+         if (starting) { synchronized(startQueue) { startQueue.append(t) }; return }
+diff --git a/app/src/main/kotlin/app/keyport/ide/Workspace.kt b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
+index 0f86f1e..9299a64 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Workspace.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
+@@ -58,7 +58,7 @@ class Workspace(private val context: Context, val treeUri: Uri) {
+             }
+         } catch (e: Exception) {
+             listErrors++
+-            android.util.Log.w("KeyPort", "list $parentDocId failed", e)
++            android.util.Log.w("KPort", "list $parentDocId failed", e)
+         }
+         return out.sortedWith(compareBy({ !it.isDir }, { it.name.lowercase() }))
+     }

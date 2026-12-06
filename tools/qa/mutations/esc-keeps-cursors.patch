@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index bd98d37..b4dadee 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -1771,7 +1771,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+         }
+         if (ctrl && !alt && !shift && k == KeyEvent.KEYCODE_D) { ed.addNextOccurrence(); return true }
+         if (!ed.active) return false
+-        if (k == KeyEvent.KEYCODE_ESCAPE) { ed.clearExtras(); return true }
++        if (k == KeyEvent.KEYCODE_ESCAPE) { return true }
+         if (ctrl && !alt && k == KeyEvent.KEYCODE_V && !shift) {
+             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+             val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()

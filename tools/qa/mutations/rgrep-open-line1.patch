@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index bd98d37..06223d7 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -3832,7 +3832,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+                 val rows = out.lines().mapNotNull { l ->
+                     val m = Regex("^(.*?):(\\d+):(.*)$").find(l) ?: return@mapNotNull null
+                     val f = m.groupValues[1]; val ln = m.groupValues[2].toIntOrNull() ?: return@mapNotNull null
+-                    PRow("${f.removePrefix(remoteFs.cwd).trimStart('/')}:$ln  ${m.groupValues[3].trim().take(70)}") { openRemote(f, ln) }
++                    PRow("${f.removePrefix(remoteFs.cwd).trimStart('/')}:$ln  ${m.groupValues[3].trim().take(70)}") { openRemote(f, 1) }
+                 }
+                 runOnUiThread { if (searchedQuery == q) { palRows = rows; paletteSel = 0; palInfo = (if (rows.isEmpty()) "No results" else "${rows.size} results") + note } }
+             } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }

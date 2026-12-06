@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index 5071f38..6eaff6c 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -2922,7 +2922,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+ 
+     /** The one place that reports the view state F10 asserts on: font size, wrap mode, and which path changed them. */
+     private fun viewState(why: String) {
+-        android.util.Log.i("KeyPort", "view: font=${fontSize.toInt()} wrap=$wrap via=$why")
++        // mutated: the view state is no longer reported
+     }
+ 
+     private fun zoom(d: Float) {

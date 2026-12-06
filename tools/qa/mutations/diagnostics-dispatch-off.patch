@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/Diagnostics.kt b/app/src/main/kotlin/app/keyport/ide/Diagnostics.kt
+index ff6bdff..a05f8a6 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Diagnostics.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Diagnostics.kt
+@@ -56,7 +56,7 @@ object Diagnostics {
+         // The caller passes Doc.scope, which is a TextMate scope ("source.json"), or a bare language id in tests.
+         // The table resolves both; this function used to match only bare ids, so every real file fell through to
+         // emptyList() and no local diagnostic ever ran in the app.
+-        val spec = Languages.of(scope)
++        val spec = Languages.of(scope)?.takeIf { scope == it.id } // QA mutation: dispatch matches bare ids only
+         return when (spec?.checker) {
+             LangSpec.Checker.PYTHON -> checkPython(text)
+             LangSpec.Checker.JSON -> checkJson(text)

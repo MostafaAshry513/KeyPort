@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# closure_redcheck.sh - the red half of the five closure rows, without a device.
+#
+# Each row below is fed two observations: the one a correct build produces, and the one the
+# matching mutation in tools/qa/mutations/ produces. The row must PASS on the first and FAIL
+# on the second. Where the row replaces an older assertion, the old assertion is run on the
+# same mutated observation and must PASS, which is why the row had to be rewritten.
+#
+# What this proves: the assertion can go red, and it goes red on exactly the failure its
+# mutation injects. What it does NOT prove: that a device produces either observation. That
+# is the arm's job (run_f01_f22.sh on the emulator). The assertion text is copied from
+# run_f01_f22.sh and drift-guarded: if a row is edited without editing this file, this fails.
+set -u
+ROWS=$(cd "$(dirname "$0")" && pwd)/run_f01_f22.sh
+fail=0; n=0
+drift() { grep -qF -- "$1" "$ROWS" || { echo "DRIFT: not in run_f01_f22.sh: $1"; fail=1; }; }
+row() { # label want ok
+  local got=PASS; [ "$3" = 1 ] || got=FAIL
+  n=$((n+1))
+  [ "$got" = "$2" ] || { echo "  !! $1: expected $2, got $got"; fail=1; }
+  printf '  %-34s %-4s (want %s)\n' "$1" "$got" "$2"
+}
+
+echo "R07 Esc - mutation: drop ed.clearExtras(), so the four carets stay live and all four type the z"
+drift '[ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ]'
+ZONE=1; ZTWO=0; ok=0; [ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && ok=1; row "R07 correct build" PASS $ok
+ZONE=1; ZTWO=1; ok=0; [ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && ok=1; row "R07 mutated build (4 live carets)" FAIL $ok
+Z=2;            ok=0; [ "$Z" -ge 1 ] && ok=1;                     row "  pre-fix row, same observation" PASS $ok
+
+echo "F04 Ctrl+F - mutation: runSearch(jump = false), the find bar opens and highlights but the caret stays"
+drift 'case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac'
+FS="Ln 2, Col 15"; ok=$(case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac); row "F04 correct build" PASS $ok
+FS="Ln 1, Col 5";  ok=$(case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac); row "F04 mutated build (no jump)" FAIL $ok
+echo "  pre-fix row: none existed - Ctrl+F had no row at all"
+
+echo "F18 bracket jump - mutation: BracketTools.jumpTarget returns caret+1, so it jumps one char and back"
+drift '[ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ]'
+S0="Ln 2, Col 5"; S1="Ln 2, Col 9"; S2="Ln 2, Col 5"
+ok=0; [ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && ok=1; row "F18 correct build" PASS $ok
+S0="Ln 2, Col 5"; S1="Ln 2, Col 6"; S2="Ln 2, Col 7"
+ok=0; [ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && ok=1; row "F18 mutated build (wrong target)" FAIL $ok
+ok=0; [ -n "$S0" ] && [ "$S1" != "$S0" ] && ok=1;                    row "  pre-fix row, same observation" PASS $ok
+
+echo "F21 KeyPort tag - mutation: logtag-off.patch retags Log.*(\"KeyPort\") to KPort in 9 files"
+drift 'logwait "KeyPort : python: runtime ready" 60'
+L=$(mktemp); printf 'I/KeyPort : python: runtime ready\n' > "$L"
+ok=0; grep -q "KeyPort : python: runtime ready" "$L" && ok=1; row "F21 correct build" PASS $ok
+printf 'I/KPort : python: runtime ready\n' > "$L"
+ok=0; grep -q "KeyPort : python: runtime ready" "$L" && ok=1; row "F21 mutated build (retagged)" FAIL $ok
+echo "  (the row asserts through logwait on that exact line, not through the KeyPort count in the evidence column)"
+
+echo "R01b find - mutation: the same find-no-jump.patch; line 9000 never comes into view"
+drift '12 MB viewer find (read-only tab, inside the loaded 2 MB window)'
+VF=3; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find correct build" PASS $ok
+VF=0; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find mutated build" FAIL $ok
+
+echo "R01b tail - mutation: ctrl-end-ignored.patch drops ed.move('E', shift) for Ctrl+End"
+drift '12 MB viewer tail: Ctrl+End reaches the end of the loaded window'
+VTL=59917; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail correct build" PASS $ok
+VTL=1; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (Ctrl+End ignored)" FAIL $ok
+VTL=59917; VTL9=1; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (no truncation)" FAIL $ok
+
+echo "F09 remote grep - mutation: grep -rIl drops the :line: field, so no row matches the palette regex"
+drift 'res F09 "Alt+G greps the server'
+RG=1; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing correct build" PASS $ok
+RG=0; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing mutated build" FAIL $ok
+echo "F09 open-at-line - mutation: openRemote(f, 1) ignores the line the grep found"
+drift 'expect Ln 3)'
+RS="Ln 3, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open correct build" PASS $ok
+RS="Ln 1, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open mutated build" FAIL $ok
+
+echo "F10 wrap - mutation: view-log-off.patch removes the view: line the row reads"
+drift 'Alt+Z toggles word wrap and the app reports it'
+W1="view: font=14 wrap=false via=wrap"; W2="view: font=14 wrap=true via=wrap"
+ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap correct build" PASS $ok
+W1=""; W2=""; ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap mutated build" FAIL $ok
+
+echo "F10 zoom - same mutation, plus a build that steps the font by 4 instead of 2"
+drift 'Ctrl+= raises the font by 2 per press'
+F1=16; F2=18; ok=0; [ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && ok=1; row "F10 zoom correct build" PASS $ok
+F1=""; F2=""; ok=0; [ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && ok=1; row "F10 zoom mutated (no log)" FAIL $ok
+F1=16; F2=22; ok=0; [ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && ok=1; row "F10 zoom mutated (step 4)" FAIL $ok
+
+echo "F10 indent - mutations: indent-noop does nothing, indent-wrong-unit inserts 8 spaces"
+drift 'Ctrl+] indents the line by one unit of 4 spaces'
+IN=1; ok=0; [ "$IN" -gt 0 ] && ok=1; row "F10 indent correct build" PASS $ok
+IN=0; ok=0; [ "$IN" -gt 0 ] && ok=1; row "F10 indent mutated (noop)" FAIL $ok
+IN=0; ok=0; [ "$IN" -gt 0 ] && ok=1; row "F10 indent mutated (8 spaces)" FAIL $ok
+
+echo "F10 outdent - the same two mutations, read from the other side"
+drift 'Ctrl+[ outdents it back'
+OD=1; OD2=0; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent correct build" PASS $ok
+OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent mutated (noop)" FAIL $ok
+OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent mutated (8 spaces)" FAIL $ok
+
+echo "R01b truncation - the status line must name both numbers; a build without statusNote shows only read-only"
+drift 'the truncation is on screen before anyone types'
+TR="read-only, first 2 of 13 MB"; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation correct build" PASS $ok
+TR=""; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation mutated build" FAIL $ok
+
+echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"
+echo "  mutation in this tree makes the editor re-render the same window on a swipe. Declared, not verified."
+
+echo "F11 diagnostics - mutation: diagnostics-dispatch-off.patch makes check() match a bare language id again, the"
+echo "  state the app shipped in, so every real file falls through to emptyList() and no local diagnostic runs"
+drift '[ "$PJ" -gt 0 ]'
+drift '[ "$PB" -gt 0 ]'
+PJ=1; PB=1; ok=0; [ "$PJ" -gt 0 ] && [ "$PB" -gt 0 ] && ok=1; row "F11 diagnostics correct build" PASS $ok
+PJ=0; PB=0; ok=0; [ "$PJ" -gt 0 ] && [ "$PB" -gt 0 ] && ok=1; row "F11 diagnostics mutated (no dispatch)" FAIL $ok
+echo "  (DiagnosticsCoverageTest asserts the same property per extension and fails on the same patch:"
+echo "   '.py (source.python) never reached the python runner')"
+
+echo "F13 status line - mutation: statusline-off.patch drops the extension, so a grammarless file shows a bare"
+echo "  'Plain text' that is indistinguishable from a grammar that loaded and produced nothing"
+drift '[ "$NG" -gt 0 ]'
+NG=1; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line correct build" PASS $ok
+NG=0; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line mutated (bare Plain text)" FAIL $ok
+
+echo
+if [ "$fail" = 0 ]; then echo "REDCHECK OK: $n assertions flipped as required"; else echo "REDCHECK FAILED"; fi
+exit $fail

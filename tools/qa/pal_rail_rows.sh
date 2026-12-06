@@ -73,9 +73,11 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 fresh clear; adb shell input keyevent 3; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
 settings_open() { texts so$RANDOM >/dev/null 2>&1; grep -q 'Close settings' "$OUT/$1.xml" 2>/dev/null; }
 pal_open()  { local f=po$RANDOM; dump $f >/dev/null; grep -q 'File: Save' "$OUT/$f.xml"; }   # palette rows live in the raw dump (QA's PAL-RAIL-SETTINGS reads the same string)
-# railset: the rail Settings tap target, read from the dump instead of a constant. Prints "cx cy width" of the
-# innermost clickable that contains the rail's 'Settings' label; empty when the label is not in the dump. The
-# width is how much of that target is actually exposed: the palette occludes it to a sliver when it overlaps.
+# railset: the rail Settings tap target, read from the dump instead of a constant. Prints "cx cy layoutW exposedW":
+# the innermost clickable that contains the rail's 'Settings' label gives the centre and its LAYOUT width (uiautomator
+# bounds are layout bounds and ignore what is drawn on top of them); exposedW = min(right edge, left edge of the
+# palette's rows) - left edge, taken from the same dump, so it is how much of the target the palette does not cover.
+# The tap goes to the middle of the exposed strip. Empty when the label is not in the dump.
 railset() {
   local f=rs$RANDOM
   dump $f >/dev/null
@@ -94,20 +96,28 @@ a=lab[0]; cx=(a[0]+a[2])//2; cy=(a[1]+a[3])//2
 cand=[a2 for a2,t,c in nodes if c and a2[0]<=cx<=a2[2] and a2[1]<=cy<=a2[3]]
 if not cand: cand=[a]
 best=min(cand,key=lambda r:(r[2]-r[0])*(r[3]-r[1]))
-print((best[0]+best[2])//2,(best[1]+best[3])//2,best[2]-best[0])
+# the palette rows are wide text nodes of the form "Group: Command"; their left edge is where the palette starts
+pal=[a[0] for a,t,c in nodes if re.match(r'^[A-Za-z ]+: ',t) and (a[2]-a[0])>500 and a[0]>=best[0]]
+edge=min(pal) if pal else best[2]
+right=min(best[2],edge); exp=max(0,right-best[0])
+tx=(best[0]+right)//2 if exp>0 else (best[0]+best[2])//2
+print(tx,(best[1]+best[3])//2,best[2]-best[0],exp)
 PYX
 }
+geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n') | rotation=$(adb shell settings get system user_rotation | tr -d '\r\n') | accelerometer_rotation=$(adb shell settings get system accelerometer_rotation | tr -d '\r\n')" >> "$OUT/results.md"; }
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
+geo start   # the rows assume portrait: record the geometry they ran in
 # PALRAIL-CTRL: control - rail Settings (no palette) -> Esc -> typed text lands in the editor (the rail tap and Esc work at all)
 ctrl n; sleep 2      # a fresh install shows the Welcome tab, which has no caret: open an empty editable doc first
 adb shell input tap 400 600; sleep 1; txt w; sleep 1      # warmup keystroke: the first input after a fresh start can be dropped; the row measures the next two
 C0=$(col c0)
-adb shell input tap 60 915; sleep 2; shot palrail-ctrl-settings
+RC=$(railset); read -r CX CY CW CE <<< "$RC"
+if [ -n "$RC" ]; then adb shell input tap "$CX" "$CY"; else adb shell input tap 60 915; fi; sleep 2; shot palrail-ctrl-settings
 texts c1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/c1.xml")
 adb shell input keyevent 111; sleep 2
 texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
-res PALRAIL-CTRL "control: rail Settings opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
+res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX:-none},${CY:-none}, layout width ${CW:-?}, exposed ${CE:-?}) opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
 # PALRAIL-ESC (portrait, dump-derived tap): the rail Settings tapped while the palette is open must close the
 # palette and open Settings, and Esc must leave the keyboard on the editor.
 # Portrait is the layout that matters and the rail IS reachable there: the palette column covers it except a 21px
@@ -124,7 +134,7 @@ RS=$(railset)
 if [ -z "$RS" ]; then
   res PALRAIL-ESC "palette open ($P0, expect yes): the rail 'Settings' label is not in the dump, so the tap target cannot be derived" 0 "palrail-palette-open2.png"
 else
-  read -r TX TY RW <<< "$RS"
+  read -r TX TY RW RE <<< "$RS"
   adb shell input tap "$TX" "$TY"; sleep 2; shot palrail-after-rail2
   P1=$(pal_open && echo yes || echo no)
   texts r1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/r1.xml")
@@ -134,7 +144,7 @@ else
   texts r3 >/dev/null; C2=$(col r3); txt yy; sleep 1; texts r4 >/dev/null; C3=$(col r4)
   P3=$(pal_open && echo yes || echo no)
   IME=$(adb shell dumpsys input_method | grep -q 'mInputShown=true' && echo yes || echo no)
-  res PALRAIL-ESC "palette open ($P0, expect yes), rail Settings target $RW px exposed (recorded, tapped at $TX,$TY) -> tap reaches the rail and opens Settings (nodes $S1, expect 1+) and the palette is gone (palette present $P1, expect no) -> Esc: Settings closed ($S2, expect 0), palette still gone ($P2, expect no) -> typed 'yy' lands in the editor (Col $C2 -> $C3, expect +2; palette after typing: $P3, expect no); IME after: $IME (recorded)" $([ "$P0" = yes ] && [ "${S1:-0}" -ge 1 ] && [ "$P1" = no ] && [ "${S2:-1}" = 0 ] && [ "$P2" = no ] && [ -n "$C2" ] && [ "$C3" = $((C2+2)) ] && [ "$P3" = no ] && echo 1 || echo 0) "palrail-palette-open2.png palrail-after-rail2.png palrail-after-esc2.png r1.xml r2.xml"
+  res PALRAIL-ESC "palette open ($P0, expect yes), rail Settings target layout width $RW px, exposed past the palette $RE px (both recorded, tapped at $TX,$TY, the middle of the exposed strip) -> tap reaches the rail and opens Settings (nodes $S1, expect 1+) and the palette is gone (palette present $P1, expect no) -> Esc: Settings closed ($S2, expect 0), palette still gone ($P2, expect no) -> typed 'yy' lands in the editor (Col $C2 -> $C3, expect +2; palette after typing: $P3, expect no); IME after: $IME (recorded)" $([ "$P0" = yes ] && [ "${S1:-0}" -ge 1 ] && [ "$P1" = no ] && [ "${S2:-1}" = 0 ] && [ "$P2" = no ] && [ -n "$C2" ] && [ "$C3" = $((C2+2)) ] && [ "$P3" = no ] && echo 1 || echo 0) "palrail-palette-open2.png palrail-after-rail2.png palrail-after-esc2.png r1.xml r2.xml"
 fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"

@@ -1,0 +1,58 @@
+extracted loader (78 lines) and MiniJson (5047 chars)
+deleted textmate/languages-extra/yaml/yaml.tmLanguage.json
+broke the yaml scopeName
+### clean tree, extra index
+tree:    /tmp/keyport-grammar-thirteen/app/src/main/assets
+index:   textmate/languages-extra.json
+loaded:  9 -> source.c, source.cpp, source.go, source.rust, source.ts, source.yaml, source.toml, source.sql, source.dockerfile
+failed:  0
+logged:  0 line(s)
+tokenize:
+  source.c               ok (15 tokens)
+  source.cpp             ok (9 tokens)
+  source.go              ok (8 tokens)
+  source.rust            ok (8 tokens)
+  source.ts              ok (11 tokens)
+  source.yaml            ok (4 tokens)
+  source.toml            ok (3 tokens)
+  source.sql             ok (4 tokens)
+  source.dockerfile      ok (3 tokens)
+broken among probed: 0 of 9
+
+### drop 1: an indexed grammar file is gone
+tree:    /tmp/keyport-grammar-thirteen/tools/qa/grammar-probe/work/trees/missing-file
+index:   textmate/languages-extra.json
+loaded:  8 -> source.c, source.cpp, source.go, source.rust, source.ts, source.toml, source.sql, source.dockerfile
+failed:  1
+   - yaml (source.yaml) textmate/languages-extra/yaml/yaml.tmLanguage.json: java.io.FileNotFoundException: textmate/languages-extra/yaml/yaml.tmLanguage.json
+logged:  1 line(s)
+   | W/KeyPortSyntax: grammar yaml (source.yaml) from textmate/languages-extra/yaml/yaml.tmLanguage.json did not load: textmate/languages-extra/yaml/yaml.tmLanguage.json | FileNotFoundException: textmate/languages-extra/yaml/yaml.tmLanguage.json
+tokenize:
+  source.c               ok (15 tokens)
+  source.cpp             ok (9 tokens)
+  source.go              ok (8 tokens)
+  source.rust            ok (8 tokens)
+  source.ts              ok (11 tokens)
+  source.toml            ok (3 tokens)
+  source.sql             ok (4 tokens)
+  source.dockerfile      ok (3 tokens)
+broken among probed: 0 of 8
+
+### drop 2: an index entry declares the wrong scopeName
+tree:    /tmp/keyport-grammar-thirteen/tools/qa/grammar-probe/work/trees/scope-mismatch
+index:   textmate/languages-extra.json
+loaded:  8 -> source.c, source.cpp, source.go, source.rust, source.ts, source.toml, source.sql, source.dockerfile
+failed:  1
+   - yaml (source.yaml.wrong) textmate/languages-extra/yaml/yaml.tmLanguage.json: java.lang.IllegalStateException: The scope name loaded by the grammar file does not match the declared scope name, it should be source.yaml instead of source.yaml.wrong
+logged:  1 line(s)
+   | W/KeyPortSyntax: grammar yaml (source.yaml.wrong) from textmate/languages-extra/yaml/yaml.tmLanguage.json did not load: The scope name loaded by the grammar file does not match the declared scope name, it should be source.yaml instead of source.yaml.wrong | IllegalStateException: The scope name loaded by the grammar file does not match the declared scope name, it should be source.yaml instead of source.yaml.wrong
+tokenize:
+  source.c               ok (15 tokens)
+  source.cpp             ok (9 tokens)
+  source.go              ok (8 tokens)
+  source.rust            ok (8 tokens)
+  source.ts              ok (11 tokens)
+  source.toml            ok (3 tokens)
+  source.sql             ok (4 tokens)
+  source.dockerfile      ok (3 tokens)
+broken among probed: 0 of 8

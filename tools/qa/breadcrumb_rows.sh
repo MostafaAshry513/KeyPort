@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# KeyPort R13 breadcrumb QA rows BC0-BC5 (adb on an emulator). Usage: breadcrumb_rows.sh app-debug.apk outdir
+#
+# What this proves. The breadcrumb is the symbol path in the status line (MainActivity:1319 ->
+# StatusLine.text), built by SymbolOutline.extract + Breadcrumb.label for the caret's line. BC1-BC4 assert
+# it names the heading the caret sits under, read from the accessibility tree, on a markdown file with
+# nested headings.
+#
+# The control, BC0: the same assertion against a file whose outline is empty (notes.txt -> SymbolOutline
+# returns nothing, so crumbs is ""). The assertion MUST fail there. BC0 is PASS only when it did fail, and
+# FAIL with "control did not go red" when the string appears anyway, because then BC1 could pass without a
+# breadcrumb existing at all. BC5 checks the crumb after switching tabs away and back (the stale path at
+# MainActivity:107).
+#
+# Signal: the status line text node, "Markdown   Ln 7, Col 1   Alpha > Beta   ...". Every read waits for the
+# line to settle (two agreeing dumps >= 0.6 s apart) because the outline is rebuilt 400 ms after a change.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
+key()   { adb shell input keyevent "${K[$1]}"; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy i w; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2")
+    if grep -q "isn't responding\|has stopped" "$OUT/$1.xml" 2>/dev/null; then w=$(tap_text "$1w" '^Wait$') && adb shell input tap $w; sleep 1; continue; fi
+    [ -n "$xy" ] && { adb shell input tap $xy; return 0; }; sleep 0.3; done; return 1; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 0.3
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  local anr=0 i xy
+  for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && { [ "$anr" = 0 ] && return 0; break; }
+    grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { anr=1; xy=$(tap_text anr '^Wait$') && adb shell input tap $xy; adb shell am start -n $PKG/.MainActivity >/dev/null; }; sleep 0.5; done
+  return 0; }
+# the whole status line (language, caret, crumbs, problems, encoding, theme, hint) as one string
+stline() { dump "$1" | python3 -c '
+import re,sys
+x=sys.stdin.read()
+for m in re.finditer(r"text=\"([^\"]*)\"", x):
+    t=m.group(1)
+    if re.search(r"Ln \d+, Col \d+", t):
+        print(t); break
+'; }
+has() { case "$1" in *"$2"*) return 0;; *) return 1;; esac; }
+goto() { local n="$1" i; for i in 1 2 3; do ctrl g; txt "$n"; key enter
+    local v; for j in 1 2 3 4 5 6 7 8 9 10; do v=$(stline "g$RANDOM"); has "$v" "Ln $n," && return 0; sleep 0.4; done
+    key esc; done; return 1; }
+crumb_wait() { # $1 substring: echo the status line once it carries it (timeout echoes the last read)
+  local i t; for i in $(seq 1 16); do t=$(stline "cw$RANDOM"); has "$t" "$1" && { echo "$t"; return 0; }; sleep 0.6; done; echo "$t"; return 1; }
+crumb_absent() { # $1 substring: echo the status line once it is stable and does NOT carry it
+  local i t prev=""; for i in $(seq 1 16); do t=$(stline "ca$RANDOM")
+    if [ -n "$t" ] && [ "$t" = "$prev" ]; then if has "$t" "$1"; then echo "$t"; return 1; else echo "$t"; return 0; fi; fi
+    prev="$t"; sleep 0.6; done; echo "$t"; return 1; }
+want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*) return 0;; *) return 1;; esac; }
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+
+# fixtures: nested headings, and a file whose outline is empty (the control)
+printf '# Alpha\n\nintro text\n\n## Beta\n\nbeta body\n\n### Gamma\n\ngamma body\n\n## Delta\n\ndelta body\n' > /tmp/bc_nested.md
+printf 'alpha line\nbeta line\ngamma line\n' > /tmp/bc_notes.txt
+adb shell mkdir -p /sdcard/Documents/kpproj
+adb push /tmp/bc_nested.md /sdcard/Documents/kpproj/nested.md >/dev/null
+adb push /tmp/bc_notes.txt /sdcard/Documents/kpproj/notes.txt >/dev/null
+adb shell am force-stop com.google.android.documentsui
+fresh clear
+
+openfile() { # $1 = file name pattern; walks the picker down only as far as each pass needs
+  local i xy; cshift o
+  for i in 1 2 3 4 5 6; do
+    xy=$(tap_text "of$RANDOM" "^ *$1\$") && [ -n "$xy" ] && { adb shell input tap $xy; return 0; }
+    xy=$(tap_text "od$RANDOM" '^Documents$') && adb shell input tap $xy
+    xy=$(tap_text "ok$RANDOM" '^kpproj$') && adb shell input tap $xy
+    xy=$(tap_text "ou$RANDOM" 'USE THIS FOLDER|Use this folder') && adb shell input tap $xy
+    xy=$(tap_text "oa$RANDOM" '^ALLOW$|^Allow$') && adb shell input tap $xy
+    sleep 1
+  done
+  return 1; }
+openfile 'nested\.md'
+S0=$(crumb_wait 'Markdown')
+echo "fixture status: $S0" >> "$OUT/results.md"
+shot 300-fixture
+
+if want BCPRE; then
+res BCPRE "fixture opened and the status line is readable from the accessibility tree (the signal every row below uses)" $(has "$S0" 'Markdown' && has "$S0" 'Ln ' && echo 1 || echo 0) "status line: $S0"
+fi
+
+if want BC1; then
+goto 7; T=$(crumb_wait 'Alpha > Beta'); shot 301-bc1
+res BC1 "breadcrumb names the heading the caret is under (line 7 under ## Beta expects 'Alpha > Beta')" $(has "$T" 'Alpha > Beta' && echo 1 || echo 0) "status line: $T"
+fi
+
+if want BC2; then
+goto 11; T=$(crumb_wait 'Alpha > Beta > Gamma'); shot 302-bc2
+res BC2 "nested heading path is outermost-first (line 11 under ### Gamma expects 'Alpha > Beta > Gamma')" $(has "$T" 'Alpha > Beta > Gamma' && echo 1 || echo 0) "status line: $T"
+fi
+
+if want BC3; then
+goto 15; T=$(crumb_wait 'Alpha > Delta'); shot 303-bc3
+res BC3 "the breadcrumb follows the caret, not the file (line 15 under ## Delta expects 'Alpha > Delta')" $(has "$T" 'Alpha > Delta' && echo 1 || echo 0) "status line: $T"
+fi
+
+if want BC4; then
+goto 3; T=$(crumb_wait 'Alpha'); shot 304-bc4
+res BC4 "a caret under only the first heading shows one crumb and not the later one (line 3 expects 'Alpha' without 'Beta')" $(has "$T" 'Alpha' && ! has "$T" 'Beta' && echo 1 || echo 0) "status line: $T"
+fi
+
+if want BC0; then
+# THE CONTROL: no outline at all. The same assertion must fail here, or BC1 proves nothing.
+openfile 'notes\.txt'
+crumb_wait 'Plain text' >/dev/null; goto 2
+T=$(crumb_absent 'Alpha'); shot 305-bc0-control
+SIG=$(has "$T" 'Plain text' && echo 1 || echo 0)          # the control file is the one on screen
+ABS=$(! has "$T" 'Alpha' && echo 1 || echo 0)             # and the crumb assertion really did fail there
+res BC0 "CONTROL: with an empty outline (notes.txt, no headings) the breadcrumb assertion must fail; PASS means it did" $([ "$SIG" = 1 ] && [ "$ABS" = 1 ] && echo 1 || echo 0) "on-screen=$SIG crumb-absent=$ABS; status line: $T; if crumb-absent=0 the positive rows are not falsifiable, if on-screen=0 the signal is wrong"
+fi
+
+if want BC5; then
+ctrl tab; goto 7; T=$(crumb_wait 'Alpha > Beta'); shot 306-bc5
+res BC5 "after switching tabs away and back the crumb is rebuilt for this file, not left empty or stale (line 7 expects 'Alpha > Beta')" $(has "$T" 'Alpha > Beta' && echo 1 || echo 0) "status line: $T"
+fi
+
+shot 307-final
+kill $LCPID 2>/dev/null
+grep -q '| FAIL |' "$OUT/results.md" && exit 1
+exit 0

@@ -57,8 +57,10 @@ fresh clear; shot 01-launch
 S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 res F01 "clean start shows editor with status bar" $ok "status bar: ${S:-none}"
 logwait "KeyPort : python: runtime ready" 60; ok=$?; ok=$((1-ok))
-res F21 "logcat tag KeyPort emits (python runtime ready)" $ok "$(grep -c ' KeyPort ' "$OUT/logcat-full.txt") KeyPort lines"
-resm F21 "x86_64 emulator runs the APK" 1 "abi $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+KP=$(grep -m1 'KeyPort : python: runtime ready' "$OUT/logcat-full.txt" | cut -c1-110)
+res F21 "logcat tag KeyPort emits (python runtime ready)" $ok "${KP:-not seen in logcat}"
+ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
+res F21 "the emulator runs an x86_64 APK (ro.product.cpu.abi = '$ABI')" $([ "$ABI" = "x86_64" ] && echo 1 || echo 0) "abi: $ABI"
 
 # F01: type in editor, status bar column moves
 fresh; adb shell input tap 400 600; sleep 3; adb shell input tap 400 600; sleep 2; txt "abcde"; S=$(status s02); ok=0; echo "$S" | grep -q "Col 6" && ok=1
@@ -168,6 +170,25 @@ fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsy
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+# A cleared start shows the welcome overlay ABOVE a live editor, so the status line behind it can read true while a
+# modal covers the screen the user is looking at - the assertion is right and the observation is of a screen nobody can
+# use. Every row that asserts on a dump takes this precondition first. It duplicates the shared helper's modal guard
+# until that helper is in this branch; when it lands, delete this function and its calls.
+# Returns 0 when no overlay is in the dump, 1 when one is - and 1 is a PRECONDITION, not a property result: an overlay
+# that will not close and a broken property are different findings, and a row that reports the second when the first is
+# true sends the next reader to the wrong file. Callers gate their assertion on the return code and paste
+# OVERLAY_UP into the evidence column, so a failure names the overlay instead of the feature.
+OVERLAY_UP="PRECONDITION NOT ESTABLISHED: the welcome overlay did not close after 3 taps, nothing below was measured"
+dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is the answer)
+  local n=0
+  texts "$1" >/dev/null
+  while grep -q "Don.t show this again" "$OUT/$1.xml"; do
+    [ $n -ge 3 ] && { echo "  $OVERLAY_UP (dump $1)" >&2; return 1; }
+    tapt "${1}_w$n" "Don.t show this again" || { echo "  overlay tap failed (dump $1)" >&2; return 1; }
+    sleep 2; n=$((n+1)); texts "$1" >/dev/null
+  done
+  return 0
+}
 # ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
@@ -213,9 +234,9 @@ SIG=$(texts s56 | grep -c 'obj'); res F16 "Python signature help shows for len( 
 
 # F11/F12/F13 over ssh. Needs a fresh key: earlier steps cleared app data.
 sudo -u qa bash -c 'printf "line1\r\nline2\r\n" > /home/qa/crlf.txt; cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; echo one > tracked.txt; git add tracked.txt; git commit -qm init; echo two >> tracked.txt'
-setup_ssh; res F11 "app key regenerated, authorized, ssh shell opens (prereq for SFTP/git)" $([ $? = 0 ] && echo 1 || echo 0) "see 49-ssh2.png"
+setup_ssh; res PREREQ-SSH "app key regenerated, authorized, ssh shell opens (prereq for SFTP/git)" $([ $? = 0 ] && echo 1 || echo 0) "see 49-ssh2.png"
 fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; shot 50-sftp-palette; key down; key enter; sleep 4; shot 51-sftp-open
-TAB=$(texts s51 | grep -c 'crlf.txt'); res F11 "SFTP palette lists and opens crlf.txt" $([ "$TAB" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $TAB"
+TAB=$(texts s51 | grep -c 'crlf.txt'); res F07 "SFTP palette lists and opens crlf.txt" $([ "$TAB" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $TAB"
 # --- v4.4 F12 diagnostic: which action wipes the remote doc? snapshots (shot+status+dump) at each stage ---
 snap() { shot "$1"; texts "d$1" >/dev/null; echo "$1: $(grep -o 'Ln [0-9]*, Col [0-9]*' $OUT/d$1.xml | head -1) | lines: $(grep -c 'line1\|line2' $OUT/d$1.xml)" >> "$OUT/f12-diag.txt"; }
 : > "$OUT/f12-diag.txt"
@@ -226,8 +247,8 @@ txt "zz"; sleep 1; snap 52b-after-typing-before-save
 ctrl s; sleep 4; shot 52-sftp-saved
 BYTES=$(sudo od -An -c /home/qa/crlf.txt | tr -s ' ' | tr '\n' ' '); echo "$BYTES" > "$OUT/crlf-bytes.txt"
 BARE=$(sudo python3 -c "d=open('/home/qa/crlf.txt','rb').read(); print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'))")
-res F12 "SFTP save of an edited file preserves CRLF (bare LF, CRLF: $BARE)" $([ "${BARE% *}" = "0" ] && [ "${BARE#* }" -ge 2 ] && sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "bytes: ${BYTES:0:120}"
-res F11 "SFTP edit saved to server (contains zz)" $(sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "see crlf-bytes.txt"
+res R01a "SFTP save of an edited file preserves CRLF (bare LF, CRLF: $BARE)" $([ "${BARE% *}" = "0" ] && [ "${BARE#* }" -ge 2 ] && sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "bytes: ${BYTES:0:120}"
+res F07 "SFTP edit saved to server (contains zz)" $(sudo grep -q zz /home/qa/crlf.txt && echo 1 || echo 0) "see crlf-bytes.txt"
 # variant B: restore server file, reopen, plain End (no Ctrl), type yy
 sudo -u qa bash -c 'printf "line1\r\nline2\r\n" > /home/qa/crlf.txt'
 fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; key down; key enter; sleep 4; snap 53a-B-open
@@ -251,7 +272,16 @@ sudo -u qa bash -c 'printf "line1\r\nline2\r\n" > /home/qa/crlf.txt'
 cshift g; sleep 5; shot 54-git; G=$(texts s54 | grep -c 'tracked.txt'); key esc
 res F13 "Ctrl+Shift+G lists changed file tracked.txt (remote git, same session as SFTP)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "tracked.txt nodes: $G; $(texts s54 | grep -m1 'Failed' | cut -c1-80)"
 adb shell input keycombination $ALT ${K[e]}; sleep 4; shot 53-remote-tree; N=$(texts s53 | grep -c 'crlf.txt')
-res F11 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $N"
+res R04 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $N"
+# F09 remote grep (Alt+G): a needle on line 3 of a server file must be listed with its line number, and the row must open the file at that line.
+# The file is written to both plausible roots of remoteFs.cwd so the row does not depend on which directory the session is in.
+sudo -u qa bash -c 'for d in /home/qa /home/qa/repo; do mkdir -p $d; printf "alpha\nbeta\nZZGREP42 needle\n" > $d/greptarget.txt; done'
+alt g; sleep 2; txt "ZZGREP42"; key enter; sleep 6; shot 96b-rgrep; texts s96b >/dev/null
+RG=$(grep -c 'greptarget.txt:3' $OUT/s96b.xml)
+res F09 "Alt+G greps the server: 'ZZGREP42' lists greptarget.txt:3" $([ "$RG" -gt 0 ] && echo 1 || echo 0) "row nodes: $RG; $(texts s96b | grep -m1 -iE 'results|Failed|No results' | cut -c1-70)"
+key enter; sleep 5; shot 96c-rgrep-open; RS=$(status s96c)
+res F09 "selecting the grep row opens the server file at that line (status '$RS', expect Ln 3)" $(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac) "see 96c-rgrep-open.png"
+
 
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"
@@ -274,9 +304,10 @@ res R07 "Ctrl+Alt+Down x3 then type x puts x at column 1 of all 4 lines" $([ "$M
 ctrl z; sleep 1; texts s71 >/dev/null; U=$(grep -c 'xone\|xtwo' $OUT/s71.xml); U2=$(grep -c 'one.*two.*three.*four' $OUT/s71.xml)
 res R07 "Ctrl+Z undoes the multi-cursor typing in one step" $([ "$U" = 0 ] && [ "$U2" -gt 0 ] && echo 1 || echo 0) "x nodes after undo $U, original nodes $U2"
 adb shell input keycombination $CTRL 122; calt down; calt down; key del; sleep 1; shot 72-bs; texts s72 >/dev/null
-resm R07 "Backspace at col 0 of line 1 with extra carets (no crash, text intact)" 1 "alive checked; text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-60)"
-key esc; txt "z"; sleep 1; texts s73 >/dev/null; Z=$(grep -o 'z' $OUT/s73.xml | wc -l)
-res R07 "Esc leaves multi-cursor; typing then edits one place only (z count in doc text: $Z)" $([ "$Z" -ge 1 ] && echo 1 || echo 0) "see 73 dump"
+BS1=$(grep -c 'one' $OUT/s72.xml); BS4=$(grep -c 'four' $OUT/s72.xml)
+res R07 "Backspace at col 0 with three carets: the document still holds all four lines (one nodes $BS1, four nodes $BS4)" $([ "$BS1" -gt 0 ] && [ "$BS4" -gt 0 ] && echo 1 || echo 0) "text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-80)"
+key esc; txt "z"; sleep 1; texts s73 >/dev/null; ZONE=$(grep -c 'zone' $OUT/s73.xml); ZTWO=$(grep -c 'ztwo' $OUT/s73.xml)
+res R07 "Esc leaves multi-cursor; typing then edits one place only (line 1 got the z: $ZONE expect 1; line 2 got it: $ZTWO expect 0)" $([ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && echo 1 || echo 0) "see 73 dump"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "foo bar foo baz foo"
 adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep 1; shot 74-ctrld; texts s74 >/dev/null
 D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07 "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
@@ -298,8 +329,29 @@ CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete; key enter; sleep 1
 G=$(texts s80 | grep -c 'os.getcwd'); res F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" $([ "$G" -gt 0 ] && echo 1 || echo 0) "os.getcwd nodes: $G"
 # F11 diagnostics (pyflakes) + Problems list
-saf_open d.py 4; sleep 8; cshift m; sleep 3; shot 81-problems; P=$(texts s81 | grep -ci 'undefined')
-res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$P" -gt 0 ] && echo 1 || echo 0) "undefined nodes: $P"
+saf_open d.py 4; PRE=$(dismiss_welcome s81pre); sleep 8; cshift m; sleep 3; shot 81-problems
+# A problems row renders as "E <line>:<col>  <message>", so the count cannot be satisfied by the source text on screen.
+P=$(grep -cE 'text="E [0-9]+:[0-9]+.*undefined' "$OUT/s81.xml")
+res F11 "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$PRE" = 0 ] && [ "$P" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $P"
+# F11 local diagnostics, JSON and brackets. Both messages are produced by the checker and appear nowhere in the file,
+# so a dead dispatch cannot satisfy them: before the language table landed, Diagnostics.check returned emptyList()
+# for every file and these two rows were the only thing that would have said so.
+dl broken.json '{"a": }\n'
+saf_open broken.json 6; PRE=$(dismiss_welcome s97apre); adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97a-problems-json; texts s97a >/dev/null
+PJ=$(grep -cE 'text="E [0-9]+:[0-9]+ +Missing value' "$OUT/s97a.xml")
+res F11 "broken JSON raises a problem: Problems shows 'Missing value', which is not in the source" $([ "$PRE" = 0 ] && [ "$PJ" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $PJ; see 97a-problems-json.png"
+dl broken.kt 'fun f() {\n  println(1)\n'
+saf_open broken.kt 6; PRE2=$(dismiss_welcome s97bpre); adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97b-problems-bracket; texts s97b >/dev/null
+PB=$(grep -c "never closed" "$OUT/s97b.xml")
+res F11 "unclosed bracket raises a problem: Problems says \"'{' is never closed\"" $([ "$PRE2" = 0 ] && [ "$PB" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE2" = 0 ] || echo "$OVERLAY_UP; ")message nodes: $PB; see 97b-problems-bracket.png"
+
+# F13 grammar honesty: a file the table has no grammar for must say so in the status bar. Before this, a .rb file showed
+# "Plain text", which is exactly what a grammar that loaded and produced nothing shows - the same silent-state defect
+# as the truncation. statusline-off.patch removes the naming and this row goes red on it.
+dl notes.rb 'puts 1\n'
+saf_open notes.rb 4; PRE3=$(dismiss_welcome s98pre); sleep 2; texts s98 >/dev/null
+NG=$(grep -c "no grammar for .rb" "$OUT/s98.xml")
+res F13 "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$PRE3" = 0 ] && [ "$NG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE3" = 0 ] || echo "$OVERLAY_UP; ")nodes: $NG"
 # F14 hover / definition / rename on f.py (caret on hello at line 3)
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
 H=$(texts s82 | grep -c 'Esc closes'); res F14 "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H"
@@ -324,12 +376,37 @@ res F10 "Alt+Down moves the line down (one,two -> two,one)" $([ "$M" -gt 0 ] && 
 ctrl z; sleep 1; texts s87 >/dev/null; U=$(grep -c 'one&#10;two&#10;three' $OUT/s87.xml); res F10 "Ctrl+Z undoes the move in one step" $([ "$U" -gt 0 ] && echo 1 || echo 0) "nodes: $U"
 adb shell input keycombination $SHIFT $ALT 20; sleep 1; texts s88 >/dev/null; D=$(grep -c 'one&#10;one' $OUT/s88.xml); res F10 "Shift+Alt+Down duplicates the line" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
 ctrl z; adb shell input keycombination $CTRL $SHIFT 39; sleep 1; texts s89 >/dev/null; DL=$(grep -c 'two&#10;three' $OUT/s89.xml); res F10 "Ctrl+Shift+K deletes the line (first line one removed)" $([ "$DL" -gt 0 ] && echo 1 || echo 0) "nodes: $DL"
+
+# ===== v0.28.4 F10 wrap/zoom/indent: the app reports font size and wrap mode (logcat "view: font=.. wrap=.. via=.."),
+# so these rows assert the state the app holds instead of a toast. Indent/outdent had no row at all.
+K[lbracket]=71; K[rbracket]=72
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "wrapcheck"; sleep 1
+alt z; sleep 2; W1=$(grep -o 'view: font=[0-9]* wrap=[a-z]* via=wrap' "$OUT/logcat-full.txt" | tail -1)
+alt z; sleep 2; W2=$(grep -o 'view: font=[0-9]* wrap=[a-z]* via=wrap' "$OUT/logcat-full.txt" | tail -1)
+res F10 "Alt+Z toggles word wrap and the app reports it (first '${W1:-none}', second '${W2:-none}')" $([ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && echo 1 || echo 0) "via=wrap lines in logcat"
+ctrl equals; sleep 1; F1=$(grep -o 'view: font=[0-9]*' "$OUT/logcat-full.txt" | tail -1 | tr -dc 0-9)
+ctrl equals; sleep 1; F2=$(grep -o 'view: font=[0-9]*' "$OUT/logcat-full.txt" | tail -1 | tr -dc 0-9)
+res F10 "Ctrl+= raises the font by 2 per press and the app reports it (${F1:-none} -> ${F2:-none})" $([ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && echo 1 || echo 0) "via=zoom lines in logcat"
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1
+ctrl rbracket; sleep 1; texts s97i >/dev/null; IN=$(grep -c 'text="    abc"' "$OUT/s97i.xml")
+res F10 "Ctrl+] indents the line by one unit of 4 spaces (text='    abc' nodes: $IN)" $([ "$IN" -gt 0 ] && echo 1 || echo 0) "see s97i dump"
+ctrl lbracket; sleep 1; texts s97o >/dev/null; OD=$(grep -c 'text="abc"' "$OUT/s97o.xml"); OD2=$(grep -c 'text="    abc"' "$OUT/s97o.xml")
+res F10 "Ctrl+[ outdents it back (text='abc' nodes: $OD; still indented: $OD2)" $([ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && echo 1 || echo 0) "see s97o dump"
 # F04 replace all
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha%sbeta%salpha"; ctrl h; sleep 1; txt "alpha"; key tab; txt "XX"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 1; shot 90-replace
 texts s90 >/dev/null; RP=$(grep -c 'XX beta XX' $OUT/s90.xml); res F04 "Ctrl+H replace all: alpha->XX in both places" $([ "$RP" -gt 0 ] && echo 1 || echo 0) "nodes: $RP"
+# F04 find: f.py is "def hello(a):" / "    return a" / "hello(1)", so 'return' occurs on line 2 only.
+# The row asserts the caret line, not the column: the column is the find bar's business, the line is the property.
+saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $CTRL 122; sleep 1
+ctrl f; sleep 2; txt "return"; key enter; sleep 2; shot 96-find; FS=$(status s96)
+res F04 "Ctrl+F 'return' moves the caret to the only match (status '$FS', expect Ln 2)" $(case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac) "status after find: $FS"
 # F18 bracket jump
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
-adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b); res F18 "Ctrl+Shift+\\ jumps to the matching bracket (caret moves)" $([ -n "$S0" ] && [ "$S0" != "$S1" ] && echo 1 || echo 0) "before $S0 after $S1"
+adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b)
+adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S2=$(status s91c); shot 91b-bracket
+res F18 "Ctrl+Shift+\\ jumps to the matching bracket and back: from '$S0' to '$S1' (must differ) and a second jump returns to '$S2' (must equal the start)" $([ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && echo 1 || echo 0) "see 91b-bracket.png"
+saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $ALT 43; sleep 3; shot 91c-outline; texts s91d >/dev/null
+OL=$(grep -c 'hello' $OUT/s91d.xml); res F18 "Alt+O lists the outline: f.py's symbol 'hello' appears" $([ "$OL" -gt 0 ] && echo 1 || echo 0) "hello nodes: $OL"
 # F19 local CRLF and windows-1252 byte-exact save via SAF
 saf_open crlfl.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "zz"; ctrl s; sleep 4; adb exec-out cat /sdcard/Download/crlfl.txt | od -An -c | tr -s ' ' | tr '\n' ' ' > "$OUT/crlf-local-bytes.txt"
 BL=$(adb exec-out cat /sdcard/Download/crlfl.txt | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), b'zz' in d)")
@@ -337,8 +414,31 @@ res F19 "local CRLF file edited and saved via SAF keeps CRLF (bare LF, CRLF, zz:
 saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sleep 4; CP=$(adb exec-out cat /sdcard/Download/cp.txt | od -An -tx1 | tr -s ' ' | tr '\n' ' ')
 res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
 # R01b viewer go-to-line
-saf_open big12.txt 10; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
-res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$BG" -gt 0 ] && echo 1 || echo 0) "nodes: $BG"
+saf_open big12.txt 10; PRE92=$(dismiss_welcome s92pre); ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
+res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$PRE92" = 0 ] && [ "$BG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")nodes: $BG"
+# Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first 2 MB, read-only, and the
+# status bar is where that is visible: "read-only". Every large-file row below asserts it first.
+MO=$(grep -c 'read-only' "$OUT/s92.xml")
+res R01b "12 MB file opens in large-file mode: the status bar says read-only" $([ "$PRE92" = 0 ] && [ "$MO" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")read-only nodes: $MO"
+# The truncation must be on screen for as long as it is in force, not only in a toast after a refused keystroke.
+TR=$(grep -o 'read-only, first 2 of [0-9]* MB' "$OUT/s92.xml" | head -1)
+res R01b "the truncation is on screen before anyone types: status line '${TR:-none}'" $([ "$PRE92" = 0 ] && [ -n "$TR" ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")see s92 dump"
+# R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
+LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
+VB=$(LASTV s92); adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
+shot 92b-big12-scroll; texts s92b >/dev/null; VA=$(LASTV s92b)
+res R01b "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" $([ -n "$VB" ] && [ -n "$VA" ] && [ "$VA" -gt "$VB" ] && echo 1 || echo 0) "see 92b-big12-scroll.png"
+# R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
+ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null; VF=$(grep -c 'line of text 9000' $OUT/s92c.xml)
+res R01b "12 MB viewer find (read-only tab, inside the loaded 2 MB window): Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"
+# R01b tail: Ctrl+End must reach the last line of the file (399999)
+adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null
+VTL=$(LASTV s92d); VTL9=$(grep -c 'line of text 399999' "$OUT/s92d.xml")
+res R01b "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}, ~60000 of 400000 loaded) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
+# The truncation must be announced, not silent: typing into the tab is refused with the reason.
+adb shell input tap 400 700; sleep 1; txt "zz"; sleep 2; shot 92e-big12-readonly; texts s92e >/dev/null
+RO=$(grep -c 'showing the first 2 MB read-only' "$OUT/s92e.xml")
+res R01b "typing in the 12 MB tab is refused and the refusal names the truncation" $([ "$RO" -gt 0 ] && echo 1 || echo 0) "toast nodes: $RO; see 92e-big12-readonly.png"
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/p5.py /sdcard/Documents/kpproj/p5.py >/dev/null; adb push /tmp/f.py /sdcard/Documents/kpproj/f.py >/dev/null

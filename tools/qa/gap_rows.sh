@@ -1,0 +1,483 @@
+#!/usr/bin/env bash
+# KeyPort gap rows: the five behaviours Mostafa found wrong on his Infinix that the rows never covered (2026-12-04).
+# Landscape phone, keyboard states as each row needs them. Every row states the DESIRED behaviour, so a row that is
+# red today is the reproduction of his report, not a harness fault. Frames are required evidence for each row.
+# Usage: gap_rows.sh app-debug.apk outdir
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+ORIGSIZE=$(adb shell wm size | tr -d '\r'); ORIGDENS=$(adb shell wm density | tr -d '\r')
+ORIGSIZE_OVR=$(echo "$ORIGSIZE" | sed -n 's/^Override size: *//p' | tr -d ' ')
+ORIGDENS_OVR=$(echo "$ORIGDENS" | sed -n 's/^Override density: *//p' | tr -d ' ')
+restorewm() {
+  if [ -n "$ORIGSIZE_OVR" ]; then adb shell wm size "$ORIGSIZE_OVR" >/dev/null 2>&1; else adb shell wm size reset >/dev/null 2>&1; fi
+  if [ -n "$ORIGDENS_OVR" ]; then adb shell wm density "$ORIGDENS_OVR" >/dev/null 2>&1; else adb shell wm density reset >/dev/null 2>&1; fi
+}
+trap 'restorewm' EXIT
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+calt()  { adb shell input keycombination $CTRL $ALT ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+line()  { txt "$1"; key enter; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
+res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+# resn: a row that cannot yet tell old code from new. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col|Welcome' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+tap_text() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; }; return 0; }  # non-FS setups: dismiss the app's all-files prompt once, never tap its Allow
+palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
+imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n') | rotation=$(adb shell settings get system user_rotation | tr -d '\r\n')" >> "$OUT/results.md"; }
+# raw pixel sampling: no image library on the runner, so read the RGBA buffer screencap writes without -p
+raw() { adb exec-out screencap > "$OUT/$1.raw"; }
+px() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
+import struct,sys
+p=sys.argv[1]; x=int(sys.argv[2]); y=int(sys.argv[3])
+d=open(p,'rb').read()
+w,h,f=struct.unpack('<III', d[:12])
+o=12+(y*w+x)*4
+print('%02x%02x%02x' % (d[o],d[o+1],d[o+2]))
+PYX
+}
+# differ $1.raw $2.raw -> prints the fraction of sampled pixels that differ (coarse, every 16th pixel)
+diffraw() { python3 - "$OUT/$1.raw" "$OUT/$2.raw" <<'PYX'
+import struct,sys
+a=open(sys.argv[1],'rb').read(); b=open(sys.argv[2],'rb').read()
+if len(a)!=len(b): print('1.0'); raise SystemExit
+n=0; d=0
+for i in range(12, len(a)-4, 4*16):
+    n+=1
+    if abs(a[i]-b[i])>6: d+=1
+print('%.4f' % (d/max(n,1)))
+PYX
+}
+
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null 2>&1; sleep 3
+geo start
+
+# ---- GAP-WELCOME-CLOSE: closing the Welcome tab must leave an empty editor, no new tab, no respawn ----------
+# Verdict settled by Mostafa 2026-12-04: empty editor, no auto-created tab, no respawn. Today closeActive() ends with
+# if (docs.isEmpty()) newDoc(false)   // "closing Welcome (or the last tab) leaves a blank tab, never a new Welcome"
+# so this row is red on purpose: it is the reproduction of his report.
+fresh clear
+texts w1 >/dev/null; WT=$(grep -c 'text="Welcome"' "$OUT/w1.xml")
+ctrl w; sleep 2; shot gap-welcome-close; texts w2 >/dev/null
+W2=$(grep -c 'text="Welcome"' "$OUT/w2.xml"); U2=$(grep -ci 'text="untitled' "$OUT/w2.xml"); S2=$(status w2)
+sleep 4; texts w3 >/dev/null
+W3=$(grep -c 'text="Welcome"' "$OUT/w3.xml"); U3=$(grep -ci 'text="untitled' "$OUT/w3.xml"); S3=$(status w3)
+res GAP-WELCOME-CLOSE "fresh install shows the Welcome tab ($WT, expect 1+); Ctrl+W on it must leave an empty editor with no new tab and nothing respawning: right after (Welcome x$W2, untitled x$U2, status '$S2') and 4 s later (Welcome x$W3, untitled x$U3, status '$S3') - all three must be 0. Today closeActive() calls newDoc(false) when the last tab closes, so an untitled tab appears by design" $([ "$WT" -ge 1 ] && [ "$U2" = 0 ] && [ "$W2" = 0 ] && [ "$U3" = 0 ] && [ "$W3" = 0 ] && echo 1 || echo 0) "w1.xml w2.xml w3.xml gap-welcome-close.png"
+
+# ---- GAP-SETTINGS-FULLSCREEN: the settings page must cover the window ------------------------------------
+# Ctrl+, is "Open Settings (JSON)" (MainActivity.kt:340), a settings.json tab, NOT the Settings screen. The screen is the
+# palette command "Open Settings" (settings.ui), as ux1_rows.sh does. Setup guard: a 'Close settings' node must exist.
+# Layout signal: on a full-screen page the pixel at one height is the same colour across the whole width; with the 55%
+# panel the left part is the editor. Header text is not used: the rail and the menu bar also say 'Settings' at x0 12.
+fresh clear; sleep 2; ctrl w; sleep 1
+raw th-ed0; EB0=$(px th-ed0 300 300); SB0=$(px th-ed0 200 1000)
+palcmd "Open Settings"; sleep 3; shot gap-settings; texts s1 >/dev/null
+CS=$(grep -c 'Close settings' "$OUT/s1.xml"); raw s1px
+# 16 samples in the left strip (x 200..500) and 16 in the right strip (x 1800..2200), at four heights chosen between the setting
+# rows (label rows sit at about y 405, 507, 622, 744, 870; theme chips at 250-327), away from the status bar; a full-screen page paints the same colour in both strips.
+SAMP_Y="450 560 690 820"; SAMP_L="200 300 400 500"; SAMP_R="1800 1900 2000 2200"
+RC=""; LC=""; for y in $SAMP_Y; do for x in $SAMP_R; do RC="$RC $(px s1px $x $y)"; done; for x in $SAMP_L; do LC="$LC $(px s1px $x $y)"; done; done
+PAN=$(printf '%s\n' $RC | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
+SAME=$(printf '%s\n' $LC | grep -c "^$PAN$")
+res GAP-SETTINGS-FULLSCREEN "palette 'Open Settings' opens the Settings screen (Close settings nodes $CS, expect 1+, else setup failed); the page must cover the window: $SAME of 16 samples in the left strip (x 200-500) have the panel colour $PAN (expect >= 14; the 55% panel leaves the editor on the left, so about 0) - today it is a 55% panel in landscape with the editor left visible" $([ "${CS:-0}" -ge 1 ] && [ "${SAME:-0}" -ge 14 ] && echo 1 || echo 0) "s1.xml s1px.raw gap-settings.png"
+
+# ---- GAP-THEME-APPWIDE: a theme change must repaint the settings page too --------------------------------
+# Settings colours are hard-coded (0xFF252629 / 0xFF393B40 / 0xFFDFE1E5 in SettingsScreen), so the panel pixel stays put.
+# The panel pixel is sampled at (2200,300), inside the panel in both layouts; the editor pixel is sampled with the
+# page closed (a full-screen page covers the editor), before the first open (EB0) and after the theme change (EA).
+[ "${CS:-0}" -ge 1 ] || { palcmd "Open Settings"; sleep 3; texts s2 >/dev/null; CS=$(grep -c 'Close settings' "$OUT/s2.xml"); }
+raw th-before; PB=$(px th-before 2200 300)
+calt t; sleep 2; shot gap-theme-after; raw th-after; PA=$(px th-after 2200 300)
+key esc; sleep 2; raw th-ed1; EA=$(px th-ed1 300 300); SB1=$(px th-ed1 200 1000)
+res GAP-THEME-APPWIDE "with the Settings screen open (Close settings nodes $CS, expect 1+), Ctrl+Alt+T must repaint both surfaces: settings pixel $PB -> $PA (must change), and after closing the page the editor body pixel (300,300) $EB0 -> $EA (must change) and the status-bar pixel (200,1000) $SB0 -> $SB1 (must change; the status bar is shared chrome, the 'theme editor-only' report keeps it grey). A page that keeps its colour is the 'theme editor-only' report" $([ "${CS:-0}" -ge 1 ] && [ "$PB" != "$PA" ] && [ "$EB0" != "$EA" ] && [ "$SB0" != "$SB1" ] && echo 1 || echo 0) "th-before.raw th-after.raw th-ed0.raw th-ed1.raw gap-theme-after.png"
+key esc; sleep 1
+
+# ---- GAP-SPLIT-NONTEXT: split must not leave empty panes on a non-text tab -------------------------------
+fresh clear; texts sp0 >/dev/null
+adb shell input keycombination $CTRL 73; sleep 2; shot gap-split-welcome; texts sp1 >/dev/null
+ST=$(grep -o 'Start typing\|Open file by name' "$OUT/sp1.xml" | wc -l); SL=$(grep -c 'text="Welcome"' "$OUT/sp1.xml")
+res GAP-SPLIT-NONTEXT "fresh install on the Welcome tab, Ctrl+backslash must split without empty panes: the Welcome content is drawn ($ST nodes of 'Start typing'/'Open file by name', expect 2+, one per pane; Welcome tab nodes $SL) - today the panes come up empty on a non-text tab" $([ "$ST" -ge 2 ] && echo 1 || echo 0) "sp0.xml sp1.xml gap-split-welcome.png"
+adb shell input keycombination $CTRL 73; sleep 1
+
+# ---- GAP-FLING: a fast fling must not rebound -----------------------------------------------------------
+U=fl$RANDOM; printf 'def f():\n    return 1\n\n' > /tmp/fl.py
+for i in $(seq 1 200); do echo "line_$i = $i" >> /tmp/fl.py; done
+adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fl.py /sdcard/Documents/kpproj/fl.py >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fl.py >/dev/null 2>&1
+fresh clear
+for try in 1 2 3; do
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
+  texts o$try >/dev/null 2>&1; grep -q 'fl\.py' "$OUT/o$try.xml" && break
+done
+tapt t '^ *fl\.py$'; sleep 4
+# setup guard: fl.py must be the active tab, shown in the tab strip, with its first lines on screen
+texts fl0 >/dev/null; FT=$(grep -c 'text="fl.py"' "$OUT/fl0.xml"); FL=$(grep -c 'line_1 = 1\|def f' "$OUT/fl0.xml")
+adb shell input tap 1200 400; sleep 2      # focus the editor (this raises the keyboard)
+adb shell input keyevent 4; sleep 2        # keyboard down: with it up the lower half of the screen is the keyboard, not the editor
+texts fl0b >/dev/null; TR=$(grep -c 'text="kpproj"' "$OUT/fl0b.xml"); [ "$TR" -ge 1 ] && { ctrl b; sleep 1; }   # file tree closed: it narrows the editor
+FI=$(imeup && echo up || echo down)
+raw fl-before
+adb shell input swipe 1400 800 1400 250 60
+# time series: a frame every 0.4 s for 6 s. A fling glides for a while (frames keep changing), then must stop and stay put.
+# A rebound shows as a change AFTER the view has stopped (two identical frames in a row), or as the last frames differing.
+for i in $(seq 0 14); do raw fl-t$i; sleep 0.4; done
+MOVED=$(diffraw fl-before fl-t0); shot gap-fling
+SETTLE=-1; for i in $(seq 1 14); do d=$(diffraw fl-t$((i-1)) fl-t$i); if [ "$d" = "0.0000" ] || python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)"; then SETTLE=$i; break; fi; done
+LATE=0; if [ "$SETTLE" -ge 0 ]; then for i in $(seq $((SETTLE+1)) 14); do d=$(diffraw fl-t$((SETTLE)) fl-t$i); python3 -c "import sys; sys.exit(0 if float('$d')>0.002 else 1)" && LATE=$((LATE+1)); done; fi
+FLOGS=$(grep -c 'scroll-reversal' "$OUT/logcat-full.txt" 2>/dev/null)
+resn GAP-FLING "fl.py is the active tab (tab nodes $FT, first lines on screen $FL, expect 1+ each; keyboard $FI, expect down; else setup failed); a fast fling (swipe 550 px in 60 ms inside the editor) must move the view (frame right after vs before: $MOVED of sampled pixels, expect > 0.02), must come to rest (first rest at frame $SETTLE of 14, expect 1..13) and then stay put ($LATE later frames differ from the resting frame by > 0.002, expect 0 - a rebound after the stop shows here); logcat 'scroll-reversal' lines: $FLOGS, expect 0 (only a build that logs a scrollY direction change during a fling, such as the kp-fling-probe build, makes this count mean something; on any other build it is 0 and proves nothing, so the row verdict rests on the time series)" $(python3 -c "print(1 if '$FI'=='down' and $FT>=1 and $FL>=1 and float('$MOVED')>0.02 and 1<=$SETTLE<=13 and $LATE==0 and $FLOGS==0 else 0)") "fl-before.raw fl-t0..14.raw gap-fling.png"
+
+# ---- GAP-FLING-TWICE: a touch must never scroll the view back to the caret line -----------------------------
+# The probe run (build 47331781154) shows the fault: every swipe in the editor ends with a jump of thousands of pixels
+# back to scroll offset 240, the caret line at the top, with no ensurePositionVisible or ensureSelectionVisible call
+# near it - it happens in the swipe's own drag path. A plain tap after the fling has come to rest does not jump.
+# So the assertion is positional, not a pixel-fraction: fling far away from the caret line, then tap a fixed point and
+# read which line the caret lands on from the status bar. With ~50 px rows the caret line sits at Ln 1-20 after a
+# snap back to offset 240, and at Ln 60+ when the view stayed where the flings left it, so the row asks for Ln 40+.
+# That number comes from the app, not from a pixel constant. REST and TAPD are the supporting evidence: REST compares the
+# view at rest with the view before the flings (a snap-back makes them alike), TAPD is the tap on a resting view.
+# PEAK is the largest difference seen during the glide, which proves the swipe moved the view at all; without it the row
+# says nothing (NO-SIGNAL), it never reports PASS.
+texts ft-tab >/dev/null; FT2=$(grep -c 'text="fl.py"' "$OUT/ft-tab.xml")
+# A tap focuses the editor and raises the keyboard, which changes most of the screen: hide it again after every tap so
+# both frames of a pair are in the same keyboard state.
+hideime() { imeup && { adb shell input keyevent 4; sleep 1.2; }; }
+peak() { python3 - "$OUT" "$1" "$2" <<'PYX'
+import struct,sys,glob,os
+out,ref,pref=sys.argv[1],sys.argv[2],sys.argv[3]
+a=open(os.path.join(out,ref+'.raw'),'rb').read(); best=0.0
+for p in sorted(glob.glob(os.path.join(out,pref+'*.raw'))):
+    b=open(p,'rb').read()
+    if len(a)!=len(b): print('1.0'); raise SystemExit
+    n=d=0
+    for i in range(12, len(a)-4, 4*16):
+        n+=1
+        if abs(a[i]-b[i])>6: d+=1
+    best=max(best, d/max(n,1))
+print('%.4f' % best)
+PYX
+}
+settle() { local p=$1 i d; raw ${p}0; for i in $(seq 1 14); do sleep 0.4; raw $p$i; d=$(diffraw ${p}$((i-1)) ${p}$i); python3 -c "import sys; sys.exit(0 if float('$d')<=0.0005 else 1)" && { echo $i; return; }; done; echo -1; }
+adb shell input keycombination $CTRL 122; sleep 1.5   # Ctrl+Home: caret and view to the top
+hideime
+raw ft-b0; adb shell input tap 1400 500; sleep 1.2; hideime; raw ft-b1; BASE=$(diffraw ft-b0 ft-b1)
+texts ft-b1s >/dev/null; LNA=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/ft-b1s.xml" | head -1 | tr -dc '0-9')
+adb shell input swipe 1400 900 1400 200 50; S1=$(settle ft-s1)
+adb shell input swipe 1400 900 1400 200 50; S2=$(settle ft-s2)
+adb shell input swipe 1400 900 1400 200 50; S3=$(settle ft-s3)
+raw ft-m1; REST=$(diffraw ft-b1 ft-m1)
+P1=$(peak ft-b1 ft-s1); P2=$(peak ft-b1 ft-s2); P3=$(peak ft-b1 ft-s3)
+PEAK=$(python3 -c "print('%.4f' % max(float('$P1'),float('$P2'),float('$P3')))")
+raw ft-a0; adb shell input tap 1400 500; sleep 1.2; hideime; raw ft-a1; TAPD=$(diffraw ft-a0 ft-a1)
+texts ft-a1s >/dev/null; LNT=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/ft-a1s.xml" | head -1 | tr -dc '0-9')
+# second form: a touch that lands while the view is still gliding must not throw it back either
+adb shell input swipe 1400 900 1400 300 50; sleep 0.3; adb shell input swipe 1400 900 1400 300 50; sleep 0.3; adb shell input swipe 1400 900 1400 300 50
+S4=$(settle ft-s4); shot gap-fling-twice
+LOGJ=$(grep -c 'probe scroll t=240 old=[0-9]\{4,\}' "$OUT/logcat-full.txt" 2>/dev/null)
+if [ "${FT2:-0}" -lt 1 ]; then
+  resn GAP-FLING-TWICE "fl.py is not the active tab (tab nodes $FT2, expect 1+); the setup failed, so no verdict" 0 "ft-tab.xml"
+elif [ "$(python3 -c "print(1 if float('$PEAK')>=0.05 else 0)")" != 1 ]; then
+  resn GAP-FLING-TWICE "the swipes never moved the view: the largest frame difference during the glide is $PEAK of sampled pixels (expect >= 0.05). Nothing was exercised, so this run says nothing" 0 "ft-b1.raw ft-s1*.raw ft-s2*.raw ft-s3*.raw"
+elif [ "$(python3 -c "print(1 if float('$BASE')<=0.20 else 0)")" != 1 ]; then
+  resn GAP-FLING-TWICE "the baseline tap itself moved the view: frame difference $BASE of sampled pixels on a stationary view (expect <= 0.20; v6 measured 0.7254 here because the tap raised the keyboard). The allowance cannot be taken from a tap that scrolled, so this run says nothing" 0 "ft-b0.raw ft-b1.raw"
+else
+  res GAP-FLING-TWICE "the swipes moved the view (largest frame difference during the glide $PEAK of sampled pixels, expect >= 0.05) and came to rest (frame $S1, $S2, $S3 of 14 each, expect 1..13): after three flings away from the caret line a tap at a fixed point must land on the line that is visible there, so the status bar must read Ln 40 or more (Ln $LNA before the flings, Ln $LNT after the tap; a view that jumped back to the caret line at the top makes the tap land around Ln 15, which is the report); the tap itself must not scroll the view (frame difference $TAPD, expect <= max(0.05, baseline tap on a stationary view $BASE + 0.02)), the view at rest should differ from the view before the flings ($REST of sampled pixels; a snap-back makes them alike); three flings 0.3 s apart come to rest (frame $S4 of 14, expect 1..13); on a probe build the log must hold no 'scroll t=240 old=NNNN' snap lines ($LOGJ, expect 0; 0 on a non-probe build proves nothing, the caret line decides)" $(python3 -c "print(1 if 1<=$S1<=13 and 1<=$S2<=13 and 1<=$S3<=13 and 1<=$S4<=13 and float('$TAPD')<=max(0.05,float('$BASE')+0.02) and ${LNT:-0}>=40 and $LOGJ==0 else 0)") "ft-b0/b1 ft-s1* ft-s2* ft-s3* ft-m1 ft-a0/a1 ft-s4* .raw, ft-b1s.xml ft-a1s.xml, gap-fling-twice.png"
+fi
+
+# ---- GAP-FLING-MIDGLIDE: a touch that lands while the view is still gliding must not throw it back to the caret line ----
+# Owner's run of v9 on main (47333751906): GAP-FLING-TWICE PASSED (tap landed on Ln 195), so resting taps and spaced flings
+# do not reproduce. The probe saw the jump at the START of a swipe/tap (a new touch) that begins while the previous fling
+# is still running. This row makes exactly that: a swipe, then a tap GAP seconds later (inside the glide), for several GAP.
+# Verdict from the app: after Ctrl+Home the caret is on Ln 1; after a fling of ~700 px at speed the view is thousands of
+# px down; a tap at a fixed point then lands on a line far from the top (Ln 40+). A snap back to offset 240 lands it near Ln 15.
+midglide() { local gap=$1 tag=$2 ln
+  adb shell input keycombination $CTRL 122; sleep 1.2; for d in 1 2 3 4 5; do key down; done; hideime
+  adb shell input swipe 1400 900 1400 200 50; sleep $gap; adb shell input tap 1400 500; sleep 1.5; hideime
+  texts $tag >/dev/null; ln=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/$tag.xml" | head -1 | tr -dc '0-9'); echo ${ln:-0}; }
+MG1=$(midglide 0.10 mg1); MG2=$(midglide 0.20 mg2); MG3=$(midglide 0.30 mg3)
+# a second swipe in the glide, then a tap after both have settled
+adb shell input keycombination $CTRL 122; sleep 1.2; for d in 1 2 3 4 5; do key down; done; hideime
+adb shell input swipe 1400 900 1400 200 50; sleep 0.2; adb shell input swipe 1400 900 1400 200 50; sleep 4; adb shell input tap 1400 500; sleep 1.5; hideime
+texts mg4 >/dev/null; MG4=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/mg4.xml" | head -1 | tr -dc '0-9'); MG4=${MG4:-0}; shot gap-fling-midglide
+if [ "${FT2:-0}" -lt 1 ]; then
+  resn GAP-FLING-MIDGLIDE "fl.py is not the active tab (tab nodes $FT2, expect 1+); setup failed, no verdict" 0 "ft-tab.xml"
+else
+  res GAP-FLING-MIDGLIDE "after Ctrl+Home and five Down presses (caret on Ln 6, the line the probe's jumps to offset 240 were logged with: 6 rows x 60 px - 2 top rows = 240; v10 had the caret on Ln 1 and passed on main) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (MG2, MG3 expect >= 40; MG1 is the tap 0.10 s into the glide, the view has barely left the top then, so it only needs >= 18; the snap signature is Ln 13-15); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; guard only: never red on main (a tap is not a drag), the assertion is GAP-FLING-DRAG" $(python3 -c "print(1 if min($MG1+22,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
+fi
+
+# ---- GAP-FLING-DRAG: a slow drag after a fling must not snap the view back to the caret row ---------------
+# Owner's probe (run 47340443003, build 47336949604): 13 scroller writes from EditorAutoCompletion.updateCompletionWindowPosition:336
+# < onEditorScroll:214 < EditorTouchEventHandler.onScroll:992, each a startScroll to offset 240 (the caret row, Ln 6), then
+# computeScroll copies it ("jump from=3994 to=240"). The writes fire on every USER_DRAG move event while the caret row is above
+# the viewport and the completion window is NOT even open. v9-v12 never saw it: a tap or a second fling after the snap hides it,
+# because the gesture carries the view away again. A DRAG of a few rows has no such cover: before the snap the view sits
+# thousands of px down; after it the view is at offset 240 plus the drag. One tap at the very end (taps move the caret, so only
+# one) must land far from the top. No tap happens before the drag, so the caret stays on Ln 6, above the viewport.
+dragrow() { local dur=$1 tag=$2 ln mv
+  adb shell input keycombination $CTRL 122; sleep 1.2; for d in 1 2 3 4 5; do key down; done; hideime; raw $tag-a0
+  adb shell input swipe 1400 900 1400 200 50; sleep 0.2; adb shell input swipe 1400 900 1400 200 50; sleep 4; raw $tag-a1; mv=$(diffraw $tag-a0 $tag-a1)
+  adb shell input swipe 1400 700 1400 600 $dur; sleep 1.2; raw $tag-a2
+  adb shell input tap 1400 500; sleep 1.5; hideime
+  texts $tag >/dev/null; ln=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/$tag.xml" | head -1 | tr -dc '0-9'); echo "${ln:-0} $mv"; }
+set -- $(dragrow 300 fd1); FD1=$1; FM1=$2
+set -- $(dragrow 800 fd2); FD2=$1; FM2=$2
+shot gap-fling-drag
+if [ "${FT2:-0}" -lt 1 ]; then
+  resn GAP-FLING-DRAG "fl.py is not the active tab (tab nodes $FT2, expect 1+); setup failed, no verdict" 0 "ft-tab.xml"
+elif [ "$(python3 -c "print(1 if min(float('$FM1'),float('$FM2'))>=0.05 else 0)")" != 1 ]; then
+  resn GAP-FLING-DRAG "the setup flings never moved the view (frame difference $FM1 and $FM2, expect >= 0.05 each): nothing was exercised" 0 "fd1-a0.raw fd1-a1.raw fd2-a0.raw fd2-a1.raw"
+else
+  res GAP-FLING-DRAG "caret on Ln 6 (Ctrl+Home, five Down), view flung thousands of px down (frame difference $FM1 and $FM2, expect >= 0.05); then a 100 px drag over 300 ms and over 800 ms (no tap before it, so the caret stays above the viewport); the one tap that follows lands on Ln $FD1 and Ln $FD2, expect >= 40 each. A drag that snaps the view to the caret row (offset 240) lands the tap near Ln 10-15, which is the owner's probe. Must be RED on main (probe: 13 writes from EditorAutoCompletion:336) and green on the merge" $([ "${FD1:-0}" -ge 40 ] && [ "${FD2:-0}" -ge 40 ] && echo 1 || echo 0) "fd1.xml fd2.xml fd*-a*.raw gap-fling-drag.png"
+fi
+
+# ---- GAP-APK-ABI: the 32-bit build (his Infinix Smart 5 is ARMv7; the first build would not install) ---------
+# Static check on the exact APK, no device: every native lib present for arm64-v8a, armeabi-v7a and x86_64, ELF class and
+# machine match the folder, busybox and the Python runtime present per ABI. Packaging only: runtime on ARMv7 stays MANUAL.
+AC="$(dirname "$0")/apk_check.py"
+if [ -f "$AC" ] && command -v python3 >/dev/null; then
+  python3 "$AC" "$APK" > "$OUT/apk-check.txt" 2>&1
+  AF=$(grep '|FAIL|' "$OUT/apk-check.txt" | grep -vc '^DBG1|'); AP=$(grep -c '|PASS|' "$OUT/apk-check.txt"); A1=$(grep -c '^ABI1|PASS|' "$OUT/apk-check.txt")
+  res GAP-APK-ABI "apk_check.py on the exact APK: $AP checks PASS, $AF FAIL (expect 0), ABI1 (arm64-v8a + armeabi-v7a + x86_64 all present) PASS count $A1 (expect 1). Packaging only, never runtime: the app running on a real ARMv7 phone stays MANUAL" $([ "$AF" = 0 ] && [ "$A1" = 1 ] && [ "$AP" -ge 8 ] && echo 1 || echo 0) "apk-check.txt"
+else
+  resn GAP-APK-ABI "apk_check.py not found next to this script ($AC), so no verdict" 0 "-"
+fi
+
+# ---- GAP-LINE-JOIN: Backspace at column 1 joins the line with the previous one ----------------------------
+# Status bar is app-derived: Ln drops by one and the column lands at the end of the previous line. No red control exists for
+# this row yet (the editor core joins lines), so it is a guard, not a reproduction of a reported bug.
+hideime; adb shell input keycombination $CTRL 122; sleep 1.2; key down; sleep 0.5
+texts lj0 >/dev/null; LJ0=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' "$OUT/lj0.xml" | head -1)
+adb shell input keyevent 67; sleep 1.2; hideime
+texts lj1 >/dev/null; LJ1=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' "$OUT/lj1.xml" | head -1)
+LN0=$(echo "$LJ0" | sed -E 's/Ln ([0-9]+).*/\1/'); LN1=$(echo "$LJ1" | sed -E 's/Ln ([0-9]+).*/\1/'); CL0=$(echo "$LJ0" | sed -E 's/.*Col ([0-9]+)/\1/'); CL1=$(echo "$LJ1" | sed -E 's/.*Col ([0-9]+)/\1/')
+res GAP-LINE-JOIN "caret at the start of a line ($LJ0, expect Col 1); Backspace there gives '$LJ1': the line number must drop by one (expect $((${LN0:-0}-1))) and the column must be past 1 when the previous line is not empty (Col $CL1, expect 9: line 1 of fl.py is 'def f():', 8 characters). No red control: a guard" $([ "${CL0:-0}" = 1 ] && [ "${LN1:-0}" = "$((${LN0:-0}-1))" ] && [ "${CL1:-0}" = 9 ] && echo 1 || echo 0) "lj0.xml lj1.xml"
+
+# ---- GAP-PTY-IME: showing and hiding the keyboard must not send a newline to the shell -------------------
+# v11/v12 counted PS1 ticks and read 0 -> 0 even after a real Enter (ash does not run $(...) in PS1), so it never had a signal.
+# New counter is shell-independent: `cat > FILE` copies every byte the PTY delivers. We type 'ctl' Enter (POSITIVE CONTROL: it must
+# appear), toggle the keyboard (tap, Back, tap, Back), type 'end' Enter, Ctrl+D. A stray newline from the toggle is an EMPTY line
+# in the file. Expected file: exactly 'ctl' then 'end'. If 'ctl'/'end' are missing the path is broken: NO-SIGNAL.
+PF=/data/data/$PKG/files/kp_in
+adb shell "run-as $PKG rm -f files/kp_in" 2>/dev/null
+fresh clear; ctrl j; sleep 6
+tapterm() { imeup || adb shell input tap 1200 700; }
+line "cat > $PF"; sleep 2
+line ctl; sleep 1.5
+tapterm; sleep 2; U1=$(imeup && echo up || echo down)
+adb shell input keyevent 4; sleep 2; U2=$(imeup && echo up || echo down)
+adb shell input tap 1200 700; sleep 2; U3=$(imeup && echo up || echo down)
+adb shell input keyevent 4; sleep 2; U4=$(imeup && echo up || echo down)
+tapterm; sleep 2; line end; sleep 1.5; adb shell input keycombination 113 32; sleep 1.5; shot gap-pty-ime
+PIN=$(adb shell "run-as $PKG cat files/kp_in" 2>/dev/null | tr -d '\r'); printf '%s' "$PIN" | od -c > "$OUT/pty-in.txt"; PHEX=$(printf '%s' "$PIN" | tr '\n' '|' | cut -c1-80); PCT=$(printf '%s' "$PIN" | grep -c .); PBL=$(printf '%s\n' "$PIN" | grep -c '^$')
+PCTL=$(printf '%s' "$PIN" | grep -c '^ctl$'); PEND=$(printf '%s' "$PIN" | grep -c '^end$')
+if [ "$PCTL" != 1 ] || [ "$PEND" != 1 ]; then
+  resn GAP-PTY-IME "positive control failed: typed 'ctl' and 'end' must both reach cat's file (ctl x$PCTL, end x$PEND, expect 1 each; file content '$PHEX', $PCT non-empty lines), so the toggle result says nothing (keyboard $U1/$U2/$U3/$U4)" 0 "gap-pty-ime.png; $PF"
+else
+  # printf '%s\n' adds one blank when the file has no final newline, so count blanks only between the two typed words
+  PMID=$(printf '%s\n' "$PIN" | sed -n '/^ctl$/,/^end$/p' | grep -c '^$')
+  res GAP-PTY-IME "positive control green (ctl x$PCTL, end x$PEND reached the PTY); keyboard up/down/up/down = $U1/$U2/$U3/$U4, expect up/down/up/down; empty lines between 'ctl' and 'end' = $PMID, expect 0 (each one is a newline the toggle sent to the shell). Not an assertion until it is red on a build with the bug" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$PMID" = 0 ] && echo 1 || echo 0) "gap-pty-ime.png; $PF"
+fi
+
+# ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
+# He found: no bash (ash only), no re-focus by touch, no scroll. The shell writes proofs into the app's own files dir.
+tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
+adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
+line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
+SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tr -d '\r\n')
+hideime; line "seq 1 400"; sleep 3; hideime
+raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
+adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
+res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; run-as files/kp_sh kp_ok"
+
+# ---- state-changing rows last: they leave the app on Welcome or the terminal, so no later row may depend on fl.py being open ----
+# ---- GAP-WELCOME-RELAUNCH-*: Mostafa's rule (15:57): Welcome shows again after a restart unless "Don't show this again" was saved;
+# once saved it never shows on relaunch until he re-enables it in Settings. Three cases on one install, each its own row.
+relaunch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; }
+wnodes() { texts $1 >/dev/null; grep -c 'text="Welcome"' "$OUT/$1.xml"; }
+fresh clear; sleep 2; WA0=$(wnodes wr-a0); ctrl w; sleep 2; relaunch; WA1=$(wnodes wr-a1); shot gap-welcome-relaunch-a
+if [ "${WA0:-0}" -lt 1 ]; then resn GAP-WELCOME-RELAUNCH-CLOSED "fresh install showed no Welcome tab (nodes $WA0, expect 1+): setup failed" 0 "wr-a0.xml"
+else res GAP-WELCOME-RELAUNCH-CLOSED "case 1: Welcome shown on first launch (nodes $WA0), closed with Ctrl+W WITHOUT 'Don't show this again', app force-stopped and relaunched with data kept: Welcome nodes $WA1, expect 1+ (MainActivity.kt:4178 gates it on !welcomeSeen, which the first launch sets, so I expect this RED)" $([ "${WA1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-a0.xml wr-a1.xml gap-welcome-relaunch-a.png"; fi
+fresh clear; sleep 2; tapt wr-b0 "Don't show this again"; sleep 1.5; relaunch; WB1=$(wnodes wr-b1)
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; WB2=$(wnodes wr-b2); shot gap-welcome-relaunch-b
+res GAP-WELCOME-RELAUNCH-NEVER "case 2: 'Don't show this again' tapped on a fresh install, then two relaunches with data kept: Welcome nodes $WB1 and $WB2, expect 0 and 0, app alive" $([ "$WB1" = 0 ] && [ "$WB2" = 0 ] && alive && echo 1 || echo 0) "wr-b1.xml wr-b2.xml gap-welcome-relaunch-b.png"
+palcmd "Show Welcome"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcome on' "$OUT/wr-c0.xml")
+relaunch; WC1=$(wnodes wr-c1); shot gap-welcome-relaunch-c
+res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, the Settings toggle 'Show Welcome on first launch' turned back on (toast nodes $WTOAST, informational: a toast is gone before the dump), then one relaunch: Welcome nodes $WC1, expect 1+ (the toggle is labelled 'first launch' and welcomeSeen stays true, so I expect this RED too)" $([ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png"
+
+# ---- GAP-FS-*: all-files access for the terminal (Mostafa chose it 16:08: the shell must read /sdcard project files) ---------
+# Five rows, each red on today's build: the manifest has no MANAGE_EXTERNAL_STORAGE, no prompt, and the shell sees an empty folder.
+# 1 MANIFEST (static)  2 PROMPT (no grant: the app explains and opens the system All-files-access screen)
+# 3 READ (granted: ls shows and cat reads a file another uid wrote)  4 DENIED (no grant: terminal still opens, says so, no crash)
+# 5 REVOKE (grant then revoke at runtime: shell loses access again and the app does not crash)
+FSD=/sdcard/Documents/kpproj; FSF=fsprobe_$RANDOM.txt; printf 'fsprobe-content\n' > /tmp/$FSF
+adb push /tmp/$FSF $FSD/$FSF >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$FSD/$FSF >/dev/null 2>&1
+FSM=$(python3 - "$APK" <<'PYX'
+import subprocess,sys,shutil,glob,os
+bt=sorted(glob.glob(os.path.expandvars("$ANDROID_HOME/build-tools/*"))+glob.glob(os.path.expandvars("$ANDROID_SDK_ROOT/build-tools/*")))
+a2=next((os.path.join(b,"aapt2") for b in reversed(bt) if os.path.exists(os.path.join(b,"aapt2"))),shutil.which("aapt2"))
+o=subprocess.run([a2,"dump","permissions",sys.argv[1]],capture_output=True,text=True).stdout if a2 else ""
+print(o.count("MANAGE_EXTERNAL_STORAGE") if a2 else -1)
+PYX
+)
+res GAP-FS-MANIFEST "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE ($FSM mentions, expect 1+; -1 means aapt2 was not found, no verdict)" $([ "${FSM:--1}" -ge 1 ] && echo 1 || echo 0) "-"
+# Owner's design (kp-allfiles b56ae28): a native dialog on folder pick, once per install, only when not granted. Title
+# "Allow all files access?", buttons "Allow" (system All-files-access screen for this package) and "Not now". Banner in the
+# terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
+# "Allow all files access". Palette: "Settings: Grant all-files access (terminal reads /sdcard)".
+topact() { adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumedActivity|topResumedActivity' | tr -d '\r'; }
+pickfolder() { cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 3; tapt d '^ALLOW$|^Allow$'; sleep 4; }
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny >/dev/null 2>&1
+fresh clear; sleep 2; pickfolder; texts fs-p0 >/dev/null
+FST=$(grep -c 'Allow all files access?' "$OUT/fs-p0.xml"); FSMS=$(grep -ci 'read and write files across shared storage' "$OUT/fs-p0.xml"); FSDC=$(grep -ci 'keeps working in the folder you picked' "$OUT/fs-p0.xml"); FSOLD=$(grep -c 'terminal can read and run the files' "$OUT/fs-p0.xml"); FSNN=$(grep -ci 'Not now' "$OUT/fs-p0.xml"); shot gap-fs-prompt
+adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-pp >/dev/null; shot gap-fs-prompt-port; PPM=$(grep -ci 'read and write files across shared storage' "$OUT/fs-pp.xml"); PPN=$(grep -ci 'Not now' "$OUT/fs-pp.xml"); PPA=$(grep -c 'text="Allow"\|text="ALLOW"' "$OUT/fs-pp.xml"); PPSZ=$(adb shell wm size | tr -d '\r\n'); adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
+resm GAP-FS-PROMPT-PORT "portrait view of the same prompt after rotating from landscape (window while shot: $PPSZ, expect Override size: 1080x2400; message nodes $PPM, Not now nodes $PPN, Allow nodes $PPA, each expect 1): judge gap-fs-prompt-port.png for title, whole message and both buttons with no clipping or scroll; the dialog is then rotated back to landscape for the Allow tap" 1 "fs-pp.xml gap-fs-prompt-port.png"
+tapt fs-p1 '^[Aa][Ll][Ll][Oo][Ww]$' >/dev/null 2>&1; sleep 3; FSTOP=$(topact); FSSET=$(echo "$FSTOP" | grep -ci 'settings'); adb shell input keyevent 4; sleep 2; FSBACK=$(topact | grep -c "$PKG")
+res GAP-FS-PROMPT "no grant, folder picked: the dialog 'Allow all files access?' shows (title nodes $FST, expect 1; message says it covers 'read and write files across shared storage': $FSMS, expect 1; decline sentence 'keeps working in the folder you picked': $FSDC, expect 1; old text 'terminal can read and run the files': $FSOLD, expect 0; 'Not now' button: $FSNN, expect 1); tapping Allow opens the system screen (resumed activity matches settings: $FSSET, expect 1; was: $FSTOP); Back returns to KeyPort ($FSBACK, expect 1). Judge gap-fs-prompt.png for layout in landscape" $([ "$FST" = 1 ] && [ "$FSMS" = 1 ] && [ "$FSDC" = 1 ] && [ "$FSOLD" = 0 ] && [ "$FSNN" = 1 ] && [ "$FSSET" = 1 ] && [ "$FSBACK" = 1 ] && echo 1 || echo 0) "fs-p0.xml gap-fs-prompt.png"
+# PROMPT-ONCE: dismiss with Not now, pick the same folder again: no second dialog (pref allfiles_asked).
+fresh clear; sleep 2; pickfolder; tapt fs-o0 '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' >/dev/null 2>&1; sleep 2; FSO0=$(texts fs-o0b | grep -c 'Allow all files access?')
+pickfolder; texts fs-o1 >/dev/null; FSO1=$(grep -c 'Allow all files access?' "$OUT/fs-o1.xml")
+res GAP-FS-PROMPT-ONCE "first pick showed no leftover dialog after Not now ($FSO0, expect 0); picking the folder again shows no second dialog (title nodes $FSO1, expect 0, the app asks once)" $([ "$FSO0" = 0 ] && [ "$FSO1" = 0 ] && echo 1 || echo 0) "fs-o0.xml fs-o1.xml"
+# 4 DENIED: Not now was chosen above, so there is no grant. The terminal opens and the banner explains the empty folder.
+ctrl j; sleep 5; texts fs-d0 >/dev/null
+FSALIVE=$(alive && echo 1 || echo 0); FSTERM=$(grep -c 'Terminal [0-9]/[0-9]' "$OUT/fs-d0.xml"); FSBAN=$(grep -c 'read and write shared storage' "$OUT/fs-d0.xml"); FSBOLD=$(grep -c 'the terminal needs All files access (permission)' "$OUT/fs-d0.xml"); FSLNK=$(grep -c 'text="Allow all files access"' "$OUT/fs-d0.xml"); shot gap-fs-denied
+tapt fs-d1 '^Allow all files access$' >/dev/null 2>&1; sleep 3; FSDS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
+res GAP-FS-DENIED "no grant: the terminal opens (header nodes $FSTERM, expect 1+), the app is alive ($FSALIVE, expect 1), the banner says 'read and write shared storage' ($FSBAN, expect 1), the old 'the terminal needs All files access (permission)' is gone ($FSBOLD, expect 0), and the link matched anchored case-sensitive as exactly 'Allow all files access' ($FSLNK, expect 1) is tappable and opens the system screen ($FSDS, expect 1)" $([ "${FSTERM:-0}" -ge 1 ] && [ "$FSALIVE" = 1 ] && [ "$FSBAN" = 1 ] && [ "$FSBOLD" = 0 ] && [ "$FSLNK" = 1 ] && [ "$FSDS" = 1 ] && echo 1 || echo 0) "fs-d0.xml gap-fs-denied.png"
+adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4; texts fs-dp >/dev/null; shot gap-fs-denied-port; DPSZ=$(adb shell wm size | tr -d '\r\n'); DPB=$(grep -c 'read and write shared storage' "$OUT/fs-dp.xml"); DPL=$(grep -c 'text="Allow all files access"' "$OUT/fs-dp.xml")
+resm GAP-FS-DENIED-PORT "portrait view of the denied banner (window while shot: $DPSZ, expect Override size: 1080x2400; banner nodes $DPB, link nodes $DPL, each expect 1): judge gap-fs-denied-port.png for whether the banner wraps or clips; restored to landscape afterwards" 1 "fs-dp.xml gap-fs-denied-port.png"
+# GAP-FS-PORT-OVERLAP: portrait, explorer drawer open over a terminal that shows its header and the all-files banner. All bounds come from the UI dump.
+bx() { python3 - "$1" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2]); hits=[]
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if t and b and pat.search(t.group(1)): hits.append(b.groups())
+print(len(hits), *(hits[0] if hits else (0,0,0,0)))
+PYX
+}
+rootw() { python3 - "$1" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x); print(b.group(3), b.group(4))
+PYX
+}
+HDRP='^Terminal [0-9]/[0-9]'
+read HC HL HT HR HB <<<"$(bx "$OUT/fs-dp.xml" "$HDRP")"
+read BC BL BT BR BB <<<"$(bx "$OUT/fs-dp.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
+read LC LL LT LR LB <<<"$(bx "$OUT/fs-dp.xml" '^Allow all files access$')"
+read KC KL KT KR KB <<<"$(bx "$OUT/fs-dp.xml" '^kpproj')"
+read SW SH <<<"$(rootw "$OUT/fs-dp.xml")"
+PO_PRE=$([ "$HC" = 1 ] && [ "$BC" = 1 ] && [ "$LC" = 1 ] && [ "$KC" = 1 ] && echo 1 || echo 0)
+PO_TOP=$([ "$PO_PRE" = 1 ] && [ "$KT" -ge "$HB" ] && [ "$KT" -ge "$BB" ] && echo 1 || echo 0)
+PO_VIS=$([ "$PO_PRE" = 1 ] && [ "$BL" -ge 0 ] && [ "$BR" -le "$SW" ] && [ "$HL" -ge 0 ] && [ "$HR" -le "$SW" ] && echo 1 || echo 0)
+PO_LNK=$([ "$PO_PRE" = 1 ] && [ "$LB" -le "$KT" ] && [ "$LL" -ge 0 ] && [ "$LR" -le "$SW" ] && echo 1 || echo 0)
+tapt po-l '^Allow all files access$' >/dev/null 2>&1; sleep 3; PO_SET=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 3
+read LBC LBL LBT LBR LBB <<<"$(bx "$OUT/fs-d0.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
+PO_WRAP=$([ "$PO_PRE" = 1 ] && [ "$LBC" = 1 ] && [ $((BB-BT)) -ge $(( (LBB-LBT)*2 - 2 )) ] && echo 1 || echo 0)
+res GAP-FS-PORT-BANNER-WRAP "portrait ${SW}x${SH}: the banner sentence wraps to two lines (banner text node height $((BB-BT)) px, node count $BC, expect 1) against the landscape single-line banner measured in this run (height $((LBB-LBT)) px, count $LBC, expect 1): portrait >= 2 x landscape - 2 px ($PO_WRAP, expect 1). Landscape single-line bounds [$LBL,$LBT][$LBR,$LBB] must equal the ship's. The verdict on the last words 'shared storage.' being visible is the frame gap-fs-denied-port.png" $PO_WRAP "fs-dp.xml fs-d0.xml gap-fs-denied-port.png"
+# guard 1: no terminal showing, drawer open: the drawer top is not pushed down
+texts po-r >/dev/null; read KC2 x <<<"$(bx "$OUT/po-r.xml" '^kpproj')"
+[ "$KC2" = 1 ] && { adb shell input tap $((SW-30)) $((SH-300)); sleep 2; }
+ctrl j; sleep 3; tapt gd-f '^Files$' >/dev/null 2>&1; sleep 2; texts gd-0 >/dev/null; read GC0 GL0 GT0 GR0 GB0 <<<"$(bx "$OUT/gd-0.xml" '^kpproj')"; read GH0 x <<<"$(bx "$OUT/gd-0.xml" "$HDRP")"
+adb shell input tap $((SW-30)) $((SH-300)); sleep 2; fresh; sleep 4; texts gd-1 >/dev/null; read GH1 x <<<"$(bx "$OUT/gd-1.xml" "$HDRP")"; [ "$GH1" = 1 ] || { ctrl j; sleep 4; }
+GDOK=$([ "$GC0" = 1 ] && [ "$GH0" = 0 ] && [ "$GT0" -lt "$HB" ] && echo 1 || echo 0)
+if [ "$GDOK" = 1 ]; then resm GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): its top $GT0 is above where the terminal header ends ($HB), so the drawer is not pushed down when no terminal shows ($GDOK, expect 1). Same numbers on the ship and the fix" 1 "NO-CONTROL: green on the ship as well; gd-0.xml"; else res GAP-FS-PORT-NOTERM "portrait, no terminal showing (header nodes $GH0, expect 0), drawer open (kpproj nodes $GC0, expect 1): drawer top $GT0 vs terminal header bottom $HB ($GDOK, expect 1)" 0 "gd-0.xml"; fi
+# guard 2: landscape, panel and terminal side by side
+adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 4
+texts gl-0 >/dev/null; read LH_C x <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"; [ "$LH_C" = 1 ] || { sleep 4; texts gl-0 >/dev/null; }
+read LK_C x <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; [ "$LK_C" = 1 ] || { tapt gl-f '^Files$' >/dev/null 2>&1; sleep 3; texts gl-0 >/dev/null; }
+read LK_C LK_L LK_T LK_R LK_B <<<"$(bx "$OUT/gl-0.xml" '^kpproj')"; read LH_C LH_L LH_T LH_R LH_B <<<"$(bx "$OUT/gl-0.xml" "$HDRP")"
+LOK=$([ "$LK_C" = 1 ] && [ "$LH_C" = 1 ] && [ "$LK_R" -le "$LH_L" ] && echo 1 || echo 0)
+if [ "$LOK" = 1 ]; then resm GAP-FS-LAND-PANES "landscape 2400x1080, explorer and terminal side by side (not a drawer): kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B], terminal header bounds [$LH_L,$LH_T][$LH_R,$LH_B]; kpproj right <= header left ($LOK, expect 1). QA compares these eight numbers with the ship run, they must match to 0 px" 1 "NO-CONTROL: green on the ship as well; gl-0.xml"; else res GAP-FS-LAND-PANES "landscape 2400x1080: kpproj bounds [$LK_L,$LK_T][$LK_R,$LK_B] ($LK_C nodes), terminal header [$LH_L,$LH_T][$LH_R,$LH_B] ($LH_C nodes); kpproj right <= header left ($LOK, expect 1)" 0 "gl-0.xml"; fi
+# drawer behaviour, portrait again: fl.py inside the drawer opens the file and closes the drawer; Files reopens; a tap outside closes
+adb shell wm size 1080x2400 >/dev/null 2>&1; sleep 4
+texts po-r2 >/dev/null; read KC3 x <<<"$(bx "$OUT/po-r2.xml" '^kpproj')"; [ "$KC3" = 1 ] || { tapt po-f '^Files$' >/dev/null 2>&1; sleep 2; }
+tapt po-fl '^fl\.py$' >/dev/null 2>&1; sleep 3; texts po-o >/dev/null; PO_OPEN=$(grep -c 'text="fl.py"' "$OUT/po-o.xml"); read PKC x <<<"$(bx "$OUT/po-o.xml" '^kpproj')"
+tapt po-f2 '^Files$' >/dev/null 2>&1; sleep 2; texts po-d >/dev/null; read DK x <<<"$(bx "$OUT/po-d.xml" '^kpproj')"
+adb shell input tap $((SW-30)) $((SH-300)); sleep 2; texts po-c >/dev/null; read CK x <<<"$(bx "$OUT/po-c.xml" '^kpproj')"
+PO_DRW=$([ "$PO_OPEN" -ge 1 ] && [ "$DK" = 1 ] && [ "$CK" = 0 ] && echo 1 || echo 0)
+PO_ALL=$([ "$PO_TOP" = 1 ] && [ "$PO_VIS" = 1 ] && [ "$PO_LNK" = 1 ] && [ "$PO_SET" = 1 ] && [ "$PO_DRW" = 1 ] && echo 1 || echo 0)
+res GAP-FS-PORT-OVERLAP "portrait ${SW}x${SH}, explorer drawer open, terminal header and all-files banner on screen. Nodes first (each expect 1, a missing node is a FAIL): header $HC, banner full sentence $BC, Allow link $LC, kpproj $KC. Then (all from the UI dump): drawer top node kpproj top $KT >= header bottom $HB and >= banner bottom $BB ($PO_TOP, expect 1; red on the ship); header and banner inside the screen width 0..$SW (banner $BL..$BR, header $HL..$HR; $PO_VIS, expect 1); link bottom $LB <= kpproj top $KT and inside the width ($PO_LNK, expect 1); tapping the exact link with the drawer open opens the system screen ($PO_SET, expect 1); drawer still works: tapping fl.py opens it (tab nodes $PO_OPEN, expect 1+) and closes the drawer (kpproj after $PKC), reopening via Files shows it ($DK, expect 1), a tap outside closes it (kpproj nodes $CK, expect 0): $PO_DRW" $PO_ALL "fs-dp.xml gap-fs-denied-port.png po-c.xml"
+# font scale 1.3 in portrait: the same chrome must stay whole with the drawer open
+adb shell settings put system font_scale 1.3; fresh; sleep 5
+texts f3-0 >/dev/null; read F3P x <<<"$(bx "$OUT/f3-0.xml" "$HDRP")"; [ "$F3P" = 1 ] || { ctrl j; sleep 4; }
+tapt f3-f '^Files$' >/dev/null 2>&1; sleep 3; texts fs-f13 >/dev/null; shot gap-fs-denied-port-f13
+read F3H1 F3HL F3HT F3HR F3HB <<<"$(bx "$OUT/fs-f13.xml" "$HDRP")"
+read F3B1 F3BL F3BT F3BR F3BB <<<"$(bx "$OUT/fs-f13.xml" '^Folders look empty: allow All files access to read and write shared storage\.$')"
+read F3L1 F3LL F3LT F3LR F3LB <<<"$(bx "$OUT/fs-f13.xml" '^Allow all files access$')"
+read F3K1 F3KL F3KT F3KR F3KB <<<"$(bx "$OUT/fs-f13.xml" '^kpproj')"
+F3OK=$([ "$F3H1" = 1 ] && [ "$F3B1" = 1 ] && [ "$F3L1" = 1 ] && [ "$F3K1" = 1 ] && [ "$F3KT" -ge "$F3HB" ] && [ "$F3KT" -ge "$F3BB" ] && [ "$F3KT" -ge "$F3LB" ] && [ "$F3BL" -ge 0 ] && [ "$F3BR" -le "$SW" ] && [ "$F3LR" -le "$SW" ] && echo 1 || echo 0)
+res GAP-FS-PORT-F13 "portrait at font scale 1.3, drawer open: nodes header $F3H1, banner $F3B1, link $F3L1, kpproj $F3K1 (each expect 1); kpproj top $F3KT >= header bottom $F3HB, banner bottom $F3BB and link bottom $F3LB; banner $F3BL..$F3BR and link ..$F3LR inside 0..$SW ($F3OK, expect 1). Judge gap-fs-denied-port-f13.png for the last words 'shared storage.' and the whole link" $F3OK "fs-f13.xml gap-fs-denied-port-f13.png"
+adb shell settings put system font_scale 1.0; sleep 1
+adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
+fresh; sleep 3
+# PALETTE: the touch-reachable path. With no grant the palette command opens the same system screen.
+cshift p; sleep 1; txt "Grant all-files access"; sleep 1; texts fs-pal >/dev/null; FSPN=$(grep -c 'read and write /sdcard' "$OUT/fs-pal.xml"); FSPO=$(grep -c '(terminal reads /sdcard)' "$OUT/fs-pal.xml"); key enter; sleep 3; FSPS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
+res GAP-FS-PALETTE "palette command 'Settings: Grant all-files access (read and write /sdcard, terminal and files)' lists the new wording ('read and write /sdcard' nodes $FSPN, expect 1), the old '(terminal reads /sdcard)' is gone ($FSPO, expect 0), Enter opens the system All-files-access screen (resumed activity matches settings: $FSPS, expect 1), Back returns, app alive ($(alive && echo 1 || echo 0), expect 1)" $([ "$FSPN" = 1 ] && [ "$FSPO" = 0 ] && [ "$FSPS" = 1 ] && alive && echo 1 || echo 0) "-"
+# 3 READ: grant, then the shell must see and read the file the harness pushed (owned by another uid).
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; sleep 1
+fresh; ctrl j; sleep 5; hideime
+adb shell "run-as $PKG rm -f files/fs_ls files/fs_cat" 2>/dev/null
+line "ls $FSD > /data/data/$PKG/files/fs_ls 2>&1; cat $FSD/$FSF > /data/data/$PKG/files/fs_cat 2>&1"; sleep 3
+FSLS=$(adb shell "run-as $PKG cat files/fs_ls" 2>/dev/null | grep -c "$FSF"); FSCAT=$(adb shell "run-as $PKG cat files/fs_cat" 2>/dev/null | grep -c fsprobe-content)
+res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF ($FSLS, expect 1) and cat reads it ($FSCAT, expect 1). Today both are 0: Permission denied, and ls shows an empty folder" $([ "$FSLS" = 1 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0) "run-as files/fs_ls fs_cat"
+# 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
+FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
+FSBN=$(grep -o 'Folders look empty\|read and write shared storage\|the terminal needs All files access (permission)\|Allow all files access' "$OUT/fsb.xml" | wc -l)
+FSBOK=$([ "$FSBH" -ge 1 ] && [ "$FSBN" = 0 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0)
+FSBD="access granted, project folder open and readable (cat $FSCAT, expect 1): the terminal header is up ($FSBH, expect 1+) and no all-files banner or Allow link shows (nodes $FSBN, expect 0)"
+# NO-CONTROL: green on the old APK 47361405797 too (it only showed the banner while access was missing), so it cannot tell old from new. Tallied MANUAL, never PASS; a failure is still FAIL.
+if [ "$FSBOK" = 1 ]; then resm GAP-FS-BANNER-GRANTED "$FSBD" 1 "NO-CONTROL: green on the old APK as well; fsb.xml"; else res GAP-FS-BANNER-GRANTED "$FSBD" 0 "fsb.xml"; fi
+# 5 REVOKE: take the grant away while the app is running: the shell loses access, and nothing crashes.
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny; sleep 3
+alive || adb shell am start -n $PKG/.MainActivity >/dev/null
+sleep 3; hideime; adb shell "run-as $PKG rm -f files/fs_cat2" 2>/dev/null
+line "cat $FSD/$FSF > /data/data/$PKG/files/fs_cat2 2>&1"; sleep 3
+FSREV=$(adb shell "run-as $PKG cat files/fs_cat2" 2>/dev/null | grep -c fsprobe-content); FSA2=$(alive && echo 1 || echo 0); adb shell pidof $PKG >/dev/null && FSPID=same || FSPID=restarted
+res GAP-FS-REVOKE "grant revoked at runtime: cat no longer reads the file ($FSREV, expect 0), the app is alive afterwards ($FSA2, expect 1; the system may restart the process on revoke: '$FSPID' is recorded, a restart is not a failure, a crash dialog is)" $([ "$FSREV" = 0 ] && [ "$FSA2" = 1 ] && echo 1 || echo 0) "run-as files/fs_cat2"
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE default >/dev/null 2>&1; adb shell rm -f $FSD/$FSF
+
+echo "geo end: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')" >> "$OUT/geo.txt"
+restorewm
+cat "$OUT/results.md"
+P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
+echo "gap_rows: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL" | tee -a "$OUT/results.md"
+kill $LCPID 2>/dev/null
+[ "$F" -eq 0 ]
