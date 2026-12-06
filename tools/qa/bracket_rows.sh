@@ -75,6 +75,8 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL   # setup failed: never a PASS, never a verdict on the feature
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -153,6 +155,10 @@ RS=$(rotstate)
 res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1 and ime=up required), the device copy of br.js holds this run's unique lines (i$U line: $PRE match, expect 1)" $(echo "$RS" | grep -q 'land=1' && echo "$RS" | grep -q 'ime=up' && [ "$PRE" = 1 ] && echo 1 || echo 0) "dumpsys input_method, wm size, host grep of the file pulled off the device"
 
 # ---- F18: Go to Matching Bracket, four cases, each labelled in its own row -------------------------------
+# PRECONDITION first: a build with no op= line at all would make all four cases fail for one reason that is not
+# the feature, so say which of the two it is before judging any of them.
+CH=$(grep -c 'channel=ready' "$OUT/logcat-full.txt" 2>/dev/null || true)
+resn BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1). At 0 the app is not logging, so a red case below is a stale or release APK rather than a bracket-jump finding" $([ "${CH:-0}" -ge 1 ] && echo 1 || echo 0) "channel=ready count $CH in logcat-full.txt"
 # Every case asserts the app's own op=bracket line, and case 1 must jump while 2, 3 and 4 must not: the positive
 # and the negative in one run, so the four rows cannot all pass on a build where the chord does nothing.
 B0=$(bcount); at 9 $(( ${#U} + 3 )); adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5

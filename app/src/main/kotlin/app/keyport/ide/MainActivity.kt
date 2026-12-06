@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
         val line = ed.cursor.leftLine
         val r = docRanges().filter { it.startLine <= line && line <= it.endLine && !l.isFoldedStart(it.startLine) }
             .maxByOrNull { it.startLine }
-        if (r == null) { toast("No block to fold here"); return }
+        if (r == null) { say("No block to fold here"); return }
         if (!l.fold(r.startLine, r.endLine)) { toast("Already folded"); return }
         if (line > r.startLine) ed.setSelection(r.startLine, ed.text.getColumnCount(r.startLine), false)
     }
@@ -140,7 +140,7 @@ class MainActivity : ComponentActivity() {
     private fun unfoldHere() {
         val ed = editor ?: return
         val l = foldLayout() ?: return
-        if (!l.unfoldAt(ed.cursor.leftLine)) toast("Nothing folded on this line")
+        if (!l.unfoldAt(ed.cursor.leftLine)) say("Nothing folded on this line")
     }
 
     private fun foldAllBlocks() {
@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
         val ranges = FoldRanges.forFile(doc.name, lines).filter { it.startLine <= a && b <= it.endLine }
         val r = ranges.filter { it.startLine < a || it.endLine > b || (ed.cursor.leftColumn > 0 || ed.cursor.rightColumn < lines[b].length) }
             .maxByOrNull { it.startLine } ?: ranges.maxByOrNull { it.startLine }
-        if (r == null) { toast("No enclosing block"); return }
+        if (r == null) { say("No enclosing block"); return }
         runCatching { ed.setSelectionRegion(r.startLine, 0, r.endLine, lines[r.endLine].length) }
     }
 
@@ -275,6 +275,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
      * clock is a toast with a longer fuse, and any test that has to catch it inside that window is a flake.
      */
     private fun say(msg: String) { statusMsg = msg }
+
+    /** The three git commands that answer "not in a repo" the same way. One message, one place. */
+    private fun noRepo() = say("Not in a git repo")
     private var sigSeq = 0
     @Volatile private var lsp: LspClient? = null
     @Volatile private var lspWarming = false              // local language server warm-up
@@ -595,12 +598,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val rp = doc.remote
         if (rp != null) {
             if (doc.dirty) { toast("Save first (Ctrl+S), the server copy is older"); return }
-            val cmd = Tasks.runner(rp) ?: run { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
+            val cmd = Tasks.runner(rp) ?: run { say("No runner for ${doc.name}. Add a task in tasks.json"); return }
             runInTerminal(cmd, rp.substringBeforeLast('/', "/").ifEmpty { "/" })
             return
         }
         val fileName = runFileName(doc)
-        if (Tasks.runner(fileName) == null) { toast("No runner for ${doc.name}. Add a task in tasks.json"); return }
+        if (Tasks.runner(fileName) == null) { say("No runner for ${doc.name}. Add a task in tasks.json"); return }
         val text = doc.content.toString()
         toast("Copying to the server and running...")
         Thread {
@@ -658,13 +661,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** Sends a pdb command, only to the terminal that debugCurrentFile started. */
     private fun pdbKey(c: String) {
         val t = debugTerm
-        if (t == null || !t.isConnected || !terms.contains(t)) { toast("Not debugging. Ctrl+F5 starts pdb"); return }
+        if (t == null || !t.isConnected || !terms.contains(t)) { say("Not debugging. Ctrl+F5 starts pdb"); return }
         t.sendCommand(c)
         if (c == "q") debugTerm = null
     }
 
     private fun rerunLast() {
-        val l = lastRun ?: run { toast("Nothing to rerun yet"); return }
+        val l = lastRun ?: run { say("Nothing to rerun yet"); return }
         runInTerminal(l.first, l.second)
     }
 
@@ -731,7 +734,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun showTerminalErrors() {
         val lines = term?.recentLines(600) ?: emptyList()
         val locs = Tasks.errorLocations(lines)
-        if (locs.isEmpty()) { toast("No file:line locations in the terminal output"); return }
+        if (locs.isEmpty()) { say("No file:line locations in the terminal output"); return }
         val base = lastRunCwd.ifEmpty { projectDir() }
         showList(locs.map { l ->
             val abs = Tasks.resolveErrPath(l.path, base)
@@ -1124,6 +1127,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Says once that this build writes the structured line at all. Without it a row that sees no op= line
+        // cannot tell "the action never ran" from "this build has no instrumentation", and those are different
+        // answers: the first is a product finding, the second is a stale APK.
+        if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, "channel=ready")
         // One focus owner: Android view focus follows `focus`, and tapping a pane moves `focus` to it.
         FocusSync.install(window.decorView, { focus == Focus.EDITOR || focus == Focus.TERMINAL }) { t -> focus = if (t) Focus.TERMINAL else Focus.EDITOR }
         autosave = prefs.getBoolean("autosave", false)
@@ -2087,9 +2094,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** The room's device list: view each linked device, change its access, or kick it. */
     private fun showLinkedDevices() {
-        if (!linkHost.running) { toast("No room is open - pair devices first"); return }
+        if (!linkHost.running) { say("No room is open - pair devices first"); return }
         val devs = linkHost.devices()
-        if (devs.isEmpty()) { toast("No devices linked. Room code: ${linkHost.code}"); return }
+        if (devs.isEmpty()) { say("No devices linked. Room code: ${linkHost.code}"); return }
         showList(devs.map { (id, name, level) ->
             PRow("$name - " + (if (level == LinkProtocol.ACCESS_FULL) "Project" else "Terminal")) {
                 showList(listOf(
@@ -2467,7 +2474,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     /** Ctrl+1 / Ctrl+2: move the cursor to the left or right pane. The tab bar then belongs to that pane. */
     private fun focusPane(right: Boolean) {
-        if (!splitActive()) { toast("No split. Ctrl+\\ splits the editor"); return }
+        if (!splitActive()) { say("No split. Ctrl+\\ splits the editor"); return }
         if ((focusRight && splitActive()) == right) { goFocus(Focus.EDITOR); return }
         val cur = docs.getOrNull(active)
         val o = otherDoc ?: return
@@ -3442,7 +3449,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val sc = docs.getOrNull(active)?.scope
         val p = EditOps.commentPrefix(sc)?.trim()
         val mask = BracketTools.codeMask(str, if (p != null) listOf(p) else emptyList(), p == "//")
-        val r = BracketTools.selectEnclosing(str, ed.cursor.left, ed.cursor.right, mask) ?: run { toast("No enclosing brackets"); return }
+        val r = BracketTools.selectEnclosing(str, ed.cursor.left, ed.cursor.right, mask) ?: run { say("No enclosing brackets"); return }
         val a = ed.text.indexer.getCharPosition(r.first)
         val b = ed.text.indexer.getCharPosition(r.second)
         ed.setSelectionRegion(a.line, a.column, b.line, b.column)
@@ -3461,7 +3468,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val uri = docs.getOrNull(active)?.let { lspUri(it) } ?: ""
-        val t = BracketTools.jumpTarget(text, ed.cursor.left) ?: run { lspSay("bracket", "none", line, col, uri, text); toast("No matching bracket"); return }
+        val t = BracketTools.jumpTarget(text, ed.cursor.left) ?: run { lspSay("bracket", "none", line, col, uri, text); say("No matching bracket"); return }
         val p = ed.text.indexer.getCharPosition(t)
         lspSay("bracket", "jumped", line, col, uri, text, "at=" + (p.line + 1) + ":" + (p.column + 1))
         ed.setSelection(p.line, p.column)
@@ -3473,7 +3480,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         if (doc.light || doc.readOnly) { toast("Outline is off in large-file mode"); return }
         if (hasLspFor(doc)) { lspOutline(); return }
         val syms = SymbolOutline.extract(doc.content.toString(), doc.name)
-        if (syms.isEmpty()) { toast("No symbols found"); return }
+        if (syms.isEmpty()) { say("No symbols found"); return }
         showList(syms.map { s -> PRow("  ".repeat(s.level) + s.kind + " " + s.name + "  :" + (s.line + 1)) {
             editor?.let { it.jumpToLine(s.line.coerceIn(0, it.text.lineCount - 1)) }
         } }, "${syms.size} symbols")
@@ -3540,7 +3547,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     openRemote(RemoteLangs.pathFromUri(locs[0].uri)!!, locs[0].range.start.line + 1)
                 }
                 locs.isNotEmpty() -> { lspSay("def", "elsewhere", l, c, uri, text, "file=" + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)); toast("Defined outside this file: " + locs[0].uri.substringAfterLast('/') + ":" + (locs[0].range.start.line + 1)) }
-                else -> { lspSay("def", "empty", l, c, uri, text); toast("No definition found") }
+                else -> { lspSay("def", "empty", l, c, uri, text); say("No definition found") }
             }
         }
     }
@@ -3553,7 +3560,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 PRow("${r.range.start.line + 1}:${r.range.start.character + 1}  ${lines.getOrNull(r.range.start.line)?.trim()?.take(70) ?: ""}") { jumpTo(r.range) }
             }
             lspSay("refs", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
-            if (rows.isEmpty()) toast("No references") else showList(rows, "${rows.size} references")
+            if (rows.isEmpty()) say("No references") else showList(rows, "${rows.size} references")
         }
     }
 
@@ -3564,7 +3571,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         walk(syms, 0)
         runOnUiThread {
             lspSay("symbols", if (rows.isEmpty()) "empty" else "ok", l, c, uri, text, "n=" + rows.size)
-            if (rows.isEmpty()) toast("No symbols") else showList(rows, "${rows.size} symbols")
+            if (rows.isEmpty()) say("No symbols") else showList(rows, "${rows.size} symbols")
         }
     }
 
@@ -3574,7 +3581,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
         runOnUiThread {
             res.exceptionOrNull()?.let { lspSay("format", "error", l, c, uri, text, it.message ?: it.javaClass.simpleName); toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
-            if (edits.isEmpty()) { lspSay("format", "empty", l, c, uri, text); toast("Nothing to format (or no formatter)"); return@runOnUiThread }
+            if (edits.isEmpty()) { lspSay("format", "empty", l, c, uri, text); say("Nothing to format (or no formatter)"); return@runOnUiThread }
             var changed = false
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
                 val out = LspFeatures.applyEdits(text, edits)
@@ -3751,7 +3758,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         else gitRun("checkout ${b.name}") { git.checkout(remoteFs.cwd, b.name) }
                     }
                 }
-                runOnUiThread { if (rows.isEmpty()) toast("No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
+                runOnUiThread { if (rows.isEmpty()) say("No branches (not a git repo?)") else showList(rows, "Switch branch (Enter checks out)") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
     }
@@ -3763,7 +3770,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             Thread {
                 try {
                     val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                    if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                    if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
                     val rel = path.removePrefix(root).trimStart('/')
                     val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
                     val out = git.discard(root, path, !inHead)
@@ -3779,7 +3786,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val cs = git.log(remoteFs.cwd, 60)
                 val rows = cs.map { c -> PRow("${c.hash.take(8)} ${c.date} ${c.author}: ${c.subject}") { gitRun("show ${c.hash.take(8)}") { git.show(remoteFs.cwd, c.hash) } } }
-                runOnUiThread { if (rows.isEmpty()) toast("No commits (not a git repo?)") else showList(rows, "${rows.size} commits (Enter shows the commit)") }
+                runOnUiThread { if (rows.isEmpty()) say("No commits (not a git repo?)") else showList(rows, "${rows.size} commits (Enter shows the commit)") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
     }
@@ -3866,13 +3873,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
                 val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
                 val hs = git.hunks(root, path)
                 val rows = hs.map { h ->
                     val tag = when (h.kind) { 'a' -> "added ${h.newCount}"; 'd' -> "deleted ${h.oldCount}"; else -> "changed ${h.newCount}" }
                     PRow("line ${h.newStart}: $tag") { openRemote(path, h.newStart) }
                 }
-                runOnUiThread { if (rows.isEmpty()) toast("No changes vs HEAD") else showList(rows, "${rows.size} changed hunks (Enter jumps)") }
+                runOnUiThread { if (rows.isEmpty()) say("No changes vs HEAD") else showList(rows, "${rows.size} changed hunks (Enter jumps)") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
         }.start()
     }
@@ -3883,7 +3890,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Thread {
             try {
                 val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
                 val b = git.blameLine(root, path, line)
                 runOnUiThread { toast(if (b == null) "No blame for line $line" else "${b.hash} ${b.author} ${b.date}: ${b.summary}") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
@@ -4095,7 +4102,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 runOnUiThread { toast("Search failed: ${e.message}") }; return@Thread
             }
             runOnUiThread {
-                if (changes.isEmpty()) { toast("No matches" + if (skipped > 0) " ($skipped files skipped: binary, huge or unreadable)" else ""); return@runOnUiThread }
+                if (changes.isEmpty()) { say("No matches" + if (skipped > 0) " ($skipped files skipped: binary, huge or unreadable)" else ""); return@runOnUiThread }
                 showPlan(changes, 0, skipped)
             }
         }.start()
@@ -4119,7 +4126,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun applyPlan(changes: List<FileChange>) {
         val todo = changes.filter { it.included }
-        if (todo.isEmpty()) { toast("Nothing selected"); return }
+        if (todo.isEmpty()) { say("Nothing selected"); return }
         toast("Replacing in ${todo.size} files...")
         Thread {
             val done = ArrayList<ReplaceUndo.Entry>()
@@ -4177,7 +4184,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     }
 
     private fun undoReplace() {
-        if (!undoStore.exists()) { toast("Nothing to undo"); return }
+        if (!undoStore.exists()) { say("Nothing to undo"); return }
         toast("Undoing last replace...")
         Thread {
             var ok = 0; var skipped = 0
@@ -4427,13 +4434,13 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     private fun showRecentFiles() {
         val l = prefs.getString("recent_files", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
-        if (l.isEmpty()) { toast("No recent files"); return }
+        if (l.isEmpty()) { say("No recent files"); return }
         showList(l.map { s -> PRow(recentName(s)) { openUri(Uri.parse(s)) } }, "Recent files")
     }
 
     private fun showRecentFolders() {
         val l = prefs.getString("recent_folders", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
-        if (l.isEmpty()) { toast("No recent folders"); return }
+        if (l.isEmpty()) { say("No recent folders"); return }
         showList(l.map { s -> PRow(recentName(s)) { openFolder(Uri.parse(s), remember = true) } }, "Recent folders")
     }
 
