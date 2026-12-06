@@ -55,8 +55,10 @@ class PlainDiffState(
     private val buffer: () -> String,
     private val context: Int = WorkingDiffBuilder.DEFAULT_CONTEXT,
 ) {
-    var diff: WorkingDiff? = null
-    var status: String = "Reading HEAD..."
+    // @Volatile because the fixtures spin on diff from the test thread while the worker writes it. Without it the
+    // spin can never see the write and the cell fails for a reason that is not the poison.
+    @Volatile var diff: WorkingDiff? = null
+    @Volatile var status: String = "Reading HEAD..."
     var top: Int = 0
     var col: Int = 0
     var rows: Int = 30
@@ -337,5 +339,38 @@ class DiffViewZ7PaletteAfterPlainFieldTest {
         rule.waitForIdle()
         textGuard(rule)
         println("KPDIFF AFTER z7 count=" + kpDiffCount())
+    }
+}
+
+/**
+ * Z5b: Z5 with one more call - Snapshot.sendApplyNotifications() after the looper drain. Its own dispatch, never in
+ * the same class as an undrained cell, because both the drain and the notification are global mutations.
+ *
+ * Z5 idling means queued main-looper work and the fix is marshalling the off-thread writes to the main thread. Z5
+ * hanging with Z5b idling means a pending global snapshot apply notification, and the fix is calling
+ * sendApplyNotifications after the off-thread write - inside DiffViewState, not in the harness. Different files, so
+ * the two cells have to be dispatched apart to be told apart.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DiffViewZ5bPaletteAfterSnapshotNotifyTest {
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun z5bPaletteAfterDrainAndSnapshotNotify() {
+        val before = kpDiffCount()
+        println("KPDIFF BEFORE z5b count=$before")
+        assertTrue(
+            "z5b has to start where no kp-diff thread is live, or a hang here cannot be attributed to their absence" +
+                " (count=$before names=" + kpDiffNames() + ")",
+            before == 0,
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        println("KPDIFF z5b looper drained and snapshot notified, count=" + kpDiffCount())
+        rule.setContent { PaletteView("> ", "", false, "", listOf("alpha", "beta"), 0) }
+        rule.waitForIdle()
+        textGuard(rule)
+        println("KPDIFF AFTER z5b count=" + kpDiffCount())
     }
 }
