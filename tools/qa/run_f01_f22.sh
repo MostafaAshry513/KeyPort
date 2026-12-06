@@ -58,7 +58,8 @@ S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 res F01 "clean start shows editor with status bar" $ok "status bar: ${S:-none}"
 logwait "KeyPort : python: runtime ready" 60; ok=$?; ok=$((1-ok))
 res F21 "logcat tag KeyPort emits (python runtime ready)" $ok "$(grep -c ' KeyPort ' "$OUT/logcat-full.txt") KeyPort lines"
-resm F21 "x86_64 emulator runs the APK" 1 "abi $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
+res F21 "the emulator runs an x86_64 APK (ro.product.cpu.abi = '$ABI')" $([ "$ABI" = "x86_64" ] && echo 1 || echo 0) "abi: $ABI"
 
 # F01: type in editor, status bar column moves
 fresh; adb shell input tap 400 600; sleep 3; adb shell input tap 400 600; sleep 2; txt "abcde"; S=$(status s02); ok=0; echo "$S" | grep -q "Col 6" && ok=1
@@ -274,9 +275,10 @@ res R07 "Ctrl+Alt+Down x3 then type x puts x at column 1 of all 4 lines" $([ "$M
 ctrl z; sleep 1; texts s71 >/dev/null; U=$(grep -c 'xone\|xtwo' $OUT/s71.xml); U2=$(grep -c 'one.*two.*three.*four' $OUT/s71.xml)
 res R07 "Ctrl+Z undoes the multi-cursor typing in one step" $([ "$U" = 0 ] && [ "$U2" -gt 0 ] && echo 1 || echo 0) "x nodes after undo $U, original nodes $U2"
 adb shell input keycombination $CTRL 122; calt down; calt down; key del; sleep 1; shot 72-bs; texts s72 >/dev/null
-resm R07 "Backspace at col 0 of line 1 with extra carets (no crash, text intact)" 1 "alive checked; text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-60)"
-key esc; txt "z"; sleep 1; texts s73 >/dev/null; Z=$(grep -o 'z' $OUT/s73.xml | wc -l)
-res R07 "Esc leaves multi-cursor; typing then edits one place only (z count in doc text: $Z)" $([ "$Z" -ge 1 ] && echo 1 || echo 0) "see 73 dump"
+BS1=$(grep -c 'one' $OUT/s72.xml); BS4=$(grep -c 'four' $OUT/s72.xml)
+res R07 "Backspace at col 0 with three carets: the document still holds all four lines (one nodes $BS1, four nodes $BS4)" $([ "$BS1" -gt 0 ] && [ "$BS4" -gt 0 ] && echo 1 || echo 0) "text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-80)"
+key esc; txt "z"; sleep 1; texts s73 >/dev/null; ZONE=$(grep -c 'zone' $OUT/s73.xml); ZTWO=$(grep -c 'ztwo' $OUT/s73.xml)
+res R07 "Esc leaves multi-cursor; typing then edits one place only (line 1 got the z: $ZONE expect 1; line 2 got it: $ZTWO expect 0)" $([ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && echo 1 || echo 0) "see 73 dump"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "foo bar foo baz foo"
 adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep 1; shot 74-ctrld; texts s74 >/dev/null
 D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07 "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
@@ -327,9 +329,18 @@ ctrl z; adb shell input keycombination $CTRL $SHIFT 39; sleep 1; texts s89 >/dev
 # F04 replace all
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha%sbeta%salpha"; ctrl h; sleep 1; txt "alpha"; key tab; txt "XX"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 1; shot 90-replace
 texts s90 >/dev/null; RP=$(grep -c 'XX beta XX' $OUT/s90.xml); res F04 "Ctrl+H replace all: alpha->XX in both places" $([ "$RP" -gt 0 ] && echo 1 || echo 0) "nodes: $RP"
+# F04 find: f.py is "def hello(a):" / "    return a" / "hello(1)", so 'return' occurs on line 2 only.
+# The row asserts the caret line, not the column: the column is the find bar's business, the line is the property.
+saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $CTRL 122; sleep 1
+ctrl f; sleep 2; txt "return"; key enter; sleep 2; shot 96-find; FS=$(status s96)
+res F04 "Ctrl+F 'return' moves the caret to the only match (status '$FS', expect Ln 2)" $(case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac) "status after find: $FS"
 # F18 bracket jump
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
-adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b); res F18 "Ctrl+Shift+\\ jumps to the matching bracket (caret moves)" $([ -n "$S0" ] && [ "$S0" != "$S1" ] && echo 1 || echo 0) "before $S0 after $S1"
+adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b)
+adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S2=$(status s91c); shot 91b-bracket
+res F18 "Ctrl+Shift+\\ jumps to the matching bracket and back: from '$S0' to '$S1' (must differ) and a second jump returns to '$S2' (must equal the start)" $([ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && echo 1 || echo 0) "see 91b-bracket.png"
+saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $ALT 43; sleep 3; shot 91c-outline; texts s91d >/dev/null
+OL=$(grep -c 'hello' $OUT/s91d.xml); res F18 "Alt+O lists the outline: f.py's symbol 'hello' appears" $([ "$OL" -gt 0 ] && echo 1 || echo 0) "hello nodes: $OL"
 # F19 local CRLF and windows-1252 byte-exact save via SAF
 saf_open crlfl.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "zz"; ctrl s; sleep 4; adb exec-out cat /sdcard/Download/crlfl.txt | od -An -c | tr -s ' ' | tr '\n' ' ' > "$OUT/crlf-local-bytes.txt"
 BL=$(adb exec-out cat /sdcard/Download/crlfl.txt | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), b'zz' in d)")
@@ -339,6 +350,17 @@ res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UT
 # R01b viewer go-to-line
 saf_open big12.txt 10; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
 res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$BG" -gt 0 ] && echo 1 || echo 0) "nodes: $BG"
+# R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
+LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
+VB=$(LASTV s92); adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
+shot 92b-big12-scroll; texts s92b >/dev/null; VA=$(LASTV s92b)
+res R01b "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" $([ -n "$VB" ] && [ -n "$VA" ] && [ "$VA" -gt "$VB" ] && echo 1 || echo 0) "see 92b-big12-scroll.png"
+# R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
+ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null; VF=$(grep -c 'line of text 9000' $OUT/s92c.xml)
+res R01b "12 MB viewer find: Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"
+# R01b tail: Ctrl+End must reach the last line of the file (399999)
+adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null; VT=$(grep -c 'line of text 399999' $OUT/s92d.xml)
+res R01b "12 MB viewer tail: Ctrl+End shows the last line (399999)" $([ "$VT" -gt 0 ] && echo 1 || echo 0) "nodes: $VT; see 92d-big12-end.png"
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/p5.py /sdcard/Documents/kpproj/p5.py >/dev/null; adb push /tmp/f.py /sdcard/Documents/kpproj/f.py >/dev/null
