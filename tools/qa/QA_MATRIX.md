@@ -56,6 +56,13 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 
 ## Known gaps
 
+- APPLYING A PATCH THAT ADDS FILES: `git apply -3` prints one line per file and then rolls the WHOLE patch back when a hunk
+  targets a file that does not exist in the index, so the output reads like success and nothing changes. Use `git apply --reject`
+  for anything that creates files, and read `git status --short` afterwards, not the per-file lines.
+- COUNTING TESTS vs CLASSES: `grep -rho '@Test' app/src/test | wc -l` is the population EXPECTED_TESTS counts (verified: main's
+  file-level total equalled the constant). It is NOT the class count - 56 files carry @Test against 69 classes - so a new test
+  class is counted from the files added, not from a file total.
+
 - F02 and F13 are visual only: nothing asserts a colour, so a broken theme or grammar would
   pass the automated gate.
 - The UX1/UX2 rows above are documented here after the fact. They existed in `ux1_rows.sh` and
