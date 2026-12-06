@@ -34,7 +34,6 @@ import java.util.concurrent.atomic.AtomicInteger
  * "did not measure". The treatment gate requires the armed line and at least one first_call line.
  */
 internal object KpIdleFlush {
-{
     @Volatile private var armed = false
     @Volatile private var method: String = "<unset>"
 
