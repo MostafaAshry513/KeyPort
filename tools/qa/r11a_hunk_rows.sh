@@ -9,8 +9,17 @@
 # red there, so the control rows PASS only when the route failed. That is the control that makes these rows mean
 # something: a row that cannot fail on whole-file staging is a green that cannot go red.
 #
-# The assertions read the server repo (git show HEAD:two.txt and the file on disk), never the pane's footer text:
-# a footer saying "staged" is not evidence that anything was staged.
+# The assertions read the server repo (git show HEAD:two.txt, git diff --cached and the file on disk), never the
+# pane's footer text: a footer saying "staged" is not evidence that anything was staged.
+#
+# RECORD, and it invalidates rows that were already quoted as evidence: run 47631277682 (886b018) dispatched the
+# feature job and the control job together, and qa-multi.yml takes ONE build_run_id, so the control job downloaded the
+# FEATURE apk - both jobs report app-debug.apk 44,007,987 bytes, the same file. Every R11A-CTL-* row in that run was
+# therefore attesting "the feature is red" against the feature build, which is a red that satisfies a control for the
+# wrong reason. Those CTL rows are not evidence. The control half needs its own dispatch, against the stub build's own
+# run id. What the run did establish: PANEL-ENTRY green on a warning-free fixture with a real "  M  two.txt",
+# PALETTE-ROUTE green with the full pane in pane2.xml, and the pane header going 2 added/2 removed -> 1 added/1 removed
+# after Enter, i.e. the palette route staging one hunk on the feature build.
 APK=$1; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -53,6 +62,10 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+# A row whose evidence lives on the server cannot be failed for something it never touched: FIXTURE runs before the
+# app is even started, and gating it on pidof reported "app not running" for a row whose own condition had passed.
+res_srv() { local r=PASS; [ "$3" = 1 ] || r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -89,6 +102,11 @@ make_fixture() {
     # feature rather than git noise, and the parser bug they exist to catch has its own row (PANEL-ENTRY) instead of
     # being the reason every other row fails.
     : > /home/qa/.gitignore && git config core.excludesFile /home/qa/.gitignore
+    # The same trap one door over: git add and git apply also read the default attributes file and print the same
+    # "warning: unable to access .../.config/git/attributes" on stderr. Run 47631277682 showed it in the pane footer
+    # where the outcome of the stage belongs. The fixture silences it so the rows measure the feature; the app defect
+    # it exposed - the footer renders git stderr, so a warning replaces "staged" - is not fixed by this.
+    : > /home/qa/.gitattributes && git config core.attributesFile /home/qa/.gitattributes
     seq 1 30 | sed "s/.*/line &/" > two.txt
     git add two.txt && git commit -qm base
     sed -i "3s/.*/line 3 FIRST/" two.txt
@@ -98,14 +116,19 @@ make_fixture() {
 make_fixture
 HUNKS=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
 if [ "$HUNKS" = 2 ]; then
-  res FIXTURE "the fixture holds exactly two unstaged hunks in one file (line 3 and line 25)" 1 "git diff -U0 shows $HUNKS hunks"
+  res_srv FIXTURE "the fixture holds exactly two unstaged hunks in one file (line 3 and line 25)" 1 "git diff -U0 shows $HUNKS hunks"
 else
-  res FIXTURE "the fixture holds exactly two unstaged hunks in one file (line 3 and line 25)" 0 "git diff -U0 shows $HUNKS hunks, expected 2"
+  res_srv FIXTURE "the fixture holds exactly two unstaged hunks in one file (line 3 and line 25)" 0 "git diff -U0 shows $HUNKS hunks, expected 2"
   kill $LCPID 2>/dev/null; exit 1
 fi
 commit_has() { sudo -u qa git -C /home/qa/r11a show HEAD:two.txt 2>/dev/null | grep -c -- "$1"; }
 work_has()   { sudo -u qa cat /home/qa/r11a/two.txt 2>/dev/null | grep -c -- "$1"; }
 commits()    { sudo -u qa git -C /home/qa/r11a rev-list --count HEAD 2>/dev/null; }
+# What the index holds right now. Without this the rows cannot tell "the hunk was staged and the commit never ran"
+# from "nothing happened at all", because both leave HEAD and the working tree identical - which is how run
+# 47631277682 read: the palette route HAD staged a hunk (its own pane header said 1 added, 1 removed) and the row
+# still reported only "commits 1".
+cached_has() { sudo -u qa git -C /home/qa/r11a diff --cached --no-color 2>/dev/null | grep -c -- "$1"; }
 
 # Landscape, the same phone the screenshot tests use, and no soft keyboard over the frames.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -140,14 +163,21 @@ panel_git
 dump pan0; shot r11a-panel
 res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pan0 && echo 1 || echo 0) "frame r11a-panel.png; row offers to stage it: $(has 'Enter stages the file' pan0 && echo yes || echo no); git stderr in the dump: $(has 'unable to access' pan0 && echo yes || echo no)"
 # Refresh (row 0) then Commit staged... (row 1) then the change (row 2): two steps down from the top.
-key j; key j
-dump pan1
+# A frame after EACH step, because "the chord did nothing" and "the panel lost the selection on the way there" are
+# different defects and the row cannot tell them apart from the end state alone.
+key j; sleep 1; dump panj1; shot r11a-panel-j1
+key j; sleep 1; dump panj2; shot r11a-panel-j2
 centry
 sleep 4; dump pane1; shot r11a-pane-panel
 res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane1 && echo 1 || echo 0) "frame r11a-pane-panel.png; pane title in dump: $(has 'stage a hunk' pane1 && echo yes || echo no)"
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
-key esc; sleep 2
+# The stage itself, read off the index before any commit exists to confuse it with.
+S1_FIRST=$(cached_has "line 3 FIRST"); S1_SECOND=$(cached_has "line 25 SECOND")
+res PANEL-STAGE "Enter on the block under the view stages that hunk into the index (read before any commit)" \
+  $([ "$S1_FIRST" -ge 1 ] && [ "$S1_SECOND" -eq 0 ] && echo 1 || echo 0) \
+  "git diff --cached has 'line 3 FIRST' x$S1_FIRST, 'line 25 SECOND' x$S1_SECOND"
+key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # Commit what the index holds, from the panel's own row: Esc closed the pane and left focus in the panel with the
 # selection still on the changed file's row, so k moves up to "Commit staged..." and Enter opens the message prompt.
 # The palette route would work too - the global chord table (MainActivity.kt:1932) runs before the panel branch
@@ -155,7 +185,14 @@ key esc; sleep 2
 # focus, and silently, is the chords gated on `focus == Focus.EDITOR`: the Alt block at :1971 (Alt+D diff view,
 # Alt+G grep, Alt+Z wrap) and Ctrl+D/L, Ctrl+/, Ctrl+Enter, Ctrl+K, Ctrl+[/]. They do nothing at all, because :1996
 # returns true for anything unhandled in those two focuses, so "not available here" looks the same as "broken".
-key k; sleep 1; key enter; sleep 2; txt "r11a panel hunk"; key enter; sleep 6
+# Esc's focus destination is NOT assumed here. In run 47631277682 this route wrote "k" and a newline into two.txt
+# instead of committing, so the panel is re-opened the same way the palette route does it and the commit prompt has to
+# be on screen BEFORE anything is typed. Typing into the wrong focus corrupts the fixture and hides the real result.
+panel_git; key j; sleep 1; dump commitrow1; shot r11a-commitrow1
+PROMPT1=$(has 'Commit message' commitrow1 && echo 1 || echo 0)
+res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" \
+  "$PROMPT1" "frame r11a-commitrow1.png; commit prompt in dump: $(has 'Commit message' commitrow1 && echo yes || echo no)"
+[ "$PROMPT1" = 1 ] && { txt "r11a panel hunk"; key enter; sleep 6; }
 shot r11a-committed1
 C1_FIRST=$(commit_has "line 3 FIRST"); C1_SECOND=$(commit_has "line 25 SECOND"); W1_SECOND=$(work_has "line 25 SECOND")
 FIX1=0; [ "$C1_FIRST" -ge 1 ] && [ "$C1_SECOND" -eq 0 ] && [ "$W1_SECOND" -ge 1 ] && FIX1=1
@@ -168,7 +205,7 @@ fi
 # ===== route 2: the git palette, same chord, and the SECOND block, so the anchor has to follow the view =====
 make_fixture
 HUNKS2=$(sudo -u qa git -C /home/qa/r11a diff --no-color -U0 -- two.txt | grep -c '^@@ ')
-res FIXTURE2 "the fixture is rebuilt for the palette route (two hunks again)" $([ "$HUNKS2" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS2 hunks"
+res_srv FIXTURE2 "the fixture is rebuilt for the palette route (two hunks again)" $([ "$HUNKS2" = 2 ] && echo 1 || echo 0) "git diff -U0 shows $HUNKS2 hunks"
 cshift g; sleep 4; dump pal0; shot r11a-palette
 res PALETTE-ENTRY "the git palette's row is a real unstaged porcelain entry for two.txt, not the text of git's stderr" $(entry_ok pal0 && echo 1 || echo 0) "frame r11a-palette.png; git stderr in the dump: $(has 'unable to access' pal0 && echo yes || echo no)"
 centry
@@ -176,9 +213,17 @@ sleep 4; dump pane2; shot r11a-pane-palette
 res PALETTE-ROUTE "Ctrl+Enter on the palette row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane2 && echo 1 || echo 0) "frame r11a-pane-palette.png; pane title in dump: $(has 'stage a hunk' pane2 && echo yes || echo no)"
 key n; sleep 1; key n; sleep 1; shot r11a-block2   # the view lands on the SECOND change block
 key enter; sleep 5; shot r11a-staged2
-key esc; sleep 2
+S2_FIRST=$(cached_has "line 3 FIRST"); S2_SECOND=$(cached_has "line 25 SECOND")
+res PALETTE-STAGE "Enter on the SECOND block stages the second hunk alone into the index (read before any commit)" \
+  $([ "$S2_SECOND" -ge 1 ] && [ "$S2_FIRST" -eq 0 ] && echo 1 || echo 0) \
+  "git diff --cached has 'line 25 SECOND' x$S2_SECOND, 'line 3 FIRST' x$S2_FIRST"
+key esc; sleep 2; dump afteresc2; shot r11a-after-esc2
 # Ctrl+Enter left focus in the editor, so the panel opens from the palette; row 1 is "Commit staged...".
-panel_git; key j; sleep 1; key enter; sleep 2; txt "r11a palette hunk"; key enter; sleep 6
+panel_git; key j; sleep 1; dump commitrow2; shot r11a-commitrow2
+PROMPT2=$(has 'Commit message' commitrow2 && echo 1 || echo 0)
+res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" \
+  "$PROMPT2" "frame r11a-commitrow2.png; commit prompt in dump: $(has 'Commit message' commitrow2 && echo yes || echo no)"
+[ "$PROMPT2" = 1 ] && { txt "r11a palette hunk"; key enter; sleep 6; }
 shot r11a-committed2
 C2_FIRST=$(commit_has "line 3 FIRST"); C2_SECOND=$(commit_has "line 25 SECOND"); W2_FIRST=$(work_has "line 3 FIRST")
 FIX2=0; [ "$C2_SECOND" -ge 1 ] && [ "$C2_FIRST" -eq 0 ] && [ "$W2_FIRST" -ge 1 ] && FIX2=1
@@ -195,7 +240,7 @@ if [ "$EXPECT" = stub ]; then
   # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
   # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
   # check has to PASS here, and only the staging outcome may differ between the two builds.
-  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PALETTE-COMMIT-ROW) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
   echo "route rows that must have passed on the control build: $ROUTE"
   BAD=$((BAD + ROUTE))
 else
