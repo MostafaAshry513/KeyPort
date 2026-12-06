@@ -82,6 +82,23 @@ def _without_comments(text):
     return '\n'.join(l for l in text.splitlines() if not l.lstrip().startswith('#'))
 
 
+def _runs_rows(body):
+    """Drop the references that name a script without running its row body.
+
+    A selftest that sources a rows script with a predicate-only guard is testing
+    the verdict helpers, not dispatching the rows: f13_grammar_selftest.sh sources
+    f13_grammar_rows.sh under F13_PREDICATES_ONLY=1, which turns the row body off.
+    Counting that as an invocation is the same mistake as counting a comment - it
+    made a script that has never run a row look reached.
+    """
+    out = []
+    for line in body.splitlines():
+        if re.search(r'(^|\s)(\.|source)\s', line) and re.search(r'_(?:ONLY|PREDICATES)[A-Z0-9_]*=', line, re.I):
+            continue
+        out.append(line)
+    return '\n'.join(out)
+
+
 def _reachable(root):
     """Names under tools/qa that some workflow, or a script they reach, invokes."""
     qa = os.path.join(root, 'tools', 'qa')
@@ -104,7 +121,7 @@ def _reachable(root):
             stem = f[:-3]
             for g in sorted(reach):
                 try:
-                    body = _without_comments(open(os.path.join(qa, g), encoding='utf-8', errors='replace').read())
+                    body = _runs_rows(_without_comments(open(os.path.join(qa, g), encoding='utf-8', errors='replace').read()))
                 except OSError:
                     continue
                 if re.search(r'\b' + re.escape(f) + r'\b', body) or re.search(r'\b' + re.escape(stem) + r'\b', body):
@@ -142,6 +159,42 @@ def unreachable_defects(root='.'):
     return bad
 
 
+def _reach_self_test():
+    """Three trees that differ only in how a rows script is named.
+
+    Case A is the control for the bug this guards: a selftest that sources the
+    rows script under a predicate-only guard. Without the _runs_rows filter it
+    reads as reachable and the case goes red.
+    """
+    import shutil
+    import tempfile
+    cases = [
+        ('predicate-only source is not a dispatch',
+         'F13_PREDICATES_ONLY=1 . "$HERE/rows.sh" /dev/null', False),
+        ('plain source does dispatch', '. "$HERE/rows.sh" /dev/null', True),
+    ]
+    failed = 0
+    for name, line, want_reach in cases:
+        root = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(root, 'tools', 'qa'))
+            os.makedirs(os.path.join(root, '.github', 'workflows'))
+            open(os.path.join(root, 'tools', 'qa', 'rows.sh'), 'w').write('echo row\n')
+            open(os.path.join(root, 'tools', 'qa', 'rows_selftest.sh'), 'w').write(line + '\n')
+            open(os.path.join(root, '.github', 'workflows', 'x.yml'), 'w').write(
+                'jobs:\n  a:\n    steps:\n      - run: bash tools/qa/rows_selftest.sh\n')
+            names, reach = _reachable(root)
+            got = 'rows.sh' in reach
+            ok = got == want_reach
+            print('%-40s %s (expected %s)' % (name, 'reachable' if got else 'unreachable',
+                                              'reachable' if want_reach else 'unreachable'))
+            if not ok:
+                failed += 1
+        finally:
+            shutil.rmtree(root)
+    return failed
+
+
 def self_test():
     cases = [
         ('clean file', 'on: push\njobs:\n  a:\n    steps:\n      - run: echo hi\n', False),
@@ -157,7 +210,8 @@ def self_test():
                                           'red' if want_red else 'clean'))
         if not ok:
             failed += 1
-    print('%d cases, %d failed' % (len(cases), failed))
+    failed += _reach_self_test()
+    print('%d cases, %d failed' % (len(cases) + 2, failed))
     return 0 if failed == 0 else 2
 
 
