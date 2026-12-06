@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S9Test {
@@ -66,7 +66,7 @@ class S9Test {
     }
 }
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
 class S9ShellTest {

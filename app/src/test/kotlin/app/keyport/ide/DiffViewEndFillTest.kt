@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
  * without the fix. What the last screen has to prove is that it is full: as many rows drawn as the window holds,
  * and the last real row among them.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @Config(sdk = [34])
 class DiffViewEndFillTest {
     private fun state(lines: Int): DiffViewState {

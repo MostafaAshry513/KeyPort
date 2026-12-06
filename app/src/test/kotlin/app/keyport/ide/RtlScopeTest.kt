@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
  * 3. [arabicShapesAtEveryZoomLevel] - the same Arabic file drawn at the smallest and the largest font size the app
  *    offers, captured as frames so the joining of the letters can be looked at rather than inferred from offsets.
  */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi")
 class RtlScopeTest {
