@@ -100,19 +100,16 @@ adb shell wm size 1604x720; adb shell wm density 280; sleep 4
 export KP_DENSITY=280   # read by uirows(): the footer's own 8 dp padding is 8 x density / 160 px
 # No soft keyboard in the frames: the harness types through adb, and an on-screen IME would cover the pane.
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
-# Capture state, pinned once for the whole pass and restored at the end: the status bar hidden and one navigation
-# mode. Either one moves the edges of the app window, which is a difference in the capture and not in the app (gate
-# 47619491921), and the rows below run in one pass, so both are set here rather than just before the frames that
-# read them. The values are read back and recorded in the row that depends on them.
+# Capture state, pinned once for the whole pass and restored at the end: the status bar hidden. It moves the top
+# edge of the app window, which is a difference in the capture and not in the app (gate 47619491921), and the rows
+# below run in one pass, so it is set here rather than just before the frames that read it. The navigation mode is
+# deliberately not pinned: the chrome row anchors on the app's content box, so a nav-mode change moves the content
+# bottom and the footer together and the row does not see it.
 ORIG_POLICY=$(adb shell settings get global policy_control 2>/dev/null | tr -d '\r')
-ORIG_NAV=$(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r')
 adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
-adb shell settings put global policy_control 'immersive.status=*' >/dev/null 2>&1
-adb shell settings put secure navigation_mode 2 >/dev/null 2>&1; sleep 3
+adb shell settings put global policy_control 'immersive.status=*' >/dev/null 2>&1; sleep 3
 PIN=$(adb shell settings get global policy_control 2>/dev/null | tr -d '\r')
-NAV=$(adb shell settings get secure navigation_mode 2>/dev/null | tr -d '\r')
 PINOK=no; case "$PIN" in *immersive.status*|*immersive.full*) PINOK=yes;; esac
-NAVOK=no; [ "$NAV" = 2 ] && NAVOK=yes
 
 # --- the app's ssh key, authorized on the throwaway sshd (same path as the r04 rows) ---
 fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
@@ -239,11 +236,13 @@ if mode=='geom':
     hh=sorted(n[4]-n[2] for n in rows)[len(rows)//2]
     btop=rows[0][2]-max(0.0,P-hh)/2.0
     fbox=ft-(PAD if not fc else 0)
-    # The app's own content box: the outermost full-width node of this package, and its bottom. A window inset
-    # (status bar, cutout) moves both edges of the window and every header y with them, so the chrome comparison
-    # reads these two and works in offsets rather than absolute screen y.
-    wide=[n for n in nodes if n[5]==os.environ.get('KP_PKG','app.keyport.ide') and (n[3]-n[1])>=0.99*W]
-    rt=min([n[2] for n in wide] or [0]); rb=max([n[4] for n in wide if n[2]==rt] or [rt])
+    # The app's own content box: the smallest full-width node of this package that holds the header text. Its top
+    # is where the content starts and its bottom is where it ends, so a window inset or a navigation-mode change
+    # moves the two edges together and both stay usable as anchors. The window node above it (the DecorView) also
+    # spans the header but is bigger than the content, and its bottom is the screen, not the app, so it is not used.
+    wide=[n for n in nodes if n[5]==os.environ.get('KP_PKG','app.keyport.ide') and (n[3]-n[1])>=0.99*W
+          and n[2]<=h0[2] and n[4]>=h0[4]]
+    rt=min([n[2] for n in wide] or [0]); rb=min([n[4] for n in wide] or [rt])
     print('%d %d %d %.1f %d %d %d %d' % (hb,ft,L,P,len(rows),round(fbox-btop),rt,rb)); sys.exit(0)
 f=[n for n in nodes if 'Esc close' in n[0]]
 if len(rows)<4 or not f:
@@ -313,9 +312,9 @@ read HB15 FT15 L15 P15 G15 LB15 CT15 RB15 <<<"$(geomline rh15-rows)"
 fl() { python3 -c "import math,sys; L,P,n=float(sys.argv[1]),float(sys.argv[2]),int(sys.argv[3]); print(1 if P>0 and n==math.floor((L+0.5)/P) else 0)" "$1" "$2" "$3"; }
 # n is checked against the list box (footer box top minus row box top), not the footer text node.
 GOK=1; for t in "$LB10 $P10 $G10" "$LB13 $P13 $G13" "$LB15 $P15 $G15"; do [ "$(fl $t)" = 1 ] || GOK=0; done
-GEOMTXT="1.0: list=$LB10 P=$P10 n=$G10 floor=$(python3 -c "import math;print(math.floor(($LB10+0.5)/$P10) if $P10>0 else 0)") | 1.3: list=$LB13 P=$P13 n=$G13 | 1.5: list=$LB15 P=$P15 n=$G15 | (node-based L $L10 / $L13 / $L15 is the baseline measure) | header bottom $HB10, footer top $FT10"
+GEOMTXT="1.0: list=$LB10 P=$P10 n=$G10 floor=$(python3 -c "import math;print(math.floor(($LB10+0.5)/$P10) if $P10>0 else 0)") | 1.3: list=$LB13 P=$P13 n=$G13 | 1.5: list=$LB15 P=$P15 n=$G15 | (node-based L $L10 / $L13 / $L15 informational, not compared) | header bottom $HB10, footer top $FT10"
 BASEF=tools/qa/diff_land_baseline.txt
-SYSB=$(grep -ac 'com.android.systemui' "$OUT/rh10-rows.xml" 2>/dev/null || true); SYSB=${SYSB:-0}
+SYSB=$(grep -ao 'com.android.systemui' "$OUT/rh10-rows.xml" 2>/dev/null | wc -l)
 if [ -f "$BASEF" ]; then
   read BHB BFT BL <<<"$(cat $BASEF)"
   # The chrome claim is two differences that survive a window inset. A status bar or a cutout pushes the app's
@@ -326,7 +325,11 @@ if [ -f "$BASEF" ]; then
   # capture that still carries an inset is visible rather than silent.
   HBR=$((HB10 - CT10)); BOTR=$((RB10 - FT10)); BOTB=$((RB10 - BFT))
   CHROME=$(python3 -c "import sys; hbr,bhb,br,bb=map(int,sys.argv[1:]); print(1 if abs(hbr-bhb)<=2 and abs(br-bb)<=2 else 0)" "$HBR" "$BHB" "$BOTR" "$BOTB")
-  res DLAND "landscape chrome is unchanged against the baseline dump, measured from the app's own content edges (header bottom from the content top, footer top up from the content bottom, both within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the list height is not compared because it shrinks with any top inset" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "header bottom $HBR from the content top (absolute $HB10, content top $CT10, content bottom $RB10) vs baseline $BHB; footer top $BOTR up from the content bottom vs baseline $BOTB; list $L10 not compared; status bar pinned hidden: $PINOK ($PIN), navigation mode pinned to gesture: $NAVOK ($NAV), systemui nodes in the dump: $SYSB; $GEOMTXT"
+  # A dump with no full-width content node reports 0 for both content edges, which would make both footer terms
+  # 0 - 622 and pass the footer half for no reason. Say so in the cell and fail the row.
+  CTNOTE=""
+  if [ "$RB10" -le 0 ]; then CHROME=0; CTNOTE="; content box not found in the dump, so the chrome comparison cannot run"; fi
+  res DLAND "landscape chrome is unchanged against the baseline dump, measured from the app's own content edges (header bottom from the content top, footer top up from the content bottom, both within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the list height is not compared because it shrinks with any top inset" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "header bottom $HBR from the content top (absolute $HB10, content top $CT10, content bottom $RB10) vs baseline $BHB; footer top $BOTR up from the content bottom vs baseline $BOTB; list $L10 not compared; status bar pinned hidden: $PINOK ($PIN), systemui nodes in the dump: $SYSB$CTNOTE; $GEOMTXT"
 else
   echo "| DLAND | landscape chrome unchanged against a baseline dump, measured from the app's own content edges, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | $(cell "no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT") |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
 fi
@@ -463,6 +466,5 @@ fresh
 # Put the device back the way the pass found it: the pins above are global, and a later run on the same
 # emulator should start from its own state rather than from this one.
 if [ -n "$ORIG_POLICY" ] && [ "$ORIG_POLICY" != null ]; then adb shell settings put global policy_control "$ORIG_POLICY" >/dev/null 2>&1; else adb shell settings delete global policy_control >/dev/null 2>&1; fi
-if [ -n "$ORIG_NAV" ] && [ "$ORIG_NAV" != null ]; then adb shell settings put secure navigation_mode "$ORIG_NAV" >/dev/null 2>&1; fi
 kill $LCPID 2>/dev/null
 echo "frames: $(ls "$OUT"/*.png | wc -l)"
