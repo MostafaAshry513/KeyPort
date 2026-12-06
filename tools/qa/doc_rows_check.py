@@ -81,25 +81,69 @@ def doc_ids(path):
     return out
 
 
-def script_ids(root):
+MUT = re.compile(r'mutations/([A-Za-z0-9_.\-]+\.patch)')
+GUARD = re.compile(r'\$\{([A-Z][A-Z0-9_]+):-0\}')
+
+
+def script_rows(root):
+    """Every declaration with what it is: asserting (res), manual (resm), control (row/CTRL ids), and the
+    mutation or guard the same script hangs it on."""
     out = {}
     for dirpath, _, files in os.walk(root):
         for f in sorted(files):
             if not f.endswith('.sh'):
                 continue
             p = os.path.join(dirpath, f)
-            for ln, line in enumerate(open(p, errors='ignore'), 1):
+            lines = open(p, errors='ignore').read().split('\n')
+            muts = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in MUT.finditer(l)]
+            guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
+            for ln, line in enumerate(lines, 1):
                 for m in DECL.finditer(line):
                     head = line[:m.start()]
                     if '#' in head and head.count('"') % 2 == 0:   # a commented-out declaration is not a row
+                        continue
+                    if head.count("'") % 2 == 1:                  # inside a quoted fixture string, not a row
                         continue
                     arg = m.group(1)
                     if arg.startswith('"') or arg.startswith('$') or arg in ('"$1"',):
                         continue
                     i = is_id(arg)
-                    if i:
-                        out.setdefault(i, []).append('%s:%d' % (os.path.relpath(p, root), ln))
+                    if not i:
+                        continue
+                    call = re.match(r'(res|resm|row)$', line[max(0, m.start() - 4):m.start()].strip()) if False else None
+                    kind = 'asserting'
+                    if 'resm' in line[max(0, m.start() - 1):m.start() + 4]:
+                        kind = 'manual'
+                    elif re.search(r'(CTRL|CTL)', i):
+                        kind = 'control'
+                    near_mut = [x for x in muts if 0 <= ln - x[0] <= 25]
+                    near_grd = [x for x in guards if 0 <= ln - x[0] <= 25]
+                    out.setdefault(i, []).append({
+                        'script': os.path.relpath(p, root), 'line': ln, 'kind': kind,
+                        'mutation': near_mut[-1][1] if near_mut else '',
+                        'guard': near_grd[-1][1] if near_grd else ''})
     return out
+
+
+def render_index(rows):
+    hdr = ['# ROW_INDEX - GENERATED FILE, DO NOT EDIT',
+           '',
+           'Generated from the scripts themselves: every row id, the script that declares it, its kind',
+           '(asserting = fails on a broken build, manual = a human judges a picture, control = must go red on a',
+           'mutation build), and the mutation or guard the same script hangs it on. Regenerate with:',
+           '',
+           '    python3 tools/qa/doc_rows_check.py --scripts tools/qa --emit-index tools/qa/ROW_INDEX.md',
+           '',
+           'Editing this file by hand changes nothing: the next generation overwrites it, and the check fails',
+           'when it is stale.',
+           '',
+           '| Row | Script | Line | Kind | Mutation | Guard |',
+           '| --- | --- | --- | --- | --- | --- |']
+    body = []
+    for k in sorted(rows):
+        for d in rows[k]:
+            body.append('| %s | %s | %d | %s | %s | %s |' % (k, d['script'], d['line'], d['kind'], d['mutation'] or '-', d['guard'] or '-'))
+    return '\n'.join(hdr + body) + '\n'
 
 
 def inventory_ids(path):
@@ -107,10 +151,17 @@ def inventory_ids(path):
         return {}
     out = {}
     for ln, line in enumerate(open(path, errors='ignore'), 1):
-        for piece in re.split(r'[\s,;|]+', line):
-            i = is_id(piece)
-            if i:
-                out.setdefault(i, []).append('%s:%d' % (path, ln))
+        if not line.lstrip().startswith('|'):     # only table cells; header prose is not an id list
+            continue
+        first = line.strip().strip('|').split('|')[0].strip()
+        i = is_id(first)
+        if i:
+            out.setdefault(i, []).append('%s:%d' % (path, ln))
+        else:
+            for piece in re.split(r'[\s,;]+', first):
+                j = is_id(piece)
+                if j:
+                    out.setdefault(j, []).append('%s:%d' % (path, ln))
     return out
 
 
@@ -120,6 +171,8 @@ def main():
     ap.add_argument('--scripts', default='.')
     ap.add_argument('--inventory', default='')
     ap.add_argument('--direction', default='both', choices=['both', 'doc', 'rows'])
+    ap.add_argument('--emit-index', default='')
+    ap.add_argument('--index', default='')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
@@ -132,8 +185,23 @@ def main():
         per_doc[d] = got
         for k, v in got.items():
             doc.setdefault(k, []).extend(v)
-    rows = script_ids(a.scripts)
+    srows = script_rows(a.scripts)
+    rows = {k: ['%s:%d' % (d['script'], d['line']) for d in v] for k, v in srows.items()}
+    if a.emit_index:
+        open(a.emit_index, 'w').write(render_index(srows))
+        print('wrote %s: %d rows, %d manual, %d control'
+              % (a.emit_index, len(rows), sum(1 for v in srows.values() for d in v if d['kind'] == 'manual'),
+                 sum(1 for v in srows.values() for d in v if d['kind'] == 'control')))
+        return 0
     inv = inventory_ids(a.inventory)
+    idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')
+    stale = False
+    if os.path.exists(idx_path):
+        inv.update(inventory_ids(idx_path))
+        on_disk = open(idx_path, errors='ignore').read().rstrip('\n')
+        if on_disk != render_index(srows).rstrip('\n'):
+            stale = True
+            print('STALE: %s does not match the scripts; regenerate with --emit-index' % idx_path)
     # A doc id is also satisfied by a row that extends it: the matrix names T03, the script declares
     # T03-VISUAL. Without this the tool reports naming differences as missing rows and becomes noise, and
     # noise is how a real miss (F19, which had no row at all) gets ignored.
@@ -162,6 +230,7 @@ def main():
     bad = 0
     if a.direction in ('both', 'doc') and missing_in_scripts: bad = 1
     if a.direction in ('both', 'rows') and unlisted: bad = 1
+    if stale and a.direction in ('both', 'rows'): bad = 1
     return bad
 
 
