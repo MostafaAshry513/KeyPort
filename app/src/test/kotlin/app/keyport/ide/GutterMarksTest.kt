@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** The git gutter marks are drawn at the left edge: green added, blue changed, red deleted. */
-@RunWith(RobolectricTestRunner::class)
+@RunWith(KpRobolectricRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h800dp-xhdpi")
 class GutterMarksTest {
