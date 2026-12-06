@@ -17,10 +17,27 @@ data class GitCommit(val hash: String, val author: String, val date: String, val
 class GitRemote(private val exec: (String) -> String) {
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
+    /** Output the user is shown as git's own words: stderr is folded in, so a refusal explains itself. */
     private fun git(dir: String, args: String) = exec("git -C ${q(dir)} $args 2>&1")
 
-    fun status(dir: String): List<GitChange> =
-        parseStatus(git(dir, "status --porcelain=v1 -z"))
+    /**
+     * Output a parser reads. git's stderr is kept out of it: folded into stdout it becomes the first line of the
+     * data, and the status parser then reads its status code and its file path out of a warning ("unable to access
+     * .../.config/git/ignore", "LF will be replaced by CRLF"). The exit status comes back on its own marker, so a
+     * command that failed is reported instead of being read as empty output.
+     */
+    private fun gitOut(dir: String, args: String): String {
+        val r = exec("git -C ${q(dir)} $args 2>/dev/null; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return r
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        if (code != "0") throw IllegalStateException("git $args exited ${code.ifEmpty { "?" }}")
+        return r.substring(0, i)
+    }
+
+    fun status(dir: String, onSkipped: (List<String>) -> Unit = {}): List<GitChange> =
+        parseStatus(gitOut(dir, "status --porcelain=v1 -z"), onSkipped)
 
     fun diffFile(dir: String, path: String): String =
         git(dir, "diff HEAD --no-color -U3 -- ${q(path)}")
@@ -29,7 +46,7 @@ class GitRemote(private val exec: (String) -> String) {
         git(dir, "commit -a -m ${q(msg)}")
 
     fun log(dir: String, n: Int): List<GitCommit> =
-        parseLog(git(dir, "log -n ${n.coerceIn(1, 1000)} --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short"))
+        parseLog(gitOut(dir, "log -n ${n.coerceIn(1, 1000)} --pretty=format:%h%x1f%an%x1f%ad%x1f%s%x1e --date=short"))
 
     fun stage(dir: String, path: String) = git(dir, "add -- ${q(path)}")
     fun unstage(dir: String, path: String) = git(dir, "reset -q HEAD -- ${q(path)}")
@@ -40,7 +57,7 @@ class GitRemote(private val exec: (String) -> String) {
         if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
         else git(dir, "checkout HEAD -- ${q(path)}")
     fun branches(dir: String): List<GitBranch> =
-        GitParse.parseBranches(git(dir, "branch -a --format=%(HEAD)%x1f%(refname:short)"))
+        GitParse.parseBranches(gitOut(dir, "branch -a --format=%(HEAD)%x1f%(refname:short)"))
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
     fun checkoutTrack(dir: String, remoteName: String) = git(dir, "checkout --track ${q(remoteName)}")
     fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
@@ -52,42 +69,57 @@ class GitRemote(private val exec: (String) -> String) {
     fun stashPush(dir: String) = git(dir, "stash push -u")
     fun stashPop(dir: String) = git(dir, "stash pop")
     fun hunks(dir: String, path: String): List<GitHunk> =
-        GitParse.parseHunks(git(dir, "diff HEAD --no-color -U0 -- ${q(path)}"))
+        GitParse.parseHunks(gitOut(dir, "diff HEAD --no-color -U0 -- ${q(path)}"))
     fun blameLine(dir: String, path: String, line: Int): GitBlame? =
-        GitParse.parseBlame(git(dir, "blame --porcelain -L $line,$line -- ${q(path)}"))
+        GitParse.parseBlame(gitOut(dir, "blame --porcelain -L $line,$line -- ${q(path)}"))
 
     fun branch(dir: String): String {
-        val out = git(dir, "rev-parse --abbrev-ref HEAD").trim()
+        val out = gitOut(dir, "rev-parse --abbrev-ref HEAD").trim()
         return out
     }
 
     companion object {
-        /** Parses NUL-separated porcelain v1 output (also tolerates newline-separated). */
-        fun parseStatus(raw: String): List<GitChange> {
+        /** The characters a porcelain v1 XY status code can hold. Anything else is not an entry. */
+        private const val PORCELAIN = " MADRCU?!T"
+
+        /** A status code: two of [PORCELAIN] and not two spaces. "wa" and "fa" are git's words, not codes. */
+        fun isStatusCode(c: String) = c.length == 2 && c[0] in PORCELAIN && c[1] in PORCELAIN && c != "  "
+
+        /**
+         * Parses NUL-separated porcelain v1 output (also tolerates newline-separated).
+         *
+         * A part that does not start with a status code is not an entry: it is git's own words that reached the
+         * stream anyway (a warning, a `hint:`, `fatal: ...`). It goes to [onSkipped] instead of being shown as a
+         * file with a nonsense path - and instead of being dropped in silence, which is the worse of the two.
+         */
+        fun parseStatus(raw: String, onSkipped: (List<String>) -> Unit = {}): List<GitChange> {
             if (raw.isEmpty()) return emptyList()
             val out = ArrayList<GitChange>()
+            val skipped = ArrayList<String>()
             if (raw.contains('\u0000')) {
                 val parts = raw.split('\u0000')
                 var i = 0
                 while (i < parts.size) {
                     val p = parts[i]
-                    if (p.length >= 4) {
-                        val code = p.substring(0, 2)
+                    val code = if (p.length >= 4) p.substring(0, 2) else ""
+                    if (isStatusCode(code)) {
                         out.add(GitChange(p.substring(3), code))
                         if (code[0] == 'R' || code[0] == 'C') i++ // skip origin path
-                    }
+                    } else if (p.isNotBlank()) skipped.add(p.lineSequence().first().take(160))
                     i++
                 }
             } else {
                 for (l in raw.lines()) {
-                    if (l.length < 4) continue
-                    val code = l.substring(0, 2)
-                    var path = l.substring(3)
-                    if (" -> " in path) path = path.substringAfter(" -> ")
-                    if (path.length >= 2 && path.startsWith("\"") && path.endsWith("\"")) path = path.substring(1, path.length - 1)
-                    out.add(GitChange(path, code))
+                    val code = if (l.length >= 4) l.substring(0, 2) else ""
+                    if (isStatusCode(code)) {
+                        var path = l.substring(3)
+                        if (" -> " in path) path = path.substringAfter(" -> ")
+                        if (path.length >= 2 && path.startsWith("\"") && path.endsWith("\"")) path = path.substring(1, path.length - 1)
+                        out.add(GitChange(path, code))
+                    } else if (l.isNotBlank()) skipped.add(l.take(160))
                 }
             }
+            if (skipped.isNotEmpty()) onSkipped(skipped)
             return out
         }
 

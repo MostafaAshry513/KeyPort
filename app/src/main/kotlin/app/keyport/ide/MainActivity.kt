@@ -1601,21 +1601,30 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             val tick = gitTick
             var changes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<GitChange>?>(null) }
             var err by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+            var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
             androidx.compose.runtime.LaunchedEffect(tick) {
                 if (remoteFs.cwd.isEmpty()) { err = "Open a server folder (SFTP) to use Git here"; changes = null; return@LaunchedEffect }
-                err = ""
+                err = ""; note = ""
                 changes = runCatching {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { git.status(remoteFs.cwd) }
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        git.status(remoteFs.cwd) { skipped ->
+                            runOnUiThread { note = "git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}" }
+                        }
+                    }
                 }.getOrElse { err = "not a git repo (${it.javaClass.simpleName})"; null }
             }
             PanelRow("Refresh") { gitTick++ }
             if (err.isNotEmpty()) Text(err, color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
+            if (note.isNotEmpty()) Text(note, color = Pal.dim, fontSize = 11.sp, modifier = Modifier.padding(10.dp))
             val list = changes
             if (err.isEmpty() && list != null) {
                 if (list.isEmpty()) Text("Clean working tree", color = Pal.dim, fontSize = 12.sp, modifier = Modifier.padding(10.dp))
                 PanelRow("Commit staged...", "") {
                     promptInput("Commit message") { msg ->
-                        Thread({ runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }; runOnUiThread { gitTick++ } }, "git-commit").start()
+                        Thread({
+                            val said = runCatching { git.commitStaged(remoteFs.cwd, msg.trim()) }.getOrElse { "Failed: ${it.message}" }
+                            runOnUiThread { gitTick++; sayIfFailed(said) }
+                        }, "git-commit").start()
                     }
                 }
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -1624,8 +1633,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
                             if (c.isStaged) "staged - tap to unstage" else "tap to stage") {
                             Thread({
-                                runCatching { if (c.isStaged) git.unstage(remoteFs.cwd, c.path) else git.stage(remoteFs.cwd, c.path) }
-                                runOnUiThread { gitTick++ }
+                                val said = runCatching { if (c.isStaged) git.unstage(remoteFs.cwd, c.path) else git.stage(remoteFs.cwd, c.path) }
+                                    .getOrElse { "Failed: ${it.message}" }
+                                runOnUiThread { gitTick++; sayIfFailed(said) }
                             }, "git-stage").start()
                         }
                     }
@@ -3808,19 +3818,20 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 gitRoot = remoteFs.exec("git -C ${shq(remoteFs.cwd)} rev-parse --show-toplevel 2>&1").trim()
                 if (!gitRoot.startsWith("/")) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
                 val br = git.branch(remoteFs.cwd)
-                val ch = git.status(remoteFs.cwd)
+                var skipped = emptyList<String>()
+                val ch = git.status(remoteFs.cwd) { skipped = it }
                 val rows = ch.map { c ->
                     PRow("${c.code} ${c.path}", true) {
                         Thread {
-                            try {
+                            val said = try {
                                 if (c.isStaged && c.code[1] == ' ') git.unstage(gitRoot, c.path) else git.stage(gitRoot, c.path)
-                            } catch (_: Throwable) {}
+                            } catch (t: Throwable) { "Failed: ${t.message}" }
                             val sel = paletteSel
-                            runOnUiThread { loadGit(sel) }
+                            runOnUiThread { loadGit(sel); sayIfFailed(said) }
                         }.start()
                     }
                 }
-                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages; Git: Diff Current File shows diff)" }
+                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages; Git: Diff Current File shows diff)" + (if (skipped.isEmpty()) "" else "  -  git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}") }
             } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
         }.start()
     }
@@ -4609,4 +4620,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         } ?: (uri.lastPathSegment ?: "file")
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    /**
+     * A git action the user asked for says something when it did not happen: git's own refusal, or the exception.
+     * A tap that did nothing and said nothing reads exactly like a tap that worked.
+     */
+    private fun sayIfFailed(said: String) {
+        if (said.contains("fatal") || said.contains("error:") || said.startsWith("Failed:"))
+            toast(said.lineSequence().firstOrNull()?.trim().orEmpty().take(140))
+    }
 }
