@@ -48,9 +48,9 @@ class DiffViewState(
     @Volatile var status: String = "Reading HEAD..."
         private set
     @Volatile var top: Int = 0
-    var col by mutableIntStateOf(0)   // horizontal pan in characters, for a line wider than the screen
-    var rows by mutableIntStateOf(30)
-    var closeRequested by mutableStateOf(false)
+    @Volatile var col: Int = 0   // horizontal pan in characters, for a line wider than the screen
+    @Volatile var rows: Int = 30
+    @Volatile var closeRequested: Boolean = false
     private var gen = 0
 
     // One worker for this pane, not one thread per reload. reload() runs on open, on every save and on every change
