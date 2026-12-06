@@ -15,7 +15,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | F03 file tree, quick open | folder via picker, Ctrl+P fuzzy, row tap | y | y | - | F03, TREE, MA08 |
 | F04 find / replace / go to line | Ctrl+F, Ctrl+H, Ctrl+Enter, Ctrl+G | y | - | - | F04 x2, EF05 |
 | F05 Python completion (jedi) | Ctrl+Space after os.getc | y | - | - | F05 |
-| F06 terminal + SSH, no host-key row yet | key, ssh, focus, scroll, real shell, multi terminal | y | y | y | F06 x2, TT0-TT6, TXT0-TXT5 (terminal text off the pane's accessibility node), GT5-GT8, HF4, R05 x3, MA02, MA03, MA04 |
+| F06 terminal + SSH, no host-key row yet | key, ssh, focus, scroll, real shell, multi terminal | y | y | y | F06 x2, TT0-TT6, TXT0-TXT5 (terminal text off the pane's accessibility node), TXT-OPEN, TXT-ROUTE (the two route rows a build without the node must keep green), GT5-GT8, HF4, R05 x3, MA02, MA03, MA04 |
 | F07 SFTP browse / edit / save | palette open, edit, save, CRLF kept | y | - | y | F11, F12 x3 |
 | F08 command palette | open, filter, run a command | y | y | - | F08, EF12, EF13, MA07 |
 | F09 find in files / server grep | Ctrl+Shift+F, Alt+G | y | - | - | F09, F11 (Alt+E) |

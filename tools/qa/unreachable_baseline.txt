@@ -33,3 +33,11 @@ viewer_fit.sh
 f13_grammar_rows.sh
 popup_themes.sh
 ux1_rows.sh
+# The terminal-text pair, recorded when the reachability check first saw them. term_text_control_rows.sh is a
+# hand-dispatch wrapper: it exists for qa-multi.yml, which takes a script name and no environment at all, so a mutated
+# build's dispatch can carry EXPECT=notext - nothing invokes it and nothing should, because qa-control-builds.yml
+# carries the same control as two entries on term_text_rows.sh. term_text_selftest.sh is hermetic (no emulator, no
+# APK) and belongs beside the eleven selftests qa-host.yml already runs; that is a gate workflow this branch does not
+# own, so the script is recorded here rather than wired, and its line comes off in the commit that wires it.
+term_text_control_rows.sh
+term_text_selftest.sh
