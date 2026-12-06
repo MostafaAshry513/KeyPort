@@ -44,7 +44,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | R09 replace in files | plan, apply, undo byte-exact | y | - | - | R09 x2 |
 | R10 tasks and run configs | run a command in the terminal | - | - | - | none |
 | R11 git depth | stage, gutter, blame, branches | - | - | - | not built |
-| R12 LSP over SSH | TS and Go servers on the runner: diagnostics, definition across server files, member completion, outline, rename, format (TS); diagnostics and definition (Go) | y | - | y | R12PRE R12INSTALL R12-DIAG R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT R12-GO-DIAG R12-GO-DEF (R12-HOVER manual) |
+| R12 LSP over SSH | TS and Go servers on the runner: diagnostics, definition across server files, member completion, outline, rename, format (TS); diagnostics and definition (Go) | y | - | y | R12PRE R12INSTALL R12-DIAG R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT R12-GO-DIAG R12-GO-DEF R12-HOVER (panel text from the dump, Esc closes) |
 | R13 folding, breadcrumbs | Ctrl+Shift+[ ] | y | - | - | L5 (landscape fold chip), FOLD rows |
 | R14 debugging | pdb, F9 | - | - | - | not built |
 | R15 Arabic, IME, tablet, foldable | Arabic typing, rotate, landscape, fold | y | y | - | HF2, HF3, L1-L9, R15a x11, FOLD0-FOLD14, MA09, MA10 |

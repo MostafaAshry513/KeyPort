@@ -6,7 +6,7 @@
 # toasts) and the server-side file over ssh, and fails if the app died or logcat shows a crash.
 # The fixtures are rewritten on every run (RENAME and FORMAT mutate them), so the rows are re-runnable.
 # Rows: R12PRE R12INSTALL R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT (TypeScript), R12-GO-DIAG R12-GO-DEF (Go).
-# R12-HOVER stays a resm row in lsp_rows.sh. Kotlin (kotlin-language-server) is not covered: see QA_MATRIX R12.
+# R12-HOVER is measured in lsp_rows.sh: the hover panel is a Text node, so the dump has it. Kotlin (kotlin-language-server) is not covered: see QA_MATRIX R12.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/welcome.sh"   # welcome_marker / close_welcome_tab
 mkdir -p "$OUT"; : > "$OUT/results.md"

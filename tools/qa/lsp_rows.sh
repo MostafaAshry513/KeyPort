@@ -46,9 +46,12 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+. "$(dirname "$0")/r12_hover_pred.sh"   # the R12-HOVER verdict, tested in r12_hover_selftest.sh
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+hovertext() { grep -o 'text="[^"]*(Esc closes)"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//; s/ *(Esc closes)"$//'; }
+pollhover() { for i in $(seq 1 20); do texts "$1" >/dev/null 2>&1; [ -n "$(hovertext "$1")" ] && return 0; sleep 1; done; return 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -101,8 +104,16 @@ if [ "$SSHOK" = 0 ]; then
   palcmd "View: Problems"; sleep 3; shot lsp-problems; texts lspx >/dev/null
   DG=$(grep -c -i 'not assignable\|Type .string' $OUT/lspx.xml)
   res R12-DIAG "remote a.ts (const n: number = \"x\") opened over SFTP: the TypeScript server's diagnostic shows in the Problems list (matches $DG)" $([ "$DG" -ge 1 ] && echo 1 || echo 0) "see lsp-problems.png lsp-open.png"
-  key escape; sleep 1; adb shell input tap 995 246; sleep 1; adb shell input tap 225 412; sleep 1; adb shell input keycombination $ALT 36; sleep 6; shot lsp-hover
-  resm R12-HOVER "Alt+H on the identifier in a.ts shows hover docs (type info) from the server" 1 "see lsp-hover.png"
+  key escape; sleep 1; adb shell input tap 995 246; sleep 1; adb shell input tap 225 412; sleep 1; texts lsp-hover0 >/dev/null
+  adb shell input keycombination $ALT 36; sleep 6; shot lsp-hover; pollhover lsp-hover
+  HB=$(hovertext lsp-hover0); HA=$(hovertext lsp-hover)
+  key escape; sleep 1; texts lsp-hover-esc >/dev/null; HE=$(hovertext lsp-hover-esc)
+  # R12-HOVER measured instead of looked at. The panel is a Compose Text node (MainActivity:1315), so the
+  # dump has it - PY1 has been reading the Python one from the dump all along, which makes this row's manual
+  # label a stale classification rather than a hard measurement. What the dump cannot say is whether the text
+  # came from the server, so the predicate rejects the four strings the app writes when there is nothing to
+  # show; the text itself goes in the evidence for a human.
+  res R12-HOVER "Alt+H on the identifier in a.ts shows the server's type info in the hover panel, and Esc closes it (panel text in the evidence; the predicate rejects Loading.../No info/Hover failed/failed to start and anything under 12 characters)" "$(r12hover_ok "$HB" "$HA" "$HE" && echo 1 || echo 0)" "hover panel: '${HA:-none}'; before Alt+H: '${HB:-none}'; after Esc: '${HE:-none}'; see lsp-hover.png lsp-hover0.xml lsp-hover-esc.xml"
 else
   res R12-DIAG "needs ssh (prereq failed)" 0 "SP12pre failed"
 fi
