@@ -190,7 +190,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Chaquopy (the embedded Python behind completion) needs Python 3.11 on the build machine, and without it
+      # :app:installDebugPythonRequirements fails and takes the whole build with it. build.yml has this step; the
+      # first control build did not, and failed there rather than in any row.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
 
       - name: Restore signing keystore
         env:
