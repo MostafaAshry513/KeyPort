@@ -81,6 +81,19 @@ class GitRemote(private val exec: (String) -> String) {
     }
 
     /**
+     * The text the index holds for [path] - what a commit would take right now - or null when git has no entry for
+     * it (an untracked file, or a path never added). A trailing `echo` carries the exit code, because `git show`
+     * prints nothing at all for a missing entry and an empty string would read as an empty file.
+     */
+    fun indexText(dir: String, path: String): String? {
+        val r = exec("git -C ${q(dir)} show ${q(":$path")} 2>/dev/null; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return null
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        return if (code == "0") r.substring(0, i) else null
+    }
+
+    /**
      * Feeds a patch to `git apply --cached`, which changes the index and never the working tree.
      *
      * [patch] must end with a newline: `printf '%s'` does not add one, and git rejects a patch whose last line is
