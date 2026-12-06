@@ -3918,6 +3918,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         r
                     },
                     applyVerb = "stage",
+                    discardBlock = { line ->
+                        val hs = git.unstagedHunks(root, rel)
+                        val i = GitPatch.hunkIndexForNewLine(hs, line)
+                        val r = if (i == null) "no unstaged hunk at line $line" else git.discardHunks(root, rel, setOf(i))
+                        runOnUiThread { gitTick++ }
+                        r
+                    },
                 ) else DiffViewState(
                     "$name  unstage a hunk", rel,
                     head = { remoteHead(full) },
