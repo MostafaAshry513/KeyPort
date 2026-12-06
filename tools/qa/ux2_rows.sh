@@ -48,7 +48,12 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+# resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
+# the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 . "$(dirname "$0")/ux2_exits_pred.sh"   # the UX2-EXITS verdict, tested in ux2_exits_selftest.sh
+. "$(dirname "$0")/ux2_menuscroll_pred.sh"   # the UX2-MENUSCROLL verdict, tested in ux2_menuscroll_selftest.sh
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -69,6 +74,22 @@ PYX
 fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+onscreen() { # dump-name exact-text -> 1 when a node with that text has bounds inside the display
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re, sys
+x = open(sys.argv[1], errors='ignore').read(); want = sys.argv[2]
+m = re.search(r'<node [^>]*bounds="\[0,0\]\[(\d+),(\d+)\]"', x)
+W = int(m.group(1)) if m else 0
+for n in re.finditer(r'<node [^>]*>', x):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n.group(0))
+    t = re.search(r' text="([^"]*)"', n.group(0))
+    if b and t and t.group(1) == want:
+        l, tp, r, bt = map(int, b.groups())
+        if W and 0 <= l and r <= W and bt > tp:
+            print(1); sys.exit(0)
+print(0)
+PYX
+}
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
@@ -120,10 +141,22 @@ res UX2-EXITS "palette, find and go-to-line each show an on-screen Close that re
 
 # ---- portrait menu bar follows the open group (F10, then Right x4 and x8) ----
 port; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close
-alt f; sleep 1.2; for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1; shot ux2-menuscroll-r4
-for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1.5; shot ux2-menuscroll-r8; texts msc >/dev/null
+alt f; sleep 1.2; texts ux2-ms0 >/dev/null; MOPEN=$(grep -c 'File: Close File' "$OUT/ux2-ms0.xml")
+for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1; shot ux2-menuscroll-r4; texts ux2-ms4 >/dev/null
+for i in 1 2 3 4; do adb shell input keyevent 22; sleep 0.5; done; sleep 1.5; shot ux2-menuscroll-r8; texts ux2-ms8 >/dev/null
+VI=$(grep -c 'View: Toggle Word Wrap' "$OUT/ux2-ms4.xml"); TI=$(grep -c 'Terminal: New Terminal' "$OUT/ux2-ms8.xml")
+TLS=$(onscreen ux2-ms8 'Terminal')
 adb shell input keyevent 111; sleep 1
-resm UX2-MENUSCROLL "portrait: F10 then Right x4 shows View group open and visible; x8 shows Terminal open and the bar scrolled so its label is on screen (ux2-menuscroll-r4/r8.png)" 1 "see ux2-menuscroll-r4.png ux2-menuscroll-r8.png"
+# UX2-MENUSCROLL measured from the dumps. The bar's eleven group labels and the open group's command labels
+# are Text nodes, so "View is the open group" is the presence of "View: Toggle Word Wrap" and nothing else.
+# The precondition is its own row: if F10 opened no menu there is nothing to scroll, and calling that a FAIL
+# of the target would say the scroll is broken when the menu never appeared.
+res UX2-MENUSCROLL-PRE "portrait: F10 opens a menu group at all (its File items in the dump)" $([ "${MOPEN:-0}" -ge 1 ] && echo 1 || echo 0) "File items in the dump: ${MOPEN:-0}"
+if [ "${MOPEN:-0}" -ge 1 ]; then
+  res UX2-MENUSCROLL "portrait: F10 then Right x4 opens the View group and Right x8 opens Terminal with its bar label on screen (item nodes in the dump, label bounds inside the display)" "$(menuscroll_ok "$MOPEN" "$VI" "$TI" "$TLS" && echo 1 || echo 0)" "view items=$VI terminal items=$TI terminal label on screen=$TLS"
+else
+  resn UX2-MENUSCROLL "not reached: the menu never opened, see UX2-MENUSCROLL-PRE" 0 "menu items in the dump: ${MOPEN:-0}"
+fi
 # ---- landscape chrome budget: editor top/height with and without the soft keyboard ----
 edbounds() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" <<'PYX'
