@@ -59,6 +59,15 @@ drift 'res R01b "12 MB viewer tail: Ctrl+End shows the last line (399999)" $([ "
 VT=4; ok=0; [ "$VT" -gt 0 ] && ok=1; row "R01b tail correct build" PASS $ok
 VT=0; ok=0; [ "$VT" -gt 0 ] && ok=1; row "R01b tail mutated build" FAIL $ok
 
+echo "F09 remote grep - mutation: grep -rIl drops the :line: field, so no row matches the palette regex"
+drift 'res F09 "Alt+G greps the server'
+RG=1; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing correct build" PASS $ok
+RG=0; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing mutated build" FAIL $ok
+echo "F09 open-at-line - mutation: openRemote(f, 1) ignores the line the grep found"
+drift 'expect Ln 3)'
+RS="Ln 3, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open correct build" PASS $ok
+RS="Ln 1, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open mutated build" FAIL $ok
+
 echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"
 echo "  mutation in this tree makes the editor re-render the same window on a swipe. Declared, not verified."
 

@@ -254,6 +254,14 @@ cshift g; sleep 5; shot 54-git; G=$(texts s54 | grep -c 'tracked.txt'); key esc
 res F13 "Ctrl+Shift+G lists changed file tracked.txt (remote git, same session as SFTP)" $([ "$G" -gt 0 ] && echo 1 || echo 0) "tracked.txt nodes: $G; $(texts s54 | grep -m1 'Failed' | cut -c1-80)"
 adb shell input keycombination $ALT ${K[e]}; sleep 4; shot 53-remote-tree; N=$(texts s53 | grep -c 'crlf.txt')
 res R04 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $N"
+# F09 remote grep (Alt+G): a needle on line 3 of a server file must be listed with its line number, and the row must open the file at that line.
+# The file is written to both plausible roots of remoteFs.cwd so the row does not depend on which directory the session is in.
+sudo -u qa bash -c 'for d in /home/qa /home/qa/repo; do mkdir -p $d; printf "alpha\nbeta\nZZGREP42 needle\n" > $d/greptarget.txt; done'
+alt g; sleep 2; txt "ZZGREP42"; key enter; sleep 6; shot 96b-rgrep; texts s96b >/dev/null
+RG=$(grep -c 'greptarget.txt:3' $OUT/s96b.xml)
+res F09 "Alt+G greps the server: 'ZZGREP42' lists greptarget.txt:3" $([ "$RG" -gt 0 ] && echo 1 || echo 0) "row nodes: $RG; $(texts s96b | grep -m1 -iE 'results|Failed|No results' | cut -c1-70)"
+key enter; sleep 5; shot 96c-rgrep-open; RS=$(status s96c)
+res F09 "selecting the grep row opens the server file at that line (status '$RS', expect Ln 3)" $(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac) "see 96c-rgrep-open.png"
 
 
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
