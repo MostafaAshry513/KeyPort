@@ -395,3 +395,4 @@ private fun paletteNoBoxWithConstraints(headerPrefix: String, headerText: String
         }
     }
 }
+}
