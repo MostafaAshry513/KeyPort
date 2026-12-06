@@ -23,12 +23,16 @@ import java.util.concurrent.atomic.AtomicBoolean
  * sorts between S13Test and S7Test, so it runs immediately before them, and it prints what it finds instead of only
  * a verdict.
  *
- * Two rules this file keeps, because a probe that lies is worse than no probe:
+ * Three rules this file keeps, because a probe that lies is worse than no probe:
  * - A queue that could not be walked is never reported as an empty queue. "No pending messages" is one of the
  *   answers the whole hunt turns on, so a reflection failure is printed as its own line, says how far it got and
- *   which class it was reading, and fails the test rather than passing off zero as a measurement.
- * - The drain is bounded. A task that re-posts itself makes idle() loop for ever, and a census that hangs reports
- *   nothing; one task at a time up to a fixed cap answers the same question and still leaves an XML behind.
+ *   which class the field came from, and fails the test rather than passing off zero as a measurement.
+ * - The field is looked up through the superclass chain. Robolectric's paused queue can inherit mMessages from
+ *   MessageQueue, and a lookup that searches only the runtime class would fail for a structural reason and read as
+ *   a measurement.
+ * - The drain is bounded so a re-posting task cannot loop for ever, and idle() is still called once afterwards
+ *   without a guard, because that call is the one the watchdog is watching. A conditional call cannot hang, so a
+ *   guard there would leave the watchdog nothing to name.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -68,10 +72,13 @@ class S14IdleProbeTest {
             shadow.runOneTask()
             ran++
         }
-        val idle = shadow.isIdle
-        if (idle) shadow.idle()
+        val drainedFirst = shadow.isIdle
+        println("KPPROBE drained ran=$ran idleAfterDrain=$drainedFirst")
+        // Unconditional on purpose: this is the call that can hang, and the watchdog above exists to name it.
+        shadow.idle()
         returned.set(true)
-        println("KPPROBE ran=$ran idle=$idle nextTask=${shadow.nextScheduledTaskTime}")
+        val idle = shadow.isIdle
+        println("KPPROBE ran=$ran idleAfterIdle=$idle nextTask=${shadow.nextScheduledTaskTime}")
         report("after")
         assertTrue("main looper still had work after $ran tasks; see the KPPROBE lines above", idle)
     }
@@ -82,13 +89,10 @@ class S14IdleProbeTest {
     private fun walk(maxTargets: Int): Walk {
         val looper = Looper.getMainLooper()
         val queue = looper.queue
-        val field = try {
-            queue.javaClass.getDeclaredField("mMessages").also { it.isAccessible = true }
-        } catch (t: Throwable) {
-            return Walk(false, -1, emptyList(), "field mMessages not reachable on ${queue.javaClass.name} (${t.javaClass.simpleName}: ${t.message})")
-        }
+        val found = queueField(queue.javaClass)
+            ?: return Walk(false, -1, emptyList(), "field mMessages not found on ${queue.javaClass.name} or any superclass")
         var m = try {
-            field.get(queue) as? Message
+            found.get(queue) as? Message
         } catch (t: Throwable) {
             return Walk(false, -1, emptyList(), "field mMessages unreadable on ${queue.javaClass.name} (${t.javaClass.simpleName})")
         }
@@ -104,7 +108,22 @@ class S14IdleProbeTest {
             }
             m = nxt
         }
-        return Walk(true, n, targets, "walked")
+        return Walk(true, n, targets, "walked, field from ${found.declaringClass.name}")
+    }
+
+    // mMessages lives on MessageQueue or on a superclass of Robolectric's paused queue, so the chain is searched.
+    private fun queueField(start: Class<*>?): Field? {
+        var c = start
+        while (c != null) {
+            try {
+                val f = c.getDeclaredField("mMessages")
+                f.isAccessible = true
+                return f
+            } catch (e: NoSuchFieldException) {
+                c = c.superclass
+            }
+        }
+        return null
     }
 
     private var nextField: Field? = null
@@ -133,7 +152,7 @@ class S14IdleProbeTest {
         }
         println(
             "KPPROBE[$tag] queue=${looper.queue.javaClass.name} looperThread='${looper.thread.name}' " +
-                "field=mMessages resolvedFrom=${looper.queue.javaClass.name}",
+                "field=mMessages where=${walked.where}",
         )
         if (walked.reached) {
             println("KPPROBE[$tag] walk=OK pending=${walked.count}")

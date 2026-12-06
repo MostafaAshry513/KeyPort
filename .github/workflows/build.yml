@@ -14,6 +14,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # The probe calls idle() unguarded, which is the one call that can hang. A hung JVM would otherwise sit here for
+    # GitHub's six-hour default and block the queue; an hour is longer than this suite has ever needed.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -162,6 +165,27 @@ jobs:
               sys.exit(1)
           print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
+          # THE CENSUS DOES NOT READ system-out BY DEFAULT, and the probe's whole payload lives there. Measuring and then
+          # throwing the measurement away is the same defect as a step that cannot fail, one layer in: so the probe's
+          # stdout is pulled out of its own XML and printed here, where the summary carries it.
+          probe_paths = [p for p in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')
+                         if 'S14IdleProbeTest' in p]
+          probe_lines = []
+          for probe_path in probe_paths:
+              for out in ET.parse(probe_path).getroot().iter('system-out'):
+                  for line in (out.text or '').splitlines():
+                      if line.startswith('KPPROBE'):
+                          probe_lines.append(line)
+          if probe_paths:
+              print()
+              print('### Probe output, S14IdleProbeTest')
+              print()
+              print('```')
+              for line in probe_lines:
+                  print(line)
+              print('```')
+              if not probe_lines:
+                  print('**PROBE_EMPTY: S14IdleProbeTest ran and printed no KPPROBE lines, so nothing was measured.**')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
           if len(rows) < EXPECTED_CLASSES or never_ran:
