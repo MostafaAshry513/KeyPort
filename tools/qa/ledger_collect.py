@@ -43,7 +43,10 @@ import shutil
 import subprocess
 import sys
 
-VERDICTS = ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL', 'NO-CONTROL', 'SKIP', 'INFO')
+# PRECONDITION is its own state, and deliberately not SKIP: SKIP means the row did not apply to this
+# build, PRECONDITION means the row ran and its setup did not hold, so it says nothing about the
+# feature either way. A row that assumes its precondition is worse than one that names it.
+VERDICTS = ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL', 'NO-CONTROL', 'SKIP', 'PRECONDITION', 'INFO')
 # Only files that carry row tables. aggregate.md is a per-job summary whose first cell is a job name,
 # so parsing it would put job names in a ledger of rows.
 ROW_FILE = re.compile(r'(^|/)(results\.md|results-[^/]+\.md|apk-check\.txt|[a-z0-9_-]+-check\.txt)$')

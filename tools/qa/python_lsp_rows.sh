@@ -93,6 +93,14 @@ res() { # id feature ok evidence
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 ROWN=0; ROWPASS=0
+# A row whose precondition fails has not tested anything: the caret is not on an identifier, the palette
+# never opened, the file never loaded. That is not PASS, and it is not FAIL either - a FAIL says the
+# behaviour is broken, and a reader who sees FAIL looks for a product bug. It is not SKIP either, which
+# means the row did not apply to this build. PRECONDITION says the row ran, its setup did not hold, and
+# the row therefore says nothing about the feature.
+precond() { # id feature why
+  echo "| $1 | $2 | PRECONDITION | $3 |" >> "$OUT/results.md"; echo "$1 PRECONDITION $3"; }
+
 row() { # id feature ok evidence  (LSP_OFF=1 inverts: the control build must fail every row)
   ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
   if [ "${LSP_OFF:-0}" = 1 ]; then
@@ -159,22 +167,39 @@ row PY1 "Alt+H hover on 'greet' shows its docstring (caret Ln $C1, hover panel: 
   "$(py1_ok "$C1" "$(texts py1b | tr '\n' ' ')")" "py1a.xml py1b.xml py1b.png"
 
 # ===== PY2: F12 on a call site jumps to the definition. =====
-openfix; goto 8; sleep 1
-D0=$(stlnr py2a)
-$ADB shell input keyevent $F12; sleep 5
-D1=$(stlnr py2b)
-row PY2 "F12 on the call at Ln $D0 jumps to the definition (status 'Ln $D1', expect Ln 1)" \
-  "$(py2_ok "$D0" "$D1")" "py2a.xml py2b.xml"
+# Ln 8 is '    greet("again")', so the identifier starts at Col 5. goto puts the caret at Col 1, which is
+# before the indentation - F12 there asks the server for the definition of nothing, and the first run of
+# this row (run 47709461171) failed for exactly that reason while hover and rename, which move the caret
+# onto the identifier first, both passed. The four rights are the precondition, and the row now says so
+# instead of reporting a product failure it never tested.
+openfix; goto 8; right; right; right; right; sleep 1
+D0=$(stlnr py2a); C0=$(status py2a | sed -E 's/.*Col ([0-9]+).*/\1/')
+if [ "$D0" = 8 ] && [ "$C0" = 5 ]; then
+  $ADB shell input keyevent $F12; sleep 5
+  D1=$(stlnr py2b)
+  row PY2 "F12 on the call at Ln $D0 jumps to the definition (status 'Ln $D1', expect Ln 1)" \
+    "$(py2_ok "$D0" "$D1")" "py2a.xml py2b.xml"
+else
+  precond PY2 "F12 on the call at Ln 8 jumps to the definition" "caret is at Ln '$D0' Col '$C0', need Ln 8 Col 5 (the 'g' of greet): the row never reached the behaviour it tests"
+fi
 
 # ===== PY3: Shift+F12 lists the references and Enter jumps to one. =====
-openfix; goto 8; sleep 1
-R0=$(stlnr py3a)
-$ADB shell input keycombination $SHIFT $F12; sleep 6
-palwait py3b; PAL=$?; shot py3b
-key enter; sleep 3
-R1=$(stlnr py3c)
-row PY3 "Shift+F12 lists the references of 'greet' (palette open: $([ "$PAL" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $R0 to Ln $R1 (expect a reference line, 1 or 7)" \
-  "$(py3_ok "$R0" "$R1")" "py3a.xml py3b.xml py3c.xml"
+# Same precondition as PY2, and it is the reason this row reported "palette did not open" on run
+# 47709461171: with the caret at Col 1 the references of a builtin are an empty list, so there was no
+# palette to open and Enter inserted a newline instead. The row now positions the caret and says
+# PRECONDITION when it cannot, rather than reporting references as broken.
+openfix; goto 8; right; right; right; right; sleep 1
+R0=$(stlnr py3a); RC0=$(status py3a | sed -E 's/.*Col ([0-9]+).*/\1/')
+if [ "$R0" = 8 ] && [ "$RC0" = 5 ]; then
+  $ADB shell input keycombination $SHIFT $F12; sleep 6
+  palwait py3b; PAL=$?; shot py3b
+  key enter; sleep 3
+  R1=$(stlnr py3c)
+  row PY3 "Shift+F12 lists the references of 'greet' (palette open: $([ "$PAL" = 0 ] && echo yes || echo no)) and Enter jumps the caret from Ln $R0 to Ln $R1 (expect a reference line, 1 or 7)" \
+    "$(py3_ok "$R0" "$R1")" "py3a.xml py3b.xml py3c.xml"
+else
+  precond PY3 "Shift+F12 lists the references of 'greet' and Enter jumps to one" "caret is at Ln '$R0' Col '$RC0', need Ln 8 Col 5 (the 'g' of greet): the row never reached the behaviour it tests"
+fi
 
 # ===== PY4: F2 renames a local symbol and the saved file carries the new name. =====
 openfix; goto 1; right; right; right; right; sleep 1
