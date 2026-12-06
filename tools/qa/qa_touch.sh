@@ -105,6 +105,8 @@ res() { # id feature ok evidence
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 # resn: a row whose guard failed, so it says nothing this run. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
+# resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
+# the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 resp() { # portrait only: the menu bar scrolls and these rows cannot reach every menu there, so a failure is NO-SIGNAL (never PASS); landscape stays a hard FAIL
