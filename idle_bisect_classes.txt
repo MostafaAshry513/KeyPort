@@ -1,0 +1,9 @@
+# kp-captures population, in execution (scanner) order. Filter derived from this file:
+#   *ChromeScreenshotTest,*DiffViewEndFillTest,*DiffViewXCaptureTest,*S7Test
+# Question: captures, with no rule and no composition in the filler. The full suite has 10 capture call sites and 7
+# failures in S7; every filtered red arm has 3 call sites and 1 failure. This arm performs 7 actual captures through
+# 1 call site, so the population's call-site count reads 4 and its actual capture count is 13.
+app.keyport.ide.ChromeScreenshotTest
+app.keyport.ide.DiffViewEndFillTest
+app.keyport.ide.DiffViewXCaptureTest
+app.keyport.ide.S7Test
