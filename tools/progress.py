@@ -19,8 +19,12 @@ for line in open("ROADMAP.md", encoding="utf-8"):
 if not rows:
     raise SystemExit("no roadmap rows parsed - refusing to report a progress figure")
 total = sum(r[2] for r in rows)
+# The denominator is part of the answer: 63% and 55% both circulated because one was a fraction of 87.7 and
+# the other of 100, and neither said so. A wrong denominator fails the run rather than warning, because a
+# warning in a CI log is a green that cannot go red.
 if abs(total - 100.0) > 0.05:
-    print("warning: roadmap weights sum to %.1f, not 100 - the bar is a fraction of that" % total)
+    raise SystemExit("roadmap weights sum to %.1f, not 100 - fix ROADMAP.md's weights table before "
+                     "reporting a progress figure" % total)
 built_unverified = sum(r[2] for r in rows if r[3] != "-" and r[4] in ("-", ""))
 ver = sum(r[2] for r in rows if r[4] not in ("-", ""))
 def bar(p, n=20):
@@ -32,7 +36,9 @@ out = ["# KeyPort progress", "",
        "Built but not yet verified by QA: " + bar(round(built_unverified * 100 / total)), "",
        "Verified steps: " + (", ".join(r[0] for r in rows if r[4] not in ("-", "")) or "none yet"), "",
        "Built, waiting for QA: " + (", ".join(r[0] for r in rows if r[3] != "-" and r[4] in ("-", "")) or "none"), "",
-       "Not started: " + (", ".join(r[0] for r in rows if r[3] == "-") or "none"), ""]
+       "Not started: " + (", ".join(r[0] for r in rows if r[3] == "-") or "none"), "",
+       "Denominator: %.1f points across %d roadmap rows (ROADMAP.md weights table). Every percentage above is a "
+       "share of that, not of a partial sum." % (total, len(rows)), ""]
 # PROGRESS.md carries a hand-written log below the generated summary (one block per branch, with run ids).
 # Rewriting the whole file deleted that log, so only the summary is regenerated and everything from the line
 # after "Not started:" onward is preserved verbatim.

@@ -12,6 +12,9 @@ Built, waiting for QA: F02, F06, F07, F08, F11, F12, F13, F14, F16, F17, F20, F2
 
 Not started: R16, R17
 
+Denominator: 100.0 points across 40 roadmap rows (ROADMAP.md weights table). Every percentage above is a share of that, not of a partial sum.
+
+
 
 kp-rtl (R15 part 1): RtlScreenshotTest renders Arabic and mixed Arabic/Latin lines and checks edit commands and caret offsets on them; build.yml keeps the unit-test screenshots as an artifact (unit-screenshots). Build run 46757980671 green. Screenshot reviewed: Arabic letters join and shape correctly, mixed lines keep Latin runs left-to-right and Arabic runs right-to-left, numerals and quotes sit in the right place. Not yet checked on a device: caret movement and selection across direction changes with the arrow keys, and Arabic through the soft keyboard in the palette and find bars.
 
