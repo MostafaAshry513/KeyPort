@@ -47,6 +47,11 @@ class DiffViewState(
     private val applyBlock: ((anchorNewLine: Int) -> String)? = null,
     /** The verb Enter performs, for the footer: "stage" or "unstage". */
     private val applyVerb: String = "stage",
+    /**
+     * Discards the change block anchored at a new-file line, and returns what git said. Null when this pane has no
+     * discard route: a staged pane must not offer it, because throwing a change away there would mean something else.
+     */
+    private val discardBlock: ((anchorNewLine: Int) -> String)? = null,
 ) {
     var diff by mutableStateOf<WorkingDiff?>(null)
         private set
@@ -60,8 +65,14 @@ class DiffViewState(
     var message by mutableStateOf("")
         private set
     /** The footer's Enter hint, empty for a read-only pane. */
-    val applyHint: String get() = if (applyBlock == null) "" else "Enter ${applyVerb}s this hunk"
+    val applyHint: String
+        get() = when {
+            applyBlock == null -> ""
+            discardBlock == null -> "Enter ${applyVerb}s this hunk"
+            else -> "Enter ${applyVerb}s this hunk   D discards it"
+        }
     private var gen = 0
+    private val discardGate = DiscardGate()
 
     // One worker for this pane, not one thread per reload. reload() runs on open, on every save and on every change
     // the pane follows, so a raw Thread per call left a thread running for each refresh - a leak in the app, and in
@@ -147,6 +158,25 @@ class DiffViewState(
      * [applyBlock] runs off the UI thread: it shells out over SSH, and the pane already reads its base on a thread,
      * so a slow server must not freeze the frame the reader is looking at.
      */
+    /**
+     * D throws the block under the view away. Two presses: the first only arms it and says so, because a discard
+     * cannot be undone and a phone keyboard sends a stray key easily. A press on another block re-arms that block.
+     */
+    private fun discardCurrentBlock() {
+        val discard = discardBlock ?: return
+        val d = diff ?: return
+        val b = d.blockAt(top)
+        if (b == null) { message = "put the view on a change (n / N) to discard it"; return }
+        val line = d.anchorOf(b)
+        if (!discardGate.press(line)) { message = discardGate.prompt(line); return }
+        message = "discarding..."
+        Thread {
+            val out = try { discard(line) } catch (e: Throwable) { e.message ?: "failed" }
+            message = applyResultMessage("discard", out)
+            reload()
+        }.start()
+    }
+
     private fun applyCurrentBlock() {
         val apply = applyBlock ?: return
         val d = diff ?: return
@@ -183,6 +213,7 @@ class DiffViewState(
             KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_DPAD_RIGHT -> col = (col + 8).coerceAtMost(maxCol())
             KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_DPAD_LEFT -> col = (col - 8).coerceAtLeast(0)
             KeyEvent.KEYCODE_N -> diff?.nextChange(top, forward = !e.isShiftPressed)?.let { jump(it) }
+            KeyEvent.KEYCODE_D -> if (!e.isCtrlPressed && !e.isAltPressed) discardCurrentBlock()
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> applyCurrentBlock()
         }
         return true
