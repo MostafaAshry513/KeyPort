@@ -435,6 +435,14 @@ when it is stale.
 | PY7 | python_lsp_rows.sh | 240 | asserting | - | - |
 | PYCTL | python_lsp_rows.sh | 245 | control | - | LSP_OFF |
 | QP1 | qa_touch.sh | 515 | asserting | - | - |
+| R-ENC | restore_enc_rows.sh | 126 | manual | - | - |
+| R-ENC | restore_enc_rows.sh | 128 | manual | - | - |
+| R-ENC | restore_enc_rows.sh | 130 | manual | - | - |
+| R-ENC | restore_enc_rows.sh | 143 | manual | - | - |
+| R-ENC | restore_enc_rows.sh | 145 | manual | - | - |
+| R-ENC | restore_enc_rows.sh | 147 | manual | - | - |
+| R-ENC | restore_enc_rows.sh | 156 | manual | - | - |
+| R-ENC | restore_enc_rows.sh | 158 | asserting | - | - |
 | R01 | run_f01_f22.sh | 224 | asserting | - | - |
 | R01 | run_f01_f22.sh | 227 | asserting | - | - |
 | R01a | run_f01_f22.sh | 254 | asserting | - | - |
