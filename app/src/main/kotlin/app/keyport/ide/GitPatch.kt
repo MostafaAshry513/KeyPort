@@ -50,7 +50,10 @@ object GitPatch {
      * Null when no hunk covers [newLine]: the caller then says so and stages nothing, because the wrong answer here
      * stages a change the reader was not looking at.
      */
-    fun hunkIndexForNewLine(hunks: List<GitHunk>, newLine: Int): Int? = hunks.indices.firstOrNull()
+    fun hunkIndexForNewLine(hunks: List<GitHunk>, newLine: Int): Int? =
+        hunks.indexOfFirst { h ->
+            if (h.newCount <= 0) newLine == h.newStart else newLine >= h.newStart && newLine <= h.newStart + h.newCount - 1
+        }.takeIf { it >= 0 }
 
     /**
      * [diff] cut to the hunks whose zero-based index is in [indices], preamble kept and hunk headers unchanged: git
