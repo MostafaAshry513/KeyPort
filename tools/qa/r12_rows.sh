@@ -5,10 +5,13 @@
 # Each step asserts through the accessibility tree (uiautomator dump: tab titles, status bar "Ln x, Col y",
 # toasts) and the server-side file over ssh, and fails if the app died or logcat shows a crash.
 # The fixtures are rewritten on every run (RENAME and FORMAT mutate them), so the rows are re-runnable.
-# Rows: R12PRE R12INSTALL R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT (TypeScript), R12-GO-DIAG R12-GO-DEF (Go).
-# R12-HOVER is measured in lsp_rows.sh: the hover panel is a Text node, so the dump has it. Kotlin (kotlin-language-server) is not covered: see QA_MATRIX R12.
+# Rows: R12PRE R12INSTALL R12-DIAG R12-HOVER R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT (TypeScript), R12-GO-DIAG R12-GO-DEF (Go).
+# R12-DIAG and R12-HOVER were measured in lsp_rows.sh until that script was deleted; both live here now, because
+# they drive the same TypeScript server as R12-DEF and two drivers of one feature disagree later. Kotlin
+# (kotlin-language-server) is not covered: see QA_MATRIX R12.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/welcome.sh"   # welcome_marker / close_welcome_tab
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/r12_hover_pred.sh"   # the R12-HOVER verdict, tested in r12_hover_selftest.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -27,6 +30,8 @@ line()  { txt "$1"; key enter; }                                  # type and sub
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+hovertext() { grep -o 'text="[^"]*(Esc closes)"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//; s/ *(Esc closes)"$//'; }
+pollhover() { for i in $(seq 1 20); do texts "$1" >/dev/null 2>&1; [ -n "$(hovertext "$1")" ] && return 0; sleep 1; done; return 1; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 stln()  { status "$1" | sed -E 's/Ln ([0-9]+),.*/\1/'; }
 stlnr() { local v=""; for i in 1 2 3; do v=$(stln "$1"); [ -n "$v" ] && break; sleep 1; done; echo "$v"; }
@@ -151,7 +156,7 @@ tabtitle(){ texts "$1" >/dev/null 2>&1; grep -oE 'text="(● )?[^"]*\.(ts|py|js|
 # sharding: SHARD_ROWS lists the block tags this run executes (empty = every block, the serial default).
 want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*) return 0;; *) return 1;; esac; }
 anywant() { local t; for t in $1; do want "$t" && return 0; done; return 1; }
-TS_TAGS="R12PRE R12INSTALL R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT"
+TS_TAGS="R12PRE R12INSTALL R12-DIAG R12-HOVER R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT"
 GO_TAGS="R12-GO-DIAG R12-GO-DEF"
 
 # rfile() and close_tab_except() live above the helpers-only return on purpose: the isolated Kotlin arm sources
@@ -268,6 +273,30 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     res R12-RENAME "F2 on twice(3) in c.ts, rename to sum2: the tab goes dirty (dirty tabs=$DR, expect >=1) -> Ctrl+S (second press=$TWICE, dirty after=$D2, expect 0): the file on the server holds function sum2 ($R_NEW) and sum2(3) ($R_CALL), no 'twice' left (count ${R_OLD:-?}). Toasts, evidence only: rename='$RM' (seen=$RN) save='$SM2'" $([ "${DR:-0}" -ge 1 ] && [ "${D2:-1}" = 0 ] && [ "${R_NEW:-0}" -ge 1 ] && [ "${R_CALL:-0}" -ge 1 ] && [ "${R_OLD:-1}" = 0 ] && echo 1 || echo 0) "see r12-rename.png; server tail: $(tail -3 /home/qa/c.ts | tr '\n' '|')"
   fi
 
+  # ===== R12-DIAG and R12-HOVER: moved here from lsp_rows.sh, which is gone with its baseline line =====
+  # The a.ts fixture carries the deliberate type error (const n: number = "x"), so the diagnostic row and the
+  # hover row read the same open file. Both are guarded by want() so a sharded dispatch of one does not pay
+  # for the other, and the file is opened once for whichever is asked for.
+  if want R12-DIAG || want R12-HOVER; then
+    fresh; cshift r; sleep 4; sleep 3; txt "a.ts"; sleep 1; key down; key enter; sleep 25; shot lsp-open
+    if want R12-DIAG; then
+      palcmd "View: Problems"; sleep 3; shot lsp-problems; texts lspx >/dev/null
+      DG=$(grep -c -i 'not assignable\|Type .string' "$OUT/lspx.xml")
+      res R12-DIAG "remote a.ts (const n: number = \"x\") opened over SFTP: the TypeScript server's diagnostic shows in the Problems list (matches $DG)" $([ "$DG" -ge 1 ] && echo 1 || echo 0) "see lsp-problems.png lsp-open.png"
+      key escape; sleep 1
+    fi
+    if want R12-HOVER; then
+      adb shell input tap 995 246; sleep 1; adb shell input tap 225 412; sleep 1; texts lsp-hover0 >/dev/null
+      adb shell input keycombination $ALT 36; sleep 6; shot lsp-hover; pollhover lsp-hover
+      HB=$(hovertext lsp-hover0); HA=$(hovertext lsp-hover)
+      key escape; sleep 1; texts lsp-hover-esc >/dev/null; HE=$(hovertext lsp-hover-esc)
+      # R12-HOVER measured instead of looked at. The panel is a Compose Text node (MainActivity:1315), so the
+      # dump has it. What the dump cannot say is whether the text came from the server, so the predicate
+      # rejects the four strings the app writes when there is nothing to show; the text itself goes in the
+      # evidence for a human.
+      res R12-HOVER "Alt+H on the identifier in a.ts shows the server's type info in the hover panel, and Esc closes it (panel text in the evidence; the predicate rejects Loading.../No info/Hover failed/failed to start and anything under 12 characters)" "$(r12hover_ok "$HB" "$HA" "$HE" && echo 1 || echo 0)" "hover panel: '${HA:-none}'; before Alt+H: '${HB:-none}'; after Esc: '${HE:-none}'; see lsp-hover.png lsp-hover0.xml lsp-hover-esc.xml"
+    fi
+  fi
   # ===== R12-DEF: F12 on mul(2, 3) in c.ts opens the OTHER server file b.ts at the definition =====
   if want R12-DEF; then
     fresh; rfile c.ts; tapup; goto 2; sleep 1; adb shell input keyevent 142; sleep 8; shot r12-def      # F12 = keycode 142 (141 is F11)
@@ -303,7 +332,7 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     res R12-COMP "c.ts, new line, 'o.al' -> popup from the server (r12-comp-before.png) -> Enter commits alpha (status '$LA', expect Ln $LB, Col 8; a plain newline would be Ln $((LB+1)), Col 1)" $(echo "$LA" | grep -q "Ln $LB, Col 8" && echo 1 || echo 0) "see r12-comp-before.png r12-comp-after.png"
   fi
 else
-  for t in R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT; do want $t && res $t "needs ssh + typescript-language-server (prereq failed)" 0 "R12PRE/R12INSTALL failed"; done
+  for t in R12-DIAG R12-HOVER R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT; do want $t && res $t "needs ssh + typescript-language-server (prereq failed)" 0 "R12PRE/R12INSTALL failed"; done
 fi
 # ===== Go leg: the same runner host, gopls instead of typescript-language-server (RemoteLsp.kt:19-20) =====
 if [ "$SSHOK" = 0 ] && [ -n "$GOBIN" ]; then

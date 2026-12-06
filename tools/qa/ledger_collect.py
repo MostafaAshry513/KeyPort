@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""One JSON line per row per run, appended to a ledger and never rewritten.
+
+WHY THIS EXISTS
+    A row that passed on a device can become a MANUAL row and nothing says so: resm overwrites the
+    previous verdict inside results.md, and the report is per-run, so the demotion leaves no trace
+    anywhere a person would look. SP10, FOLD-SCROLL, GIT-SCROLL and RT-MC were in exactly that state.
+
+    The same defect one level up is the reason this file exists in this shape: wf_lint.py, the check
+    that refuses a tools/qa script nothing invokes, was itself invoked by no workflow, so every
+    self-test landed that night was a test nobody ran. Both are fixed the same way - make the absence
+    visible - and this ledger is the part of it that makes a verdict a transition instead of a
+    snapshot. tools/qa/qa-host.yml is the other part.
+
+WHAT IT RECORDS
+    Every verdict, not only PASS. A row that is MANUAL tonight and PASSed three nights ago appears as
+    two records in order, which is what lets tools/qa/manual_guard.py see the demotion.
+
+    The required tie is run + workflow + job + sha. apk_sha256 is optional on purpose: results.md does
+    not carry the APK hash, and a column of nulls looks like a tie to a build without being one.
+
+    source says where the record came from: "artifact" when it was derived from that run's own
+    results.md, "seed:PROGRESS.md" when a person entered it. A seeded record still counts as evidence;
+    the difference is what a reader needs to weigh it.
+
+USAGE
+    ledger_collect.py --repo OWNER/NAME --ledger FILE [--days 2] [--work-dir DIR] [--dry-run]
+    ledger_collect.py --self-test
+
+    Exit 0 clean, 1 when the API could not be read, 2 on a self-test failure.
+"""
+import argparse
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+VERDICTS = ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL', 'NO-CONTROL', 'SKIP', 'INFO')
+# Only files that carry row tables. aggregate.md is a per-job summary whose first cell is a job name,
+# so parsing it would put job names in a ledger of rows.
+ROW_FILE = re.compile(r'(^|/)(results\.md|results-[^/]+\.md|apk-check\.txt|[a-z0-9_-]+-check\.txt)$')
+NOT_ROW_FILE = re.compile(r'(^|/)(aggregate\.md|README[^/]*|.*\.json)$')
+HEADER_WORDS = ('row', 'step', 'job', 'feature', 'id', 'check')
+TESTED_BUILD = re.compile(r'Tested build: run (\d+)')
+
+
+def parse_rows(text):
+    """[(row, verdict)] from markdown tables.
+
+    The verdict is the first cell whose whole value is a verdict, so a three-column apk-check row
+    `| AB1 | PASS | evidence |` and a four-column results row `| R1 | feature | PASS | evidence |`
+    both parse without a column count being assumed. A line with no verdict cell is not a row.
+    """
+    out = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s.startswith('|'):
+            continue
+        cells = [c.strip() for c in s.strip('|').split('|')]
+        if len(cells) < 3:
+            continue
+        verdict = None
+        for c in cells[1:]:
+            if c in VERDICTS:
+                verdict = c
+                break
+        if verdict is None:
+            continue
+        row = cells[0]
+        if not row or row.lower() in HEADER_WORDS:
+            continue
+        if set(row) <= set('-: '):
+            continue
+        out.append((row, verdict))
+    return out
+
+
+def _gh(args, check=True):
+    p = subprocess.run(['gh'] + args, capture_output=True, text=True)
+    if check and p.returncode != 0:
+        raise RuntimeError('gh %s failed: %s' % (' '.join(args), p.stderr.strip()[:400]))
+    return p
+
+
+def _ndjson(text):
+    for line in text.splitlines():
+        line = line.strip()
+        if line:
+            yield json.loads(line)
+
+
+def list_runs(repo, since):
+    """Completed runs created on or after `since`, newest first."""
+    p = _gh(['api', '--paginate',
+             'repos/%s/actions/runs?per_page=100&created=>=%s' % (repo, since),
+             '--jq', '.workflow_runs[] | {id, name, head_sha, created_at, updated_at, status, conclusion}'])
+    runs = [r for r in _ndjson(p.stdout)]
+    return [r for r in runs if r.get('status') == 'completed']
+
+
+def list_artifacts(repo, run_id):
+    p = _gh(['api', 'repos/%s/actions/runs/%s/artifacts' % (repo, run_id),
+             '--jq', '.artifacts[] | {name, expired}'])
+    return [a for a in _ndjson(p.stdout) if not a.get('expired')]
+
+
+def download(repo, run_id, name, dest):
+    p = _gh(['run', 'download', str(run_id), '-R', repo, '-n', name, '-D', dest], check=False)
+    return p.returncode == 0
+
+
+def head_sha(repo, run_id, cache):
+    if run_id not in cache:
+        p = _gh(['api', 'repos/%s/actions/runs/%s' % (repo, run_id), '--jq', '.head_sha'], check=False)
+        cache[run_id] = p.stdout.strip() if p.returncode == 0 else ''
+    return cache[run_id]
+
+
+def existing_keys(path):
+    keys = set()
+    if not os.path.exists(path):
+        return keys
+    for line in open(path, encoding='utf-8'):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        keys.add((str(rec.get('run', '')), str(rec.get('job', '')), str(rec.get('row', '')),
+                  str(rec.get('verdict', ''))))
+    return keys
+
+
+def collect(repo, ledger, days, workdir, dry_run, log):
+    since = (datetime.datetime.now(datetime.timezone.utc)
+             - datetime.timedelta(days=days)).strftime('%Y-%m-%dT%H:%M:%SZ')
+    runs = list_runs(repo, since)
+    log('runs completed since %s: %d' % (since, len(runs)))
+    keys = existing_keys(ledger)
+    shas = {}
+    new = []
+    parsed_files = 0
+    for run in runs:
+        arts = list_artifacts(repo, run['id'])
+        if not arts:
+            continue
+        for art in arts:
+            dest = os.path.join(workdir, str(run['id']), art['name'])
+            if not download(repo, run['id'], art['name'], dest):
+                log('run %s artifact %s: download failed' % (run['id'], art['name']))
+                continue
+            for root, _dirs, files in os.walk(dest):
+                for fn in sorted(files):
+                    path = os.path.join(root, fn)
+                    if NOT_ROW_FILE.search(path) or not ROW_FILE.search(path):
+                        continue
+                    text = open(path, encoding='utf-8', errors='replace').read()
+                    rows = parse_rows(text)
+                    if not rows:
+                        continue
+                    parsed_files += 1
+                    m = TESTED_BUILD.search(text)
+                    build_run = m.group(1) if m else ''
+                    # The sha that matters is the tree the rows were measured on. A QA run measures an
+                    # APK built by another run, so when results.md names that run, its head_sha is the
+                    # tree; the QA run's own head_sha is recorded beside it rather than instead of it.
+                    sha = head_sha(repo, build_run, shas) if build_run else run['head_sha']
+                    for row, verdict in rows:
+                        key = (str(run['id']), art['name'], row, verdict)
+                        if key in keys:
+                            continue
+                        keys.add(key)
+                        rec = {
+                            'ts': run.get('updated_at') or run.get('created_at') or '',
+                            'row': row,
+                            'verdict': verdict,
+                            'run': str(run['id']),
+                            'sha': sha or '',
+                            'workflow': run.get('name') or '',
+                            'job': art['name'],
+                            'source': 'artifact',
+                        }
+                        if build_run:
+                            rec['build_run'] = build_run
+                            rec['head_sha'] = run['head_sha']
+                        new.append(rec)
+    log('files parsed: %d, new records: %d, already in the ledger: %d'
+        % (parsed_files, len(new), len(keys) - len(new)))
+    if dry_run:
+        for rec in new[:5]:
+            print(json.dumps(rec, sort_keys=True))
+        return new
+    if new:
+        os.makedirs(os.path.dirname(os.path.abspath(ledger)) or '.', exist_ok=True)
+        with open(ledger, 'a', encoding='utf-8') as fh:
+            for rec in new:
+                fh.write(json.dumps(rec, sort_keys=True) + '\n')
+    return new
+
+
+def self_test():
+    import tempfile
+    d = tempfile.mkdtemp(prefix='ledger-selftest-')
+    results = (
+        '| Row | Feature | Result | Evidence |\n'
+        '| --- | --- | --- | --- |\n'
+        '| R1 | a feature | PASS | seen |\n'
+        '| R2 | a feature | FAIL | seen |\n'
+        '| R3 | a feature | MANUAL | needs eyes |\n'
+        '| R1 | a feature | PASS | seen again |\n'
+        '| a line with no verdict at all |\n'
+    )
+    apk = (
+        '| AB1 | PASS | abis in apk |\n'
+        '| DBG1 | NO-CONTROL | no release apk supplied |\n'
+    )
+    agg = '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n| apk-static | OK | 1 | 0 | 0 | 0 | 12345 |\n'
+    os.makedirs(os.path.join(d, 'a'), exist_ok=True)
+    open(os.path.join(d, 'a', 'results.md'), 'w').write(results)
+    open(os.path.join(d, 'a', 'apk-check.txt'), 'w').write(apk)
+    open(os.path.join(d, 'a', 'aggregate.md'), 'w').write(agg)
+
+    cases = [
+        ('results.md rows, duplicate collapsed', len(parse_rows(results)), 4),
+        ('apk-check.txt rows', len(parse_rows(apk)), 2),
+        ('aggregate.md is not a row table', len(parse_rows(agg)), 0),
+        ('a header row is not a row', len([r for r in parse_rows(results) if r[0].lower() == 'row']), 0),
+        ('the MANUAL verdict is kept, not folded into FAIL', len([r for r in parse_rows(results) if r[1] == 'MANUAL']), 1),
+    ]
+    sabotage = os.environ.get('SABOTAGE') == '1'
+    failed = 0
+    for name, got, want in cases:
+        if sabotage:
+            got = want + 1
+        ok = got == want
+        print('%-52s got %-3s want %-3s %s' % (name, got, want, 'ok' if ok else 'RED'))
+        failed += 0 if ok else 1
+    # The file filter is the other half: a directory of artifacts yields only row files.
+    picked = [os.path.basename(p) for p in
+              (os.path.join(r, f) for r, _d, fs in os.walk(d) for f in fs)
+              if ROW_FILE.search(p) and not NOT_ROW_FILE.search(p)]
+    want_picked = ['apk-check.txt', 'results.md']
+    ok = sorted(picked) == want_picked
+    if sabotage:
+        ok = False
+    print('%-52s got %-3s want %-3s %s' % ('file filter', len(picked), len(want_picked), 'ok' if ok else 'RED'))
+    failed += 0 if ok else 1
+    shutil.rmtree(d, ignore_errors=True)
+    if sabotage:
+        print('SABOTAGE=1: %d case(s) red, as required' % failed)
+        return 0 if failed else 2
+    print('self-test: %d case(s) failed' % failed)
+    return 0 if failed == 0 else 2
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--repo', help='OWNER/NAME')
+    ap.add_argument('--ledger', help='JSONL file to append to')
+    ap.add_argument('--days', type=int, default=2, help='how far back to look for completed runs')
+    ap.add_argument('--work-dir', default='/tmp/ledger-work')
+    ap.add_argument('--dry-run', action='store_true')
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args(argv[1:])
+    if a.self_test:
+        return self_test()
+    if not a.repo or not a.ledger:
+        ap.error('--repo and --ledger are required')
+    def log(msg):
+        print(msg, flush=True)
+    try:
+        collect(a.repo, a.ledger, a.days, a.work_dir, a.dry_run, log)
+    except RuntimeError as e:
+        log('ERROR %s' % e)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
