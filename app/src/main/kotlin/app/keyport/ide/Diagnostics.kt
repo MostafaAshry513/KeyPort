@@ -48,16 +48,21 @@ object Diagnostics {
     }
 
     /**
-     * [scope] is Doc.scope, which is a TextMate scope ("source.json"), or a bare language id or file extension in
-     * tests ("json", "py", "kt"). It used to be read as a bare id only, so every real file arrived as "source.json",
-     * matched nothing and fell through to emptyList(): Python, JSON and bracket diagnostics never ran in the app.
-     * The id is resolved through [Syntax.langIdFor], which is derived from the same map that produces the scopes.
+     * CONTROL ARM, NOT A FIX: main's check(), verbatim from 60d6b87, with nothing else in this tree changed. It reads
+     * the scope as a bare language id, so "source.json" matches no branch and returns emptyList(). The two end-to-end
+     * rows in DiagnosticsDispatchTest must be RED here. If they are green with the runner in place, they are measuring
+     * Robolectric rather than the dispatch and they are not the proof they claim to be.
      */
-    fun check(text: String, scope: String?): List<Diag> = when (checkerFor(scope)) {
-        "python" -> checkPython(text)
-        "json" -> checkJson(text)
-        "brackets" -> checkBrackets(text)
-        else -> emptyList()
+    fun check(text: String, scope: String?): List<Diag> {
+        val lang = scope?.trim()?.trimStart('.')?.lowercase().orEmpty()
+        return when (lang) {
+            "py", "pyw", "pyi", "python" -> checkPython(text)
+            "json" -> checkJson(text)
+            "kt", "kts", "kotlin", "java", "js", "jsx", "ts", "tsx",
+            "c", "h", "cpp", "cc", "hpp", "cs", "go", "rs", "swift",
+            "php", "rb", "scala", "groovy", "dart" -> checkBrackets(text)
+            else -> emptyList()
+        }
     }
 
     /**
