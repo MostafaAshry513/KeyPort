@@ -40,6 +40,16 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+moved() { # id feature replacement why : the assertion lives in tools/qa/verified_rows.sh now.
+  # A row that cannot fail is worse than no row: it inflates the census with a green that never tested anything.
+  # So the row stays in results.md - deleting it would hide the loss - but it can no longer report PASS, and the
+  # evidence column says which verified_rows.sh row took it over and what it could not see. It still fails on a
+  # crash or a dead app, because those are real whatever the assertion was.
+  local r=MOVED
+  alive || r=FAIL
+  crashed && r=FAIL
+  echo "| $1 | $2 | $r | moved to verified_rows.sh $3 - could not fail here: $4 |" >> "$OUT/results.md"; echo "$1 $r $3 $4"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -225,7 +235,7 @@ res R01 "12 MB file opens via SAF read-only (first lines shown, qq not inserted)
 # F15 markdown preview
 printf '# Title Heading\n\n- item one\n- item two\n\n**bold** text\n' > /tmp/t.md; adb push /tmp/t.md /sdcard/Download/t.md >/dev/null
 saf_open t.md 4; cshift v; sleep 3; shot 55-md; EXACT=$(texts s55 | grep -c '^Title Heading$'); RAW=$(texts s55 | grep -c '# Title Heading')
-res F15 "markdown preview renders heading without '#'" $([ "$EXACT" -gt 0 ] && echo 1 || echo 0) "exact heading nodes $EXACT, raw '# ' nodes $RAW; tab $(texts s55 | grep -c 't.md')"
+moved F16 "markdown preview renders heading without '#'" F16MD "it was labelled F15, so a markdown-preview green counted as snippet coverage; the assertion itself moves unchanged to verified_rows.sh F16MD under F16. exact heading nodes $EXACT, raw '# ' nodes $RAW; tab $(texts s55 | grep -c 't.md')"
 
 # F16 LSP (python): signature help for len(
 printf 'x = 1\n' > /tmp/t.py; adb push /tmp/t.py /sdcard/Download/t.py >/dev/null
@@ -327,7 +337,7 @@ dl crlfl.txt 'line1\r\nline2\r\n'; printf 'caf\xe9\n' > /tmp/cp.txt; adb push /t
 CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 # F05 jedi completion: Ctrl+Space after os.getc
 saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete; key enter; sleep 1
-G=$(texts s80 | grep -c 'os.getcwd'); res F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" $([ "$G" -gt 0 ] && echo 1 || echo 0) "os.getcwd nodes: $G"
+G=$(texts s80 | grep -c 'os.getcwd'); moved F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" "F05 + F05C" "the dump was taken before Enter, so it cannot tell the popup rendering os.getcwd from Enter inserting it; nodes: $G"
 # F11 diagnostics (pyflakes) + Problems list
 saf_open d.py 4; PRE=$(dismiss_welcome s81pre); sleep 8; cshift m; sleep 3; shot 81-problems
 # A problems row renders as "E <line>:<col>  <message>", so the count cannot be satisfied by the source text on screen.
@@ -362,10 +372,10 @@ res F14 "F2 rename symbol renames def and call (greet appears)" $([ "$R" -gt 0 ]
 # F15 snippet tab stops: for<Tab> n<Tab> xs
 snp() { shot "$1"; texts "d$1" >/dev/null; echo "$1: $(grep -o 'Ln [0-9]*, Col [0-9]*' $OUT/d$1.xml | head -1) size $(wc -c < $OUT/d$1.xml)" >> "$OUT/f15-diag.txt"; }; : > "$OUT/f15-diag.txt"
 saf_open snp.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; snp 85a-expanded; txt "n"; sleep 1; snp 85b-typed-n; key tab; sleep 1; snp 85c-second-tab; txt "xs"; sleep 1; snp 85d-typed-xs; shot 85-snippet
-SN=$(texts s85 | grep -c 'for n in xs'); res F15 "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" $([ "$SN" -gt 0 ] && echo 1 || echo 0) "nodes: $SN"
+SN=$(texts s85 | grep -c 'for n in xs'); moved F15 "snippet: for<Tab>, n, Tab, xs gives 'for n in xs:'" "F15S + F15C" "it grepped 'for n in xs' without the colon or the pass line, both of which only the snippet body supplies, so a snippet that never expanded could still match; nodes: $SN"
 # F15 variant B: same keys through `input keyevent` (not `input text`) to tell injection from product; NUL check on the dump
 dl snp2.py '\n'; saf_open snp2.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; adb shell input keyevent 42; sleep 1; snp 86a-B-typed-n; key tab; sleep 1; adb shell input keyevent 52 47; sleep 1; snp 86b-B-typed-xs
-SB=$(texts s86b >/dev/null; grep -c 'for n in xs' $OUT/d86b-B-typed-xs.xml); res F15 "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" $([ "$SB" -gt 0 ] && echo 1 || echo 0) "nodes: $SB; dump bytes $(wc -c < $OUT/d86b-B-typed-xs.xml)"
+moved F15 "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" "none - harness-only, stops counting" "it drives the same feature through input keyevent instead of input text, so it tests the harness's injection path, not the product; nothing replaces it and it must not be read as snippet coverage"
 # F14 format: Alt+Shift+F on x=1 gives x = 1
 dl fmt.py 'x=1\ny  =  2\n'; saf_open fmt.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $ALT $SHIFT 34; sleep 10; shot 87-format; texts s87 >/dev/null; FM=$(grep -c 'x = 1' $OUT/s87.xml)
 res F14 "Alt+Shift+F formats x=1 to x = 1 (in-process formatter)" $([ "$FM" -gt 0 ] && echo 1 || echo 0) "nodes: $FM"
@@ -412,7 +422,7 @@ saf_open crlfl.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "zz"; ctrl s
 BL=$(adb exec-out cat /sdcard/Download/crlfl.txt | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), b'zz' in d)")
 res F19 "local CRLF file edited and saved via SAF keeps CRLF (bare LF, CRLF, zz: $BL)" $([ "${BL%% *}" = "0" ] && echo "$BL" | grep -q True && echo 1 || echo 0) "bytes: $(cut -c1-100 $OUT/crlf-local-bytes.txt)"
 saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sleep 4; CP=$(adb exec-out cat /sdcard/Download/cp.txt | od -An -tx1 | tr -s ' ' | tr '\n' ' ')
-res F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
+moved F19 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" F19W "the fixture's original bytes already contain e9, so a save that wrote nothing passed; verified_rows.sh F19W also requires the typed 0x78 to be on disk, no c3 a9, and the file one byte longer. hex: $CP"
 # R01b viewer go-to-line
 saf_open big12.txt 10; PRE92=$(dismiss_welcome s92pre); ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
 res R01b "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$PRE92" = 0 ] && [ "$BG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")nodes: $BG"
@@ -454,7 +464,7 @@ key esc; sleep 1; cshift h; sleep 2; shot 101-repl-find; txt "hello"; key enter;
 key enter; sleep 5; shot 103-repl-applied; adb shell cat $F > "$OUT/f-after.txt"; HA=$(grep -c HOLA "$OUT/f-after.txt"); HG=$(grep -c hello "$OUT/f-after.txt")
 res R09 "Ctrl+Shift+H hello->HOLA, APPLY writes the file on disk (before hello lines $HB; after HOLA $HA, hello $HG)" $([ "$HB" -gt 0 ] && [ "$HA" -gt 0 ] && [ "$HG" = 0 ] && echo 1 || echo 0) "see 102-repl-plan.png 103-repl-applied.png"
 cshift p; sleep 1; txt "Undo%sLast%sReplace"; sleep 1; key enter; sleep 4; shot 104-repl-undone; adb shell cat $F > "$OUT/f-undo.txt"; cmp -s "$OUT/f-before.txt" "$OUT/f-undo.txt" && UD=1 || UD=0
-res R09 "Undo Last Replace restores f.py byte-for-byte" $UD "cmp before vs undo"
+moved R09 "Undo Last Replace restores f.py byte-for-byte" "R09U + R09PRE" "it compared before against undo without first requiring that the replace changed anything, so a replace that did nothing and an undo of that nothing both passed; verified_rows.sh R09U asserts after != before first"
 
 # ===== v4.7: R08 keymap + terminal Ctrl+K regression (26c) =====
 # Terminal Ctrl+K must reach the shell (readline kill-to-end), not start an editor chord
