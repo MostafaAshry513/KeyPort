@@ -133,7 +133,7 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; sho
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PF1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
-res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro|one|two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
+res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one/two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
 
 
 # ACCEPT-SIDE-BELOW (real row, QA on run 47189600960): the BELOW-caret placement with the IME DOWN

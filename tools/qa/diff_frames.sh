@@ -125,6 +125,9 @@ while [ "$DTRY" -lt 2 ] && [ "$DV" = NOSIGNAL ]; do
   DTRY=$((DTRY+1)); sudo rm -f /home/qa/altd.txt
   slowtxt "echo alpha beta"; sleep 1; for i in 1 2 3 4; do key left; done; alt d; sleep 1; slowtxt "> /home/qa/altd.txt"; sleep 1; key enter; sleep 3; dump dterm; shot dterm-altd
   ALTDTXT=$(sudo cat /home/qa/altd.txt 2>/dev/null | tr -d '\r\n')
+  # A crash or a dead app during the row is the row's own failure, so it can never be excused as NO-SIGNAL.
+  if ! alive; then DV=FAIL; ALTDTXT="$ALTDTXT (the app was not running when the row finished)"; break; fi
+  if crashed; then DV=FAIL; ALTDTXT="$ALTDTXT (a crash is in logcat)"; break; fi
   if has 'working tree vs HEAD' dterm; then DV=FAIL
   elif [ "$ALTDTXT" = alpha ]; then DV=PASS
   elif [ "$ALTDTXT" = "alpha beta" ]; then DV=FAIL

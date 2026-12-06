@@ -223,24 +223,74 @@ jobs:
         run: |
           set +e
           EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh diff_frames.sh apk-static"
-          out=aggregate.md; BAD=0
-          printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n' > $out
-          for j in $EXPECTED; do
-            f="res/results-$j/results.md"
-            if [ ! -s "$f" ]; then printf '| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - |\n' "$j" >> $out; BAD=1; continue; fi
-            P=$(grep -c '| PASS |' "$f"); M=$(grep -c '| MANUAL |' "$f"); F=$(grep -c '| FAIL |' "$f"); NC=$(grep '| MANUAL |' "$f" | grep -c 'NO-SIGNAL\|NO-CONTROL')
-            TB=$(grep -o 'Tested build: run [0-9]*' "$f" | tail -1 | grep -o '[0-9]*$')
-            V=OK
-            if [ "$TB" != "$BUILD_RUN" ]; then V="FAIL (tested build '$TB', expected $BUILD_RUN)"; BAD=1; fi
-            if [ "$F" != 0 ]; then V="FAIL"; BAD=1; fi
-            if [ $((P+M+F)) = 0 ]; then V="FAIL (no rows)"; BAD=1; fi
-            printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$TB" >> $out
-          done
-          f="res/results-qa_touch.sh/results.md"; TT=0; [ -s "$f" ] && TT=$(grep -c '^| [A-Za-z0-9-]* | .* | \(PASS\|FAIL\|MANUAL\) |' "$f")
-          if [ "$TT" != 75 ]; then printf '| qa_touch (monolith) | FAIL (row total %s, expected 75) | - | - | - | - | - |\n' "$TT" >> $out; BAD=1; else printf '| qa_touch (monolith) | OK (75 rows) | - | - | - | - | - |\n' >> $out; fi
-          printf '\nW14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" >> $out
-          cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
-          [ $BAD = 0 ]
+          BAD=0
+          python3 - "$BUILD_RUN" $EXPECTED <<'PY' || BAD=1
+          import sys, os, re
+          build = sys.argv[1]; jobs = sys.argv[2:]
+          VALS = ("PASS", "MANUAL", "FAIL", "NO-SIGNAL")
+
+          def read_rows(path):
+              out = []
+              for l in open(path, errors="replace"):
+                  if not l.startswith("| ") or l.count("|") < 4:
+                      continue
+                  c = [x.strip() for x in l.strip().strip("|").split("|")]
+                  if c[0] in ("Step", "---", "Frame"):
+                      continue
+                  # The result cell is the first cell from the third onwards that is exactly a verdict, so an
+                  # unescaped pipe inside a description or an evidence path cannot shift the columns.
+                  idx = [i for i, x in enumerate(c) if x in VALS and i >= 2]
+                  if not idx:
+                      continue
+                  i = idx[0]
+                  out.append((c[0], "|".join(c[1:i]), c[i], "|".join(c[i + 1:])))
+              return out
+
+          lines = ["| Job | Verdict | PASS | MANUAL | FAIL | NO-SIGNAL | NO-CONTROL | Tested build |",
+                   "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+          bad = 0
+          for j in jobs:
+              f = os.path.join("res", "results-" + j, "results.md")
+              if not os.path.exists(f) or os.path.getsize(f) == 0:
+                  lines.append("| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - | - |" % j)
+                  bad = 1
+                  continue
+              r = read_rows(f)
+              P = sum(1 for x in r if x[2] == "PASS")
+              M = sum(1 for x in r if x[2] == "MANUAL")
+              F = sum(1 for x in r if x[2] == "FAIL")
+              N = sum(1 for x in r if x[2] == "NO-SIGNAL")
+              # NO-CONTROL is computed from this run: a row that carries the marker in its description, or a
+              # MANUAL row whose evidence says the probe could not see what it came to see.
+              NC = sum(1 for x in r if "NO-CONTROL" in x[1] or (x[2] == "MANUAL" and ("NO-SIGNAL" in x[3] or "NO-CONTROL" in x[3])))
+              m = re.search(r"Tested build: run (\d+)", open(f, errors="replace").read())
+              tb = m.group(1) if m else ""
+              v = "OK"
+              if tb != build:
+                  v = "FAIL (tested build '%s', expected %s)" % (tb, build); bad = 1
+              if F:
+                  v = "FAIL"; bad = 1
+              if P + M + F + N == 0:
+                  v = "FAIL (no rows)"; bad = 1
+              lines.append("| %s | %s | %d | %d | %d | %d | %d | %s |" % (j, v, P, M, F, N, NC, tb))
+
+          f = os.path.join("res", "results-qa_touch.sh", "results.md")
+          TT = len(read_rows(f)) if os.path.exists(f) and os.path.getsize(f) else 0
+          if TT != 75:
+              lines.append("| qa_touch (monolith) | FAIL (row total %s, expected 75) | - | - | - | - | - | - |" % TT); bad = 1
+          else:
+              lines.append("| qa_touch (monolith) | OK (75 rows) | - | - | - | - | - | - |")
+
+          lines.append("")
+          lines.append("W14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above."
+                       % ("every pinned job present, same build, zero FAIL" if bad == 0 else "FAIL"))
+          lines.append("NO-SIGNAL is the row's own result cell, so a probe that could not see what it came to see is visible and is never counted as PASS. NO-CONTROL counts rows that carry the marker in their description plus MANUAL rows whose evidence says NO-SIGNAL or NO-CONTROL; it is computed from this run, not carried from a template.")
+          open("aggregate.md", "w").write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          sys.exit(1 if bad else 0)
+          PY
+          cat aggregate.md >> "$GITHUB_STEP_SUMMARY"
+          [ "$BAD" = 0 ]
       - uses: actions/upload-artifact@v4
         if: always()
         with:

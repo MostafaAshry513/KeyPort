@@ -399,13 +399,32 @@ raw nav1b; P1=$(borderblue nav1b ${TH[1]} ${TH[2]} ${TH[3]})
 adb shell input keyevent 136; sleep 1; raw nav1c; P2=$(borderblue nav1c ${TH[1]} ${TH[2]} ${TH[3]})
 P3=0; if [ "${P2:-0}" -le 3 ]; then adb shell input keyevent 136; sleep 1; raw nav1d; P3=$(borderblue nav1d ${TH[1]} ${TH[2]} ${TH[3]}); fi
 res NAV1 "F6 moves focus out of the terminal (blue border $P0 -> $P1, expect >=4 then <=3) and cycles back to it within 3 presses ($P2/$P3; header node $NV0, expect 1)" $([ "$NV0" = 1 ] && [ "${P0:-0}" -ge 4 ] && [ "${P1:-9}" -le 3 ] && { [ "${P2:-0}" -ge 4 ] || [ "${P3:-0}" -ge 4 ]; } && echo 1 || echo 0) "nav1b.xml nav1a.raw nav1b.raw nav1c.raw"
+# NAV2: the View menu's part-navigation entry, found by bounded scrolling instead of by hoping it is above the
+# fold. Portrait used to report NO-SIGNAL when the entry sat below one swipe, which let a skip hide a real
+# question; the search is bounded at 4 swipes and portrait and landscape now fail alike. No red control exists
+# on any build we hold, so this row is a guard: it never counts as proof of anything.
 fresh clear; sleep 1
-tapt nav2a '^View$'; sleep 1
-texts nav2b >/dev/null
-adb shell input swipe 800 900 800 400 300; sleep 1
-texts nav2c >/dev/null
-cat "$OUT/nav2b.xml" "$OUT/nav2c.xml" > "$OUT/nav2u.xml"
-resp NAV2 "View menu lists part navigation with its shortcut on screen (Focus Next Part, F6)" $(grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml" && echo 1 || echo 0) "nav2u.xml"
+NAV2OPEN=0; tapt nav2a '^View$' && NAV2OPEN=1
+NAV2SW=0; NAV2DUMP=nav2b; NAV2NODES=0
+if [ "$NAV2OPEN" = 1 ]; then
+  sleep 1; texts nav2b >/dev/null; cp "$OUT/nav2b.xml" "$OUT/nav2u.xml"
+  NAV2NODES=$(grep -c '<node' "$OUT/nav2b.xml")
+  while [ "$NAV2SW" -lt 4 ] && ! { grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml"; }; do
+    NAV2SW=$((NAV2SW+1))
+    adb shell input swipe 800 900 800 400 300; sleep 1
+    texts "nav2s$NAV2SW" >/dev/null; cat "$OUT/nav2s$NAV2SW.xml" >> "$OUT/nav2u.xml"; NAV2DUMP="$NAV2DUMP nav2s$NAV2SW"
+  done
+  NAV2GEO=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1)
+  if grep -q 'text="Focus Next Part"' "$OUT/nav2u.xml" && grep -q 'F6' "$OUT/nav2u.xml"; then
+    res NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6), found by bounded scrolling" 1 "found in $NAV2DUMP after $NAV2SW swipes at $NAV2GEO; no red control on any build we hold, so this is a guard and not proof of anything"
+  elif [ "${NAV2NODES:-0}" -le 1 ]; then
+    resn NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6)" 0 "the View menu did not open: the first dump holds ${NAV2NODES:-0} nodes, dumps $NAV2DUMP"
+  else
+    res NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6), found by bounded scrolling" 0 "not found after $NAV2SW swipes at $NAV2GEO, dumps $NAV2DUMP"
+  fi
+else
+  resn NAV2 "NO-CONTROL guard: the View menu lists part navigation with its shortcut (Focus Next Part, F6)" 0 "the View menu did not open: the View item was not tappable, see nav2a.xml"
+fi
 adb shell input keyevent 111; sleep 1
 # NAV3: the right-most dropdown (Remote) stays inside the screen (no node past the screen's right edge)
 fresh clear; sleep 1
