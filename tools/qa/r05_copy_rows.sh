@@ -70,7 +70,7 @@ row R05-SEL "copy mode (Ctrl+Shift+M, Up, Home, Space, End, y) puts the selected
   $([ -n "$NODE" ] && [ "$PROMPT" = 0 ] && [ "$CMD" = 0 ] && echo 1 || echo 0) "r05a.png r05b.png r05c.png r05c.xml"
 
 if [ "${COPY_OFF:-0}" = 1 ]; then
-  res COPYCTL "control build (terminal copy off): R05-SEL must go red" $(grep -q 'R05-SEL-CTRL | .*| PASS |' "$OUT/results.md" && echo 0 || echo 1) \
+  res COPYCTL "control build (terminal copy off): R05-SEL must go red" $(grep -q 'R05-SEL-CTRL | .*| PASS |' "$OUT/results.md" && echo 1 || echo 0) \
     "a row that still passes on this build cannot go red on the bug it claims to catch"
 fi
 kill $LCPID 2>/dev/null

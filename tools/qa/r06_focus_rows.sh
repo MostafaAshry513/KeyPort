@@ -110,7 +110,7 @@ row R06-FOCUS "two files in the two panes (AAAFILE at x=$XA, BBBFILE at x=$XB, w
   $([ "$TWO" = 1 ] && [ "$ONRIGHT" = 1 ] && [ "$FOCUSED_CHANGED" -ge 1 ] && [ "$OTHER_CHANGED" = 0 ] && echo 1 || echo 0) "r06a.xml r06b.png r06a-after.txt f06b-after.txt"
 
 if [ "${FOCUS_OFF:-0}" = 1 ]; then
-  res FOCUSCTL "control build (Ctrl+1/Ctrl+2 do not move the focus): R06-FOCUS must go red" $(grep -q 'R06-FOCUS-CTRL | .*| PASS |' "$OUT/results.md" && echo 0 || echo 1) \
+  res FOCUSCTL "control build (Ctrl+1/Ctrl+2 do not move the focus): R06-FOCUS must go red" $(grep -q 'R06-FOCUS-CTRL | .*| PASS |' "$OUT/results.md" && echo 1 || echo 0) \
     "a row that still passes on this build cannot go red on the bug it claims to catch"
 fi
 kill $LCPID 2>/dev/null
