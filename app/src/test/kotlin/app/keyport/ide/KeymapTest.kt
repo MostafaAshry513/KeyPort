@@ -37,6 +37,25 @@ class KeymapTest {
         assertEquals("edit.undo", (r as DispatchResult.Command).id)
     }
 
+    /**
+     * The keymap layer carries only user and multi-chord bindings, so a single-chord default reaches the app
+     * only through dispatchKeyEvent. The old version of this file asked whether the command id existed in
+     * cmdIds and passed while F9 was dead: no case for it existed anywhere. A function key must have a
+     * dispatch case; DebugKeyRouteTest then proves the three debug keys reach their command.
+     */
+    @Test fun everyFunctionKeyDefaultHasADispatchCase() {
+        val src = File("src/main/kotlin/app/keyport/ide/MainActivity.kt").readText()
+        val start = src.indexOf("override fun dispatchKeyEvent")
+        val end = src.indexOf("private val linkHostLazy")
+        assertTrue("dispatchKeyEvent found", start > 0 && end > start)
+        val body = src.substring(start, end)
+        val dead = Keymap.DEFAULTS.map { it.seq.chords[0] }.distinct()
+            .filter { it.key.matches(Regex("f([1-9]|1[0-9]|2[0-4])")) }
+            .filter { !body.contains("KeyEvent.KEYCODE_" + it.key.uppercase()) }
+            .map { it.toString() }
+        assertTrue("default function-key bindings with no dispatch case: $dead", dead.isEmpty())
+    }
+
     @Test fun ctrlShiftSIsSaveAs() {
         val b = Keymap.DEFAULTS.single { it.command == "file.saveAs" }
         assertEquals("file.saveAs", b.command)
