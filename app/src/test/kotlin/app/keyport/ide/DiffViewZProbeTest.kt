@@ -40,4 +40,15 @@ class DiffViewZProbeTest {
         println("PROBE waitForIdle success=${idle.isSuccess} elapsedMs=${System.currentTimeMillis() - t0} error=${idle.exceptionOrNull()?.let { it::class.java.name + ": " + it.message }}")
         println("PROBE end")
     }
+
+    /** Second probe: the smallest real composition. Idle or not, it prints; it asserts nothing. */
+    @Test fun trivialContentIdles() {
+        println("PROBE2 begin")
+        val t0 = System.currentTimeMillis()
+        val set = runCatching { rule.setContent { androidx.compose.material3.Text("x") } }
+        println("PROBE2 setContent success=${set.isSuccess} elapsedMs=${System.currentTimeMillis() - t0} error=${set.exceptionOrNull()?.let { it::class.java.name + ": " + it.message }}")
+        val idle = runCatching { rule.waitForIdle() }
+        println("PROBE2 waitForIdle success=${idle.isSuccess} elapsedMs=${System.currentTimeMillis() - t0} error=${idle.exceptionOrNull()?.let { it::class.java.name + ": " + it.message }}")
+        println("PROBE2 end")
+    }
 }
