@@ -39,6 +39,10 @@ class S7Test {
 
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    /** Names the idling terms at T+40s. See KpIdle. */
+    @Before
+    fun kpIdleWatch() = KpIdle.watch(rule, "S7Test")
+
     /**
      * Print-only: what the prefix left running. Robolectric resets the looper and its shadows between classes but it
      * does not kill threads, so a leaked thread would be invisible at every class boundary and would re-arm itself

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import org.junit.Assert.*
+import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +36,10 @@ class S8Test {
     }
 
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
+
+    /** Names the idling terms at T+40s. See KpIdle. */
+    @Before
+    fun kpIdleWatch() = KpIdle.watch(rule, "S8Test")
 
     @Test fun compactFindBarIsOneTightRow() {
         rule.setContent { Box(Modifier.width(800.dp)) { FindBarView("foo", true, "1/2", false, false, null, true) } }
