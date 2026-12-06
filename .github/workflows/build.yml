@@ -138,9 +138,10 @@ jobs:
           # never existed. The only way to know a run was truncated is to say how big a whole one is.
           # 66 is the count of TEST-*.xml in run 47633225363's own unit-test-reports artifact, which is the same glob this
           # script reads, so the constant carries its population and can be re-derived from that run at any time.
-          # 68 on this branch, and deliberately: 67 classes as measured in run 47658045573 plus S14IdleProbeTest, which
-          # is the one class this branch adds. A number that is not the run's own population would make this check pass
-          # or fail for the wrong reason, so it is written here as a fact about this branch, not adjusted afterwards.
+          # 69 on this branch, and deliberately: 67 classes as measured in run 47658045573, plus the two classes this
+          # branch adds - S14IdleProbeTest, the looper probe, and S14bComposeProbeTest, the composition probe. A number
+          # that is not the run's own population would make this check pass or fail for the wrong reason, so it is
+          # written here as a fact about this branch, not adjusted afterwards.
           EXPECTED_CLASSES = 69
           rows = []
           for path in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml'):
@@ -177,24 +178,29 @@ jobs:
           # THE CENSUS DOES NOT READ system-out BY DEFAULT, and the probe's whole payload lives there. Measuring and then
           # throwing the measurement away is the same defect as a step that cannot fail, one layer in: so the probe's
           # stdout is pulled out of its own XML and printed here, where the summary carries it.
+          # Matched on 'Probe' rather than on one class name, and reported one file at a time: a single-name match meant
+          # a second probe class would never be printed, and a global PROBE_EMPTY check would stay silent because the
+          # first probe had already made the list non-empty. Each probe class gets its own section and its own emptiness
+          # check, so a silent probe cannot hide behind a talkative one.
           probe_paths = [p for p in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')
-                         if 'S14IdleProbeTest' in p]
-          probe_lines = []
+                         if 'Probe' in p]
           for probe_path in probe_paths:
-              for out in ET.parse(probe_path).getroot().iter('system-out'):
+              probe_root = ET.parse(probe_path).getroot()
+              probe_class = probe_root.get('name') or probe_path
+              probe_lines = []
+              for out in probe_root.iter('system-out'):
                   for line in (out.text or '').splitlines():
                       if line.startswith('KPPROBE'):
                           probe_lines.append(line)
-          if probe_paths:
               print()
-              print('### Probe output, S14IdleProbeTest')
+              print(f'### Probe output, {probe_class}')
               print()
               print('```')
               for line in probe_lines:
                   print(line)
               print('```')
               if not probe_lines:
-                  print('**PROBE_EMPTY: S14IdleProbeTest ran and printed no KPPROBE lines, so nothing was measured.**')
+                  print(f'**PROBE_EMPTY: {probe_class} ran and printed no KPPROBE lines, so nothing was measured.**')
           print()
           never_ran = sorted(set(EXPECTED) - {n for n, _, _, _, _ in rows})
           if len(rows) < EXPECTED_CLASSES or never_ran:
