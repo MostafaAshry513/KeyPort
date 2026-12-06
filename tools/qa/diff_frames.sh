@@ -5,6 +5,7 @@
 # that .github/workflows/qa-diff.yml prepares: HEAD committed, worktree edited. Frames land in $OUT, and every
 # frame also gets an assertion in $OUT/results.md from the uiautomator dump, so a frame that never opened fails.
 APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide
+. "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Frame | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -37,7 +38,7 @@ crashed(){
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  echo "| $1 | $2 | $r | $(cell "$4") |" >> "$OUT/results.md"; echo "$1 $r $4"; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -260,7 +261,8 @@ fitrows() { uirows "$OUT/$1.xml" fit; }
 # What the app was running at each capture, so a row-height claim can be checked against real density and scale.
 # sp->px is not linear on Android 14+ (nonlinear font scaling), so floor(18.sp) at 1.3 or 1.5 must be read from the
 # dump pitch, not computed from the scale. INFO rows are never PASS.
-envinfo() { echo "| ENV-$1 | density $(adb shell wm density | tr -d '\r' | tr '\n' ' ')| INFO | sdk $(adb shell getprop ro.build.version.sdk | tr -d '\r'), font_scale $(adb shell settings get system font_scale | tr -d '\r'), $(uirows "$OUT/$2.xml" geom | tr -d '\r' | sed 's/^/header_bottom footer_top L pitch n: /') |" >> "$OUT/results.md"; }
+envinfo() { local ev; ev="sdk $(adb shell getprop ro.build.version.sdk | tr -d '\r'), font_scale $(adb shell settings get system font_scale | tr -d '\r'), $(uirows "$OUT/$2.xml" geom | tr -d '\r' | sed 's/^/header_bottom footer_top L pitch n: /')"
+  echo "| ENV-$1 | density $(adb shell wm density | tr -d '\r' | tr '\n' ' ')| INFO | $(cell "$ev") |" >> "$OUT/results.md"; }
 openfile scroll.txt; diffopen rh10-rows
 envinfo 1.0 rh10-rows
 N10=$(nrows rh10-rows)
@@ -297,7 +299,7 @@ if [ -f "$BASEF" ]; then
   CHROME=$(python3 -c "import sys; hb,ft,l,bhb,bft,bl=map(int,sys.argv[1:]); print(1 if abs(hb-bhb)<=2 and abs(ft-bft)<=2 and abs(l-bl)<=2 else 0)" "$HB10" "$FT10" "$L10" "$BHB" "$BFT" "$BL")
   res DLAND "landscape chrome is unchanged against the baseline dump (header bottom, footer top and list height within 2 px) and at 1.0, 1.3 and 1.5 the drawn rows n == floor(L / P); the count may drop from 18 to 17 because 18 was the row the footer cut" $([ "$CHROME" = 1 ] && [ "$GOK" = 1 ] && has 'Esc close' rh10-rows && has 'Ctrl+R refresh' rh10-rows && echo 1 || echo 0) "$GEOMTXT; baseline: header bottom $BHB, footer top $BFT, list $BL; chrome unchanged: $([ "$CHROME" = 1 ] && echo yes || echo no)"
 else
-  echo "| DLAND | landscape chrome unchanged against a baseline dump, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
+  echo "| DLAND | landscape chrome unchanged against a baseline dump, and n == floor(L / P) at 1.0, 1.3 and 1.5 | MANUAL | $(cell "no tools/qa/diff_land_baseline.txt, so the chrome comparison did not run; geometry: $([ "$GOK" = 1 ] && echo ok || echo WRONG); $GEOMTXT") |" >> "$OUT/results.md"; echo "DLAND MANUAL no baseline"
 fi
 key esc; sleep 1
 adb shell settings put system font_scale 1.0; sleep 4
