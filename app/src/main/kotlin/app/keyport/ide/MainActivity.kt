@@ -3790,8 +3790,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (!ans.trim().equals("yes", ignoreCase = true)) { toast("Cancelled"); return@promptInput }
             Thread {
                 try {
-                    val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                    if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
+                    val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                    if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                     val rel = path.removePrefix(root).trimStart('/')
                     val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
                     val out = git.discard(root, path, !inHead)
@@ -3859,8 +3859,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** `git show HEAD:file` split in lines; empty for a file git does not know yet (every line shows as added); null outside a repo. */
     private fun loadGitBase(path: String): List<String>? {
         val dir = path.substringBeforeLast('/')
-        val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
-        if (!root.startsWith("/")) return null
+        val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+        if (root == null) return null
         val rel = path.removePrefix(root.trimEnd('/') + "/")
         val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
         if (!inHead) return emptyList()
@@ -3902,8 +3902,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
-                if (!root.startsWith("/")) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+                if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val rel = full.removePrefix(root.trimEnd('/') + "/")
                 val name = full.substringAfterLast('/')
                 val state = if (!staged) DiffViewState(
@@ -3939,8 +3939,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     /** HEAD's text for [path] on the server, as [DiffBase] answers it. Runs off the UI thread, so it may block on the session. */
     private fun remoteHead(path: String): DiffBase {
         val dir = path.substringBeforeLast('/')
-        val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
-        if (!root.startsWith("/")) return DiffBase.Unavailable("Not a git repository: $dir")
+        val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+        if (root == null) return DiffBase.Unavailable("Not a git repository: $dir")
         val rel = path.removePrefix(root.trimEnd('/') + "/")
         val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
         if (!inHead) return DiffBase.NotInHead
@@ -3953,8 +3953,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
+                val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val hs = git.hunks(root, path)
                 val rows = hs.map { h ->
                     val tag = when (h.kind) { 'a' -> "added ${h.newCount}"; 'd' -> "deleted ${h.oldCount}"; else -> "changed ${h.newCount}" }
@@ -3970,8 +3970,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val line = (editor?.cursor?.leftLine ?: 0) + 1
         Thread {
             try {
-                val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
+                val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val b = git.blameLine(root, path, line)
                 runOnUiThread { toast(if (b == null) "No blame for line $line" else "${b.hash} ${b.author} ${b.date}: ${b.summary}") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
@@ -3983,8 +3983,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                gitRoot = remoteFs.exec("git -C ${shq(remoteFs.cwd)} rev-parse --show-toplevel 2>&1").trim()
-                if (!gitRoot.startsWith("/")) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
+                val root0 = repoRootOf(remoteFs.exec(toplevelCommand(remoteFs.cwd)))
+                if (root0 == null) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
+                gitRoot = root0
                 val br = git.branch(remoteFs.cwd)
                 var skipped = emptyList<String>()
                 val ch = git.status(remoteFs.cwd) { skipped = it }
