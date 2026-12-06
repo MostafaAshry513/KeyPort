@@ -3507,9 +3507,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         res.exceptionOrNull()?.let { android.util.Log.w("KeyPort", "format failed for $uri", it) }
         runOnUiThread {
             res.exceptionOrNull()?.let { toast("Format failed: ${it.message ?: it.javaClass.simpleName}"); return@runOnUiThread }
-            if (edits.isEmpty()) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
+            val out = LspFeatures.applyFormat(text, edits)
+            if (out == null) { toast("Nothing to format (or no formatter)"); return@runOnUiThread }
             val applied = Fresh.ifUnchanged(text, doc.content.toString()) {
-                val out = LspFeatures.applyEdits(text, edits)
                 if (out != text) { doc.content.replace(0, doc.content.length, out); toast("Formatted") }
             }
             if (applied == null) toast("Not formatted: the file changed while formatting. Run it again")
@@ -3522,8 +3522,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                 val we = kotlinx.coroutines.runBlocking { f.rename(uri, l, c, n) }
                 val plan = LspFeatures.renamePlan(we, uri)
                 val ed = plan.current
+                val renamed = LspFeatures.applyRename(snap, we, uri)
                 runOnUiThread {
-                    if (ed.isNullOrEmpty()) { toast("Rename not possible here"); return@runOnUiThread }
+                    if (ed.isNullOrEmpty() || renamed == null) { toast("Rename not possible here"); return@runOnUiThread }
                     if (plan.otherFiles.isNotEmpty()) {
                         val names = plan.otherFiles.take(3).joinToString { it.substringAfterLast('/') } +
                             if (plan.otherFiles.size > 3) " and ${plan.otherFiles.size - 3} more" else ""
@@ -3531,8 +3532,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         return@runOnUiThread
                     }
                     val applied = Fresh.ifUnchanged(snap, doc.content.toString()) {
-                        val out = LspFeatures.applyEdits(snap, ed)
-                        doc.content.replace(0, doc.content.length, out)
+                        doc.content.replace(0, doc.content.length, renamed)
                         toast("Renamed (${ed.size} edits)")
                     }
                     if (applied == null) toast("Rename not applied: the file changed meanwhile. Run it again")
