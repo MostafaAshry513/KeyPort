@@ -1,0 +1,12 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/Pal.kt b/app/src/main/kotlin/app/keyport/ide/Pal.kt
+index 78234d8..a690d5c 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Pal.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Pal.kt
+@@ -14,7 +14,6 @@ object Pal {
+         "darcula" to P(0xFF1E1F22, 0xFF2B2D30, 0xFF252629, 0xFF393B40, 0xFF2E436E, 0xFFFFFFFF, 0xFFDFE1E5, 0xFFB0B3B8, 0xFF9DA0A8),
+         "ayu-dark" to P(0xFF0A0D13, 0xFF131721, 0xFF0D1017, 0xFF232834, 0xFF253A55, 0xFFFFFFFF, 0xFFCBCCC6, 0xFFB3B1AD, 0xFF8A92A3),
+         "solarized_dark" to P(0xFF00212B, 0xFF002B36, 0xFF073642, 0xFF0F4A59, 0xFF14566A, 0xFFFDF6E3, 0xFF93A1A1, 0xFF839496, 0xFF7C9099),
+-        "quietlight" to P(0xFFF5F5F5, 0xFFE8E8E8, 0xFFEFEFEF, 0xFFCFCFCF, 0xFFBFD3F2, 0xFF000000, 0xFF2A2A2A, 0xFF4A4A4A, 0xFF666666),
+     )
+ 
+     var name by mutableStateOf("darcula")

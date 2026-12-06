@@ -1,0 +1,13 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/Syntax.kt b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+index 8aab1cc..cecea16 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Syntax.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Syntax.kt
+@@ -21,7 +21,7 @@ object Syntax {
+     // palette (Pal.table) and the theme files in assets all have to name the same four themes. A second
+     // copy here is how the editor and the chrome end up on different themes with nothing thrown.
+     val themes = Settings.THEMES
+-    val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark")
++    val darkThemes = setOf("darcula", "ayu-dark", "solarized_dark", "monokai")
+ 
+     private val extToScope = mapOf(
+         "py" to "source.python", "pyw" to "source.python",
