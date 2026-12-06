@@ -22,7 +22,7 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 | F10 line commands, wrap, zoom | move/duplicate/delete/indent, Ctrl+D, wrap, zoom | y | - | - | F10 x3, EF01-EF03, EF06, EF07, EF09, EF10 |
 | F11 diagnostics + Problems | pyflakes squiggle, Ctrl+Shift+M | y | - | - | F11, EF14 |
 | F12 git on the server | status list, diff, commit output | y | - | y | F13 (git status row) |
-| F13 extra grammars | colours per language | - | - | - | none (visual only) |
+| F13 extra grammars | colours per language, and a missing grammar file named rather than silently dropped | y | - | - | F13ABSENT (with the two mutation controls: grammars-absent.patch and grammars-missing-grammar.patch delete the index and one grammar file it points at; the intact branch is their control) |
 | F14 Python LSP | hover, definition, rename, format | y | - | - | F14 x3 |
 | F15 snippets with tab stops | for<Tab>, stops, Esc | y | - | - | F15 x2 |
 | F16 markdown preview | Ctrl+Shift+V renders | y | - | - | F15 (md preview row) |
