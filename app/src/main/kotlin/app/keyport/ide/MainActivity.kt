@@ -3237,7 +3237,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** The language client for a tab: pylsp for Python, else the server-side one for its language (started on first use). Call off the UI thread. */
     private fun clientFor(doc: Doc, explicit: Boolean = true): LspClient? {
         val lang = if (doc.scope == "source.python") null else (if (doc.remote != null) RemoteLangs.forScope(doc.scope) else null)
-        return if (lang == null) ensureLsp() else ensureRemoteLsp(doc, lang, explicit)
+        return if (lang == null) null else ensureRemoteLsp(doc, lang, explicit) // QA mutation python-lsp-off: no Python language client
     }
 
     private val remoteLspFailedAt = HashMap<String, Long>()

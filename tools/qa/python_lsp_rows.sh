@@ -95,7 +95,7 @@ res() { # id feature ok evidence
 ROWN=0; ROWPASS=0
 row() { # id feature ok evidence  (LSP_OFF=1 inverts: the control build must fail every row)
   ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
-  if [ "${LSP_OFF:-0}" = 1 ]; then
+  if [ "${LSP_OFF:-1}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: Python LSP off]" 0 "$4"; else res "$1-CTRL" "$2 [control build: Python LSP off]" 1 "$4"; fi
   else res "$1" "$2" "$3" "$4"; fi
 }
@@ -215,7 +215,7 @@ logtail | grep -q 'lsp: ready' && READY=yes || READY=no
 row PY7 "cold start, then the first request is the hover: it answers (docstring shown: $([ "$WOK" = 0 ] && echo yes || echo no)) and the server logged: ${LT:-nothing}" \
   "$(py7_ok "$WOK" "$READY")" "py7b.xml; KeyPort lsp log lines: ${LT:-none}"
 
-if [ "${LSP_OFF:-0}" = 1 ]; then
+if [ "${LSP_OFF:-1}" = 1 ]; then
   CTRL_OK=1; [ "$ROWPASS" = 0 ] || CTRL_OK=0
   res PYCTL "control build (Python LSP off): all $ROWN F14 rows must go red (they passed: $ROWPASS)" $CTRL_OK \
     "each row above is inverted; a row that still passes on this build cannot go red on the bug it claims to catch"
