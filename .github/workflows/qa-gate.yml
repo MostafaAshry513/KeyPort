@@ -14,6 +14,8 @@ on:
       - 'tools/qa/qa_features.sh'
       - 'tools/qa/qa_touch.sh'
       - 'tools/qa/pty_rows.sh'
+      - 'tools/qa/QA_MATRIX.md'
+      - 'tools/qa/doc_rows_check.py'
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -26,6 +28,21 @@ on:
         type: string
 
 jobs:
+  docs:
+    # Static, no emulator: the matrix and the scripts must name the same rows. A doc id with no row in any
+    # script fails this job - QA_MATRIX claimed "F19 x2" for a byte-exact save while no F19 row existed.
+    # The reverse direction is reported, not enforced, until the census inventory file lands; a row nobody
+    # documents is the same disease with the opposite sign, and it is named in the log either way.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every row id in the matrix is declared by a script
+        run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction doc
+      - name: Rows that no document names (reporting until the census inventory exists)
+        continue-on-error: true
+        run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction rows
+
   features:
     runs-on: ubuntu-latest
     timeout-minutes: 120
