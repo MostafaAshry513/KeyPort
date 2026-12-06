@@ -65,7 +65,9 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   local ok=1
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
   sleep 1
-  if [ "$ok" != 0 ]; then res BOOT 'app reached an editor status line within 30 s of start' 0 "no 'Ln N, Col' in $OUT/boot.xml; every row after this one ran against a boot that never completed"; fi
+  if [ "$ok" != 0 ]; then res BOOT 'app reached an editor status line within 30 s of start' 0 "no 'Ln N, Col' in $OUT/boot.xml; every row after this one ran against a boot that never completed"
+    echo "r12: the app never reached an editor status line - stopping the leg instead of blaming the feature" >&2
+    exit 2; fi
   return $ok; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -134,6 +136,35 @@ anywant() { local t; for t in $1; do want "$t" && return 0; done; return 1; }
 TS_TAGS="R12PRE R12INSTALL R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT"
 GO_TAGS="R12-GO-DIAG R12-GO-DEF"
 
+# rfile() and close_tab_except() live above the helpers-only return on purpose: the isolated Kotlin arm sources
+# this file with R12_HELPERS_ONLY=1 and calls rfile(), and a definition after the return is a command-not-found
+# that the arm would have reported as the app failing to focus.
+close_tab_except() { # $1 = the tab to keep; close the bootstrap untitled.txt tab so it stops polluting tabtitle
+  texts tabx >/dev/null 2>&1
+  local xy
+  xy=$(python3 - "$OUT/tabx.xml" "$1" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); keep=sys.argv[2]
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if d and b and d.group(1).startswith('Close tab') and keep not in d.group(1):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+) || return 0
+  adb shell input tap $xy; sleep 2
+}
+rfile() { ctrl n; sleep 2
+  if ! ensure_editor_focus; then
+    res "RFILE-FOCUS-$1" "editor focus before the gated Ctrl+Shift+R for $1" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
+    echo "r12: no editor focus before Ctrl+Shift+R for $1 (focus=$FOCUS_SEEN) - stopping the arm instead of blaming the feature" >&2
+    exit 2
+  fi
+  res "RFILE-FOCUS-$1" "editor focus before the gated Ctrl+Shift+R for $1" 1 "focus=$FOCUS_SEEN from the app's dpad-key line"
+  cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8
+  close_tab_except "$1"
+  return 0; }
+
 # Shared helpers only, used by the isolated Kotlin red/green/control row.
 [ "${R12_HELPERS_ONLY:-0}" = 1 ] && return 0
 
@@ -184,31 +215,6 @@ fi
 # Ctrl+N (newDoc, MainActivity.kt:1953/:4259), move focus with a tap taken from the dump's own bounds, and prove
 # it from the dpad-key line before pressing the chord. Returns nonzero and writes a FAIL row when the proof
 # fails, instead of pressing into a leg that will fail for a reason the results cannot show.
-close_tab_except() { # $1 = the tab to keep; close the bootstrap untitled.txt tab so it stops polluting tabtitle
-  texts tabx >/dev/null 2>&1
-  local xy
-  xy=$(python3 - "$OUT/tabx.xml" "$1" <<'PYX'
-import re,sys
-x=open(sys.argv[1],errors='ignore').read(); keep=sys.argv[2]
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    if d and b and d.group(1).startswith('Close tab') and keep not in d.group(1):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
-) || return 0
-  adb shell input tap $xy; sleep 2
-}
-rfile() { ctrl n; sleep 2
-  if ! ensure_editor_focus; then
-    res RFILE-FOCUS "editor focus before the gated Ctrl+Shift+R" 0 "focus=$FOCUS_SEEN from the app's dpad-key line; the chord would have been swallowed"
-    return 1
-  fi
-  res RFILE-FOCUS "editor focus before the gated Ctrl+Shift+R" 1 "focus=$FOCUS_SEEN from the app's dpad-key line"
-  cshift r; sleep 4; txt "$1"; sleep 1; key down; key enter; sleep 8
-  close_tab_except "$1"
-  return 0; }
-
 if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
 
   # ===== R12-OUTLINE: documentSymbols from the server for c.ts. The palette is a Compose canvas: its rows show in
