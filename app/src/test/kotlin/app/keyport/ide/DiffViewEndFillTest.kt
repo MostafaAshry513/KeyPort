@@ -1,6 +1,7 @@
 package app.keyport.ide
 
 import android.view.KeyEvent
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,9 +21,18 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DiffViewEndFillTest {
+    /**
+     * Every state this class builds starts a worker that is never stopped, so a class run leaves one live thread per
+     * construction behind for whatever class runs next. The assertions here need the diff, not the worker, so each
+     * state is stopped when its test ends: that is the one variable this file adds, for the k=17 experiment.
+     */
+    private val built = ArrayList<DiffViewState>()
+
+    @After fun stopTheWorkers() { built.forEach { it.dispose() }; built.clear() }
+
     private fun state(lines: Int): DiffViewState {
         val body = (1..lines).joinToString("\n") { "page %03d".format(it) } + "\n"
-        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body })
+        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text("") }, { body }).also { built += it }
         val deadline = System.currentTimeMillis() + 5000
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
         return st
@@ -65,7 +75,7 @@ class DiffViewEndFillTest {
     @Test fun aChangeJumpReachesAChangeInsideTheFinalWindow() {
         val base = (1..60).joinToString("\n") { "page %03d".format(it) } + "\n"
         val buf = base.replace("page 005\n", "page 005 changed\n").replace("page 055\n", "page 055 changed\n")
-        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
+        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf }).also { built += it }
         val deadline = System.currentTimeMillis() + 5000
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
         val n = st.diff!!.rows.size
@@ -86,7 +96,7 @@ class DiffViewEndFillTest {
         var base = (1..80).joinToString("\n") { "page %03d".format(it) } + "\n"
         var buf = base
         for (n in intArrayOf(5, 25, 45, 65)) buf = buf.replace("page %03d\n".format(n), "page %03d changed\n".format(n))
-        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf })
+        val st = DiffViewState("paging.txt", "paging.txt", { DiffBase.Text(base) }, { buf }).also { built += it }
         val deadline = System.currentTimeMillis() + 5000
         while (st.diff == null && System.currentTimeMillis() < deadline) Thread.sleep(10)
         return st
