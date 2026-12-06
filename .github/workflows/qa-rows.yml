@@ -121,3 +121,108 @@ jobs:
         if: always()
         run: |
           { echo '## R06 split focus'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat r06-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # UX2: the bars and the menu bar. UX2-EXITS asserts the Close node is present before the tap, gone
+  # after it, and the caret moved a line - without the first condition a build with no palette at all
+  # would pass, because the tap lands on nothing.
+  ux2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get debug APK from the build run
+        uses: actions/github-script@v7
+        id: dl
+        with:
+          script: |
+            const fs = require('fs');
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            let a = null, build = null;
+            for (let i = 0; i < 120 && !a; i++) {
+              build = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              if (build.data.name !== 'Build debug APK') throw new Error(`run ${runId} is not a Build debug APK run`);
+              if (build.data.status === 'completed' && build.data.conclusion !== 'success') {
+                throw new Error(`build run ${runId} finished ${build.data.conclusion}`);
+              }
+              const arts = await github.rest.actions.listWorkflowRunArtifacts({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
+              a = arts.data.artifacts.find(x => x.name === 'KeyPort-debug-apk' && !x.expired) || null;
+              if (!a) await new Promise(r => setTimeout(r, 5000));
+            }
+            if (!a) throw new Error('KeyPort-debug-apk artifact never appeared in build run');
+            const z = await github.rest.actions.downloadArtifact({
+              owner: context.repo.owner, repo: context.repo.repo,
+              artifact_id: a.id, archive_format: 'zip' });
+            fs.writeFileSync('apk.zip', Buffer.from(z.data));
+            core.setOutput('run', runId);
+      - run: unzip -o apk.zip -d apk && ls -la apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      - name: Run ux2_rows on the pinned APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/ux2_rows.sh apk/app-debug.apk ux2-out
+
+      - name: Anchor the results to the tested build
+        if: always()
+        run: |
+          f=ux2-out/results.md
+          if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-ux2_rows.sh
+          path: ux2-out/
+          if-no-files-found: warn
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## UX2 bars and menu bar'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat ux2-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
