@@ -28,18 +28,6 @@ class MarkdownBenchTest {
         return sb.toString()
     }
 
-    private fun medianMs(runs: Int, body: () -> Int): Pair<Double, Int> {
-        val times = ArrayList<Double>(runs)
-        var out = 0
-        for (i in 0 until runs) {
-            val t0 = System.nanoTime()
-            out = body()
-            times.add((System.nanoTime() - t0) / 1_000_000.0)
-        }
-        times.sort()
-        return times[times.size / 2] to out
-    }
-
     @Test
     fun bench() {
         val src = fixture()
@@ -51,21 +39,41 @@ class MarkdownBenchTest {
             Markdown.parseTail(Markdown.parseHead(src, headCut))
         }
 
-        val (fullMs, fullBlocks) = medianMs(7) { Markdown.parse(src).size }
-        val (headMs, headBlocks) = medianMs(7) { Markdown.parseHead(src, headCut).blocks.size }
-        val (splitMs, splitBlocks) = medianMs(7) {
+        // Interleaved, not one path then the other: measured in blocks, the second path runs on a hotter JIT and looks
+        // faster for that reason alone. Alternating gives both paths the same warm-up progression.
+        val fullTimes = ArrayList<Double>(7)
+        val headTimes = ArrayList<Double>(7)
+        val tailTimes = ArrayList<Double>(7)
+        var fullBlocks = 0
+        var splitBlocks = 0
+        repeat(7) {
+            var t0 = System.nanoTime()
+            fullBlocks = Markdown.parse(src).size
+            fullTimes.add((System.nanoTime() - t0) / 1_000_000.0)
+
+            t0 = System.nanoTime()
             val h = Markdown.parseHead(src, headCut)
+            headTimes.add((System.nanoTime() - t0) / 1_000_000.0)
+
+            t0 = System.nanoTime()
             val t = Markdown.parseTail(h)
-            t.headBlocks.size + t.blocks.size
+            tailTimes.add((System.nanoTime() - t0) / 1_000_000.0)
+            splitBlocks = t.headBlocks.size + t.blocks.size
         }
+        fullTimes.sort(); headTimes.sort(); tailTimes.sort()
+        val fullMs = fullTimes[fullTimes.size / 2]
+        val headMs = headTimes[headTimes.size / 2]
+        val tailMs = tailTimes[tailTimes.size / 2]
+        val splitMs = headMs + tailMs
 
         // The split must still describe the same document, or the timing means nothing.
         assertEquals("split produces the same block count as one pass", fullBlocks, splitBlocks)
 
         println(
             "BENCH bytes=${src.length} blocks=$fullBlocks head_cut=$headCut " +
-                "full_median_ms=%.1f head_median_ms=%.1f split_median_ms=%.1f tail_only_ms=%.1f split_over_full=%.2f"
-                    .format(fullMs, headMs, splitMs, splitMs - headMs, splitMs / fullMs)
+                "full_median_ms=%.1f head_median_ms=%.1f tail_only_ms=%.1f split_median_ms=%.1f split_over_full=%.2f " +
+                "(interleaved, medians of 7, head and tail timed separately)"
+                    .format(fullMs, headMs, tailMs, splitMs, splitMs / fullMs)
         )
     }
 }
