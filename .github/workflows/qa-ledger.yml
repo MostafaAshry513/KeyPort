@@ -1,0 +1,122 @@
+name: QA ledger
+
+# WHY THIS EXISTS
+#   A verdict only exists for as long as its run's artifacts are retained. resm then overwrites it inside
+#   results.md, so a row that PASSed on a device and is a MANUAL row tonight leaves no trace anywhere a
+#   person would look. This job is the trace: once a night it reads every completed run's own results.md,
+#   writes one JSON line per row per run to tools/qa/ledger.jsonl on the qa-ledger branch, and then runs
+#   tools/qa/manual_guard.py against that ledger.
+#
+#   The same defect one level up is why the guard exists at all: wf_lint.py, the check that refuses a
+#   tools/qa script nothing invokes, was itself invoked by no workflow, so every self-test landed that
+#   night was a test nobody ran. Both are the same rule - make the absence visible - and this is the
+#   half that keeps a verdict from disappearing when the artifacts expire.
+#
+# WHAT IT DOES NOT DO
+#   It does not decide whether the app works. Every record here says what a row reported on a device;
+#   a ledger of PASS rows is not a green build, and this job never writes a verdict of its own.
+#
+# APPEND ONLY
+#   Records are appended and never rewritten. A row that changes verdict appears as two lines in time
+#   order, which is exactly what makes a demotion a transition instead of an absence. Re-running the job
+#   is safe: a record already in the ledger is not written twice (run + job + row + verdict).
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: How far back to look for completed runs
+        default: '2'
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: qa-ledger
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the ledger branch, creating it the first time
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config --global user.name "Mostafa Ashry"
+          git config --global user.email "MostafaAshry513@users.noreply.github.com"
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$URL" qa-ledger >/dev/null 2>&1; then
+            git clone --branch qa-ledger --depth 1 "$URL" ledger
+          else
+            mkdir -p ledger/tools/qa && cd ledger
+            git init -q && git remote add origin "$URL" && git checkout -q -b qa-ledger
+            printf '' > tools/qa/ledger.jsonl
+            git add tools/qa/ledger.jsonl
+            git commit -qm "qa ledger: the first line"
+            git push -q -u origin qa-ledger
+          fi
+
+      - name: Collect every completed run's rows into the ledger
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 tools/qa/ledger_collect.py \
+            --repo "$GITHUB_REPOSITORY" \
+            --ledger ledger/tools/qa/ledger.jsonl \
+            --days "${{ inputs.days || '2' }}" \
+            --work-dir /tmp/ledger-work
+
+      - name: Append to the ledger branch
+        working-directory: ledger
+        run: |
+          set -e
+          git add tools/qa/ledger.jsonl
+          if git diff --cached --quiet; then
+            echo "no new records tonight"
+          else
+            echo "new records: $(git diff --cached --numstat -- tools/qa/ledger.jsonl)"
+            git commit -qm "qa ledger: $(date -u +%Y-%m-%d) - $(git diff --cached --numstat -- tools/qa/ledger.jsonl | cut -f1) records"
+            git push origin qa-ledger
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-ledger
+          path: ledger/tools/qa/ledger.jsonl
+          if-no-files-found: warn
+
+  # The detector. It fails when a row the ledger proves was ever PASSed on a device is a manual row
+  # today with no dated reason, when a reason outlives the row it explains, and when a proven row has
+  # no producer that runs (the unreachable_proofs check, which reads the baseline wf_lint proved).
+  # A red here is the finding, not a broken job: it names the rows and what is missing.
+  guard:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: qa-ledger
+          path: ledger-out
+
+      - name: The workflow lint, so the baseline the guard reads is exact
+        run: python3 tools/qa/wf_lint.py
+
+      - name: Manual guard against the ledger
+        run: |
+          if [ -f tools/qa/manual_reasons.json ]; then
+            python3 tools/qa/manual_guard.py --scripts tools/qa --ledger ledger-out/ledger.jsonl --reasons tools/qa/manual_reasons.json
+          else
+            echo "no tools/qa/manual_reasons.json on this tree: every demoted row will read as unexplained"
+            python3 tools/qa/manual_guard.py --scripts tools/qa --ledger ledger-out/ledger.jsonl
+          fi
