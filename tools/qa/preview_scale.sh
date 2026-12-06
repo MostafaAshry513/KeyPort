@@ -26,6 +26,9 @@
 # Two fixtures: about 700 KB (the size the bench uses) opened ten times, and about 4.5 MB opened four times,
 # because the claim under test is that the head path keeps first content flat as the document grows.
 APK_A=$1; APK_B=$2; OUT=${3:-scale-out}; PKG=app.keyport.ide
+# Knobs for the single-sample probe: one size, one open, a generous poll budget, and only the side under test.
+# The scale defaults are the full run - two fixtures, ten and four opens, 90 polls per open.
+SIDES=${SIDES:-after}; SPECS=${SPECS:-small:1}; POLLS=${POLLS:-240}   # probe defaults: one sample, one size, ~4x the poll budget
 . "$(dirname "$0")/lib_cell.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/samples.tsv"
 printf '| Step | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -126,7 +129,7 @@ measure() {   # side doc idx title endmark
     grep -q 'text="# Scale' "$OUT/$tag-first.xml" && first_raw=1
     grep -q 'Rendering preview' "$OUT/$tag-first.xml" && first_rp=1
   fi
-  for i in $(seq 1 90); do
+  for i in $(seq 1 "$POLLS"); do
     polls=$i
     if pane "$tag" "$title"; then got=1; break; fi
   done
@@ -180,7 +183,7 @@ run_side() {   # side apk
   echo $! > "$OUT/lc-$side.pid"
   # small: ten opens; large: four. The app is cleared once per fixture, so open 1 is the cold one.
   local doc name n i
-  for spec in "small:10" "large:4"; do
+  for spec in $SPECS; do
     doc=${spec%%:*}; n=${spec##*:}
     if [ "$doc" = small ]; then name=scale_small.md; title='Scale Small Title'; endmark='SCALE-SMALL-END'
     else name=scale_large.md; title='Scale Large Title'; endmark='SCALE-LARGE-END'; fi
@@ -204,8 +207,8 @@ run_side() {   # side apk
   kill "$(cat "$OUT/lc-$side.pid")" 2>/dev/null || true
 }
 
-run_side after  "$APK_A" || true   # its own prerequisite rows carry the failure; the gate below decides the exit
-run_side before "$APK_B" || true
+case " $SIDES " in *" after "*)  run_side after  "$APK_A" || true;; esac   # its own prerequisite rows carry the failure; the gate below decides the exit
+case " $SIDES " in *" before "*) run_side before "$APK_B" || true;; esac
 
 # Rule 1 again, now for the device side: if any prerequisite failed, or no sample was verified, there is no
 # comparison and the medians are not computed. The results file says that in one row rather than leaving a table
