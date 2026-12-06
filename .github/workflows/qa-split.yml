@@ -185,7 +185,10 @@ jobs:
           if [ -f "$f" ]; then
             printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"
             # The bytes this run actually installed, so the row set cannot be tied to a different build later.
-            for a in apk/*.apk; do
+            # head_frames.sh is handed the release APK (see the emulator step), so glob that dir for it,
+            # or this line names a debug APK the run never installed.
+            apkdir=apk; [ "${{ inputs.script }}" = "head_frames.sh" ] && apkdir=apk-rel
+            for a in $apkdir/*.apk; do
               [ -f "$a" ] && printf 'Tested APK: %s %s bytes sha256 %s\n' "$(basename "$a")" "$(stat -c%s "$a")" "$(sha256sum "$a" | cut -d' ' -f1)" >> "$f"
             done
           fi

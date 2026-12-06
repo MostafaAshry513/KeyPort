@@ -47,6 +47,9 @@ waitnode(){ local i; for i in $(seq 1 20); do tap_text "$1" "$2" >/dev/null && r
 viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; tapt "vd-$1" "^$1\$" || tapt "vd2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 4; }
 
 adb install -r -t "$APK" >/dev/null || { echo "| INSTALL | the APK installs | FAIL | adb install failed for $APK |" >> "$OUT/results.md"; exit 1; }
+# The file this script was handed, hashed here: the anchor step's line is a glob over the download dir
+# and named the debug APK on a run that installed the release one, so this line is the authoritative one.
+printf 'Tested APK (the file this script installed): %s %s bytes sha256 %s\n' "$(basename "$APK")" "$(stat -c%s "$APK" 2>/dev/null || echo '?')" "$(sha256sum "$APK" | cut -d' ' -f1)" >> "$OUT/results.md"
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 # Landscape, the orientation the user codes in, and no soft keyboard over the pane.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
@@ -114,21 +117,20 @@ def sig(name):
 sigs = [sig(f) for f in frames]
 def delta(a, b):
     return sum(abs(x - y) for x, y in zip(a, b)) / max(1, len(a))
-changes = [i for i in range(1, len(frames)) if delta(sigs[i - 1], sigs[i]) > 3.0]
-picked = []
-for i in changes:
-    if not picked or i - picked[-1] > 3:
-        picked.append(i)
+# Every change point above the threshold is reported. No minimum gap: a minimum gap of 3 frames
+# swallowed the second of two paints 14 ms apart, which is exactly the pair this row exists to show
+# (the plain-text placeholder, then the parsed head), and it put the FIRST PAINT label on the placeholder.
+picked = [i for i in range(1, len(frames)) if delta(sigs[i - 1], sigs[i]) > 3.0]
 report = ["frames %d, pts %s .. %ss" % (len(frames), pts[0] if pts else "?", pts[-1] if pts else "?")]
 for n, i in enumerate(picked):
     t = pts[i] if i < len(pts) else "?"
     name = "change-%02d-frame%04d-pts%ss.png" % (n + 1, i + 1, t.replace(".", "_"))
     os.rename(os.path.join(out, frames[i]), os.path.join(out, name))
-    label = "  <- FIRST PAINT" if n == 0 else ""
-    report.append("change %2d  frame %4d  pts %8ss  %s%s" % (n + 1, i + 1, t, name, label))
+    report.append("change %2d  frame %4d  pts %8ss  %s" % (n + 1, i + 1, t, name))
 if len(picked) >= 2:
     t0, t1 = float(pts[picked[0]]), float(pts[picked[1]])
-    report.append("first paint to next change: %.2fs of video, %d frames" % (t1 - t0, picked[1] - picked[0]))
+    report.append("gap from change 1 to change 2: %.3fs of video, %d frames" % (t1 - t0, picked[1] - picked[0]))
+report.append("which change point is the parsed render is read off the saved frames, not asserted here")
 open(os.path.join(out, "changes.txt"), "w").write("\n".join(report) + "\n")
 print("\n".join(report))
 PY
@@ -184,7 +186,7 @@ FRAMES=$(head -1 "$OUT/changes.txt" 2>/dev/null)
 NCH=$(grep -c '^change ' "$OUT/changes.txt" 2>/dev/null || echo 0)
 if [ -s "$OUT/head.mp4" ] && [ -s "$OUT/changes.txt" ]; then
   meas HF1 "the video decodes and every frame has a pts, so the change points have a time axis" "$FRAMES"
-  meas HF2 "change points in the clip, first one labelled FIRST PAINT, gaps in frames and video seconds" "$(tr '\n' ' ' < "$OUT/changes.txt" | cut -c1-600)"
+  meas HF2 "change points in the clip: every one above threshold, with its frame and pts, and the gap between the first two" "$(tr '\n' ' ' < "$OUT/changes.txt" | cut -c1-600)"
   res HF3 "the keypress produced a change on screen (the pane painted something)" $([ "$NCH" -ge 1 ] && echo 1 || echo 0) "$NCH change points in changes.txt; frames in change-*.png"
 else
   res HF1 "the video decodes and the change points were found" 0 "head.mp4 or changes.txt missing or empty"
