@@ -1130,11 +1130,15 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Syntax.init(this, themeName)
         PythonRuntime.start(this)
         Thread {
-            // Wait for the interpreter, then hand it to the linter.
+            // Wait for the interpreter, then hand it to the linter. Daemon, because this wait is not the app's work:
+            // it can run for twenty seconds, it starts once per activity construction, and nothing should be kept
+            // alive by it. The activity check stops a wait that outlived its activity handing it a runner.
             var n = 0
             while (!com.chaquo.python.Python.isStarted() && n++ < 100) Thread.sleep(200)
-            if (com.chaquo.python.Python.isStarted()) Diagnostics.pythonRunner = Diagnostics.chaquopyRunner()
-        }.start()
+            if (com.chaquo.python.Python.isStarted() && !isFinishing && !isDestroyed) {
+                Diagnostics.pythonRunner = Diagnostics.chaquopyRunner()
+            }
+        }.apply { isDaemon = true }.start()
         applyOrientationBars()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
             val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
