@@ -28,10 +28,18 @@ internal object KpFlush {
             threw = e::class.java.name + ": " + e.message
         }
         val after = pending()
-        println(
+        val line =
             "KPFLUSH class=$name before=$before after=$after wall=${System.currentTimeMillis()}" +
-                (threw?.let { " threw=$it" } ?: ""),
-        )
+                (threw?.let { " threw=$it" } ?: "")
+        println(line)
+        // A hung class loses its stdout, so the line also goes to a file the workflow uploads with if: always().
+        try {
+            val f = java.io.File(System.getenv("GITHUB_WORKSPACE") ?: ".", "arm-status/kp-flush.txt")
+            f.parentFile?.mkdirs()
+            f.appendText(line + "\n")
+        } catch (e: Throwable) {
+            println("KPFLUSH_WRITE_FAILED class=$name ${e::class.java.name}: ${e.message}")
+        }
     }
 
     private fun pending(): String = try {
