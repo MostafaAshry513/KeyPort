@@ -1,0 +1,389 @@
+name: KeyPort control builds
+
+# WHY THIS WORKFLOW EXISTS
+# The required gate builds ONE APK and runs every row against it. Twenty mutation patches sit unused in
+# tools/qa/mutations, and the scripts that need them read a guard (FOCUS_OFF, LSP_OFF, EOL_OFF, BOM_OFF ...)
+# that only a mutated build can set. So a row whose green depends on a second build has been permanently
+# unprovable, not merely unrunnable: the gate has been reporting a partial world.
+#
+# This job builds the second build. It is NOT part of the required gate and does not gate a merge, but a red
+# here fails the job and lands in the run summary, because the whole problem it addresses is invisibility.
+#
+# RULES THIS JOB ENFORCES ON ITSELF
+# 1. An entry that applies a patch MUST name the guard its script reads. A run that applies the patch and
+#    forgets the guard produces a green that means nothing, which is the exact failure this job exists to end.
+#    The preflight step fails an entry with patches but no guards, and fails a patch file that is not there.
+# 2. Every result is attributable: the results file gets the ref, the built sha, every patch applied and every
+#    guard exported, appended before upload. A verdict with no patch name attached is not a result.
+# 3. Every script has a no-mutation entry as well as its mutated ones: several rows are supposed to be green on
+#    the normal build and red on the mutated one, and running only mutated builds hides half the evidence.
+# 4. Entries can name more than one patch (comma separated). python_lsp_rows needs python-lsp-off and
+#    rename-half as separate runs; f13 needs grammars-off and grammars-broken.
+#
+# PROMOTION: a script moves into qa-full-gate.yml's required matrix after two consecutive green runs here with
+# its control recorded. Promotion edits the matrix; it does not delete this job, which stays the place new
+# scripts land.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or sha to test. The script and its patches must exist on this tree.
+        default: main
+        required: true
+      api_level:
+        description: Android API level of the emulator image
+        default: '34'
+      only:
+        description: Optional script name to run alone (e.g. f19_rows.sh). Empty runs every entry.
+        default: ''
+      skip_mutations:
+        description: Run only the entries that apply no patch (type true). Use this for a first dispatch.
+        default: 'false'
+
+concurrency:
+  group: control-builds-${{ github.event.inputs.ref }}-${{ github.event.inputs.only }}
+  cancel-in-progress: true
+
+jobs:
+  # The matrix is built here rather than written inline so that `only` and `skip_mutations` are real filters
+  # instead of declared inputs nothing reads. An input that does nothing is the same lie as a row that cannot
+  # fail, and this job exists to end that class of thing.
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          ONLY: ${{ inputs.only }}
+          SKIP_MUTATIONS: ${{ inputs.skip_mutations }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          entries = [
+            # script, patches, guards, why_no_guard
+            ('f19_rows.sh', '', '', ''),
+            ('python_lsp_rows.sh', '', '', ''),
+            ('f19_rows.sh', 'tools/qa/mutations/eol-normalise.patch', 'EOL_OFF=1', ''),
+            ('f19_rows.sh', 'tools/qa/mutations/bom-add.patch', 'BOM_OFF=1', ''),
+            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', ''),
+            ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
+             'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists'),
+            ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
+             'the mutation changes what PY6C measures; no row is inverted, so no guard exists'),
+          ]
+          only = os.environ.get('ONLY', '').strip()
+          skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
+          kept = [e for e in entries
+                  if (not only or e[0] == only) and (not skip or not e[1])]
+          if not kept:
+              raise SystemExit('no matrix entry matches only=%r skip_mutations=%r' % (only, skip))
+          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w) for s, p, g, w in kept]
+          print('entries: %d of %d' % (len(inc), len(entries)))
+          for e in inc:
+              print('  %-20s %-45s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-'))
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\n')
+          PY
+
+  control:
+    needs: prepare
+    # HELD, and named here so nobody reads their absence as "no rows exist":
+    #   r06_focus_rows.sh     held until QA's fix lands. Its certification row is inverted twice (row() inverts on
+    #                         a control build, and FOCUSCTL tests for a PASS on the control row), so it passes
+    #                         exactly when the control failed.
+    #   f13_grammar_rows.sh   held until the grammar-load signal exists; its rows assert on logcat lines the app
+    #                         has never emitted.
+    #   python_lsp_rows.sh rename-half  held until its guard name is published in dev E's header map.
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    # HELD, and named here so nobody reads their absence as "no rows exist":
+    #   r06_focus_rows.sh   held until QA's fix lands: its certification row is inverted twice and passes exactly
+    #                       when the control failed.
+    #   breadcrumb_rows.sh  held: its real head is a tarball dev D has not pushed; the remote branch of that name
+    #                       predates tonight and was written against a different base.
+    #   f13_grammar_rows.sh held until the grammar-load signal exists: its rows assert on logcat lines the app has
+    #                       never emitted.
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          ONLY: ${{ inputs.only }}
+          SKIP_MUTATIONS: ${{ inputs.skip_mutations }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          entries = [
+            # script, patches, guards, why_no_guard
+            ('f19_rows.sh', '', '', ''),
+            ('python_lsp_rows.sh', '', '', ''),
+            ('f19_rows.sh', 'tools/qa/mutations/eol-normalise.patch', 'EOL_OFF=1', ''),
+            ('f19_rows.sh', 'tools/qa/mutations/bom-add.patch', 'BOM_OFF=1', ''),
+            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', ''),
+            ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
+             'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists'),
+            ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
+             'the mutation changes what PY6C measures; no row is inverted, so no guard exists'),
+          ]
+          only = os.environ.get('ONLY', '').strip()
+          skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
+          kept = [e for e in entries
+                  if (not only or e[0] == only) and (not skip or not e[1])]
+          if not kept:
+              raise SystemExit('no matrix entry matches only=%r skip_mutations=%r' % (only, skip))
+          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w) for s, p, g, w in kept]
+          print('entries: %d of %d' % (len(inc), len(entries)))
+          for e in inc:
+              print('  %-20s %-45s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-'))
+          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\n')
+          PY
+
+  control:
+    needs: prepare
+    # HELD, and named here so nobody reads their absence as "no rows exist":
+    #   r06_focus_rows.sh     held until QA's fix lands. Its certification row is inverted twice (row() inverts on
+    #                         a control build, and FOCUSCTL tests for a PASS on the control row), so it passes
+    #                         exactly when the control failed.
+    #   f13_grammar_rows.sh   held until the grammar-load signal exists; its rows assert on logcat lines the app
+    #                         has never emitted.
+    #   python_lsp_rows.sh rename-half  held until its guard name is published in dev E's header map.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # NO-MUTATION ENTRIES FIRST. Several rows are supposed to be green on the normal build and red on the
+          # mutated one; running only mutated builds would hide half of each row's evidence.
+          - script: f19_rows.sh
+            patches: ''
+            guards: ''
+            why_no_guard: ''
+          - script: python_lsp_rows.sh
+            patches: ''
+            guards: ''
+            why_no_guard: ''
+          # f19: two mutations, two guards, read from the branch's own header (EOL_OFF reddens S1 and S5,
+          # BOM_OFF reddens S4).
+          - script: f19_rows.sh
+            patches: tools/qa/mutations/eol-normalise.patch
+            guards: 'EOL_OFF=1'
+            why_no_guard: ''
+          - script: f19_rows.sh
+            patches: tools/qa/mutations/bom-add.patch
+            guards: 'BOM_OFF=1'
+            why_no_guard: ''
+          # python_lsp_rows: python-lsp-off kills the server, so the rows must be INVERTED to mean anything,
+          # which is what LSP_OFF=1 does.
+          - script: python_lsp_rows.sh
+            patches: tools/qa/mutations/python-lsp-off.patch
+            guards: 'LSP_OFF=1'
+            why_no_guard: ''
+          # rename-half and format-reflow need NO guard, and that is a fact read from the branch rather than an
+          # omission: they change the product behaviour the rows measure (rename-half applies one edit, so the
+          # saved file still holds two of the three 'greet' occurrences; format-reflow rewrites a file that needs
+          # no formatting, so PY6C's byte-identical assertion fails). An env var would have nothing to invert.
+          - script: python_lsp_rows.sh
+            patches: tools/qa/mutations/rename-half.patch
+            guards: ''
+            why_no_guard: 'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists'
+          - script: python_lsp_rows.sh
+            patches: tools/qa/mutations/format-reflow.patch
+            guards: ''
+            why_no_guard: 'the mutation changes what PY6C measures; no row is inverted, so no guard exists'
+    # HELD, and named here so nobody reads their absence as "no rows exist":
+    #   r06_focus_rows.sh   held until QA's fix lands. Its certification row is inverted twice (row() inverts on a
+    #                       control build, and FOCUSCTL tests for a PASS on the control row), so it passes exactly
+    #                       when the control failed.
+    #   breadcrumb_rows.sh  held: its real head is a tarball dev D has not pushed, and the remote branch under that
+    #                       name predates tonight and was written against a different base.
+    #   f13_grammar_rows.sh held until the grammar-load signal exists; its rows assert on logcat lines the app has
+    #                       never emitted.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the requested tree
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Preflight - a patch without its guard is not a control build
+        env:
+          PATCHES: ${{ matrix.patches }}
+          GUARDS: ${{ matrix.guards }}
+          WHY_NO_GUARD: ${{ matrix.why_no_guard }}
+          SCRIPT: ${{ matrix.script }}
+        run: |
+          set -eu
+          echo "script=$SCRIPT patches='${PATCHES}' guards='${GUARDS}' why_no_guard='${WHY_NO_GUARD}'"
+          test -f "tools/qa/$SCRIPT" || { echo "::error::tools/qa/$SCRIPT does not exist on ${{ inputs.ref }}"; exit 1; }
+          if [ -n "$PATCHES" ] && [ -z "$GUARDS" ] && [ -z "$WHY_NO_GUARD" ]; then
+            echo "::error::$SCRIPT applies a patch but names neither a guard nor a reason there is none."
+            echo "::error::A mutated build with a missing guard is a green that means nothing; a missing reason is an omission."
+            exit 1
+          fi
+          IFS=','
+          for p in $PATCHES; do
+            [ -z "$p" ] && continue
+            test -f "$p" || { echo "::error::patch $p is not on this tree"; exit 1; }
+          done
+
+      - name: Apply the mutation
+        env:
+          PATCHES: ${{ matrix.patches }}
+        run: |
+          set -eu
+          IFS=','
+          for p in $PATCHES; do
+            [ -z "$p" ] && continue
+            echo "applying $p"
+            git apply --verbose "$p"
+          done
+          echo '--- what changed, so the run page shows the mutation rather than trusting it ---'
+          git diff --stat
+
+      - name: Record the provenance of this build
+        env:
+          PATCHES: ${{ matrix.patches }}
+          GUARDS: ${{ matrix.guards }}
+          WHY_NO_GUARD: ${{ matrix.why_no_guard }}
+          SCRIPT: ${{ matrix.script }}
+          REF: ${{ inputs.ref }}
+        run: |
+          set -eu
+          mkdir -p provenance
+          {
+            echo "script: $SCRIPT"
+            echo "ref: $REF"
+            echo "commit: $(git rev-parse HEAD)"
+            echo "patches: ${PATCHES:-none}"
+            echo "guards: ${GUARDS:-none}"
+            echo "why_no_guard: ${WHY_NO_GUARD:-none}"
+          } > provenance/build.txt
+          cat provenance/build.txt
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/keyport-ci.jks
+          fi
+
+      - name: Build the mutated debug APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleDebug --stacktrace
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-control
+
+      - name: Create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+
+      - name: Save the AVD snapshot cache even when the rows fail
+        if: always() && steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-control
+
+      - name: Run the script against this build, with its guard exported
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          GUARDS: ${{ matrix.guards }}
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: |
+            set -u
+            # The guards are exported here, from the entry, so the script sees exactly what the entry declared.
+            for g in $GUARDS; do export "$g"; done
+            env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF)=' || echo 'no guard exported'
+            bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
+
+      - name: Anchor the results to this build, its patches and its guards
+        if: always()
+        env:
+          PATCHES: ${{ matrix.patches }}
+          GUARDS: ${{ matrix.guards }}
+          SCRIPT: ${{ matrix.script }}
+        run: |
+          f=control-out/results.md
+          sha=$(git rev-parse HEAD)
+          if [ -f "$f" ]; then
+            {
+              printf '\nTested build: %s\n' "$sha"
+              printf 'Script: %s\n' "$SCRIPT"
+              printf 'Mutation applied: %s\n' "${PATCHES:-none}"
+              printf 'Guards exported: %s\n' "${GUARDS:-none}"
+            } >> "$f"
+          else
+            echo "::error::no results.md was written by $SCRIPT - the script did not run"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: control-${{ matrix.script }}-${{ strategy.job-index }}
+          path: |
+            control-out/
+            provenance/
+          if-no-files-found: error
+
+      - name: Summary
+        if: always()
+        env:
+          PATCHES: ${{ matrix.patches }}
+          GUARDS: ${{ matrix.guards }}
+        run: |
+          {
+            echo '## Control build: ${{ matrix.script }}'
+            echo
+            echo "- ref: \`${{ inputs.ref }}\`"
+            echo "- commit: \`$(git rev-parse HEAD)\`"
+            echo "- mutation: ${PATCHES:-none}"
+            echo "- guards: ${GUARDS:-none}"
+            echo
+            cat control-out/results.md 2>/dev/null || echo 'no results file'
+          } >> "$GITHUB_STEP_SUMMARY"
