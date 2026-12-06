@@ -82,11 +82,13 @@ jobs:
       # So the suite runs exactly ONCE here, its failing class names are recorded, and its verdict decides nothing.
       # What carries the defect instead is the worker-write row (one state, one write, one composition, no ordering)
       # and the known-red row below, which runs the three compose-rule classes after the pair in a single attempt.
-      # No continue-on-error here. A step that cannot fail cannot tell anyone anything, and this flag has now hidden a
-      # four-second compile failure behind a green tick once. The upload below and the census both run with
-      # if: always(), so a red suite still leaves its XML and its verdict on the run page.
+      # continue-on-error is back, and the reason it is safe is the decider step at the bottom of this job. Without it
+      # the step fails on the known red, so every run is red whether the red is known or new and the build status
+      # carries no information at all. With it, this step's outcome is recorded and quoted by the census, and one
+      # final step reads the census's verdict and is the only thing that decides the build.
       - name: Unit tests, one attempt, census only
         id: unittests
+        continue-on-error: true
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -104,9 +106,15 @@ jobs:
         if: always()
         env:
           TEST_STEP_OUTCOME: ${{ steps.unittests.outcome }}
+          CENSUS_VERDICT_FILE: ${{ runner.temp }}/census_verdict.txt
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import glob, os, sys, xml.etree.ElementTree as ET
+
+          def verdict(word):
+              # The summary is for people; this file is for the one step that decides the build. Two readers, one word.
+              with open(os.environ['CENSUS_VERDICT_FILE'], 'w') as f:
+                  f.write(word)
           # The expected failing set, with the runs that established each entry. Kept here rather than in a branch file
           # so the gate's definition of "known" is auditable from the run page.
           EXPECTED = {
@@ -162,6 +170,7 @@ jobs:
               print('This is not a verdict about the code and it is certainly not a green one: there is no population to')
               print('judge. The build is RED because the census saw nothing.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=empty\n')
+              verdict('empty')
               sys.exit(1)
           print(f'{len(rows)} classes, {total} tests, {len(failing)} failing classes on the single attempt.')
           print(f'Population: {len(rows)} classes reported, {EXPECTED_CLASSES} expected from run 47633225363.')
@@ -195,6 +204,7 @@ jobs:
               print('A run that stopped early cannot certify a suite it did not finish. Every check below would pass on a')
               print('subset of the classes, which is exactly how a cancelled run would have gone green.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=incomplete\n')
+              verdict('incomplete')
               sys.exit(1)
           print('Expected failing set, and the run that established each entry:')
           for name in sorted(EXPECTED):
@@ -223,6 +233,7 @@ jobs:
               print('That class is allowed to be red or green; it is not allowed to be red differently from the record.')
               print('CENSUS_VERDICT=unexpected')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=unexpected\n')
+              verdict('unexpected')
               sys.exit(1)
           if unexpected:
               for name in unexpected:
@@ -234,6 +245,7 @@ jobs:
                     % (len(failing & set(EXPECTED)), len(unexpected)))
               print('CENSUS_VERDICT=unexpected')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=unexpected\n')
+              verdict('unexpected')
               sys.exit(1)
           # EACH ENTRY ON ITS OWN, EXCEPT THE FLAGGED FLAKES. Checking the expected reds only as a group means one of them
           # recovering while another still fails exits 0 - a partial fix would silently narrow the gate's contract instead of
@@ -248,11 +260,32 @@ jobs:
               print('That is a change to the gate contract, whether it is a fix or not. Remove the entry deliberately if the')
               print('red is genuinely gone; until then the build is RED, because a green here would be a narrowing nobody saw.')
               open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('\nCENSUS_VERDICT=missing\n')
+              verdict('missing')
               sys.exit(1)
           print()
           print('KNOWN-RED: %d expected failures, 0 unexpected. The build is GREEN because there is no news.'
                 % len(failing))
+          verdict('known-red')
           PY
+
+      # THE ONLY DECIDER. The unit test step is allowed to fail because the suite carries known reds, so its exit code
+      # says nothing. This step reads the census's own word and exits non-zero only when there is news: no population,
+      # an incomplete run, an unexpected failure, a reshaped flake, or an expected red that went missing. A green here
+      # means "no news", which is the only thing a build status can honestly mean on this suite.
+      - name: Census verdict decides the build
+        if: always()
+        run: |
+          v=$(cat "$RUNNER_TEMP/census_verdict.txt" 2>/dev/null || echo no-verdict-file)
+          echo "Census verdict: $v"
+          case "$v" in
+            known-red)
+              echo "The red is the red already established. The build is green because there is no news."
+              ;;
+            *)
+              echo "::error::census verdict '$v' is not a pass - see the census step summary"
+              exit 1
+              ;;
+          esac
 
       # KNOWN RED until the poison is fixed. The three compose-rule classes after the pair in one attempt. The row
       # says what it expects: it fails, and it fails for the reason already established (CS+DFE+S7 red, CS+S7 and
