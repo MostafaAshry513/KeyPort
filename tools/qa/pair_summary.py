@@ -9,10 +9,12 @@ Also prints the runner load captured around each side, because a pair measured u
 the two sides says nothing: on this project two runs of the same APK differed by 2.4x when one shared
 the runner pool and the other did not.
 
-Two things this must never do, because both put a false statement in the record:
+Three things this must never do, because all three put a false statement in the record:
   * report "no KPPreview lines" for a build that printed them but whose timestamps this parser could
     not read. That is a parser defect, and it reads as a fact about the build. The two states are
     printed differently and neither invents a number.
+  * leave a ratio silently absent. A paint line one side does not print is reported with the side that
+    lacks it, because a missing ratio line reads as "no ratio was needed" rather than "not computable".
   * guess a timestamp format. preview_rows.sh captures with `adb logcat -v threadtime`, so a line looks
     like "12-05 22:15:09.457  1458  3547 I KPPreview: t=open bytes:330017"; other harness scripts use
     `-v epoch`, whose lines start with the epoch seconds. Both are parsed, threadtime first. Deltas are
@@ -159,10 +161,20 @@ def main():
     say(b, "before")
     say(a, "after")
     if a.get("state") == "ok" and b.get("state") == "ok":
-        for key in ("t=headpost", "t=fullpost"):
+        for key in PAINTS:
             av, bv = a["ms"].get(key), b["ms"].get(key)
-            if av and bv:
-                print("  ratio %s before/after: %.2fx (%d ms -> %d ms)" % (key.replace("t=", ""), bv / av, bv, av))
+            name = key.replace("t=", "")
+            if av is None or bv is None:
+                # A paint one side does not print is not a ratio of zero. Name the side that lacks it, so an
+                # absent ratio line can never read as "no ratio was needed". The pair kp-head-trace against
+                # kp-trace-main lands here for headpost by design: the one-pass tree has no head to post.
+                miss = [s for s, v in (("before", bv), ("after", av)) if v is None]
+                print("  ratio %s: not computed, the %s side%s %s no %s line" % (
+                    name, " and ".join(miss), "" if len(miss) == 1 else "s", "has" if len(miss) == 1 else "have", key))
+            elif av == 0:
+                print("  ratio %s before/after: not computable, the after side measured 0 ms" % name)
+            else:
+                print("  ratio %s before/after: %.2fx (%d ms -> %d ms)" % (name, bv / av, bv, av))
     else:
         print("  ratio: not computed, one or both sides gave no numbers (see the lines above)")
     lo = load(load_dir)
