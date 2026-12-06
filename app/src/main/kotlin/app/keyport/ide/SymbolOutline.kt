@@ -46,19 +46,8 @@ object SymbolOutline {
     )
     private val docker = listOf(Rule("stage", Regex("^\\s*FROM\\s+\\S+(?:\\s+AS\\s+(\\S+))?", RegexOption.IGNORE_CASE)))
 
-    fun languageFor(fileName: String): String? {
-        val n = fileName.substringAfterLast('/').lowercase()
-        if (n == "dockerfile" || n.startsWith("dockerfile.") || n == "containerfile") return "docker"
-        return when (n.substringAfterLast('.', "")) {
-            "kt", "kts" -> "kotlin"; "java" -> "java"
-            "js", "jsx", "mjs", "cjs", "ts", "tsx", "mts", "cts" -> "js"
-            "go" -> "go"; "rs" -> "rust"
-            "c", "h", "cc", "cpp", "cxx", "hpp", "hh", "hxx" -> "c"
-            "sh", "bash", "zsh" -> "shell"; "sql" -> "sql"
-            "py", "pyi", "pyw" -> "python"; "md", "markdown" -> "markdown"; "yaml", "yml" -> "yaml"; "toml" -> "toml"
-            else -> null
-        }
-    }
+    /** The table's outline vocabulary for a file, or null when the app has no grammar for it. */
+    fun languageFor(fileName: String): String? = Languages.forFile(fileName)?.outline
 
     fun extract(text: String, fileName: String, maxSymbols: Int = 5000): List<Symbol> {
         val lang = languageFor(fileName) ?: return emptyList()
