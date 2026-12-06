@@ -8,8 +8,16 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * THE THIRD ARM: the same registration as kp-arm-flushloop and kp-arm-noopidle, which READS and COUNTS the snapshot's
- * pending set from inside Espresso's idle loop and does NOT flush it.
+ * THE FOURTH ARM: the third arm's probe with the flush put back, so the green of kp-arm-flushloop can be attributed to
+ * a flush that is now OBSERVED to have run on a named method rather than inferred from a duration.
+ *
+ * The third arm (c6a4095, run 47703157456) read and counted and did not flush, and the four stayed red at 60.05s each,
+ * so the read is not the effect. Its probe also caught the mechanism directly: on the four, hasPendingChanges was true
+ * on every poll from the second one - 8,324,199 of 8,324,200 on tappingATabSelectsIt, 8,354,799 of 8,354,800 on
+ * paletteRowsAreAtLeast30dpTall, 8,372,799 of 8,372,800 on paletteCloseButtonCallsOnClose, 8,263,398 of 8,263,400 on
+ * ctrlBacktickMovesFocusToTerminalAndTextFollows - while four ChromeScreenshotTest methods saw a pending set at the
+ * same second poll and settled before 200 polls. So a pending set alone is not the term: a pending set that is never
+ * APPLIED is. This arm applies it, from inside the loop, and writes the first flush unconditionally per method.
  *
  * What it separates. kp-arm-flushloop (1b47b2a, run 47698469954) went green in 26s with the four blessed reds passing;
  * kp-arm-noopidle (f4d8e69, run 47700224980) returned true from isIdleNow and did nothing else, and the four stayed red
@@ -33,8 +41,10 @@ internal object KpIdleProbe {
 
     private val calls = AtomicInteger(0)
     private val pendingSeen = AtomicInteger(0)
+    private val flushed = AtomicInteger(0)
     private val firstCall = AtomicBoolean(false)
     private val firstPending = AtomicBoolean(false)
+    private val firstFlush = AtomicBoolean(false)
     private val firstReadFailure = AtomicBoolean(false)
 
     @JvmStatic
@@ -42,8 +52,10 @@ internal object KpIdleProbe {
         method = tag
         calls.set(0)
         pendingSeen.set(0)
+        flushed.set(0)
         firstCall.set(false)
         firstPending.set(false)
+        firstFlush.set(false)
         firstReadFailure.set(false)
         if (armed) return
         armed = true
@@ -67,12 +79,24 @@ internal object KpIdleProbe {
                         if (firstPending.compareAndSet(false, true)) {
                             note("KPIDLE first_pending method=$m calls=$n")
                         }
+                        // THE FLUSH, OBSERVED. Applying the notifications is what lets the composition settle; the third
+                        // arm showed the pending set never clears on its own. The first flush is written unconditionally
+                        // and tagged with the method, which is the proof of life the flushloop arm could not produce.
+                        try {
+                            Snapshot.sendApplyNotifications()
+                            flushed.incrementAndGet()
+                            if (firstFlush.compareAndSet(false, true)) {
+                                note("KPIDLE first_flush method=$m calls=$n")
+                            }
+                        } catch (e: Throwable) {
+                            note("KPIDLE_FLUSH_FAILED method=$m ${e::class.java.name}: ${e.message}")
+                        }
                     }
                     if (firstCall.compareAndSet(false, true)) {
                         note("KPIDLE first_call method=$m pending=$pending")
                     }
                     if (n % 200 == 0) {
-                        note("KPIDLE polls method=$m calls=$n pending_seen=${pendingSeen.get()}")
+                        note("KPIDLE polls method=$m calls=$n pending_seen=${pendingSeen.get()} flushed=${flushed.get()}")
                     }
                     // Always idle: this arm is a probe, not an idleness condition, and it must not change the wait.
                     return true
