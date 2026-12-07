@@ -135,6 +135,10 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+# A count out of the streaming capture, always a number. The ring buffer is not a record: `adb logcat -d` rotates in
+# seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), so a count taken from it can lose
+# the line it is counting and a row whose verdict is "this line exists" would red for the buffer, not the app.
+logcount() { local n; n=$(grep -c -- "$1" "$OUT/logcat-full.txt" 2>/dev/null); echo "${n:-0}"; }
 . "$(dirname "$0")/qatouch_pred.sh"   # the qa_touch verdict predicates, tested in qatouch_nocontrol_selftest.sh
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -569,21 +573,25 @@ adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
 cshift p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
 key enter; sleep 20
-LK=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-selftest ok')
-LK2=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-share ok')
-LK3=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-multi ok')
-{ echo "--- link selftest"; adb logcat -d -s KeyPort:I 2>/dev/null | grep -i 'link'; } >> "$OUT/keyport-logcat.txt" 2>&1
+# The LINK rows judge on these counts, so they read the capture, not `adb logcat -d`: the main ring buffer rotates
+# in seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), and a count taken from it can
+# lose the very 'link-selftest ok' line it is counting. A row whose verdict is "this line exists" cannot read a
+# source that can evict it. $OUT/logcat-full.txt is the streaming capture and keeps everything.
+LK=$(logcount 'link-selftest ok')
+LK2=$(logcount 'link-share ok')
+LK3=$(logcount 'link-multi ok')
+{ echo "--- link selftest"; grep -i 'link' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
 res LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" $([ "$LK" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" $([ "$LK2" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" $([ "$LK3" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-LK4=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-multi ok')
-LK5=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-crypto ok')
-LK6=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-revoke ok')
-LK7=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-lockout ok')
+LK4=$(logcount 'link-multi ok')
+LK5=$(logcount 'link-crypto ok')
+LK6=$(logcount 'link-revoke ok')
+LK7=$(logcount 'link-lockout ok')
 resl LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" $([ "$LK4" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" $([ "$LK5" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" $([ "$LK6" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-LK10=$(adb logcat -d -s KeyPort:I 2>/dev/null | grep -c 'link-mirror ok')
+LK10=$(logcount 'link-mirror ok')
 adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1
 resl LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" $([ "$LK10" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt LINK10-guest-view.jpg"
 resl LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" $([ "$LK7" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
