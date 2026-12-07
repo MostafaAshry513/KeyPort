@@ -35,5 +35,26 @@ bad "detail must be the last field" "want detail=at=9:9" "$(f18_verdict 0 1 "$(L
 # 8. the result boundary: result=nonewhere is not result=none
 bad "result is matched as a whole field" "want result=none" "$(f18_verdict 0 1 "$(L 'op=bracket result=nonewhere caret0=9:6 word=- uri=file:///x')" none -)"
 
+# 9. the caret the app reports is part of the verdict: a case that pressed one line and judged another reds here,
+#    and the failure names the line that was actually pressed and what was on it.
+FX=/tmp/f18fx.$$; : > "$FX"; i=1
+while [ $i -le 10 ]; do
+  case $i in 8) echo 'sX(p[q]r)' >> "$FX";; 9) echo 'tX = "a(b"' >> "$FX";; *) echo "filler $i" >> "$FX";; esac
+  i=$((i+1))
+done
+bad "a press that landed on another line is caught" 'pressed at caret0=8:8, not 7:8 (the line pressed is 9 <tX = "a(b">)' \
+  "$(f18_verdict 0 1 "$(L 'op=bracket result=none caret0=8:8 word=- uri=file:///x')" none - 7:8 "$FX")"
+ok "a press on the addressed line passes" ok \
+  "$(f18_verdict 0 1 "$(L 'op=bracket result=jumped caret0=7:8 word=- uri=file:///x detail=at=8:12')" jumped at=8:12 7:8 "$FX")"
+# 10. the line is found by content, so a fixture that gained or lost a line cannot silently shift the press
+ok "lineof finds the addressed line" 8 "$(lineof "^sX(p\[q\]r)\$" "$FX")"
+ok "lineof is empty for a token that is not there" "" "$(lineof "^zzznothere\$" "$FX")"
+# 11. a token that is not in the fixture is a failure of the row with its own message, never a skip and never a pass
+OUT=/tmp
+f18_case '^zzznothere$' 0 none -
+ok "a missing token reds the case" 0 "$FC_OK"
+bad "a missing token says so" fixture-line-not-found "$FC_V"
+rm -f "$FX"
+
 echo "bracket_selftest: $((P+F)) checks, $P PASS / $F FAIL"
 [ "$F" = 0 ]
