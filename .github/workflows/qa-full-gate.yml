@@ -117,6 +117,26 @@ jobs:
           f=split-out/results.md
           if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
 
+      # A FAIL row inside a green leg used to surface only in the aggregate, after all eleven artifacts were
+      # uploaded: the leg that carries the row stayed green and the red landed on a job that measures nothing.
+      # GATE_STRICT=1 puts the red on the leg with the row. It is set here and nowhere else, because a mutation leg
+      # asks its rows to go red by design and its scripts exit 0 on a FAIL row for exactly that reason
+      # (tools/qa/exit_gate_lint.py). MANUAL rows are not a red: they are a verdict a human owes.
+      - name: FAIL row gate (GATE_STRICT)
+        if: always()
+        env:
+          GATE_STRICT: '1'
+        run: |
+          f=split-out/results.md
+          if [ ! -f "$f" ]; then echo "GATE_STRICT=1: $f was never written, so nothing was measured"; exit 2; fi
+          n=$(grep -c '| FAIL |' "$f" || true); n=${n:-0}
+          total=$(grep -c '^| ' "$f" || true); total=${total:-0}
+          echo "GATE_STRICT=1: FAIL rows $n of $total table lines in $f"
+          if [ "$n" != 0 ]; then
+            grep '| FAIL |' "$f"
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
