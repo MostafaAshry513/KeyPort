@@ -50,6 +50,17 @@ jobs:
       - name: Doc and row check
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both
 
+      # A dump that fails leaves the previous screen on the device, and forty-nine scripts used to read it as the current
+      # one. The helper refuses that; this is its control - a failing command, a command that writes nothing, a stale
+      # file that survives the delete, and a retry that succeeds - driven against a fake adb, so no device is needed.
+      - name: Dump helper self-test
+        run: bash tools/qa/dump_selftest.sh
+
+      # The probe that measures how often a dump actually fails needs a device, so what runs here is its plan: that it
+      # parses, names the package and the attempt counts, and is reachable rather than a script nobody invokes.
+      - name: Dump probe plan
+        run: bash tools/qa/dump_probe.sh --plan
+
       # A row helper that is called but never defined writes no row at all: the shell prints command not
       # found, the row vanishes, and the run looks shorter instead of wrong. Nothing inside a run can see a
       # row that was never written, so this is a static check over the scripts, with its own self-test.

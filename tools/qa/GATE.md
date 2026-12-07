@@ -120,6 +120,13 @@ every matrix entry whose `ref` names another tree and prints one line, so a row 
 nowhere and fails nothing: in the output it is indistinguishable from a row that was never written. `tools/qa/ref_lint.py`
 refuses that and counts the holds it allows.
 
+A leg that says "green" has not said how much of itself it measured. Run 47722575092's plain leg passed one direction,
+hit its NO-SIGNAL precondition on the other, and came back green: the gate's floor was "no FAIL and at least one PASS",
+so a leg whose expectation was both directions went green on one. The expectation now carries the count it requires -
+`green:2` for a pair where both directions must pass, `red:1` for a mutation leg that must red one row and leave the
+other passing - and the zero-PASS case is that count read at 0 rather than a string of its own. A count the gate asserts
+is the difference between a green that means "both" and a green that means "something".
+
 ## 10. An example cites a line so it can be read tonight, and a name so it can be found tomorrow
 Every example in this file that cites a line also names the thing at that line - a function, a row id, a helper -
 because the coordinate drifts and the name does not: the write-proof rule points at F19's windows-1252 row and the

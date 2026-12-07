@@ -19,10 +19,16 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# ONE dump helper for the whole tree, sourced and not redefined. The local one that stood here threw away uiautomator's
+# output and exit status and then read /sdcard/u.xml, which keeps the PREVIOUS screen when a dump fails - so a failed
+# dump silently certified an image of the past (QA measured it: run 47727565939, r16r.xml byte-identical to r16pre.xml
+# after a restart). The helper deletes the device file first, requires the file to be non-empty, a hierarchy, and no
+# older than the request, retries DUMP_ATTEMPTS times, and on failure prints nothing, leaves $OUT/NAME.xml empty, and
+# names why in dump_reason. A caller that ignores its exit status gets an empty file, never a stale one.
+. "$(dirname "${BASH_SOURCE[0]}")/lib/dump.inc.sh"
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
-alive() { adb shell pidof $PKG >/dev/null; }
+alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and resn turns a false death into FAIL
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
   grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
@@ -41,8 +47,10 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+  # The app's state goes into the evidence: a NO-SIGNAL that ends with the app gone is a different finding from one that
+  # ends with it running, and without the reading nobody can tell which one they are looking at.
+  local r=MANUAL a=yes; alive || { a=no; r=FAIL; }; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
@@ -158,7 +166,9 @@ res R05 "Ctrl+Shift+W closes terminal" $ok "header: ${T:-none}"
 adb shell input keycombination $CTRL 31; sleep 1; resm R05 "Ctrl+C in shell (no crash)" 1 "alive check applied"
 
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
+  # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
+  dump_to "$1" || return 2
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import html,re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -175,10 +185,14 @@ sys.exit(1)
 PYX
 }
 # v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
-fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+# The package list comes from the shared dump helper, not from a bare uiautomator call: this one used its own device path
+# (/sdcard/fg.xml), so it never read another row's screen, but it threw the exit status away like every other bare call and
+# a failed dump would report the packages of a screen that was already gone. fg_wait treats an empty list as "not seen
+# yet", so a failed dump still just retries; it no longer pretends to have measured anything.
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; dump fgsnap >/dev/null 2>&1; grep -o 'package="[^"]*"' "$OUT/fgsnap.xml" 2>/dev/null | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
-tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
 # A cleared start shows the welcome overlay ABOVE a live editor, so the status line behind it can read true while a
 # modal covers the screen the user is looking at - the assertion is right and the observation is of a screen nobody can
 # use. Every row that asserts on a dump takes this precondition first. It duplicates the shared helper's modal guard
@@ -508,6 +522,9 @@ fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0
 ok=1; grep -q "CRASH:" "$OUT/monkey.txt" && ok=0; res ALL "monkey 1500 random events" $ok "$(grep -c 'Events injected' $OUT/monkey.txt) run"; shot 18-after-monkey
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
+# The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a
+# dump never succeeded, says so here rather than in a log nobody reads.
+printf '\nDump helper: %s\n' "$(dump_stats)" >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
 # EXIT STATUS. PASS 0, FAIL 1, and 2 for a run that measured nothing - settled 01:35 (census addendum: the harness was
