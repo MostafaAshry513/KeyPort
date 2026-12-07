@@ -40,10 +40,29 @@ def defs_of(path, seen=None):
     return out
 
 
+INC = re.compile(r'\.inc\.sh$')
+
+
 def scan(scripts):
-    """[(script, [undefined helpers])] for every script that calls a helper it never defines."""
+    """[(script, [undefined helpers])] for every script that calls a helper it never defines.
+
+    A *.inc.sh file is a fragment, not a runnable script: it is judged through the scripts that source it, and
+    scanning it on its own would report every helper it legitimately borrows as missing. An include that no
+    script sources is the opposite defect - code nothing runs - so it is reported by name instead.
+    """
     bad = []
-    for f in sorted(glob.glob(os.path.join(scripts, '*.sh'))):
+    all_files = sorted(glob.glob(os.path.join(scripts, '*.sh')))
+    sourced = set()
+    for f in all_files:
+        for ref in SRC.findall(open(f, errors='ignore').read()):
+            m = re.search(r'([A-Za-z0-9_.-]+\.sh)', ref)
+            if m:
+                sourced.add(os.path.join(os.path.dirname(f), m.group(1)))
+    for f in all_files:
+        if INC.search(f):
+            if f not in sourced:
+                bad.append((f, ['<include sourced by no script>']))
+            continue
         have = defs_of(f)
         missing = sorted({c for c in CALL.findall(open(f, errors='ignore').read()) if c not in have})
         if missing:
