@@ -76,6 +76,11 @@ def verdict(expect, rows):
         need = int(arg)
         n_fail = sum(1 for s in rows.values() if s == 'FAIL')
         n_pass = sum(1 for s in rows.values() if s == 'PASS')
+        # This check came in from dev B's landing (f746ebf, merged as 6ae644fa) as inline code inside the assert
+        # block that AL replaces with this script. It is carried here field for field - the NO-SIGNAL count on
+        # the printed line and the refusal below - because replacing that block would otherwise have deleted a
+        # check that landed two commits before this patch was cut. That is why AL can land at all, and it is
+        # the reason a patch that replaces a block has to be re-cut after anything lands inside it.
         # A row that reports NO-SIGNAL measured nothing. On a green leg the required PASS count already catches it
         # (one PASS and one NO-SIGNAL is a leg that measured half of itself). On a red leg it has to be refused
         # outright: the leg exists to prove the mutation reached the row, and a row that never ran cannot be part
