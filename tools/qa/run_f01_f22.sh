@@ -534,7 +534,14 @@ cat "$OUT/results.md"
 # does, a skip that its declared population does not expect exits 2 on the same line.
 # #71: a FAIL row must fail the job
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
-if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; exit 2; fi
+# An INVALID row is the same family as NO-SIGNAL one layer out: the row ran, but its screen was never obtained, so it
+# measured nothing. It must never pass a run, and it gets its own message because "the device never gave a screen" and
+# "a condition was never seen" send a reader to different places. Checked here, not only in the script that writes it:
+# a verdict class that one tail knows about is a green waiting to happen in every other script.
+bad=0
+if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
+if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
+[ "$bad" = 0 ] || exit 2
 # A run that consists of nothing but MANUAL and NO-CONTROL rows cannot prove anything, whatever its exit status would
 # otherwise be. Zero PASS rows is invalid, not green.
 if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi

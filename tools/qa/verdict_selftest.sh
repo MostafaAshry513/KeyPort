@@ -66,6 +66,9 @@ t_manual()   { resm F01 'a human judgement' 1 'see 88-shot.png'; }
 t_toast()    { proof_ok toast 'Line endings: CRLF' || resn F19 'the pair counted a toast' "$(proof_reason toast 'Line endings: CRLF')"; }
 t_precond()  { local m=''; proof_ok marker "$m" || resn F19 'the 16LE restore row' "$(precondition_failed 'the typed marker 16LEMARK' "marker '$m'")"; }
 t_boundary() { res F19 'the pair counted a toast' 1 "toast 'Line endings: CRLF' seen"; }
+# An INVALID row is what a row writes when its screen could not be certified: the verdict exists in the scripts that take
+# dumps, and the shared tail has to see it or a run with a hole in it exits 0.
+t_invalid()  { echo "| F19 | the pair | INVALID | INVALID: the dump r2 could not be certified - the dump command failed |" >> "$OUT/results.md"; }
 H
 
 case_dir() { mkdir -p "$tmp/$1"; : > "$tmp/$1/results.md"; }
@@ -114,6 +117,13 @@ check 'a failed precondition is NO-SIGNAL naming the precondition, not the featu
 # against the row, not against the table.
 case_dir boundary; row boundary t_boundary; gate boundary
 check 'BOUNDARY: the table cannot see a toast used as evidence; only proof_ok can' '[ "$rc" = 0 ]' boundary
+
+case_dir invalid;  row invalid t_pass;   row invalid t_invalid; gate invalid
+check 'an INVALID row beside a PASS row exits 2, and the run names it' \
+  '[ "$rc" = 2 ] && grep -q "QA INVALID rows" "$tmp/invalid/out.txt" && grep -q "F19" "$tmp/invalid/out.txt"' invalid
+
+case_dir invalidonly; row invalidonly t_invalid; gate invalidonly
+check 'a run of nothing but an INVALID row exits 2' '[ "$rc" = 2 ] && grep -q "QA INVALID rows" "$tmp/invalidonly/out.txt"' invalidonly
 
 echo "selftest: $pass passed, $fail failed"
 [ "$fail" = 0 ] || exit 1
