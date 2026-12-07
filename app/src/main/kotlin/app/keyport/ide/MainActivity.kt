@@ -2454,22 +2454,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // clear any stuck meta state so plain arrows keep moving the caret.
             editor?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
         }
-        if (f == Focus.TERMINAL) syncTerminalFocus()
+        if (f == Focus.TERMINAL) term?.claimFocus()
     }
 
-    /** Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. */
-    private fun syncTerminalFocus() {
-        val h = android.os.Handler(android.os.Looper.getMainLooper())
-        // The pane may not be attached yet (panel just opened, recomposition pending): retry until it really holds focus.
-        Retry.until({ d, r -> h.postDelayed(r, d) }, listOf(50L, 150L, 400L, 900L, 1800L)) {
-            if (focus != Focus.TERMINAL) true
-            else term?.let { t ->
-                if (!t.isAttachedToWindow) false
-                else if (!t.hasFocus()) { t.requestFocus(); false }
-                else { getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(t); true }
-            } ?: false
-        }
-    }
+    /**
+     * Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. The pane owns
+     * the retry: it re-claims on attach and on every focus loss while [Focus.TERMINAL] still owns input, and logs the delay.
+     * The one-shot ladder that used to live here gave up silently after 1.8 s and left typed keys pointed at the editor.
+     */
 
     /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
     private fun toggleTerminal() {
@@ -2543,6 +2535,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
         p.projectPathProvider = { projectFsPath() }
+        p.ownsFocus = { focus == Focus.TERMINAL }
         p.onNotice = { toast(it) }
         p.onTapped = {
             if (focus == Focus.EDITOR || focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) {
