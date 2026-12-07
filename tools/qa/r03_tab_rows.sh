@@ -230,10 +230,15 @@ OUTV=$(python3 "$C" expand "$OUT/exp-before.txt" "$OUT/exp-after.txt" sub.txt fd
 res R03-EXPAND "r refreshes the tree without collapsing the folder that was expanded" "$OK" "$OUTV"
 
 # ===== R03-DELOPEN: deleting an open file keeps its tab and says so =====
-FG3=$(fgapp); focus_tree; tree_home; key j; sleep 1   # row 1 = fb.txt, a file, so the new file lands in the root
-key n; sleep 1; txt fd.txt; key enter; sleep 4       # creates it and opens it: a tab named fd.txt
-ctrl s; sleep 2                                       # a new buffer is not on disk until it is saved
+FG3=$(fgapp); focus_tree; tree_home; sleep 1
+# The file is put on disk by the fixture, not by the app's "new file": on run 47882539770 the app created fd.txt under
+# whatever the tree selection happened to be (row 1, the folder `da`), so the row's disk check looked in the root and
+# found nothing while the tab and the tree both showed fd.txt. The row is about deleting an open file, so the file
+# exists first, the tree is refreshed, and it is opened by name through the app's own Ctrl+P quick open.
+adb shell "echo root > $D/fd.txt"
 BEFORE=$(ondisk $D/fd.txt)                            # the delete below is only evidence if the file was there
+key r; sleep 2                                        # refresh the tree so the new file is a row
+ctrl p; sleep 2; txt fd.txt; sleep 2; key enter; sleep 4     # open it: a tab named fd.txt
 texts del-before > "$OUT/del-before.txt"
 focus_tree; tree_home; sleep 1
 # The tree's rows are not fixed arithmetic: R03-EXPAND leaves `da` expanded, so what used to be 0 da / 1 fb.txt /
@@ -261,7 +266,12 @@ res R03-DELOPEN "deleting an open file keeps its tab and the editor keeps its ca
   "foreground at row start: ${FG3:-none}; file on disk before the delete: $([ "$BEFORE" = 1 ] && echo yes || echo no); prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); focused window when it did not: $(tr '\n' ' ' < "$OUT/p-del-focus.txt" 2>/dev/null | cut -c1-160); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
 # The app's message is an Android toast, and a toast is not in the accessibility tree, so "it says so" cannot be
 # asserted from a dump. Manual row, with the frame that shows it.
-resm R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved text (del-after.png: the toast frame)" 1 "see del-after.png"
+# The message the app shows after the delete is in the accessibility tree as the editor's status line, even though the
+# toast is not: run 47882539770's del-after dump carried "Deleted. 1 open tab(s) keep their unsaved text; save as to
+# keep them." The row stays manual - what a person reads off the screen is the frame - but the text it must show is
+# recorded here rather than described.
+SAYTXT=$(grep -o 'text="[^"]*Deleted\.[^"]*"' "$OUT/del-after.xml" 2>/dev/null | sed 's/text="//;s/"$//' | head -1)
+resm R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved text (del-after.png: the toast frame)" 1 "status line in del-after.xml: ${SAYTXT:-none}; see del-after.png"
 
 adb shell rm -rf /sdcard/Documents/kptree
 kill $LCPID 2>/dev/null
