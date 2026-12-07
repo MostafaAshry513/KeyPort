@@ -70,6 +70,11 @@ tt4_ok() { # terminal text -> the public key was printed exactly twice
   # 47713520357, n4.xml). The header line is short, appears once per print, and stays on screen. A counter has to be
   # something that is still there when the row looks.
   { [ "$(t_occ "$1" 'Public key (copied)')" = 2 ]; } && echo 1 || echo 0; }
+tt4_live() { # terminal text -> the pane answered as a shell, not as the toy prompt
+  # The defect TXT4 was built around: before the fix, `key` ended the session and the second `key` went to the toy
+  # prompt, which answers "Unknown command: key. Type help." That string is the signature of a dead session, and it is
+  # what makes this row able to fail on the defect rather than only on a missing key.
+  { [ "$(t_occ "$1" 'Unknown command')" = 0 ]; } && echo 1 || echo 0; }
 tt5_ok() { # terminal text  last  first -> the newest line is there, the oldest is not, and the node is screen-sized
   { [ "$(t_count "$1")" -le 60 ] && [ "$(t_lines "$1" "$2")" = 1 ] && [ "$(t_lines "$1" "$3")" = 0 ]; } && echo 1 || echo 0; }
 
@@ -231,14 +236,17 @@ T=$(termtext n5); L=$(t_count "$T"); TOY=$(t_occ "$T" 'Unknown command')
 if [ "$TOY" -ge 1 ]; then resn TXT5 "the node is the visible region, not the scrollback" "the pane answered from the toy prompt ('Unknown command' on screen): no shell echoed the 40 lines, so the scrollback bound was never exercised"
 else res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L040 x$(t_lines "$T" L040), L001 x$(t_lines "$T" L001))" $(tt5_ok "$T" L040 L001) "n5.xml"; fi
 
-# ---- TXT4 (was SH-1-key): 'key' twice in the SAME tab prints the public key twice. LAST on purpose: 'key' in a live
-# ---- local shell ends the session - TerminalPane.onTitleChanged -> LocalShell.shimCommand -> leaveShell() -> a fresh
-# ---- toy emulator (TerminalPane.kt:280-284, :182-191) - so any row after this one would be measuring a toy prompt.
-# ---- That is a queued product defect (a session that ends silently when the user asks for their key); until it is
-# ---- fixed, the row that destroys the session goes last.
+# ---- TXT4 (was SH-1-key): 'key' twice in the SAME tab prints the public key twice AND leaves the shell alive.
+# ---- The second half is the defect this row exists for. `key` is an rc function that prints an OSC 2 title;
+# ---- onTitleChanged turned it into `leaveShell(); run("key")`, which finished the PTY and replaced it with the toy
+# ---- emulator - so the key printed, the session was already gone, and the next `key` answered "Unknown command: key.
+# ---- Type help." Counting headers alone cannot tell that apart from a working shell, so the row asserts both: two
+# ---- headers, and no toy-prompt answer anywhere on screen.
+# ---- STILL LAST: a build without the fix is a build where every row after this one would be measuring a toy prompt.
 line "key"; sleep 3; line "key"; sleep 4
-T=$(termtext n4); K=$(t_occ "$T" 'Public key (copied)')
-res TXT4 "'key' typed twice in the same tab prints the public key twice (header x$K)" $(tt4_ok "$T") "n4.xml"
+T=$(termtext n4); K=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
+res TXT4 "'key' typed twice in one tab prints the key twice (header x$K) and the shell survives it (toy-prompt answers x$TOY)" \
+  $([ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] && echo 1 || echo 0) "n4.xml"
 
 kill $LCPID 2>/dev/null
 # POPULATION, stated before the verdicts are read: a report that lists the rows that ran and stays quiet about the rest
