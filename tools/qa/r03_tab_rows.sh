@@ -150,7 +150,11 @@ res AF-FIRSTOPEN "opening a folder on a fresh install with no all-files access o
 # is as much a failure as a missing one, so the sentence's four claims and both buttons are asserted, not the fact
 # that a dialog exists. And a START line's uid decides who opened Settings - the app or the script - which is the
 # check that both "folder never opened" and "a bare jump to Settings" needed and did not have.
-UID_APP=$(adb shell dumpsys package $PKG 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2)
+# `dumpsys package <pkg> | grep userId=` came back empty on the device in run 47876681026, and the count below then
+# grepped for "from uid none" and reported 0 - a zero that measured nothing. Two sources, and if both miss, the row
+# says so instead of counting against a uid it never had.
+UID_APP=$(adb shell cmd package list packages -U $PKG 2>/dev/null | sed -n 's/.*uid:\([0-9]*\).*/\1/p' | head -1)
+[ -n "$UID_APP" ] || UID_APP=$(adb shell dumpsys package $PKG 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2)
 MARK=$(wc -l < "$OUT/logcat-full.txt")
 FO2OK=0
 for _fo in 1 2 3; do
@@ -171,7 +175,11 @@ printf '%s' "$FO2L" | grep -qi 'keeps working in the folder' && SAY=$((SAY+1))
 B1=0; B2=0
 printf '%s\n' "$FO2L" | grep -qx 'Allow' && B1=1
 printf '%s\n' "$FO2L" | grep -qx 'Not now' && B2=1
-SETJ=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep 'START u0' | grep 'cmp=com.android.settings' | grep -c "from uid ${UID_APP:-none}")
+if [ -n "$UID_APP" ]; then
+  SETJ=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep 'START u0' | grep 'cmp=com.android.settings' | grep -c "from uid $UID_APP")
+else
+  SETJ=unknown
+fi
 FO2WHY="foreground ${FO2:-nothing}; dialog phrases ${SAY}/4; Allow ${B1}; Not now ${B2}; Settings START lines from the app's uid ${UID_APP:-unknown} since the folder was picked: ${SETJ}"
 case "$FO2" in
   *app.keyport.ide*) [ "$SAY" = 4 ] && [ "$B1" = 1 ] && [ "$B2" = 1 ] && [ "$SETJ" = 0 ] && FO2OK=1
