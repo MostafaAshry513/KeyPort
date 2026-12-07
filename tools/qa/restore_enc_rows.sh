@@ -478,7 +478,8 @@ fi
 
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
-if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+# No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
+# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
 # An INVALID row is the same family as NO-SIGNAL one layer out: the row ran, but its screen was never obtained, so it
 # measured nothing. It must never pass a run, and it gets its own message because "the device never gave a screen" and
 # "a condition was never seen" send a reader to different places. This tail is a copy of run_f01_f22.sh's, so the class

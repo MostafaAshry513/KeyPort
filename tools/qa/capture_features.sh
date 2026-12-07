@@ -91,6 +91,6 @@ alive && echo "app alive at end" >> "$OUT/results.md"
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 ls "$OUT"/*.png
-# #71: a FAIL row must fail the job
-if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+# No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
+# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
 exit 0

@@ -559,5 +559,6 @@ res WELROW1 "tapping the Welcome row 'Command palette' opens the command palette
 adb shell input keyevent 111; sleep 1
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
-if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+# No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
+# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
 exit 0

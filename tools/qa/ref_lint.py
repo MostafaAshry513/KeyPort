@@ -131,6 +131,31 @@ def entries_blocks(text):
     return found
 
 
+def declared_holds(text):
+    """(script, patches) -> reason, from a HOLDS map in the same file as the entries.
+
+    A hold whose files are all on this tree is otherwise a stale ref. The map is the one place an entry can say that
+    the skip is the decision, and it has to say why; an entry in it that matches no held row is a defect, so the map
+    cannot become a set of excuses.
+    """
+    m = re.search(r'^HOLDS\s*=\s*\{', text, re.M)
+    if not m:
+        return {}
+    depth, j, chunk = 0, m.end() - 1, []
+    lines = text[m.start():].splitlines(True)
+    for line in lines:
+        chunk.append(line)
+        depth += _depth_delta(line)
+        if depth <= 0:
+            break
+    body = ''.join(chunk).split('=', 1)[1]
+    try:
+        value = ast.literal_eval(body)
+    except Exception:
+        return {}
+    return {k: v for k, v in value.items() if isinstance(k, tuple) and len(k) == 2}
+
+
 def yaml_matrix_refs(text):
     """Yield (line, value) for a ref that sits on a matrix row instead of the dispatch input."""
     out, matrix_indent, include_indent = [], None, None
@@ -164,6 +189,8 @@ def lint_file(path, root):
     """Return (entries_seen, holds, defects) for one file. Holds and defects are strings."""
     text = open(path, encoding='utf-8', errors='replace').read()
     blocks = entries_blocks(text)
+    declared = declared_holds(text)
+    used = set()
     seen, holds, defects = 0, [], []
 
     for block_line, items in blocks:
@@ -201,14 +228,26 @@ def lint_file(path, root):
             present = [f for f in named if os.path.exists(os.path.join(root, f))]
             missing = [f for f in named if f not in present]
             if not missing:
-                defects.append(
-                    '%s:%d stale ref: %s is written for %r but every file it names is on this '
-                    'tree (%s), so the row is skipped on every dispatch here and nothing fails'
-                    % (path, line, script, ref, ', '.join(named)))
+                key = (script, patches.strip())
+                if key in declared:
+                    used.add(key)
+                    holds.append('%s:%d declared hold: %s runs only on %r and this tree carries its files - %s'
+                                 % (path, line, script, ref, declared[key]))
+                else:
+                    defects.append(
+                        '%s:%d stale ref: %s is written for %r but every file it names is on this '
+                        'tree (%s), so the row is skipped on every dispatch here and nothing fails'
+                        % (path, line, script, ref, ', '.join(named)))
             else:
                 holds.append('%s:%d hold: %s runs only on %r, %s not on this tree'
                              % (path, line, script, ref, ', '.join(missing)))
             continue
+
+    for key in sorted(declared):
+        if key not in used:
+            defects.append(
+                '%s: HOLDS declares a hold for %s (%s) and no entry is held there, so the reason on it '
+                'describes a row that no longer exists' % (path, key[0], key[1]))
 
     for line, value in yaml_matrix_refs(text):
         defects.append(
@@ -291,6 +330,24 @@ def selftest():
     #     hold, not "reached nothing".
     rc, out = run({'control_matrix.py': "ENTRIES = [\n  ('rows.sh', '', '', '', 'br', 'green:1'),\n]\n"})
     cases.append(('an entries block in the control matrix is read', rc == 0 and 'hold' in out, out))
+
+    # 4c. a hold whose files are on this tree is green when the matrix declares it, and the reason is printed
+    held = ("HOLDS = {('b_rows.sh', 'tools/qa/mutations/b.patch'): 'the red is the row defect this branch replaces'}\n"
+            + wf)
+    rc, out = run({'w.yml': held}, root=['tools/qa/a_rows.sh', 'tools/qa/b_rows.sh', 'tools/qa/mutations/b.patch'])
+    cases.append(('a declared hold on a tree that carries its files is green and states its reason',
+                  rc == 0 and 'declared hold: b_rows.sh' in out and 'row defect' in out and 'stale ref' not in out, out))
+
+    # 4d. and the same entry without the declaration is still the landing defect
+    rc, out = run({'w.yml': wf}, root=['tools/qa/a_rows.sh', 'tools/qa/b_rows.sh', 'tools/qa/mutations/b.patch'])
+    cases.append(('an undeclared hold on a tree that carries its files is still a stale ref',
+                  rc == 1 and 'stale ref' in out, out))
+
+    # 4e. a declaration that names no held row is red: a hold nobody can find is an excuse, not a reason
+    stale = ("HOLDS = {('z_rows.sh', 'tools/qa/mutations/z.patch'): 'gone'}\n" + wf)
+    rc, out = run({'w.yml': stale}, root=['tools/qa/a_rows.sh', 'tools/qa/b_rows.sh', 'tools/qa/mutations/b.patch'])
+    cases.append(('a declared hold that matches no held entry is red',
+                  rc == 1 and 'no entry is held there' in out, out))
 
     # 5. an empty entries block is red
     rc, out = run({'w.yml': 'entries = [\n]\n'})

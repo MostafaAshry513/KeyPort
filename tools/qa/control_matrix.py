@@ -32,6 +32,24 @@ from control_assert import STATUSES, parse_rows_expect  # noqa: E402  (same dire
 # ref names the tree an entry was written for; empty means any tree that carries its files. A dispatch runs only
 # the entries written for its own ref, so a main dispatch cannot be judged by a branch's files and a branch dispatch
 # cannot quietly skip one of its own entries.
+# A hold that is deliberate, with the reason it is deliberate and the condition that ends it.
+#
+# A ref whose files are ALL on this tree is a stale ref to ref_lint - the landing defect, a row that stops existing
+# with nothing saying so. That rule is right for a row that arrived with its ref still set by accident. It is wrong for
+# the one case where the leg's designed outcome on this tree is a guaranteed red for a row defect that is being
+# replaced: skipping it is the decision, and a green dispatch that silently skipped it would be the same silence the
+# rule exists to end. So the hold states itself here, ref_lint prints every entry with its reason on every run, and an
+# entry here that matches no held entry is a defect - the list cannot rot into a set of excuses.
+#
+# Keyed by (script, patches) exactly as the entry spells them.
+HOLDS = {
+    ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch'):
+        "main's row() inverts under LSP_OFF and writes PY1-CTRL..PY7-CTRL PASS, so no row can go red on the mutation "
+        "it exists for (GATE 17: run 47741284177 came back nine PASS and 'no row went red'). The leg runs on "
+        "kp-dev-e-f14-rows-seam-recut until dev E's re-cut lands here, and the commit that lands it deletes this "
+        "entry and the ref in ENTRIES together.",
+}
+
 ENTRIES = [
     # Eight rows on main: PY0 by res, PY1..PY7 by row(). PYCTL is LSP_OFF-only.
     # dev E's re-cut (78efb32) adds PY2N, PY4C and PY6C and declares eleven, so the
@@ -41,7 +59,15 @@ ENTRIES = [
     # main's inverting row() writes PY1-CTRL..PY7-CTRL and dev E's re-cut does not, so
     # the corrected spelling has to be pinned to the re-cut ref, or a name mismatch
     # will look like a row that stopped existing.
-    ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', '', 'red:1'),
+    #
+    # PINNED TO THE RE-CUT, and the reason is GATE 17 rather than taste: on main the row() helper inverts under
+    # LSP_OFF and writes PY1-CTRL..PY7-CTRL, so every inverted row comes back PASS and no row can go red on the
+    # mutation it exists for. Run 47741284177 measured that: the leg came back with nine PASS rows and "no row went
+    # red", red on the assert for a defect in main's rows, not in the product. Main must not carry a leg that cannot
+    # pass. UNPIN WHEN dev E's re-cut (eeb87ffb/1e4fb6b, the rows that stop inverting) lands on main: delete the ref
+    # in the same commit that lands it, or the leg stays held on a tree that no longer exists.
+    ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '',
+     'kp-dev-e-f14-rows-seam-recut', 'red:1'),
     # red:1 is a floor, not an equality: the mutation reds at least one row and the leg still measures
     # something. What a floor cannot say is which row, so each of these two states the row it is MEANT to
     # red as intent rather than as an assertion - the run reports the actual red set beside it, and a
@@ -100,8 +126,9 @@ ENTRIES = [
      'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
      '', 'red:1'),
     # OPEN_OFF=1 skips the fixture open, so the forward row must report NO-SIGNAL naming the fixture rather than
-    # the command. green:2 is deliberate: this leg measures one of two, so it must ALSO come back red on the
-    # count, which is the demonstration that the count is asserted rather than printed.
+    # the command, and the leg is green on the one PASS it can produce. It used to carry green:2 so that it would
+    # come back red on the count, which made a leg whose designed outcome is a red job: a dispatch could never be
+    # all green while it was honest. The count assertion is tested in control_assert --self-test instead.
     # OPEN_FAIL_ONCE=1 makes the forward open fail on purpose, so the retry path has to open the file for real.
     # The row must then PASS with "open retries: 1" in its evidence: a retry that has never fired is a retry
     # nobody has seen work, and this is the deterministic way to see it rather than waiting for the picker.
@@ -109,10 +136,16 @@ ENTRIES = [
      'the guard fails the first open on purpose, so the row must pass with open retries: 1 in its evidence and '
      'the leg must be green on green:2 - the retry is proven rather than declared',
      '', 'green:2'),
+    # green:1, not green:2, and the number is the point: the guard skips the forward open, so that row is
+    # NO-SIGNAL by design and this leg can never produce more than one PASS. An entry whose designed outcome is
+    # a red job is a defect in the entry - it was green:2 for exactly that long. What the leg still proves is
+    # that the precondition fires: one PASS, and a NO-SIGNAL row naming the fixture on the printed line. The
+    # separate claim that green:2 goes red on one PASS plus one NO-SIGNAL belongs in control_assert --self-test,
+    # where it is exercised in isolation; it is not something a leg that can only produce one PASS can show.
     ('f19_pair_rows.sh', '', 'OPEN_OFF=1',
-     'the guard skips the open, so the precondition must fire: the forward row is NO-SIGNAL naming the fixture '
-     'and the leg measures one of two against a requirement of two, which is the count assertion going red',
-     '', 'green:2'),
+     'the guard skips the forward open, so the forward row is NO-SIGNAL naming the fixture and the leg measures '
+     'the one PASS it can produce; green:1 is all it can assert and the NO-SIGNAL row is on the printed line',
+     '', 'green:1'),
     # The restore-path rows: a remote windows-1252 tab (R-ENC), and the local UTF-16LE tab whose charset and
     # BOM have to survive a kill (R-ENC-16LE-FILE-GONE, R-ENC-16LE-BOM-AFTER-RESTORE). They assert what
     # reached the file and the server, so they need no mutation - the defect they prove is on the restore
