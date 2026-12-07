@@ -60,6 +60,10 @@ jobs:
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
     steps:
+      # The job needs the tree: the dump helper's self-test runs bash against tools/qa/dump_selftest.sh, and without a
+      # checkout that step exits 127 on an empty workspace. Runs 47729280423 and 47729217602 failed exactly that way - a
+      # red step that said nothing about the helper, which was fine in both.
+      - uses: actions/checkout@v4
       - id: m
         env:
           ONLY: ${{ inputs.only }}
