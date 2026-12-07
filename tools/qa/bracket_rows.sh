@@ -109,15 +109,20 @@ f18_verdict() {
 # their lines through this instead of a hardcoded number: the red on BRACKET-JUMP-SAME was a row pressing line 9
 # of a ten-line fixture whose s-line is line 8, and the app duly reported the caret on line 9.
 lineof() { grep -n "$1" "${2:-$OUT/dev-br.js}" 2>/dev/null | head -1 | cut -d: -f1; }
+# f18_detail <line> <col|->: the detail the app must print for a jump landing just past the match on that
+# line, or "-" when the chord must not jump at all. A dash has to stay a dash: the first run of these
+# rows passed it through as at=<line>:- and three cases red on the row's own text while the product was
+# declining correctly on the caret the row pressed.
+f18_detail() { if [ -z "${2:-}" ] || [ "$2" = - ]; then echo -; else echo "at=$1:$2"; fi; }
 # f18_case <line-BRE> <press-col> <want-result> [want-detail-col|-]: press Ctrl+Shift+\ on the line whose content
 # matches, caret <press-col> columns into it, then judge the app's own op=bracket line against that exact caret.
 # Sets FC_L (line found), FC_V (verdict) and FC_OK. A token that is not in the fixture reds the case here, with
 # its own message: a missing line is a failure of the row, never a skip and never a pass.
 f18_case() {
-  local b0 b1 ln wd=- 
+  local b0 b1 ln wd
   FC_L=$(lineof "$1"); FC_V=; FC_OK=0
   if [ -z "$FC_L" ]; then FC_V="fixture-line-not-found: no line of $OUT/dev-br.js matches <$1>"; return 0; fi
-  [ -n "${4:-}" ] && wd="at=$FC_L:$4"
+  wd=$(f18_detail "$FC_L" "${4:--}")
   b0=$(bcount); at "$FC_L" "$2"; adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5
   b1=$(bcount); ln=$(bracketlast)
   FC_V=$(f18_verdict "$b0" "$b1" "$ln" "$3" "$wd" "$(( FC_L - 1 )):$2" "$OUT/dev-br.js")
