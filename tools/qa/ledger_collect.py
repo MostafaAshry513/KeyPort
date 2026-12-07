@@ -78,7 +78,7 @@ ROW_WORKFLOWS = (
 
 
 def parse_rows(text):
-    """[(row, verdict, cls)] from markdown tables.
+    """[(row, verdict, cls, evidence)] from markdown tables.
 
     The verdict is the first cell whose whole value is a verdict, so a three-column apk-check row
     `| AB1 | PASS | evidence |` and a four-column results row `| R1 | feature | PASS | evidence |`
@@ -88,9 +88,16 @@ def parse_rows(text):
     f19_pair.inc.sh writes its two directions under one id and a FAIL written before a PASS is exactly
     the pair a reader must not lose.
 
-    cls is '' or 'PRECONDITION'. It is carried beside the verdict rather than derived from it so a row
-    that names its own precondition (QA's ENV rows) is distinguishable from a NO-SIGNAL row by reading
-    a field instead of matching a string prefix. Nothing counts by it yet.
+    evidence is the cell that follows the verdict cell, verbatim, so a caller that has to print why a row
+    said what it said reads it from the reader rather than from a string the row happens to contain.
+
+    cls is '' , 'PRECONDITION' or 'NO-SIGNAL'. It is carried beside the verdict rather than derived from it
+    so the class survives the verdict. resn() writes its rows MANUAL with 'NO-SIGNAL: <why> (app alive at row
+    end: yes)' at the front of the evidence cell - f19_pair_rows.sh:52 and restore_enc_rows.sh:81 - and those
+    rows measured nothing. The written status stays MANUAL so a named expectation on it still reads what the
+    row says; the class is what says the row is a NO-SIGNAL. The inline counter this repository used before
+    counted them with grep 'NO-SIGNAL:', and without the class the NO-SIGNAL count and the red-leg refusal
+    are blind on exactly the rows they exist for.
     """
     out = []
     for line in text.splitlines():
@@ -101,19 +108,22 @@ def parse_rows(text):
         if len(cells) < 3:
             continue
         verdict = None
-        for c in cells[1:]:
+        vi = 0
+        for i, c in enumerate(cells[1:], 1):
             if c in VERDICTS:
                 verdict = c
+                vi = i
                 break
         if verdict is None:
             # A row may carry its reason in the same cell - 'NO-SIGNAL: fixture never opened' is the shape
             # resn() writes, and the inline counter this repository used before counted it with grep
             # 'NO-SIGNAL:'. Exact matches are tried across every cell first, so a feature cell that starts
             # with a verdict word cannot take the verdict away from the cell that holds it.
-            for c in cells[1:]:
+            for i, c in enumerate(cells[1:], 1):
                 head, sep, _rest = c.partition(':')
                 if sep and head.strip() in VERDICTS:
                     verdict = head.strip()
+                    vi = i
                     break
         if verdict is None:
             continue
@@ -122,8 +132,14 @@ def parse_rows(text):
             continue
         if set(row) <= set('-: '):
             continue
-        cls = 'PRECONDITION' if any(c.upper() == 'PRECONDITION' for c in cells[1:]) else ''
-        out.append((row, verdict, cls))
+        evidence = cells[vi + 1] if vi + 1 < len(cells) else ''
+        if any(c.upper() == 'PRECONDITION' for c in cells[1:]):
+            cls = 'PRECONDITION'
+        elif verdict == 'NO-SIGNAL' or any(c.upper().startswith('NO-SIGNAL:') for c in cells[1:]):
+            cls = 'NO-SIGNAL'
+        else:
+            cls = ''
+        out.append((row, verdict, cls, evidence))
     return out
 
 
@@ -228,7 +244,7 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
                     # APK built by another run, so when results.md names that run, its head_sha is the
                     # tree; the QA run's own head_sha is recorded beside it rather than instead of it.
                     sha = head_sha(repo, build_run, shas) if build_run else run['head_sha']
-                    for row, verdict, _cls in rows:
+                    for row, verdict, _cls, _ev in rows:
                         key = (str(run['id']), art['name'], row, verdict)
                         if key in keys:
                             continue
@@ -287,6 +303,14 @@ def self_test():
     # hold it to that, because control_assert now reads through this function.
     pipe = "| P1 | the status line reads 'CP1252|CRLF' after the restart | PASS | seen |\n"
     pre = '| ENV-KVM | /dev/kvm present | PRECONDITION | not read |\n'
+    # resn() writes its rows MANUAL with the reason at the front of the evidence cell (f19_pair_rows.sh:52,
+    # restore_enc_rows.sh:81). Those rows measured nothing, and before this cut the reader classified none of
+    # them: the exact MANUAL match won and the 'NO-SIGNAL:' prefix was never reached.
+    resn = (
+        '| F19 | Line Endings -> CRLF writes one CRLF per line | MANUAL | NO-SIGNAL: the picker never opened '
+        '(app alive at row end: yes) |\n'
+        '| BR-OPEN | the bracket opens the picker | MANUAL | NO-SIGNAL: the dump could not be proved newer |\n'
+    )
     os.makedirs(os.path.join(d, 'a'), exist_ok=True)
     open(os.path.join(d, 'a', 'results.md'), 'w').write(results)
     open(os.path.join(d, 'a', 'apk-check.txt'), 'w').write(apk)
@@ -301,6 +325,10 @@ def self_test():
         ('an id written twice is two rows, not one', len([r for r in parse_rows(results) if r[0] == 'R1']), 2),
         ('a pipe inside a cell still yields that row\'s verdict', len([r for r in parse_rows(pipe) if r[1] == 'PASS']), 1),
         ('a PRECONDITION row is classed, not left as a bare verdict', len([r for r in parse_rows(pre) if r[2] == 'PRECONDITION']), 1),
+        ('a resn row is classed NO-SIGNAL although its status cell says MANUAL',
+         len([r for r in parse_rows(resn) if r[1] == 'MANUAL' and r[2] == 'NO-SIGNAL']), 2),
+        ('the evidence cell travels out of the reader',
+         len([r for r in parse_rows(resn) if r[3].startswith('NO-SIGNAL:')]), 2),
     ]
     sabotage = os.environ.get('SABOTAGE') == '1'
     failed = 0
