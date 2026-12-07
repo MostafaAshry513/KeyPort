@@ -86,7 +86,7 @@ openfix() { # file  expected-state  dump-suffix
   fi
   # A dump that cannot be certified is not "the fixture was not open": it is a screen nobody read. It says DUMPFAIL so
   # the row reports the dump and the reason it gave, not the file it was supposed to be showing.
-  if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL 0"; DUMPWHY=$(dump_reason); return; fi
+  if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL $(dump_reason)"; return; fi
   local st; st=$(EOLSTATE "$OUT/e19f$3.xml")
   if [ "$st" != "$2" ]; then
     r=1
@@ -94,7 +94,7 @@ openfix() { # file  expected-state  dump-suffix
     adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
     sleep 2
     saf_open "$1" 4; adb shell input tap 400 700; sleep 1
-    if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL 0"; DUMPWHY=$(dump_reason); return; fi
+    if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL $(dump_reason)"; return; fi
     st=$(EOLSTATE "$OUT/e19f$3.xml")
   fi
   echo "$st $r"
@@ -111,6 +111,10 @@ LFPRE=$(EOLBYTES lfonly.txt)
 # palette dump held one position and no encoding field, the empty start screen, and e19t.xml was never written because
 # the tap never landed. openfix opens, checks, and retries once past a hung picker.
 FS=$(openfix lfonly.txt LF ""); FSTATE=${FS% *}; FRETRY=${FS#* }
+# openfix runs in a command substitution, so a variable it sets is gone by the time we read it: the reason comes back in its
+# OUTPUT. A DUMPFAIL line carries "DUMPFAIL <reason>" and nothing else, which is what keeps this parenthetical from printing
+# empty exactly when it matters.
+case "$FS" in DUMPFAIL\ *) FSTATE=DUMPFAIL; FRETRY=0; DUMPWHY=${FS#DUMPFAIL } ;; esac
 cshift p; sleep 2; txt "line endings"; sleep 2
 # The palette entry is "Edit: Line Endings -> CRLF" and that is how the pattern is written, because tap_text
 # unescapes the dump's text attribute before matching. It did not always: the dump is XML and carries "&gt;",
@@ -140,6 +144,7 @@ fi
 printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
 CRPRE=$(EOLBYTES crlfr.txt)
 FS2=$(openfix crlfr.txt CRLF 2); FSTATE2=${FS2% *}; FRETRY2=${FS2#* }
+case "$FS2" in DUMPFAIL\ *) FSTATE2=DUMPFAIL; FRETRY2=0; DUMPWHY=${FS2#DUMPFAIL } ;; esac
 cshift p; sleep 2; txt "line endings"; sleep 2
 tapt e19p2 'Edit: Line Endings -> LF'; TAPOK2=$?
 EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
