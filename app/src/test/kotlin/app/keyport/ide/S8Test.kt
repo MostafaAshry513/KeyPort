@@ -101,6 +101,21 @@ class S8Test {
     @Test fun editorHandsKeyboardTextToTheTerminalWhileItOwnsFocus() {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
         val ed = KpEditor(act); ed.setText("x = 1"); act.setContentView(ed); ed.isEditable = true; ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(600, android.view.View.MeasureSpec.EXACTLY)); ed.layout(0, 0, 1080, 600); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); ed.requestFocus()
+        // Sora lays out on a background thread and reports not-editable until that thread's completion callback
+        // runs; the callback posts setLayoutBusy(false) to the main handler. idle() above runs only what is already
+        // queued, so without this wait the assert below races the layout task - run 47753286868 read editable=false
+        // one statement after the line above set it true, while 52c79d3e3 read true with the same app sources.
+        // Same bounded wait the five other tests that read isEditable() use (ImeMcTest, FoldGitScrollTest,
+        // ArabicInputTest, S10Test, BracketImeTest). The fallback is deliberately not theirs - see below.
+        val t0 = System.currentTimeMillis()
+        while (!ed.isEditable && System.currentTimeMillis() - t0 < 3000) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(10) }
+        if (!ed.isEditable) {
+            // DELIBERATELY NOT the siblings' fallback, and this is the one place this test diverges from them: they
+            // force setLayoutBusy(false) when the wait runs out, which turns a genuine stall into a pass. This one
+            // leaves the flag alone, prints what the editor is doing, and lets the assert below fail on it - a stall
+            // here is a fact about the editor, not an inconvenience to clear away.
+            println("S8: layoutBusy never cleared in 3000ms; getEditable=${ed.getEditable()} isEditable=${ed.isEditable} formatting=${ed.isFormatting()} enabled=${ed.isEnabled}")
+        }
         val got = ArrayList<String>(); val keys = ArrayList<Int>()
         var terminal = true
         ed.terminalOwnsFocus = { terminal }
