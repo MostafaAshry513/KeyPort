@@ -127,6 +127,41 @@ case "$FO1" in
   *com.android.settings*) FO1WHY="a bare jump to Settings with nothing from the app: $FO1T" ;;
 esac
 res AF-FIRSTOPEN "opening a folder on a fresh install with no all-files access opens the picker or the app explains the permission (${FO1WHY})" $FO1OK "fo1.xml; foreground ${FO1:-none}"
+
+# AF-FIRSTOPEN-EXPLAIN: the half the chord alone cannot show. The picker is open from the row above; pick the folder
+# with no grant, and the app must explain in its own words before it offers the step. A dialog with the wrong words
+# is as much a failure as a missing one, so the sentence's four claims and both buttons are asserted, not the fact
+# that a dialog exists. And a START line's uid decides who opened Settings - the app or the script - which is the
+# check that both "folder never opened" and "a bare jump to Settings" needed and did not have.
+UID_APP=$(adb shell dumpsys package $PKG 2>/dev/null | grep -m1 -o 'userId=[0-9]*' | cut -d= -f2)
+MARK=$(wc -l < "$OUT/logcat-full.txt")
+FO2OK=0
+for _fo in 1 2 3; do
+  tapt fo1a '^Documents$'; sleep 2; tapt fo1b '^kptree$'; sleep 2; tapt fo1c 'USE THIS FOLDER|Use this folder'; sleep 4
+  texts fo2 >/dev/null 2>&1
+  grep -q 'Allow all files access' "$OUT/fo2.xml" && break
+  cshift o; sleep 6
+done
+FO2=$(grep -o 'package="[^"]*"' "$OUT/fo2.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+FO2L=$(grep -o 'text="[^"]*"' "$OUT/fo2.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$')
+FO2T=$(printf '%s' "$FO2L" | tr '\n' '|')
+SAY=0
+printf '%s' "$FO2L" | grep -qi 'all files access' && SAY=$((SAY+1))
+printf '%s' "$FO2L" | grep -qi 'read and write' && SAY=$((SAY+1))
+printf '%s' "$FO2L" | grep -qi 'Android/data' && SAY=$((SAY+1))
+printf '%s' "$FO2L" | grep -qi 'keeps working in the folder' && SAY=$((SAY+1))
+B1=0; B2=0
+printf '%s\n' "$FO2L" | grep -qx 'Allow' && B1=1
+printf '%s\n' "$FO2L" | grep -qx 'Not now' && B2=1
+SETJ=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep 'START u0' | grep 'cmp=com.android.settings' | grep -c "from uid ${UID_APP:-none}")
+FO2WHY="foreground ${FO2:-nothing}; dialog phrases ${SAY}/4; Allow ${B1}; Not now ${B2}; Settings START lines from the app's uid ${UID_APP:-unknown} since the folder was picked: ${SETJ}"
+case "$FO2" in
+  *app.keyport.ide*) [ "$SAY" = 4 ] && [ "$B1" = 1 ] && [ "$B2" = 1 ] && [ "$SETJ" = 0 ] && FO2OK=1
+    [ "$FO2OK" = 1 ] || FO2WHY="$FO2WHY; text: ${FO2T}" ;;
+  *com.android.settings*) FO2WHY="a bare jump to Settings with nothing from the app: ${FO2T}" ;;
+  *) FO2WHY="$FO2WHY; text: ${FO2T}" ;;
+esac
+res AF-FIRSTOPEN-EXPLAIN "a folder picked with no all-files access gets the app's own explanation and both of its buttons, with no Settings jump it did not explain (${FO2WHY})" $FO2OK "fo2.xml; foreground ${FO2:-none}"
 adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6
 
