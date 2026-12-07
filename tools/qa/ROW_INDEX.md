@@ -258,6 +258,9 @@ when it is stale.
 | F21-ABI | run_f01_f22.sh | 79 | asserting | - | - |
 | F21-LOGTAG | run_f01_f22.sh | 77 | asserting | - | - |
 | FOCUSCTL | r06_focus_rows.sh | 146 | control | - | FOCUS_OFF |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 70 | manual | - | AFG |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 76 | asserting | - | AFG |
+| FOLD-OPEN-PROBE | fold_open_probe.sh | 77 | asserting | - | AFG |
 | FOLD-SCROLL | fold_mc_rows.sh | 214 | manual | - | - |
 | FOLD0 | fold_rows.sh | 191 | asserting | - | AFG |
 | FOLD1 | fold_rows.sh | 198 | asserting | - | AFG |

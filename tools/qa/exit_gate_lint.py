@@ -35,6 +35,7 @@ import tempfile
 # add python_lsp_rows.sh's cut in the commit that lands dev E's eeb87ffb on the tree this runs against.
 DECLARED = [
     'capture_features.sh',
+    'fold_open_probe.sh',
     'fold_rows.sh',
     'landscape_rows.sh',
     'pal_rail_rows.sh',
