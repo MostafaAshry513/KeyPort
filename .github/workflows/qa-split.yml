@@ -21,7 +21,7 @@ on:
         description: "fold_rows.sh only: 4 = run rows across 4 parallel jobs and merge; anything else = one serial run"
         default: '1'
       rows:
-        description: "fold_rows.sh only, targeted per-edit check: space-separated block tags (e.g. 'FOLD1 FOLD2 FOLD3'), one serial job, no matrix. Empty = every block. Use shards=4 with empty rows for the full per-feature / pre-merge gate."
+        description: "accept_rows.sh and fold_rows.sh only, targeted per-edit check: space-separated block tags (e.g. 'ACCEPT-FILE' or 'FOLD1 FOLD2 FOLD3'), one serial job, no matrix. Empty = every row. Use shards=4 with empty rows for the full per-feature / pre-merge gate."
         default: ''
 
 jobs:
@@ -182,8 +182,10 @@ jobs:
       # ledger of the rows it was asked for: a rows=FILE dispatch produces three rows, and comparing that against
       # every declaration in accept_rows.sh reds the fifteen rows that were deliberately not run. A check that reds
       # a correct run is worse than no check, so it is skipped for a targeted dispatch and kept for a full one.
+      # The test is falsy (!inputs.rows), not a comparison against '': the step has to run whenever the run was not
+      # narrowed, and that must not depend on how the runner spells an unset input.
       - name: "Row population: the ledger is exactly the rows the script declares"
-        if: always() && inputs.rows == ''
+        if: always() && !inputs.rows
         run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
 
       - uses: actions/upload-artifact@v4
@@ -398,9 +400,10 @@ jobs:
       # The ledger must be exactly the rows the script declares, in both directions: a row in the ledger that no
       # declaration wrote means the count is not a count, and a declared row that never ran is coverage that looks
       # present. It compares whatever script this dispatch ran; a script not in its checked list is named as such in
-      # the output rather than skipped in silence.
+      # the output rather than skipped in silence. Falsy test for the same reason as the serial job: this check
+      # belongs to a full run, and a rows=FILE dispatch merged across shards is not one.
       - name: "Row population: the ledger is exactly the rows the script declares"
-        if: always()
+        if: always() && !inputs.rows
         run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
 
       - uses: actions/upload-artifact@v4
