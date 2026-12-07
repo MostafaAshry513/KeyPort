@@ -2459,7 +2459,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // first Ctrl+J, and a later reordering of who calls claimFocus must not move what a row measures. PTY0f reads
             // this line and the pane's 'focus ok' line and subtracts, so the number is the interval a person waits.
             android.util.Log.i("KeyPort", "term: handoff start t=${android.os.SystemClock.uptimeMillis()}")
-            term?.claimFocus()
+            // QA VIOLATION (branch qa-violation-handoff-delay): the claim is made four seconds late, so the interval from the
+            // handoff marker to focus ok is a real delay a person would feel. PTY0f must red on it. Never merged.
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ term?.claimFocus() }, 4000)
         }
     }
 
