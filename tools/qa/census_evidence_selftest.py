@@ -88,22 +88,32 @@ def main():
     script = census_script(a.yml)
     if 'CENSUS_FILE' not in script or 'def record(' not in script:
         raise SystemExit('FAIL: the census has no record(); the population is not written anywhere durable')
+    # THE FIXTURE TAKES ITS POPULATION FROM THE SCRIPT IT IS TESTING. These were literals (75 classes, 443 tests), so
+    # the bump to 78/468 in dev F's census commit left the fixture generating the old tree and the green census
+    # correctly reporting "classes_reported=75, classes_expected=78, verdict=incomplete" - a red self-test that said
+    # nothing about the census, four steps of it. A number here that does not follow the tree is the same defect as a
+    # number in a comment that does not follow the code.
+    try:
+        classes = int(re.search(r'EXPECTED_CLASSES\s*=\s*(\d+)', script).group(1))
+        tests = int(re.search(r'EXPECTED_TESTS\s*=\s*(\d+)', script).group(1))
+    except AttributeError:
+        raise SystemExit('FAIL: %s does not state EXPECTED_CLASSES and EXPECTED_TESTS' % a.yml)
     fails = []
 
-    p, body = run(script)
+    p, body = run(script, classes=classes, tests=tests)
     f = fields(body)
     if p.returncode != 0:
         fails.append('green census exited %d: %s' % (p.returncode, (p.stderr.strip().splitlines() or [''])[-1]))
     if body is None:
         fails.append('green census wrote no CENSUS.txt')
     else:
-        want = {'verdict': 'ok', 'classes_reported': '75', 'classes_expected': '75',
-                'tests_reported': '443', 'tests_expected': '443', 'failing_classes': '0'}
+        want = {'verdict': 'ok', 'classes_reported': str(classes), 'classes_expected': str(classes),
+                'tests_reported': str(tests), 'tests_expected': str(tests), 'failing_classes': '0'}
         for k, v in want.items():
             if f.get(k) != v:
                 fails.append('green census: %s=%r, expected %r' % (k, f.get(k), v))
 
-    p, body = run(script, drop_class='app.keyport.ide.C05Test')
+    p, body = run(script, classes=classes, tests=tests, drop_class='app.keyport.ide.C05Test')
     f = fields(body)
     if p.returncode == 0:
         fails.append('a census missing one class exited 0')
@@ -112,15 +122,15 @@ def main():
     else:
         if f.get('verdict') != 'incomplete':
             fails.append('red census: verdict=%r, expected incomplete' % f.get('verdict'))
-        if f.get('classes_reported') != '74':
-            fails.append('red census: classes_reported=%r, expected 74' % f.get('classes_reported'))
+        if f.get('classes_reported') != str(classes - 1):
+            fails.append('red census: classes_reported=%r, expected %d' % (f.get('classes_reported'), classes - 1))
 
     # THE CONTROL. Strip the record() calls: the file must not appear, or this check passes on any census at all.
     stripped = re.sub(r'^[ \t]*record\(.*\)[ \t]*$', 'pass', script, flags=re.M)
     if re.search(r'^[ \t]*record\(', stripped, flags=re.M):
         fails.append('control could not be built: a record() call survived the strip')
     else:
-        p, body = run(stripped)
+        p, body = run(stripped, classes=classes, tests=tests)
         if body is not None:
             fails.append('CONTROL FAILED: a census with no record() still wrote CENSUS.txt')
 
