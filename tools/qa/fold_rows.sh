@@ -130,16 +130,40 @@ printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b =
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Documents/kpproj/fold.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
-cshift o; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'
-tapt tr_fold '^ *fold.py$'; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
-shot 200-fixture; S0=$(ST)
-if [ -z "$S0" ]; then # the chain ran blind (ANR dialog ate the keys): one full reload before giving up
-  echo "fixture status: (empty after first open; retrying)" >> "$OUT/results.md"
-  adb shell am force-stop com.google.android.documentsui; fresh clear
-  cshift o; tapt fo_ar '^Documents$'; tapt fo_br '^kpproj$'; tapt fo_cr 'USE THIS FOLDER|Use this folder'; tapt fo_dr '^ALLOW$|^Allow$'
-  tapt tr_foldr '^ *fold.py$'; want_close; shot 200b-fixture-retry; S0=$(ST)
+# THE ALL-FILES GRANT, READ BACK, BEFORE THE OPEN CHAIN. `fresh clear` above revokes MANAGE_EXTERNAL_STORAGE, and
+# without it the app sends the open to Settings' "All files access" page instead of the picker. Run 47915500875 is
+# what that costs: every shard's 200-fixture.png was the Welcome tab with `fixture status: Ln 1, Col 1`, and nineteen
+# FOLD rows redded reading that tab's status line - one fact, not nineteen. Same grant accept_rows.sh and
+# r03_tab_rows.sh:197 use.
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
+AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+# THE FIXTURE IS PYTHON, so the status bar is the honest test that fold.py is the open tab: it reads "Python Ln n,
+# Col m". A Welcome tab answers "Plain text Ln 1, Col 1", which is exactly what every row read in 47915500875.
+FIXOK=0; FIXFG=""
+for try in 1 2 3; do
+  if [ "$try" -gt 1 ]; then
+    adb shell am force-stop com.google.android.documentsui; fresh clear
+    adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+  fi
+  texts fgpre >/dev/null 2>&1
+  if grep -q 'package="com.android.settings"' "$OUT/fgpre.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5; fi
+  cshift o; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'
+  tapt tr_fold '^ *fold.py$'; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
+  shot "200-fixture$([ "$try" = 1 ] || echo "-$try")"
+  texts fgfix >/dev/null 2>&1; FIXFG=$(grep -o 'package="[^"]*"' "$OUT/fgfix.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+  FIXST=$(texts fgfix | grep -o -m1 -E 'Python Ln [0-9]+, Col [0-9]+' | head -1)
+  [ -n "$FIXST" ] && { FIXOK=1; break; }
+  echo "fixture open attempt $try did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)')" >> "$OUT/results.md"
+done
+S0=$(ST)
+FIXWHY="not measured: fold.py was never the open tab, so no fold key could reach it (foreground packages: ${FIXFG:-no dump}; status bar: '${S0:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about folding in either direction"
+# A row that could not see its subject says so by name, and is not counted as a pass or as a product red: a FAIL has
+# to mean the fold was measured and wrong.
+if [ "$FIXOK" != 1 ]; then
+  res() { resn "$1" "$2" "$FIXWHY"; }
 fi
-echo "fixture status: $S0" >> "$OUT/results.md"
+echo "fixture status: $S0 (fold.py open: $FIXOK)" >> "$OUT/results.md"
 if want FOLD0 || want FOLD4; then
 # baseline line count of the fixture via paste into a new tab (used by FOLD4)
 adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; NL0=$(pasteln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
