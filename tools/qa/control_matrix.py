@@ -43,19 +43,21 @@ from control_assert import STATUSES, parse_rows_expect  # noqa: E402  (same dire
 #
 # Keyed by (script, patches) exactly as the entry spells them.
 HOLDS = {
-    ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch'):
-        "main's row() inverts under LSP_OFF and writes PY1-CTRL..PY7-CTRL PASS, so no row can go red on the mutation "
-        "it exists for (GATE 17: run 47741284177 came back nine PASS and 'no row went red'). ENDS WHEN dev E's re-cut "
-        "is on main, and that is one command: `git fetch origin main && git merge-base --is-ancestor "
-        "1e4fb6b1257a31106ad9e11a175eb54fe1ea365a origin/main` exits 0 (on 2026-12-07 it exits 1). The commit that "
-        "makes it true deletes this entry and the ref in ENTRIES together.",
+    # EMPTY, and this is the commit the one entry named. It held (python_lsp_rows.sh, python-lsp-off.patch) because
+    # main's row() inverts under LSP_OFF and writes PY1-CTRL..PY7-CTRL PASS, so no row could go red on the mutation
+    # it exists for (GATE 17: run 47741284177, nine PASS and "no row went red"). Its ENDS WHEN test was
+    # `git merge-base --is-ancestor 1e4fb6b1257a31106ad9e11a175eb54fe1ea365a origin/main`, and the entry required the
+    # landing commit to delete it together with the ref in ENTRIES. This is that commit: the branch it lands carries
+    # the re-cut's rows, and the lsp-off leg measured 3 PASS / 9 FAIL on 6d159da4d - the mutation redding rows
+    # instead of inverting them. Until this lands on main the test still exits 1, which is why the deletion travels
+    # with the re-cut and not before it.
 }
 
 ENTRIES = [
-    # Eight rows on main: PY0 by res, PY1..PY7 by row(). PYCTL is LSP_OFF-only.
-    # dev E's re-cut (78efb32) adds PY2N, PY4C and PY6C and declares eleven, so the
-    # commit that lands that branch moves this number to green:11 in the same commit.
-    ('python_lsp_rows.sh', '', '', '', '', 'green:8'),
+    # Eleven rows on the re-cut: PY0 by res, PY1..PY7 by row(), PY2N, PY4C and PY6C, and PYCTL is LSP_OFF-only.
+    # This was green:8 on main (PY0, PY1..PY7), and the commit that lands the re-cut moves it, as this comment said it
+    # would. Population: the seam run on 6d159da4d measured 11 PASS, 0 FAIL, 0 NO-SIGNAL, 2 harness rows.
+    ('python_lsp_rows.sh', '', '', '', '', 'green:11'),
     # THE REFUSAL PATH, AS A LEG. env-guard-broken makes the include ignore ENV_SIM, so on a healthy runner the KVM
     # check passes, no PRECONDITION row is written and the assert must red with "the simulation did not apply" -
     # which is the only way to show that a starved leg is refused instead of counted. Red on every dispatch by
@@ -69,14 +71,15 @@ ENTRIES = [
     # the corrected spelling has to be pinned to the re-cut ref, or a name mismatch
     # will look like a row that stopped existing.
     #
-    # PINNED TO THE RE-CUT, and the reason is GATE 17 rather than taste: on main the row() helper inverts under
-    # LSP_OFF and writes PY1-CTRL..PY7-CTRL, so every inverted row comes back PASS and no row can go red on the
-    # mutation it exists for. Run 47741284177 measured that: the leg came back with nine PASS rows and "no row went
-    # red", red on the assert for a defect in main's rows, not in the product. Main must not carry a leg that cannot
-    # pass. UNPIN WHEN dev E's re-cut (eeb87ffb/1e4fb6b, the rows that stop inverting) lands on main: delete the ref
-    # in the same commit that lands it, or the leg stays held on a tree that no longer exists.
+    # WAS PINNED TO THE RE-CUT, and the reason was GATE 17 rather than taste: on main the row() helper inverts under
+    # LSP_OFF and writes PY1-CTRL..PY7-CTRL, so every inverted row came back PASS and no row could go red on the
+    # mutation it exists for. Run 47741284177 measured that: nine PASS rows and "no row went red", red on the assert
+    # for a defect in main's rows, not in the product. The re-cut (eeb87ffb/1e4fb6b, the rows that stop inverting) is
+    # what this branch lands, so the pin and the hold in HOLDS are deleted in this commit together, as both texts
+    # required. An entry still naming a tree other than the one it is read on, with its files present, is a defect in
+    # ref_lint - so leaving the ref would red main's own host job the moment this landed.
     ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '',
-     'kp-dev-e-f14-rows-seam-recut', 'red:1'),
+     '', 'red:1'),
     # red:1 is a floor, not an equality: the mutation reds at least one row and the leg still measures
     # something. What a floor cannot say is which row, so each of these two states the row it is MEANT to
     # red as intent rather than as an assertion - the run reports the actual red set beside it, and a
@@ -92,11 +95,11 @@ ENTRIES = [
      'its job rather than collateral. PROVENANCE: this leg is reported with its mutation_provenance line quoted '
      'beside the count, because the mutation it replaced was identity - pylsp sends one whole-document edit, so '
      'take(1) kept the only edit there was - and a count without that line is how that went unnoticed for a run.',
-     'kp-dev-e-f14-rows-seam-recut', 'red:2'),
+     '', 'red:2'),
     ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
      'the mutation changes what PY6C measures; no row is inverted, so no guard exists. MEANT TO RED: PY6 or '
      'PY6C, the rows that measure formatting (intent, not assertion)',
-     'kp-dev-e-f14-rows-seam-recut', 'red:1'),
+     '', 'red:1'),
     ('r05_copy_rows.sh', '', '', '', '', 'green:1'),
     ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', '', 'red:1'),
     # The named form, and the reason it exists: a count cannot say that R03-DELOPEN-SAY is a MANUAL row. green:3
