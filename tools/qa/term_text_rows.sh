@@ -260,9 +260,12 @@ T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 
 line "clear"; sleep 2; line "key"; sleep 6
 T=$(termtext n4); K2=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
 line "echo TXT4ALIVE"; sleep 3
-T2=$(termtext n4c); A=$(t_lines "$T2" 'TXT4ALIVE')
-if [ "$A" = 0 ]; then line "echo TXT4ALIVE"; sleep 3; T2=$(termtext n4d); A=$(t_lines "$T2" 'TXT4ALIVE'); fi
-res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (alive x$A, toy-prompt answers x$((TOY1+TOY)))" \
+T2=$(termtext n4c); A=$(t_lines "$T2" 'TXT4ALIVE'); ATT=1
+# THE ATTEMPT COUNT IS PART OF THE VERDICT, not an aside. A retry that is what makes the marker appear has absorbed
+# the defect this probe exists to catch: a build that drops a keystroke would go green on the second try. So the row
+# reports which attempt answered, and a PASS on attempt 2 is a finding to report rather than a pass to lean on.
+if [ "$A" = 0 ]; then ATT=2; line "echo TXT4ALIVE"; sleep 3; T2=$(termtext n4d); A=$(t_lines "$T2" 'TXT4ALIVE'); fi
+res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (alive x$A on attempt $ATT, toy-prompt answers x$((TOY1+TOY)))" \
   $([ "$(tt4_ok "$T1")" = 1 ] && [ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T1")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] \
      && [ "$(tt4_live "$T2")" = 1 ] && [ "$A" = 1 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml"
 
