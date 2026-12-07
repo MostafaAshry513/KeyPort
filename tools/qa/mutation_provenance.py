@@ -73,21 +73,32 @@ def check(patch_path, root='.'):
             continue
         blob = open(full, 'rb').read()
         body = blob.decode('utf-8', 'replace')
+        # whole lines, not substrings: a removed line is gone when no line of the file equals it. Matching substrings
+        # makes `fun apply(text: String) = text` look present in `... = text.take(1)`, which is a false red.
+        lines = set(l.rstrip() for l in body.splitlines())
         print('  %s sha256 %s (%d bytes)' % (path, hashlib.sha256(blob).hexdigest(), len(blob)))
         added = [a for a in hunks['added'] if a.strip()]
-        present = [a for a in added if a.rstrip() in body]
+        present = [a for a in added if a.rstrip() in lines]
         print('    %d added construct(s), %d present' % (len(added), len(present)))
         for a in added:
-            mark = 'in tree' if a.rstrip() in body else 'NOT IN TREE'
+            mark = 'in tree' if a.rstrip() in lines else 'NOT IN TREE'
             print('    [%s] + %s' % (mark, a.strip()[:150]))
             if mark == 'NOT IN TREE':
                 missing += 1
         for r in hunks['removed']:
-            if r.strip():
-                print('    [gone %s] - %s' % ('yes' if r.rstrip() not in body else 'still here', r.strip()[:150]))
+            if not r.strip():
+                continue
+            gone = r.rstrip() not in lines
+            print('    [gone %s] - %s' % ('yes' if gone else 'STILL HERE', r.strip()[:150]))
+            # A removed line that is still in the tree means the build carries the old code as well as the new, which is
+            # the direction that silently disarms a mutation. Lines too short to be distinctive are printed and not
+            # counted: `}` or `return t` can legitimately occur elsewhere in the same file, and a false red here would
+            # teach people to ignore the check.
+            if not gone and len(r.strip()) >= 8:
+                missing += 1
     if missing:
-        print('mutation provenance: %d construct(s) the patch adds are not in this tree; the build would not carry the '
-              'mutation and this leg proves nothing' % missing)
+        print('mutation provenance: %d construct(s) disagree with this tree - one the patch adds is absent, or one it '
+              'removes is still here; either way the build does not carry the mutation the leg claims' % missing)
         return 1
     print('mutation provenance: the tree carries every construct the patch adds')
     return 0
@@ -107,6 +118,9 @@ def selftest():
         cases.append(('a construct the patch adds and the applied tree carries is green', check(patch, d) == 0))
         open(src, 'w').write('fun apply(text: String) = text\n')
         cases.append(('a patch whose added line the tree does not carry is red', check(patch, d) == 1))
+        # a tree that carries BOTH the new line and the old one: the patch applied and the old code survived
+        open(src, 'w').write('fun apply(text: String) = text\nfun apply2(text: String) = text.take(1)\n')
+        cases.append(('a removed line still in the tree is red, not a warning', check(patch, d) == 1))
         os.remove(src)
         cases.append(('a file the patch edits and the tree lacks is red', check(patch, d) == 1))
         cases.append(('a patch that cannot be read is not a pass', check(os.path.join(d, 'nope.patch'), d) == 2))
