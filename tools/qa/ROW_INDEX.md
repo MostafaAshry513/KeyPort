@@ -352,6 +352,11 @@ when it is stale.
 | HF4 | maestro/run_maestro.sh | 180 | asserting | - | - |
 | HF5 | qa_touch.sh | 438 | manual | - | LB |
 | HF6 | qa_touch.sh | 440 | asserting | - | LB |
+| IM-OVERLAY | ime_overlay_rows.sh | 19 | asserting | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 23 | asserting | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 24 | asserting | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 34 | asserting | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 38 | asserting | - | - |
 | IME-KEYS | fold_mc_rows.sh | 137 | asserting | - | - |
 | IME-MC | fold_mc_rows.sh | 122 | asserting | - | - |
 | IME-MC | fold_mc_rows.sh | 125 | asserting | - | - |
@@ -433,8 +438,6 @@ when it is stale.
 | PTY12-KEEP | pty_rows.sh | 173 | manual | - | - |
 | PTY12-PALETTE | pty_rows.sh | 146 | asserting | - | - |
 | PTY12-SETTINGS | pty_rows.sh | 154 | asserting | - | - |
-| PTY13 | pty_rows.sh | 163 | asserting | - | - |
-| PTY13-CTRL | pty_rows.sh | 167 | control | - | - |
 | PTY2 | pty_rows.sh | 91 | asserting | - | - |
 | PTY5 | pty_rows.sh | 103 | asserting | - | - |
 | PTY6 | pty_rows.sh | 108 | asserting | - | - |

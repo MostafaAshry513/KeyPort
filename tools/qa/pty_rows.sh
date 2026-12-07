@@ -153,18 +153,18 @@ ctrl comma; sleep 2; shot PTY12-settings; texts a3 > "$OUT/a3.txt"
 grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
 res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
 
-# PTY13: typing while the Settings overlay is open must not reach the shell. PTY12-SETTINGS only proved the tab text appeared,
-# which is how a leak sat under a green row: the overlay draws over the pane while the IME can still be bound to it, so a command
-# typed there would run in the shell behind it. The pair below is the point - a negative row alone passes on a build where typing
-# does nothing at all, so PTY13-CTRL proves in the same run that the same command works when no overlay is open.
-rmf pty13a.txt; ctrl comma; sleep 2
-line "echo leak > /sdcard/Download/pty13a.txt"; sleep 2
-L13=$(rd pty13a.txt); printf '%s\n' "${L13:-<absent>}" > "$OUT/pty13a.txt"
-res PTY13 "typing while the Settings overlay is open leaves no file in the shell ('${L13:-absent}')" $([ -z "$L13" ] && echo 1 || echo 0) "/sdcard/Download/pty13a.txt; content in pty13a.txt"
-fresh clear; ctrl j; sleep 3
-rmf pty13b.txt; line "echo ok > /sdcard/Download/pty13b.txt"; sleep 2
-O13=$(rd pty13b.txt)
-res PTY13-CTRL "the same command with no overlay open runs ('${O13:-nothing}')" $([ "$O13" = ok ] && echo 1 || echo 0) "/sdcard/Download/pty13b.txt"
+# PTY13 IS GONE, AND THIS IS WHY IT IS NOT COMING BACK AS A TYPING ROW. The guard is `ownsFocus()` inside
+# TerminalPane.typeText, which is only called from the pane's InputConnection.commitText. Two device attempts failed to
+# reach it, and both said so instead of passing:
+#   1. `adb shell input text` injects KeyEvents through dispatchKeyEvent. A build with `!showSettingsUi` deleted from the
+#      ownsFocus lambda came back green on PTY13 and on its control: the overlay consumed the injected keys, typeText was
+#      never called, and the row proved nothing about the guard.
+#   2. Tapping the soft keyboard's own key would be a real IME commit, but it cannot be aimed: the uiautomator dump
+#      carries the app window only. Measured on the fixed and the violating build, keyboard up, on both: windows in
+#      dump: package="app.keyport.ide". Both rows reported NO-SIGNAL naming that.
+# The guard is now covered by OverlayImeTest in app/src/androidTest, run by tools/qa/ime_overlay_rows.sh, which commits
+# through the pane's real InputConnection and asserts the file the shell would have written. That test reds when the
+# overlay flag is deleted from ownsFocus. Do not rewrite this as a typing row.
 fresh clear; ctrl j; sleep 3; cshift e; sleep 1; shot PTY12-explorer
 resm PTY12-EXPLORER "Ctrl+Shift+E with the terminal focused moves focus to the file tree (judge PTY12-explorer.png: tree focused, explorer panel visible)" 1 "PTY12-explorer.png"
 # PTY12-KEEP: terminal-owned chords are not stolen: Ctrl+Shift+V still pastes into the shell (copy mode and close covered above and in PTY11)
