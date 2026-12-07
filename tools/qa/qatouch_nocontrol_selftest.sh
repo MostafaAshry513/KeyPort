@@ -27,10 +27,15 @@ ck "GUEST1 menu item absent: red"      0 "$(yn guest_ok 0 1)"
 ck "GUEST1 item present, screen never opened: red" 0 "$(yn guest_ok 1 0)"
 
 # MB3: New Terminal opens the panel, the header + adds one
-ck "MB3 both facts: pass"              1 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 1)"
-ck "MB3 panel never opened: red"       0 "$(yn term_menu_ok none 'Terminal 2/2' 1)"
-ck "MB3 + did not add one: red"        0 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 1/1' 1)"
-ck "MB3 + never tapped: red"           0 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 0)"
+ck "MB3 all four facts: pass"          1 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 1 1)"
+ck "MB3 panel never opened: red"       0 "$(yn term_menu_ok none 'Terminal 2/2' 1 1)"
+ck "MB3 + did not add one: red"        0 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 1/1' 1 1)"
+ck "MB3 + never tapped: red"           0 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 0 1)"
+ck "MB3 Terminal menu never opened: red" 0 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 1 0)"
+# The row's verdict expression, written the way the row writes it. This is the shape that broke: a command
+# substitution wrapped in another one runs "1" as a program and the row reds with its facts satisfied.
+ck "MB3 row expression, facts hold: 1" 1 "$(term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 1 1 && echo 1 || echo 0)"
+ck "MB3 row expression, menu never opened: 0" 0 "$(term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 1 0 && echo 1 || echo 0)"
 
 # MB3 second row: x closes down to a hidden panel
 ck "MB3 close both x: pass"            1 "$(yn term_close_ok 'Terminal 1/1' '' 1 1)"

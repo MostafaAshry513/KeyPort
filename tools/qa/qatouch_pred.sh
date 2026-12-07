@@ -22,7 +22,12 @@ guest_ok() {
 }
 
 # term_menu_ok <panel-after-new> <panel-after-plus> <plus-taps>
+# term_menu_ok <panel-before> <panel-after> <plus-taps> <menu-opened>
+# The menu-opened fact lives in the predicate rather than in a wrapper at the call site: the wrapper used to read
+# `$([ "$MBOK" = 1 ] && $(term_menu_ok ...) || echo 0)`, which runs the substitution's output as a command and
+# reds the row whatever the facts say. A fact belongs with the other facts.
 term_menu_ok() {
+  [ "${4:-0}" = 1 ] || return 1
   [ "${1:-none}" = "Terminal 1/1" ] || return 1
   [ "${2:-none}" = "Terminal 2/2" ] || return 1
   [ "${3:-0}" = 1 ] || return 1

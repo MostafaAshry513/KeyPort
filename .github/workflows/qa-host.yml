@@ -88,6 +88,14 @@ jobs:
           python3 tools/qa/helper_defs_check.py --self-test
           python3 tools/qa/helper_defs_check.py --scripts tools/qa
 
+      # A verdict expression that runs a command substitution as a command is a row that can never be 1. MB3
+      # carried one for as long as its guard never came true, and it redded with all four of its facts printed
+      # as satisfied (gate 47794249745).
+      - name: No verdict runs a command substitution as a command
+        run: |
+          python3 tools/qa/verdict_expr_check.py --self-test
+          python3 tools/qa/verdict_expr_check.py --scripts tools/qa
+
       # A palette label promises a chord. If nothing receives that chord the user presses it, nothing happens,
       # and no screen explains why. Settings.DEFAULTS is not the only receiver - dispatchKeyEvent handles some
       # chords with the modifiers read from the enclosing block - so the check proves a receiver in either place.
@@ -115,6 +123,22 @@ jobs:
           bash tools/qa/env_precondition_selftest.sh
           bash tools/qa/gate_walk_selftest.sh
           bash tools/qa/menubar_seen_selftest.sh
+          bash tools/qa/qatouch_nocontrol_selftest.sh
+
+      # A sabotage run makes every predicate pass, so its red cases must turn green and the run must FAIL. It
+      # went unrun: qatouch_nocontrol_selftest.sh was dispatched by no job at all, so the predicates behind
+      # qa_touch's real rows had a self-test nothing executed. A sabotage run that exits 0 is the defect.
+      # menubar_seen_selftest.sh has no sabotage mode, so it is not in this list: nothing yet proves it can see
+      # its own subject, and a step that named it would be a check that cannot red.
+      - name: Row self-test sabotage (must go red)
+        run: |
+          t=qatouch_nocontrol_selftest
+          if SABOTAGE=1 bash tools/qa/$t.sh >/tmp/$t.sab.log 2>&1; then
+            cat /tmp/$t.sab.log
+            echo "::error title=$t: SABOTAGE=1 exited 0::every predicate passing must red this self-test; a green sabotage run cannot see its own subject"
+            exit 1
+          fi
+          echo "$t sabotage: red as it must be - $(tail -1 /tmp/$t.sab.log)"
 
       # The harness rows. A check that must fail on purpose, the healthy run beside it, and the case where the
       # simulation never reached the harness - the last one is the shape a mutation leg has to be able to red.

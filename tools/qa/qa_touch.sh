@@ -430,7 +430,7 @@ texts mb3c >/dev/null; H0=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3c.xml" | hea
 xy=$(tap_text mb3d '^New terminal$'); T1P=0; [ -n "$xy" ] && { adb shell input tap $xy; T1P=1; }; sleep 2
 texts mb3e >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3e.xml" | head -1)
 bar_home "$MY"
-res MB3 "Terminal menu > New Terminal opens the panel ('${H0:-none}') and the header + adds one ('${H1:-none}', + tapped $T1P); bar swiped along y=${MY:-unknown} and the Terminal menu opened=$MBOK" $([ "$MBOK" = 1 ] && $(term_menu_ok "$H0" "$H1" "$T1P" && echo 1 || echo 0) || echo 0) "mb3e.xml"
+res MB3 "Terminal menu > New Terminal opens the panel ('${H0:-none}') and the header + adds one ('${H1:-none}', + tapped $T1P); bar swiped along y=${MY:-unknown} and the Terminal menu opened=$MBOK" $(term_menu_ok "$H0" "$H1" "$T1P" "$MBOK" && echo 1 || echo 0) "mb3e.xml"
 xy=$(tap_text mb3f '^Close terminal$'); T2P=0; [ -n "$xy" ] && { adb shell input tap $xy; T2P=1; }; sleep 2
 texts mb3g >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3g.xml" | head -1)
 xy=$(tap_text mb3h '^Close terminal$'); T3P=0; [ -n "$xy" ] && { adb shell input tap $xy; T3P=1; }; sleep 2
