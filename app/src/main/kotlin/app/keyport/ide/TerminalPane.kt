@@ -198,8 +198,8 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** SSH from the palette or a shortcut: works from the real shell tab too. */
     fun sshConnect(target: String) { ui.post { leaveShell("sshConnect"); connect(target) } }
-    /** Leaves the local shell for the KeyPort prompt and shows (generating on first use) the SSH public key. */
-    fun showSshKey() { ui.post { leaveShell("showSshKey"); showKey() } }
+    /** Shows (generating on first use) the SSH public key without ending a live session, the same as typing `key`. */
+    fun showSshKey() { ui.post { showKey(promptAfter = shell == null) } }
     val hasShell: Boolean get() = shell != null
     private var top = 0
     @Volatile private var session: Session? = null
@@ -246,6 +246,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         override fun onTitleChanged(s: TerminalSession?) {
             val cmd = LocalShell.shimCommand(s?.title, shimToken) ?: return
             if (s !== shell) return
+            // `key` asks to SEE the public key, not to leave the shell, so it prints into the live session the way
+            // shell output arrives and the PTY, its scrollback and its working directory all survive. `ssh` does
+            // replace the local shell, which is what the user asked for when they typed it.
+            if (cmd == "key") { ui.post { showKey(promptAfter = shell == null) }; return }
             ui.post { leaveShell("shim:$cmd"); run(cmd) }
         }
         override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell("onSessionFinished") } }
@@ -618,7 +622,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         }
     }
 
-    fun showKey() {
+    /** Shows (generating on first use) the SSH public key. [promptAfter] draws the KeyPort prompt after it, which
+     *  only the toy prompt needs: in a live shell the shell owns the prompt, and a second one printed by the app
+     *  would say the shell had been replaced when it had not. */
+    fun showKey(promptAfter: Boolean = true) {
         busy = true
         print(if (vault.hasKey()) "" else "Generating RSA 3072 key (takes a few seconds)...\r\n")
         Thread {
@@ -627,10 +634,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
                 ui.post {
                     copy(pub)
                     print("Public key (copied). Append it to ~/.ssh/authorized_keys on the server:\r\n$pub\r\n")
-                    busy = false; prompt()
+                    busy = false; if (promptAfter) prompt()
                 }
             } catch (t: Throwable) {
-                ui.post { print("Key generation failed: ${t.message}\r\n"); busy = false; prompt() }
+                ui.post { print("Key generation failed: ${t.message}\r\n"); busy = false; if (promptAfter) prompt() }
             }
         }.start()
     }
