@@ -15,6 +15,13 @@ expect is one of three forms:
               the leg exists to prove the harness check fired: ENV-NAME must be present and classed
               PRECONDITION, and the leg must carry no app rows at all. This is the form that makes a
               simulation that did not reach the harness fail, instead of passing as a healthy leg.
+  refused:ENV-NAME:<sentence>
+              the leg exists to be refused, and it must be refused with that sentence. The precondition expectation
+              is evaluated first; this form is green only when that check fails for the reason the entry names, so
+              a leg that can never be green inside a suite that has to signal is a leg that states its designed
+              refusal instead of being a permanent red. Any other failure reds it: a leg whose subject is a refusal
+              must not be satisfied by an unrelated one, and "the gate stopped refusing" is the defect it exists to
+              catch.
   rows:A=PASS,B=FAIL[,*=STATUS]
               named rows, each with the status it must have. Two rules come with this form that a count cannot have:
               a named row that never appears in results.md is a defect (a row that stopped existing), and any row
@@ -118,6 +125,25 @@ def verdict(expect, rows):
             lines.append('::error::%d app row(s) were written on a leg whose harness never reached the subject (%s); '
                          'a leg that could not run must not produce app rows' % (len(app), ', '.join(app)))
             return False, lines
+        return True, lines
+    if kind == 'refused':
+        row, _, sentence = arg.partition(':')
+        if not row.strip() or not sentence.strip():
+            return False, ['::error::expectation %r names no row and sentence; the form is '
+                           'refused:ENV-NAME:<the sentence the assert must refuse with>' % expect]
+        inner_ok, inner = verdict('precondition:' + row, rows)
+        first = next((l for l in inner if l.startswith('::error::')), '')
+        lines.append('expect=%s  kind=refused  row=%s' % (expect, row))
+        if inner_ok:
+            lines.append('::error::this leg exists to be refused and the gate accepted it: %s - the refusal this '
+                         'leg proves has stopped happening' % (first or 'no error at all'))
+            return False, lines
+        if sentence not in first:
+            lines.append('::error::the gate refused, but not with the sentence this entry names. named %r, got %r '
+                         '- a refusal for another reason is not the one this leg exists to show'
+                         % (sentence, first))
+            return False, lines
+        lines.append('refused as designed: %s' % first)
         return True, lines
     if kind in ('green', 'red'):
         if pre:
@@ -410,6 +436,21 @@ def self_test():
     ok, ls = run('precondition:ENV-KVM', tbl(('A', 'PASS')))
     case('precondition:ENV-KVM reds when the ENV row was never written', (False, True),
          (ok, any('never wrote ENV-KVM' in l for l in ls)))
+
+    # refused:<row>:<sentence> - the leg's designed outcome is a refusal, so it is green when the gate refuses
+    # with the named sentence and red otherwise. Three cases, because the two ways it can lie are different: the
+    # gate accepting the leg, and the gate refusing for something else.
+    ok, ls = run('refused:ENV-KVM:expected PRECONDITION on ENV-KVM and got PASS - the simulation did not apply',
+                 tbl(('ENV-KVM', 'PASS')) + tbl(('A', 'PASS')))
+    case('a refused leg greens when the gate refuses with the sentence it names', True, ok)
+    ok, ls = run('refused:ENV-KVM:expected PRECONDITION on ENV-KVM and got PASS - the simulation did not apply',
+                 env_row)
+    case('and reds when the gate stops refusing', (False, True),
+         (ok, any('has stopped happening' in l for l in ls)))
+    ok, ls = run('refused:ENV-KVM:expected PRECONDITION on ENV-KVM and got PASS - the simulation did not apply',
+                 env_row + tbl(('A', 'PASS')))
+    case('and reds when it refuses for a different reason', (False, True),
+         (ok, any('not with the sentence this entry names' in l for l in ls)))
 
     # The guard the entry declares has to be the one the row honoured. Without this the leg greens on a starved
     # host, where the row is PRECONDITION for the host's reason rather than because the mutation ignored the guard.
