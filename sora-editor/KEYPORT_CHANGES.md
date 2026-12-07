@@ -8,3 +8,12 @@ Upstream: https://github.com/Rosemoe/sora-editor tag 0.24.4 (LGPL-2.1, see LICEN
 
 - EditorKeyEventHandler.handlePrintingKey: a hardware letter typed over a ONE-character selection committed a NUL and lost the letter, because KeyCharacterMap.getDeadChar returns 0 for a pair that does not combine and the result was used without checking for 0. Now only a non-zero composed character replaces the typed one. Found by the bracket ENCLOSE row (probe run 47320375132: keydown z uni=122 sel=71-72, then commit cps=0).
 - Fling rebound fix (2026-12-04, kp-gaps): `EditorAutoCompletion.onEditorScroll` re-anchors the completion window on a drag only while the window is showing, and `updateCompletionWindowPosition(false)` no longer scrolls the editor in its "caret row above the viewport" branch: it closes the window instead (the scrolling variant stays for `updateCompletionWindowPosition(true)`). Before, every drag step with the caret row above the viewport ran `getScroller().startScroll(...)` back to the caret row even with no window open, so a swipe or fling away from the caret line snapped to the caret row (Ln 6 = scroll offset 240). QA rows: GAP-FLING-MIDGLIDE (red on main, green on the fix build); a vendor bump that drops this makes the row fail.
+- First-measure edit guard (2026-12-07, kp-insert-before-measure): `LineBreakLayout.afterInsert` and `afterDelete`
+  index the per-line width records that the constructor and `reuse()` fill from an ASYNCHRONOUS measure, so an edit
+  arriving before that measure had written a single record set index 0 of an empty `BlockIntList` and threw
+  `ArrayIndexOutOfBoundsException: index = 0, length = 0`. Both hooks now remeasure from the current text when the
+  record list is empty (`remeasureWhenNoRecords`, which bumps `reuseCount` so the in-flight measure aborts) instead of
+  indexing records that do not exist. Pinned by
+  `RtlScreenshotTest.aFreshDocumentTakesATypedCharacterAndAnEnterBeforeItsFirstMeasure` (red on the unguarded tree,
+  build 47799808344's census named the duplicate() path through the same records) and by
+  `RtlScreenshotTest.arabicTextSurvivesEditOps`. A vendor bump that drops this makes both red again.
