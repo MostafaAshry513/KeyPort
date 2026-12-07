@@ -240,13 +240,26 @@ else res TXT5 "the node is the visible region, not the scrollback (${L} line(s),
 # ---- The second half is the defect this row exists for. `key` is an rc function that prints an OSC 2 title;
 # ---- onTitleChanged turned it into `leaveShell(); run("key")`, which finished the PTY and replaced it with the toy
 # ---- emulator - so the key printed, the session was already gone, and the next `key` answered "Unknown command: key.
-# ---- Type help." Counting headers alone cannot tell that apart from a working shell, so the row asserts both: two
-# ---- headers, and no toy-prompt answer anywhere on screen.
+# ---- Type help." Counting headers alone cannot tell that apart from a working shell.
+# ----
+# ---- TWO DUMPS, NOT ONE, because one dump cannot hold two prints. The node is the VISIBLE REGION (TXT5 is the row that
+# ---- proves it), a key is about nine wrapped rows, and two prints plus the echoed commands overflow a 23-row screen:
+# ---- on run 47719597552 the second print pushed the first header off the top and the row counted x1 on a build where
+# ---- both keys had printed - the same shape as the 'ssh-rsa' counter that counted one key when two had been printed.
+# ---- So the screen is cleared before each key and each print gets a dump of its own: a header in BOTH dumps is two
+# ---- prints, each visible, with no arithmetic about how much scrollback a screen holds.
+# ---- AND THE SHELL HAS TO STILL BE THERE. `echo KPN=$KP_N` reads the counter the rc increments on every `key` or `ssh`:
+# ---- KPN=2 says both calls reached a live shell, and the absence of "Unknown command" says that shell is not the toy.
 # ---- STILL LAST: a build without the fix is a build where every row after this one would be measuring a toy prompt.
-line "key"; sleep 3; line "key"; sleep 4
-T=$(termtext n4); K=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
-res TXT4 "'key' typed twice in one tab prints the key twice (header x$K) and the shell survives it (toy-prompt answers x$TOY)" \
-  $([ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] && echo 1 || echo 0) "n4.xml"
+line "clear"; sleep 2; line "key"; sleep 6
+T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
+line "clear"; sleep 2; line "key"; sleep 6
+T=$(termtext n4); K2=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
+line "echo KPN=\$KP_N"; sleep 2
+T2=$(termtext n4c); N2=$(t_lines "$T2" 'KPN=2')
+res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell survives it (KPN=$N2, toy-prompt answers x$((TOY1+TOY)))" \
+  $([ "$(tt4_ok "$T1")" = 1 ] && [ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T1")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] \
+     && [ "$N2" = 1 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml"
 
 kill $LCPID 2>/dev/null
 # POPULATION, stated before the verdicts are read: a report that lists the rows that ran and stays quiet about the rest
