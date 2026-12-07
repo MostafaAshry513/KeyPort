@@ -101,9 +101,9 @@ jobs:
             # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
             # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
             # carry an environment; this job does not need it.
-            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r3'),
+            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r4'),
             ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
-             'kp-term-text-node-r3'),
+             'kp-term-text-node-r4'),
             # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
             # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
             # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
