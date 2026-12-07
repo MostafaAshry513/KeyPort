@@ -23,6 +23,12 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # measured the old helper handing r16r.xml the pre-kill image byte for byte (md5 68b5be9d...) - and a failed dump now
 # prints nothing and returns non-zero, so a row reports NO-SIGNAL with dump_reason instead of reading a stale screen.
 . "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
+# The harness rows. A leg that cannot boot an emulator or start the app measures the host, not the build, and without
+# a row saying so the failure arrives as app rows quietly missing from the table - which a count expectation reports
+# as a shortfall. Each ENV row is MANUAL with PRECONDITION: in the evidence; the exit tail turns that into exit 2 and
+# control_assert refuses to count any row on a table that carries one. This is the one script wired for ENV-APP: the
+# status line it waits for is this script's own ("Ln N, Col"), so the check cannot be shared.
+. "$(cd "$(dirname "$0")" && pwd)/lib/env_precondition.inc.sh"
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 # ===== Reading the status line =====
@@ -92,7 +98,13 @@ proc_start() { local p; p=$(pid_now); [ -z "$p" ] && return; adb shell "cat /pro
 proc_anchor() { local p q; p=$(pid_now); q=$(proc_start); echo "pid=${p:-none} start=${q:-none}"; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
+# Before the APK: is there a device at all, and can a host sshd be reached? A dead adb or a missing sshd is not a
+# product finding, and the install row below would be the first to say so - as a FAIL on the build.
+env_precondition kvm adb sshd || { kill $LCPID 2>/dev/null; exit 2; }
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+# And after it: does the app come up? Every row below reads the editor through a dump, so an app that never prints its
+# status line has not measured anything.
+env_precondition app:$PKG:texts || { kill $LCPID 2>/dev/null; exit 2; }
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
