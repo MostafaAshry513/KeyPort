@@ -177,9 +177,30 @@ public class LineBreakLayout extends AbstractLayout {
         // Intentionally empty
     }
 
+    /**
+     * KeyPort: the per-line width records are written by an ASYNCHRONOUS first measure (the constructor and reuse()
+     * both submit one). An edit that lands before that measure has written a single record used to index an empty
+     * BlockIntList and throw ArrayIndexOutOfBoundsException: index = 0, length = 0 - a crash on the first Enter, or on
+     * duplicate-line, in a document that has just been opened (build 47799808344,
+     * RtlScreenshotTest.arabicTextSurvivesEditOps). The edit is already in the text by the time this runs, so the fix is to
+     * measure again from the current text instead of indexing records that do not exist. Bumping reuseCount aborts the
+     * in-flight measure, which is still writing into the list objects it captured.
+     */
+    private boolean remeasureWhenNoRecords() {
+        if (widthMaintainer.size() != 0) {
+            return false;
+        }
+        reuseCount.getAndIncrement();
+        measureAllLines(widthMaintainer = new BlockIntList(), inlineElementsWidths = new BlockIntList());
+        return true;
+    }
+
     @Override
     public void afterInsert(@NonNull Content content, int startLine, int startColumn, int endLine, int endColumn, @NonNull CharSequence insertedContent) {
         super.afterInsert(content, startLine, startColumn, endLine, endColumn, insertedContent);
+        if (remeasureWhenNoRecords()) {
+            return;
+        }
         for (int i = startLine; i <= endLine; i++) {
             if (i == startLine) {
                 if (endLine == startLine) {
@@ -199,6 +220,9 @@ public class LineBreakLayout extends AbstractLayout {
     @Override
     public void afterDelete(@NonNull Content content, int startLine, int startColumn, int endLine, int endColumn, @NonNull CharSequence deletedContent) {
         super.afterDelete(content, startLine, startColumn, endLine, endColumn, deletedContent);
+        if (remeasureWhenNoRecords()) {
+            return;
+        }
         if (startLine < endLine) {
             widthMaintainer.removeRange(startLine + 1, endLine + 1);
             inlineElementsWidths.removeRange(startLine + 1, endLine + 1);
