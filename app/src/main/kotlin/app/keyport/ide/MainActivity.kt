@@ -4654,8 +4654,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // Ctrl+S (no line at all) from a save that wrote the text from before an edit (a line whose hash is not the
         // buffer's). See LspOutcome.save.
         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("begin", doc.name, uri.toString(), text.length, text.hashCode()))
-        if (ExternalChange.conflict(doc.diskMtime, diskMtimeOf(uri)) && !doc.overwriteArmed) {
-            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("refused", doc.name, uri.toString(), text.length, text.hashCode()) + " why=changed-on-disk")
+        // A guard that fires on the app's own save is worse than no guard: the edit stays in the tab and the user
+        // believes it is on disk. Run 47753357924 refused PY4C's second save with why=changed-on-disk, 80 seconds
+        // after this app itself wrote that file, and the refusal is a decision made from two timestamps - so the
+        // refusal line carries both of them too, beside the save's own record. It says which of the two moved: the
+        // value recorded after our own write, or the one the provider reports now. One diskMtimeOf call, hoisted so
+        // the value the decision used is the value the log prints, and read once so the ok line reports the same pair.
+        val diskNow = diskMtimeOf(uri)
+        val recordedMtime = doc.diskMtime
+        if (ExternalChange.conflict(recordedMtime, diskNow) && !doc.overwriteArmed) {
+            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("refused", doc.name, uri.toString(), text.length, text.hashCode()) + " recordedMtime=" + recordedMtime + " diskMtime=" + diskNow + " why=changed-on-disk")
             if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") }
             return
         }
@@ -4675,7 +4683,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     if (doc.content.toString() == text) doc.dirty = false
                     doc.closeArmed = false
                     doc.overwriteArmed = false
-                    doc.diskMtime = diskMtimeOf(uri)
+                    // The same two values as the refusal line, so a refusal's numbers have something to be compared
+                    // against: recordedMtime and diskMtime are the pair the guard saw, and wroteMtime is what the file
+                    // reports after this write - the value the next save will compare against.
+                    val wroteMtime = diskMtimeOf(uri)
+                    doc.diskMtime = wroteMtime
+                    if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, "op=save result=ok file=" + doc.name +
+                        " bytes=" + bytes.size + " uri=" + uri + " recordedMtime=" + recordedMtime +
+                        " diskMtime=" + diskNow + " wroteMtime=" + wroteMtime)
                     if (converted) { doc.enc = usedInfo; toast("Saved ${doc.name} as UTF-8: ${info.charset} cannot hold some characters") }
                     else toast("Saved ${doc.name}")
                     // Extension may have changed (save as): re-apply language.
