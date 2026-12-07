@@ -114,12 +114,26 @@ jobs:
             ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
              'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
              'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
-             '', 'red'),
+             '', 'red:1'),
+            # OPEN_OFF=1 skips the fixture open, so the forward row must report NO-SIGNAL naming the fixture rather than
+            # the command. green:2 is deliberate: this leg measures one of two, so it must ALSO come back red on the
+            # count, which is the demonstration that the count is asserted rather than printed.
+            # OPEN_FAIL_ONCE=1 makes the forward open fail on purpose, so the retry path has to open the file for real.
+            # The row must then PASS with "open retries: 1" in its evidence: a retry that has never fired is a retry
+            # nobody has seen work, and this is the deterministic way to see it rather than waiting for the picker.
+            ('f19_pair_rows.sh', '', 'OPEN_FAIL_ONCE=1',
+             'the guard fails the first open on purpose, so the row must pass with open retries: 1 in its evidence and '
+             'the leg must be green on green:2 - the retry is proven rather than declared',
+             '', 'green:2'),
+            ('f19_pair_rows.sh', '', 'OPEN_OFF=1',
+             'the guard skips the open, so the precondition must fire: the forward row is NO-SIGNAL naming the fixture '
+             'and the leg measures one of two against a requirement of two, which is the count assertion going red',
+             '', 'green:2'),
             # The restore-path rows: a remote windows-1252 tab (R-ENC), and the local UTF-16LE tab whose charset and
-            # BOM have to survive a kill (R-ENC-16LE-META-WINS, R-ENC-16LE-FILE-GONE). They assert what reached the
-            # file and the server, so they need no mutation - the defect they prove was on the restore path and the
-            # fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row that measured
-            # nothing, so the job goes red on both without this workflow having to look.
+            # BOM have to survive a kill (R-ENC-16LE-FILE-GONE, R-ENC-16LE-BOM-AFTER-RESTORE). They assert what
+            # reached the file and the server, so they need no mutation - the defect they prove is on the restore
+            # path and the fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row
+            # that measured nothing, so the job goes red on both without this workflow having to look.
             ('restore_enc_rows.sh', '', '', '', ''),
           ]
           # An entry that predates the expect column keeps the default, so the column is additive.
