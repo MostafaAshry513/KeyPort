@@ -138,10 +138,7 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # A count out of the streaming capture, always a number. The ring buffer is not a record: `adb logcat -d` rotates in
 # seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), so a count taken from it can lose
 # the line it is counting and a row whose verdict is "this line exists" would red for the buffer, not the app.
-logmark() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '; }
-# A count from the mark when one is given. The capture is never cleared, so a count that means "since here" has to
-# say where "here" was; without a mark it counts the whole run, which is only right for a line the app writes once.
-logcount() { local n; if [ -n "${2:-}" ]; then n=$(tail -n "+$(( $2 + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null | grep -c -- "$1"); else n=$(grep -c -- "$1" "$OUT/logcat-full.txt" 2>/dev/null); fi; echo "${n:-0}"; }
+. "$(dirname "$0")/lib/logcount.inc.sh"   # logmark / logcount / logcount_whole; a count without a mark refuses
 . "$(dirname "$0")/qatouch_pred.sh"   # the qa_touch verdict predicates, tested in qatouch_nocontrol_selftest.sh
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null

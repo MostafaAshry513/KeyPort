@@ -124,6 +124,16 @@ jobs:
           bash tools/qa/gate_walk_selftest.sh
           bash tools/qa/menubar_seen_selftest.sh
           bash tools/qa/qatouch_nocontrol_selftest.sh
+          bash tools/qa/logcount_selftest.sh
+
+      # A count that does not say since when passes on a line an earlier phase wrote, so the row stops seeing its own
+      # subject and goes quietly green - worse than the red it replaced. logcount refuses to count without a mark, and
+      # the selftest's static half catches a future call site written without one before any device run. The violation
+      # leg proves that half can see a real violation; the sabotage leg proves the check can go red at all.
+      - name: A forgotten mark is caught
+        run: VIOLATION=1 bash tools/qa/logcount_selftest.sh
+      - name: Sabotage mode reds the logcount check
+        run: SABOTAGE=1 VIOLATION=1 bash tools/qa/logcount_selftest.sh && exit 9 || true
 
       # A sabotage run makes every predicate pass, so its red cases must turn green and the run must FAIL. It
       # went unrun: qatouch_nocontrol_selftest.sh was dispatched by no job at all, so the predicates behind
