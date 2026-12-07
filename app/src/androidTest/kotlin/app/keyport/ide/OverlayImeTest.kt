@@ -1,13 +1,18 @@
 package app.keyport.ide
 
+import android.graphics.Rect
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -17,23 +22,31 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * The overlay-IME guard, tested through the one path that reaches it.
+ * The overlay-IME guard, tested through the one path that reaches it, with the vulnerable state proved first.
  *
- * `ownsFocus()` is consulted in TerminalPane.typeText, which is called from the pane's InputConnection.commitText. A
- * device row cannot get there: `adb shell input text` injects KeyEvents through dispatchKeyEvent (and the overlay
- * consumes them), the uiautomator dump carries the app window only so the soft keyboard's keys have no coordinates to
- * tap, and both attempts came back NO-SIGNAL naming exactly that. So the commit is made here, directly, on the real
- * activity, and the assertion is a file the shell would have written.
+ * `ownsFocus()` is `focus == Focus.TERMINAL && !showSettingsUi`, and TerminalPane.typeText drops every IME commit when
+ * it is false. A device row cannot get here: `adb shell input text` injects KeyEvents through dispatchKeyEvent (the
+ * overlay consumes them), and the uiautomator dump carries the app window only, so the soft keyboard's keys have no
+ * coordinates to tap. So the commit is made here, directly, on the real activity, and the assertion is a file the
+ * shell would have written.
  *
- * Both halves run in one test so a build where nothing works cannot pass: OVERLAY demands the file is ABSENT while
- * Settings is open, CONTROL demands the same command's file is PRESENT with Settings closed. Deleting `!showSettingsUi`
- * from the ownsFocus lambda in MainActivity makes OVERLAY fail and leaves CONTROL passing.
+ * Ctrl+Comma is NOT the way to open Settings from a terminal: MainActivity routes `TermAppChord.SETTINGS` to
+ * `goFocus(Focus.EDITOR); openSettings()`, so focus leaves TERMINAL and the drop would come from the focus term. A
+ * violating build (ownsFocus without `!showSettingsUi`) passed exactly that way, five drops and no file. The path that
+ * reaches the guard is the activity bar's Settings button: tapped with the palette closed it sets showSettingsUi and
+ * leaves focus on TERMINAL, so `!showSettingsUi` is the only term left to decide it.
+ *
+ * The OVERLAY half therefore proves the vulnerable state before it commits anything, from the app's own log line
+ * (`settings-ime ... focus=...`, written when the panel opens) and from the guard's own decision: the overlay is up,
+ * focus is still TERMINAL, and ownsFocus() is false. If any of the three is not observable the test fails as measuring
+ * nothing, rather than passing on a build where the commits were dropped by something else.
  */
 @RunWith(AndroidJUnit4::class)
 class OverlayImeTest {
     private val download = "/sdcard/Download"
     private val overlayFile = File("$download/ovime_overlay.txt")
     private val controlFile = File("$download/ovime_control.txt")
+    private val attempts = 5
 
     private fun findPane(v: View?): TerminalPane? {
         if (v == null) return null
@@ -61,6 +74,52 @@ class OverlayImeTest {
         }
     }
 
+    /** The app's own logcat, read through the instrumentation's shell so no app-uid log restriction applies. */
+    private fun keyPortLog(): String = try {
+        val pfd: ParcelFileDescriptor =
+            InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("logcat -d -s KeyPort:D")
+        ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes().toString(Charsets.UTF_8) }
+    } catch (t: Throwable) {
+        ""
+    }
+
+    private fun settingsImeLines(): List<String> = keyPortLog().lines().filter { it.contains("settings-ime ") }
+
+    private fun findByText(text: String): AccessibilityNodeInfo? {
+        val ia = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val root = ia.rootInActiveWindow ?: return null
+        val q = ArrayDeque<AccessibilityNodeInfo>()
+        q.add(root)
+        while (q.isNotEmpty()) {
+            val n = q.removeLast()
+            if (n.text?.toString() == text) return n
+            for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+        }
+        return null
+    }
+
+    private fun tap(x: Int, y: Int) {
+        val t = SystemClock.uptimeMillis()
+        val inst = InstrumentationRegistry.getInstrumentation()
+        inst.sendPointerSync(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x.toFloat(), y.toFloat(), 0))
+        inst.sendPointerSync(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x.toFloat(), y.toFloat(), 0))
+    }
+
+    /** Taps the activity bar's Settings button - the one entry point that opens the panel without moving focus. */
+    private fun openSettingsPanel(): Boolean {
+        val n = findByText("Settings") ?: return false
+        var cur: AccessibilityNodeInfo? = n
+        while (cur != null) {
+            if (cur.isClickable && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            cur = cur.parent
+        }
+        val r = Rect()
+        n.getBoundsInScreen(r)
+        if (r.width() <= 0 || r.height() <= 0) return false
+        tap(r.centerX(), r.centerY())
+        return true
+    }
+
     @Before
     fun clean() {
         overlayFile.delete()
@@ -85,10 +144,8 @@ class OverlayImeTest {
 
             // THE TWO HALVES ARE IDENTICAL ON PURPOSE: same commit loop, same count, same spacing, same code path.
             // CONTROL runs FIRST and must land a file, so the commit path is shown to work before absence is read as
-            // anything; then OVERLAY runs the same loop with Settings open and must not. A shorter or differently
-            // timed OVERLAY would let a missing file mean "the loop was too short" instead of "the guard held".
+            // anything; then OVERLAY runs the same loop in the vulnerable state and must not.
             val p = pane!!
-            val attempts = 5
             fun loop(file: File): Boolean {
                 for (i in 0 until attempts) {
                     commit(sc, p, "echo leak > $file\n")
@@ -98,7 +155,7 @@ class OverlayImeTest {
                 return file.exists()
             }
 
-            // CONTROL: overlay closed, so the pane owns input and the commit must reach the shell.
+            // CONTROL: no overlay, so the pane owns input and the commit must reach the shell.
             sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_ESCAPE) }
             Thread.sleep(1_000)
             assertTrue(
@@ -107,9 +164,32 @@ class OverlayImeTest {
                 loop(controlFile)
             )
 
-            // OVERLAY: Settings open, so the pane does not own input and the same loop must leave no file.
-            sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_COMMA, ctrl) }
-            Thread.sleep(2_000)
+            // OVERLAY: open the panel the one way that does not move focus, and prove the vulnerable state first.
+            val before = settingsImeLines().size
+            assertTrue(
+                "the activity bar has no Settings button in the accessibility tree, so this test cannot reach the " +
+                    "guard at all",
+                openSettingsPanel()
+            )
+            var focusInLog: String? = null
+            val openDeadline = SystemClock.uptimeMillis() + 15_000
+            while (SystemClock.uptimeMillis() < openDeadline && focusInLog == null) {
+                Thread.sleep(300)
+                val lines = settingsImeLines()
+                if (lines.size > before) focusInLog = Regex("focus=([A-Za-z]+)").find(lines.last())?.groupValues?.get(1)
+            }
+            assertEquals(
+                "the panel did not open with focus on the terminal (log focus=$focusInLog): the commits would be " +
+                    "dropped by the focus term, not by the guard, so this half would measure nothing",
+                "TERMINAL",
+                focusInLog
+            )
+            assertFalse(
+                "the guard did not decide this: ownsFocus() is true while Settings is open and focus is TERMINAL, " +
+                    "so the commits below are the guard's to drop and it is not dropping them",
+                p.ownsFocus()
+            )
+
             assertFalse(
                 "an IME commit while Settings is open must not reach the shell (found $overlayFile after $attempts commits)",
                 loop(overlayFile)
