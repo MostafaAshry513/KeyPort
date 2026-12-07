@@ -216,6 +216,14 @@ jobs:
             if [ "$F" != 0 ]; then V="FAIL"; BAD=1; fi
             if [ $((P+M+F)) = 0 ]; then V="FAIL (no rows)"; BAD=1; fi
             printf '| %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$TB" >> $out
+            # A FAIL row inside a green leg does not show up in the counts alone - six of the row scripts exit 0 by
+            # design, so the aggregate's FAIL column is the only place it surfaces. Print the row itself, with its
+            # evidence, so this artifact is enough to diagnose the red without a second download.
+            if [ "$F" != 0 ]; then
+              printf '\nFAIL rows in %s:\n\n' "$j" >> $out
+              grep '| FAIL |' "$f" >> $out
+              printf '\n' >> $out
+            fi
           done
           printf '\nW14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
