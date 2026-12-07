@@ -22,6 +22,14 @@ expect is one of three forms:
               refusal instead of being a permanent red. Any other failure reds it: a leg whose subject is a refusal
               must not be satisfied by an unrelated one, and "the gate stopped refusing" is the defect it exists to
               catch.
+  nosignal:<script under tools/qa>
+              the leg exists to watch a NO-SIGNAL writer: every row the script declares must be in the ledger as
+              NO-SIGNAL, with zero PASS and zero FAIL. The population is the script's own declarations, read through
+              row_population_check's reader, not a count written into this entry - a count could not tell a run that
+              emitted 18 of 20 from one that emitted all of them, and the rows are the thing being asserted.
+              Strict on purpose: a MANUAL row added to that script later reds this form, and whoever adds it has to
+              decide whether the control still means what it says. A red control is cheap; a MANUAL row that quietly
+              stood in for a NO-SIGNAL is the shape this whole form exists to catch.
   rows:A=PASS,B=FAIL[,*=STATUS]
               named rows, each with the status it must have. Two rules come with this form that a count cannot have:
               a named row that never appears in results.md is a defect (a row that stopped existing), and any row
@@ -76,6 +84,62 @@ def parse_rows_expect(spec):
     if not named:
         raise ValueError('names no row')
     return named
+
+
+def declared_rows(script):
+    """The rows a script under tools/qa declares, through row_population_check's own reader.
+
+    One reader in the repo: this file reads the ledger through ledger_collect.parse_rows, and it reads the
+    declarations through row_population_check. A private copy of either would be a second reader with a delay, and
+    the two would disagree about a row the day one of them was fixed.
+    """
+    import row_population_check as rpc
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(script))
+    lines = rpc.strip_comments(open(path, errors='replace').read())
+    declared, _dynamic = rpc.declared_ids(lines, rpc.emitter_names(lines))
+    return declared
+
+
+def nosignal_verdict(expect, declared, rows):
+    """(ok, lines) for a leg whose every declared row has to be NO-SIGNAL.
+
+    NO-SIGNAL is read by class as well as by status cell: resn() in this repo writes the verdict cell NO-SIGNAL,
+    but the same word leads the evidence cell in the older resn() bodies, and a row that says NO-SIGNAL either way
+    measured nothing. PASS and FAIL are counted over the declared rows only, so a stray row from somewhere else
+    cannot satisfy or red the assertion - the population is the declarations, and the counts are printed with it.
+    """
+    lines = []
+    if not declared:
+        return False, ['::error::%s names a script that declares no rows, so this expectation measures nothing'
+                       % expect]
+    seen = {}
+    for rid, status, cls, _e in rows:
+        seen.setdefault(rid, []).append((status, cls))
+    missing = [rid for rid in declared if rid not in seen]
+    bad = [rid for rid in declared if rid in seen
+           and not all(st == 'NO-SIGNAL' or cl == 'NO-SIGNAL' for st, cl in seen[rid])]
+    n_nosig = len(declared) - len(missing) - len(bad)
+    n_pass = sum(1 for rid in declared for st, _cl in seen.get(rid, []) if st == 'PASS')
+    n_fail = sum(1 for rid in declared for st, _cl in seen.get(rid, []) if st == 'FAIL')
+    lines.append('expect=%s  kind=nosignal  declared rows=%d  NO-SIGNAL rows=%d  PASS rows=%d  FAIL rows=%d  '
+                 'missing rows=%d' % (expect, len(declared), n_nosig, n_pass, n_fail, len(missing)))
+    ok = True
+    for rid in missing:
+        lines.append('::error::%s is declared by the script and the run never wrote it - the fallback did not '
+                     'speak for this row' % rid)
+        ok = False
+    for rid in bad:
+        got = ', '.join(sorted({st for st, _cl in seen[rid]}))
+        lines.append('::error::%s is %s and this leg requires every declared row NO-SIGNAL' % (rid, got))
+        ok = False
+    if n_pass:
+        lines.append('::error::%d declared row(s) PASSED on a leg that was supposed to measure nothing: the '
+                     'subject was in the run, so this is not the control it claims to be' % n_pass)
+        ok = False
+    if n_fail:
+        lines.append('::error::%d declared row(s) FAILED on a leg that was supposed to measure nothing' % n_fail)
+        ok = False
+    return ok, lines
 
 
 def verdict(expect, rows):
@@ -218,6 +282,16 @@ def verdict(expect, rows):
                          'less than its expectation' % (n_pass, need))
             return False, lines
         return True, lines
+    if kind == 'nosignal':
+        script = arg.strip()
+        if not script:
+            return False, ['::error::expectation %r names no script; the form is nosignal:<script under tools/qa>'
+                           % expect]
+        try:
+            declared = declared_rows(script)
+        except OSError as e:
+            return False, ['::error::expectation %r cannot read %s: %s' % (expect, script, e)]
+        return nosignal_verdict(expect, declared, rows)
     if kind == 'rows':
         try:
             named = parse_rows_expect(arg)
@@ -466,6 +540,47 @@ def self_test():
         del os.environ['GUARDS']
     else:
         os.environ['GUARDS'] = _saved
+
+    # nosignal:<script> - the form the fold control leg uses. It has to red on each way a "nothing was measured"
+    # leg can lie: a row that passed, a row that failed, a declared row the run never wrote, and a script that
+    # declares nothing at all. The declared list is passed in here so the cases do not depend on a script's text.
+    DECL = ['R1', 'R2', 'R3']
+    ns = '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+    ok, ls = nosignal_verdict('nosignal:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  ns + ''.join('| %s | f | NO-SIGNAL | why |\n' % i for i in DECL))])
+    case('nosignal passes when every declared row is NO-SIGNAL', True, ok)
+    case('and its line carries the population it counted', True, any('declared rows=3  NO-SIGNAL rows=3' in l
+                                                                    for l in ls))
+    ok, ls = nosignal_verdict('nosignal:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  ns + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | why |\n'
+                                       '| R3 | f | NO-SIGNAL | why |\n')])
+    case('nosignal reds when a declared row passed', (False, True),
+         (ok, any('R2 is PASS' in l for l in ls)))
+    case('and the PASS count is stated, not just the row', True, any('PASS rows=1' in l for l in ls))
+    ok, ls = nosignal_verdict('nosignal:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  ns + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | FAIL | why |\n'
+                                       '| R3 | f | NO-SIGNAL | why |\n')])
+    case('nosignal reds when a declared row failed', (False, True), (ok, any('FAIL rows=1' in l for l in ls)))
+    ok, ls = nosignal_verdict('nosignal:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  ns + '| R1 | f | NO-SIGNAL | why |\n| R3 | f | NO-SIGNAL | why |\n')])
+    case('nosignal reds on a declared row the run never wrote', (False, True),
+         (ok, any('R2 is declared by the script and the run never wrote it' in l for l in ls)))
+    ok, ls = nosignal_verdict('nosignal:x', [],
+                              [(r, s, c, e) for r, s, c, e in parse_rows(ns)])
+    case('nosignal reds when the script declares nothing, rather than passing on an empty set', (False, True),
+         (ok, any('declares no rows' in l for l in ls)))
+    ok, ls = nosignal_verdict('nosignal:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  ns + '| R1 | f | MANUAL | NO-SIGNAL: the picker never opened |\n'
+                                       '| R2 | f | NO-SIGNAL | why |\n| R3 | f | NO-SIGNAL | why |\n')])
+    case('a resn row written MANUAL with NO-SIGNAL in its evidence counts as NO-SIGNAL', True, ok)
+    ok, ls = run('nosignal:no_such_script_here.sh', tbl(('A', 'PASS')))
+    case('nosignal on a script that is not there reds instead of passing quietly', (False, True),
+         (ok, any('cannot read' in l for l in ls)))
 
     bad = 0
     for name, want, got in cases:
