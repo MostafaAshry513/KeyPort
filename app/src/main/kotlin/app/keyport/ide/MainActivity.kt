@@ -4650,7 +4650,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (doc.noWrite) { if (!sync) toast("No write access to ${doc.name}. Use Save As (Ctrl+Shift+S)"); return }
         val text = doc.content.toString()
         val info = doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)
-        if (ExternalChange.conflict(doc.diskMtime, diskMtimeOf(uri)) && !doc.overwriteArmed) {
+        // A guard that fires on the app's own save is worse than no guard: the edit stays in the tab and the user
+        // believes it is on disk. Run 47753357924 refused PY4C's second save with why=changed-on-disk, 80 seconds
+        // after this app itself wrote that file, and the refusal is a decision made from two timestamps - so the
+        // line below prints both of them, plus the buffer size and the uri, and nothing else. It says which of the
+        // two moved: the value recorded after our own write, or the one the provider reports now.
+        val diskNow = diskMtimeOf(uri)
+        if (ExternalChange.conflict(doc.diskMtime, diskNow) && !doc.overwriteArmed) {
+            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, "op=save result=refused file=" + doc.name +
+                " bytes=" + text.length + " uri=" + uri + " recordedMtime=" + doc.diskMtime +
+                " diskMtime=" + diskNow + " why=changed-on-disk")
             if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") }
             return
         }
