@@ -479,7 +479,7 @@ xy=$(tap_text mb3f '^Close terminal$'); T2P=0; [ -n "$xy" ] && { adb shell input
 texts mb3g >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3g.xml" | head -1)
 xy=$(tap_text mb3h '^Close terminal$'); T3P=0; [ -n "$xy" ] && { adb shell input tap $xy; T3P=1; }; sleep 2
 texts mb3i >/dev/null; H3=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3i.xml" | head -1); shot MB3-closed
-res MB3 "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}'; x taps $T2P/$T3P, expect 1/1)" $(term_close_ok "$H2" "$H3" "$T2P" "$T3P" && echo 1 || echo 0) "MB3-closed.png"
+res MB3-CLOSE "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}'; x taps $T2P/$T3P, expect 1/1)" $(term_close_ok "$H2" "$H3" "$T2P" "$T3P" && echo 1 || echo 0) "MB3-closed.png"
 
 # ===== NAV: keyboard focus cycles through every part, each part also on-screen (F6) =====
 fresh clear; sleep 1

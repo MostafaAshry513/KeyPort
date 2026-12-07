@@ -2457,12 +2457,6 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (f == Focus.TERMINAL) term?.claimFocus()
     }
 
-    /**
-     * Give the terminal view the real Android focus (and the IME) so text, Enter and Backspace all land in it. The pane owns
-     * the retry: it re-claims on attach and on every focus loss while [Focus.TERMINAL] still owns input, and logs the delay.
-     * The one-shot ladder that used to live here gave up silently after 1.8 s and left typed keys pointed at the editor.
-     */
-
     /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */
     private fun toggleTerminal() {
         if (focus == Focus.TERMINAL) { termOpen = false; goFocus(Focus.EDITOR); return }
@@ -2535,7 +2529,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun newPane(): TerminalPane = TerminalPane(this, vault).also { p ->
         p.projectPathProvider = { projectFsPath() }
-        p.ownsFocus = { focus == Focus.TERMINAL }
+        // Input belongs to the terminal only when the terminal is what the person is looking at. An open Settings overlay draws
+        // over the pane while the IME can still be bound to it, so keystrokes typed there must not reach the shell.
+        p.ownsFocus = { focus == Focus.TERMINAL && !showSettingsUi }
         p.onNotice = { toast(it) }
         p.onTapped = {
             if (focus == Focus.EDITOR || focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) {

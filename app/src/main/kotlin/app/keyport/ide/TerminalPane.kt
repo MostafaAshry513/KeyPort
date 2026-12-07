@@ -371,6 +371,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** Text from the soft keyboard / IME: same path as hardware keys, so one pane owns all input. */
     fun typeText(t: CharSequence) {
+        // The IME can still be bound to this pane while an overlay is drawn on top of it. Every IME commit comes through here,
+        // so input that arrives while the app says this pane does not own input is dropped here - and said out loud, because a
+        // silent drop is how a command typed over Settings ends up running in the shell with nothing in the log.
+        if (!ownsFocus()) { android.util.Log.i("KeyPort", "term: dropped ${t.length} IME chars, pane does not own input"); return }
         if (busy && !connected && shell == null) return
         val s = t.toString()
         var i = 0
