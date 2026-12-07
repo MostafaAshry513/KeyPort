@@ -103,9 +103,11 @@ tt_bad() { # results.md  expect
   case "$exp" in
     notext)
       # A control run is green only when the text rows came back RED and the route rows stayed GREEN.
-      bad=$(grep -cE '\| (TXT0|TXT1|TXT2|TXT3|TXT4|TXT5) \|.*\| PASS \|' "$f" || true)
+      # A text row that is INVALID did not go red, it did not report at all, and a control leg that cannot show the
+      # mutation red has not measured the mutation. Counted with the text rows that passed.
+      bad=$(grep -cE '\| (TXT0|TXT1|TXT2|TXT3|TXT4|TXT5) \|.*\| (PASS|INVALID) \|' "$f" || true)
       route=$(grep -cE '\| (TXT-OPEN|TXT-ROUTE) \|.*\| FAIL \|' "$f" || true)
-      echo "text rows that must have gone red on this build: $bad; route rows that must have passed: $route" >&2
+      echo "text rows that must have gone red on this build (PASS or INVALID): $bad; route rows that must have passed: $route" >&2
       echo $((bad + route))
       ;;
     *)
@@ -117,7 +119,9 @@ tt_bad() { # results.md  expect
 tt_invalid() { # results.md -> rows that measured nothing or never ran: MANUAL with NO-SIGNAL in the evidence, or SKIP
   # MANUAL in the verdict column with 'NO-SIGNAL:' at the front of the evidence is how tools/qa's resn() writes a row
   # that measured nothing, and it is the only thing this script writes MANUAL for, so the two together are the signal.
-  grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:' "$1" || true; }
+  # INVALID counts here too: a screen never obtained is the same family as a condition never seen, and a run that
+  # carries one is not green. It is not counted as a product failure - see resx.
+  grep -cE '\| SKIP \||\| MANUAL \| NO-SIGNAL:|\| INVALID \|' "$1" || true; }
 tt_written() { # results.md -> rows that carry a verdict. The header and the '---' separator are not rows: the first
   # population line this script printed said "written: 10" for eight rows because it counted every line starting '| '.
   # A population line that is itself uncounted is the same defect it exists to catch.
@@ -169,6 +173,17 @@ resn() { # id what reason -> the row measured nothing; this is NOT a product fai
   # rather than a fourth one: a second name for one verdict is how a ledger counts the same row twice.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; }
+resx() { # id what dumpname reason -> the screen was never obtained
+  # INVALID IS ITS OWN VERDICT: a condition never seen is NO-SIGNAL, a screen never obtained is INVALID, and neither is
+  # green. It is not a product failure either, so the rows that did read a screen keep the verdicts they earned.
+  local r=INVALID; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | INVALID: the dump $3 could not be certified - $4 |" >> "$OUT/results.md"; echo "$1 $r $3 $4"; }
+rowdump() { # id dumpname what -> the pane's text on stdout, or the row written INVALID and a non-zero status
+  local id=$1 name=$2 what=$3 t
+  dump_row "$id"
+  if t=$(termtext "$name"); then printf '%s' "$t"; return 0; fi
+  resx "$id" "$what" "$name" "$(dump_reason)"
+  return 1; }
 fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   # THE BOOT WAIT IS GATED ON A DUMP, NOT ON TEXT FROM WHATEVER FILE IS LYING AROUND. This loop used to call
@@ -184,8 +199,8 @@ fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm cle
 
 # The terminal's visible text, off the pane's own node. Empty when the build has no such node, which is exactly what
 # the control build looks like: the rows then fail instead of passing on a screenshot nobody read.
-termtext() { # dump-name
-  dump_to "$1" || return 0
+termtext() { # dump-name -> the pane's text, or a non-zero status when there is no certified screen
+  dump_to "$1" || return 1
   python3 - "$OUT/$1.xml" <<'PYX'
 import html, re, sys
 x = open(sys.argv[1], errors='ignore').read()
@@ -207,9 +222,10 @@ adb shell settings put global animator_duration_scale 0
 # ---- TXT-OPEN: the route every text row rides on. Reads the Compose header, not the pane's node, so it passes on a
 # ---- build without the node and a red text row can be blamed on the node rather than on the terminal not opening.
 fresh clear; ctrl j; sleep 4
-dump_row TXT-OPEN; texts open >/dev/null
-H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/open.xml" | head -1)
-res TXT-OPEN "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "open.xml"
+if dump_to open; then
+  H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/open.xml" | head -1)
+  res TXT-OPEN "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "open.xml"
+else resx TXT-OPEN "Ctrl+J opens the terminal panel" open "$(dump_reason)"; fi
 
 # ---- TXT-ROUTE: the terminal takes typed input and its shell runs the command. A file in the app's own files dir,
 # ---- read back with run-as, so this row is independent of the node: it is the second route row the control run leans
@@ -227,40 +243,51 @@ while [ "$ATT" -lt 3 ]; do
   ATT=$((ATT+1)); line "echo TTSHELL > /data/data/$PKG/files/tt_route.txt"; sleep 3
   R=$(rdp tt_route.txt); [ "$R" = TTSHELL ] && break
 done
-dump_row TXT-ROUTE; T=$(termtext nr); TOY=$(t_occ "$T" 'Unknown command')
-if [ "$R" = TTSHELL ]; then res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says 'TTSHELL', attempt $ATT)" 1 "nr.xml files/tt_route.txt"
-elif [ "$TOY" -ge 1 ]; then resn TXT-ROUTE "the terminal's shell runs a typed command" "the pane answered from the toy prompt ('Unknown command' on screen), so no shell ran the command and the file was never written"
-else res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says '${R:-nothing}' after $ATT attempt(s))" 0 "nr.xml files/tt_route.txt"; fi
+if T=$(rowdump TXT-ROUTE nr "the terminal's shell runs a typed command"); then
+  TOY=$(t_occ "$T" 'Unknown command')
+  if [ "$R" = TTSHELL ]; then res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says 'TTSHELL', attempt $ATT)" 1 "nr.xml files/tt_route.txt"
+  elif [ "$TOY" -ge 1 ]; then resn TXT-ROUTE "the terminal's shell runs a typed command" "the pane answered from the toy prompt ('Unknown command' on screen), so no shell ran the command and the file was never written"
+  else res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says '${R:-nothing}' after $ATT attempt(s))" 0 "nr.xml files/tt_route.txt"; fi
+fi
 
 # ---- TXT0: the node itself, and now with something of its own to say. The row types a nonce and requires the pane's
 # ---- node to carry it: text that did not exist before the action, on the node that is the whole subject of this script.
 T0="TXT0OK$NONCE"
 line "echo $T0"; sleep 3
-dump_row TXT0; T=$(termtext n0); N=$(t_count "$T"); O0=$(t_occ "$T" "$T0")
-res TXT0 "the pane exposes its visible text on its own accessibility node (${N} line(s) read, marker x$O0 counted as command+output)" $(tt0_ok "$T" "$T0") "n0.xml"
+if T=$(rowdump TXT0 n0 "the pane exposes its visible text on its own accessibility node"); then
+  N=$(t_count "$T"); O0=$(t_occ "$T" "$T0")
+  res TXT0 "the pane exposes its visible text on its own accessibility node (${N} line(s) read, marker x$O0 counted as command+output)" $(tt0_ok "$T" "$T0") "n0.xml"
+fi
 
 # ---- TXT1 (was PTY0a): one clean line, not two and not none.
 fresh clear; ctrl j; sleep 4
 M1="TXT1OK$NONCE"; line "echo $M1"; sleep 3
-dump_row TXT1; T=$(termtext n1); C=$(t_lines "$T" "$M1")
-res TXT1 "echo typed right after the terminal opens gives exactly ONE clean line of output ('$M1' x$C)" $(tt1_ok "$T" "$M1") "n1.xml"
+if T=$(rowdump TXT1 n1 "echo typed right after the terminal opens gives exactly ONE clean line of output"); then
+  C=$(t_lines "$T" "$M1")
+  res TXT1 "echo typed right after the terminal opens gives exactly ONE clean line of output ('$M1' x$C)" $(tt1_ok "$T" "$M1") "n1.xml"
+fi
 
 # ---- TXT2 (was PTY10, the content half): three commands accumulate in the order they were run.
 A="TXT2A$NONCE"; B="TXT2B$NONCE"; C="TXT2C$NONCE"
 line "echo $A"; sleep 1; line "echo $B"; sleep 1; line "echo $C"; sleep 2
-dump_row TXT2; T=$(termtext n2)
-res TXT2 "after shell work the visible text holds the last three outputs, once each, in the order they ran" $(tt2_ok "$T" "$A" "$B" "$C") "n2.xml"
+if T=$(rowdump TXT2 n2 "after shell work the visible text holds the last three outputs, once each, in the order they ran"); then
+  res TXT2 "after shell work the visible text holds the last three outputs, once each, in the order they ran" $(tt2_ok "$T" "$A" "$B" "$C") "n2.xml"
+fi
 
 # ---- TXT3 (was HF5): 'clear' actually empties the screen. The marker is what makes this a row: before the node existed
 # ---- the old row only looked for the words 'unknown'/'not found' in a dump that had no terminal text at all, so it
 # ---- passed on any build. Now it can see both the error text and the screen it was supposed to clear.
 M3="TXT3MARK$NONCE"; line "echo $M3"; sleep 2
-dump_row TXT3; T=$(termtext n3a); BEFORE=$(t_occ "$T" "$M3")
-line "clear"; sleep 3
-T=$(termtext n3); AFTER=$(t_occ "$T" "$M3"); CLEAN=$(tt3_ok "$T" "$M3")
-# The marker has to have been on screen first, or "it is gone" proves nothing about clear.
-res TXT3 "'clear' empties the screen (marker before x$BEFORE, after x$AFTER) and prints no unknown-command text" \
-  $([ "$BEFORE" -ge 1 ] && [ "$CLEAN" = 1 ] && echo 1 || echo 0) "n3a.xml n3.xml"
+if T=$(rowdump TXT3 n3a "'clear' empties the screen"); then
+  BEFORE=$(t_occ "$T" "$M3")
+  line "clear"; sleep 3
+  if T=$(rowdump TXT3 n3 "'clear' empties the screen"); then
+    AFTER=$(t_occ "$T" "$M3"); CLEAN=$(tt3_ok "$T" "$M3")
+    # The marker has to have been on screen first, or "it is gone" proves nothing about clear.
+    res TXT3 "'clear' empties the screen (marker before x$BEFORE, after x$AFTER) and prints no unknown-command text" \
+      $([ "$BEFORE" -ge 1 ] && [ "$CLEAN" = 1 ] && echo 1 || echo 0) "n3a.xml n3.xml"
+  fi
+fi
 
 # ---- TXT5: the node is the VISIBLE REGION, not the scrollback. 40 lines through a 24-row screen: the newest is on
 # ---- screen, the oldest has scrolled out of the node, and the node is screen-sized rather than transcript-sized.
@@ -268,9 +295,11 @@ res TXT3 "'clear' empties the screen (marker before x$BEFORE, after x$AFTER) and
 # ---- version of this row used `cat /data/local/tmp/tt200.txt` and measured nothing (run 47713520357: "Unknown command:
 # ---- cat"). Plain echo works in the shell and needs no file, no push and no applet.
 for n in $(seq -w 1 40); do line "echo L0$n"; done; sleep 4
-dump_row TXT5; T=$(termtext n5); L=$(t_count "$T"); TOY=$(t_occ "$T" 'Unknown command')
-if [ "$TOY" -ge 1 ]; then resn TXT5 "the node is the visible region, not the scrollback" "the pane answered from the toy prompt ('Unknown command' on screen): no shell echoed the 40 lines, so the scrollback bound was never exercised"
-else res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L040 x$(t_occ "$T" L040) counted as command+output, L001 x$(t_occ "$T" L001))" $(tt5_ok "$T" L040 L001) "n5.xml"; fi
+if T=$(rowdump TXT5 n5 "the node is the visible region, not the scrollback"); then
+  L=$(t_count "$T"); TOY=$(t_occ "$T" 'Unknown command')
+  if [ "$TOY" -ge 1 ]; then resn TXT5 "the node is the visible region, not the scrollback" "the pane answered from the toy prompt ('Unknown command' on screen): no shell echoed the 40 lines, so the scrollback bound was never exercised"
+  else res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L040 x$(t_occ "$T" L040) counted as command+output, L001 x$(t_occ "$T" L001))" $(tt5_ok "$T" L040 L001) "n5.xml"; fi
+fi
 
 # ---- TXT4 (was SH-1-key): 'key' twice in the SAME tab prints the public key twice AND leaves the shell alive.
 # ---- The second half is the defect this row exists for. `key` is an rc function that prints an OSC 2 title;
@@ -295,29 +324,43 @@ else res TXT5 "the node is the visible region, not the scrollback (${L} line(s),
 # ---- later had them on separate lines. Either the node lags the layout after a long wrapped print, or the emulator really
 # ---- held one un-terminated line at that instant - one snapshot cannot tell those apart. It is recorded because a screen
 # ---- reader would read that merged run; if a second run shows it, it is a question about the node rather than about a row.
-# ---- STILL LAST: a build without the fix is a build where every row after this one would be measuring a toy prompt.
 line "clear"; sleep 2; line "key"; sleep 6
-dump_row TXT4; T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
-line "clear"; sleep 2; line "key"; sleep 6
-T=$(termtext n4); K2=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
-# COUNTED, NOT MATCHED WHOLE-LINE, and the count is 2 because the marker appears twice when the shell answers: once in
-# the echoed command line and once in its output. On run 47723039271 attempt 1 the two were on the SAME line - the key
-# print's 654-char line had not been terminated when the node was read, so "keyport$ echo TXT4ALIVE" and its output were
-# appended to the tail of the key's line and a whole-line match saw nothing, while the shell had plainly answered. An
-# occurrence count is blind to where the line boundaries are. It also cannot pass on the echo alone: a dead session or a
-# toy prompt shows the typed command once and answers "Unknown command", so 1 is not a pass and 0 means the typing did
-# not land. GLUED is not a verdict, it is the observation: how many marker rows carried other text, which is what the
-# merged-line snapshot looks like from the outside.
-line "echo TXT4ALIVE"; sleep 3
-T2=$(termtext n4c); A=$(t_occ "$T2" 'TXT4ALIVE'); ATT=1
-# THE ATTEMPT COUNT IS PART OF THE VERDICT, not an aside. A retry that is what makes the marker appear has absorbed
-# the defect this probe exists to catch: a build that drops a keystroke would go green on the second try. So the row
-# reports which attempt answered, and a PASS on attempt 2 is a finding to report rather than a pass to lean on.
-if [ "$A" -lt 2 ]; then ATT=2; line "echo TXT4ALIVE"; sleep 3; T2=$(termtext n4d); A=$(t_occ "$T2" 'TXT4ALIVE'); fi
-GLUED=$(printf '%s\n' "$T2" | grep -F 'TXT4ALIVE' | awk 'length($0) > 40' | wc -l)
-res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (marker x$A on attempt $ATT: 2 = echoed command plus its output, 1 = the echo only; marker rows shared with other text x$GLUED, toy-prompt answers x$((TOY1+TOY)))" \
-  $([ "$(tt4_ok "$T1")" = 1 ] && [ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T1")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] \
-     && [ "$(tt4_live "$T2")" = 1 ] && [ "$A" -ge 2 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml n4d.xml"
+if T1=$(rowdump TXT4 n4a "'key' twice in one tab prints the key twice and the shell still answers"); then
+  K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
+  line "clear"; sleep 2; line "key"; sleep 6
+  if T=$(rowdump TXT4 n4 "'key' twice in one tab prints the key twice and the shell still answers"); then
+    K2=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
+    # COUNTED, NOT MATCHED WHOLE-LINE, and the count is 2 because the marker appears twice when the shell answers: once
+    # in the echoed command line and once in its output. On run 47723039271 attempt 1 the two were on the SAME line - the
+    # key print's 654-char line had not been terminated when the node was read, so "keyport$ echo TXT4ALIVE" and its
+    # output were appended to the tail of the key's line and a whole-line match saw nothing, while the shell had plainly
+    # answered. An occurrence count is blind to where the line boundaries are. It also cannot pass on the echo alone: a
+    # dead session or a toy prompt shows the typed command once and answers "Unknown command", so 1 is not a pass and 0
+    # means the typing did not land. GLUED is not a verdict, it is the observation: how many marker rows carried other
+    # text, which is what the merged-line snapshot looks like from the outside.
+    line "echo TXT4ALIVE"; sleep 3
+    if T2=$(rowdump TXT4 n4c "'key' twice in one tab prints the key twice and the shell still answers"); then
+      A=$(t_occ "$T2" 'TXT4ALIVE'); ATT=1
+      # THE ATTEMPT COUNT IS PART OF THE VERDICT, not an aside. A retry that is what makes the marker appear has
+      # absorbed the defect this probe exists to catch: a build that drops a keystroke would go green on the second try.
+      if [ "$A" -lt 2 ]; then
+        ATT=2; line "echo TXT4ALIVE"; sleep 3
+        if T2=$(rowdump TXT4 n4d "'key' twice in one tab prints the key twice and the shell still answers"); then
+          A=$(t_occ "$T2" 'TXT4ALIVE')
+          GLUED=$(printf '%s\n' "$T2" | grep -F 'TXT4ALIVE' | awk 'length($0) > 40' | wc -l)
+          res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (marker x$A on attempt $ATT: 2 = echoed command plus its output, 1 = the echo only; marker rows shared with other text x$GLUED, toy-prompt answers x$((TOY1+TOY)))" \
+            $([ "$(tt4_ok "$T1")" = 1 ] && [ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T1")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] \
+               && [ "$(tt4_live "$T2")" = 1 ] && [ "$A" -ge 2 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml n4d.xml"
+        fi
+      else
+        GLUED=$(printf '%s\n' "$T2" | grep -F 'TXT4ALIVE' | awk 'length($0) > 40' | wc -l)
+        res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (marker x$A on attempt $ATT: 2 = echoed command plus its output, 1 = the echo only; marker rows shared with other text x$GLUED, toy-prompt answers x$((TOY1+TOY)))" \
+          $([ "$(tt4_ok "$T1")" = 1 ] && [ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T1")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] \
+             && [ "$(tt4_live "$T2")" = 1 ] && [ "$A" -ge 2 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml n4d.xml"
+      fi
+    fi
+  fi
+fi
 
 kill $LCPID 2>/dev/null
 # POPULATION, stated before the verdicts are read: a report that lists the rows that ran and stays quiet about the rest
@@ -326,19 +369,25 @@ MISSING=0
 for r in $ROWS; do
   grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); }
 done
-{ echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(tt_written "$OUT/results.md"); skipped: $MISSING"; } >> "$OUT/results.md"
+{ echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(tt_written "$OUT/results.md"); skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
 cat "$OUT/results.md"
-# A DUMP THE HELPER COULD NOT CERTIFY INVALIDATES THE RUN, checked before the row accounting so no stale screen can be
-# read as a verdict. The helper logs one line per dump; a FAIL line means some row read an empty file, and an empty file
-# is not a screen. Exit 2 is the run's "measured nothing" code: not a pass and not a product failure.
+# A DUMP FAILURE IS INVALID FOR ITS ROW, NOT FOR THE RUN. Every dump goes through rowdump, which writes that row INVALID
+# with the helper's own reason and leaves every other row's verdict alone: one flaky dump must not throw away the rest of
+# the evidence, and the run must not go red for a flake rather than for the product. What voids the run is LAUNDERING -
+# a verdict computed from a screen the helper could not certify. That is the invariant worth failing on, and it is also
+# the backstop for a row added later that reads a dump without going through rowdump.
 DUMPLOG=${DUMP_STATS:-$OUT/dump-stats.txt}
-DUMPFAILS=$(grep -c 'outcome=FAIL' "$DUMPLOG" 2>/dev/null || true)
-if [ "${DUMPFAILS:-0}" -gt 0 ]; then
-  # The stats file names the row each dump belonged to, so the reason can be attributed rather than guessed: the helper
-  # writes one line per dump with row=, dump=, outcome= and reason=.
-  { echo; echo "INVALID: $DUMPFAILS dump(s) could not be certified, so the rows that read them measured nothing. NO-SIGNAL."
-    grep 'outcome=FAIL' "$DUMPLOG" | sed 's/^/  /'
-    echo "  $(dump_stats)"; } | tee -a "$OUT/results.md"
+LAUNDER=0
+if [ -s "$DUMPLOG" ]; then
+  for r in $(grep 'outcome=FAIL' "$DUMPLOG" 2>/dev/null | sed 's/^row=\([^ ]*\).*/\1/' | sort -u); do
+    if grep -qE "^\| $r \| .* \| (PASS|FAIL) \|" "$OUT/results.md"; then
+      LAUNDER=$((LAUNDER+1))
+      sed -i -E "s/^\| $r \| (.*) \| (PASS|FAIL) \| (.*) \|$/| $r | \1 | INVALID | a verdict was computed from a dump the helper could not certify; see dump-stats.txt |/" "$OUT/results.md"
+    fi
+  done
+fi
+if [ "$LAUNDER" -gt 0 ]; then
+  { echo; echo "INVALID RUN: $LAUNDER row(s) carried a verdict computed from a dump the helper could not certify; they are rewritten INVALID above. $(dump_stats)"; } | tee -a "$OUT/results.md"
   exit 2
 fi
 BAD=$(tt_bad "$OUT/results.md" "$EXPECT")
