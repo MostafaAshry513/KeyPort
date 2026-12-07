@@ -56,6 +56,32 @@ m=re.search(r'Ln \d+, Col \d+[^"<]{0,80}?([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)
 print(m.group(2) if m else 'NOFILE')
 PYF
 }
+# Open the fixture and make sure the editor is showing it. Two picker failures show up here and neither is the feature:
+# the picker can hang and leave its ANR dialog ("Files isn't responding") over the editor, which reads NOSTATUS, or it
+# can return without handing the file over, which reads NOFILE on the empty start screen. Run 47721453042 hit the second
+# on one leg and run 47722575092 hit the first on another, so a leg that reports either is a leg that measured nothing.
+# One retry, after dismissing the dialog, turns a hung picker into a slower row instead of a NO-SIGNAL.
+# It prints "state retries", and the row puts the retry count in its evidence: a run that needed the retry says so, so a
+# retry can never quietly turn a flake into a green.
+# OPEN_OFF=1 skips the FORWARD open only (the call with no dump suffix) and leaves the start screen, which is how the
+# precondition is demonstrated on demand rather than waiting for the emulator to flake: that row must then report NOFILE
+# and NO-SIGNAL naming the fixture, while the reverse direction still opens its own fixture and passes. One of two, on
+# purpose, so the required-PASS count has something to red on.
+openfix() { # file  expected-state  dump-suffix
+  if [ "${OPEN_OFF:-0}" = 1 ] && [ -z "$3" ]; then echo "NOFILE 0"; return; fi
+  local r=0
+  saf_open "$1" 4; adb shell input tap 400 700; sleep 1
+  dump "e19f$3" >/dev/null; local st; st=$(EOLSTATE "$OUT/e19f$3.xml")
+  if [ "$st" != "$2" ]; then
+    r=1
+    tapt "anr$3" 'Wait|Close app' >/dev/null 2>&1 || true
+    adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
+    sleep 2
+    saf_open "$1" 4; adb shell input tap 400 700; sleep 1
+    dump "e19f$3" >/dev/null; st=$(EOLSTATE "$OUT/e19f$3.xml")
+  fi
+  echo "$st $r"
+}
 EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), d.count(b'\r'))"; }
 # Write proof for the local path, the way the CRLF row above proves its save with 'zz'. write() arms the same
 # conflict guard the remote path has (MainActivity.write, ExternalChange.conflict) and returns without writing, so
@@ -63,12 +89,11 @@ EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=s
 ZZMARK() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;print(b'zz' in sys.stdin.buffer.read())"; }
 printf 'lf1\nlf2\nlf3\n' > /tmp/lfonly.txt; adb push /tmp/lfonly.txt /sdcard/Download/lfonly.txt >/dev/null
 LFPRE=$(EOLBYTES lfonly.txt)
-saf_open lfonly.txt 4; adb shell input tap 400 700; sleep 1
 # Is a file actually open before the palette is asked to act on one? Without this the leg that never opened the fixture
 # reported "the command did not take", which points at the command. Run 47721453042's force-crlf leg is the case: its
 # palette dump held one position and no encoding field, the empty start screen, and e19t.xml was never written because
-# the tap never landed.
-dump e19f >/dev/null; FSTATE=$(EOLSTATE "$OUT/e19f.xml")
+# the tap never landed. openfix opens, checks, and retries once past a hung picker.
+FS=$(openfix lfonly.txt LF ""); FSTATE=${FS% *}; FRETRY=${FS#* }
 cshift p; sleep 2; txt "line endings"; sleep 2
 # The palette entry is "Edit: Line Endings -> CRLF" and that is how the pattern is written, because tap_text
 # unescapes the dump's text attribute before matching. It did not always: the dump is XML and carries "&gt;",
@@ -83,18 +108,17 @@ CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.t
 if [ "$LFPRE" != "3 0 0" ]; then
   resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
 elif [ "$FSTATE" != "LF" ]; then
-  resn F19 "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing)" "e19f.xml e19p.xml"
+  resn F19 "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing; open retries: $FRETRY)" "e19f.xml e19p.xml"
 elif [ "$EOLA" != "CRLF" ]; then
   resn F19 "not reached: 'Edit: Line Endings -> CRLF' did not take (status line read '$EOLB' before the tap, '$EOLA' after; expect LF then CRLF)" "e19p.xml e19t.xml"
 elif [ "$LFZ" != "True" ]; then
   resn F19 "not reached: Ctrl+S did not write (no 'zz' marker in the file on disk afterwards, so the save returned early - conflict guard or no-write path)" "see e19t.xml; bytes '$LFA'"
 else
-  res F19 "Edit: Line Endings -> CRLF then Ctrl+S writes one CRLF per line, no bare LF and no doubled CR (bare LF, CRLF, CR before: '$LFPRE'; after: '$LFA'; expect '0 3 3')" $([ "$LFA" = "0 3 3" ] && echo 1 || echo 0) "status line: $EOLB -> $EOLA; zz: $LFZ; see e19t.xml"
+  res F19 "Edit: Line Endings -> CRLF then Ctrl+S writes one CRLF per line, no bare LF and no doubled CR (bare LF, CRLF, CR before: '$LFPRE'; after: '$LFA'; expect '0 3 3')" $([ "$LFA" = "0 3 3" ] && echo 1 || echo 0) "status line: $EOLB -> $EOLA; zz: $LFZ; open retries: $FRETRY; see e19t.xml"
 fi
 printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
 CRPRE=$(EOLBYTES crlfr.txt)
-saf_open crlfr.txt 4; adb shell input tap 400 700; sleep 1
-dump e19f2 >/dev/null; FSTATE2=$(EOLSTATE "$OUT/e19f2.xml")
+FS2=$(openfix crlfr.txt CRLF 2); FSTATE2=${FS2% *}; FRETRY2=${FS2#* }
 cshift p; sleep 2; txt "line endings"; sleep 2
 tapt e19p2 'Edit: Line Endings -> LF'; TAPOK2=$?
 EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
@@ -103,12 +127,12 @@ CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt
 if [ "$CRPRE" != "0 2 2" ]; then
   resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
 elif [ "$FSTATE2" != "CRLF" ]; then
-  resn F19 "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing)" "e19f2.xml e19p2.xml"
+  resn F19 "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing; open retries: $FRETRY2)" "e19f2.xml e19p2.xml"
 elif [ "$EOLA2" != "LF" ]; then
   resn F19 "not reached: 'Edit: Line Endings -> LF' did not take (status line read '$EOLB2' before the tap, '$EOLA2' after; expect CRLF then LF)" "e19p2.xml e19t2.xml"
 elif [ "$CRZ" != "True" ]; then
   resn F19 "not reached: Ctrl+S did not write (no 'zz' marker in the file on disk afterwards, so the save returned early - conflict guard or no-write path)" "see e19t2.xml; bytes '$CRA'"
 else
-  res F19 "Edit: Line Endings -> LF then Ctrl+S writes no CR at all (bare LF, CRLF, CR before: '$CRPRE'; after: '$CRA'; expect '2 0 0')" $([ "$CRA" = "2 0 0" ] && echo 1 || echo 0) "status line: $EOLB2 -> $EOLA2; zz: $CRZ; see e19t2.xml"
+  res F19 "Edit: Line Endings -> LF then Ctrl+S writes no CR at all (bare LF, CRLF, CR before: '$CRPRE'; after: '$CRA'; expect '2 0 0')" $([ "$CRA" = "2 0 0" ] && echo 1 || echo 0) "status line: $EOLB2 -> $EOLA2; zz: $CRZ; open retries: $FRETRY2; see e19t2.xml"
 fi
 }
