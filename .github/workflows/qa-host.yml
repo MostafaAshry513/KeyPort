@@ -8,6 +8,14 @@ name: Host checks
 # Two rules for what belongs here: a step must be able to fail on the bug it guards (each of these has
 # a self-test whose sabotage mode goes red, or is the sabotage detector itself), and a step must not
 # need adb. A row that needs a device stays in the device workflows, where a red means a red row.
+#
+# EVERY CHECK RUNS, EVERY TIME. This job used to be one step per check, and a step that fails stops the
+# job: on 2026-12-07 control_legs_check red'd on the r03 leg - a known, named red - and the six checks
+# behind it never ran, including one that had just been written to be seen. "failure at control_legs"
+# then reads as if the rest were fine, when the rest had not spoken. tools/qa/host_all.py runs them all
+# in order, prints one line per check, and fails the job at the end if any failed; its self-test proves
+# that a failing check does not stop the ones behind it. The checks themselves live in that file's
+# CHECKS list, so a check is added in one place.
 on:
   push:
     branches: [main]
@@ -24,215 +32,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Every workflow file parses, has no duplicate keys, and every tools/qa script is invoked by
-      # something. An unreachable script produces no result AND nothing reports its absence.
-      - name: Workflow lint and tools/qa reachability
-        run: python3 tools/qa/wf_lint.py
+      # The runner's own control: a failing check must not stop the check behind it, the run must still
+      # fail, and a sabotage check that stays green must count as a failure. Without this, a runner that
+      # silently stopped after the first red would look exactly like a clean run.
+      - name: Host check runner self-test
+        run: python3 tools/qa/host_all.py --self-test
 
-      # The lint's own control: a duplicate job key, a duplicate key deep inside a job, and a job with
-      # no steps must all come back red, or the lint is a check that cannot fail.
-      - name: Workflow lint self-test
-        run: python3 tools/qa/wf_lint.py --self-test
-
-      # A script that fails its own job on a FAIL row cannot serve a mutation leg: the job dies at the script's exit
-      # before the assert can rule on whether the red was the right red (GATE 20, run 47741286641).
-      - name: No row script fails its own job on a FAIL row
-        run: python3 tools/qa/exit_gate_lint.py
-
-      # The lint's own control: a gate, a commented-out gate and a declared script missing from the tree must each
-      # come back red, or this is another check that cannot fail.
-      - name: Exit-gate lint self-test
-        run: python3 tools/qa/exit_gate_lint.py --self-test
-
-      # A mutation leg whose build does not carry the mutation measures an unmutated app and looks right (GATE 21).
-      # The tool runs in the control build's provenance step; this is its own control, where it can be red.
-      - name: Mutation provenance self-test
-        run: python3 tools/qa/mutation_provenance.py --self-test
-
-      # The exit status is the gate's policy - PASS 0, FAIL 1, NO-SIGNAL 2, and 2 for a run of nothing but MANUAL
-      # rows - and it had no fixture until a row came back NO-SIGNAL for the wrong reason. This runs the real tail of
-      # run_f01_f22.sh against fixture result files, including a toast used as proof and a row whose precondition
-      # failed while its assertion would have passed.
-      - name: Verdict table and proof rule self-test
-        run: bash tools/qa/verdict_selftest.sh
-
-      # Both directions: a doc id with no row, and a row named in no doc. Also fails when ROW_INDEX.md
-      # is stale, which is how the index stays a description of this tree rather than of an older one.
-      - name: Doc and row check
-        run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both
-
-      # The index names every row's LINE NUMBER, so a row edit that adds or removes a line above a row makes it stale
-      # while every other check stays green - and the red used to arrive as one line inside the doc check on a head
-      # that had already gone out. This regenerates the index and diffs it, so the red names the coordinates that
-      # moved and the fix in one line. tools/qa/index_stage.sh with no argument does the same and stages the file,
-      # which is what .githooks/pre-commit calls.
-      # The matrix's per-feature counts come from the scripts, not from a hand. Every multiplier that was checked
-      # was wrong - T03 x10 against eleven rows, T04 x11 against twelve, F10 x3 against nine - and a number nothing
-      # reads drifts silently. matrix_counts.py writes the section at the foot of QA_MATRIX.md and reds when the
-      # file and the scripts disagree.
-      - name: Matrix counts are generated from the scripts
-        run: python3 tools/qa/matrix_counts.py --check
-
-      # GATE.md and FEATURE_COVERAGE.md name row ids and point at lines, and nothing read them: they had drifted to
-      # fourteen dead ids, including two names for rows that were never written. doc_citations.py generates the
-      # coordinates from the scripts. Only its self-test gates today; the document check still has three references
-      # to settle (GATE.md:143 quotes a run's verdict with two ids that no longer exist, GATE.md:317 names W14),
-      # and a check that cannot go green is not a check.
-      # PTY0f's bound and the app's claim window mean different things on purpose; this reds if a later edit makes
-      # them match, so the relationship is a fact of the tree rather than two comments that drift.
-      - name: The row's focus bound stays below the app's claim window
-        run: python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py
-      - name: Doc citation checker self-test
-        run: python3 tools/qa/doc_citations.py --self-test
-
-      # A control leg whose subject does not exist is the defect the row counting was about, and control_matrix's
-      # own check() never looked: it validates what a leg says, not whether the script it names is there. The r03
-      # leg it found names a script that is absent from the tree and four rows nobody declares. Only the self-test
-      # gates until that leg is resolved; the check switches on with it.
-      - name: Control leg subjects self-test
-        # The full check, not --self-test: it reds on the r03 leg today (r03_tab_rows.sh is not in this tree) and that
-        # red names a real defect. A self-test-only step would be a green that hides it. It goes green when the leg is
-        # restored from kp-r03-tab-rows or its entry is deleted.
-        run: python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py
-
-      - name: ROW_INDEX is fresh
-        run: bash tools/qa/index_stage.sh --check
-
-      # A dump that fails leaves the previous screen on the device, and forty-nine scripts used to read it as the current
-      # one. The helper refuses that; this is its control - a failing command, a command that writes nothing, a stale
-      # file that survives the delete, and a retry that succeeds - driven against a fake adb, so no device is needed.
-      - name: Dump helper self-test
-        run: bash tools/qa/dump_selftest.sh
-
-      # The probe that measures how often a dump actually fails needs a device, so what runs here is its plan: that it
-      # parses, names the package and the attempt counts, and is reachable rather than a script nobody invokes.
-      - name: Dump probe plan
-        run: bash tools/qa/dump_probe.sh --plan
-
-      # The two guards that keep a commit on the branch and a push on the sha it was checked on are scripts like any
-      # other: they have to parse, and the push helper has to refuse a sha that is not HEAD. Both are exercised here
-      # so they are reachable rather than files nothing runs.
-      - name: Pre-commit and push helpers refuse what they should
-        run: |
-          bash -n tools/qa/precommit_branch.sh
-          bash -n tools/qa/push_sha.sh
-          bash tools/qa/precommit_branch.sh "$(git rev-parse --abbrev-ref HEAD)" tools/qa/push_sha.sh 'REFUSED'
-          if bash tools/qa/push_sha.sh https://invalid.example.invalid main 0000000000000000000000000000000000000000; then
-            echo "push_sha.sh accepted a sha that is not HEAD"; exit 1
-          fi
-
-      # A row helper that is called but never defined writes no row at all: the shell prints command not
-      # found, the row vanishes, and the run looks shorter instead of wrong. Nothing inside a run can see a
-      # row that was never written, so this is a static check over the scripts, with its own self-test.
-      - name: Row helpers are defined where they are called
-        run: |
-          python3 tools/qa/helper_defs_check.py --self-test
-          python3 tools/qa/helper_defs_check.py --scripts tools/qa
-
-      # A ledger is written by whichever helper the script calls, so a row can appear that no declaration asked for,
-      # and a declared row can silently not run. pty_rows.sh was reported as "19 rows, 14 PASS" while both of its
-      # builds measured 21 rows and 16 PASS, and nothing in the tree could contradict the wrong number. The self-test
-      # proves both directions red; --list is the population gate over the scripts this check covers, so the list
-      # cannot shrink without saying so.
-      - name: Row population matches what the script declares
-        run: |
-          python3 tools/qa/row_population_check.py --self-test
-          python3 tools/qa/row_population_check.py --list
-
-      # A verdict expression that runs a command substitution as a command is a row that can never be 1. MB3
-      # carried one for as long as its guard never came true, and it redded with all four of its facts printed
-      # as satisfied (gate 47794249745).
-      - name: No verdict runs a command substitution as a command
-        run: |
-          python3 tools/qa/verdict_expr_check.py --self-test
-          python3 tools/qa/verdict_expr_check.py --scripts tools/qa
-
-      # A palette label promises a chord. If nothing receives that chord the user presses it, nothing happens,
-      # and no screen explains why. Settings.DEFAULTS is not the only receiver - dispatchKeyEvent handles some
-      # chords with the modifiers read from the enclosing block - so the check proves a receiver in either place.
-      - name: Palette chords have a receiver
-        run: |
-          python3 tools/qa/palette_chord_check.py --self-test
-          python3 tools/qa/palette_chord_check.py
-
-      # The predicates behind real rows, each against strings or fixtures whose answer is known. A
-      # predicate that always says pass fails its own self-test before it can pass a row.
-      - name: Row self-tests that need no device
-        run: |
-          bash tools/qa/rt_mc_status_selftest.sh
-          bash tools/qa/sel_band_selftest.sh
-          bash tools/qa/r12_hover_selftest.sh
-          bash tools/qa/ux2_exits_selftest.sh
-          bash tools/qa/gitwrap_perf_selftest.sh
-          bash tools/qa/doc_rows_check_selftest.sh
-          bash tools/qa/python_lsp_selftest.sh
-          bash tools/qa/debug_row_selftest.sh
-          bash tools/qa/f13_grammar_selftest.sh
-          bash tools/qa/ux2_menuscroll_selftest.sh
-          bash tools/qa/bracket_selftest.sh
-          bash tools/qa/f19_dumpfail_selftest.sh
-          bash tools/qa/env_precondition_selftest.sh
-          bash tools/qa/gate_walk_selftest.sh
-          bash tools/qa/menubar_seen_selftest.sh
-          bash tools/qa/qatouch_nocontrol_selftest.sh
-          bash tools/qa/logcount_selftest.sh
-
-      # A count that does not say since when passes on a line an earlier phase wrote, so the row stops seeing its own
-      # subject and goes quietly green - worse than the red it replaced. logcount refuses to count without a mark, and
-      # the selftest's static half catches a future call site written without one before any device run. The violation
-      # leg proves that half can see a real violation; the sabotage leg proves the check can go red at all.
-      - name: A forgotten mark is caught
-        run: VIOLATION=1 bash tools/qa/logcount_selftest.sh
-      - name: Sabotage mode reds the logcount check
-        run: SABOTAGE=1 VIOLATION=1 bash tools/qa/logcount_selftest.sh && exit 9 || true
-
-      # A sabotage run makes every predicate pass, so its red cases must turn green and the run must FAIL. It
-      # went unrun: qatouch_nocontrol_selftest.sh was dispatched by no job at all, so the predicates behind
-      # qa_touch's real rows had a self-test nothing executed. A sabotage run that exits 0 is the defect.
-      # menubar_seen_selftest.sh has no sabotage mode, so it is not in this list: nothing yet proves it can see
-      # its own subject, and a step that named it would be a check that cannot red.
-      - name: Row self-test sabotage (must go red)
-        run: |
-          t=qatouch_nocontrol_selftest
-          if SABOTAGE=1 bash tools/qa/$t.sh >/tmp/$t.sab.log 2>&1; then
-            cat /tmp/$t.sab.log
-            echo "::error title=$t: SABOTAGE=1 exited 0::every predicate passing must red this self-test; a green sabotage run cannot see its own subject"
-            exit 1
-          fi
-          echo "$t sabotage: red as it must be - $(tail -1 /tmp/$t.sab.log)"
-
-      # The harness rows. A check that must fail on purpose, the healthy run beside it, and the case where the
-      # simulation never reached the harness - the last one is the shape a mutation leg has to be able to red.
-      # The demotion guard. Its live scan needs the ledger, which lives on qa-ledger and is read by the
-      # nightly job; the self-test is what proves the guard can fail.
-      - name: Manual guard self-test
-        run: python3 tools/qa/manual_guard.py --self-test
-
-      - name: Kotlin assert scanner self-test
-        run: python3 tools/qa/r12_kotlin_assert_test.py
-
-      # The census's own evidence. Its stdout goes to the step summary, so without this the population it counts is on the
-      # run page and nowhere a reader can reach after the fact. Reads build.yml's census step out of the tree and runs it
-      # against a fixture: green writes 75/443, one class missing writes incomplete/74, and the record()-stripped copy
-      # writes nothing - the control that keeps this from passing on any census at all.
-      - name: Census evidence self-test
-        run: python3 tools/qa/census_evidence_selftest.py
-
-      # LAST ON PURPOSE. This lint can be red for a reason that is not this branch's code - an entry naming a tree
-      # other than the one being read - and while it ran third that red killed the eighteen checks behind it before
-      # any of them ran: run 47749959085 on 9b2ff8527 died here and python_lsp_selftest never executed. A red in one
-      # check must not hide the verdict of twelve others. The job still fails on it; it just fails after the rest
-      # have spoken.
-      #
-      # TREE_REF is the branch being read. On a pull_request, GITHUB_REF_NAME is "123/merge", so head_ref is used.
-      # An entry naming this tree runs here and is not stale; one naming another tree, with its files present, is
-      # still the landing defect (ref_lint --self-test proves both directions).
-      - name: No row is held on a tree that carries it
+      # Every check, whatever the ones before it did, then one table naming each check's state. A known
+      # red costs one line instead of the rest of the run.
+      - name: Host checks
         env:
           TREE_REF: ${{ github.head_ref || github.ref_name }}
-        run: python3 tools/qa/ref_lint.py
-
-      # The lint's own control: a stale ref, a landmine, an unreadable entries block and a file with no
-      # matrix must all come back red, or this is another check that cannot fail.
-      - name: Ref lint self-test
-        run: python3 tools/qa/ref_lint.py --self-test
+        run: python3 tools/qa/host_all.py
