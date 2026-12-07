@@ -4642,6 +4642,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         // The charset hot-exit stored, so a windows-1252 file on the server is not uploaded as UTF-8
                         // after a restart; an older store has none and restores as UTF-8, as it always did.
                         it.enc = HotStore.restoredEncoding(meta, eols[e.id])
+                        android.util.Log.i("KeyPort", "restore branch=hot-only-remote")
                         if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
@@ -4649,11 +4650,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
-                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc
+                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; android.util.Log.i("KeyPort", "restore branch=reopen"); loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
                         it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
                     else {
-                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]) })
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); android.util.Log.i("KeyPort", "restore branch=hot-only") })
                         unavailable.add(e.name)
                     }
                 }
