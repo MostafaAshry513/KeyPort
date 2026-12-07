@@ -29,7 +29,7 @@ STATUSES = ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL', 'INVALID')
 
 
 def rows_from(path):
-    """[(id, status)] for a results file, through the repo's one row reader.
+    """[(id, status, cls, evidence)] for a results file, through the repo's one row reader.
 
     This file used to parse results.md itself, into a dict keyed by row id. Two rows that share an id
     collapsed into one, so a FAIL written before a PASS disappeared from the count, and a cell holding a
@@ -44,7 +44,7 @@ def rows_from(path):
     of it here would be a second reader with a delay.
     """
     text = open(path, errors='replace').read()
-    return [(r, s) for r, s, _cls in parse_rows(text)]
+    return [(r, s, c, e) for r, s, c, e in parse_rows(text)]
 
 
 def parse_rows_expect(spec):
@@ -74,8 +74,8 @@ def verdict(expect, rows):
         if not arg.isdigit():
             return False, ['::error::expectation %r has no count' % expect]
         need = int(arg)
-        n_fail = sum(1 for _r, s in rows if s == 'FAIL')
-        n_pass = sum(1 for _r, s in rows if s == 'PASS')
+        n_fail = sum(1 for _r, s, _c, _e in rows if s == 'FAIL')
+        n_pass = sum(1 for _r, s, _c, _e in rows if s == 'PASS')
         # This check came in from dev B's landing (f746ebf, merged as 6ae644fa) as inline code inside the assert
         # block that AL replaces with this script. It is carried here field for field - the NO-SIGNAL count on
         # the printed line and the refusal below - because replacing that block would otherwise have deleted a
@@ -85,7 +85,13 @@ def verdict(expect, rows):
         # (one PASS and one NO-SIGNAL is a leg that measured half of itself). On a red leg it has to be refused
         # outright: the leg exists to prove the mutation reached the row, and a row that never ran cannot be part
         # of that proof however many other rows went red.
-        n_nosig = sum(1 for _r, s in rows if s == 'NO-SIGNAL')
+        # A NO-SIGNAL is counted by the CLASS the reader carries, not by the verdict cell alone. resn() writes its
+        # rows MANUAL with 'NO-SIGNAL: <why>' at the front of the evidence cell, so a count that looked only for
+        # the verdict NO-SIGNAL saw one row where the inline counter this repository used before - grep
+        # 'NO-SIGNAL:' - saw three. On 2026-12-07 QA measured exactly that on a four-row table of real resn output:
+        # 1 by verdict, 3 by the counter. That made this field and the refusal below blind on the rows they exist
+        # for, which is dev B's check lost a second time.
+        n_nosig = sum(1 for _r, _s, c, _e in rows if c == 'NO-SIGNAL')
         lines.append('expect=%s  kind=%s  required PASS rows=%d  PASS rows=%d  FAIL rows=%d  NO-SIGNAL rows=%d'
                      % (expect, kind, need, n_pass, n_fail, n_nosig))
         if kind == 'red':
@@ -136,7 +142,7 @@ def verdict(expect, rows):
         # when every row that carries it has the named status, so one direction going red under a named
         # PASS is an error rather than a coin toss over which of the two the reader happened to keep.
         written = {}
-        for rid, status in rows:
+        for rid, status, _c, _e in rows:
             written.setdefault(rid, []).append(status)
         for rid, want in named:
             if rid not in written:
@@ -168,7 +174,7 @@ def self_test():
     cases = []
 
     def run(expect, text):
-        return verdict(expect, [(r, s) for r, s, _cls in parse_rows(text)])
+        return verdict(expect, [(r, s, c, e) for r, s, c, e in parse_rows(text)])
 
     def tbl(*pairs):
         return '\n'.join('| %s | feature | %s | evidence |' % (i, s) for i, s in pairs) + '\n'
@@ -195,15 +201,46 @@ def self_test():
         '| F | four | PASS | e |\n'
         '| G | five | PASS | e |\n'
     )
-    fix = [(r, s) for r, s, _cls in parse_rows(FIXTURE)]
+    fix = [(r, s, c, e) for r, s, c, e in parse_rows(FIXTURE)]
     case('the fixture is read as 8 rows', 8, len(fix))
     case('the fixture counts 6 PASS, 1 FAIL, 1 MANUAL',
-         (6, 1, 1), (sum(1 for _r, s in fix if s == 'PASS'), sum(1 for _r, s in fix if s == 'FAIL'),
-                     sum(1 for _r, s in fix if s == 'MANUAL')))
+         (6, 1, 1), (sum(1 for _r, s, _c, _e in fix if s == 'PASS'), sum(1 for _r, s, _c, _e in fix if s == 'FAIL'),
+                     sum(1 for _r, s, _c, _e in fix if s == 'MANUAL')))
     case('a FAIL written before a PASS on one id is still a FAIL',
-         1, sum(1 for r, s in fix if r == 'DUP' and s == 'FAIL'))
+         1, sum(1 for r, s, _c, _e in fix if r == 'DUP' and s == 'FAIL'))
     case('a pipe inside a cell does not hide that row\'s verdict',
-         'PASS', [s for r, s in fix if r == 'PIPE'][0])
+         'PASS', [s for r, s, _c, _e in fix if r == 'PIPE'][0])
+    # THE SHAPE THE SCRIPTS ACTUALLY WRITE. resn() writes its rows MANUAL with 'NO-SIGNAL: <why> (app alive at
+    # row end: yes)' at the front of the EVIDENCE cell - f19_pair_rows.sh:52, restore_enc_rows.sh:81, and the same
+    # in bracket, gap and gate_walk - and one row below carries NO-SIGNAL in the status cell, the shape
+    # diff_frames.sh writes. Measured on the reader as it stood before this cut: 1 row classified NO-SIGNAL (the
+    # status-cell one) where the inline counter's grep 'NO-SIGNAL:' found 3. That is the count and the refusal
+    # below blind on the rows they exist for, and the fixture for it is copied from the scripts' own output rather
+    # than made up to suit the reader.
+    RESN = (
+        '| Step | Feature | Result | Evidence |\n'
+        '| --- | --- | --- | --- |\n'
+        '| DJSTEP | j after a change jump steps one row | NO-SIGNAL | guard, no red control |\n'
+        '| F19 | Line Endings -> CRLF writes one CRLF per line | MANUAL | NO-SIGNAL: the picker never opened '
+        '(app alive at row end: yes) |\n'
+        '| R-ENC | the restored tab saves with its own charset | MANUAL | NO-SIGNAL: the restore log never named '
+        'a branch |\n'
+        '| BR-OPEN | the bracket opens the picker | MANUAL | NO-SIGNAL: the dump could not be proved newer '
+        '(app alive at row end: no) |\n'
+    )
+    resn_rows = [(r, s, c, e) for r, s, c, e in parse_rows(RESN)]
+    case('a resn row is classed NO-SIGNAL although its status cell says MANUAL',
+         3, sum(1 for _r, s, c, _e in resn_rows if s == 'MANUAL' and c == 'NO-SIGNAL'))
+    case('every row of the resn fixture counts as NO-SIGNAL, as the inline counter counted them',
+         4, sum(1 for _r, _s, c, _e in resn_rows if c == 'NO-SIGNAL'))
+    case('the evidence cell travels out of the reader',
+         4, len([1 for _r, _s, _c, e in resn_rows if e]))
+    ok, ls = run('red:1', RESN)
+    case('a red leg made only of resn rows is refused, not reported as no red', (False, True),
+         (ok, any('NO-SIGNAL on a red leg' in l for l in ls)))
+    ok, ls = run('green:2', RESN)
+    case('a green leg of resn rows is red, and says it measured nothing rather than counting them', (False, True),
+         (ok, any('no row passed and none failed' in l for l in ls)))
     ok, _ = run('green:6', FIXTURE.replace('| DUP | forward direction | FAIL | e |\n', ''))
     case('green:6 passes once the FAIL row is gone: a pipe row and a repeated id both still count', True, ok)
     ok, ls = run('red:1', FIXTURE)
