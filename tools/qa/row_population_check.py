@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""A row script's rows must be exactly the rows it declares, in both directions.
+
+WHY THIS EXISTS
+  A results.md is written by whichever helper the script calls, so a row can appear in the ledger that no
+  declaration asked for, and a declared row can silently not run. Both were live on 2026-12-07: pty_rows.sh was
+  counted as "19 rows, 14 PASS" in a report while both of its builds actually measured 21 rows and 16 PASS, and
+  nothing in the tree could have contradicted the wrong number. A row count in the control matrix catches a ledger
+  that grows; it cannot catch a ledger that shrinks, and it cannot name either.
+
+  So the two directions are checked here, and both are defects:
+    declared, not in the ledger   the row never ran - the quiet kind of missing coverage
+    in the ledger, not declared   something other than a declaration wrote the row - the count means nothing
+
+WHAT IT CHECKS
+  The emitters are not a hand-kept list: an emitter is any function in the script whose body appends to
+  results.md. Its call sites are then read for a literal first argument, which is the row id. Ids are compared
+  with the ids in the ledger's rows. A call site whose first argument is not a literal cannot be checked and is
+  reported as such, with its line number, rather than skipped.
+
+  The counts are printed with their population - declared, emitted, defects - so a check that read one row
+  cannot look like a check that read twenty-one.
+
+CHECKED
+  The scripts whose ledgers are compared, by name. A script not in this list is reported as not checked, with the
+  count - it is not silently skipped, because a population that quietly stops being checked is the same defect one
+  level up. Adding a script here is the whole wiring; the split workflow calls this for whatever script it ran.
+
+USAGE
+  python3 tools/qa/row_population_check.py --script tools/qa/pty_rows.sh --results out/results.md
+  python3 tools/qa/row_population_check.py --from-workflow pty_rows.sh --results split-out/results.md
+  python3 tools/qa/row_population_check.py --list          every checked script is on this tree
+  python3 tools/qa/row_population_check.py --self-test
+"""
+import os
+import re
+import sys
+import tempfile
+
+# Row ids carry lowercase too (PTY0f, PTY0a-hw). A pattern that cannot see those rows makes both sides of this
+# check agree on a count that is wrong - the exact failure it exists to catch - so the id is any word-shaped cell.
+# The scripts whose population is gated by --list: a script here must be on the tree. r03_tab_rows.sh joins this
+# list in the commit that lands it, not before, so the gate does not red on main for a script still on its branch.
+# --from-workflow compares whatever script the split actually ran, listed here or not, so coverage does not wait.
+CHECKED = [
+    'pty_rows.sh',
+]
+
+ROW_ID = r'[A-Za-z0-9][A-Za-z0-9_.-]*'
+LEDGER_ROW = re.compile(r'^\|\s*(' + ROW_ID + r')\s*\|')
+FUNC_DEF = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{')
+
+
+def strip_comments(text):
+    """Remove shell comments, quote-aware, so a commented-out declaration is not a declaration."""
+    out = []
+    for line in text.splitlines():
+        buf, q = [], None
+        for ch in line:
+            if q:
+                if ch == q:
+                    q = None
+                buf.append(ch)
+                continue
+            if ch in ('"', "'"):
+                q = ch
+                buf.append(ch)
+                continue
+            if ch == '#':
+                break
+            buf.append(ch)
+        out.append(''.join(buf))
+    return out
+
+
+HEREDOC = re.compile(r"<<-?\s*'?\"?([A-Za-z_][A-Za-z0-9_]*)'?\"?")
+
+
+def emitter_names(lines):
+    """Functions in the script whose body appends to results.md.
+
+    Braces inside a heredoc (the scripts embed python) are not shell structure, so a heredoc body is skipped
+    whole; a one-line function is closed on its own definition line, not by the next `}` anywhere below it.
+    """
+    names, cur, depth, body, heredoc = [], None, 0, [], None
+    for line in lines:
+        if heredoc:
+            if line.strip() == heredoc:
+                heredoc = None
+            continue
+        h = HEREDOC.search(line)
+        if cur is None:
+            m = FUNC_DEF.match(line)
+            if not m:
+                continue
+            cur, body = m.group(1), [line]
+            depth = line.count('{') - line.count('}')
+            if depth <= 0:
+                if 'results.md' in line:
+                    names.append(cur)
+                cur = None
+            if h:
+                heredoc = h.group(1)
+            continue
+        body.append(line)
+        depth += line.count('{') - line.count('}')
+        if depth <= 0:
+            if any('results.md' in b for b in body[1:]):
+                names.append(cur)
+            cur, body = None, []
+            continue
+        if h:
+            heredoc = h.group(1)
+    return names
+
+
+def declared_ids(lines, emitters):
+    """Row ids at the call sites of the emitters, plus call sites whose id is not a literal."""
+    ids, dynamic = [], []
+    for n, line in enumerate(lines, 1):
+        for name in emitters:
+            for m in re.finditer(r'(?<![\w.])' + re.escape(name) + r'\s+(.*)$', line):
+                rest = m.group(1).strip()
+                if not rest:
+                    continue
+                lit = re.match(r'(' + ROW_ID + r')\b', rest)
+                if lit:
+                    ids.append(lit.group(1))
+                elif re.match(r'["\'$]', rest):
+                    dynamic.append((n, name))
+    return ids, dynamic
+
+
+def ledger_ids(path):
+    """Row ids in the ledger, skipping the header row (its first two cells are the column names)."""
+    ids = []
+    with open(path, errors='ignore') as f:
+        for line in f:
+            m = LEDGER_ROW.match(line)
+            if not m:
+                continue
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if len(cells) > 1 and cells[0].lower() == 'step' and cells[1].lower() == 'feature':
+                continue
+            ids.append(m.group(1))
+    return ids
+
+
+def check(script, results):
+    with open(script, errors='ignore') as f:
+        lines = strip_comments(f.read())
+    emitters = emitter_names(lines)
+    if not emitters:
+        return ['no emitter function found: no function in %s appends to results.md' % script], 0, 0, []
+    declared, dynamic = declared_ids(lines, emitters)
+    emitted = ledger_ids(results)
+    dset, eset = set(declared), set(emitted)
+    defects = []
+    for i in sorted(dset - eset):
+        defects.append('declared, never emitted (the row did not run): %s' % i)
+    for i in sorted(eset - dset):
+        defects.append('emitted, not declared (something other than a declaration wrote it): %s' % i)
+    return defects, len(dset), len(eset), dynamic
+
+
+def self_test():
+    fixture = '''#!/usr/bin/env bash
+res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+resm() { echo "| $1 | x | MANUAL | e |" >> "$OUT/results.md"; }
+note() { echo "not a ledger"; }
+# res COMMENTED "a commented-out declaration is not a declaration"
+res A1 "one"
+T=$(x); res A2 "two"
+resm A3 "three"
+res A1f "four: a lowercase id, which a pattern that only allows capitals cannot see"
+res "$DYN" "not a literal id"
+'''
+    cases = []
+
+    def run(ledger, expect_defects, label):
+        d = tempfile.mkdtemp()
+        sp, rp = os.path.join(d, 'rows.sh'), os.path.join(d, 'results.md')
+        open(sp, 'w').write(fixture)
+        open(rp, 'w').write(ledger)
+        defects, nd, ne, dyn = check(sp, rp)
+        ok = len(defects) == expect_defects
+        cases.append((ok, label, defects, nd, ne, dyn))
+
+    head = '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+    run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n', 0,
+        'a ledger that matches its declarations, including the resm row, the inline call site and a lowercase id')
+    run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n', 1,
+        'a lowercase declared row missing from the ledger is a defect (a pattern that cannot see it would say 0)')
+    run(head + '| A1 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n', 1,
+        'a declared row missing from the ledger is a defect')
+    run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n| Z9 | f | PASS | e |\n', 1,
+        'a ledger row with no declaration is a defect')
+    run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n| COMMENTED | f | PASS | e |\n', 1,
+        'a commented-out declaration does not declare: its ledger row is a defect')
+    run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A1f | f | PASS | e |\n| Z9 | f | PASS | e |\n', 2,
+        'one row missing and one undeclared are two defects, named separately')
+    failed = 0
+    for ok, label, defects, nd, ne, dyn in cases:
+        print(('  ok   ' if ok else '  FAIL ') + label)
+        if not ok:
+            failed += 1
+            print('       declared=%d emitted=%d defects=%r' % (nd, ne, defects))
+    dynok = any(d for _, _, _, _, _, d in cases)
+    print(('  ok   ' if dynok else '  FAIL ') + 'a call site with a non-literal id is reported, not skipped')
+    failed += 0 if dynok else 1
+    print('self-test: %d passed, %d failed' % (len(cases) + 1 - failed, failed))
+    return 1 if failed else 0
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def check_list():
+    """Every checked script must be on this tree: a list that silently shrinks is the defect one level up."""
+    missing = [n for n in CHECKED if not os.path.isfile(os.path.join(HERE, n))]
+    print('row population: %d of %d checked scripts on this tree' % (len(CHECKED) - len(missing), len(CHECKED)))
+    for n in missing:
+        print('  RED %s is in the checked list and not on this tree' % n)
+    return 1 if missing else 0
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    if '--list' in argv:
+        return check_list()
+    if '--from-workflow' in argv:
+        i = argv.index('--from-workflow')
+        name = os.path.basename(argv[i + 1]) if i + 1 < len(argv) else ''
+        if not name:
+            print('row population: no script named', file=sys.stderr)
+            return 2
+        if name not in CHECKED:
+            print('  note %s is not in the checked list (%d checked: %s); its ledger is still compared'
+                  % (name, len(CHECKED), ', '.join(CHECKED)))
+        argv = argv[:i] + ['--script', os.path.join(HERE, name)] + argv[i + 2:]
+    script = results = None
+    for i, a in enumerate(argv):
+        if a == '--script' and i + 1 < len(argv):
+            script = argv[i + 1]
+        if a == '--results' and i + 1 < len(argv):
+            results = argv[i + 1]
+    if not script or not results:
+        print(__doc__.strip().splitlines()[-2:][0], file=sys.stderr)
+        return 2
+    if not os.path.isfile(script):
+        print('row population: %s is not in the tree' % script, file=sys.stderr)
+        return 2
+    if not os.path.isfile(results):
+        print('row population: %s was not written - the script produced no ledger' % results, file=sys.stderr)
+        return 2
+    defects, nd, ne, dynamic = check(script, results)
+    for n, name in dynamic:
+        print('  note %s:%d: %s call site with a non-literal row id, not checkable' % (script, n, name))
+    print('row population: %d declared, %d emitted, %d defect(s)' % (nd, ne, len(defects)))
+    for d in defects:
+        print('  RED ' + d)
+    return 1 if defects else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
