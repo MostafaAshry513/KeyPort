@@ -4688,9 +4688,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     // reports after this write - the value the next save will compare against.
                     val wroteMtime = diskMtimeOf(uri)
                     doc.diskMtime = wroteMtime
-                    if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, "op=save result=ok file=" + doc.name +
-                        " bytes=" + bytes.size + " uri=" + uri + " recordedMtime=" + recordedMtime +
-                        " diskMtime=" + diskNow + " wroteMtime=" + wroteMtime)
+                    // TWO READS, TWO SECONDS APART, BOTH ON THE OK LINE. Run 47760415002 refused PY4C twice with the
+                    // numbers in it: the read taken right after our own write returned the value recorded BEFORE that
+                    // write (recordedMtime == wroteMtime to the millisecond), and 22 s later the same row reported a
+                    // stamp 48 s and 57 s further on, with no write by anyone. So the read-back is not a witness of
+                    // our write, and the open question is whether it is stale once - the true value arriving with the
+                    // next read - or the provider re-stamps on its own schedule. This prints both reads and changes
+                    // nothing else: the baseline stays the first read, exactly as before, and the line is written two
+                    // seconds later than it used to be, which is inside the bound every row already waits with.
+                    if (lspLogEnabled) handler.postDelayed({
+                        val wroteMtime2 = diskMtimeOf(uri)
+                        android.util.Log.i(LspOutcome.TAG, "op=save result=ok file=" + doc.name +
+                            " bytes=" + bytes.size + " uri=" + uri + " recordedMtime=" + recordedMtime +
+                            " diskMtime=" + diskNow + " wroteMtime=" + wroteMtime + " wroteMtime2=" + wroteMtime2)
+                    }, 2000L)
                     if (converted) { doc.enc = usedInfo; toast("Saved ${doc.name} as UTF-8: ${info.charset} cannot hold some characters") }
                     else toast("Saved ${doc.name}")
                     // Extension may have changed (save as): re-apply language.
