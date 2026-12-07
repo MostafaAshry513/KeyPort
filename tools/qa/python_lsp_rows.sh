@@ -255,7 +255,16 @@ PYF
 openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   fixture "${1:-raw}"; $ADB push "$FIX" /sdcard/Download/pylsp.py >/dev/null
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/pylsp.py >/dev/null 2>&1; sleep 2
-  $ADB shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
+  $ADB shell am force-stop com.google.android.documentsui
+  # THE TAB IS CLOSED BEFORE THE RESTART, and this is the general fix for a defect that was invisible while every
+  # row pushed the same bytes. The app restores its tabs across a force-stop, and opening a path it already has
+  # focuses the existing tab instead of re-reading the file - so a fixture pushed under a path the tab already
+  # holds never reaches the buffer, and the row reads and saves the previous document. Run 47737975218: PY4C
+  # compared PY4's renamed buffer (235 bytes) against the 229-byte original it had just pushed, and PY6C wrote
+  # 250 bytes over a 140-byte file. Every other row passed because the buffer happened to match the file it had
+  # just written, which is two things agreeing rather than anything being checked.
+  ctrl w; sleep 2
+  fresh; ctrl o; sleep 4
   local n=0 ok=0
   while [ $n -lt 5 ]; do tapt "saf_$n" '^pylsp\.py$' && { ok=1; break; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
   if [ $ok = 0 ]; then tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'
@@ -400,12 +409,8 @@ row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | 
   "$(py6_ok "$B6" "$F6")" "py6-before.py py6-saved.py"
 
 # ===== PY6C: the control. A file that is already formatted must come back byte-identical. =====
-# The tab is closed before the fixture is replaced, because openfix re-pushes the same path and the app keeps
-# the tab it already has: reopening that path focuses the existing tab instead of re-reading the file, so the
-# buffer still holds PY6's formatted result while the file on disk is the already-formatted variant. Run
-# 47737975218 is that mismatch - 250 bytes saved from a 140-byte before, which is PY6's output written over the
-# file this row had just pushed, not a formatter that changed an already-formatted file.
-ctrl w; sleep 2
+# openfix closes the tab before it restarts, so the buffer here is the already-formatted fixture and not PY6's
+# formatted result. Run 47737975218 is what it looked like before that: 250 bytes saved from a 140-byte before.
 openfix fmt; goto 11; sleep 1
 # The tab the row is about to read, printed so a close that did not take is visible in one dispatch instead of
 # two: if the buffer is still PY6's document, this reads the tab the app kept rather than the one it opened.
