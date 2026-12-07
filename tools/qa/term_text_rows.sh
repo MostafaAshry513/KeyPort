@@ -131,6 +131,13 @@ ROWS="TXT-OPEN TXT-ROUTE TXT0 TXT1 TXT2 TXT3 TXT5 TXT4"
 if [ "${TT_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 APK=$1; OUT=${2:-term-text-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
+
+# THE DUMP HELPER IS QA'S, NOT THIS SCRIPT'S. A dump either returns the screen as it was when it was asked for or it
+# returns nothing with a non-zero status and a reason: the device file is deleted before every attempt, the local file is
+# emptied first, and what comes back must be non-empty, parse as a hierarchy, and be no older than the moment of the
+# ask. That is what makes `dump_to NAME || ...` below mean something, and it is why this script no longer defines a dump
+# of its own.
+. "$(dirname "$0")/lib/dump.inc.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -144,8 +151,7 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 line()  { txt "$1"; key enter; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
-texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
+texts() { dump_to "$1" || return 0; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
 rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
 rdp()   { adb exec-out run-as $PKG cat "files/$1" 2>/dev/null | tr -d '\r'; }   # the shell's HOME is filesDir
@@ -173,12 +179,12 @@ fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm cle
   # and fails when it cannot certify a new one, so `dump boot || continue` means the editor state is only looked for on a
   # screen that is newer than the restart.
   local i
-  for i in $(seq 1 40); do sleep 1; dump boot || continue; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" 2>/dev/null && break; done; sleep 1; }
+  for i in $(seq 1 40); do sleep 1; dump_to boot || continue; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" 2>/dev/null && break; done; sleep 1; }
 
 # The terminal's visible text, off the pane's own node. Empty when the build has no such node, which is exactly what
 # the control build looks like: the rows then fail instead of passing on a screenshot nobody read.
 termtext() { # dump-name
-  dump "$1"
+  dump_to "$1" || return 0
   python3 - "$OUT/$1.xml" <<'PYX'
 import html, re, sys
 x = open(sys.argv[1], errors='ignore').read()
@@ -321,6 +327,15 @@ for r in $ROWS; do
 done
 { echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(tt_written "$OUT/results.md"); skipped: $MISSING"; } >> "$OUT/results.md"
 cat "$OUT/results.md"
+# A DUMP THE HELPER COULD NOT CERTIFY INVALIDATES THE RUN, checked before the row accounting so no stale screen can be
+# read as a verdict. The helper logs one line per dump; a FAIL line means some row read an empty file, and an empty file
+# is not a screen. Exit 2 is the run's "measured nothing" code: not a pass and not a product failure.
+DUMPLOG=${DUMP_STATS:-$OUT/dump-stats.txt}
+DUMPFAILS=$(grep -c ' FAIL ' "$DUMPLOG" 2>/dev/null || true)
+if [ "${DUMPFAILS:-0}" -gt 0 ]; then
+  { echo; echo "INVALID: $(grep ' FAIL ' "$DUMPLOG" | awk '{print $1}' | tr '\n' ' ')could not be dumped ($(dump_reason)); rows that read those screens measured nothing. NO-SIGNAL. $(dump_stats)"; } | tee -a "$OUT/results.md"
+  exit 2
+fi
 BAD=$(tt_bad "$OUT/results.md" "$EXPECT")
 EMPTY=$(tt_invalid "$OUT/results.md")
 echo "rows that must not have failed: $BAD; rows that measured nothing: $EMPTY"
