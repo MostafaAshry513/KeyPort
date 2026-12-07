@@ -38,6 +38,8 @@
 #   dump_row ID      names the row the following dumps belong to. $OUT/dump-stats.txt carries one line per dump -
 #                    row=... dump=... outcome=ok|FAIL attempts=N retries=R reason=... - so a failure is attributed to the
 #                    row that broke, not to the run. Defaults to the dump's own name, which in this tree is usually the row id.
+#                    A dump that succeeded only after a retry reads reason=ok_recovered with the last failure in a separate
+#                    recovered_from= field: one line, one verdict, and nothing for a grep to read both ways.
 #   Printing the content rather than the path keeps every existing call site working - `texts` pipes the old helper's
 #   output - so adopting this is a source line, not a rewrite of forty-nine scripts.
 #
@@ -59,6 +61,7 @@ DUMP_ATTEMPTS=${DUMP_ATTEMPTS:-5}
 DUMP_SETTLE=${DUMP_SETTLE:-1}
 DUMP_DEVICE_PATH=${DUMP_DEVICE_PATH:-/sdcard/u.xml}
 DUMP_REASON=
+DUMP_LASTFAIL=
 DUMP_ROW=${DUMP_ROW:-}
 DUMP_TOTAL=0
 DUMP_RETRIES=0
@@ -71,11 +74,22 @@ dump_row() { DUMP_ROW=$1; }
 
 _dump_log() { # name outcome attempts
   [ -n "${OUT:-}" ] || return 0
-  local f=${DUMP_STATS:-$OUT/dump-stats.txt} why=${DUMP_REASON:-ok}
-  mkdir -p "$(dirname "$f")" 2>/dev/null || true
+  local f=${DUMP_STATS:-$OUT/dump-stats.txt} why
   # One line per dump, naming the row: a stats file that only totals a run cannot say which row a failure broke.
-  { printf 'row=%s dump=%s outcome=%s attempts=%s retries=%s reason=%s\n' \
-      "${DUMP_ROW:-$1}" "$1" "$2" "$3" "$(( $3 - 1 ))" "${why// /_}" >> "$f"; } 2>/dev/null || true
+  # A success carries ONE verdict. Writing the last failed attempt's reason onto a successful line reads as a failure to
+  # anyone grepping reason= and as a success to anyone grepping outcome=, so a retried success says ok_recovered and puts
+  # the failure it recovered from in its own field.
+  case "$2" in
+    ok) if [ "$3" -gt 1 ] && [ -n "${DUMP_LASTFAIL:-}" ]; then
+          why="reason=ok_recovered recovered_from=${DUMP_LASTFAIL// /_}"
+        else
+          why="reason=ok"
+        fi ;;
+    *)  why="reason=${DUMP_REASON// /_}" ;;
+  esac
+  mkdir -p "$(dirname "$f")" 2>/dev/null || true
+  { printf 'row=%s dump=%s outcome=%s attempts=%s retries=%s %s\n' \
+      "${DUMP_ROW:-$1}" "$1" "$2" "$3" "$(( $3 - 1 ))" "$why" >> "$f"; } 2>/dev/null || true
 }
 
 dump() { # NAME
@@ -98,10 +112,12 @@ dump() { # NAME
     t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
     if ! msg=$($A shell uiautomator dump "$DUMP_DEVICE_PATH" 2>&1); then
       DUMP_REASON="the dump command failed: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+      DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
     if ! $A shell test -s "$DUMP_DEVICE_PATH" >/dev/null 2>&1; then
       DUMP_REASON="the dump wrote nothing to $DUMP_DEVICE_PATH and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+      DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
     t1=$($A shell stat -c %Y "$DUMP_DEVICE_PATH" 2>/dev/null | tr -d '\r')
@@ -109,15 +125,18 @@ dump() { # NAME
     # file against, and a check that quietly steps aside on that path certifies exactly the dumps it cannot vouch for.
     if [ -z "$t0" ] || [ -z "$t1" ]; then
       DUMP_REASON="no freshness proof: the device reported $( [ -z "$t0" ] && printf 'no clock time' || printf 'no mtime for %s' "$DUMP_DEVICE_PATH" ), so there is nothing to compare the file against and the dump is not evidence"
+      DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
     if [ "$t1" -lt "$t0" ] 2>/dev/null; then
       DUMP_REASON="the dump is older than the request (mtime $t1 is before $t0), so it is a screen from before the ask"
+      DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
     $A exec-out cat "$DUMP_DEVICE_PATH" > "$f" 2>/dev/null
     if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then
       DUMP_REASON="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
+      DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
     _dump_log "$name" ok "$attempt"
