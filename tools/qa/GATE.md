@@ -115,6 +115,11 @@ holds the all-pass results, while `...-1` (id 16014623889) holds the mutated run
 meaning, and the ids are the reverse of the indices. A verdict read by name alone would have concluded that the mutation
 reddened nothing. What settles it is the artifact's own `results.md` and the job that uploaded it, not the name.
 
+A filter that skips silently is another way for a row to stop existing. `.github/workflows/qa-control-builds.yml` skips
+every matrix entry whose `ref` names another tree and prints one line, so a row held on a branch that has landed runs
+nowhere and fails nothing: in the output it is indistinguishable from a row that was never written. `tools/qa/ref_lint.py`
+refuses that and counts the holds it allows.
+
 ## 10. An example cites a line so it can be read tonight, and a name so it can be found tomorrow
 Every example in this file that cites a line also names the thing at that line - a function, a row id, a helper -
 because the coordinate drifts and the name does not: the write-proof rule points at F19's windows-1252 row and the
@@ -122,6 +127,18 @@ EOLBYTES helper rather than at a line in run_f01_f22.sh, and the restore example
 `HotStore.restoredEncoding` and `Persist.Meta` rather than at a MainActivity line, which moved twice tonight. A
 citation whose subject cannot be found again from what is written beside it is a dead citation, and keeping it alive
 costs one noun.
+
+## 11. A check that runs on a branch cannot see the merge
+The F19 control landed on 7482c2ddb verified with a zero-line diff against run 47719946143: the merged tree was
+byte-identical to the tree that was certified. Main went red anyway. `tools/qa/ROW_INDEX.md` no longer matched the
+scripts - 71 row lines had moved in `run_f01_f22.sh` and `f19_pair.inc.sh` since the index was last generated at
+808e8a1, with no row id added or removed - and the run that certified the branch does not check the index, so a diff
+against that run could not see one. The next landing, 044464c, carried its own zero-line diff and inherited the red
+without seeing it. The lesson is not that the merge broke something: the branch was already stale before it landed, and
+a branch check cannot catch that because the branch's own runs do not make it either. That is why `qa-host.yml` runs
+`tools/qa/doc_rows_check.py` on main and not only on branches: the branch proves the rows can pass, main proves the tree
+they landed in still agrees with itself. The general form is the one this file keeps arriving at - a green states what
+was measured, never that the measurement still applies to the tree it is quoted about.
 
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
