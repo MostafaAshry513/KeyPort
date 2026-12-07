@@ -24,6 +24,11 @@ import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalRenderer
 import java.util.concurrent.Executors
 
+/** How often the pane re-checks that it really holds Android focus while the app says it owns input. */
+private const val FOCUS_CLAIM_STEP_MS = 50L
+/** 200 x 50 ms = 10 s: long enough for a cold start on a loaded device, short enough that a stuck claim is reported. */
+private const val FOCUS_CLAIM_TRIES = 200
+
 /**
  * Keyboard-first terminal. Before a connection it is a tiny local prompt:
  *   ssh user@host[:port]   connect (remembers the target; plain "ssh" reuses it)
@@ -91,9 +96,53 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         ui.removeCallbacks(readyCheck); ui.postDelayed(readyCheck, ms)
     }
 
+    /**
+     * Set by the activity: true while the app's focus state says THIS pane owns input. The app state and the real Android
+     * focus are two different things (a recomposed pane, a view that is not attached yet), and when they drift apart typed
+     * keys land somewhere else with no error anywhere. This is the pane's side of that contract.
+     */
+    var ownsFocus: () -> Boolean = { false }
+    private var claimStart = 0L
+    private var claimTries = 0
+
+    /** The activity just gave this pane input: take real Android focus as soon as the view allows, and log the delay. */
+    fun claimFocus() {
+        claimStart = android.os.SystemClock.uptimeMillis(); claimTries = 0
+        ensureFocus()
+    }
+
+    /**
+     * Not a one-shot ladder. It is re-run when the view attaches and on every focus loss while the pane still owns input,
+     * so a pane that appears late or is re-created takes focus back instead of leaving the keys pointed at the editor.
+     */
+    private fun ensureFocus() {
+        if (claimStart == 0L) claimStart = android.os.SystemClock.uptimeMillis()
+        if (!ownsFocus()) return
+        if (isAttachedToWindow && !hasFocus()) requestFocus()
+        if (isAttachedToWindow && hasFocus()) {
+            android.util.Log.i("KeyPort", "term: focus ok after=${android.os.SystemClock.uptimeMillis() - claimStart} tries=$claimTries")
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(this)
+            return
+        }
+        if (claimTries++ >= FOCUS_CLAIM_TRIES) {
+            android.util.Log.i("KeyPort", "term: focus gave up after=${android.os.SystemClock.uptimeMillis() - claimStart} attached=$isAttachedToWindow focused=$hasFocus() owner=${ownsFocus()}")
+            return
+        }
+        ui.postDelayed({ ensureFocus() }, FOCUS_CLAIM_STEP_MS)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        ui.post { ensureFocus() }
+    }
+
     override fun onFocusChanged(gain: Boolean, dir: Int, prev: android.graphics.Rect?) {
         super.onFocusChanged(gain, dir, prev)
         if (gain) firstTouch = true
+        else if (ownsFocus()) {
+            android.util.Log.i("KeyPort", "term: focus lost while owner, taking it back")
+            ui.postDelayed({ ensureFocus() }, FOCUS_CLAIM_STEP_MS)
+        }
     }
 
     private fun markShellReady() {
@@ -109,7 +158,13 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         val sh = shell
         if (sh != null) {
             // The soft keyboard resizes the PTY right after the first key: wait for that to settle before typing into the shell.
-            if (firstTouch) { firstTouch = false; if (early.ready) holdInput(450) }
+            if (firstTouch) {
+                firstTouch = false
+                // The first keys after the pane takes focus are the ones that used to vanish with no trace: record the state
+                // they arrived in, so a row that loses a command can say whether it ever reached this pane.
+                android.util.Log.i("KeyPort", "term: first input shell=${sh != null} focused=${hasFocus()} ready=${early.ready} held=${holdUntil > android.os.SystemClock.uptimeMillis()}")
+                if (early.ready) holdInput(450)
+            }
             val now = early.offer(s) ?: return
             writeShell(sh, now)
         } else out.write(s)
