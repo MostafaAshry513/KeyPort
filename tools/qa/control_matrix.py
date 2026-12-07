@@ -91,6 +91,10 @@ ENTRIES = [
     # is the other thing a count cannot notice.
     ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows',
      'rows:R03-TABRENAME=PASS,R03-EXPAND=PASS,R03-DELOPEN=PASS,R03-DELOPEN-SAY=MANUAL'),
+    # THE NAME IS ABOUT THE TREE OPERATIONS, NOT THE PATCH. tree-noop makes rename, delete and refresh do nothing;
+    # it changes three real things (two early returns and an emptied expanded set), and a patch that changed nothing
+    # would be the rename-half mistake again - an identity mutation whose green reads as evidence. rename-half cost
+    # us a night, so the name that reads like a no-op says what it is here.
     # red:0, AND ITS DERIVATION. The leg's table is four rows: three measured (R03-TABRENAME, R03-EXPAND and
     # R03-DELOPEN, each a res) and one MANUAL (R03-DELOPEN-SAY, a resm, which writes MANUAL unless the app died or
     # crashed). The mutation reds each measured row directly, so the build produces 3 FAIL, 0 PASS and 1 MANUAL,

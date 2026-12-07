@@ -366,6 +366,27 @@ would be met for the host's reason.
 
 The general form: when the instrument is missing, report the instrument. A verdict needs rows that all ran.
 
+## 24. What an expectation means, in one place
+An entry in `control_matrix.py` states what its leg must produce, and the forms are not readable from their names. This
+is the definition, and the one that has already been given wrong to agents once tonight: **the number after `red:`
+counts PASS rows, not FAIL rows.**
+
+- `green:N` - at least N rows PASS and no row FAILs. A leg with no PASS row reds: nothing measured.
+- `red:N` - at least one row FAILs **and** at least N rows still PASS. Both directions in one ledger: the FAIL proves
+  the mutation reached the row, the PASS proves the rest of the build still works. `red:1` is therefore the ordinary
+  mutation leg, not "one row may fail".
+- `red:0` - at least one row FAILs and **no** measured row may pass. It is not "a minimum of zero PASS rows", which
+  would be a weaker `red:1`; it is the shape of a leg whose only other row is MANUAL, and it still reds when nothing
+  failed ("no row went red - the mutation did not reach the row").
+- `rows:A=PASS,B=FAIL[,*=STATUS]` - named rows with the status each must have. A named row the run never writes is a
+  defect (a row that stopped existing), and an unnamed row may not FAIL unless the wildcard says otherwise.
+- `precondition:ENV-NAME` - ENV-NAME is present and classed PRECONDITION, the leg carries no app rows at all, and the
+  simulation the row honoured is the one the entry exports.
+
+The counts are over app rows; `ENV-` harness rows are printed beside them as `harness rows=N` and never satisfy a
+floor. A NO-SIGNAL row reds a red leg outright, because a row that measured nothing cannot be part of the proof that
+the mutation reached anything.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
