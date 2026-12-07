@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# KeyPort overlay-IME rows: does an IME commit reach the shell while the Settings overlay is open?
+# Usage: ime_overlay_rows.sh app-debug.apk out-dir
+#
+# WHY THIS IS INSTRUMENTED AND NOT A DEVICE ROW. The guard is `ownsFocus()` inside TerminalPane.typeText, which is only
+# called from the pane's InputConnection.commitText. `adb shell input text` injects KeyEvents through dispatchKeyEvent,
+# so a tap-and-type row never calls it; the overlay consumes those keys and a build with the guard deleted came back
+# green on both PTY13 rows. Tapping the soft keyboard's own keys does not work either: the uiautomator dump carries the
+# app window only (measured: windows in dump: package="app.keyport.ide", keyboard up), so the keys have no coordinates.
+# Both attempts reported NO-SIGNAL naming that precondition, which is why PTY13's tap rows are gone and this script
+# runs OverlayImeTest instead.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+TESTAPK="$(dirname "$APK")/app-debug-androidTest.apk"
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+row() { echo "| $1 | $2 | $3 | $4 |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
+if [ ! -f "$TESTAPK" ]; then
+  row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell" MANUAL \
+    "NO-SIGNAL: $TESTAPK is not beside $APK, so the instrumented test could not be installed; the guard was not exercised"
+  exit 0
+fi
+adb install -r -t "$APK" >/dev/null 2>&1 || { row IM-OVERLAY "instrumented overlay-IME test" FAIL "the debug APK would not install"; exit 1; }
+adb install -r -t "$TESTAPK" >/dev/null 2>&1 || { row IM-OVERLAY "instrumented overlay-IME test" FAIL "the androidTest APK would not install"; exit 1; }
+adb shell pm clear "$PKG" >/dev/null 2>&1
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+adb shell am instrument -w -r -e class app.keyport.ide.OverlayImeTest "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
+kill $LCPID 2>/dev/null
+# The test carries both halves: OVERLAY (file absent while Settings is open) and CONTROL (same commit, file present).
+# A build where typing does nothing cannot pass it, and deleting the overlay flag from ownsFocus reds it on OVERLAY.
+if grep -q '^OK (1 test)' "$OUT/instrument.txt"; then
+  row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" PASS \
+    "instrument.txt: OK (1 test); files /sdcard/Download/ovime_overlay.txt absent, ovime_control.txt present"
+else
+  MSG=$(grep -m1 -E 'junit.framework.AssertionFailedError|java.lang.AssertionError|AssertionError' -A2 "$OUT/instrument.txt" | tr '\n' ' ' | cut -c1-400)
+  row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" FAIL \
+    "instrument.txt: ${MSG:-the runner reported no OK line}; logcat-full.txt"
+fi
+grep -E 'term: dropped|settings' "$OUT/logcat-full.txt" | tail -5 > "$OUT/ime-lines.txt" 2>/dev/null
+exit 0
