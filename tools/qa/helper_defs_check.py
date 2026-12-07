@@ -20,8 +20,12 @@ DEF = re.compile(r'^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\)', re.M)
 # A command word in command position: the first word of a line or of a ; | && || segment, after any VAR=value
 # prefixes and after `!`. Only words that are function names somewhere in the tree are judged, so adb, grep and
 # prose cannot be mistaken for helpers.
-CMDPOS = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:!\s*)?([A-Za-z_][A-Za-z0-9_]*)')
-SEG = re.compile(r'\|\||&&|;|\|')
+# An assignment prefix may end the segment (`{ ok=1; break; }`), so it consumes to the end and there is then no
+# command word; without that, `ok=1` read as a call to a helper named ok. A word followed by `=` is never a command.
+CMDPOS = re.compile(r'^\s*[{}]?\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s*)*(?:!\s*)?([A-Za-z_][A-Za-z0-9_]*)(?![A-Za-z0-9_=])')
+# A one-line function body starts a new command: `res() { resn "$1" "$2" "why"; }` puts resn in command position,
+# and the scan used to stop at the brace. `{` is not split inside `${...}`, which is a parameter expansion.
+SEG = re.compile(r'\|\||&&|;|\||(?<!\$)\{')
 HEREDOC = re.compile(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?")
 # Words that are not helpers even when some script happens to define a function of that name. `sleep`, `adb` and `r`
 # are all defined as wrappers somewhere in this tree, and every script that calls the external of the same name is not
@@ -36,6 +40,41 @@ EXTERNAL = set('''adb am pm uiautomator gradlew gradle java kotlinc python pytho
     mkdir rmdir ln chmod chown ls touch diff cmp tee date sleep env which file stat du df ps top killall ping nc
     ffmpeg magick convert'''.split())
 CALL = re.compile(r'^\s*(res|resm|resn|resl|resp|[a-z][a-z0-9_]*_ok)\s+\S', re.M)
+# The ledger writers, judged at every command position rather than only at the start of a line. Only res/resm/resn/
+# resl/resp: judging the `*_ok` family that way named six selftest fixtures as broken scripts, which is a check
+# redding files that are correct - the defect this check exists to prevent, one layer up.
+EMITTER = re.compile(r'^(?:res|resm|resn|resl|resp)$')
+
+
+def _inside_quotes(prefix):
+    # A fixture written as a printf argument is not a call: `printf 'A=$(true); res MIDROW "d" 1 "e"\n'` puts res
+    # after a semicolon inside a single-quoted string.
+    for q in ("'", '"'):
+        if prefix.count(q) % 2:
+            return True
+    return False
+
+
+def emitter_calls(text):
+    out = []
+    heredoc = None
+    for line in text.splitlines():
+        if heredoc:
+            if line.strip() == heredoc:
+                heredoc = None
+            continue
+        h = HEREDOC.search(line)
+        if h:
+            heredoc = h.group(1)
+        if line.lstrip().startswith('#'):
+            continue
+        pos = 0
+        for seg in SEG.split(line):
+            m = CMDPOS.match(seg)
+            if m and EMITTER.match(m.group(1)) and not _inside_quotes(line[:pos + m.start(1)]):
+                out.append(m.group(1))
+            pos += len(seg) + 1
+    return out
 # `. file.sh` and `source file.sh`, with or without a VAR=1 prefix and with or without
 # quotes, which is how r12_kotlin_rows.sh pulls helpers in: R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh".
 # A source line, whatever the target looks like: `. "$INC"` and `source $H` end in no *.sh, and a regex that
@@ -245,7 +284,7 @@ def scan(scripts):
             continue
         text = open(f, errors='ignore').read()
         have = defs_of(f)
-        missing = sorted({c for c in CALL.findall(text) if c not in have})
+        missing = sorted({c for c in emitter_calls(text) if c not in have})
         if missing:
             bad.append((f, 'undefined', missing))
         # A helper defined in a sibling script and called here without sourcing it is the same defect one step
@@ -330,6 +369,12 @@ def self_test():
     f = fixture('sourced-env', {'rows.sh': 'X=1 source "$(dirname "$0")/helpers.sh" "$A" "$B"\nres A "d" 1 "e"\n',
                                 'helpers.sh': 'res() { :; }\n'})
     cases.append(('helper from an env-prefixed source passes', [], brief(f)))
+
+    # 4b. a ledger writer called from a one-line function body is in command position. Commit 0481dfe's fold
+    #     fallback was `res() { resn "$1" "$2" "why"; }` with resn defined nowhere, and the scan stopped at the brace.
+    f = fixture('one-line-body', {'rows.sh': 'res() { resn "$1" "$2" "why"; }\nres A "d" 1 "e"\n'})
+    cases.append(('a ledger writer called inside a one-line body is named when undefined',
+                  [('rows.sh', 'undefined')], brief(f)))
 
     # 5. a commented-out call is not a call
     f = fixture('commented', {'rows.sh': 'res() { :; }\n# resn B "d" 1 "e"\nres A "d" 1 "e"\n'})

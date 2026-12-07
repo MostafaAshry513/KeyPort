@@ -43,6 +43,14 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing:
+  # never a PASS, never a verdict on the feature. Its status is the word NO-SIGNAL so control_assert cannot count
+  # it, and its text says what was not measured. This script needs its own copy: it sources no helper file, and the
+  # fixture fallback below calls resn - commit 0481dfe shipped that fallback calling an undefined command, so the
+  # fallback wrote no row at all (rc 127 per row, no set -e, twenty shell errors and an empty ledger).
+  local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"
+}
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
