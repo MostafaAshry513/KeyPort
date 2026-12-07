@@ -171,16 +171,27 @@ focus_tree; key home; key j; sleep 1                 # row 1 = fb.txt, a file, s
 key n; sleep 1; txt fd.txt; key enter; sleep 4       # creates it and opens it: a tab named fd.txt
 texts del-before > "$OUT/del-before.txt"
 focus_tree; key home; key j; key j; sleep 1          # rows: 0 da, 1 fb.txt, 2 fd.txt
-key fdel; sleep 1
-texts p-del >/dev/null
-grep -q 'Delete fd\.txt' "$OUT/p-del.xml"; PD=$?
+key fdel
+# The prompt is a dialog window, and one dump a second after the key can miss it: on run 47873183457 the dump showed
+# the app's own tree with no prompt in it while the delete that needs a "y" typed into that prompt went through.
+# So the row waits for the prompt in a fresh dump, bounded, and records the focused window when it never appears -
+# a prompt that is not in any dump but whose file is deleted is a question for the evidence, not for a guess.
+PD=1
+for _pd in 1 2 3 4 5 6 7 8; do
+  sleep 1
+  texts p-del >/dev/null 2>&1
+  grep -q 'Delete fd\.txt' "$OUT/p-del.xml" && { PD=0; break; }
+done
+if [ "$PD" != 0 ]; then
+  adb shell dumpsys window 2>/dev/null | grep -m2 -E 'mCurrentFocus|mFocusedApp' > "$OUT/p-del-focus.txt"
+fi
 txt y; key enter; sleep 4
 texts del-after > "$OUT/del-after.txt"; shot del-after
 OUTV=$(python3 "$C" delopen "$OUT/del-after.txt" fd.txt 2>&1); V=$?
 GONE=$(ondisk $D/fd.txt)
 OK=$(okflag "$V"); [ "$PD" = 0 ] || OK=0; [ "$GONE" = 0 ] || OK=0
 res R03-DELOPEN "deleting an open file keeps its tab and the editor keeps its caret" "$OK" \
-  "prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
+  "prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); focused window when it did not: $(tr '\n' ' ' < "$OUT/p-del-focus.txt" 2>/dev/null | cut -c1-160); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
 # The app's message is an Android toast, and a toast is not in the accessibility tree, so "it says so" cannot be
 # asserted from a dump. Manual row, with the frame that shows it.
 resm R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved text (del-after.png: the toast frame)" 1 "see del-after.png"
