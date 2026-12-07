@@ -115,7 +115,7 @@ holds the all-pass results, while `...-1` (id 16014623889) holds the mutated run
 meaning, and the ids are the reverse of the indices. A verdict read by name alone would have concluded that the mutation
 reddened nothing. What settles it is the artifact's own `results.md` and the job that uploaded it, not the name.
 
-A filter that skips silently is another way for a row to stop existing. `.github/workflows/qa-control-builds.yml` skips
+A filter that skips silently is another way for a row to stop existing. `tools/qa/control_matrix.py` skips
 every matrix entry whose `ref` names another tree and prints one line, so a row held on a branch that has landed runs
 nowhere and fails nothing: in the output it is indistinguishable from a row that was never written. `tools/qa/ref_lint.py`
 refuses that and counts the holds it allows.
@@ -126,6 +126,25 @@ so a leg whose expectation was both directions went green on one. The expectatio
 `green:2` for a pair where both directions must pass, `red:1` for a mutation leg that must red one row and leave the
 other passing - and the zero-PASS case is that count read at 0 rather than a string of its own. A count the gate asserts
 is the difference between a green that means "both" and a green that means "something".
+
+A red leg may not carry a NO-SIGNAL row. A row that reports NO-SIGNAL measured nothing, and the mutation leg exists
+to prove the mutation reached the row: a row that never ran cannot be part of that proof, however many other rows went
+red. The assertion counts NO-SIGNAL rows and refuses the leg with the count in the sentence, so the hole is named rather
+than absorbed into a PASS count that still adds up. On a green leg the required PASS count already catches the same
+shape - one PASS and one NO-SIGNAL is a leg that measured half of itself - which is why the refusal is specific to red.
+
+The column is no longer optional. `tools/qa/control_matrix.py` holds the matrix and refuses an entry that states no
+number, a count below 1, and a mutation leg that states a green expectation - each refused by name, in a sentence that
+says which of the three it is. All three were live on main at 1ce47ebc: a mutation leg with no number failed as "1
+row(s) failed on a build that was expected to pass them" rather than asserting that it had reddened the row it was
+built to red, and a green leg on a script with eight rows could come back green on one of them.
+
+The column can also name rows, and that is the form to use when a leg's claim is about particular rows rather than a
+number: `rows:R03-TABRENAME=PASS,R03-DELOPEN-SAY=MANUAL`. It carries two rules a count cannot. A named row that never
+appears in results.md is a defect, so a row that stopped existing is caught rather than absorbed into a lower count;
+and a row that is not named may not FAIL unless a `*=` says otherwise, so the rest of the leg still has to hold. A
+mutation leg using the named form must name at least one FAIL, which is the same rule the count form has. All three
+forms are evaluated by `tools/qa/control_assert.py`, which runs its own self-test inside the leg before it judges it.
 
 ## 10. An example cites a line so it can be read tonight, and a name so it can be found tomorrow
 Every example in this file that cites a line also names the thing at that line - a function, a row id, a helper -
@@ -198,6 +217,87 @@ cell - true - while the verdict predicate asked for two headers in a single dump
 predicate's reason, not the build's, and nothing a reader could see said so. So: read once, decide from that reading, and
 print the fact the decision used. A cell assembled from a different pass than the predicate is not evidence for that
 verdict. If the two can disagree, the disagreement is the finding, and the row reports it rather than either of its sides.
+
+## 15. A patch that carries a whole file reverts what landed in that file
+A patch cut before a merge and carrying a complete copy of a file overwrites whatever landed in that file since its
+base. Applying it does not fail: `git apply` only refuses when the context lines have moved, so a clean apply says
+nothing about whether it applies without deleting. The control-matrix patch was cut against 1ce47ebc and carried a
+whole `qa-control-builds.yml`; dev F's merge then added a checkout step, a dump-helper self-test, an exit-code
+annotation and a step that says which kind of red a run was, and landing that patch would have deleted all four along
+with two matrix entries, silently. It was refused at line 70 - the luck of line offsets, not a check.
+
+The procedure that does not have this failure: never ship a file wholesale in a patch. Start from the tip's file and
+make anchored replacements, so the diff contains only the lines the change is about. Then check the two things a
+reader of the hunk cannot see: the step list (`grep '^      - name:'`) and the `uses:` lines, both sides, must be
+identical unless the change is about a step. A removed line that nobody meant to remove is invisible in a 139-line
+deletion and obvious in a step list that no longer matches.
+
+The general form: a check that cannot see its own subject passes. An apply that succeeds has checked context, not
+intent, and the intent here was "change two blocks", not "restore this file to what it was three merges ago".
+
+## 16. A required count bounds from below, so a green does not state the split
+`red:2` says at least one row failed and at least two passed. It does not say which rows, and it does not say six
+failed. The terminal-text mutation leg came back green on `red:2` (run 47735191512, e316303) and that green is
+compatible with the leg we meant - six text rows red, two controls passing - and equally compatible with a mutation
+that redded one row while two unrelated rows passed. The number is a floor, and a floor cannot tell those apart.
+
+`green:N` has the same shape from the other side: `green:8` says eight rows passed, and it is an equality only because
+the leg's declared population is eight. A ninth row added and passing would still be green, and a row that stopped
+existing would lower the count without lowering the expectation - which is why the builder refuses an entry that
+states no number at all and why a green count of zero is refused.
+
+The form that says the split is the named one: `rows:R03-TABRENAME=PASS,R03-DELOPEN-SAY=MANUAL`. It carries two rules
+a count cannot - a named row that never appears in results.md is a defect, so a row that stopped existing is caught
+rather than absorbed into a lower count, and a row that is not named may not FAIL unless a `*=` says otherwise. A
+mutation leg using it must name at least one FAIL, which is the count form's rule restated.
+
+The general form: a floor is a statement about the rows that ran, never about the rows that should have. Read a green
+count as "at least this much measured", and when the claim is about particular rows, name them.
+
+## 17. An inverting row writes the opposite of what it measured
+`python_lsp_rows.sh:104-109` on main is an inverting `row()`: under `LSP_OFF` a row that measured PASS is written
+with `ok=0`, and a row that measured FAIL is written with `ok=1`. The reason was sound - the control build was meant to
+show the rows flipping - and the effect is that with the mutation applied the seven rows fail, the inversion writes them
+PASS, `results.md` comes back all PASS, and a green expectation sees no FAIL rows and passes. Run 47735199631 on
+e316303 did exactly that: the LSP_OFF leg succeeded, and its success says the mutation reached the rows and the rows
+reported the opposite.
+
+A green leg is the one shape that cannot tell an inverted row from a passing one: both present as PASS, and the leg's
+rule is "no FAIL and at least one PASS". Main's entry for that leg had no expect column, so that is the rule it was
+judged by. What would have caught it is `red:1` over a `row()` that does not invert: with the inversion gone the
+mutation reds seven rows and `red:1` is satisfied, and with the inversion in place no row reds and `red:1` fails with
+"no row went red" - which is the honest verdict for a leg that proves nothing.
+
+The general form: a row that transforms its own verdict is not measuring, and any leg whose rows can be written by the
+code under test needs an expectation that fails when nothing reds. "No FAIL rows" is not a pass on a mutation leg; it
+is the shape of a mutation leg that has lost its subject.
+
+## 18. A smarter check is a regression until it is measured against the old one
+`tools/qa/control_assert.py` replaced an inline `n_pass=$(grep -c '| PASS |' "$f")` that had been counting correctly for
+weeks. The new reader built a dict keyed by row id and took the third cell as the status. On one file the old counter
+returned 6 and the new reader returned 4: restore_enc writes two rows whose feature text quotes the app's own status
+line (`'CP1252|CRLF'`), so the pipe split the row and the status was read as prose and counted as neither PASS nor
+FAIL. It also folded two rows that share an id into one, and where the FAIL was written before the PASS the red row
+disappeared - run 47738809788's eol-force-lf leg really did red one row and the new reader reported "no row went red".
+
+That reader could manufacture a green as easily as a red, which is why it is worse than a false red: a FAIL written
+before a PASS on one id leaves no trace in a dict. The old counter was right for a reason nobody had written down - it
+never looked inside a cell.
+
+The general form: replacing a check with a smarter check is a regression until the new one is run against the old one
+on the same input, and the input to measure it on is the ugliest row in the repository rather than a table written to
+suit the new code.
+
+## 19. Before writing a second implementation, find the first one
+The correct reader for this format was already in the tree. `tools/qa/ledger_collect.py` `parse_rows` takes the first
+cell whose whole value is a verdict and returns a list, so a pipe inside a cell cannot shift the status and an id
+written twice stays two rows. On one table carrying two pipes and a FAIL written before a PASS on one id, the
+control_assert reader gave 7 data rows with PASS=5 and FAIL=0; `parse_rows` gave 8 with PASS=6, FAIL=1, MANUAL=1. Same
+file, one directory away, and the cut added a worse reader beside it. `control_assert.py` even defined a first-cell
+regex it never used.
+
+The general form: two readers of the same format are a disagreement waiting for the night it matters. Find the one
+that exists before writing another, and import it rather than copying it - a copy is a second reader with a delay.
 
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL

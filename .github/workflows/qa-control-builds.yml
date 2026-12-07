@@ -64,101 +64,23 @@ jobs:
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
     steps:
+      # The job needs the tree: the dump helper's self-test runs bash against tools/qa/dump_selftest.sh, and without a
+      # checkout that step exits 127 on an empty workspace. Runs 47729280423 and 47729217602 failed exactly that way - a
+      # red step that said nothing about the helper, which was fine in both.
+      - uses: actions/checkout@v4
       - id: m
         env:
           ONLY: ${{ inputs.only }}
           SKIP_MUTATIONS: ${{ inputs.skip_mutations }}
           REF: ${{ inputs.ref }}
         run: |
-          python3 - <<'PY'
-          import json, os
-          # script, patches, guards, why_no_guard, ref, expect ('red' for a mutation leg, otherwise 'green')
-          # ref names the tree an entry was written for, and empty means any tree that carries its files.
-          # A dispatch runs only the entries written for its own ref, so a main dispatch cannot be judged by
-          # a branch's files and a branch dispatch cannot quietly skip one of its own entries.
-          entries = [
-            ('python_lsp_rows.sh', '', '', '', ''),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', ''),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
-             'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists',
-             'kp-dev-e-f14-rows-seam-recut'),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
-             'the mutation changes what PY6C measures; no row is inverted, so no guard exists',
-             'kp-dev-e-f14-rows-seam-recut'),
-            ('r05_copy_rows.sh', '', '', '', ''),
-            ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', ''),
-            ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows'),
-            ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
-             'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
-             'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
-             'kp-r03-tab-rows'),
-            # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
-            # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
-            # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
-            # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
-            # carry an environment; this job does not need it.
-            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r2'),
-            ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
-             'kp-term-text-node-r2'),
-            # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
-            # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
-            # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
-            # body, so its no-mutation leg would have redded for exactly the reason the mutation exists.
-            # green:2 - both directions must pass. One PASS and one NO-SIGNAL is a leg that measured half of itself, and
-            # run 47722575092 went green on exactly that before this column carried a count.
-            ('f19_pair_rows.sh', '', '', '', '', 'green:2'),
-            ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-lf.patch', '',
-             'the mutation inverts nothing: encode writes LF whatever ending is asked for, so the forward row reds '
-             'directly (3 0 0 against an expected 0 3 3) and the reverse row still passes (2 0 0)',
-             '', 'red:1'),
-            ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
-             'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
-             'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
-             '', 'red:1'),
-            # OPEN_OFF=1 skips the fixture open, so the forward row must report NO-SIGNAL naming the fixture rather than
-            # the command. green:2 is deliberate: this leg measures one of two, so it must ALSO come back red on the
-            # count, which is the demonstration that the count is asserted rather than printed.
-            # OPEN_FAIL_ONCE=1 makes the forward open fail on purpose, so the retry path has to open the file for real.
-            # The row must then PASS with "open retries: 1" in its evidence: a retry that has never fired is a retry
-            # nobody has seen work, and this is the deterministic way to see it rather than waiting for the picker.
-            ('f19_pair_rows.sh', '', 'OPEN_FAIL_ONCE=1',
-             'the guard fails the first open on purpose, so the row must pass with open retries: 1 in its evidence and '
-             'the leg must be green on green:2 - the retry is proven rather than declared',
-             '', 'green:2'),
-            ('f19_pair_rows.sh', '', 'OPEN_OFF=1',
-             'the guard skips the open, so the precondition must fire: the forward row is NO-SIGNAL naming the fixture '
-             'and the leg measures one of two against a requirement of two, which is the count assertion going red',
-             '', 'green:2'),
-            # The restore-path rows: a remote windows-1252 tab (R-ENC), and the local UTF-16LE tab whose charset and
-            # BOM have to survive a kill (R-ENC-16LE-FILE-GONE, R-ENC-16LE-BOM-AFTER-RESTORE). They assert what
-            # reached the file and the server, so they need no mutation - the defect they prove is on the restore
-            # path and the fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row
-            # that measured nothing, so the job goes red on both without this workflow having to look.
-            ('restore_enc_rows.sh', '', '', '', ''),
-          ]
-          # An entry that predates the expect column keeps the default, so the column is additive.
-          entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
-          only = os.environ.get('ONLY', '').strip()
-          skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
-          tree = os.environ.get('REF', '').strip()
-          # An entry written for another ref is not this tree's business: it is reported and skipped, not
-          # failed, because its files are legitimately absent here. A file missing from the ref an entry DOES
-          # name is still a hard failure in the preflight below.
-          for e in entries:
-              if e[4] and e[4] != tree:
-                  print('skip (written for %s, not %s): %s %s' % (e[4], tree, e[0], e[1] or '(no mutation)'))
-          kept = [e for e in entries
-                  if (not e[4] or e[4] == tree)
-                  and (not only or e[0] == only) and (not skip or not e[1])]
-          if not kept:
-              raise SystemExit('no matrix entry matches only=%r skip_mutations=%r' % (only, skip))
-          inc = [dict(script=s, patches=p, guards=g, why_no_guard=w, ref=r, expect=x or 'green')
-                 for s, p, g, w, r, x in kept]
-          print('entries: %d of %d' % (len(inc), len(entries)))
-          for e in inc:
-              print('  %-20s %-45s %-12s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-', e['expect']))
-          open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\n')
-          PY
+          python3 tools/qa/control_matrix.py --self-test
+          python3 tools/qa/control_matrix.py --out "$GITHUB_OUTPUT"
+      # The dump helper is a dependency of the rows now: term_text_rows.sh sources tools/qa/lib/dump.inc.sh and treats a
+      # dump it cannot certify as a NO-SIGNAL. Its own self-test needs no device, so a broken helper fails here, before a
+      # device run can produce rows that look like verdicts.
+      - name: dump helper self-test
+        run: bash tools/qa/dump_selftest.sh
 
   control:
     needs: prepare
@@ -337,7 +259,21 @@ jobs:
           # run reported as the opposite of what it measured. The export, the check that shows what was exported, and
           # the run share one line so they share one shell.
           script: |
-            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
+            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out; rc=$?; if [ "$rc" = 2 ]; then echo "::error title=NOT MEASURED - invalid run (exit 2)::the rows could not be measured: a screen was never obtained or a condition was never seen. This is not a product failure; see control-out/results.md for the INVALID rows and their dump reasons."; elif [ "$rc" != 0 ]; then echo "::error title=PRODUCT FAIL (exit $rc)::a row went red against this build; see control-out/results.md."; fi; exit $rc
+
+      # THE TWO KINDS OF RED HAVE TO LOOK DIFFERENT. Exit 2 (not measured) and exit 1 (measured red) are the same colour
+      # in the job status, so the distinction the row script builds would be invisible exactly when someone is deciding
+      # whether to ship. This step puts the whole table and the INVALID rows in the run summary, and the step above puts
+      # a named annotation on the run page.
+      - name: Say which kind of red this was
+        if: always()
+        run: |
+          f=control-out/results.md
+          if [ ! -f "$f" ]; then echo "::warning::no control-out/results.md was produced"; exit 0; fi
+          inv=$(grep -c '| INVALID |' "$f" || true)
+          fails=$(grep -c '| FAIL |' "$f" || true)
+          { echo "### Row verdicts"; echo; cat "$f"; echo; echo "failed rows: $fails; invalid rows (not measured): $inv"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "failed rows: $fails; invalid rows (not measured): $inv"
 
       - name: Anchor the results to this build, its patches and its guards
         if: always()
@@ -367,49 +303,10 @@ jobs:
           SCRIPT: ${{ matrix.script }}
           PATCHES: ${{ matrix.patches }}
         run: |
-          set -eu
-          f=control-out/results.md
-          [ -f "$f" ] || { echo "::error::no results.md from $SCRIPT"; exit 1; }
-          n_fail=$(grep -c '| FAIL |' "$f" || true)
-          n_pass=$(grep -c '| PASS |' "$f" || true)
-          # An entry states what its leg must produce, and green/red alone cannot say how MUCH of the leg measured:
-          # "green" with one PASS and one NO-SIGNAL is a green in front of a row that never ran. So the expectation
-          # carries a required PASS count - "green:2" means both directions, "red:1" means the mutation reds one row and
-          # the other still passes - and the zero-PASS case is that count with a clearer message rather than a string
-          # of its own.
-          expect="${EXPECT:-green}"
-          kind="${expect%%:*}"; need=1
-          case "$expect" in *:*) need="${expect#*:}" ;; esac
-          echo "expect=$expect  kind=$kind  required PASS rows=$need  PASS rows=$n_pass  FAIL rows=$n_fail  patch=${PATCHES:-none}"
-          if [ "$kind" = red ]; then
-            if [ "$n_fail" -eq 0 ]; then
-              echo "::error::this is a mutation leg and no row went red - the mutation did not reach the row, so this control proves nothing"
-              grep '| PASS |' "$f" || true
-              exit 1
-            fi
-            if [ "$n_pass" -lt "$need" ]; then
-              echo "::error::this leg redded a row but only $n_pass of the $need PASS rows it requires passed - the other direction did not measure"
-              cat "$f"
-              exit 1
-            fi
-          else
-            if [ "$n_fail" -gt 0 ]; then
-              echo "::error::$n_fail row(s) failed on a build that was expected to pass them"
-              grep '| FAIL |' "$f" || true
-              exit 1
-            fi
-            if [ "$n_pass" -eq 0 ]; then
-              echo "::error::no row passed and none failed: every row was a precondition or a manual note, so this leg measured nothing"
-              cat "$f"
-              exit 1
-            fi
-            if [ "$n_pass" -lt "$need" ]; then
-              echo "::error::$n_pass of the $need PASS rows this leg requires passed, with no FAIL - the leg measured less than its expectation"
-              cat "$f"
-              exit 1
-            fi
-          fi
-
+          # The assertion is a script so that it can be tested: tools/qa/control_assert.py holds green:N, red:N and
+          # the named-row form, and its own self-test runs here before it judges this leg.
+          python3 tools/qa/control_assert.py --self-test
+          python3 tools/qa/control_assert.py --results control-out/results.md --expect "$EXPECT" --patches "$PATCHES"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

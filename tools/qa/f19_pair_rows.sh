@@ -128,5 +128,11 @@ adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 printf '\nDump helper: %s\n' "$(dump_stats)" >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
-if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+# NO EXIT GATE ON A FAIL ROW, and that is deliberate. This script used to exit 1 whenever any row was FAIL, which made
+every red:N mutation leg impossible to pass: the mutation leg's whole point is that one row reds, so the script failed
+the job at the run step before control_assert.py could rule on the rows, and the leg was decided by a second judge
+that did not know what the matrix entry expected. Run 47738809788's eol-force-lf and eol-force-crlf legs failed at
+exactly that step with rows that were right. One judge: the script writes the rows, control_assert.py decides them
+against the entry. The FAIL rows are still printed here so the job log carries them.
+grep "| FAIL |" "$OUT/results.md" || true
 exit 0
