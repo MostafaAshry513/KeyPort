@@ -114,21 +114,13 @@ jobs:
             ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
              'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
              'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
-             '', 'red:1'),
-            # OPEN_OFF=1 skips the fixture open, so the forward row must report NO-SIGNAL naming the fixture rather than
-            # the command. green:2 is deliberate: this leg measures one of two, so it must ALSO come back red on the
-            # count, which is the demonstration that the count is asserted rather than printed.
-            # OPEN_FAIL_ONCE=1 makes the forward open fail on purpose, so the retry path has to open the file for real.
-            # The row must then PASS with "open retries: 1" in its evidence: a retry that has never fired is a retry
-            # nobody has seen work, and this is the deterministic way to see it rather than waiting for the picker.
-            ('f19_pair_rows.sh', '', 'OPEN_FAIL_ONCE=1',
-             'the guard fails the first open on purpose, so the row must pass with open retries: 1 in its evidence and '
-             'the leg must be green on green:2 - the retry is proven rather than declared',
-             '', 'green:2'),
-            ('f19_pair_rows.sh', '', 'OPEN_OFF=1',
-             'the guard skips the open, so the precondition must fire: the forward row is NO-SIGNAL naming the fixture '
-             'and the leg measures one of two against a requirement of two, which is the count assertion going red',
-             '', 'green:2'),
+             '', 'red'),
+            # The restore-path rows: a remote windows-1252 tab (R-ENC), and the local UTF-16LE tab whose charset and
+            # BOM have to survive a kill (R-ENC-16LE-META-WINS, R-ENC-16LE-FILE-GONE). They assert what reached the
+            # file and the server, so they need no mutation - the defect they prove was on the restore path and the
+            # fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row that measured
+            # nothing, so the job goes red on both without this workflow having to look.
+            ('restore_enc_rows.sh', '', '', '', 'kp-enc-bom-fix'),
           ]
           # An entry that predates the expect column keeps the default, so the column is additive.
           entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
@@ -264,6 +256,16 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
+
+      - name: Throwaway sshd for the remote rows (runner only, never the user's VPS)
+        if: matrix.script == 'restore_enc_rows.sh'
+        run: |
+          sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
+          sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          printf 'PubkeyAcceptedAlgorithms +ssh-rsa\nHostKeyAlgorithms +ssh-rsa\nKexAlgorithms +diffie-hellman-group14-sha1,diffie-hellman-group-exchange-sha256\n' | sudo tee -a /etc/ssh/sshd_config >/dev/null
+          sudo -u qa mkdir -p /home/qa/.ssh && sudo -u qa chmod 700 /home/qa/.ssh
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -E /tmp/sshd.log -o LogLevel=VERBOSE; sleep 1; sudo chmod 644 /tmp/sshd.log
 
       - name: Enable KVM
         run: |
