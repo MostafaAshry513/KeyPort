@@ -101,9 +101,16 @@ jobs:
             # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
             # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
             # carry an environment; this job does not need it.
-            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r4'),
+            # green:8 AND red:2, NOT THE DEFAULTS. This entry carried no expectation column until run
+            # 47731524776, and the default green:1 read the mutated leg as "a build expected to pass" - six
+            # FAIL rows, step 18 red, on a leg whose rows were exactly right. The count is also the point:
+            # green:8 says every one of the eight rows measured, and red:2 says the mutation reds the six text
+            # rows while TXT-OPEN and TXT-ROUTE still pass. Those two passing on BOTH legs is what makes them
+            # a control and not evidence - they prove the harness still reaches the terminal, not that the
+            # node exists - so they are the two this leg requires and the six are the ones it forbids.
+            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r5', 'green:8'),
             ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
-             'kp-term-text-node-r4'),
+             'kp-term-text-node-r5', 'red:2'),
             # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
             # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
             # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
