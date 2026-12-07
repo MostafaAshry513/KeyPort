@@ -177,12 +177,13 @@ jobs:
           f=split-out/results.md
           if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
 
-      # The ledger must be exactly the rows the script declares, in both directions: a row in the ledger that no
-      # declaration wrote means the count is not a count, and a declared row that never ran is coverage that looks
-      # present. It compares whatever script this dispatch ran; a script not in its checked list is named as such in
-      # the output rather than skipped in silence.
+      # The ledger must be exactly the rows the script declares, in both directions - but only when the run was
+      # asked to run every row. This job exports SHARD_ROWS from inputs.rows, and a script that honours it writes a
+      # ledger of the rows it was asked for: a rows=FILE dispatch produces three rows, and comparing that against
+      # every declaration in accept_rows.sh reds the fifteen rows that were deliberately not run. A check that reds
+      # a correct run is worse than no check, so it is skipped for a targeted dispatch and kept for a full one.
       - name: "Row population: the ledger is exactly the rows the script declares"
-        if: always()
+        if: always() && inputs.rows == ''
         run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
 
       - uses: actions/upload-artifact@v4
