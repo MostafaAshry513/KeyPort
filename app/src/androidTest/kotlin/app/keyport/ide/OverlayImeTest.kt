@@ -83,35 +83,36 @@ class OverlayImeTest {
             // The shell has to be up before a commit means anything; the app prints 'term: shell started' when it is.
             Thread.sleep(5_000)
 
-            // OVERLAY: Settings open, so the pane does not own input and the commit must be dropped. Committed five
-            // times over five seconds, because one commit that lands while the shell is still cold would say nothing.
-            sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_COMMA, ctrl) }
-            Thread.sleep(2_000)
-            for (i in 0 until 5) {
-                commit(sc, pane!!, "echo leak > $overlayFile\n")
-                Thread.sleep(1_000)
+            // THE TWO HALVES ARE IDENTICAL ON PURPOSE: same commit loop, same count, same spacing, same code path.
+            // CONTROL runs FIRST and must land a file, so the commit path is shown to work before absence is read as
+            // anything; then OVERLAY runs the same loop with Settings open and must not. A shorter or differently
+            // timed OVERLAY would let a missing file mean "the loop was too short" instead of "the guard held".
+            val p = pane!!
+            val attempts = 5
+            fun loop(file: File): Boolean {
+                for (i in 0 until attempts) {
+                    commit(sc, p, "echo leak > $file\n")
+                    Thread.sleep(1_000)
+                }
+                Thread.sleep(3_000)
+                return file.exists()
             }
-            Thread.sleep(3_000)
-            assertFalse(
-                "an IME commit while Settings is open must not reach the shell (found $overlayFile)",
-                overlayFile.exists()
+
+            // CONTROL: overlay closed, so the pane owns input and the commit must reach the shell.
+            sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_ESCAPE) }
+            Thread.sleep(1_000)
+            assertTrue(
+                "the commit path must land a file with Settings closed, or this test measures nothing " +
+                    "(missing $controlFile after $attempts commits)",
+                loop(controlFile)
             )
 
-            // CONTROL: same commit, same pane, overlay closed. It is retried until the file appears, because the first
-            // commit on a cold shell can be lost while the shell is still starting, and this half is what proves the
-            // OVERLAY half is measuring the guard rather than a build where typing does nothing. Measured: the first
-            // run of this test failed here with ovime_control.txt missing, while the OVERLAY half "passed" - the retry
-            // is what makes that impossible to misread.
-            sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_ESCAPE) }
+            // OVERLAY: Settings open, so the pane does not own input and the same loop must leave no file.
+            sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_COMMA, ctrl) }
             Thread.sleep(2_000)
-            val controlDeadline = SystemClock.uptimeMillis() + 20_000
-            while (!controlFile.exists() && SystemClock.uptimeMillis() < controlDeadline) {
-                commit(sc, pane, "echo leak > $controlFile\n")
-                Thread.sleep(1_500)
-            }
-            assertTrue(
-                "the same commit with Settings closed must reach the shell (missing $controlFile)",
-                controlFile.exists()
+            assertFalse(
+                "an IME commit while Settings is open must not reach the shell (found $overlayFile after $attempts commits)",
+                loop(overlayFile)
             )
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
