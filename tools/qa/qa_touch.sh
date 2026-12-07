@@ -170,9 +170,24 @@ cu() { local id n=0
 # (Files > Download > tap file > Open with KeyPort, Just once). A shell `am start -d content://media/...` does not hand KeyPort a read grant, so it is not used for opens.
 for f in ta.txt tb.txt; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
 viewi() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "files-$1"
-  tapt "vf-$1" "^$1\$" || tapt "vf2-$1" "$1"; sleep 2; tapt vchoose '^KeyPort$'; CHOOSER_STUCK=0
-  # the system chooser sometimes keeps "Just once" disabled for a moment: tap it up to 3 times, stop when no "Open with" node remains
-  for k in 1 2 3; do tapt vonce '(?i)^just once$'; sleep 2; if texts vchk | grep -qi '^open with$'; then [ "$k" = 3 ] && CHOOSER_STUCK=1; else break; fi; done; sleep 3
+  tapt "vf-$1" "^$1\$" || tapt "vf2-$1" "$1"; sleep 2
+  # Tapping "KeyPort" before the resolver has rendered leaves it UNSELECTED, and the resolver then keeps "Just once"
+  # enabled="false" - a tap on a disabled button does nothing at all. That is how TV1 and TV5 came to report "chooser
+  # still open after 3 Just once taps" on a build KeyPort was never asked to open the file on (gate 47818636957: the
+  # final dump carried button_once enabled="false", the app's own logcat had zero KeyPort lines, and nothing recorded
+  # where the three taps went). So: wait for the row to render, tap it, and tap the button only once the dump says it
+  # is enabled, writing every attempt and its coordinates to chooser-<file>-taps.txt.
+  for i in $(seq 1 10); do texts "vcs-$1" >/dev/null; if grep -q 'text="KeyPort"' "$OUT/vcs-$1.xml"; then break; fi; sleep 1; done
+  sleep 1; tapt vchoose '^KeyPort$'; : > "$OUT/chooser-$1-taps.txt"; CHOOSER_STUCK=0
+  for k in 1 2 3 4 5; do
+    XY=$(tap_text "vonce-$1-$k" '(?i)^just once$' 2>/dev/null)
+    EN=0
+    if [ -n "$XY" ] && grep -o '<node[^>]*text="Just once"[^>]*>' "$OUT/vonce-$1-$k.xml" | grep -q 'enabled="true"'; then EN=1; fi
+    echo "attempt $k: button node=$([ -n "$XY" ] && echo present || echo absent) enabled=$EN tap=${XY:-none}" >> "$OUT/chooser-$1-taps.txt"
+    if [ "$EN" = 1 ]; then adb shell input tap $XY; fi
+    sleep 2; texts "vchk$k-$1" >/dev/null
+    if grep -qi '^open with$' "$OUT/vchk$k-$1.xml"; then CHOOSER_STUCK=1; else CHOOSER_STUCK=0; break; fi
+  done; sleep 3
   { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 selected() { # $1 dump, $2 name: 1 if the tab with this name exists and the editor shows that file's content (tab nodes carry no selected state)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -191,7 +206,7 @@ echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves
 # TV1: cold VIEW with NO saved session
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
-if [ "$S" != 1 ] && [ "${CHOOSER_STUCK:-0}" = 1 ]; then resn TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (chooser still open after 3 Just once taps, app never launched)" 0 "TV1.png"; else
+if [ "$S" != 1 ] && [ "${CHOOSER_STUCK:-0}" = 1 ]; then resn TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (the system chooser never dismissed, so KeyPort was never asked to open the file; the attempts and their coordinates are in chooser-ta.txt-taps.txt)" 0 "TV1.png chooser-ta.txt-taps.txt"; else
 res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
 fi
 # TV5: the app names a recent file, read from the Ctrl+E palette (showRecentFiles). The welcome screen was the old
@@ -205,7 +220,7 @@ texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv
 TVW=0; for i in $(seq 1 10); do sleep 1; texts tv5 >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && { TVW=$i; break; }; done
 shot TV5-recents
 RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml"); RP=$(grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && echo 1 || echo 0)
-if [ "${TN:-0}" -lt 1 ]; then resn TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+): the recent-files list cannot be judged" 0 "tv5a.xml TV5-recents.png"
+if [ "${TN:-0}" -lt 1 ]; then resn TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+): the recent-files list cannot be judged (upstream chooser stuck=${CHOOSER_STUCK:-0})" 0 "tv5a.xml TV5-recents.png chooser-ta.txt-taps.txt"
 else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and the Ctrl+E recent-files palette lists it by name (palette open=$RP after ${TVW}s, name nodes $RN, numeric id nodes $RB, expect 0)" $(tv_recents_ok "$TN" "$RP" "$RN" "$RB" && echo 1 || echo 0) "tv5.xml TV5-recents.png"; fi
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
