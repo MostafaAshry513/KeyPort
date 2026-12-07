@@ -42,6 +42,20 @@ m=re.search(r'Ln \d+, Col \d+[^"<]{0,80}?([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)
 print(m.group(2) if m else 'NONE')
 PYE
 }
+# The same reading, but it says WHICH state the editor is in when there is no ending to read, because "the command did
+# not take" and "no file was ever open" are different findings and only one of them means the row could not measure.
+# NOSTATUS: no "Ln x, Col y" anywhere in the dump - the editor was not showing. NOFILE: a position but no encoding
+# field, which is the empty start screen ("Plain text   Ln 1, Col 1   darcula ..."), so the fixture never opened.
+# Anything else is the ending itself, and that is the only state in which the tap below can be judged.
+EOLSTATE() { python3 - "$1" <<'PYF'
+import re,sys
+try: d=open(sys.argv[1],errors='replace').read()
+except OSError: print('NOSTATUS'); raise SystemExit
+if not re.search(r'Ln \d+, Col \d+', d): print('NOSTATUS'); raise SystemExit
+m=re.search(r'Ln \d+, Col \d+[^"<]{0,80}?([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)\s', d)
+print(m.group(2) if m else 'NOFILE')
+PYF
+}
 EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), d.count(b'\r'))"; }
 # Write proof for the local path, the way the CRLF row above proves its save with 'zz'. write() arms the same
 # conflict guard the remote path has (MainActivity.write, ExternalChange.conflict) and returns without writing, so
@@ -50,6 +64,11 @@ ZZMARK() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;print
 printf 'lf1\nlf2\nlf3\n' > /tmp/lfonly.txt; adb push /tmp/lfonly.txt /sdcard/Download/lfonly.txt >/dev/null
 LFPRE=$(EOLBYTES lfonly.txt)
 saf_open lfonly.txt 4; adb shell input tap 400 700; sleep 1
+# Is a file actually open before the palette is asked to act on one? Without this the leg that never opened the fixture
+# reported "the command did not take", which points at the command. Run 47721453042's force-crlf leg is the case: its
+# palette dump held one position and no encoding field, the empty start screen, and e19t.xml was never written because
+# the tap never landed.
+dump e19f >/dev/null; FSTATE=$(EOLSTATE "$OUT/e19f.xml")
 cshift p; sleep 2; txt "line endings"; sleep 2
 # The palette entry is "Edit: Line Endings -> CRLF" and that is how the pattern is written, because tap_text
 # unescapes the dump's text attribute before matching. It did not always: the dump is XML and carries "&gt;",
@@ -63,6 +82,8 @@ EOLB=$(EOLSTATUS "$OUT/e19p.xml"); EOLA=NONE
 CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.txt)
 if [ "$LFPRE" != "3 0 0" ]; then
   resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
+elif [ "$FSTATE" != "LF" ]; then
+  resn F19 "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing)" "e19f.xml e19p.xml"
 elif [ "$EOLA" != "CRLF" ]; then
   resn F19 "not reached: 'Edit: Line Endings -> CRLF' did not take (status line read '$EOLB' before the tap, '$EOLA' after; expect LF then CRLF)" "e19p.xml e19t.xml"
 elif [ "$LFZ" != "True" ]; then
@@ -73,6 +94,7 @@ fi
 printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
 CRPRE=$(EOLBYTES crlfr.txt)
 saf_open crlfr.txt 4; adb shell input tap 400 700; sleep 1
+dump e19f2 >/dev/null; FSTATE2=$(EOLSTATE "$OUT/e19f2.xml")
 cshift p; sleep 2; txt "line endings"; sleep 2
 tapt e19p2 'Edit: Line Endings -> LF'; TAPOK2=$?
 EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
@@ -80,6 +102,8 @@ EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
 CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt)
 if [ "$CRPRE" != "0 2 2" ]; then
   resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
+elif [ "$FSTATE2" != "CRLF" ]; then
+  resn F19 "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing)" "e19f2.xml e19p2.xml"
 elif [ "$EOLA2" != "LF" ]; then
   resn F19 "not reached: 'Edit: Line Endings -> LF' did not take (status line read '$EOLB2' before the tap, '$EOLA2' after; expect CRLF then LF)" "e19p2.xml e19t2.xml"
 elif [ "$CRZ" != "True" ]; then
