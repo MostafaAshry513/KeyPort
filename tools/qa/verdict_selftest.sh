@@ -40,12 +40,27 @@ INC=tools/qa/proof.inc.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-start=$(grep -n '^# EXIT STATUS\.' "$SRC" | head -1 | cut -d: -f1)
+# The verdict tail lives in tools/qa/lib/exit_tail.inc.sh now, and the script ends by sourcing it. Follow the source
+# line rather than assuming the tail is still in the script: this test exists to read the tail that actually runs,
+# and where the tree keeps it is not the test's business. If neither file carries the marker, the test says so and
+# exits 2 - reaching nothing is not a pass.
+TAILSRC=$SRC
+if ! grep -q '^# EXIT STATUS\.' "$TAILSRC"; then
+  # Every include the script sources, in order, and the one that carries the marker wins. The first include is not
+  # necessarily the tail: the harness rows are sourced near the top, so picking the first source line by position
+  # reads a file that never had a verdict in it.
+  TAILSRC=''
+  for inc in $(sed -n 's|^\. "\$(cd "\$(dirname "\$0")" && pwd)/lib/\([A-Za-z0-9_.-]*\)"$|tools/qa/lib/\1|p' "$SRC"); do
+    [ -f "$inc" ] && grep -q '^# EXIT STATUS\.' "$inc" && { TAILSRC=$inc; break; }
+  done
+  [ -n "$TAILSRC" ] || TAILSRC=$SRC
+fi
+start=$(grep -n '^# EXIT STATUS\.' "$TAILSRC" | head -1 | cut -d: -f1)
 if [ -z "${start:-}" ]; then
-  echo "verdict_selftest: no '# EXIT STATUS.' marker in $SRC; the tail this test exists for was not found"
+  echo "verdict_selftest: no '# EXIT STATUS.' marker in $SRC nor in the include it sources (${TAILSRC}); the tail this test exists for was not found"
   exit 2
 fi
-tail -n +"$start" "$SRC" > "$tmp/gate.sh"
+tail -n +"$start" "$TAILSRC" > "$tmp/gate.sh"
 if ! grep -q '^exit 0' "$tmp/gate.sh"; then
   echo "verdict_selftest: the extracted tail does not end in 'exit 0'; extraction is broken"
   exit 2
