@@ -355,7 +355,14 @@ instead of the measurement.
 `ENV_SIM=nokvm|noadb|noapp|nosshd` makes one check fail on purpose, and the row names the simulation it honoured. A
 leg where the variable was set and the row still reads PASS is a simulation that never reached the harness - the same
 defect one level up, which is why the matrix's `precondition:ENV-NAME` kind requires the named row to be classed
-PRECONDITION and not merely present. `tools/qa/mutations/env-guard-broken.patch` is that red leg, kept in the tree.
+PRECONDITION and not merely present. `tools/qa/mutations/env-guard-broken.patch` is that red leg, and since 2026-12-07 it is an entry rather than a
+fixture: `f19_pair_rows.sh` with that patch and `ENV_SIM=nokvm`, expecting `precondition:ENV-KVM`. It is red on every
+dispatch by design - on a healthy runner the broken guard lets the KVM check pass, no PRECONDITION row is written, and
+the assert says "the simulation did not apply". Two things keep it honest. `mutation_provenance.py` fails the leg
+before the build if the broken guard is not in the tree, because a leg whose mutation never arrived would otherwise
+be satisfied by the precondition it exists to break. And the assert compares the honoured simulation against the guard
+the entry exports: a PRECONDITION row no simulation produced is a starved host, and on a starved host the expectation
+would be met for the host's reason.
 
 The general form: when the instrument is missing, report the instrument. A verdict needs rows that all ran.
 
