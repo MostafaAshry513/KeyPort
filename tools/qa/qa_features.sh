@@ -86,7 +86,7 @@ res EF06 "Select line (Ctrl+L) then typing replaces it (Ln $L Col $C)" $([ "$C" 
 three; ctrl a; txt "q"; sleep 1
 res EF07 "Select all (Ctrl+A) then typing replaces everything (Ln $(ln e7) Col $(col e7), expect 1/2)" $([ "$(ln e7)" = 1 ] && [ "$(col e7)" = 2 ] && echo 1 || echo 0) "e7.xml"
 three; ctrl z; sleep 1; ctrl y; adb shell input keycombination $CTRL $SHIFT 54; sleep 1
-resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; text judged via e2e_flows" 1 "-"
+resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; manual - no text judgement in this repo, undo/redo text is EF08u" 1 "-"
 three; ctrl a; txt "q"; sleep 1; ctrl z; sleep 1; dump e8u >/dev/null; UT=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e8u.xml"); ctrl y; sleep 1
 res EF08u "Ctrl+Z after select-all + typing restores the text aaa/bbb/ccc (matches in dump: $UT, expect 1), Ctrl+Y redoes it (Ln $(ln e8r) Col $(col e8r), expect 1/2)" $([ "$UT" = 1 ] && [ "$(ln e8r)" = 1 ] && [ "$(col e8r)" = 2 ] && echo 1 || echo 0) "e8u.xml e8r.xml"
 three; ctrl l; ctrl c; ctrl end; ctrl v; sleep 1
