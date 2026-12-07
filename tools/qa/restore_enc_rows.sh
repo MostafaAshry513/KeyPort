@@ -300,6 +300,26 @@ else
   R16R=0
 fi
 
+# ===== R-ENC-16LE-STATUS: what the status line SAYS about a restored UTF-16LE tab - a UI row =====
+# This asserts the label and only the label. It is not evidence about the bytes: in run 47726499584 the label read
+# "UTF-16LE BOM" while the writer was handed bom=false at the same moment, so a green here means the app is telling
+# the user something, not that the file says it. R-ENC-16LE-BOM-AFTER-RESTORE is where the bytes are decided.
+# It is kept because the label is what a person reads, and a label that drifts from the writer is its own defect.
+if [ "$R16R" = 1 ]; then
+  ENC16S=$(ENCSTATUS "$OUT/r16r.xml"); S16L=${ENC16S%%|*}; S16E=${ENC16S##*|}
+  if [ "$S16L" = NONE ]; then
+    resn R-ENC-16LE-STATUS "the restart dump carries no status line, so what the app says on screen was not read" "r16-after-restart.png"
+  else
+    case "$S16L" in
+      UTF-16LE*) S16OK=1 ;;
+      *) S16OK=0 ;;
+    esac
+    res R-ENC-16LE-STATUS "the status line of the restored tab names UTF-16LE - the label's claim, not a statement about the bytes (read '$S16L' with '$S16E'; the bytes are R-ENC-16LE-BOM-AFTER-RESTORE's verdict)" "$S16OK" "status line: $ENC16S; r16-after-restart.png"
+  fi
+else
+  resn R-ENC-16LE-STATUS "not reached: no restored UTF-16LE tab to read the label off (see R-ENC-16LE-FILE-GONE)"
+fi
+
 # ===== R-ENC-16LE-BOM-AFTER-RESTORE: the bytes a restored tab writes carry the BOM =====
 # This is the row that discriminates the BOM fix on a device, and it runs under the branch that actually runs there:
 # after a restart the app cannot reopen a picker-opened file (takePersistableUriPermission throws and the catch at
