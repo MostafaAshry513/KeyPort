@@ -115,7 +115,11 @@ jobs:
           bash tools/qa/ux2_menuscroll_selftest.sh
           bash tools/qa/bracket_selftest.sh
           bash tools/qa/f19_dumpfail_selftest.sh
+          bash tools/qa/env_precondition_selftest.sh
+          bash tools/qa/gate_walk_selftest.sh
 
+      # The harness rows. A check that must fail on purpose, the healthy run beside it, and the case where the
+      # simulation never reached the harness - the last one is the shape a mutation leg has to be able to red.
       # The demotion guard. Its live scan needs the ledger, which lives on qa-ledger and is read by the
       # nightly job; the self-test is what proves the guard can fail.
       - name: Manual guard self-test

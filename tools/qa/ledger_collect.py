@@ -133,7 +133,7 @@ def parse_rows(text):
         if set(row) <= set('-: '):
             continue
         evidence = cells[vi + 1] if vi + 1 < len(cells) else ''
-        if any(c.upper() == 'PRECONDITION' for c in cells[1:]):
+        if any(c.upper() == 'PRECONDITION' or c.upper().startswith('PRECONDITION:') for c in cells[1:]):
             cls = 'PRECONDITION'
         elif verdict == 'NO-SIGNAL' or any(c.upper().startswith('NO-SIGNAL:') for c in cells[1:]):
             cls = 'NO-SIGNAL'
