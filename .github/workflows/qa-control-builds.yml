@@ -120,6 +120,11 @@ jobs:
               print('  %-20s %-45s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-'))
           open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\n')
           PY
+      # The dump helper is a dependency of the rows now: term_text_rows.sh sources tools/qa/lib/dump.inc.sh and treats a
+      # dump it cannot certify as a NO-SIGNAL. Its own self-test needs no device, so a broken helper fails here, before a
+      # device run can produce rows that look like verdicts.
+      - name: dump helper self-test
+        run: bash tools/qa/dump_selftest.sh
 
   control:
     needs: prepare
