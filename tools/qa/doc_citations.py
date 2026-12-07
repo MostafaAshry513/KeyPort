@@ -112,6 +112,29 @@ def strip_block(text):
     return re.sub(re.escape(BEGIN) + r'.*?' + re.escape(END) + r'\n?', '', text, flags=re.S)
 
 
+# A GAP IS A MARKER, NOT A WORD. The exemption used to be "the line contains the word uncovered", which made English
+# prose decide what got checked: any sentence with that word in it silently exempted every id on its line, and a line
+# that merely happened to contain it did the same. A gap is now declared by `<!-- gap: E1-E7, F8 -->` on the line that
+# names the ids, so the prose can say whatever reads best and the marker is the only thing that exempts anything.
+GAP = re.compile(r'<!--\s*gap:\s*([^>]*?)\s*-->')
+
+
+def gaps_on_line(line):
+    """Ids a line declares as a known gap, with A1-A4 style ranges expanded."""
+    out = set()
+    for m in GAP.finditer(line):
+        for tok in re.split(r'[,\s]+', m.group(1)):
+            tok = tok.strip()
+            if not tok:
+                continue
+            rng = re.match(r'^([A-Za-z]+)(\d+)-([A-Za-z]*)(\d+)$', tok)
+            if rng and (rng.group(3) or rng.group(1)) == rng.group(1):
+                out.update('%s%d' % (rng.group(1), n) for n in range(int(rng.group(2)), int(rng.group(4)) + 1))
+                continue
+            out.add(tok)
+    return out
+
+
 def check_doc(path, rows, coords, vocab):
     """Problems in one document: (stale block?, [problems])."""
     text = open(path, encoding='utf-8', errors='ignore').read()
@@ -120,6 +143,7 @@ def check_doc(path, rows, coords, vocab):
     open(open_tmp, 'w', encoding='utf-8').write(body)
     ids, cites = doc_ids_and_cites(open_tmp, vocab, rows)
     os.unlink(open_tmp)
+    lines = body.splitlines()
     problems = []
     for i in sorted(ids):
         if i.endswith('*'):
@@ -127,7 +151,7 @@ def check_doc(path, rows, coords, vocab):
                 problems.append('%s:%d claims %s and no declared row starts with that' % (os.path.basename(path), ids[i][0], i))
             continue
         if i not in rows:
-            if 'uncovered' in open(path, encoding='utf-8', errors='ignore').read().splitlines()[ids[i][0] - 1].lower():
+            if i in gaps_on_line(lines[ids[i][0] - 1]):
                 continue
             problems.append('%s:%d names %s, which no script declares' % (os.path.basename(path), ids[i][0], i))
     for (script, line), lns in sorted(cites.items()):
@@ -225,6 +249,21 @@ def self_test():
         ck('a hand-edited block is stale', True, stale)
         stale, problems = check_doc(doc, rows, coords, vocab)
         ck('a hand-edited block is stale', True, stale)
+        open(doc, 'w').write('GOOD1 lives at rows.sh:1.\n')
+        with open(doc, 'a') as f:
+            f.write('\nthis line is uncovered and names GONE1, but nothing marks it as a gap\n')
+        stale, problems = check_doc(doc, rows, coords, vocab)
+        ck('the word uncovered exempts nothing', 1, len(problems))
+        open(doc, 'w').write('GOOD1 lives at rows.sh:1.\n')
+        with open(doc, 'a') as f:
+            f.write('\nthis line names GONE1 and GONE2 <!-- gap: GONE1, GONE2 -->\n')
+        stale, problems = check_doc(doc, rows, coords, vocab)
+        ck('a marked gap is not a coverage claim', 0, len(problems))
+        open(doc, 'w').write('GOOD1 lives at rows.sh:1.\n')
+        with open(doc, 'a') as f:
+            f.write('\nthis line names GONE1 and GONE2 <!-- gap: GONE1 -->\n')
+        stale, problems = check_doc(doc, rows, coords, vocab)
+        ck('a marker exempts only the ids it names', 1, len(problems))
     print('self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 
