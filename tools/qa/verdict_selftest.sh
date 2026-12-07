@@ -98,8 +98,15 @@ check() { # name condition
 case_dir pass;     row pass t_pass;     gate pass
 check 'a run with a PASS row exits 0' '[ "$rc" = 0 ]' pass
 
-case_dir fail;     row fail t_fail;     gate fail
-check 'a FAIL row exits 1 and is printed' '[ "$rc" = 1 ] && grep -q "QA FAIL rows:" "$tmp/fail/out.txt"' fail
+# A FAIL row is a result, not an exit code (GATE 20): a mutation leg asks for one, and a script that exits 1 here kills
+# its own job before the assert can rule. What must still hold is the pair, on the SAME ledger: red for a green leg,
+# green for a mutation leg. The fixture carries one PASS and one FAIL, so the green leg fails on the FAIL row and not
+# on a missing PASS.
+case_dir fail;     row fail t_pass;     row fail t_fail;     gate fail
+check 'a FAIL row no longer fails the script (the assert is the judge)' '[ "$rc" = 0 ]' fail
+assert_rc() { python3 tools/qa/control_assert.py --results "$tmp/$1/results.md" --expect "$2" > "$tmp/$1/assert.txt" 2>&1; echo $?; }
+check 'the same ledger is still red at the assert on a green leg' '[ "$(assert_rc fail green:1)" != 0 ]' fail
+check 'and the same ledger passes at the assert on a mutation leg' '[ "$(assert_rc fail red:1)" = 0 ]' fail
 
 case_dir nosig;    row nosig t_nosignal; gate nosig
 check 'a NO-SIGNAL row exits 2 and carries its reason' '[ "$rc" = 2 ] && grep -q "PRECONDITION NOT ESTABLISHED" "$tmp/nosig/out.txt"' nosig

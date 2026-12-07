@@ -206,6 +206,9 @@ for s in $SCRIPTS; do
   P=$(grep -c '| PASS |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null); F=$(grep -c '| FAIL |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null)
   REGSUM="$REGSUM ${s%.sh}:${P:-0}/${F:-0}"
   [ "$rc" = 0 ] || REGRC=1
+  # The ledger is the judge, not the exit code: after GATE 20 a script with a FAIL row exits 0, so trusting rc here
+  # would turn a red regression green.
+  [ "${F:-0}" = 0 ] || REGRC=1
 done
 res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM)" $([ "$REGRC" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log"
 else
