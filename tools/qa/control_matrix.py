@@ -91,10 +91,18 @@ ENTRIES = [
     # is the other thing a count cannot notice.
     ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows',
      'rows:R03-TABRENAME=PASS,R03-EXPAND=PASS,R03-DELOPEN=PASS,R03-DELOPEN-SAY=MANUAL'),
+    # red:0, AND ITS DERIVATION. The leg's table is four rows: three measured (R03-TABRENAME, R03-EXPAND and
+    # R03-DELOPEN, each a res) and one MANUAL (R03-DELOPEN-SAY, a resm, which writes MANUAL unless the app died or
+    # crashed). The mutation reds each measured row directly, so the build produces 3 FAIL, 0 PASS and 1 MANUAL,
+    # and the script's own TREE_NOOP guard states the same population before the assert ever sees it: reds=3 and
+    # green=0, or it exits 1 with "a row that still passes on the tree-noop build cannot go red on the bug it
+    # claims to catch". red:0 is the count that says exactly that, and it is the only count that does: red:3 would
+    # pass a leg where one measured row stayed green and the other three red, which is the shape this mutation
+    # exists to make impossible.
     ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
      'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
      'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
-     'kp-r03-tab-rows'),
+     'kp-r03-tab-rows', 'red:0'),
     # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
     # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
     # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
