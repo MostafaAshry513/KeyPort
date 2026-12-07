@@ -318,8 +318,15 @@ fi
 # python_lsp_rows.sh is reachable through the control-builds matrix but it does not run on push, so a row that only
 # executes when someone dispatches a control build by hand is a demonstration, not protection.
 markl
-openfix; goto 8; sleep 1
-A0=$(stlnr py2na); $ADB shell input keyevent $F12; sleep 5
+# The caret has to be ON the identifier, for the reason PY2 records above: goto puts it at Col 1, before the
+# indentation, and F12 there asks the server for the definition of nothing. Run 47737975218 is what that looks
+# like - the row recorded the editor correctly staying at Ln 8 and saying 'No definition found', then marked it
+# FAIL for not jumping to Ln 1, which is the opposite of what its own name says. The four rights are the
+# precondition, and a run where they did not land on the identifier says so instead of reporting a product bug.
+openfix; goto 8; right; right; right; right; sleep 1
+A0=$(stlnr py2na); AC0=$(status py2na | sed -E 's/.*Col ([0-9]+).*/\1/')
+if [ "$A0" = 8 ] && [ "$AC0" = 5 ]; then
+$ADB shell input keyevent $F12; sleep 5
 A1=$(stlnr py2nb); AMSG=$(texts py2nb | grep -qF 'No definition found' && echo yes || echo no)
 goto 3; for i in $(seq 1 13); do right; done; sleep 1
 B0=$(stlnr py2nc); $ADB shell input keyevent $F12; sleep 5
@@ -328,6 +335,10 @@ READY2=$(grep -q 'lsp: ready' "$OUT/logcat-full.txt" && echo yes || echo no)
 PY2DEF=$([ "${D1:-}" = 1 ] && echo 1 || echo 0)
 row PY2N "F12 on the call at Ln $A0 jumps to Ln $A1 and shows 'No definition found': $AMSG (expect Ln 1, no); F12 on 'hi' inside the string on Ln $B0 stays at Ln $B1 and shows it: $BMSG (expect no move, yes); server ready: $READY2; PY2's own jump landed on the definition: $PY2DEF" \
   "$(py2n_ok "$READY2" "$PY2DEF" "$A0" "$A1" "$AMSG" "$B0" "$B1" "$BMSG")" "py2na.xml py2nb.xml py2nc.xml py2nd.xml"
+else
+  precond PY2N "F12 on the call at Ln 8 jumps to the definition and F12 inside the string on Ln 3 does not" \
+    "caret is at Ln '$A0' Col '$AC0', need Ln 8 Col 5 (the 'g' of greet): the row never reached the behaviour it tests"
+fi
 
 # ===== PY3: Shift+F12 lists the references and Enter jumps to one. =====
 # Same precondition as PY2, and it is the reason this row reported "palette did not open" on run
@@ -389,6 +400,12 @@ row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | 
   "$(py6_ok "$B6" "$F6")" "py6-before.py py6-saved.py"
 
 # ===== PY6C: the control. A file that is already formatted must come back byte-identical. =====
+# The tab is closed before the fixture is replaced, because openfix re-pushes the same path and the app keeps
+# the tab it already has: reopening that path focuses the existing tab instead of re-reading the file, so the
+# buffer still holds PY6's formatted result while the file on disk is the already-formatted variant. Run
+# 47737975218 is that mismatch - 250 bytes saved from a 140-byte before, which is PY6's output written over the
+# file this row had just pushed, not a formatter that changed an already-formatted file.
+ctrl w; sleep 2
 openfix fmt; goto 11; sleep 1
 B6C=$(catfile); printf '%s\n' "$B6C" > "$OUT/py6c-before.py"
 ashift f; sleep 6
