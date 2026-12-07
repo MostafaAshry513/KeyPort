@@ -21,7 +21,7 @@ WHAT IT CHECKS
   2 when the patch could not be read at all - a check that reached nothing is not a pass.
 
 USAGE
-  python3 tools/qa/mutation_provenance.py tools/qa/mutations/rename-half.patch
+  python3 tools/qa/mutation_provenance.py tools/qa/mutations/rename-noop.patch
   python3 tools/qa/mutation_provenance.py --self-test
 """
 import hashlib

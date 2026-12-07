@@ -75,10 +75,16 @@ ENTRIES = [
     # difference is a finding about the mutation, not a reason to loosen the expect. On 19311eb17 the
     # shapes were already wrong in a way that matters: rename-half redded none of its own rows, and
     # format-reflow redded PY4C, which is the control for rename and has nothing to do with formatting.
-    ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
-     'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists. MEANT TO RED: '
-     'PY4, the row that asserts the saved file holds greet x0 and welcome x3 (intent, not assertion)',
-     'kp-dev-e-f14-rows-seam-recut', 'red:1'),
+    # rename-half is gone: it applied one of the three edits it assumed a rename carries, and pylsp sends one edit
+    # over the whole document, so it was identity and could never red anything. rename-noop replaces it.
+    ('python_lsp_rows.sh', 'tools/qa/mutations/rename-noop.patch', '',
+     'the mutation makes the rename produce nothing; no row is inverted, so no guard exists. MEANT TO RED: PY4, the '
+     'row that asserts the saved file holds greet x0 and welcome x3, and PY4C, the control that requires the rename '
+     'to change the file and then restore it - a rename that does nothing fails both, and both are the mutation doing '
+     'its job rather than collateral. PROVENANCE: this leg is reported with its mutation_provenance line quoted '
+     'beside the count, because the mutation it replaced was identity - pylsp sends one whole-document edit, so '
+     'take(1) kept the only edit there was - and a count without that line is how that went unnoticed for a run.',
+     'kp-dev-e-f14-rows-seam-recut', 'red:2'),
     ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
      'the mutation changes what PY6C measures; no row is inverted, so no guard exists. MEANT TO RED: PY6 or '
      'PY6C, the rows that measure formatting (intent, not assertion)',

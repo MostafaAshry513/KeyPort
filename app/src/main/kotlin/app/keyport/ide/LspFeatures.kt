@@ -121,9 +121,16 @@ class LspFeatures(private val rpc: LspRpc, private val timeoutMs: Long = 5_000) 
         class RenamePlan(val current: List<LspTextEdit>?, val otherFiles: List<String>)
         /**
          * The text a rename produces: every edit the plan carries for [uri], applied, or null when the plan
-         * carries none for it. The whole plan is applied - applying part of it leaves the old name at the call
-         * sites, which is the defect the F14 rows measure on a device. The decision lives here rather than in
-         * the Activity so a unit test can see it: a truncated plan has to produce a different text.
+         * carries none for it. Every edit is applied and never part of the list: a plan that carried several edits
+         * half-applied would leave the old name at some call sites. The decision lives here rather than in the
+         * Activity so a unit test can see it: a truncated plan has to produce a different text.
+         *
+         * What this path does not decide, measured rather than assumed: pylsp answers textDocument/rename with ONE
+         * TextEdit whose range is the whole document - 2026-12-07, python-lsp-server 1.15.0, three occurrences of the
+         * name in one file, one edit back with the fully renamed text - so a plan for one file arrives as a single
+         * edit and there is no "part of the list" for this server to leave behind. The control that assumed three
+         * edits and applied one of them was identity for that reason and was deleted; a mutation has to change what
+         * the row can see.
          */
         fun applyRename(text: String, we: WorkspaceEdit?, uri: String): String? {
             val edits = renamePlan(we, uri).current ?: return null

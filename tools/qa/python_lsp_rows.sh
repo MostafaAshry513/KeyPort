@@ -25,12 +25,17 @@
 #   PY6C control   a file that is already formatted must come back byte-identical
 #   PY7 warm-up    a cold start's first language request answers: "lsp: ready" in logcat, then the hover text
 #
-# PY4C passes because of its SECOND condition, not its third. Under mutations/rename-half.patch a naive round trip
-# returns the file byte-identical: the first rename takes the definition, the second puts it back, and the two call
-# sites are untouched in both directions - so byte-identity alone would go green on that broken build. What catches
-# it is that py4c_ok also requires the MIDDLE state to be a full rename (every 'greet' became 'welcome'). If anyone
-# simplifies py4c_ok to a plain before/after comparison, PY4C goes green on the mutated build and the control stops
-# watching without anyone noticing. This paragraph is here to stop that simplification.
+# PY4C passes because of its SECOND condition, not its third. On a build that renames the definition and leaves the
+# call sites - a half-rename - a naive round trip returns the file byte-identical: the first rename takes the
+# definition, the second puts it back, and the call sites are untouched in both directions, so byte-identity alone
+# would go green on that broken build. What catches it is that py4c_ok also requires the MIDDLE state to be a full
+# rename (every 'greet' became 'welcome'). If anyone simplifies py4c_ok to a plain before/after comparison, PY4C goes
+# green on such a build and the control stops watching without anyone noticing. This paragraph is here to stop that
+# simplification, and the unit test drives the half-renamed fixture directly.
+# No in-tree mutation produces a half-rename today, and that is measured rather than assumed: pylsp answers a rename
+# with ONE TextEdit over the whole document (2026-12-07, python-lsp-server 1.15.0), so a patch that applied "one of
+# three edits" was identity and could never fire. It was deleted; mutations/rename-noop.patch replaces it and reds
+# PY4 and PY4C by making the rename produce nothing at all.
 #
 # PY4C and PY6C are controls and are written with res, not row: under LSP_OFF the file is left alone, which is
 # what PY6C asserts, so inverting it there would be meaningless. PY4C does go red on that build, because it
@@ -38,8 +43,8 @@
 #
 # Which build turns each row red - no row in this script is left without one:
 #   PY1 PY2 PY3 PY4 PY5 PY6 PY7   mutations/python-lsp-off.patch   the server never starts
-#   PY4  PY4C                     mutations/rename-half.patch     one of the three edits applied, so the saved
-#                                                                 file is a half-rename and never comes back
+#   PY4  PY4C                     mutations/rename-noop.patch      the rename produces nothing, so the saved file
+#                                                                 is the original and the round trip never starts
 #   PY6C                          mutations/format-reflow.patch   a file needing no formatting is rewritten anyway
 # PY6's wrap conditions have no app-side mutation, and cannot have one: the width a formatter wraps at lives in
 # the plugin pylsp loads (black, autopep8, yapf), not in this app, so no patch to app/ can make a correct formatter
@@ -113,9 +118,10 @@ py4c_ok() { # before-file  after-the-rename  after-renaming-back
   # (1) the middle state is not the original: a build where nothing renamed at all
   #     (mutations/python-lsp-off.patch) dies here, before the trip back is looked at
   [ "$(printf '%s' "$2")" != "$(printf '%s' "$1")" ] || { echo 0; return; }
-  # (2) the middle state is a FULL rename: this is the condition that catches mutations/rename-half.patch. Under that
-  #     mutation the round trip returns the file byte-identical - the definition is renamed and renamed back, the two
-  #     call sites are untouched in both directions - so (1) and (3) both pass and only this one fails
+  # (2) the middle state is a FULL rename: this is the condition that catches a half-rename, where the round trip
+  #     returns the file byte-identical - the definition renamed and renamed back, the call sites untouched in both
+  #     directions - so (1) and (3) both pass and only this one fails. mutations/rename-noop.patch reds at (1) first,
+  #     which is why the fixture the unit test drives is still here: no in-tree mutation reaches this condition
   [ "$(printf '%s' "$2")" = "$(printf '%s' "$1" | sed 's/\bgreet\b/welcome/g')" ] || { echo 0; return; }
   # (3) and the trip back is exact: a rename that also edited something else leaves the file different
   [ "$(printf '%s' "$3")" = "$(printf '%s' "$1")" ] && echo 1 || echo 0; }
@@ -459,8 +465,9 @@ if grep -q "^| PY0 |.*| FAIL |" "$OUT/results.md"; then
   exit 2
 fi
 # THE SCRIPT NO LONGER JUDGES A FAIL. It used to exit 1 on any FAIL row, which made it a second judge beside the
-# control assert: both seam mutation legs have their rows right - rename-half 10 PASS 1 FAIL, format-reflow 9
-# PASS 2 FAIL - and both jobs were red anyway on this gate, so a red:N leg could never pass while it existed.
+# control assert: both seam mutation legs have their rows right - rename-half (since deleted as identity) 10 PASS
+# 1 FAIL, format-reflow 9 PASS 2 FAIL - and both jobs were red anyway on this gate, so a red:N leg could never pass
+# while it existed.
 # Rows are printed, the assert decides. The verdicts that mean "nothing was measured" - NO-SIGNAL, INVALID and
 # PRECONDITION - still exit 2 below, because those are not row verdicts at all.
 bad=0
