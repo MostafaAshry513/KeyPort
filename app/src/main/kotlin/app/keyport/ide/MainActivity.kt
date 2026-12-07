@@ -4654,7 +4654,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
-                    android.util.Log.i("KeyPort", "KPENC restore match id=${e.id} uri=${e.uri} k=$k loadedUris=${loaded.map { d -> d.uri?.toString() }}")
+                    val lu = loaded.joinToString(",") { d -> d.uri?.toString() ?: "-" }
+                    android.util.Log.i("KeyPort", "KPENC restore match id=${e.id} uri=${e.uri} k=$k loadedUris=$lu")
                     if (k >= 0) { val same = loaded[k].content.toString() == e.text; android.util.Log.i("KeyPort", "KPENC restore branch=reopen id=${e.id} charset=${loaded[k].enc?.charset} bom=${loaded[k].enc?.bom} eol=${loaded[k].enc?.lineEnding}") loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
                         it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
