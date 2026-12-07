@@ -134,7 +134,7 @@ jobs:
             # reached the file and the server, so they need no mutation - the defect they prove is on the restore
             # path and the fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row
             # that measured nothing, so the job goes red on both without this workflow having to look.
-            ('restore_enc_rows.sh', '', '', '', 'kp-enc-rows-red'),
+            ('restore_enc_rows.sh', '', '', '', 'kp-enc-rows-red', 'red:1'),
           ]
           # An entry that predates the expect column keeps the default, so the column is additive.
           entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
@@ -372,6 +372,9 @@ jobs:
           [ -f "$f" ] || { echo "::error::no results.md from $SCRIPT"; exit 1; }
           n_fail=$(grep -c '| FAIL |' "$f" || true)
           n_pass=$(grep -c '| PASS |' "$f" || true)
+          # A row that reports NO-SIGNAL measured nothing: it is neither a pass nor a red, and a leg that carries one
+          # has a hole in it. Counted here so the claim is the gate's, not a reader's.
+          n_nosig=$(grep -c 'NO-SIGNAL:' "$f" || true)
           # An entry states what its leg must produce, and green/red alone cannot say how MUCH of the leg measured:
           # "green" with one PASS and one NO-SIGNAL is a green in front of a row that never ran. So the expectation
           # carries a required PASS count - "green:2" means both directions, "red:1" means the mutation reds one row and
@@ -380,8 +383,13 @@ jobs:
           expect="${EXPECT:-green}"
           kind="${expect%%:*}"; need=1
           case "$expect" in *:*) need="${expect#*:}" ;; esac
-          echo "expect=$expect  kind=$kind  required PASS rows=$need  PASS rows=$n_pass  FAIL rows=$n_fail  patch=${PATCHES:-none}"
+          echo "expect=$expect  kind=$kind  required PASS rows=$need  PASS rows=$n_pass  FAIL rows=$n_fail  NO-SIGNAL rows=$n_nosig  patch=${PATCHES:-none}"
           if [ "$kind" = red ]; then
+            if [ "$n_nosig" -gt 0 ]; then
+              echo "::error::$n_nosig row(s) reported NO-SIGNAL on a red leg: a row that measured nothing cannot be part of the proof that the mutation reached the row"
+              grep 'NO-SIGNAL:' "$f" || true
+              exit 1
+            fi
             if [ "$n_fail" -eq 0 ]; then
               echo "::error::this is a mutation leg and no row went red - the mutation did not reach the row, so this control proves nothing"
               grep '| PASS |' "$f" || true
