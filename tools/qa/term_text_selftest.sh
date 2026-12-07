@@ -67,6 +67,8 @@ chk "TXT4 the shell answered as a shell"         1 "$(tt4_live "$KEYTWICE")"
 chk "TXT4 a dead session answers as the toy"     0 "$(tt4_live "$KEYTWICE"$'\nUnknown command: key. Type help.')"
 chk "TXT5 the whole transcript, not the screen"  0 "$(tt5_ok "$TRANSCRIPT" L200 L001)"
 chk "TXT5 screen-sized but the old line is there" 0 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" L001)" L200 L001)"
+chk "TXT5 the newest line glued to the next prompt" 1 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" | sed 's/^L200$/L200  keyport$/')" L200 L001)"
+chk "TXT5 the oldest line glued onto another line" 0 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" | sed '1s/$/ L001/')" L200 L001)"
 
 echo "== the run's own accounting (tt_bad) =="
 T=$(mktemp -d)
