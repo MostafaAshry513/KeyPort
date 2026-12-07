@@ -177,9 +177,16 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         } catch (_: Throwable) { false }
     }
 
-    /** Drop the PTY shell and go back to the toy prompt (needed before ssh, which draws into the toy emulator). */
-    fun leaveShell() {
+    /** Drop the PTY shell and go back to the toy prompt (needed before ssh, which draws into the toy emulator).
+     *
+     *  [reason] is the caller, and it is logged before anything is torn down. This function used to be silent, and
+     *  that silence is why a session that ended when the user typed `key` took a whole investigation to find: the
+     *  shell, its scrollback and its working directory were gone, the tab showed a prompt that answered "Unknown
+     *  command", and logcat said nothing at all. Every caller names itself now, so the next session that ends
+     *  unexpectedly says who ended it. */
+    fun leaveShell(reason: String) {
         val s = shell ?: return
+        android.util.Log.i("KeyPort", "term: leaveShell($reason) ends the local session")
         ui.removeCallbacks(applyResize)
         shell = null
         runCatching { s.finishIfRunning() }
@@ -190,9 +197,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     }
 
     /** SSH from the palette or a shortcut: works from the real shell tab too. */
-    fun sshConnect(target: String) { ui.post { leaveShell(); connect(target) } }
+    fun sshConnect(target: String) { ui.post { leaveShell("sshConnect"); connect(target) } }
     /** Leaves the local shell for the KeyPort prompt and shows (generating on first use) the SSH public key. */
-    fun showSshKey() { ui.post { leaveShell(); showKey() } }
+    fun showSshKey() { ui.post { leaveShell("showSshKey"); showKey() } }
     val hasShell: Boolean get() = shell != null
     private var top = 0
     @Volatile private var session: Session? = null
@@ -239,9 +246,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         override fun onTitleChanged(s: TerminalSession?) {
             val cmd = LocalShell.shimCommand(s?.title, shimToken) ?: return
             if (s !== shell) return
-            ui.post { leaveShell(); run(cmd) }
+            ui.post { leaveShell("shim:$cmd"); run(cmd) }
         }
-        override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell() } }
+        override fun onSessionFinished(s: TerminalSession?) { if (s != null && s === shell) ui.post { leaveShell("onSessionFinished") } }
         override fun onCopyTextToClipboard(s: TerminalSession?, text: String?) { copy(text ?: "") }
         override fun onPasteTextFromClipboard(s: TerminalSession?) { paste() }
         override fun onBell(s: TerminalSession?) {}
