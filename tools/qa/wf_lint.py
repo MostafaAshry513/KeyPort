@@ -106,6 +106,12 @@ def _reachable(root):
     wf = []
     for p in glob.glob(os.path.join(root, '.github', 'workflows', '*.yml')):
         wf.append(_without_comments(open(p, encoding='utf-8', errors='replace').read()))
+    # The control matrix names the row scripts its legs run, and the control-builds workflow dispatches every entry
+    # in it: that is an invocation in the same sense a workflow line is. Without reading it here, moving the matrix
+    # out of the workflow and into tools/qa/control_matrix.py made three row scripts look unreachable.
+    matrix = os.path.join(root, 'tools', 'qa', 'control_matrix.py')
+    if os.path.exists(matrix):
+        wf.append(_without_comments(open(matrix, encoding='utf-8', errors='replace').read()))
     wf = '\n'.join(wf)
     reach = set()
     for f in names:
@@ -188,6 +194,29 @@ def _reach_self_test():
             ok = got == want_reach
             print('%-40s %s (expected %s)' % (name, 'reachable' if got else 'unreachable',
                                               'reachable' if want_reach else 'unreachable'))
+            if not ok:
+                failed += 1
+        finally:
+            shutil.rmtree(root)
+    # The control matrix is an invoker too: a script named only in an entry is reachable, and one named only in a
+    # comment inside the matrix is not.
+    for name, body, want in [
+        ('named only in a control matrix entry', "ENTRIES = [('rows.sh', '', '', '', '', 'green:1')]\n", True),
+        ('named only in a comment inside the matrix', "# rows.sh is the script this leg runs\nENTRIES = []\n", False),
+    ]:
+        root = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(root, 'tools', 'qa'))
+            os.makedirs(os.path.join(root, '.github', 'workflows'))
+            open(os.path.join(root, 'tools', 'qa', 'rows.sh'), 'w').write('echo row\n')
+            open(os.path.join(root, 'tools', 'qa', 'control_matrix.py'), 'w').write(body)
+            open(os.path.join(root, '.github', 'workflows', 'x.yml'), 'w').write(
+                'jobs:\n  a:\n    steps:\n      - run: python3 tools/qa/control_matrix.py\n')
+            names, reach = _reachable(root)
+            got = 'rows.sh' in reach
+            ok = got == want
+            print('%-40s %s (expected %s)' % (name, 'reachable' if got else 'unreachable',
+                                              'reachable' if want else 'unreachable'))
             if not ok:
                 failed += 1
         finally:
