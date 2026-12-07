@@ -118,6 +118,13 @@ jobs:
             # OPEN_OFF=1 skips the fixture open, so the forward row must report NO-SIGNAL naming the fixture rather than
             # the command. green:2 is deliberate: this leg measures one of two, so it must ALSO come back red on the
             # count, which is the demonstration that the count is asserted rather than printed.
+            # OPEN_FAIL_ONCE=1 makes the forward open fail on purpose, so the retry path has to open the file for real.
+            # The row must then PASS with "open retries: 1" in its evidence: a retry that has never fired is a retry
+            # nobody has seen work, and this is the deterministic way to see it rather than waiting for the picker.
+            ('f19_pair_rows.sh', '', 'OPEN_FAIL_ONCE=1',
+             'the guard fails the first open on purpose, so the row must pass with open retries: 1 in its evidence and '
+             'the leg must be green on green:2 - the retry is proven rather than declared',
+             '', 'green:2'),
             ('f19_pair_rows.sh', '', 'OPEN_OFF=1',
              'the guard skips the open, so the precondition must fire: the forward row is NO-SIGNAL naming the fixture '
              'and the leg measures one of two against a requirement of two, which is the count assertion going red',
