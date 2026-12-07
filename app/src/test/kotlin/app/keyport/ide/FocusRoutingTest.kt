@@ -28,7 +28,7 @@ class FocusRoutingTest {
     private fun build(): Triple<KpEditor, TerminalPane, Activity> {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
         val ed = KpEditor(act); ed.setText("x = 1"); ed.setTextSize(14f)
-        val tp = TerminalPane(act, SshVault(act))
+        val tp = TerminalPane(act, SshVault(act)); tp.ownsFocus = { true }   // the activity wires this; a fixture must too
         val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         col.addView(ed, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 600))
         col.addView(tp, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 700))
@@ -67,6 +67,7 @@ class FocusRoutingTest {
     @Test fun switchingTerminalsMovesInputToTheNewOne() {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
         val a = TerminalPane(act, SshVault(act)); val b = TerminalPane(act, SshVault(act))
+        a.ownsFocus = { true }; b.ownsFocus = { true }   // the activity wires this; a fixture must too
         val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         col.addView(a, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 400))
         act.setContentView(col)
@@ -171,7 +172,7 @@ class FocusTouchTest {
     private fun build(): Triple<KpEditor, TerminalPane, Activity> {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
         val ed = KpEditor(act); ed.setText("x = 1"); ed.setTextSize(14f)
-        val tp = TerminalPane(act, SshVault(act))
+        val tp = TerminalPane(act, SshVault(act)); tp.ownsFocus = { true }   // the activity wires this; a fixture must too
         val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         col.addView(ed, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 600))
         col.addView(tp, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 700))
