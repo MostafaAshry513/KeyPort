@@ -5,7 +5,7 @@ The broken case is named for the build it stands for, because a verdict that can
 """
 import unittest
 
-from r03_tab_assert import tab_renamed, tab_kept_after_delete, expanded_survives_refresh
+from r03_tab_assert import tab_renamed, tab_kept_after_delete, expanded_survives_refresh, deleted_says
 
 
 class RenameTest(unittest.TestCase):
@@ -98,3 +98,28 @@ class ExpandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DeleteSaysTest(unittest.TestCase):
+    def test_the_sentence_passes(self):
+        after = ["fb.txt", "fd.txt",
+                 "Plain text   Ln 1, Col 1   UTF-8   LF   darcula   Deleted. 1 open tab(s) keep their unsaved "
+                 "text; save as to keep them."]
+        ok, why = deleted_says(after)
+        self.assertTrue(ok, why)
+
+    def test_a_bare_deleted_fails(self):
+        # The build this row exists for: it deletes the file and says nothing about the buffer that is still open.
+        after = ["fb.txt", "fd.txt", "Plain text   Ln 1, Col 1   UTF-8   LF   darcula   Deleted."]
+        ok, why = deleted_says(after)
+        self.assertFalse(ok, why)
+
+    def test_no_message_at_all_fails(self):
+        # The delete never happened, or the status line never changed.
+        after = ["fb.txt", "fd.txt", "Plain text   Ln 1, Col 1   UTF-8   LF   darcula"]
+        ok, why = deleted_says(after)
+        self.assertFalse(ok, why)
+
+    def test_empty_screen_fails(self):
+        ok, why = deleted_says([])
+        self.assertFalse(ok, why)

@@ -5,14 +5,15 @@
 # tree_rows.sh already asserts the tree operations against the filesystem: fa.txt gone, fb.txt there, da/ gone.
 # Every one of those rows passes a build that renames the file on disk and leaves the open tab showing the old
 # name, or that closes the tab of a file it just deleted without a word. Those are the states the user keeps
-# typing into, and they are what these three rows assert. Nothing here duplicates tree_rows.sh.
+# typing into, and they are what these four rows assert. Nothing here duplicates tree_rows.sh.
 #
 #   R03-TABRENAME  F2 on an open file: the tab shows the new name, the old name is nowhere, and the tab is
 #                  still there afterwards (counted against the tree row, so a rename that closed the tab fails).
 #   R03-EXPAND     r refreshes the tree without collapsing the folder that was expanded.
-#   R03-DELOPEN    Delete on an open file: the tab survives and the editor still has a caret. What the app says
-#                  about it is a toast, which is not in the accessibility tree, so that half is R03-DELOPEN-SAY,
-#                  an explicit manual row with the frame that shows it.
+#   R03-DELOPEN    Delete on an open file: the tab survives and the editor still has a caret.
+#   R03-DELOPEN-SAY  The app says so: the toast is not in the accessibility tree, but the same sentence is the
+#                  editor's status line and that is, so the row asserts the sentence. The frame stays as the thing
+#                  a person reads off the screen.
 #
 # Each row's precondition is asserted, not assumed: the rename prompt must name the selected file, the folder's
 # child must be visible before the refresh, and the delete prompt must name the file. A wrong selection
@@ -264,14 +265,13 @@ GONE=$(ondisk $D/fd.txt)
 OK=$(okflag "$V"); [ "$PD" = 0 ] || OK=0; [ "$GONE" = 0 ] || OK=0; [ "$BEFORE" = 1 ] || OK=0
 res R03-DELOPEN "deleting an open file keeps its tab and the editor keeps its caret" "$OK" \
   "foreground at row start: ${FG3:-none}; file on disk before the delete: $([ "$BEFORE" = 1 ] && echo yes || echo no); prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); focused window when it did not: $(tr '\n' ' ' < "$OUT/p-del-focus.txt" 2>/dev/null | cut -c1-160); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
-# The app's message is an Android toast, and a toast is not in the accessibility tree, so "it says so" cannot be
-# asserted from a dump. Manual row, with the frame that shows it.
-# The message the app shows after the delete is in the accessibility tree as the editor's status line, even though the
-# toast is not: run 47882539770's del-after dump carried "Deleted. 1 open tab(s) keep their unsaved text; save as to
-# keep them." The row stays manual - what a person reads off the screen is the frame - but the text it must show is
-# recorded here rather than described.
-SAYTXT=$(grep -o 'text="[^"]*Deleted\.[^"]*"' "$OUT/del-after.xml" 2>/dev/null | sed 's/text="//;s/"$//' | head -1)
-resm R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved text (del-after.png: the toast frame)" 1 "status line in del-after.xml: ${SAYTXT:-none}; see del-after.png"
+# The app's message was a manual row because a toast is not in the accessibility tree. The same sentence is also the
+# editor's status line, and that IS in the tree: run 47884501547's del-after dump carried "Deleted. 1 open tab(s) keep
+# their unsaved text; save as to keep them." So the row asserts the sentence itself and the frame stays as the thing a
+# person reads off the screen. The verdict reds on the same run's tab-after.txt, which has the plain status line and no
+# message, so it is a row that can fail.
+SAYV=$(python3 "$C" delsay "$OUT/del-after.txt" 2>&1); SV=$?
+res R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved text" "$(okflag "$SV")" "$SAYV; frame: del-after.png"
 
 adb shell rm -rf /sdcard/Documents/kptree
 kill $LCPID 2>/dev/null
@@ -281,18 +281,23 @@ echo; cat "$OUT/results.md"
 # that measured nothing both read as a completed step, and only the workflow's count could notice - which cannot see
 # WHY a row was not a PASS. FAIL exits 1; NO-SIGNAL, INVALID and PRECONDITION exit 2.
 #
-# TREE_NOOP=1 is the guard for tools/qa/mutations/tree-noop.patch. That patch inverts nothing - each of its three
-# hunks reds one row directly - so a guard was not needed to invert a verdict. It is needed for THIS tail: without
+# TREE_NOOP=1 is the guard for tools/qa/mutations/tree-noop.patch. That patch inverts nothing - each of its hunks
+# reds one row directly, and R03-DELOPEN-SAY follows R03-DELOPEN because a build that does not delete cannot say it
+# did - so a guard was not needed to invert a verdict. It is needed for THIS tail: without
 # it, a control leg that produced exactly the reds it exists to produce would exit 1 and fail the control job on its
 # own success. Under the guard the leg passes only when all three rows went red and nothing passed, which is the
 # whole claim of that mutation.
 if [ "${TREE_NOOP:-0}" = 1 ]; then
-  reds=$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R03-DELOPEN) \|.*\| FAIL \|" "$OUT/results.md" || true)
-  green=$(grep -c "| PASS |" "$OUT/results.md" || true)
-  if [ "$reds" = 3 ] && [ "$green" = 0 ]; then
-    echo "TREE_NOOP=1: all three R03 rows went red and none passed, which is what this leg asks for"; exit 0
+  reds=$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R03-DELOPEN|R03-DELOPEN-SAY) \|.*\| FAIL \|" "$OUT/results.md" || true)
+  # The green count is the same four rows, not every PASS in the file: the AF rows above measure the all-files
+  # permission flow, which this mutation does not touch, so they pass on this build by design. Counting them here
+  # made the guard read "4 of four R03 rows went red and 2 row(s) still passed" on run 47887574141 - a guard that
+  # named the right reds and then failed on rows it was never about.
+  green=$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R03-DELOPEN|R03-DELOPEN-SAY) \|.*\| PASS \|" "$OUT/results.md" || true)
+  if [ "$reds" = 4 ] && [ "$green" = 0 ]; then
+    echo "TREE_NOOP=1: all four R03 rows went red and none passed, which is what this leg asks for"; exit 0
   fi
-  echo "QA CONTROL FAILED: $reds of the three R03 rows went red and $green row(s) still passed - a row that still"
+  echo "QA CONTROL FAILED: $reds of the four R03 rows went red and $green of them still passed - a row that still"
   echo "passes on the tree-noop build cannot go red on the bug it claims to catch"
   grep "| PASS |" "$OUT/results.md" || true
   exit 1
