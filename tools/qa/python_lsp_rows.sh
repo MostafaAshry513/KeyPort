@@ -407,12 +407,15 @@ row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | 
 # file this row had just pushed, not a formatter that changed an already-formatted file.
 ctrl w; sleep 2
 openfix fmt; goto 11; sleep 1
+# The tab the row is about to read, printed so a close that did not take is visible in one dispatch instead of
+# two: if the buffer is still PY6's document, this reads the tab the app kept rather than the one it opened.
+T6C=$(texts py6c0 >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/py6c0.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
 B6C=$(catfile); printf '%s\n' "$B6C" > "$OUT/py6c-before.py"
 ashift f; sleep 6
 ctrl s; sleep 4
 F6C=$(catfile); printf '%s\n' "$F6C" > "$OUT/py6c-after.py"
 res PY6C "the control: an already-formatted file, Alt+Shift+F + Ctrl+S leaves it byte-identical ($(printf '%s' "$F6C" | wc -c | tr -d ' ') bytes, before $(printf '%s' "$B6C" | wc -c | tr -d ' '))" \
-  "$(py6c_ok "$B6C" "$F6C")" "py6c-before.py py6c-after.py"
+  "$(py6c_ok "$B6C" "$F6C")" "py6c-before.py py6c-after.py; tab: ${T6C:-none}"
 
 # ===== PY7: the first language request after a cold start answers (server warm-up). =====
 markl; openfix; goto 1; right; right; right; right; sleep 1
