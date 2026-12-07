@@ -54,6 +54,29 @@ OUT=/tmp
 f18_case '^zzznothere$' 0 none -
 ok "a missing token reds the case" 0 "$FC_OK"
 bad "a missing token says so" fixture-line-not-found "$FC_V"
+# 12. the rows that press a fixture line by NUMBER check first that the line still holds what their text says, so a
+#     fixture edit that adds or removes a line above them reds them with the line they actually read instead of
+#     typing into a different line and redding with a message that names the wrong cause.
+ATD=/tmp/atlinefx.$$; mkdir -p "$ATD"; OUT=$ATD
+printf 'first\nsecond\n\ntarget line\n' > "$OUT/dev-br.js"
+AL=1; AV=; aland 4 "^target line\$"
+ok "a line that still matches passes the pre-check" 1 "$AL"
+ok "and the pre-check says which line it read" "line 4 is <target line>" "$AV"
+AL=1; AV=; aland 2 "^target line\$"
+ok "a line that moved reds the pre-check" 0 "$AL"
+bad "and it names the line it found instead" 'line 2 is <second>, not <^target line$>' "$AV"
+AL=1; AV=; aland 3 empty
+ok "an empty scratch line passes the empty pre-check" 1 "$AL"
+AL=1; AV=; aland 2 empty
+ok "a scratch line that is no longer empty reds" 0 "$AL"
+bad "and it says what is there" 'line 2 is <second>, expected it empty' "$AV"
+AL=1; AV=; aland 9 "^target line\$"
+ok "a line past the end of the device copy reds" 0 "$AL"
+bad "and it says the line is missing" 'line 9 is past the end of the device copy' "$AV"
+AL=1; AV=; aland 4 "^target line\$"; aland 3 empty
+ok "two addresses in one row fold into one verdict" 1 "$AL"
+ok "and both lines are reported" "line 4 is <target line>; line 3 is still empty" "$AV"
+rm -rf "$ATD"
 rm -f "$FX"
 
 # 12. the detail a case demands: a dash must stay a dash. Passing it through as at=<line>:- is how the first run of
