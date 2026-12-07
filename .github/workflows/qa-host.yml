@@ -34,17 +34,6 @@ jobs:
       - name: Workflow lint self-test
         run: python3 tools/qa/wf_lint.py --self-test
 
-      # A matrix entry whose ref names a branch is skipped silently on every other tree: the row stops
-      # existing, the job stays green, and nothing says a row was lost. Red when an entry could run here and
-      # is held anyway, and red when an entry with no ref names a file this tree does not carry.
-      - name: No row is held on a tree that carries it
-        run: python3 tools/qa/ref_lint.py
-
-      # The lint's own control: a stale ref, a landmine, an unreadable entries block and a file with no
-      # matrix must all come back red, or this is another check that cannot fail.
-      - name: Ref lint self-test
-        run: python3 tools/qa/ref_lint.py --self-test
-
       # A script that fails its own job on a FAIL row cannot serve a mutation leg: the job dies at the script's exit
       # before the assert can rule on whether the red was the right red (GATE 20, run 47741286641).
       - name: No row script fails its own job on a FAIL row
@@ -134,3 +123,22 @@ jobs:
       # writes nothing - the control that keeps this from passing on any census at all.
       - name: Census evidence self-test
         run: python3 tools/qa/census_evidence_selftest.py
+
+      # LAST ON PURPOSE. This lint can be red for a reason that is not this branch's code - an entry naming a tree
+      # other than the one being read - and while it ran third that red killed the eighteen checks behind it before
+      # any of them ran: run 47749959085 on 9b2ff8527 died here and python_lsp_selftest never executed. A red in one
+      # check must not hide the verdict of twelve others. The job still fails on it; it just fails after the rest
+      # have spoken.
+      #
+      # TREE_REF is the branch being read. On a pull_request, GITHUB_REF_NAME is "123/merge", so head_ref is used.
+      # An entry naming this tree runs here and is not stale; one naming another tree, with its files present, is
+      # still the landing defect (ref_lint --self-test proves both directions).
+      - name: No row is held on a tree that carries it
+        env:
+          TREE_REF: ${{ github.head_ref || github.ref_name }}
+        run: python3 tools/qa/ref_lint.py
+
+      # The lint's own control: a stale ref, a landmine, an unreadable entries block and a file with no
+      # matrix must all come back red, or this is another check that cannot fail.
+      - name: Ref lint self-test
+        run: python3 tools/qa/ref_lint.py --self-test
