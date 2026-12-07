@@ -155,6 +155,42 @@ tree you claim, the artifact holding the row. Every check in this file that fail
 reported success about work it had not done. Read the object, and when the tool cannot show it, the absence is the
 finding.
 
+## 13. A dump is not evidence until it is proved newer than the question
+`uiautomator dump` writes `/sdcard/u.xml` and leaves the previous file in place when it fails, which is what happens right
+after a restart while the app is still coming up. The row scripts here call it the same way - `dump() { adb shell
+uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml"; }` - discarding the
+command's output and its exit status, then reading the file. Measured on this tree: 49 scripts define that helper, 50
+carry that line (the extra is `tap_text` in `run_f01_f22.sh`, which dumps inline), 0 check the exit status or the
+resulting file, and 0 compare hashes. dev B's R-ENC-16LE-RESTORE run hit it: two dumps that had to differ came back
+byte-identical, and every post-restart row was certifying a screen from before the kill. Because the path is shared by
+every script, a failed dump can return the previous row's screen too, which is the same defect with a longer memory. A
+check must be able to show its evidence is not older than the question: prove the dump succeeded, or that the file
+changed, or that the dump carries a value only the new screen has, before any row asserts on what is in it. The failure
+this meets most often is not a stale file at all: across 56 dumps in five legs, every failure was a cold-start dump that
+returned "null root node returned by UiTestAutomationBridge", exited 0 and wrote nothing, and every one of them recovered
+by the third attempt. An empty file that exits 0 is the same defect with better manners - the row reads nothing and calls
+it a screen.
+
+A fresh dump is still not enough when the row asserts an absence, or a string that was already true before the action. A
+row that says "no error dialog appeared" is making a claim about a screen it cannot prove was after the tap, and a row
+that says "the tab is still open" passes on a tab that never closed. The verdict has to rest on a fact that could not
+exist before the action: assert the transition (`2 -> 0` markers, `LF -> CRLF` in the status line, the dirty dot
+appearing and then clearing), or conjoin a line the action itself writes - a logcat line with the action's own id, a
+counter the app increments on that path - so the assertion and the proof of the action are the same observation. The
+hardest case is a row whose correct behaviour leaves the screen identical across the action, such as a restart that
+keeps the label it was supposed to keep: there is nothing on the screen to differ, so anchor on the process instead. The
+pid plus field 22 of `/proc/<pid>/stat`, its start time in ticks since boot, cannot exist before the action and does not
+come from the screen at all; read the pair before and after, and the row has proved it looked at the new process rather
+than a screen that outlived the old one. Where none of this is possible, the row reports NO-SIGNAL and says which fact
+it could not establish, rather than passing on a screen that would have looked the same without the feature.
+
+A wait condition is a dump too, and this rule applies one layer up. `fresh()` in the row scripts waits for the editor by
+grepping a dump for the state it expects. With a stale dump the wait is satisfied by the pre-restart screen, returns at
+once, and hands the next three rows an app that has not booted - so a wait whose condition an older screen can satisfy is
+not a wait. Prove the dump fresh first and only then look for the condition in it; the freshness proof comes before the
+content check, never after it. If the condition is still absent when the bounded wait runs out, the row is NO-SIGNAL and
+names the state it never saw, not green.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
