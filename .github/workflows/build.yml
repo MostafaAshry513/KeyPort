@@ -397,9 +397,15 @@ jobs:
           # under the branch when main's BOM commit added three methods to that class - HotMetaEncTest reports eight
           # now, not five, and 465 + 3 = 468. That is exactly what this equality is for: the gate refuted a derived
           # constant on the first tree it saw, and the tree's own measurement is what the constant now states.
-          # 472 IS THE MERGE BY THE SAME DERIVATION: main's measured 468 plus the four @Test methods LspRenamePlanTest
-          # declares, counted from the branch's own file. Same check: the first run on this tree.
-          EXPECTED_TESTS = 472
+          # 473 IS MEASURED, NOT DERIVED, AND THE DERIVATION IT REPLACES WAS WRONG BY ONE. It said 472: main's
+          # measured 468 plus the four @Test methods LspRenamePlanTest declares. Run 47759681772, the first build on
+          # the merged tree, reported 473 in 79 classes with 0 failing - classes right, tests one short - and the
+          # per-class XMLs against main's 47758586516 say where: LspRenamePlanTest 4 (as derived) and PureLogicTest
+          # 27 against main's 26. The branch added lspOutcomeSaveLineNamesWhatItWrote to PureLogicTest and the
+          # derivation counted only the new class. So the number is now the run's own count, and the arithmetic that
+          # gets there is stated with its population rather than trusted: 468 measured on main + 4 in the new class
+          # + 1 added method = 473.
+          EXPECTED_TESTS = 473
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
