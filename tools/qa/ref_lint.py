@@ -185,13 +185,19 @@ def yaml_matrix_refs(text):
     return out
 
 
-def lint_file(path, root):
-    """Return (entries_seen, holds, defects) for one file. Holds and defects are strings."""
+def lint_file(path, root, tree_ref=''):
+    """Return (entries_seen, holds, defects, on_this_tree) for one file. Holds and defects are strings.
+
+    [tree_ref] is the branch this tree is. An entry whose ref IS that branch is not stale: it names this tree, so a
+    dispatch here keeps it and the row runs. Without it the lint judged every tree as if it were main and reported a
+    branch's own entries as stale refs - the check could not see its own subject, and on 9b2ff8527 that red killed
+    the eighteen checks behind it in the same job before any of them ran.
+    """
     text = open(path, encoding='utf-8', errors='replace').read()
     blocks = entries_blocks(text)
     declared = declared_holds(text)
     used = set()
-    seen, holds, defects = 0, [], []
+    seen, holds, defects, here = 0, [], [], 0
 
     for block_line, items in blocks:
         if items == 'derived':
@@ -227,6 +233,14 @@ def lint_file(path, root):
             named += [p for p in patches.split(',') if p.strip()]
             present = [f for f in named if os.path.exists(os.path.join(root, f))]
             missing = [f for f in named if f not in present]
+            if not missing and tree_ref and ref == tree_ref:
+                # This entry names the tree it is being read on: it runs here, so there is nothing to hold and
+                # nothing stale. Counted so the line below says how many rows this tree owns. A HOLDS declaration
+                # for it is marked used rather than reported: that note is about the OTHER tree (on main this row
+                # is the one whose row() inverts), and the entry it describes still exists.
+                here += 1
+                used.add((script, patches.strip()))
+                continue
             if not missing:
                 key = (script, patches.strip())
                 if key in declared:
@@ -254,23 +268,24 @@ def lint_file(path, root):
             '%s:%d a YAML matrix row carries ref: %s. A YAML row cannot hold a row the way '
             'a python entry can, so this filter hides a row with no count beside it' % (path, line, value))
 
-    return seen, holds, defects
+    return seen, holds, defects, here
 
 
-def lint_paths(paths, root):
-    seen, holds, defects = 0, [], []
+def lint_paths(paths, root, tree_ref=''):
+    seen, holds, defects, here = 0, [], [], 0
     for p in paths:
-        s, h, d = lint_file(p, root)
+        s, h, d, t = lint_file(p, root, tree_ref)
         seen += s
         holds += h
         defects += d
-    return seen, holds, defects
+        here += t
+    return seen, holds, defects, here
 
 
 def selftest():
     cases = []
 
-    def run(files, root=None):
+    def run(files, root=None, tree_ref=''):
         """Write files {name: text} into a temp dir, lint them, return (rc, out)."""
         d = tempfile.mkdtemp()
         paths = []
@@ -285,7 +300,7 @@ def selftest():
                 full = os.path.join(d, rel)
                 os.makedirs(os.path.dirname(full), exist_ok=True)
                 open(full, 'w', encoding='utf-8').write('')
-        seen, holds, defects = lint_paths(paths, d)
+        seen, holds, defects, _here = lint_paths(paths, d, tree_ref)
         if seen == 0 and not defects:
             return 2, 'reached no matrix entries'
         return (1 if defects else 0), '\n'.join(holds + defects)
@@ -382,6 +397,18 @@ def selftest():
     cases.append(('a widened matrix is not read as an unreadable one',
                   rc == 1 and 'does not read' not in out and 'stale ref' in out, out))
 
+    # THE TREE'S OWN REF. An entry that names the branch it is read on is not stale - it runs there - and one that
+    # names a different branch while its files are here is still the landing defect. Both directions, or the first
+    # case would be a hole rather than a reading.
+    rc, out = run({'control_matrix.py': wf}, root=['tools/qa/a_rows.sh', 'tools/qa/b_rows.sh',
+                                                   'tools/qa/mutations/b.patch'], tree_ref='kp-b-rows')
+    cases.append(('an entry naming the tree it is read on is not stale',
+                  rc == 0 and 'stale ref' not in out, out))
+    rc, out = run({'control_matrix.py': wf}, root=['tools/qa/a_rows.sh', 'tools/qa/b_rows.sh',
+                                                   'tools/qa/mutations/b.patch'], tree_ref='kp-other-branch')
+    cases.append(('an entry naming another tree, with its files here, is still a stale ref',
+                  rc == 1 and 'stale ref' in out, out))
+
     bad = 0
     for name, ok, out in cases:
         print('%-4s %s' % ('PASS' if ok else 'FAIL', name))
@@ -401,6 +428,14 @@ def main(argv):
         i = args.index('--root')
         root = args[i + 1]
         del args[i:i + 2]
+    # The tree's own ref. In Actions GITHUB_REF_NAME is the branch or tag; --ref overrides it for a local run on a
+    # checkout of another branch. Empty means "judge every ref as foreign", which is what main wants and what this
+    # lint assumed for every tree before it could see this.
+    tree_ref = (os.environ.get('TREE_REF') or os.environ.get('GITHUB_REF_NAME') or '').strip()
+    if '--ref' in args:
+        i = args.index('--ref')
+        tree_ref = (args[i + 1] if i + 1 < len(args) else '').strip()
+        del args[i:i + 2]
     paths = args or sorted(glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml'))
     if not args:
         # The control matrix moved out of the workflow and into a script, and it is still the thing this lint is
@@ -412,13 +447,16 @@ def main(argv):
     if not paths:
         print('ref_lint: no workflow files found; a lint that reads nothing is not a pass')
         return 2
-    seen, holds, defects = lint_paths(paths, root)
+    seen, holds, defects, here = lint_paths(paths, root, tree_ref)
     for h in holds:
         print(h)
     for d in defects:
         print(d)
-    print('%d file(s), %d matrix entries, %d with a ref (%d hold(s)), %d defect(s)'
-          % (len(paths), seen, len(holds) + len([d for d in defects if 'stale ref' in d]), len(holds), len(defects)))
+    print('%d file(s), %d matrix entries, %d with a ref (%d hold(s), %d on this tree), %d defect(s)'
+          % (len(paths), seen, len(holds) + len([d for d in defects if 'stale ref' in d]), len(holds), here,
+             len(defects)))
+    if tree_ref:
+        print('ref_lint: this tree is %r; an entry naming it runs here and is not stale' % tree_ref)
     if seen == 0 and not defects:
         print('ref_lint: no matrix entries reached in %d file(s); the parser is looking at nothing'
               % len(paths))

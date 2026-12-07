@@ -442,11 +442,11 @@ when it is stale.
 | PY4C | python_lsp_rows.sh | 466 | asserting | - | - |
 | PY5 | python_lsp_rows.sh | 476 | asserting | - | - |
 | PY6 | python_lsp_rows.sh | 485 | asserting | - | - |
-| PY6C | python_lsp_rows.sh | 499 | asserting | - | - |
-| PY6C | python_lsp_selftest.sh | 129 | asserting | - | - |
-| PY6C | python_lsp_selftest.sh | 133 | asserting | - | - |
-| PY7 | python_lsp_rows.sh | 508 | asserting | - | - |
-| PYCTL | python_lsp_rows.sh | 513 | control | - | LSP_OFF |
+| PY6C | python_lsp_rows.sh | 502 | asserting | - | - |
+| PY6C | python_lsp_selftest.sh | 146 | asserting | - | - |
+| PY6C | python_lsp_selftest.sh | 150 | asserting | - | - |
+| PY7 | python_lsp_rows.sh | 511 | asserting | - | - |
+| PYCTL | python_lsp_rows.sh | 520 | control | - | LSP_OFF |
 | QP1 | qa_touch.sh | 515 | asserting | - | - |
 | R-ENC | restore_enc_rows.sh | 213 | manual | - | - |
 | R-ENC | restore_enc_rows.sh | 215 | manual | - | - |
