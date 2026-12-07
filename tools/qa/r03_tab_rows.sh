@@ -47,6 +47,10 @@ crashed(){
 resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+# res wants the string 1 for PASS. A verdict helper's exit status is 0 for ok, so handing $? to res marks every
+# passing row FAIL and every failing row PASS: on 2026-12-07 all three R03 rows read inverted, R03-TABRENAME and
+# R03-EXPAND showing every printed fact satisfied with FAIL beside them. One conversion, named, used by all three.
+okflag() { [ "$1" = 0 ] && echo 1 || echo 0; }
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -144,7 +148,7 @@ grep -q 'Rename to' "$OUT/p-ren.xml" && grep -q 'fa\.txt' "$OUT/p-ren.xml"; PR=$
 clearq; txt fb.txt; key enter; sleep 4
 texts tab-after > "$OUT/tab-after.txt"; shot tab-after
 OUTV=$(python3 "$C" rename "$OUT/tab-before.txt" "$OUT/tab-after.txt" fa.txt fb.txt kptree 2>&1); V=$?
-OK=$V; [ "$PR" = 0 ] || OK=0
+OK=$(okflag "$V"); [ "$PR" = 0 ] || OK=0
 res R03-TABRENAME "renaming an open file updates its tab: the old name is gone from the screen and the tab is still there" "$OK" \
   "prompt named fa.txt: $([ $PR = 0 ] && echo yes || echo no); $OUTV"
 
@@ -155,7 +159,7 @@ texts exp-before > "$OUT/exp-before.txt"; shot exp-before
 adb shell touch $D/fd2.txt; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/fd2.txt >/dev/null 2>&1; sleep 1
 focus_tree; key r; sleep 3
 texts exp-after > "$OUT/exp-after.txt"; shot exp-after
-OUTV=$(python3 "$C" expand "$OUT/exp-before.txt" "$OUT/exp-after.txt" sub.txt fd2.txt 2>&1); OK=$?
+OUTV=$(python3 "$C" expand "$OUT/exp-before.txt" "$OUT/exp-after.txt" sub.txt fd2.txt 2>&1); OK=$(okflag "$?")
 res R03-EXPAND "r refreshes the tree without collapsing the folder that was expanded" "$OK" "$OUTV"
 
 # ===== R03-DELOPEN: deleting an open file keeps its tab and says so =====
@@ -170,7 +174,7 @@ txt y; key enter; sleep 4
 texts del-after > "$OUT/del-after.txt"; shot del-after
 OUTV=$(python3 "$C" delopen "$OUT/del-after.txt" fd.txt 2>&1); V=$?
 GONE=$(ondisk $D/fd.txt)
-OK=$V; [ "$PD" = 0 ] || OK=0; [ "$GONE" = 0 ] || OK=0
+OK=$(okflag "$V"); [ "$PD" = 0 ] || OK=0; [ "$GONE" = 0 ] || OK=0
 res R03-DELOPEN "deleting an open file keeps its tab and the editor keeps its caret" "$OK" \
   "prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
 # The app's message is an Android toast, and a toast is not in the accessibility tree, so "it says so" cannot be
