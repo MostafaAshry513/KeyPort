@@ -70,7 +70,14 @@ PYF
 openfix() { # file  expected-state  dump-suffix
   if [ "${OPEN_OFF:-0}" = 1 ] && [ -z "$3" ]; then echo "NOFILE 0"; return; fi
   local r=0
-  saf_open "$1" 4; adb shell input tap 400 700; sleep 1
+  # OPEN_FAIL_ONCE=1 makes the FORWARD open fail on purpose - no open at all - so the retry path below has to fix it and
+  # the row must report "open retries: 1". A retry that has never fired is a retry nobody has seen work, and this is the
+  # deterministic way to see it instead of waiting for the picker to hang.
+  if [ "${OPEN_FAIL_ONCE:-0}" = 1 ] && [ -z "$3" ]; then
+    : # the forced failure: leave the start screen, so the state below cannot match and the retry has to open for real
+  else
+    saf_open "$1" 4; adb shell input tap 400 700; sleep 1
+  fi
   dump "e19f$3" >/dev/null; local st; st=$(EOLSTATE "$OUT/e19f$3.xml")
   if [ "$st" != "$2" ]; then
     r=1
