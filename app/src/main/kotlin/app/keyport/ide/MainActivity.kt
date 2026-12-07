@@ -4677,6 +4677,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             //
             // The read happens on this thread, not on the UI thread, and only when there is a baseline hash to compare
             // against: with no baseline the timestamp branch decides and reading the file would prove nothing.
+            //
+            // NOT ATOMIC, AND SAYING SO ON PURPOSE. Another process can write the file between this read and the write
+            // below on any OS, and DocumentsContract offers no compare-and-swap to close that. What this buys is that
+            // the window is microseconds of straight-line code on one thread instead of a decision taken on the UI
+            // thread and a write issued later on another. A reader who sees a compare and a write in one function will
+            // assume it is atomic; it is not, and moving either half to another thread reopens the window this guard
+            // exists to close.
             val currentBytes = if (recordedHash != null) runCatching { contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) } }.getOrNull() else null
             val currentHash = currentBytes?.let { ContentHash.of(it) }
             val currentSize = currentBytes?.size ?: 0
