@@ -192,6 +192,23 @@ jobs:
         if: always() && !inputs.rows
         run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
 
+      # fix_open=0 must never be dispatched on main. main is where the gate runs, and a control leg that greens
+      # there is a green nobody can tell apart from fold coverage.
+      - name: "Refuse a control leg on main"
+        if: always() && inputs.fix_open == '0' && github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::fix_open=0 is the NO-SIGNAL control leg. It exercises the fallback and is NOT fold coverage; it must not run on main."
+          exit 1
+
+      # THE CONTROL LEG'S ACCEPTANCE, and the reason the leg is evidence rather than a green job: 18 NO-SIGNAL
+      # rows and 2 FAIL would have gone green and told nobody. Every row fold_rows.sh declares has to be in the
+      # ledger as NO-SIGNAL, with zero PASS and zero FAIL; the declared set is the population, read from the
+      # script, so a run that emitted half the rows cannot satisfy it. Only the control leg runs this - a gate
+      # run never sets fix_open=0, and the step above refuses it on main.
+      - name: "Control leg: every declared row says NO-SIGNAL, none passed, none failed"
+        if: always() && inputs.fix_open == '0'
+        run: python3 tools/qa/control_assert.py --results split-out/results.md --expect nosignal:fold_rows.sh
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -202,7 +219,12 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '## KeyPort Fold QA'; echo; echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## KeyPort Fold QA'; echo
+            if [ "${{ inputs.fix_open }}" = "0" ]; then
+              echo '**CONTROL RUN - KP_FIX_OPEN=0. The all-files grant and the open chain were skipped on purpose, so every FOLD row must read NO-SIGNAL. This run exercises the fallback: it is NOT fold coverage and must never be read as a fold verdict.**'
+              echo
+            fi
+            echo "APK from build run ${{ steps.dl.outputs.run }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
 
   # 4 shards, tested shape: do NOT raise the concurrency (max-parallel) past the shard count.
   # Every shard is its own runner VM with its own emulator; on a starved runner fleet the emulator
