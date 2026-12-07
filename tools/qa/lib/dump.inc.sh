@@ -11,6 +11,17 @@
 #   restart, was byte-identical to r16pre.xml taken before the kill (md5 68b5be9d9f3e6ebea5abb1a84de1b0b0), and r2.xml was
 #   identical to r1.xml. Every post-restart assertion in that run was certifying an image of the past.
 #
+#   Call sites are not countable by pattern: three filters on 317682a gave 46, 88 and 28, because a call whose artifact is
+#   read on a later line and a call whose pipe runs over two lines each fall out of a different one. So the population here
+#   is script-level, not a call-site census - and a call-site census waits for this helper's own dump-stats.txt, which counts
+#   every call it makes.
+#
+# MIGRATION
+#   Replace the script's own dump() with `. "$(dirname "$0")/lib/dump.inc.sh"` and leave the call sites alone - they pipe
+#   the same content they always did. Then delete the local definition. A script that keeps a bare `uiautomator dump` call
+#   still looks correct and is still wrong: it reads whatever is on the device, which may be the previous row's screen.
+#   After the change `grep -n 'uiautomator dump' <script>` returns nothing but this include.
+#
 # WHAT IT GUARANTEES
 #   A dump either returns the screen as it was when dump() was called, or returns nothing with a non-zero status and a
 #   reason naming what failed. It cannot return an older image: the device file is deleted before every attempt, the local
@@ -23,6 +34,9 @@
 #   dump_to NAME     the same, without printing: for callers that only want the file
 #   dump_reason      why the last dump failed, empty after a success
 #   dump_stats       "dumps=N retries=R failures=F" for the run summary
+#   dump_row ID      names the row the following dumps belong to. $OUT/dump-stats.txt carries one line per dump -
+#                    row=... dump=... outcome=ok|FAIL attempts=N retries=R reason=... - so a failure is attributed to the
+#                    row that broke, not to the run. Defaults to the dump's own name, which in this tree is usually the row id.
 #   Printing the content rather than the path keeps every existing call site working - `texts` pipes the old helper's
 #   output - so adopting this is a source line, not a rewrite of forty-nine scripts.
 #
@@ -44,6 +58,7 @@ DUMP_ATTEMPTS=${DUMP_ATTEMPTS:-5}
 DUMP_SETTLE=${DUMP_SETTLE:-1}
 DUMP_DEVICE_PATH=${DUMP_DEVICE_PATH:-/sdcard/u.xml}
 DUMP_REASON=
+DUMP_ROW=${DUMP_ROW:-}
 DUMP_TOTAL=0
 DUMP_RETRIES=0
 DUMP_FAILURES=0
@@ -51,11 +66,15 @@ DUMP_FAILURES=0
 dump_reason() { printf '%s\n' "$DUMP_REASON"; }
 dump_stats()  { printf 'dumps=%d retries=%d failures=%d\n' "$DUMP_TOTAL" "$DUMP_RETRIES" "$DUMP_FAILURES"; }
 
+dump_row() { DUMP_ROW=$1; }
+
 _dump_log() { # name outcome attempts
   [ -n "${OUT:-}" ] || return 0
-  local f=${DUMP_STATS:-$OUT/dump-stats.txt}
+  local f=${DUMP_STATS:-$OUT/dump-stats.txt} why=${DUMP_REASON:-ok}
   mkdir -p "$(dirname "$f")" 2>/dev/null || true
-  { printf '%s %s attempts=%s retries=%s\n' "$1" "$2" "$3" "$(( $3 - 1 ))" >> "$f"; } 2>/dev/null || true
+  # One line per dump, naming the row: a stats file that only totals a run cannot say which row a failure broke.
+  { printf 'row=%s dump=%s outcome=%s attempts=%s retries=%s reason=%s\n' \
+      "${DUMP_ROW:-$1}" "$1" "$2" "$3" "$(( $3 - 1 ))" "${why// /_}" >> "$f"; } 2>/dev/null || true
 }
 
 dump() { # NAME

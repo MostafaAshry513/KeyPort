@@ -56,7 +56,7 @@ pass=0; fail=0
 run() { # mode name [hidekb]
   OUTDIR=$tmp/out-$2; mkdir -p "$OUTDIR"
   HIDEKB=${3:-}
-  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 HIDEKB=$HIDEKB \
+  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 HIDEKB=$HIDEKB DUMP_ROW=${4:-} \
     bash -c '
       . "$1"
       if [ -n "$HIDEKB" ]; then hidekb() { echo ran >> "$OUT/hidekb.txt"; }; fi
@@ -79,9 +79,11 @@ check() { # name condition
     echo "     rc=$rc reason=$REASON stats=$STATS"; echo "     printed=$(printf '%s' "$PRINTED" | head -c 120)"; fi
 }
 
-prep ok; run ok ok
+prep ok; run ok ok "" SB1a
 check 'a real dump succeeds, prints the screen and writes it' \
   '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -z "$REASON" ] && grep -q "dumps=1 retries=0 failures=0" <<< "$STATS"'
+check 'the stats line names the row, so a failure is attributable' \
+  'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 reason=ok$" "$OUTDIR/dump-stats.txt"'
 
 prep failcmd; run failcmd failcmd
 check 'a dump command that fails is a failure, prints nothing, leaves an empty file' \
@@ -94,6 +96,8 @@ check 'a dump that exits 0 and writes nothing is a failure' \
 prep stale; run stale stale
 check 'a stale device file that survives the delete is a failure, and the pre-kill screen is never returned' \
   '[ "$rc" = 1 ] && grep -q "older than the request" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ] && ! grep -q "BEFORE THE KILL" <<< "$PRINTED"'
+check 'the failure line names the row and the reason it failed' \
+  'grep -q "^row=probe dump=probe outcome=FAIL attempts=3 retries=2 reason=the_dump_is_older_than_the_request" "$OUTDIR/dump-stats.txt"'
 
 prep slow; run slow slow
 check 'a dump that fails once then succeeds is a success that reports the retry' \
