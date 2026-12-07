@@ -77,21 +77,42 @@ jobs:
           # A dispatch runs only the entries written for its own ref, so a main dispatch cannot be judged by
           # a branch's files and a branch dispatch cannot quietly skip one of its own entries.
           entries = [
-            ('python_lsp_rows.sh', '', '', '', ''),
-            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', ''),
+            # green:8 - PY0 through PY7 on a tree that carries the caret fix (a08d1687). The script gates itself:
+            # FAIL exits 1, and NO-SIGNAL/INVALID/PRECONDITION exit 2, so this column is a floor under a run that
+            # already refuses to call a row that measured nothing a pass.
+            ('python_lsp_rows.sh', '', '', '', '', 'green:8'),
+            # red:2 - the seven F14 rows go red on the LSP-off build and PY0 and PYCTL still pass, which is PYCTL's
+            # whole claim: every row that passed on the healthy build reds here. The rows no longer invert their own
+            # verdicts under the guard (they did, which made this leg's results.md all PASS and invisible to this
+            # column), so the reds are real rows.
+            ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', '', 'red:2'),
+            # red:6 is a FLOOR, and the number is smaller than the truth on purpose. PY4 must red (the mutation
+            # applies one edit of the rename plan) and PY0, PY1, PY5, PY6, PY6C, PY7 must still pass. What the floor
+            # cannot say is that PY2, PY2N and PY3 ALSO red on this ref for a row defect - it predates the caret fix
+            # a08d1687 - so this leg's red count is not attributable to the mutation alone. Re-cutting the ref from
+            # main is what makes a precise number possible; until then the floor is what is true.
             ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
              'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists',
-             'kp-dev-e-f14-rows-seam'),
+             'kp-dev-e-f14-rows-seam', 'red:6'),
+            # red:7 - PY6C is the row the mutation must red (it rewrites a file that needs no formatting); PY2, PY2N
+            # and PY3 red here for the same pre-caret-fix row defect as the entry above, which is why the floor is a
+            # floor and not a claim.
             ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
              'the mutation changes what PY6C measures; no row is inverted, so no guard exists',
-             'kp-dev-e-f14-rows-seam'),
+             'kp-dev-e-f14-rows-seam', 'red:7'),
             ('r05_copy_rows.sh', '', '', '', ''),
             ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', ''),
-            ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows'),
-            ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
-             'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
-             'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
-             'kp-r03-tab-rows'),
+            # green:3, not 4. The script emits four rows but R03-DELOPEN-SAY is a resm row - MANUAL, because a
+            # toast is not in the accessibility tree - and this column counts PASS rows. A 4 here would be a floor
+            # the leg can never meet.
+            ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows', 'green:3'),
+            # red:0 - all three measured rows must red and none may pass: treeRename and treeDelete return early and
+            # refresh drops the expanded set, so R03-TABRENAME, R03-EXPAND and R03-DELOPEN all go red, and the fourth
+            # row is MANUAL rather than PASS. TREE_NOOP=1 is the guard the script reads: the patch inverts nothing, so
+            # the guard is not there to flip a verdict but to let this leg pass on the three reds it exists to
+            # produce instead of exiting 1 on its own success.
+            ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', 'TREE_NOOP=1', '',
+             'kp-r03-tab-rows', 'red:0'),
             # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
             # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
             # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
