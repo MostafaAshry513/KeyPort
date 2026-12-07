@@ -109,30 +109,48 @@ ENTRIES = [
     ('pty_rows.sh', '', '', '', '', 'green:16'),
     ('r05_copy_rows.sh', '', '', '', '', 'green:1'),
     ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', '', 'red:1'),
-    # The named form, and the reason it exists: a count cannot say that R03-DELOPEN-SAY is a MANUAL row. green:3
-    # states three PASS rows and says nothing about the fourth, so a run where the MANUAL row started failing would
-    # still be green; naming all four says what the leg means. A row named here and never written is a defect, which
-    # is the other thing a count cannot notice.
+    # The named form, and the reason it exists: a count cannot say what each row is supposed to do. green:3 states
+    # three PASS rows and says nothing about the fourth; naming all four says what the leg means. A row named here
+    # and never written is a defect, which is the other thing a count cannot notice.
+    # R03-DELOPEN-SAY is named PASS from 006a918 on: it was a resm (MANUAL) until the app's post-delete sentence
+    # turned out to be the editor's status line and therefore in the accessibility tree. A row that moves from MANUAL
+    # to an assertion has to move here too, or this entry would keep excusing a row that now has a verdict.
     # The branch landed, so the hold is gone: the ref named kp-r03-tab-rows while the script was only there.
     # Leaving it would make control_matrix skip the leg on every main dispatch and nothing would fail.
     ('r03_tab_rows.sh', '', '', '', '',
-     'rows:R03-TABRENAME=PASS,R03-EXPAND=PASS,R03-DELOPEN=PASS,R03-DELOPEN-SAY=MANUAL'),
+     'rows:R03-TABRENAME=PASS,R03-EXPAND=PASS,R03-DELOPEN=PASS,R03-DELOPEN-SAY=PASS'),
     # THE NAME IS ABOUT THE TREE OPERATIONS, NOT THE PATCH. tree-noop makes rename, delete and refresh do nothing;
     # it changes three real things (two early returns and an emptied expanded set), and a patch that changed nothing
     # would be the rename-half mistake again - an identity mutation whose green reads as evidence. rename-half cost
     # us a night, so the name that reads like a no-op says what it is here.
-    # red:0, AND ITS DERIVATION. The leg's table is four rows: three measured (R03-TABRENAME, R03-EXPAND and
-    # R03-DELOPEN, each a res) and one MANUAL (R03-DELOPEN-SAY, a resm, which writes MANUAL unless the app died or
-    # crashed). The mutation reds each measured row directly, so the build produces 3 FAIL, 0 PASS and 1 MANUAL,
-    # and the script's own TREE_NOOP guard states the same population before the assert ever sees it: reds=3 and
-    # green=0, or it exits 1 with "a row that still passes on the tree-noop build cannot go red on the bug it
-    # claims to catch". red:0 is the count that says exactly that, and it is the only count that does: red:3 would
-    # pass a leg where one measured row stayed green and the other three red, which is the shape this mutation
-    # exists to make impossible.
-    ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
-     'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
-     'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
-     '', 'red:0'),
+    # red:0, AND ITS DERIVATION. The leg's table is four rows and all four are measured from 006a918 on: R03-TABRENAME,
+    # R03-EXPAND, R03-DELOPEN and R03-DELOPEN-SAY, each a res. The mutation reds each of them directly - the fourth
+    # follows the third, because a build that does not delete cannot say that it deleted and kept the tab - so the
+    # build produces 4 FAIL and 0 PASS, and the script's own TREE_NOOP guard states the same population before the
+    # assert ever sees it: reds=4 and green=0, or it exits 1 with "a row that still passes on the tree-noop build
+    # cannot go red on the bug it claims to catch". red:0 is the count that says exactly that, and it is the only
+    # count that does: red:3 would pass a leg where one row stayed green and the other three red, which is the shape
+    # this mutation exists to make impossible.
+    # THE EXPECT IS NAMED, and it had to become named. red:0 means every measured row in the results file must red,
+    # and that was true when this script was four rows all about the tree. It has two rows about the all-files
+    # permission flow above them now (AF-FIRSTOPEN, AF-FIRSTOPEN-EXPLAIN), and the tree-noop mutation does not touch
+    # that flow: on run 47887574141 all four R03 rows went red exactly as claimed and the leg still failed with
+    # "2 row(s) still passed", which is a true statement about the file and a false one about the mutation. Naming all
+    # six says the whole table: the four tree rows red, and the two permission rows stay green - so a mutation that
+    # broke the build broadly would red them and fail this leg.
+    # THE GUARD IS TREE_NOOP=1, and it is not there to invert anything. The patch reds each row directly, so no
+    # inversion is needed - but this script ends on "if grep -q '| FAIL |' results.md; then exit 1", which is right
+    # for a gate and fatal for a mutation leg: the job dies at the script's exit before control_assert can rule on
+    # whether the reds were the right reds. Run 47889759406 is that: the rows came back exactly as this entry names
+    # them (four FAIL, two PASS) and the leg failed with "The process '/usr/bin/sh' failed with exit code 1".
+    # TREE_NOOP=1 makes the script pass only when all four R03 rows red and none of them passes, which is the same
+    # claim this entry states, checked one layer down before the assert sees it.
+    # The patch itself: three hunks, one per row (treeRename early return, treeDelete early return, refresh drops
+    # the expanded set); each reds its own row directly, so there is nothing to invert - the guard is for the
+    # script's own exit, not for the patch.
+    ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', 'TREE_NOOP=1', '',
+     '', 'rows:AF-FIRSTOPEN=PASS,AF-FIRSTOPEN-EXPLAIN=PASS,R03-TABRENAME=FAIL,R03-EXPAND=FAIL,'
+          'R03-DELOPEN=FAIL,R03-DELOPEN-SAY=FAIL'),
     # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
     # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
     # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
@@ -271,8 +289,8 @@ def check(kept):
             bad.append('%s states %r; the count after the colon is a number' % (leg, x))
         elif int(n) < 1 and kind != 'red':
             # green:0 is a green leg that requires no PASS row at all, which measures nothing. red:0 is a real
-            # claim: every measured row must red and none may still pass - the shape of a leg whose only other
-            # row is MANUAL (r03's tree-noop: three measured rows red, R03-DELOPEN-SAY is a resm and is neither).
+            # claim: every measured row must red and none may still pass - the shape of r03's tree-noop leg, where
+            # all four rows are measured and the mutation reds each one directly.
             bad.append('%s states %r; a green leg requires at least one PASS row' % (leg, x))
         elif p and kind != 'red':
             bad.append('%s carries a mutation and states %r; a mutated leg states red:N' % (leg, x))
