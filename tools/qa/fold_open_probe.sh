@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# One row, one claim: fold.py can be opened through the app's own Ctrl+P palette, and the status bar then reads
+# "Python Ln n, Col m". Usage: fold_open_probe.sh app-debug.apk outdir
+#
+# WHY THIS EXISTS. The fold gate has measured nothing on main: run 47929790962's four shards all failed the SAF
+# picker chain (Ctrl+O, Documents, kpproj, USE THIS FOLDER, ALLOW, fold.py) and every shard's 200-fixture.png was
+# the Welcome tab, so eighteen FOLD rows honestly said NO-SIGNAL. The all-files grant read 1 in every shard, which
+# means the harness does not need a document picker to reach the file at all: the Welcome tab advertises
+# `Ctrl+P  Open file by name`, the palette keeps the app in front, and it is the path a user would take.
+#
+# It is deliberately ONE attempt and ONE row. Three attempts of a deterministic failure per shard was three
+# minutes of every shard spent proving the same thing, and the probe's job is to answer one question so the
+# 4-shard run is not spent again on an unproven open. The frame is written either way: 300-open-probe.png.
+#
+# A row here is PASS only when the status bar itself says the fixture is open. NO-SIGNAL when the palette never
+# took the query (the app is not in a state where Ctrl+P reaches it); FAIL when the palette opened and the file
+# did not, because that is a product answer and not a harness one.
+APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" &
+LCPID=$!
+CTRL=113; SHIFT=59
+declare -A K=([b]=30 [p]=44 [enter]=66 [esc]=111)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; }
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; }
+key()   { adb shell input keyevent "${K[$1]}"; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+ST()    { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+alive() { adb shell pidof $PKG >/dev/null; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing.
+  local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"
+}
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+
+# the fixture, the same bytes fold_rows.sh uses: method one is lines 4-7, method two lines 9-11
+printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3  # zz_hidden\n        return item\n\ndef tail():\n    return item\n' > /tmp/fold.py
+adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/fold.py /sdcard/Documents/kpproj/fold.py >/dev/null
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/fold.py >/dev/null 2>&1
+adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 0.3
+adb shell am start -n $PKG/.MainActivity >/dev/null
+sleep 4
+# the grant `pm clear` revoked, read back before anything is typed
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
+AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+ST0=$(ST)
+
+# THE OPEN, through the palette the Welcome tab advertises. palcmd in fold_rows.sh is the same shape: the chord,
+# the query, then Enter. No picker, no Settings page, nothing that can leave the app in front.
+ctrl p; sleep 1
+texts pal0 >/dev/null 2>&1
+PAL=0; grep -q 'text="&gt; ' "$OUT/pal0.xml" 2>/dev/null && PAL=1
+if [ "$PAL" = 0 ]; then
+  resn FOLD-OPEN-PROBE "Ctrl+P did not open the palette, so the fixture could not be reached this way (foreground before: $(grep -o 'package="[^"]*"' "$OUT/pal0.xml" 2>/dev/null | sort -u | tr '\n' ' '); status before: '${ST0}'; all-files grant reads ${AFG:-0}, expect 1)"
+else
+  txt "fold.py"; sleep 1; shot 300-open-probe-palette; key enter; sleep 3
+  shot 300-open-probe
+  ST1=$(ST)
+  case "$ST1" in
+    "Python Ln "*) res FOLD-OPEN-PROBE "fold.py opens through Ctrl+P and the status bar reads it: '${ST1}' (status before the open: '${ST0}'; all-files grant reads ${AFG:-0}, expect 1); frame 300-open-probe.png" 1 ;;
+    *) res FOLD-OPEN-PROBE "the palette took the query and the file did not open: status reads '${ST1}', expect 'Python Ln n, Col m' (status before the open: '${ST0}'; all-files grant reads ${AFG:-0}, expect 1); frames 300-open-probe.png and 300-open-probe-palette.png" 0 ;;
+  esac
+fi
+
+printf '\n' >> "$OUT/results.md"
+# The script does not judge its own row: exit_gate_lint forbids a FAIL row used as the script's verdict, and it is
+# right - the ledger is the verdict and this exit is only "the probe ran to the end". A FAIL here means the palette
+# opened and the file did not, which is a product answer; a NO-SIGNAL means the palette never opened, which is not
+# an answer about the product at all. Read the row, not the job's colour.
+kill $LCPID 2>/dev/null
+grep -E '^\| FOLD-OPEN-PROBE \|' "$OUT/results.md"
+exit 0
