@@ -10,6 +10,8 @@
 # Both attempts reported NO-SIGNAL naming that precondition, which is why PTY13's tap rows are gone and this script
 # runs OverlayImeTest instead.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+# The artifact has been seen both flat (app-debug.apk) and nested (debug/app-debug.apk), so resolve whichever is there.
+if [ ! -f "$APK" ]; then ALT=$(find "$(dirname "$APK")" -name 'app-debug.apk' 2>/dev/null | head -1); [ -n "$ALT" ] && APK=$ALT; fi
 # The build artifact keeps its directory layout (debug/app-debug.apk, androidTest/debug/app-debug-androidTest.apk), and the
 # job flattens only the debug APK, so the test APK is looked for where the artifact actually puts it.
 TESTAPK=""

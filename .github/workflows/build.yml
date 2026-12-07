@@ -69,12 +69,19 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebugAndroidTest --stacktrace
 
+      # One flat staging directory, because upload-artifact keeps the directory prefixes when it is given more than one
+      # path: with the two paths above the artifact became debug/app-debug.apk and the split jobs, which pass
+      # apk/app-debug.apk, could not install it. Measured on run 47856494090: "the debug APK would not install".
+      - name: Stage APKs
+        run: |
+          mkdir -p apk-stage
+          cp app/build/outputs/apk/debug/app-debug.apk apk-stage/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apk-stage/
+
       - uses: actions/upload-artifact@v4
         with:
           name: KeyPort-debug-apk
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/androidTest/debug/*.apk
+          path: apk-stage/*.apk
           if-no-files-found: error
 
       # The release variant carries no debug flag, and that flag alone decides whether a build takes a link host
