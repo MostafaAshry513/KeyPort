@@ -74,6 +74,14 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 
 ## Known gaps
 
+- FIRST-RUN ALL-FILES PROMPT: on a fresh install the app starts Settings' "All files access" page itself
+  (`app/src/main/kotlin/app/keyport/ide/MainActivity.kt:2519` `openAllFilesSettings()`, reached from `maybeAskAllFiles`,
+  which runs at startup from `MainActivity.kt:2613` and from the palette command at `:370`). A person who installs
+  KeyPort and opens a local project meets a system screen before any explanation from the app. `r03_tab_rows.sh`
+  measures that flow in AF-FIRSTOPEN and AF-FIRSTOPEN-EXPLAIN; whether the first-run behaviour should change is the
+  user's call, and nothing in this tree changes it. Recorded here so a product decision can find it: it was found by
+  the PY rows of `accept_rows.sh` on run 47909101442, where the app launched that page and every Python row typed
+  into it.
 - APPLYING A PATCH THAT ADDS FILES: `git apply -3` prints one line per file and then rolls the WHOLE patch back when a hunk
   targets a file that does not exist in the index, so the output reads like success and nothing changes. Use `git apply --reject`
   for anything that creates files, and read `git status --short` afterwards, not the per-file lines.

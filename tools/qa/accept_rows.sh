@@ -290,12 +290,40 @@ if anywant "PY PYOK PYZ"; then
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
 adb shell am force-stop com.google.android.documentsui; fresh clear
+# THE ALL-FILES GRANT, AS SETUP, AND READ BACK BEFORE A KEY IS SENT. `fresh clear` above revokes
+# MANAGE_EXTERNAL_STORAGE, and on a build without it the app opens Settings' "All files access" page instead of the
+# picker: run 47909101442 has accept-py-before.png as that page, logcat 20:23:54.752 `START u0
+# {act=android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION ... cmp=com.android.settings/.Settings$AppManageExternalStorageActivity}`
+# started by app.keyport.ide (MainActivity.kt:2519 openAllFilesSettings), and every PY row typed into whatever window
+# was up. Same grant r03_tab_rows.sh:197 uses for its folder flow.
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
+AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+# A grant that was made is not a grant that took: the read above is the system's own answer, and the rows below are
+# gated on it plus the editor's status bar. A harness that grants and assumes is the same defect one layer up.
+texts pyfg0 >/dev/null 2>&1
+if grep -q 'package="com.android.settings"' "$OUT/pyfg0.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; fi
 for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
 tapt t '^ *sp.py$'; sleep 3; want_close
-if want PY; then
+# READY OR NOT MEASURED. The rows below need the editor in front with sp.py open, because their subject is the
+# status bar (Ln/Col) and the saved file. If the grant did not take, or the picker never yielded the editor, the
+# status bar is absent - and an absent subject is NO-SIGNAL, not FAIL: a FAIL has to mean the thing was measured and
+# wrong. Empty status is exactly what made all three rows red on the base and on f037340 while measuring nothing.
+texts pyopen >/dev/null 2>&1
+PYFG=$(grep -o 'package="[^"]*"' "$OUT/pyopen.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+PYST=$(status pyopen)
+PYREADY=0
+if [ "${AFG:-0}" -ge 1 ] && [ -n "$PYST" ]; then case "$PYFG" in *app.keyport.ide*) PYREADY=1;; esac; fi
+PYWHY="not measured: the editor never had sp.py open, so no key could reach it and no status bar existed to read (foreground packages: ${PYFG:-no dump}; editor status bar: '${PYST:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about Python completion in either direction"
+if [ "$PYREADY" != 1 ]; then
+  want PY && resn ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s -> Enter: commits the selected member, line reads A.mro or A.one" "$PYWHY"
+  want PYOK && resn ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s -> Enter: still commits the selected member" "$PYWHY"
+  want PYZ && resn ACCEPT-PY-Z "python control, keys Ctrl+End Enter A period z -> wait 0.15s -> Enter: plain newline, the A.z line untouched" "$PYWHY"
+fi
+if want PY && [ "$PYREADY" = 1 ]; then
 # keys: Ctrl+End, Enter, A, period, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; sleep 2
 shot accept-py-before; LB=$(stln apb)
@@ -304,7 +332,7 @@ adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 PYL1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL=$(( ${PYL1:-0} + ${PYL2:-0} ))
 res ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s (accept-py-before.png: popup lists class members in jedi order) -> Enter: commits the selected member, line reads A.mro or A.one (status '$LA', expect Ln $LB, Col 6; saved-file A.mro|A.one lines=$PYL, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYL" = 1 ] && echo 1 || echo 0) "see accept-py-before.png accept-py-after.png"
 fi
-if want PYOK; then
+if want PYOK && [ "$PYREADY" = 1 ]; then
 # ACCEPT-PY-OK: positive control for the Enter guard - a fresh matching popup must still commit.
 # keys: Ctrl+End, Enter, A, period, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; sleep 2
@@ -315,7 +343,7 @@ PYK1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null |
 PYKE=0; want PY && PYKE=$((PYKE+1)); want PYOK && PYKE=$((PYKE+1))   # saved A.mro|A.one lines = the PY rows this shard ran
 res ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s (accept-pyok-before.png: fresh jedi list) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one lines=$PYK, expect $PYKE)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYK" = "$PYKE" ] && echo 1 || echo 0) "see accept-pyok-before.png accept-pyok-after.png"
 fi
-if want PYZ; then
+if want PYZ && [ "$PYREADY" = 1 ]; then
 # keys: Ctrl+End, Enter, A, period, z, [wait 2s, frame], Enter, [frame]
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; adb shell input keyevent 54; sleep 0.15
 shot accept-pyz-before; LB=$(stln apzb)
@@ -328,3 +356,26 @@ fi
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
+
+# THE SCRIPT GATES ITSELF. It used to end on a cat, so it exited 0 whatever the rows said: run 47904516922 carried
+# three FAIL rows and its row step still reported success, and a run whose conclusion is not the ledger's verdict is
+# a gate that has not earned it. FAIL exits 1. NO-SIGNAL and MANUAL are counted and printed and do not fail: a shard
+# leaves rows unmeasured by design and the ledger says which ones.
+PASSN=$(grep -c '| PASS |' "$OUT/results.md" || true)
+FAILN=$(grep -c '| FAIL |' "$OUT/results.md" || true)
+NOSIGNN=$(grep -c '| NO-SIGNAL |' "$OUT/results.md" || true)
+MANN=$(grep -c '| MANUAL |' "$OUT/results.md" || true)
+echo "rows: $PASSN PASS, $FAILN FAIL, $NOSIGNN NO-SIGNAL, $MANN MANUAL"
+# ROWS_EXPECT is the guard for a control or mutation leg, the same shape as TREE_NOOP in r03_tab_rows.sh: a leg that
+# exists to produce reds must not die at this tail before its own assert can rule on whether they were the right
+# reds. Set it to the population the leg declares (e.g. ROWS_EXPECT="PASS=15 FAIL=3") and the script passes only on
+# that exact count, exiting 1 with the difference otherwise. No leg runs this script today - the control matrix's legs
+# are r03, term_text and f19 - so it is inert until one does, which is stated rather than implied.
+if [ -n "${ROWS_EXPECT:-}" ]; then
+  got="PASS=$PASSN FAIL=$FAILN"
+  if [ "$got" = "$ROWS_EXPECT" ]; then echo "ROWS_EXPECT: $got, which is what this leg declares"; exit 0; fi
+  echo "QA CONTROL FAILED: the ledger is $got and this leg declares $ROWS_EXPECT - a leg whose population is not the"
+  echo "one it declares cannot rule on its own reds"; exit 1
+fi
+[ "$FAILN" -gt 0 ] && exit 1
+exit 0
