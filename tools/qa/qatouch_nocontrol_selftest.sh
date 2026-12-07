@@ -10,7 +10,7 @@ ck() { if [ "$2" = "$3" ]; then P=$((P+1)); echo "  ok   $1"; else F=$((F+1)); e
 if [ "${SABOTAGE:-0}" = 1 ]; then
   echo "SABOTAGE=1: every predicate passes"
   tv_recents_ok() { return 0; }; guest_ok() { return 0; }
-  term_menu_ok() { return 0; }; term_close_ok() { return 0; }
+  term_menu_ok() { return 0; }; term_close_ok() { return 0; }; chooser_verdict() { echo PASS; }
 else . "$HERE/qatouch_pred.sh"; fi
 yn() { if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
 
@@ -42,5 +42,14 @@ ck "MB3 close both x: pass"            1 "$(yn term_close_ok 'Terminal 1/1' '' 1
 ck "MB3 first x did nothing: red"      0 "$(yn term_close_ok 'Terminal 2/2' '' 1 1)"
 ck "MB3 panel still shown after the 2nd x: red" 0 "$(yn term_close_ok 'Terminal 1/1' 'Terminal 1/1' 1 1)"
 ck "MB3 x taps missed: red"            0 "$(yn term_close_ok 'Terminal 1/1' '' 0 1)"
+# TV1/TV5: the chooser verdict. A tap on the resolver's "Just once" button does nothing while it is enabled="false",
+# so "the app was never asked" and "the app was asked and died" must not share a verdict: the first is a NO-SIGNAL
+# (MANUAL, never a pass), the second is a product FAIL that the alive/crash probe must still be able to catch.
+ck "TV1 tab active: pass"                       PASS   "$(chooser_verdict 1 0 1)"
+ck "TV1 tab active while the chooser was stuck: pass" PASS "$(chooser_verdict 1 1 0)"
+ck "TV1 chooser dismissed, no tab: fail"        FAIL   "$(chooser_verdict 0 0 1)"
+ck "TV1 chooser stuck, launch observed then dead: fail" FAIL "$(chooser_verdict 0 1 1)"
+ck "TV1 chooser stuck, no launch ever: manual"  MANUAL "$(chooser_verdict 0 1 0)"
+
 echo "qatouch_nocontrol_selftest: $((P+F)) checks, $P PASS / $F FAIL"
 [ "$F" = 0 ]

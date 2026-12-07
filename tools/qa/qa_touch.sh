@@ -109,6 +109,11 @@ res() { # id feature ok evidence
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+# resnc: a NO-SIGNAL the harness caused, where the flow never got as far as asking the app for anything. A dead
+# process here says nothing about the product - KeyPort was never launched - so it must not turn the row red, while a
+# crash in logcat still does. MANUAL, and never a pass: NO-SIGNAL rows are not verified by anything.
+resnc() { local r=MANUAL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 # The menu bar scrolls sideways on a phone, so a group past the right edge is not on screen until the bar is
 # swiped - and a swipe has to run ALONG the bar. The old rows swiped at y=165, which is under the bar (it sits at
 # y=74), so the bar never moved and the group could only be missed; the row then reported a NO-SIGNAL instead of a
@@ -187,7 +192,17 @@ viewi() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 
     if [ "$EN" = 1 ]; then adb shell input tap $XY; fi
     sleep 2; texts "vchk$k-$1" >/dev/null
     if grep -qi '^open with$' "$OUT/vchk$k-$1.xml"; then CHOOSER_STUCK=1; else CHOOSER_STUCK=0; break; fi
-  done; sleep 3
+  done
+  # Was KeyPort actually asked to open the file? A launch leaves either a live process or a START line for the package
+  # in logcat; without one, the chooser never dismissed and the row has measured nothing about the app. Recorded next
+  # to the taps, and read by the row's verdict (chooser_verdict in qatouch_pred.sh).
+  LAUNCHED=0
+  for i in $(seq 1 10); do
+    if adb shell pidof $PKG >/dev/null 2>&1 || grep -q "START u0.*$PKG" "$OUT/logcat-full.txt" 2>/dev/null; then LAUNCHED=1; break; fi
+    sleep 1
+  done
+  echo "launch observed=$LAUNCHED (pidof or a START u0 line for $PKG, checked up to 10s after the chooser)" >> "$OUT/chooser-$1-taps.txt"
+  sleep 3
   { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 selected() { # $1 dump, $2 name: 1 if the tab with this name exists and the editor shows that file's content (tab nodes carry no selected state)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -206,8 +221,10 @@ echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves
 # TV1: cold VIEW with NO saved session
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
-if [ "$S" != 1 ] && [ "${CHOOSER_STUCK:-0}" = 1 ]; then resn TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (the system chooser never dismissed, so KeyPort was never asked to open the file; the attempts and their coordinates are in chooser-ta.txt-taps.txt)" 0 "TV1.png chooser-ta.txt-taps.txt"; else
-res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
+V=$(chooser_verdict "$S" "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")
+if [ "$V" = PASS ]; then res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" 1 "TV1.png"
+elif [ "$V" = MANUAL ]; then resnc TV1 "cold implicit VIEW: the system chooser never dismissed and no KeyPort launch was observed, so KeyPort was never asked to open ta.txt (every attempt, its button state and its coordinates are in chooser-ta.txt-taps.txt)" "TV1.png chooser-ta.txt-taps.txt"
+else res TV1 "cold implicit VIEW: no tab carrying the file's content (content=$S, chooser dismissed=$([ "${CHOOSER_STUCK:-0}" = 1 ] && echo no || echo yes), launch observed=${LAUNCHED:-0}; attempts in chooser-ta.txt-taps.txt)" 0 "TV1.png chooser-ta.txt-taps.txt"
 fi
 # TV5: the app names a recent file, read from the Ctrl+E palette (showRecentFiles). The welcome screen was the old
 # route and the product closes that door on purpose: MainActivity's closeActive says "Closing Welcome (or the last
@@ -220,7 +237,8 @@ texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv
 TVW=0; for i in $(seq 1 10); do sleep 1; texts tv5 >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && { TVW=$i; break; }; done
 shot TV5-recents
 RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml"); RP=$(grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && echo 1 || echo 0)
-if [ "${TN:-0}" -lt 1 ]; then resn TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+): the recent-files list cannot be judged (upstream chooser stuck=${CHOOSER_STUCK:-0})" 0 "tv5a.xml TV5-recents.png chooser-ta.txt-taps.txt"
+if [ "${TN:-0}" -lt 1 ] && [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV5 "the VIEW viewer tab never opened and no KeyPort launch was observed (the upstream chooser never dismissed, chooser-ta.txt-taps.txt), so the recent-files list cannot be judged" "tv5a.xml chooser-ta.txt-taps.txt"
+elif [ "${TN:-0}" -lt 1 ]; then res TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+, launch observed=${LAUNCHED:-0}): the recent-files list cannot be judged" 0 "tv5a.xml TV5-recents.png"
 else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and the Ctrl+E recent-files palette lists it by name (palette open=$RP after ${TVW}s, name nodes $RN, numeric id nodes $RB, expect 0)" $(tv_recents_ok "$TN" "$RP" "$RN" "$RB" && echo 1 || echo 0) "tv5.xml TV5-recents.png"; fi
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5

@@ -42,3 +42,17 @@ term_close_ok() {
   [ "${4:-0}" = 1 ] || return 1
   return 0
 }
+
+# chooser_verdict <selected> <chooser-stuck> <launch-observed> -> PASS | FAIL | MANUAL
+# The implicit-VIEW rows go through the system resolver, and the resolver's "Just once" button is enabled="false"
+# until an app row is selected: a tap on it does nothing. So the three outcomes are distinct and the row must not
+# collapse them: PASS when the tab opened with the file's content; FAIL when the chooser dismissed and the file did
+# not open, or when a launch WAS observed and the app is gone afterwards (it was asked to open the file and died);
+# MANUAL - a NO-SIGNAL, never a pass - when the chooser never dismissed and no launch was ever observed, because
+# then KeyPort was never asked to open anything and nothing about the product was measured.
+chooser_verdict() {
+  if [ "${1:-0}" = 1 ]; then echo PASS; return 0; fi
+  if [ "${2:-0}" != 1 ]; then echo FAIL; return 0; fi
+  if [ "${3:-0}" = 1 ]; then echo FAIL; return 0; fi
+  echo MANUAL
+}
