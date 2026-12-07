@@ -42,6 +42,19 @@ class KotlinControlTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             arm('absent-before', results(), 0, 1)
 
+    def test_repeated_id_rejected(self):
+        # Two rows under one id do not say which row the arm should judge. The reader this replaced kept the last
+        # one, so a stale PASS appended to an old table turned a FAIL into a green.
+        with self.assertRaises(AssertionError):
+            arm('absent-after', results() + '| R12-KT-DEF | F12 | PASS | No definition returned: stale |\n', 1, 1)
+
+    def test_pipe_in_feature_cell_still_reads_the_verdict(self):
+        # The verdict is found by value, not by column position: a pipe in the feature cell must not move it.
+        piped = ('| R12-KT-PRE | fixture | PASS | ok |\n'
+                 '| R12-KT-DEF | F12 | definition | FAIL | No definition returned: missing |\n'
+                 '| R12-KT-DIAG | errors | FAIL | No Kotlin diagnostic returned: missing |\n')
+        self.assertIn('EXPECTED RED', arm('absent-after', piped, 1, 1))
+
     def test_live(self):
         self.assertIn('GREEN', arm('live', results(definition='PASS', diag='PASS'), 0, 1))
 
