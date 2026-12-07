@@ -145,12 +145,39 @@ saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a s
   sleep ${2:-4}
 }
 CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
+SSH_PRE=
 setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, open a first ssh session so the app saves the target
-  fresh; ctrl j; sleep 2; line "key"; sleep 5
+  # Three preconditions, each with its own name, because they send a reader to three different places: the screen could
+  # not be read at all, the welcome overlay was in the way, or no terminal was ever reached. Run 47729342211 typed the
+  # ssh command into the welcome screen because none of them was checked, and the row below then reported "the ssh
+  # session did not open" as if the app had refused a connection it was never asked for.
+  SSH_PRE=
+  fresh; markl; ctrl j; sleep 3
+  if ! dump ssh0 >/dev/null; then
+    SSH_PRE="no dump after the clear, so the screen was never read ($(dump_reason))"; return 1
+  fi
+  if grep -q "Don.t show this again" "$OUT/ssh0.xml"; then
+    dismiss_welcome ssh0 || { SSH_PRE="the welcome overlay was up after the clear and did not close after 3 taps, so nothing was typed into a terminal"; return 1; }
+    dump ssh0 >/dev/null || { SSH_PRE="no dump after the overlay closed ($(dump_reason))"; return 1; }
+  fi
+  if ! logwait_new "term: shell started" 20; then
+    SSH_PRE="no terminal: Ctrl+J never started a shell within 20s (no 'term: shell started' line), so the ssh command had nowhere to go"
+    return 1
+  fi
+  line "key"; sleep 5
   PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//')
-  [ -n "$PUB" ] || return 1
+  [ -n "$PUB" ] || { SSH_PRE="no key: the terminal never produced the app's ssh key"; return 1; }
   echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
-  markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; local r=$?; shot 49-ssh2; line "exit"; sleep 2; return $r
+  markl; line "ssh qa@10.0.2.2"
+  if ! logwait_new "KeyPort : ssh: shell open" 30; then
+    if tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q 'ssh: connecting'; then
+      SSH_PRE="the ssh command reached the app but the session did not open within 30s (ssh: connecting is there, no shell open)"
+    else
+      SSH_PRE="the ssh command never reached the app: no 'ssh: connecting' line, so it was typed into something that is not a terminal"
+    fi
+    shot 49-ssh2; return 1
+  fi
+  shot 49-ssh2; line "exit"; sleep 2; return 0
 }
 # ===== R-ENC: the charset of a REMOTE tab survives a restart =====
 # The defect this proves: the hot-exit rebuild set a restored doc's charset to UTF-8 from the stored line ending
@@ -171,7 +198,7 @@ fresh; cshift r; sleep 3; sleep 3; txt "cp"; sleep 1; key down; key enter; sleep
 R0=$(texts r0 >/dev/null; grep -c 'cp.txt' "$OUT/r0.xml")
 ENC0S=$(ENCSTATUS "$OUT/r0.xml"); ENC0L=${ENC0S%%|*}
 if [ "$SSHRC" != 0 ]; then
-  resn R-ENC "not reached: the ssh session did not open, so there is no SFTP target" "see r0-sftp-open.png"
+  resn R-ENC "not reached: ${SSH_PRE:-the ssh session did not open}, so there is no SFTP target" "see 49-ssh2.png r0-sftp-open.png"
 elif [ "$R0" -lt 1 ]; then
   resn R-ENC "not reached: the SFTP palette did not open cp.txt (cp.txt nodes: $R0)" "see r0-sftp-open.png"
 elif [ "$ENC0L" != "CP1252" ]; then
@@ -353,9 +380,11 @@ else
 fi
 
 # ===== R-ENC-16LE-BOM-AFTER-RESTORE: the bytes a restored tab writes carry the BOM =====
-# This is the row that discriminates the BOM fix on a device, and it runs under the branch that actually runs there:
-# after a restart the app cannot reopen a picker-opened file (takePersistableUriPermission throws and the catch at
-# MainActivity:4470-4477 swallows it), so every restored local tab comes from the hot store. The fixture stays on
+# This is the row that discriminates the BOM fix on a device. It used to require the hot-only branch on the theory that
+# a restored picker-opened file always comes from the hot store; run 47729342211 measured the opposite - with the file
+# still on disk the restore took `restore branch=reopen` (hot-only=0 reopen=1) - so the row now measures what the user
+# actually gets on that path, and the swallowed SecurityException at MainActivity:4470-4477 is recorded as its own
+# finding rather than being hidden behind a branch requirement. The fixture stays on
 # disk, the edit is typed after the open, and the save is the only thing that can put the typed marker in a file:
 # a save that never happened cannot satisfy this row, and a save that happened on an unfixed build writes 66 00
 # where a fixed one writes ff fe.
@@ -409,8 +438,8 @@ else
     elif [ "$BOMMARK" -lt 1 ]; then
       resn R-ENC-16LE-BOM-AFTER-RESTORE "the tab came back without the typed marker (nodes: $BOMMARK), so its text did not come from the hot store" "r16b-after-restart.png r16bpre.xml"
       BOMR=0
-    elif [ "$BBRH" -lt 1 ]; then
-      resn R-ENC-16LE-BOM-AFTER-RESTORE "the restore never named the hot-only branch, so this row's premise was not shown ($BBRE)" "r16b-after-restart.png; logcat-full.txt"
+    elif [ $((BBRH + BBRR)) -lt 1 ]; then
+      resn R-ENC-16LE-BOM-AFTER-RESTORE "the restore logged no branch at all, so this tab is not shown to have been restored ($BBRE)" "r16b-after-restart.png; logcat-full.txt"
       BOMR=0
     else
       # Save. Ctrl+S first, because that is the route a user takes; if it cannot write - no access after the restart -
@@ -440,7 +469,7 @@ else
         if [ "$OUTBRC" = 2 ]; then
           resn R-ENC-16LE-BOM-AFTER-RESTORE "the saved file could not be read back ($SAVED): $OUTB" "renc16bom-out.bin; $BBRE"
         else
-          res R-ENC-16LE-BOM-AFTER-RESTORE "a tab restored from hot exit writes UTF-16LE with its BOM: the saved bytes start ff fe and hold the typed marker" $([ "$OUTBRC" = 0 ] && echo 1 || echo 0) "$OUTB; route: $ROUTE; $BBRE; status line after save (evidence only): $ENC16P2"
+          res R-ENC-16LE-BOM-AFTER-RESTORE "a tab that comes back after a restart writes UTF-16LE with its BOM: the saved bytes start ff fe and hold the typed marker (restored on the branch the log names, file still on disk)" $([ "$OUTBRC" = 0 ] && echo 1 || echo 0) "$OUTB; route: $ROUTE; $BBRE; status line after save (evidence only): $ENC16P2"
         fi
       fi
     fi
@@ -450,6 +479,13 @@ fi
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
-if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; exit 2; fi
+# An INVALID row is the same family as NO-SIGNAL one layer out: the row ran, but its screen was never obtained, so it
+# measured nothing. It must never pass a run, and it gets its own message because "the device never gave a screen" and
+# "a condition was never seen" send a reader to different places. This tail is a copy of run_f01_f22.sh's, so the class
+# is added in both or the two disagree - which is how a run with a hole in it goes green.
+bad=0
+if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
+if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
+[ "$bad" = 0 ] || exit 2
 if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi
 exit 0
