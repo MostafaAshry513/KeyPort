@@ -136,7 +136,12 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        ui.post { ensureFocus() }
+        // The pane usually does not exist yet when the activity hands the terminal its input: Ctrl+J sets focus to TERMINAL
+        // and calls claimFocus on a term that is still null, so the claim would otherwise start from whatever moment
+        // ensureFocus first ran and the delay it logs would not be the handoff's. Attaching while the app already says
+        // this pane owns input IS the handoff, so the budget starts here. A pane that attaches without owning input keeps
+        // the old path: nothing is claimed or measured until the app gives it input.
+        ui.post { if (ownsFocus()) claimFocus() else ensureFocus() }
     }
 
     override fun onFocusChanged(gain: Boolean, dir: Int, prev: android.graphics.Rect?) {
