@@ -1,0 +1,7 @@
+--- a/tools/qa/lib/env_precondition.inc.sh
++++ b/tools/qa/lib/env_precondition.inc.sh
+@@ -39,3 +39,3 @@
+   local ok=1 why dev="${ENV_KVM_PATH:-/dev/kvm}"
+-  if [ "${ENV_SIM:-}" = nokvm ]; then
++  if [ "${ENV_SIM:-}" = nokvm-disabled ]; then
+     ok=0; why="$dev hidden by ENV_SIM=nokvm"

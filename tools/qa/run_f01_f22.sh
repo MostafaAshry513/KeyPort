@@ -9,6 +9,10 @@ adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
+# The harness rows: a leg that cannot reach the device measures the host, not the build. This leg also drives a host
+# sshd over 10.0.2.2, so a host without one cannot judge it. ENV-APP is wired in restore_enc_rows.sh only so far.
+. "$(cd "$(dirname "$0")" && pwd)/lib/env_precondition.inc.sh"
+env_precondition kvm adb sshd || { kill $LCPID 2>/dev/null; exit 2; }
 CTRL=113; SHIFT=59; ALT=57
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
@@ -527,22 +531,4 @@ adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 printf '\nDump helper: %s\n' "$(dump_stats)" >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
-# EXIT STATUS. PASS 0, FAIL 1, and 2 for a run that measured nothing - settled 01:35 (census addendum: the harness was
-# built to detect failures, not its own silence). A NO-SIGNAL row, or a MANUAL row whose evidence carries NO-SIGNAL, is
-# not a product failure and never a pass: the run is invalid. Enforced here, in the script's own gate, because a
-# workflow shell line is exactly what did not run on qa-control-builds. This script writes no SKIP rows; if it ever
-# does, a skip that its declared population does not expect exits 2 on the same line.
-# No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
-# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
-# An INVALID row is the same family as NO-SIGNAL one layer out: the row ran, but its screen was never obtained, so it
-# measured nothing. It must never pass a run, and it gets its own message because "the device never gave a screen" and
-# "a condition was never seen" send a reader to different places. Checked here, not only in the script that writes it:
-# a verdict class that one tail knows about is a green waiting to happen in every other script.
-bad=0
-if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
-if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
-[ "$bad" = 0 ] || exit 2
-# A run that consists of nothing but MANUAL and NO-CONTROL rows cannot prove anything, whatever its exit status would
-# otherwise be. Zero PASS rows is invalid, not green.
-if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi
-exit 0
+. "$(cd "$(dirname "$0")" && pwd)/lib/exit_tail.inc.sh"

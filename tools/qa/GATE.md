@@ -331,6 +331,34 @@ one grep per line the patch adds (`tools/qa/mutation_provenance.py`), and the st
 patch adds is not in the tree. A leg whose log lacks that line proves nothing about its mutation, and a mutation that
 targets a path the row never exercises is worth zero as a control however cleanly it applied.
 
+## 22. A leg whose harness was missing has no count to report
+The control legs read the editor's status line through a dump and write a row per property. When the emulator never
+booted, or the app never printed that line, the leg ended with fewer rows than its expectation required and the report
+said "4 of the 6 PASS rows this leg requires passed" - a sentence about the build, for a failure that never reached it.
+
+The harness now says so in the table: `ENV-KVM` (the emulator is accelerated), `ENV-ADB` (adb answers and the device
+finished booting), `ENV-APP` (the app starts and prints its status line), `ENV-SSHD` (the legs that drive the device
+over ssh can reach it). Each is MANUAL with `PRECONDITION:` in the evidence, the shape a `resn` row already uses, so
+none of them can be read as PASS.
+
+One PRECONDITION row and the leg is refused: exit 2 from the tail, and `control_assert.py` will not count anything on
+that table. That is deliberately stronger than treating the row as one row short. A count over rows that did not all
+run is not a measurement - the denominator is unknown, so the numerator says nothing about the build, and the honest
+report is that the leg was not judged. It also keeps a starved host from looking like a product shortfall: on a caret
+miss dev E's leg reads "not judged" rather than "one short of eleven". The refusal is not over-strict; it is the only
+reading of a partial table that is true.
+
+The count is over app rows, and the line says so: a `green:6` leg that also wrote ENV-KVM and ENV-ADB prints
+`PASS rows=6  harness rows=2`, because a floor satisfied by two harness rows is a floor that counted the instrument
+instead of the measurement.
+
+`ENV_SIM=nokvm|noadb|noapp|nosshd` makes one check fail on purpose, and the row names the simulation it honoured. A
+leg where the variable was set and the row still reads PASS is a simulation that never reached the harness - the same
+defect one level up, which is why the matrix's `precondition:ENV-NAME` kind requires the named row to be classed
+PRECONDITION and not merely present. `tools/qa/mutations/env-guard-broken.patch` is that red leg, kept in the tree.
+
+The general form: when the instrument is missing, report the instrument. A verdict needs rows that all ran.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
