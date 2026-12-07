@@ -130,7 +130,13 @@ geo tablet
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; for i in 1 2 3; do tapt anr1 'Wait|Close app|OK' || break; done
 openf || { safopen; openf; }
 sleep 2; shot 400-tablet-editor; C1=$(stcount s400)
-want_open; sleep 2; shot 401-tablet-tree; C2=$(stcount s401); L1=$(lastlay); layres tablet-tree
+want_open; sleep 2; shot 401-tablet-tree; C2=$(stcount s401)
+# The layout line is written when the app lays out, so a buffer read taken too early is empty and the row below judged
+# `${L1:-MISSING}` as a product FAIL on a build whose own line says side=dock panel=298 (gate 47810249365: the same run
+# passed R15-LAYOUT-LINE with 2 lines and R15TAB-SPLIT reading that line). Wait for it, bounded, and carry the seconds
+# into the evidence: a line that never appears is still a FAIL.
+L1W=0; for k in $(seq 1 10); do L1=$(lastlay); [ -n "$L1" ] && { L1W=$k; break; }; sleep 1; done
+layres tablet-tree
 cshift p; sleep 2; shot 402-tablet-palette; key esc; sleep 1
 splitkey; shot 403-tablet-split; C3=$(stcount s403); L2=$(lastlay); layres tablet-split
 splitkey; sleep 1; L2b=$(lastlay); layres tablet-split-off
@@ -138,7 +144,7 @@ adb shell input keycombination $CTRL 55; sleep 2; shot 404-tablet-settings; key 
 echo "tablet status nodes: editor $C1 / tree $C2 / split $C3" >> "$OUT/results.md"
 ANY=$(adb logcat -d -s KeyPort:W 2>/dev/null | grep -c 'layout w=')
 res R15-LAYOUT-LINE "the app writes the layout line at all ($ANY lines in the buffer); every row below reads it and treats a missing line as FAIL" $([ "$ANY" -ge 1 ] && echo 1 || echo 0) "logcat KeyPort:W"
-res R15TAB-DOCK "tablet 1067dp: the sidebar docks beside the editor (layout line side=dock) with the panel inside the app's own 160..360dp clamp; a missing line is a FAIL" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[6-9][0-9]|2[0-9][0-9]|3[0-6][0-9]) ' && echo 1 || echo 0) "layout line: ${L1:-MISSING}; 401-tablet-tree.png"
+res R15TAB-DOCK "tablet 1067dp: the sidebar docks beside the editor (layout line side=dock) with the panel inside the app's own 160..360dp clamp; a missing line is a FAIL" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[6-9][0-9]|2[0-9][0-9]|3[0-6][0-9]) ' && echo 1 || echo 0) "layout line after ${L1W}s: ${L1:-MISSING}; 401-tablet-tree.png"
 res R15TAB-SPLIT "tablet 1067dp: Ctrl+backslash splits side by side (layout line split=side, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C3); a missing line is a FAIL" $(echo "$L2" | grep -q 'split=side' && echo "$L2b" | grep -q 'split=none' && [ "$C3" -ge 1 ] && echo 1 || echo 0) "on: ${L2:-MISSING} / off: ${L2b:-MISSING}; 403-tablet-split.png"
 res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400..404 png"
 resm R15TAB-LAYOUT "tablet width: the editor keeps most of the width beside a docked panel, menu bar and tab strip unclipped, palette and settings readable" 1 "400-tablet-editor, 401-tablet-tree, 402-tablet-palette, 403-tablet-split, 404-tablet-settings (REQUIRED)"

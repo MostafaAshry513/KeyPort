@@ -469,8 +469,14 @@ adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; sleep 1
 fresh; ctrl j; sleep 5; hideime
 adb shell "run-as $PKG rm -f files/fs_ls files/fs_cat" 2>/dev/null
 line "ls $FSD > /data/data/$PKG/files/fs_ls 2>&1; cat $FSD/$FSF > /data/data/$PKG/files/fs_cat 2>&1"; sleep 3
-FSLS=$(adb shell "run-as $PKG cat files/fs_ls" 2>/dev/null | grep -c "$FSF"); FSCAT=$(adb shell "run-as $PKG cat files/fs_cat" 2>/dev/null | grep -c fsprobe-content)
-res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF ($FSLS, expect 1) and cat reads it ($FSCAT, expect 1). Today both are 0: Permission denied, and ls shows an empty folder" $([ "$FSLS" = 1 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0) "run-as files/fs_ls fs_cat"
+# The two captures ARE this row's evidence, so they are copied out here under stable names: the files under files/ are
+# emptied later in the run and the artifact kept nothing to diagnose a red with (gate 47810249365 named files/fs_ls and
+# files/fs_cat and both were empty). The message states the measured numbers and quotes what ls said, nothing else: the
+# old text asserted "both are 0" beside a cat that read the file.
+adb shell "run-as $PKG cat files/fs_ls" > "$OUT/fs_ls.txt" 2>&1 || true; adb shell "run-as $PKG cat files/fs_cat" > "$OUT/fs_cat.txt" 2>&1 || true
+FSLS=$(grep -c "$FSF" "$OUT/fs_ls.txt" || true); FSCAT=$(grep -c fsprobe-content "$OUT/fs_cat.txt" || true)
+FSLSH=$(tr '\n' ' ' < "$OUT/fs_ls.txt" | cut -c1-120)
+res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF (found $FSLS, expect 1) and cat reads its content (found $FSCAT, expect 1); ls said: '${FSLSH}'" $([ "${FSLS:-0}" = 1 ] && [ "${FSCAT:-0}" = 1 ] && echo 1 || echo 0) "fs_ls.txt fs_cat.txt"
 # 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
 FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
 FSBN=$(grep -o 'Folders look empty\|read and write shared storage\|the terminal needs All files access (permission)\|Allow all files access' "$OUT/fsb.xml" | wc -l)
