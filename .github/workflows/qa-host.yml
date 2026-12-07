@@ -81,6 +81,13 @@ jobs:
       - name: Doc citation checker self-test
         run: python3 tools/qa/doc_citations.py --self-test
 
+      # A control leg whose subject does not exist is the defect the row counting was about, and control_matrix's
+      # own check() never looked: it validates what a leg says, not whether the script it names is there. The r03
+      # leg it found names a script that is absent from the tree and four rows nobody declares. Only the self-test
+      # gates until that leg is resolved; the check switches on with it.
+      - name: Control leg subjects self-test
+        run: python3 tools/qa/control_legs_check.py --self-test
+
       - name: ROW_INDEX is fresh
         run: bash tools/qa/index_stage.sh --check
 

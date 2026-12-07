@@ -314,7 +314,7 @@ So the exit status says what the script measured and never what it judged:
     1  the install guard only, which fires before any row is measured and writes its own FAIL row for the assert.
 
 The assert is the only judge of whether a red was the right red. `tools/qa/exit_gate_lint.py` keeps the exit from
-coming back in a new script, and its self-test proves it can go red. The same rule reaches the local walk: W14 in
+coming back in a new script, and its self-test proves it can go red. The same rule reaches the local walk: W14-REGRESSION in
 `gate_walk.sh` reads each regression script's ledger for a FAIL row instead of trusting its exit code, because after
 this cut a script with a red row exits 0.
 
