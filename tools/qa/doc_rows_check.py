@@ -56,8 +56,9 @@ def code_position(line, pos):
         i += 1
     return q is None
 # A FIXTURE ROW is a row a test writes to exercise the verdict table, not a row of the product. It borrows a real id so the
-# fixtures look like rows, which is exactly why it must be declared: counted as population it inflates every number a
-# reader takes from this tool, and dropped silently it becomes a hole nobody can see. The script says which ids are its
+# fixtures look like rows, which is exactly why it used to have to be declared. It no longer does: a declaration inside a
+# heredoc body is text the script writes for another program, and this reader does not count it. A # qa-fixtures: list is
+# now a defect that has to be deleted, because a list is correct exactly as long as nobody forgets it. The script says which ids are its
 # fixtures in one comment line, this tool excludes them from that script and PRINTS how many it skipped and which.
 # TWO RULES make that declaration a fact rather than a promise, because a skip is only as good as the person who last
 # checked it. A list is honoured in a *_selftest.sh and nowhere else: in a row script one comment line would remove real
@@ -96,17 +97,31 @@ def expand(tok):
 
 
 def doc_ids(path):
+    """The ids named in the document's own coverage table, and nowhere else.
+
+    Scoped to the table whose header row ends in a `Checks` cell. This used to read the last cell of EVERY table
+    row in the file, which made the document's layout load-bearing for the check: any second table - a generated
+    counts block, a legend, a summary added next month - became a silent coverage claim, and any word in its last
+    column that looks like an id was read as one. The generated counts section had to be written as bullets to
+    survive that. The check now owns one table and ignores the rest of the document.
+    """
     out = {}
+    owned = False
     for ln, line in enumerate(open(path, errors='ignore'), 1):
         s = line.strip()
         if not s.startswith('|'):
+            owned = False
             continue
         cells = [c.strip() for c in s.strip('|').split('|')]
         if len(cells) < 3:
             continue
-        checks = cells[-1]
-        if checks.lower() in ('checks', '') or set(checks) <= set('-: '):
+        last = cells[-1]
+        if last.lower() == 'checks':
+            owned = True
             continue
+        if not owned or set(last) <= set('-: '):
+            continue
+        checks = last
         checks = re.sub(r'\([^)]*\)', ' ', checks)          # (f19_rows.sh) is a note, not an id
         for part in re.split(r'[,+/]| and | or ', checks):
             for piece in part.split():
@@ -177,12 +192,14 @@ def script_rows(root):
                 if m:
                     decl_line = decl_line or ln
                     fixtures.update(t for t in re.split(r'[\s,]+', m.group(1)) if t)
-            # RULE 1: honoured in a self-test only. Anywhere else the list is a defect and nothing is skipped, so
-            # the rows it named stay in the population and the build says why.
-            if fixtures and not f.endswith('_selftest.sh'):
+            # The list is retired, and any list is now a defect that has to be deleted. It existed to take
+            # generated fixture rows out of the population; a declaration inside a heredoc body is no longer a
+            # declaration at all, so the list has nothing left to do - and a list is the fragile shape: it is
+            # correct exactly as long as nobody forgets it. The rule that replaces it cannot be forgotten.
+            if fixtures:
                 defects.append({'script': rel, 'line': decl_line, 'id': ' '.join(sorted(fixtures)),
-                                'why': 'a # qa-fixtures: list is only honoured in a *_selftest.sh; in %s it would '
-                                       'remove real rows from the population, so it is a defect and nothing is skipped' % f})
+                                'why': 'a # qa-fixtures: list is retired: a declaration inside a heredoc body is not '
+                                       'a declaration, so the list has nothing to skip. Delete the line.'})
                 fixtures = set()
             muts = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in MUT.finditer(l)]
             guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
@@ -196,15 +213,16 @@ def script_rows(root):
                     i = is_id(arg)
                     if not i:
                         continue
+                    if generated(ln):
+                        # A heredoc body is text this script writes for another program to run. It is not a row of
+                        # this script, whatever it says: the self-test harness at verdict_selftest.sh:77 declares
+                        # seven rows that belong to a throwaway file, and counting them inflated every population
+                        # this tool printed until a hand-kept list removed them again. No list now.
+                        continue
                     if i in fixtures:
-                        # RULE 2: only the generated declarations are the fixture. One in the self-test's own
-                        # body is a row of that self-test, and skipping it would hide a real row.
-                        if generated(ln):
-                            skipped.append({'id': i, 'script': rel, 'line': ln})
-                        else:
-                            defects.append({'script': rel, 'line': ln, 'id': i,
-                                            'why': 'this script declares the id for real in its own body as well as '
-                                                   'listing it as a fixture, so the skip would hide the real row'})
+                        defects.append({'script': rel, 'line': ln, 'id': i,
+                                        'why': 'this script declares the id for real in its own body as well as '
+                                               'listing it as a fixture, so the skip would hide the real row'})
                         continue
                     call = re.match(r'(res|resm|row)$', line[max(0, m.start() - 4):m.start()].strip()) if False else None
                     kind = 'asserting'

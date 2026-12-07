@@ -3,32 +3,141 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 
 | Area | Features | kbd | touch | Script / rows | Status |
 | --- | --- | --- | --- | --- | --- |
-| Launch | clean start, welcome panel, session restore, hot exit | y | - | run_f01_f22 F01, F20; qa_touch HF0 | PASS-run (F01,F20), ROW (HF0) |
-| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | e2e E1-E7, qa_features EF06-EF08, qa_touch GT1, HF1 | PASS-run (E-rows pending), ROW |
-| Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10 (move), R07; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
-| Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07 | PASS-run |
+| Launch | clean start, welcome panel, session restore, hot exit | y | - | run_f01_f22 F01-*, F20-*; qa_touch HF0 | PASS-run (F01-*, F20-*), ROW (HF0) |
+| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | no e2e row exists for E1-E7 (uncovered), qa_features EF06-EF08, qa_touch GT1, HF1 | PASS-run (E-rows missing), ROW |
+| Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10-* (move), R07-*; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
+| Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07-* | PASS-run |
 | Find / replace | Ctrl+F, Ctrl+H, replace all, flags | y | - | e2e E2; qa_features EF05 | ROW |
 | Go to line / bracket / outline / block range | Ctrl+G, Ctrl+Shift+\, Alt+O | y | - | qa_features EF04; jump-bracket, outline, block range NONE | partial |
-| Tabs | new, close, switch, overflow, restore | y | tap switch | F01, TABS, qa_touch GT3, qa_features EF19-EF20 | PASS-run (kbd), MANUAL (touch) |
-| Files | open file (SAF), save, save as, open folder, tree, recent files/folders, Quick Open | y | tree tap | F10, F03, TREE, E1; EF12, EF15 | PASS-run; Save As, Recent folders NONE |
-| VIEW intent | open with KeyPort, cold/warm, session race, unreadable uri | - | - | r15a_rows, qa_touch TV0-TV4 | FAIL/unknown (see R15a), ROW |
-| Large files | 2 MB light mode, 12 MB read-only viewer, goto in viewer | y | - | R01, R01b | PASS-run |
-| Encoding / line endings | CRLF keep, windows-1252, reopen with encoding, LF/CRLF commands | y | - | F19; commands NONE | partial |
-| Settings | settings.json, keybindings.json, theme, font size, tab size, insertSpaces, wordWrap, autosave | y | - | F17, F20, R08; qa_features EF16-EF18; fontSize/tabSize effects NONE | partial |
-| Themes | cycle (Ctrl+Alt+T), lazy themes | y | - | F17, R16a | PASS-run (cycle) |
-| Fold | fold/unfold, all, wrap interaction, panes | y | gutter tap | fold_rows FOLD0-14 | PASS-run (30e); needs rerun on later builds |
-| Split view | split, focus panes, shared doc | y | tap pane | R06; landscape L4 | PASS-run (kbd) |
-| View | zoom, word wrap, sidebar, markdown preview | y | - | F15; qa_features EF09-EF11 | partial |
-| Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06, R05, R08; qa_touch TT*, GT5-GT8 | local shell is not bash (product); touch scroll absent (product) |
-| SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11, F12, R03, R04, R09 remote | partial; needs the QA server, not the user's VPS |
-| Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | F13 (status only) | mostly NONE |
-| Python | completion, diagnostics, hover, definition, references, rename, format, outline, run (F5), pdb debug | y | - | F11 diag, F14 (def, rename, format), hover; F5/pdb need server | partial |
-| Tasks | tasks.json, run task, rerun, error jump (F8) | y | - | NONE | NONE |
+| Tabs | new, close, switch, overflow, restore | y | tap switch | F01-*, TABS-NEW-IN-VIEW, qa_touch GT3, qa_features EF19-EF20 | PASS-run (kbd), MANUAL (touch) |
+| Files | open file (SAF), save, save as, open folder, tree, recent files/folders, Quick Open | y | tree tap | F10-*, F03, TREE; EF12, EF15 | PASS-run; Save As, Recent folders NONE |
+| VIEW intent | open with KeyPort, cold/warm, session race, unreadable uri | - | - | r15a_rows (R15a-VIEW-TEXT, R15a-VIEW-FILE), qa_touch TV1-TV5 | FAIL/unknown (see the R15a-* rows), ROW |
+| Large files | 2 MB light mode, 12 MB read-only viewer, goto in viewer | y | - | R01-SAF-2MB, R01-SAF-12MB, R01B-FIND, R01B-GOTO, R01B-MODE, R01B-REFUSED, R01B-SCROLL, R01B-TAIL, R01B-TRUNC | PASS-run |
+| Encoding / line endings | CRLF keep, windows-1252, reopen with encoding, LF/CRLF commands | y | - | F19-*; commands NONE | partial |
+| Settings | settings.json, keybindings.json, theme, font size, tab size, insertSpaces, wordWrap, autosave | y | - | F17-*, F20-*, R08-KEYBINDINGS, R08-USER-BINDING; qa_features EF16-EF18; fontSize/tabSize effects NONE | partial |
+| Themes | cycle (Ctrl+Alt+T), lazy themes | y | - | F17-*, R16a-THEME-CYCLE, R16a-THEME-SURVIVE | PASS-run (cycle) |
+| Fold | fold/unfold, all, wrap interaction, panes | y | gutter tap | fold_rows FOLD0-FOLD2, FOLD4-FOLD11, FOLD13, FOLD14, FOLD3-TYPE, FOLD3-REPLACE, FOLD12-CARET, FOLD12-DOWN, FOLD12-FOLD, FOLD12-MARKER, FOLD12-UNFOLD | PASS-run (30e); needs rerun on later builds |
+| Split view | split, focus panes, shared doc | y | tap pane | R06-SPLIT-MIRROR, R06-FOCUS, R06-TERMINAL, R06-TYPE-LEFT, R06-TYPE-RIGHT; landscape L4 | PASS-run (kbd) |
+| View | zoom, word wrap, sidebar, markdown preview | y | - | F15-*; qa_features EF09-EF11 | partial |
+| Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06-FOCUS, F06-KEYGEN, R05-SWITCH, R05-CLOSE; qa_touch TT*, GT5-GT8 | local shell is not bash (product); touch scroll absent (product) |
+| SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) | partial; needs the QA server, not the user's VPS |
+| Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | F13-* (status only) | mostly NONE |
+| Python | completion, diagnostics, hover, definition, references, rename, format, outline, run, pdb debug | y | - | F11 diag, F14-* (def, rename, format), hover; the run key and pdb need the server | partial |
+| Tasks | tasks.json, run task, rerun, error jump | y | - | uncovered: the task-runner row (F8) was never written, so nothing tests this | NONE |
 | Palette | open, filter, run command, scroll, selection | y | tap row | landscape L3, qa_features EF13 | PASS-run (L3 harness fixed in v3) |
 | Soft keyboard | opens on tap, layout above keyboard, landscape | - | y | qa_touch GT4, TT5; landscape L6 | ROW, needs hw.keyboard=no |
-| Rotation / small screens | landscape, 480dp, split-screen, fold chip | y | - | landscape v3, R15a 320-327, qa_touch HF2-HF3 | partial |
-| Performance | cold start, 5000-file tree, theme loop, soak | - | - | r16_rows | not run |
+| Rotation / small screens | landscape, 480dp, split-screen, fold chip | y | - | landscape v3, qa_touch HF2-HF3, R15-LAYOUT-LINE | partial |
+| Performance | cold start, 5000-file tree, theme loop, soak | - | - | r16_rows (R16a-COLD-MEDIAN, R16a-SOAK, R16a-TREE-5000, R16a-QUICKOPEN, R16a-THEME-CYCLE) | not run |
 | Crash/leak | logcat crash gate on every row | - | - | all scripts | PASS-run |
 
 Not testable on the emulator: real Gboard composing/commit, multi-touch, text-selection handles, hardware back gesture, other file managers' chooser UI. Those need the user's phone.
 New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, TT, GT, HF), exit-1-on-FAIL in every script, MANUAL for non-assertions.
+
+<!-- BEGIN ROW COORDINATES: generated by tools/qa/doc_citations.py, do not edit by hand -->
+- E1: NO DECLARATION
+- E2: NO DECLARATION
+- E3: NO DECLARATION
+- E4: NO DECLARATION
+- E5: NO DECLARATION
+- E6: NO DECLARATION
+- E7: NO DECLARATION
+- EF01: qa_features.sh:73
+- EF02: qa_features.sh:75
+- EF03: qa_features.sh:77
+- EF04: qa_features.sh:81
+- EF05: qa_features.sh:83
+- EF06: qa_features.sh:85
+- EF07: qa_features.sh:87
+- EF08: qa_features.sh:89
+- EF09: qa_features.sh:153
+- EF10: qa_features.sh:155
+- EF11: qa_features.sh:157
+- EF12: qa_features.sh:160
+- EF13: qa_features.sh:162
+- EF14: qa_features.sh:164
+- EF15: qa_features.sh:166
+- EF16: qa_features.sh:168
+- EF17: qa_features.sh:170
+- EF18: qa_features.sh:172
+- EF19: qa_features.sh:175
+- EF20: qa_features.sh:177
+- F03: run_f01_f22.sh:479
+- F06-FOCUS: run_f01_f22.sh:117
+- F06-KEYGEN: run_f01_f22.sh:123
+- F11: NO DECLARATION
+- F12-REMOTE-TYPE: run_f01_f22.sh:291
+- F8: NO DECLARATION
+- FOLD0: fold_rows.sh:146
+- FOLD1: fold_rows.sh:153
+- FOLD10: fold_rows.sh:207
+- FOLD11: fold_rows.sh:212
+- FOLD12-CARET: fold_rows.sh:252
+- FOLD12-DOWN: fold_rows.sh:246
+- FOLD12-FOLD: fold_rows.sh:241
+- FOLD12-MARKER: fold_rows.sh:248
+- FOLD12-UNFOLD: fold_rows.sh:243
+- FOLD13: fold_rows.sh:258
+- FOLD14: fold_rows.sh:264
+- FOLD2: fold_rows.sh:158
+- FOLD3-REPLACE: fold_rows.sh:165
+- FOLD3-TYPE: fold_rows.sh:163
+- FOLD4: fold_rows.sh:170
+- FOLD5: fold_rows.sh:177
+- FOLD6: fold_rows.sh:182
+- FOLD7: fold_rows.sh:187
+- FOLD8: fold_rows.sh:193
+- FOLD9: fold_rows.sh:198
+- GT1: qa_touch.sh:385
+- GT3: qa_touch.sh:394
+- GT4: qa_touch.sh:398
+- GT5: pty_rows.sh:88, qa_touch.sh:408, maestro/run_maestro.sh:179
+- GT6: qa_touch.sh:414
+- GT7: qa_touch.sh:417
+- GT8: qa_touch.sh:419, maestro/run_maestro.sh:185
+- HF0: qa_touch.sh:423
+- HF1: qa_touch.sh:425
+- HF2: qa_touch.sh:428
+- HF3: qa_touch.sh:430
+- L3: landscape_rows.sh:170
+- L4: landscape_rows.sh:179
+- L6: landscape_rows.sh:194
+- R01-SAF-12MB: run_f01_f22.sh:250
+- R01-SAF-2MB: run_f01_f22.sh:247
+- R01B-FIND: run_f01_f22.sh:464
+- R01B-GOTO: run_f01_f22.sh:449
+- R01B-MODE: run_f01_f22.sh:453
+- R01B-REFUSED: run_f01_f22.sh:472
+- R01B-SCROLL: run_f01_f22.sh:461
+- R01B-TAIL: run_f01_f22.sh:468
+- R01B-TRUNC: run_f01_f22.sh:456
+- R03: NO DECLARATION
+- R04: run_f01_f22.sh:302
+- R05-CLOSE: run_f01_f22.sh:169
+- R05-SWITCH: run_f01_f22.sh:165
+- R06-FOCUS: r06_focus_rows.sh:138, r06_focus_rows.sh:141
+- R06-SPLIT-MIRROR: run_f01_f22.sh:149
+- R06-TERMINAL: run_f01_f22.sh:158
+- R06-TYPE-LEFT: run_f01_f22.sh:321
+- R06-TYPE-RIGHT: run_f01_f22.sh:320
+- R08-KEYBINDINGS: run_f01_f22.sh:499
+- R08-USER-BINDING: run_f01_f22.sh:506
+- R09-REPLACE: run_f01_f22.sh:486
+- R15-LAYOUT-LINE: tablet_rows.sh:152
+- R15a-VIEW-FILE: r15a_rows.sh:97
+- R15a-VIEW-TEXT: r15a_rows.sh:95
+- R16a-COLD-MEDIAN: r16_rows.sh:91
+- R16a-QUICKOPEN: r16_rows.sh:109
+- R16a-SOAK: r16_rows.sh:136
+- R16a-THEME-CYCLE: r16_rows.sh:123
+- R16a-THEME-SURVIVE: r16_rows.sh:125
+- R16a-TREE-5000: r16_rows.sh:104
+- SSH: diff_frames.sh:122, r11a_hunk_rows.sh:146
+- TABS-NEW-IN-VIEW: run_f01_f22.sh:522
+- TREE: run_f01_f22.sh:520
+- TT5: qa_touch.sh:373
+- TV1: qa_touch.sh:232, qa_touch.sh:234
+- TV2: qa_touch.sh:255
+- TV3: qa_touch.sh:259
+- TV4: qa_touch.sh:262
+- TV5: qa_touch.sh:248, qa_touch.sh:249
+<!-- END ROW COORDINATES -->
