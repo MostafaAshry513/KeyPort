@@ -10,7 +10,13 @@
 # Both attempts reported NO-SIGNAL naming that precondition, which is why PTY13's tap rows are gone and this script
 # runs OverlayImeTest instead.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
-TESTAPK="$(dirname "$APK")/app-debug-androidTest.apk"
+# The build artifact keeps its directory layout (debug/app-debug.apk, androidTest/debug/app-debug-androidTest.apk), and the
+# job flattens only the debug APK, so the test APK is looked for where the artifact actually puts it.
+TESTAPK=""
+for c in "$(dirname "$APK")/app-debug-androidTest.apk" "$(dirname "$APK")/androidTest/debug/app-debug-androidTest.apk" "$(dirname "$APK")/../androidTest/debug/app-debug-androidTest.apk"; do
+  [ -f "$c" ] && { TESTAPK=$c; break; }
+done
+[ -z "$TESTAPK" ] && TESTAPK=$(find "$(dirname "$APK")/.." -name 'app-debug-androidTest.apk' 2>/dev/null | head -1)
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
