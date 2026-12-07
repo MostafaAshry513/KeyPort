@@ -52,9 +52,17 @@ pair counted `Line endings: CRLF` after tapping Change-line-ending, and the char
 zero on a build where the command had run, which sent the F19 pair to NO-SIGNAL on every leg of every run for a night,
 and would have made the charset row pass on the build the fix replaced. What can be seen is the status line: it carries
 the charset and the line ending (`StatusLine.compact` through `EncodingTools.label`) and the dumps show it flipping
-`UTF-8  LF` to `UTF-8  CRLF` on the tap. Prefer a value the app renders into a view; a toast is a message to a person,
-not evidence for a script, and neither is the absence of one - a row asserting that no toast appeared is making a
-claim about something the dump never contained, in both directions.
+`UTF-8  LF` to `UTF-8  CRLF` on the tap. So the second option above is a value the app renders into a view, never a
+toast, and a toast is a message to a person, not evidence for a script - and neither is the absence of one, since a
+row asserting that no toast appeared is making a claim about something the dump never contained, in both directions.
+
+A rule kept in one script's comment does not travel. `tools/qa/r12_rows.sh:149-151` has said since run 47227562493 that
+a system Toast is its own window and does not appear in the uiautomator dump - in that run the rename and the upload both
+happened and both toasts read empty - and that script proves its two saves with the tab's dirty dot instead, labelling
+its toast reads "evidence only" and keeping them out of every pass criterion. The F19 pair was written afterwards,
+against a toast. The knowledge existed, with the reason and the run that taught it, and it reached one script's reader.
+That is why this rule is here rather than in a comment: a grep for a toast string is not a toast proof, and the
+difference is a call site.
 
 ## 7. A number in a comment states how it is reproduced
 A comment may state a number only if it also states how that number is reproduced, because a number without its
