@@ -179,6 +179,7 @@ fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm cle
   # and fails when it cannot certify a new one, so `dump boot || continue` means the editor state is only looked for on a
   # screen that is newer than the restart.
   local i
+  dump_row boot
   for i in $(seq 1 40); do sleep 1; dump_to boot || continue; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" 2>/dev/null && break; done; sleep 1; }
 
 # The terminal's visible text, off the pane's own node. Empty when the build has no such node, which is exactly what
@@ -206,7 +207,7 @@ adb shell settings put global animator_duration_scale 0
 # ---- TXT-OPEN: the route every text row rides on. Reads the Compose header, not the pane's node, so it passes on a
 # ---- build without the node and a red text row can be blamed on the node rather than on the terminal not opening.
 fresh clear; ctrl j; sleep 4
-texts open >/dev/null
+dump_row TXT-OPEN; texts open >/dev/null
 H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/open.xml" | head -1)
 res TXT-OPEN "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "open.xml"
 
@@ -226,7 +227,7 @@ while [ "$ATT" -lt 3 ]; do
   ATT=$((ATT+1)); line "echo TTSHELL > /data/data/$PKG/files/tt_route.txt"; sleep 3
   R=$(rdp tt_route.txt); [ "$R" = TTSHELL ] && break
 done
-T=$(termtext nr); TOY=$(t_occ "$T" 'Unknown command')
+dump_row TXT-ROUTE; T=$(termtext nr); TOY=$(t_occ "$T" 'Unknown command')
 if [ "$R" = TTSHELL ]; then res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says 'TTSHELL', attempt $ATT)" 1 "nr.xml files/tt_route.txt"
 elif [ "$TOY" -ge 1 ]; then resn TXT-ROUTE "the terminal's shell runs a typed command" "the pane answered from the toy prompt ('Unknown command' on screen), so no shell ran the command and the file was never written"
 else res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says '${R:-nothing}' after $ATT attempt(s))" 0 "nr.xml files/tt_route.txt"; fi
@@ -235,26 +236,26 @@ else res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.tx
 # ---- node to carry it: text that did not exist before the action, on the node that is the whole subject of this script.
 T0="TXT0OK$NONCE"
 line "echo $T0"; sleep 3
-T=$(termtext n0); N=$(t_count "$T"); O0=$(t_occ "$T" "$T0")
+dump_row TXT0; T=$(termtext n0); N=$(t_count "$T"); O0=$(t_occ "$T" "$T0")
 res TXT0 "the pane exposes its visible text on its own accessibility node (${N} line(s) read, marker x$O0 counted as command+output)" $(tt0_ok "$T" "$T0") "n0.xml"
 
 # ---- TXT1 (was PTY0a): one clean line, not two and not none.
 fresh clear; ctrl j; sleep 4
 M1="TXT1OK$NONCE"; line "echo $M1"; sleep 3
-T=$(termtext n1); C=$(t_lines "$T" "$M1")
+dump_row TXT1; T=$(termtext n1); C=$(t_lines "$T" "$M1")
 res TXT1 "echo typed right after the terminal opens gives exactly ONE clean line of output ('$M1' x$C)" $(tt1_ok "$T" "$M1") "n1.xml"
 
 # ---- TXT2 (was PTY10, the content half): three commands accumulate in the order they were run.
 A="TXT2A$NONCE"; B="TXT2B$NONCE"; C="TXT2C$NONCE"
 line "echo $A"; sleep 1; line "echo $B"; sleep 1; line "echo $C"; sleep 2
-T=$(termtext n2)
+dump_row TXT2; T=$(termtext n2)
 res TXT2 "after shell work the visible text holds the last three outputs, once each, in the order they ran" $(tt2_ok "$T" "$A" "$B" "$C") "n2.xml"
 
 # ---- TXT3 (was HF5): 'clear' actually empties the screen. The marker is what makes this a row: before the node existed
 # ---- the old row only looked for the words 'unknown'/'not found' in a dump that had no terminal text at all, so it
 # ---- passed on any build. Now it can see both the error text and the screen it was supposed to clear.
 M3="TXT3MARK$NONCE"; line "echo $M3"; sleep 2
-T=$(termtext n3a); BEFORE=$(t_occ "$T" "$M3")
+dump_row TXT3; T=$(termtext n3a); BEFORE=$(t_occ "$T" "$M3")
 line "clear"; sleep 3
 T=$(termtext n3); AFTER=$(t_occ "$T" "$M3"); CLEAN=$(tt3_ok "$T" "$M3")
 # The marker has to have been on screen first, or "it is gone" proves nothing about clear.
@@ -267,7 +268,7 @@ res TXT3 "'clear' empties the screen (marker before x$BEFORE, after x$AFTER) and
 # ---- version of this row used `cat /data/local/tmp/tt200.txt` and measured nothing (run 47713520357: "Unknown command:
 # ---- cat"). Plain echo works in the shell and needs no file, no push and no applet.
 for n in $(seq -w 1 40); do line "echo L0$n"; done; sleep 4
-T=$(termtext n5); L=$(t_count "$T"); TOY=$(t_occ "$T" 'Unknown command')
+dump_row TXT5; T=$(termtext n5); L=$(t_count "$T"); TOY=$(t_occ "$T" 'Unknown command')
 if [ "$TOY" -ge 1 ]; then resn TXT5 "the node is the visible region, not the scrollback" "the pane answered from the toy prompt ('Unknown command' on screen): no shell echoed the 40 lines, so the scrollback bound was never exercised"
 else res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L040 x$(t_occ "$T" L040) counted as command+output, L001 x$(t_occ "$T" L001))" $(tt5_ok "$T" L040 L001) "n5.xml"; fi
 
@@ -296,7 +297,7 @@ else res TXT5 "the node is the visible region, not the scrollback (${L} line(s),
 # ---- reader would read that merged run; if a second run shows it, it is a question about the node rather than about a row.
 # ---- STILL LAST: a build without the fix is a build where every row after this one would be measuring a toy prompt.
 line "clear"; sleep 2; line "key"; sleep 6
-T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
+dump_row TXT4; T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
 line "clear"; sleep 2; line "key"; sleep 6
 T=$(termtext n4); K2=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
 # COUNTED, NOT MATCHED WHOLE-LINE, and the count is 2 because the marker appears twice when the shell answers: once in
@@ -331,9 +332,13 @@ cat "$OUT/results.md"
 # read as a verdict. The helper logs one line per dump; a FAIL line means some row read an empty file, and an empty file
 # is not a screen. Exit 2 is the run's "measured nothing" code: not a pass and not a product failure.
 DUMPLOG=${DUMP_STATS:-$OUT/dump-stats.txt}
-DUMPFAILS=$(grep -c ' FAIL ' "$DUMPLOG" 2>/dev/null || true)
+DUMPFAILS=$(grep -c 'outcome=FAIL' "$DUMPLOG" 2>/dev/null || true)
 if [ "${DUMPFAILS:-0}" -gt 0 ]; then
-  { echo; echo "INVALID: $(grep ' FAIL ' "$DUMPLOG" | awk '{print $1}' | tr '\n' ' ')could not be dumped ($(dump_reason)); rows that read those screens measured nothing. NO-SIGNAL. $(dump_stats)"; } | tee -a "$OUT/results.md"
+  # The stats file names the row each dump belonged to, so the reason can be attributed rather than guessed: the helper
+  # writes one line per dump with row=, dump=, outcome= and reason=.
+  { echo; echo "INVALID: $DUMPFAILS dump(s) could not be certified, so the rows that read them measured nothing. NO-SIGNAL."
+    grep 'outcome=FAIL' "$DUMPLOG" | sed 's/^/  /'
+    echo "  $(dump_stats)"; } | tee -a "$OUT/results.md"
   exit 2
 fi
 BAD=$(tt_bad "$OUT/results.md" "$EXPECT")
