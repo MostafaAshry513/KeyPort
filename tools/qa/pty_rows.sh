@@ -41,9 +41,21 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 
 # terminal open (precondition for every row)
-fresh clear; ctrl j; sleep 3
+# The mark is the line count of the capture BEFORE this launch: the focus row below reads only lines after it, so a line an
+# earlier launch wrote cannot pass it. An empty read after the mark is a FAIL, never 'nothing happened'.
+MARK=$(wc -l < "$OUT/logcat-full.txt")
+fresh clear
+ctrl j; sleep 3
 dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
 res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml"
+
+# PTY0f: the handoff itself, not the command that follows it. Ctrl+J sets the app's focus state to TERMINAL; this asserts the
+# terminal view really took Android focus, and that it did so inside the 3000 ms a person needs before the first keystroke.
+# Green means the handoff happened with a measured delay; red means it did not (or took longer), which is the state that loses
+# the first typed command with no error anywhere. The delay comes from the app's own 'term: focus ok after=Nms' line.
+FL=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep -E 'term: focus (ok|gave up) after=' | tail -1)
+FD=$(printf '%s' "$FL" | sed -n 's/.*after=\([0-9][0-9]*\).*/\1/p')
+res PTY0f "the terminal takes real Android focus after Ctrl+J, inside 3000 ms ('${FL:-no focus line}' -> ${FD:-no delay} ms)" $([ -n "$FD" ] && [ "$FD" -le 3000 ] && echo 1 || echo 0) "logcat-full.txt after line $MARK"
 
 # PTY0a: type "echo hi" + Enter at once after opening; one clean line expected (judge PTY0a.png)
 fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a
@@ -53,9 +65,12 @@ adb shell settings put secure show_ime_with_hard_keyboard 0; fresh clear; ctrl j
 resm PTY0a-hw "echo hi typed with no IME shown (no resize): clean line? compare PTY0a.png (judge PTY0a-hw.png)" 1 "PTY0a-hw.png"
 adb shell settings put secure show_ime_with_hard_keyboard 1
 fresh clear; ctrl j; sleep 3
-# PTY0b: the very first command after the terminal opens must run (no throwaway before it)
+# PTY0b: the very first command after the terminal opens must run (no throwaway before it). The screen and the dump are kept
+# with the row so a red says where the text went: the file alone cannot tell 'never ran' from 'ran, but wrote nothing there'.
 rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
-F=$(rd pty0b.txt); res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/pty0b.txt"
+shot PTY0b; dump PTY0b
+F=$(rd pty0b.txt); printf '%s\n' "${F:-<absent>}" > "$OUT/pty0b.txt"
+res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/pty0b.txt; screen PTY0b.png; dump PTY0b.xml; content in pty0b.txt"
 line "true"; sleep 1
 # PTY1: is it a tty at all
 rmf pty1.txt; line "tty > /sdcard/Download/pty1.txt"; sleep 2
