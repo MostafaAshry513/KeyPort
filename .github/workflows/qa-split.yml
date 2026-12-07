@@ -23,6 +23,9 @@ on:
       rows:
         description: "accept_rows.sh and fold_rows.sh only, targeted per-edit check: space-separated block tags (e.g. 'ACCEPT-FILE' or 'FOLD1 FOLD2 FOLD3'), one serial job, no matrix. Empty = every row. Use shards=4 with empty rows for the full per-feature / pre-merge gate."
         default: ''
+      open_probe:
+        description: "fold_open_probe.sh: '1' runs the one-row probe that asks whether Ctrl+P opens fold.py and the status bar reads it. It is the cheap check that has to be green before another 4-shard fold run is spent; it runs before the rows in the serial job and writes probe-out/."
+        default: '0'
       fix_open:
         description: "fold_rows.sh control leg: '0' skips the all-files grant and the open chain, so every FOLD row must come back NO-SIGNAL from the fallback. It exists to watch that fallback work and must never be '0' for a gate run. Dispatch it with shards=4: a serial control run (47930505493) was cancelled at the job's 45-minute timeout after 12 of the 20 rows, so the serial path cannot carry a full control ledger."
         default: '1'
@@ -157,6 +160,29 @@ jobs:
             ~/.android/avd/*
             ~/.android/adb*
           key: avd-api${{ inputs.api_level || '34' }}-x86_64-google_apis-pixel_6-v2-${{ github.ref_name }}
+
+      # THE OPEN PROBE, before the rows and by name. Run 47929790962 measured nothing because the fixture never
+      # opened, and that is worth one cheap run to settle rather than another 4-shard hour: this step asks only
+      # whether Ctrl+P (the app's own "Open file by name") puts fold.py in front, and writes the frame either way.
+      - name: "Fold open probe - does Ctrl+P open fold.py"
+        if: inputs.open_probe == '1'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '34' }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
+          script: bash tools/qa/fold_open_probe.sh apk/app-debug.apk probe-out
+
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.open_probe == '1'
+        with:
+          name: fold-open-probe
+          path: probe-out/
+          if-no-files-found: warn
 
       - name: Run split rows on pinned APK
         uses: reactivecircus/android-emulator-runner@v2
