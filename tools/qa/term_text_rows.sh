@@ -50,8 +50,12 @@ t_count() { # text -> how many non-empty lines
 t_at() { # text needle -> 1-based line number of the first line that is exactly needle, 0 when absent
   printf '%s\n' "$1" | grep -nxF -- "$2" | head -1 | cut -d: -f1 | grep . || echo 0; }
 
-tt0_ok() { # terminal text -> the node carries the pane's own text
-  { [ -n "$1" ] && [ "$(t_count "$1")" -ge 1 ]; } && echo 1 || echo 0; }
+tt0_ok() { # terminal text  marker -> the node carries text that did not exist before the action
+  # A LINE COUNT WAS NOT A CLAIM. "The pane's node carries at least one line" is satisfied by the screen as it was
+  # before the row typed anything - it is nearly TXT-OPEN read through a different node - so it could not fail on a
+  # build where the node works and told nobody anything. The marker is typed by this row and counted twice (the echoed
+  # command and its output), which no earlier screen can hold.
+  { [ -n "$1" ] && [ "$(t_count "$1")" -ge 1 ] && [ "$(t_occ "$1" "$2")" -ge 2 ]; } && echo 1 || echo 0; }
 tt1_ok() { # terminal text  marker -> exactly one line equal to the marker
   { [ "$(t_lines "$1" "$2")" = 1 ]; } && echo 1 || echo 0; }
 tt2_ok() { # terminal text  first  second  third -> each appears once, in the order they were printed
@@ -161,7 +165,15 @@ resn() { # id what reason -> the row measured nothing; this is NOT a product fai
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; }
 fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+  # THE BOOT WAIT IS GATED ON A DUMP, NOT ON TEXT FROM WHATEVER FILE IS LYING AROUND. This loop used to call
+  # `texts boot`, which reads the dump file whether or not the dump was taken, so a failed dump handed back the PREVIOUS
+  # screen - and if that screen was the editor from before the restart, the loop broke at once and the next three rows
+  # (TXT-OPEN, TXT0, TXT1) measured an app that had not finished booting. That is the one place here where a stale read
+  # changes what a row measures rather than only what it concludes. The dump helper deletes the file before each attempt
+  # and fails when it cannot certify a new one, so `dump boot || continue` means the editor state is only looked for on a
+  # screen that is newer than the restart.
+  local i
+  for i in $(seq 1 40); do sleep 1; dump boot || continue; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" 2>/dev/null && break; done; sleep 1; }
 
 # The terminal's visible text, off the pane's own node. Empty when the build has no such node, which is exactly what
 # the control build looks like: the rows then fail instead of passing on a screenshot nobody read.
@@ -213,9 +225,12 @@ if [ "$R" = TTSHELL ]; then res TXT-ROUTE "the terminal's shell runs a typed com
 elif [ "$TOY" -ge 1 ]; then resn TXT-ROUTE "the terminal's shell runs a typed command" "the pane answered from the toy prompt ('Unknown command' on screen), so no shell ran the command and the file was never written"
 else res TXT-ROUTE "the terminal's shell runs a typed command (files/tt_route.txt says '${R:-nothing}' after $ATT attempt(s))" 0 "nr.xml files/tt_route.txt"; fi
 
-# ---- TXT0: the node itself.
-T=$(termtext n0); N=$(t_count "$T")
-res TXT0 "the pane exposes its visible text on its own accessibility node (${N} line(s) read)" $(tt0_ok "$T") "n0.xml"
+# ---- TXT0: the node itself, and now with something of its own to say. The row types a nonce and requires the pane's
+# ---- node to carry it: text that did not exist before the action, on the node that is the whole subject of this script.
+T0="TXT0OK$NONCE"
+line "echo $T0"; sleep 3
+T=$(termtext n0); N=$(t_count "$T"); O0=$(t_occ "$T" "$T0")
+res TXT0 "the pane exposes its visible text on its own accessibility node (${N} line(s) read, marker x$O0 counted as command+output)" $(tt0_ok "$T" "$T0") "n0.xml"
 
 # ---- TXT1 (was PTY0a): one clean line, not two and not none.
 fresh clear; ctrl j; sleep 4
