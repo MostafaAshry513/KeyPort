@@ -20,31 +20,31 @@ Usage: control_assert.py --results control-out/results.md --expect green:2 [--pa
 """
 import argparse
 import os
-import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ledger_collect import parse_rows  # noqa: E402  (same directory, run as a script)
+
 STATUSES = ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL', 'INVALID')
-ROW = re.compile(r'^\|\s*([^|]+?)\s*\|')
 
 
-def rows_of(text):
-    """{id: status} from a results.md table, in the order the rows were written."""
-    out = {}
-    for line in text.splitlines():
-        if not line.lstrip().startswith('|'):
-            continue
-        cells = [c.strip() for c in line.strip().strip('|').split('|')]
-        if len(cells) < 3:
-            continue
-        rid, status = cells[0], cells[2]
-        if not rid or rid.lower() in ('id', 'row') or set(rid) <= set('-: '):
-            continue
-        up = status.upper()
-        for s in ('NO-SIGNAL', 'NOSIGNAL'):
-            if up.startswith(s):
-                up = 'NO-SIGNAL'
-        out[rid] = up if up in STATUSES else status
-    return out
+def rows_from(path):
+    """[(id, status)] for a results file, through the repo's one row reader.
+
+    This file used to parse results.md itself, into a dict keyed by row id. Two rows that share an id
+    collapsed into one, so a FAIL written before a PASS disappeared from the count, and a cell holding a
+    literal pipe shifted the status column, so a row whose feature text quoted 'CP1252|CRLF' was read as
+    prose and counted as neither PASS nor FAIL. Both were live on main on 2026-12-07: run 47738809788's
+    restore_enc leg wrote six PASS rows and this file counted four, and f19_pair_rows.sh writes both of
+    its directions under one id, so a healthy run counted one of two and a mutation leg that really did
+    red reported "no row went red".
+
+    ledger_collect.parse_rows already read both shapes correctly - it takes the first cell whose whole
+    value is a verdict, and it returns a list - so this reads through it. One reader in the repo; a copy
+    of it here would be a second reader with a delay.
+    """
+    text = open(path, errors='replace').read()
+    return [(r, s) for r, s, _cls in parse_rows(text)]
 
 
 def parse_rows_expect(spec):
@@ -74,8 +74,8 @@ def verdict(expect, rows):
         if not arg.isdigit():
             return False, ['::error::expectation %r has no count' % expect]
         need = int(arg)
-        n_fail = sum(1 for s in rows.values() if s == 'FAIL')
-        n_pass = sum(1 for s in rows.values() if s == 'PASS')
+        n_fail = sum(1 for _r, s in rows if s == 'FAIL')
+        n_pass = sum(1 for _r, s in rows if s == 'PASS')
         # This check came in from dev B's landing (f746ebf, merged as 6ae644fa) as inline code inside the assert
         # block that AL replaces with this script. It is carried here field for field - the NO-SIGNAL count on
         # the printed line and the refusal below - because replacing that block would otherwise have deleted a
@@ -85,7 +85,7 @@ def verdict(expect, rows):
         # (one PASS and one NO-SIGNAL is a leg that measured half of itself). On a red leg it has to be refused
         # outright: the leg exists to prove the mutation reached the row, and a row that never ran cannot be part
         # of that proof however many other rows went red.
-        n_nosig = sum(1 for s in rows.values() if s == 'NO-SIGNAL')
+        n_nosig = sum(1 for _r, s in rows if s == 'NO-SIGNAL')
         lines.append('expect=%s  kind=%s  required PASS rows=%d  PASS rows=%d  FAIL rows=%d  NO-SIGNAL rows=%d'
                      % (expect, kind, need, n_pass, n_fail, n_nosig))
         if kind == 'red':
@@ -131,24 +131,35 @@ def verdict(expect, rows):
         lines.append('expect=%s  named rows=%d  wildcard=%s  rows in the run=%d'
                      % (expect, len(named), wildcard.get('*', '(unnamed may not FAIL)'), len(rows)))
         ok = True
+        # Rows are a list, and an id may appear more than once: f19_pair_rows.sh writes both of its
+        # directions under one id on a healthy run, and both have to count. A named id is satisfied only
+        # when every row that carries it has the named status, so one direction going red under a named
+        # PASS is an error rather than a coin toss over which of the two the reader happened to keep.
+        written = {}
+        for rid, status in rows:
+            written.setdefault(rid, []).append(status)
         for rid, want in named:
-            if rid not in rows:
+            if rid not in written:
                 lines.append('::error::%s was named by the entry and the run never wrote it' % rid)
                 ok = False
-            elif rows[rid] != want:
-                lines.append('::error::%s is %s and the entry says %s' % (rid, rows[rid], want))
-                ok = False
-        for rid, got in rows.items():
-            if rid in dict(named):
                 continue
-            if '*' in wildcard:
-                if got != wildcard['*']:
-                    lines.append('::error::%s is %s and the entry says every unnamed row is %s'
-                                 % (rid, got, wildcard['*']))
+            for status in written[rid]:
+                if status != want:
+                    lines.append('::error::%s is %s and the entry says %s' % (rid, status, want))
                     ok = False
-            elif got == 'FAIL':
-                lines.append('::error::%s failed and the entry does not name it' % rid)
-                ok = False
+        named_ids = dict(named)
+        for rid, statuses in written.items():
+            if rid in named_ids:
+                continue
+            for status in statuses:
+                if '*' in wildcard:
+                    if status != wildcard['*']:
+                        lines.append('::error::%s is %s and the entry says every unnamed row is %s'
+                                     % (rid, status, wildcard['*']))
+                        ok = False
+                elif status == 'FAIL':
+                    lines.append('::error::%s failed and the entry does not name it' % rid)
+                    ok = False
         return ok, lines
     return False, ['::error::expectation %r has an unknown kind' % expect]
 
@@ -157,13 +168,49 @@ def self_test():
     cases = []
 
     def run(expect, text):
-        return verdict(expect, rows_of(text))
+        return verdict(expect, [(r, s) for r, s, _cls in parse_rows(text)])
 
     def tbl(*pairs):
         return '\n'.join('| %s | feature | %s | evidence |' % (i, s) for i, s in pairs) + '\n'
 
     def case(name, want, got):
         cases.append((name, want, got))
+
+    # THE FIXTURE THIS FILE HAS TO READ CORRECTLY, and it carries the three shapes that were live on main
+    # on 2026-12-07: a cell whose feature text contains a literal pipe, one id written twice, and the FAIL
+    # written BEFORE the PASS on that id. Measured with both readers on that table before this change:
+    # the dict-keyed reader this file used to carry read 7 data rows, PASS=5, FAIL=0, MANUAL=1 (it also
+    # counted the header line as a row); parse_rows reads 8 rows, PASS=6, FAIL=1, MANUAL=1, which is what
+    # the fixture says. The FAIL-before-PASS case is the one that matters: the old reader kept the last
+    # writer and turned a red row into a green.
+    FIXTURE = (
+        '| Step | Feature | Result | Evidence |\n'
+        '| --- | --- | --- | --- |\n'
+        '| A | one | PASS | e |\n'
+        '| B | two | PASS | e |\n'
+        "| PIPE | the status line reads 'CP1252|CRLF' after the restart | PASS | e |\n"
+        '| DUP | forward direction | FAIL | e |\n'
+        '| DUP | reverse direction | PASS | e |\n'
+        '| M | a precondition note | MANUAL | e |\n'
+        '| F | four | PASS | e |\n'
+        '| G | five | PASS | e |\n'
+    )
+    fix = [(r, s) for r, s, _cls in parse_rows(FIXTURE)]
+    case('the fixture is read as 8 rows', 8, len(fix))
+    case('the fixture counts 6 PASS, 1 FAIL, 1 MANUAL',
+         (6, 1, 1), (sum(1 for _r, s in fix if s == 'PASS'), sum(1 for _r, s in fix if s == 'FAIL'),
+                     sum(1 for _r, s in fix if s == 'MANUAL')))
+    case('a FAIL written before a PASS on one id is still a FAIL',
+         1, sum(1 for r, s in fix if r == 'DUP' and s == 'FAIL'))
+    case('a pipe inside a cell does not hide that row\'s verdict',
+         'PASS', [s for r, s in fix if r == 'PIPE'][0])
+    ok, _ = run('green:6', FIXTURE.replace('| DUP | forward direction | FAIL | e |\n', ''))
+    case('green:6 passes once the FAIL row is gone: a pipe row and a repeated id both still count', True, ok)
+    ok, ls = run('red:1', FIXTURE)
+    case('red:1 on the fixture passes on the FAIL that used to disappear', True, ok)
+    ok, ls = run('rows:DUP=FAIL,M=PASS', FIXTURE)
+    case('a named id is checked on every row that carries it', (False, True),
+         (ok, any('DUP is PASS and the entry says FAIL' in l for l in ls)))
 
     ok, _ = run('green:2', tbl(('A', 'PASS'), ('B', 'PASS')))
     case('green:2 with two PASS passes', True, ok)
@@ -251,7 +298,7 @@ def main():
     if not os.path.exists(a.results):
         print('::error::no results.md at %s - the script did not run' % a.results)
         return 1
-    ok, lines = verdict(a.expect, rows_of(open(a.results, errors='replace').read()))
+    ok, lines = verdict(a.expect, rows_from(a.results))
     for l in lines:
         print(l)
     print('patch=%s' % (a.patches or 'none'))
