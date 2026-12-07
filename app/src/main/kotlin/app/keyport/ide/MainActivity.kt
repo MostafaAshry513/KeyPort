@@ -4579,9 +4579,11 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         }
         // The write truncates the target first: make sure a recoverable copy of the text is on disk before it starts.
         saveHot(true)
+        android.util.Log.i("KeyPort", "KPENC write doc=${doc.name} uri=$uri charset=${info.charset} bom=${info.bom} eol=${info.lineEnding}")
         val job = Runnable {
             try {
                 val (bytes, usedInfo) = EncodingTools.encodeOrUtf8(text, info)
+                android.util.Log.i("KeyPort", "KPENC write-bytes doc=${doc.name} used=${usedInfo.charset} usedBom=${usedInfo.bom} n=${bytes.size} first4=${bytes.take(4).joinToString(" ") { java.lang.String.format("%02x", it.toInt() and 0xff) }}")
                 val converted = usedInfo !== info
                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
                     ?: error("cannot open file for writing")
@@ -4628,7 +4630,9 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                     val prepared = LargeOpen.prepare(bytes, size) ?: continue
                     loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri) })
-                } catch (_: Exception) {
+                    android.util.Log.i("KeyPort", "KPENC restore opened uri=$uri")
+                } catch (ex: Exception) {
+                    android.util.Log.i("KeyPort", "KPENC restore open-failed uri=$uri err=${ex.javaClass.simpleName}:${ex.message}")
                 }
             }
             // Unsaved tabs (hot exit). A tab whose file can no longer be opened still comes back, with its text.
@@ -4642,6 +4646,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         // The charset hot-exit stored, so a windows-1252 file on the server is not uploaded as UTF-8
                         // after a restart; an older store has none and restores as UTF-8, as it always did.
                         it.enc = HotStore.restoredEncoding(meta, eols[e.id])
+                        android.util.Log.i("KeyPort", "KPENC restore branch=hot-only-remote id=${e.id} name=${e.name} charset=${it.enc?.charset} bom=${it.enc?.bom} eol=${it.enc?.lineEnding}")
                         if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
@@ -4649,11 +4654,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
-                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc
+                    android.util.Log.i("KeyPort", "KPENC restore match id=${e.id} uri=${e.uri} k=$k loadedUris=${loaded.map { d -> d.uri?.toString() }}")
+                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; android.util.Log.i("KeyPort", "KPENC restore branch=reopen id=${e.id} charset=${loaded[k].enc?.charset} bom=${loaded[k].enc?.bom} eol=${loaded[k].enc?.lineEnding}") loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
                         it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
                     else {
-                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]) })
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); android.util.Log.i("KeyPort", "KPENC restore branch=hot-only id=${e.id} name=${e.name} charset=${it.enc?.charset} bom=${it.enc?.bom} eol=${it.enc?.lineEnding}") })
                         unavailable.add(e.name)
                     }
                 }
