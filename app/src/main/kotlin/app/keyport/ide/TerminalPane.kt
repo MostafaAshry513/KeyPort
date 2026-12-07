@@ -114,6 +114,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     /**
      * Not a one-shot ladder. It is re-run when the view attaches and on every focus loss while the pane still owns input,
      * so a pane that appears late or is re-created takes focus back instead of leaving the keys pointed at the editor.
+     * The 10 s budget here is deliberately LONGER than the 3000 ms PTY0f demands: the row holds the product to what a person
+     * would accept before their first keystroke, while the app keeps trying past it so a slow device still ends up with a
+     * working terminal instead of a dead one. Do not make the two numbers match.
      */
     private fun ensureFocus() {
         if (claimStart == 0L) claimStart = android.os.SystemClock.uptimeMillis()
@@ -121,11 +124,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         if (isAttachedToWindow && !hasFocus()) requestFocus()
         if (isAttachedToWindow && hasFocus()) {
             android.util.Log.i("KeyPort", "term: focus ok after=${android.os.SystemClock.uptimeMillis() - claimStart} tries=$claimTries")
-            getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(this)
+            context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(this)
             return
         }
         if (claimTries++ >= FOCUS_CLAIM_TRIES) {
-            android.util.Log.i("KeyPort", "term: focus gave up after=${android.os.SystemClock.uptimeMillis() - claimStart} attached=$isAttachedToWindow focused=$hasFocus() owner=${ownsFocus()}")
+            android.util.Log.i("KeyPort", "term: focus gave up after=${android.os.SystemClock.uptimeMillis() - claimStart} attached=$isAttachedToWindow focused=${hasFocus()} owner=${ownsFocus()}")
             return
         }
         ui.postDelayed({ ensureFocus() }, FOCUS_CLAIM_STEP_MS)

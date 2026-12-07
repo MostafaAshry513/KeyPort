@@ -53,6 +53,8 @@ res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] &
 # terminal view really took Android focus, and that it did so inside the 3000 ms a person needs before the first keystroke.
 # Green means the handoff happened with a measured delay; red means it did not (or took longer), which is the state that loses
 # the first typed command with no error anywhere. The delay comes from the app's own 'term: focus ok after=Nms' line.
+# 3000 ms is deliberately SHORTER than the app's own 10 s claim budget: the row holds the product to what a person would accept,
+# the app keeps trying past that so a slow device still gets a working terminal. Do not make the two numbers match.
 FL=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep -E 'term: focus (ok|gave up) after=' | tail -1)
 FD=$(printf '%s' "$FL" | sed -n 's/.*after=\([0-9][0-9]*\).*/\1/p')
 res PTY0f "the terminal takes real Android focus after Ctrl+J, inside 3000 ms ('${FL:-no focus line}' -> ${FD:-no delay} ms)" $([ -n "$FD" ] && [ "$FD" -le 3000 ] && echo 1 || echo 0) "logcat-full.txt after line $MARK"
