@@ -272,6 +272,33 @@ The general form: a row that transforms its own verdict is not measuring, and an
 code under test needs an expectation that fails when nothing reds. "No FAIL rows" is not a pass on a mutation leg; it
 is the shape of a mutation leg that has lost its subject.
 
+## 18. A smarter check is a regression until it is measured against the old one
+`tools/qa/control_assert.py` replaced an inline `n_pass=$(grep -c '| PASS |' "$f")` that had been counting correctly for
+weeks. The new reader built a dict keyed by row id and took the third cell as the status. On one file the old counter
+returned 6 and the new reader returned 4: restore_enc writes two rows whose feature text quotes the app's own status
+line (`'CP1252|CRLF'`), so the pipe split the row and the status was read as prose and counted as neither PASS nor
+FAIL. It also folded two rows that share an id into one, and where the FAIL was written before the PASS the red row
+disappeared - run 47738809788's eol-force-lf leg really did red one row and the new reader reported "no row went red".
+
+That reader could manufacture a green as easily as a red, which is why it is worse than a false red: a FAIL written
+before a PASS on one id leaves no trace in a dict. The old counter was right for a reason nobody had written down - it
+never looked inside a cell.
+
+The general form: replacing a check with a smarter check is a regression until the new one is run against the old one
+on the same input, and the input to measure it on is the ugliest row in the repository rather than a table written to
+suit the new code.
+
+## 19. Before writing a second implementation, find the first one
+The correct reader for this format was already in the tree. `tools/qa/ledger_collect.py` `parse_rows` takes the first
+cell whose whole value is a verdict and returns a list, so a pipe inside a cell cannot shift the status and an id
+written twice stays two rows. On one table carrying two pipes and a FAIL written before a PASS on one id, the
+control_assert reader gave 7 data rows with PASS=5 and FAIL=0; `parse_rows` gave 8 with PASS=6, FAIL=1, MANUAL=1. Same
+file, one directory away, and the cut added a worse reader beside it. `control_assert.py` even defined a first-cell
+regex it never used.
+
+The general form: two readers of the same format are a disagreement waiting for the night it matters. Find the one
+that exists before writing another, and import it rather than copying it - a copy is a second reader with a delay.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
