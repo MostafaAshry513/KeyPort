@@ -107,7 +107,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
 
     /** The activity just gave this pane input: take real Android focus as soon as the view allows, and log the delay. */
     fun claimFocus() {
-        claimStart = android.os.SystemClock.uptimeMillis(); claimTries = 0
+        // QA VIOLATION (branch qa-violation-focus-late2): the claim still happens, but it reports a delay 5 s past the
+        // bound PTY0f enforces, so PTY0f must red on the number rather than on a missing line. Never merged.
+        claimStart = android.os.SystemClock.uptimeMillis() - 5000; claimTries = 0
         ensureFocus()
     }
 
