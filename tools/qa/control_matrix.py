@@ -186,6 +186,28 @@ ENTRIES = [
     # kp-enc-log-gate 05ba457, which stated it where the column used to be empty; an empty expect is a leg that
     # never says how much of itself measured, and this builder refuses one by name.
     ('restore_enc_rows.sh', '', '', '', '', 'green:6'),
+    # THE LAUNCHED-THEN-DEAD LEG. qa_touch's implicit-VIEW rows separate three outcomes: the tab opened (PASS), the
+    # chooser dismissed and it did not (FAIL), and the chooser never dismissed with no launch ever observed (a
+    # NO-SIGNAL that is never a pass). The third reading is the dangerous one - if a launch that WAS observed and a
+    # process that is afterwards gone also read NO-SIGNAL, a real crash after launch would be under-reported as "we
+    # could not measure", which is the wrong direction for a gate. Only a build that launches and then dies can show
+    # the row still says FAIL, so this leg builds one: crash-after-launch.patch throws inside handleViewIntent, after
+    # onCreate has run and after the view-intent log line, for ta.txt only.
+    #
+    # NO GUARD, and that is the entry's own statement rather than an omission: the mutation changes the VIEW path
+    # unconditionally, the row reads the app's process and logcat rather than an env flag, and the mutation has no
+    # switch a script could consult. mutation_provenance.py still refuses the leg before the build if the applied
+    # tree does not carry the added throw.
+    #
+    # rows:, not red:N, because the count cannot say WHICH row must red and this leg exists for one named row. The
+    # three names are the rows that open ta.txt through ACTION_VIEW - TV1 (cold implicit VIEW), TV3 (VIEW right after
+    # launch) and TV5, which reads the tab TV1 was supposed to open - and every other row in the suite is unnamed, so
+    # it may not FAIL: the crash is scoped to that one filename and a mutation that also broke the rest of the suite
+    # would be a broken build, not a control.
+    ('qa_touch.sh', 'tools/qa/mutations/crash-after-launch.patch', '',
+     'the mutation throws unconditionally in the VIEW path for ta.txt; the row reads the process and the logcat, '
+     'not a guard, and mutation_provenance.py proves the applied tree carries the throw',
+     '', 'rows:TV1=FAIL,TV3=FAIL,TV5=FAIL'),
 ]
 
 
