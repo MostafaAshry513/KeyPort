@@ -30,7 +30,7 @@ adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 CTRL=113; SHIFT=59; ALT=57
-declare -A K=([a]=29 [b]=30 [c]=31 [e]=33 [j]=38 [k]=39 [n]=42 [o]=43 [p]=44 [r]=46 [y]=53 [enter]=66 [esc]=111 [home]=122 [end]=123 [fdel]=112)
+declare -A K=([a]=29 [b]=30 [c]=31 [e]=33 [j]=38 [k]=39 [n]=42 [o]=43 [p]=44 [r]=46 [s]=47 [y]=53 [enter]=66 [esc]=111 [home]=122 [end]=123 [fdel]=112)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
 cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
@@ -173,8 +173,10 @@ printf '%s' "$FO2L" | grep -qi 'read and write' && SAY=$((SAY+1))
 printf '%s' "$FO2L" | grep -qi 'Android/data' && SAY=$((SAY+1))
 printf '%s' "$FO2L" | grep -qi 'keeps working in the folder' && SAY=$((SAY+1))
 B1=0; B2=0
-printf '%s\n' "$FO2L" | grep -qx 'Allow' && B1=1
-printf '%s\n' "$FO2L" | grep -qx 'Not now' && B2=1
+# The dump on run 47880406874 read `NOT NOW ALLOW`: the two labels are the app's, rendered uppercase by the platform
+# button style. The assertion is on those two labels, so it is case-insensitive rather than pinned to one rendering.
+printf '%s\n' "$FO2L" | grep -qix 'Allow' && B1=1
+printf '%s\n' "$FO2L" | grep -qix 'Not now' && B2=1
 if [ -n "$UID_APP" ]; then
   SETJ=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep 'START u0' | grep 'cmp=com.android.settings' | grep -c "from uid $UID_APP")
 else
@@ -230,18 +232,22 @@ res R03-EXPAND "r refreshes the tree without collapsing the folder that was expa
 # ===== R03-DELOPEN: deleting an open file keeps its tab and says so =====
 FG3=$(fgapp); focus_tree; tree_home; key j; sleep 1   # row 1 = fb.txt, a file, so the new file lands in the root
 key n; sleep 1; txt fd.txt; key enter; sleep 4       # creates it and opens it: a tab named fd.txt
+ctrl s; sleep 2                                       # a new buffer is not on disk until it is saved
+BEFORE=$(ondisk $D/fd.txt)                            # the delete below is only evidence if the file was there
 texts del-before > "$OUT/del-before.txt"
-focus_tree; tree_home; key j; key j; sleep 1          # rows: 0 da, 1 fb.txt, 2 fd.txt
-key fdel
-# The prompt is a dialog window, and one dump a second after the key can miss it: on run 47873183457 the dump showed
-# the app's own tree with no prompt in it while the delete that needs a "y" typed into that prompt went through.
-# So the row waits for the prompt in a fresh dump, bounded, and records the focused window when it never appears -
-# a prompt that is not in any dump but whose file is deleted is a question for the evidence, not for a guess.
+focus_tree; tree_home; sleep 1
+# The tree's rows are not fixed arithmetic: R03-EXPAND leaves `da` expanded, so what used to be 0 da / 1 fb.txt /
+# 2 fd.txt was 0 kptree / 1 da / 2 sub.txt / 3 fb.txt / 4 fd.txt on run 47880406874, the row pressed fdel there and
+# the app's own prompt read "Delete sub.txt? type y" - it deleted a file the row is not about. So the selection is
+# walked until the prompt names the file this row is about, and no "y" is ever typed into a prompt naming another
+# entry. The prompt is also a dialog window that one dump can miss, so each step dumps fresh, bounded.
 PD=1
 for _pd in 1 2 3 4 5 6 7 8; do
-  sleep 1
+  key j; sleep 0.5
+  key fdel; sleep 1
   texts p-del >/dev/null 2>&1
   grep -q 'Delete fd\.txt' "$OUT/p-del.xml" && { PD=0; break; }
+  key esc; sleep 1
 done
 if [ "$PD" != 0 ]; then
   adb shell dumpsys window 2>/dev/null | grep -m2 -E 'mCurrentFocus|mFocusedApp' > "$OUT/p-del-focus.txt"
@@ -250,9 +256,9 @@ txt y; key enter; sleep 4
 texts del-after > "$OUT/del-after.txt"; shot del-after
 OUTV=$(python3 "$C" delopen "$OUT/del-after.txt" fd.txt 2>&1); V=$?
 GONE=$(ondisk $D/fd.txt)
-OK=$(okflag "$V"); [ "$PD" = 0 ] || OK=0; [ "$GONE" = 0 ] || OK=0
+OK=$(okflag "$V"); [ "$PD" = 0 ] || OK=0; [ "$GONE" = 0 ] || OK=0; [ "$BEFORE" = 1 ] || OK=0
 res R03-DELOPEN "deleting an open file keeps its tab and the editor keeps its caret" "$OK" \
-  "foreground at row start: ${FG3:-none}; prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); focused window when it did not: $(tr '\n' ' ' < "$OUT/p-del-focus.txt" 2>/dev/null | cut -c1-160); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
+  "foreground at row start: ${FG3:-none}; file on disk before the delete: $([ "$BEFORE" = 1 ] && echo yes || echo no); prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); focused window when it did not: $(tr '\n' ' ' < "$OUT/p-del-focus.txt" 2>/dev/null | cut -c1-160); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
 # The app's message is an Android toast, and a toast is not in the accessibility tree, so "it says so" cannot be
 # asserted from a dump. Manual row, with the frame that shows it.
 resm R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved text (del-after.png: the toast frame)" 1 "see del-after.png"
