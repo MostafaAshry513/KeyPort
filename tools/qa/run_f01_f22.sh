@@ -532,8 +532,8 @@ cat "$OUT/results.md"
 # not a product failure and never a pass: the run is invalid. Enforced here, in the script's own gate, because a
 # workflow shell line is exactly what did not run on qa-control-builds. This script writes no SKIP rows; if it ever
 # does, a skip that its declared population does not expect exits 2 on the same line.
-# #71: a FAIL row must fail the job
-if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+# No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
+# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
 # An INVALID row is the same family as NO-SIGNAL one layer out: the row ran, but its screen was never obtained, so it
 # measured nothing. It must never pass a run, and it gets its own message because "the device never gave a screen" and
 # "a condition was never seen" send a reader to different places. Checked here, not only in the script that writes it:
