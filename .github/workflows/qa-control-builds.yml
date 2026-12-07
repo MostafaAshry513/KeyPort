@@ -160,6 +160,20 @@ jobs:
             echo "guards: ${GUARDS:-none}"
             echo "why_no_guard: ${WHY_NO_GUARD:-none}"
           } > provenance/build.txt
+          # The mutation is a fact in the log rather than an inference from "the diff applied cleanly": for every file
+          # a patch touches, the sha256 the build will see and one grep per line the patch adds (GATE 21). A build
+          # whose log lacks this line proves nothing about its mutation, and a leg that measured an unmutated app is
+          # the one way a control build can look right and mean nothing.
+          IFS=','
+          for p in $PATCHES; do
+            [ -z "$p" ] && continue
+            out=$(python3 tools/qa/mutation_provenance.py "$p") || {
+              echo "$out"
+              echo "::error::the build tree does not carry the mutation in $p; this leg would measure an unmutated app"
+              exit 1
+            }
+            echo "$out" | tee -a provenance/build.txt
+          done
           cat provenance/build.txt
 
       - uses: actions/setup-java@v4

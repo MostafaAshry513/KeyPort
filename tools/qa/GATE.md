@@ -318,6 +318,19 @@ coming back in a new script, and its self-test proves it can go red. The same ru
 `gate_walk.sh` reads each regression script's ledger for a FAIL row instead of trusting its exit code, because after
 this cut a script with a red row exits 0.
 
+## 21. A mutation is in the build when the build's log says the tree carries it
+A mutation leg proves a row can go red on the defect the mutation introduces, and its precondition is that the build
+carries the mutated code. "git apply said the patch applied cleanly" is a statement about the diff, not about the tree
+gradle compiles. Run 47741286641 is why this is a section: rename-half's patch applied at 03:17:33, `:app:compileDebugKotlin`
+ran at 03:18:53, and PY4 still saved a fully renamed 236-byte file where `applyEdits(text, edits.take(1))` must leave
+greet x2 and welcome x1 in 232. Every step in that order was right and the log still could not say what the build saw,
+so neither leg's number could be written.
+
+So the provenance step prints, before the build and from the working tree, the sha256 of every file a patch touches and
+one grep per line the patch adds (`tools/qa/mutation_provenance.py`), and the step fails the leg when a construct the
+patch adds is not in the tree. A leg whose log lacks that line proves nothing about its mutation, and a mutation that
+targets a path the row never exercises is worth zero as a control however cleanly it applied.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
