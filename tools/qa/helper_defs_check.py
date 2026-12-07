@@ -58,6 +58,15 @@ def refs_of(text):
     vars = dict(ASSN.findall(text))
     out = []
     for target in SRCANY.findall(text):
+        # Strip the command and variable parts of the directory: `"$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"`
+        # and `"$HERE/bracket_rows.sh"` both name a file after the prefix comes off. A path that is only a variable
+        # is resolved from the assignments above, as before.
+        plain = re.sub(r'\$\([^)]*\)', '', target)
+        plain = re.sub(r'\$\{?[A-Za-z_][A-Za-z0-9_]*\}?', '', plain)
+        m = SH.search(plain)
+        if m:
+            out.append(m.group(1))
+            continue
         m = SH.search(target)
         if m:
             out.append(m.group(1))
@@ -70,14 +79,59 @@ def refs_of(text):
     return out
 
 
-def calls_of(text):
-    """Command words this script invokes, with heredoc bodies and comments left out.
+def split_unquoted(ln, state=None):
+    """(segments, quote still open at the end of the line), cutting only at unquoted ; | && || and at a comment.
 
-    The heredoc matters: several scripts carry a python program inside one, and a word in that program that happens
-    to be a helper name is not a call. Comments are dropped for the same reason.
+    Three things the first version got wrong, each of which made a word that is not a command look like one:
+    it split on every pipe, so `grep -q "isn't responding\\|has stopped"` produced a segment starting with `has`; it
+    read `land=1` and `LN=$(grep ...)` as commands named land and LN; and it scanned the tail of a comment. The quote
+    state has to cross lines too, because dump_selftest.sh and term_text_selftest.sh carry whole script bodies inside
+    one quoted string.
     """
+    out, cur, i = [], [], 0
+    q = state
+    while i < len(ln):
+        c = ln[i]
+        if c == '\\' and i + 1 < len(ln):
+            cur.append(ln[i:i + 2]); i += 2; continue
+        if q is None and c in ('"', "'"):
+            q = c; cur.append(c); i += 1; continue
+        if q is not None and c == q:
+            q = None; cur.append(c); i += 1; continue
+        if q is None and c == '#' and (i == 0 or ln[i - 1] in ' \t;|&'):
+            break
+        if q is None and c in ';|':
+            out.append(''.join(cur)); cur = []
+            i += 1
+            while i < len(ln) and ln[i] in '|&':
+                i += 1
+            continue
+        if q is None and c == '&' and ln[i:i + 2] == '&&':
+            out.append(''.join(cur)); cur = []
+            i += 2; continue
+        cur.append(c); i += 1
+    out.append(''.join(cur))
+    return out, q
+
+
+def after_open_quote(ln, q):
+    """The part of the line after the quote that was open at its start, or None if it is still open at the end."""
+    i = 0
+    while i < len(ln):
+        c = ln[i]
+        if c == '\\':
+            i += 2; continue
+        if c == q:
+            return ln[i + 1:]
+        i += 1
+    return None
+
+
+def calls_of(text):
+    """Command words this script invokes, with heredoc bodies, comments and quoted strings left out."""
     out = set()
     heredoc = None
+    q = None
     for ln in text.splitlines():
         s = ln.strip()
         if heredoc is not None:
@@ -88,12 +142,29 @@ def calls_of(text):
         if m:
             heredoc = m.group(1)
             continue
+        if q is not None:
+            # A line that starts inside a string continues an argument: dump_selftest.sh's embedded script and
+            # verdict_selftest.sh's multi-line verdict both end with an argument after the closing quote, and neither
+            # is a command position.
+            tail = after_open_quote(ln, q)
+            if tail is None:
+                continue
+            q = None
+            continue
         if not s or s.startswith('#'):
             continue
-        for seg in SEG.split(ln):
+        segs, q = split_unquoted(ln)
+        for seg in segs:
             prev = None
             while prev != seg:
                 prev, seg = seg, LEAD.sub('', seg.lstrip())
+            seg = seg.strip()
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*=', seg):
+                continue
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\s*\(\)', seg):
+                continue
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\)', seg):
+                continue
             m = CMDPOS.match(seg)
             if m:
                 out.add(m.group(1))
