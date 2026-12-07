@@ -315,8 +315,16 @@ adb shell dumpsys input_method > "$OUT/ime-term.txt"; grep -E "^ *mServedView=|m
 SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-term.txt")
 res TT3 "after tapping the terminal the IME is attached to the terminal view, not the editor (${SV:-no mServedView})" $(echo "$SV" | grep -qi "TerminalPane" && echo 1 || echo 0) "TT3-ime.txt"
 xy=$(tap_text tt4x '^Close terminal$') && adb shell input tap $xy; sleep 1.5   # close the terminal so the editor is the only surface
-adb shell input tap 540 600; sleep 1.5; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
-res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none})" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
+# The IME re-attaches asynchronously after the terminal panel closes. On 04a6c640c the served view was the editor;
+# on 67d9c6f56, with the same product code, it was still a detached ImeBridge (bounds 0,0-3,3) when the row read it
+# 1.5 s after the close. So tap and read, bounded, and print how long it took and the last read: the assert is
+# unchanged (the served view must be the editor) and a view that never becomes the editor is still a FAIL.
+T4W=0; for i in $(seq 1 8); do
+  sleep 1; adb shell dumpsys input_method > "$OUT/ime-ed.txt"; SV=$(grep -m1 -E '^ *mServedView=' "$OUT/ime-ed.txt")
+  echo "$SV" | grep -qiE "KpEditor|CodeEditor" && { T4W=$i; break; }
+  adb shell input tap 540 600
+done
+res TT4 "with the terminal hidden, tapping the editor attaches the IME to the editor (${SV:-none}; attached on read ${T4W} of 8)" $(echo "$SV" | grep -qiE "KpEditor|CodeEditor" && echo 1 || echo 0) "ime-ed.txt"
 IMS=$(grep -c "mInputShown=true" "$OUT/ime-ed.txt")
 res TT5 "soft keyboard appears on tapping the editor (needs hw.keyboard=no; mInputShown=true count $IMS)" $([ "$IMS" -ge 1 ] && echo 1 || echo 0) "ime-ed.txt"
 # terminal switch keeps focus in the terminal (review finding on a1fa2467)
