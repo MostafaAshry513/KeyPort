@@ -23,6 +23,9 @@ on:
       rows:
         description: "accept_rows.sh and fold_rows.sh only, targeted per-edit check: space-separated block tags (e.g. 'ACCEPT-FILE' or 'FOLD1 FOLD2 FOLD3'), one serial job, no matrix. Empty = every row. Use shards=4 with empty rows for the full per-feature / pre-merge gate."
         default: ''
+      fix_open:
+        description: "fold_rows.sh serial control leg: '0' skips the all-files grant and the open chain, so every FOLD row must come back NO-SIGNAL from the fallback. It exists to watch that fallback work and must never be '0' for a gate run. Ignored by the 4-shard path."
+        default: '1'
 
 jobs:
   split:
@@ -159,6 +162,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SHARD_ROWS: ${{ inputs.rows }}
+          KP_FIX_OPEN: ${{ inputs.fix_open || '1' }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
