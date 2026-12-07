@@ -109,6 +109,10 @@ chk "no such row, nothing to invalidate"         0 "$(tt_invalid "$TM/clean.md")
 chk "a SKIP row counts too"                      1 "$(tt_invalid "$TM/skip.md")"
 : > "$TM/plainmanual.md"; row TXT0 MANUAL "$TM/plainmanual.md"
 chk "MANUAL without NO-SIGNAL is not a no-signal" 0 "$(tt_invalid "$TM/plainmanual.md")"
+: > "$TM/invalid.md"; printf '| TXT0 | what it proves | INVALID | INVALID: the dump n0 could not be certified - the dump command failed |\n' >> "$TM/invalid.md"
+chk "an INVALID row makes the run not-green"      1 "$(tt_invalid "$TM/invalid.md")"
+: > "$TM/invcontrol.md"; printf '| TXT0 | what it proves | INVALID | INVALID: the dump n0 could not be certified |\n| TXT-OPEN | what it proves | PASS | open.xml |\n' >> "$TM/invcontrol.md"
+chk "a control leg with an INVALID text row is not green" 1 "$(tt_bad "$TM/invcontrol.md" notext)"
 rm -rf "$TM"
 
 echo "== the population line counts rows, not lines =="
