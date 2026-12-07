@@ -402,6 +402,12 @@ counts PASS rows, not FAIL rows.**
   defect (a row that stopped existing), and an unnamed row may not FAIL unless the wildcard says otherwise.
 - `precondition:ENV-NAME` - ENV-NAME is present and classed PRECONDITION, the leg carries no app rows at all, and the
   simulation the row honoured is the one the entry exports.
+- `refused:ENV-NAME:<sentence>` - the leg exists to be refused, and it must be refused with that sentence. The
+  precondition expectation above is evaluated first; this form is green only when that check fails for the reason the
+  entry names. It exists because a leg that can never be green inside a suite that has to signal is the blindness the
+  twelve-script cut removed, one level up: `precondition:ENV-KVM` was the right statement of what the broken-guard
+  leg proves and the wrong statement of what a dispatch should conclude. A refusal for any other reason reds it, so
+  "the gate stopped refusing" and "the gate refused something else" are different failures and neither is a pass.
 
 The counts are over app rows; `ENV-` harness rows are printed beside them as `harness rows=N` and never satisfy a
 floor. A NO-SIGNAL row reds a red leg outright, because a row that measured nothing cannot be part of the proof that
