@@ -358,7 +358,7 @@ jobs:
           # run reported as the opposite of what it measured. The export, the check that shows what was exported, and
           # the run share one line so they share one shell.
           script: |
-            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
+            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF|TREE_NOOP|OPEN_OFF|OPEN_FAIL_ONCE)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
 
       - name: Anchor the results to this build, its patches and its guards
         if: always()
