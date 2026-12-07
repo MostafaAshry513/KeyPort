@@ -174,11 +174,11 @@ fi
 ALIVE2=0; alive && ALIVE2=1
 PYRES2=$(grep -c 'tm: source.python -> resolved' "$OUT/logcat-full.txt")
 if [ "${GRAMMARS_ABSENT:-0}" = 1 ] || [ "${GRAMMARS_MISSING:-0}" = 1 ]; then
-  res F13ABSENT "languages-extra.json or a grammar it points at is missing: the app names the failure, stays up and reports no count (unreadable lines: $UNREAD, count line: '${COUNT:-none}', app running: $ALIVE2, python resolved: $PYRES2)" \
+  res F13ABSENT-MISSING "languages-extra.json or a grammar it points at is missing: the app names the failure, stays up and reports no count (unreadable lines: $UNREAD, count line: '${COUNT:-none}', app running: $ALIVE2, python resolved: $PYRES2)" \
     "$(f13gone_ok "$UNREAD" "$([ -n "$COUNT" ] && echo 1 || echo 0)" "$ALIVE2" "$PYRES2")" \
     "logcat-full.txt; the absent file case: ${GRAMMARS_ABSENT:+index deleted}${GRAMMARS_MISSING:+one grammar file deleted}"
 else
-  res F13ABSENT "intact tree (control for the missing-file case): no 'unreadable' line and a count line is reported" \
+  res F13ABSENT-CONTROL "intact tree (control for the missing-file case): no 'unreadable' line and a count line is reported" \
     "$(f13intact_ok "$UNREAD" "$COUNTN" "$ENTRIES")" "logcat-full.txt; count line: '${COUNT:-none}'"
 fi
 

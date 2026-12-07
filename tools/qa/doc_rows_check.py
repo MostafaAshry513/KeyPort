@@ -29,6 +29,32 @@ ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 # A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
 # Anchoring at the start of the line missed 465 of the 975 declarations in this tree.
 DECL = re.compile(r"(?<![A-Za-z0-9_.$-])(?:resn|resm|res|row)\s+([A-Za-z0-9_.\-]+)")
+
+
+def code_position(line, pos):
+    """True when pos sits in code: outside quotes and before any unquoted '#'.
+
+    The test this replaces was `'#' in head`, so a row was called commented-out whenever anything earlier on its
+    line held a '#'. Three rows in run_f01_f22.sh grep an XML entity (&#10;) inside a single-quoted argument and
+    were invisible to this check and to ROW_INDEX for as long as that was the rule; they only surfaced when their
+    id stopped being shared with a row that was visible. Quote state is tracked instead of guessed from a count.
+    """
+    q = None
+    i = 0
+    while i < pos:
+        c = line[i]
+        if q:
+            if c == '\\' and q == '"':
+                i += 2
+                continue
+            if c == q:
+                q = None
+        elif c in ("'", '"'):
+            q = c
+        elif c == '#':
+            return False
+        i += 1
+    return q is None
 # A FIXTURE ROW is a row a test writes to exercise the verdict table, not a row of the product. It borrows a real id so the
 # fixtures look like rows, which is exactly why it must be declared: counted as population it inflates every number a
 # reader takes from this tool, and dropped silently it becomes a hole nobody can see. The script says which ids are its
@@ -162,10 +188,7 @@ def script_rows(root):
             guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
             for ln, line in enumerate(lines, 1):
                 for m in DECL.finditer(line):
-                    head = line[:m.start()]
-                    if '#' in head and head.count('"') % 2 == 0:   # a commented-out declaration is not a row
-                        continue
-                    if head.count("'") % 2 == 1:                  # inside a quoted fixture string, not a row
+                    if not code_position(line, m.start()):         # commented out, or inside a quoted string
                         continue
                     arg = m.group(1)
                     if arg.startswith('"') or arg.startswith('$') or arg in ('"$1"',):
