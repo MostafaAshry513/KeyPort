@@ -88,11 +88,17 @@ adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 echo "adb uid: $(adb shell id 2>&1 | head -1)" >> "$OUT/results.md"
 geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')" >> "$OUT/results.md"; }
-lastlay() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'layout w=.*' | tail -1; }
+# THE CAPTURE FILE, NOT THE RING BUFFER. `adb logcat -d` reads the main buffer, which on this image rotates in
+# seconds under GMS spam: gate 47824214907 logged 19,116 lines in the 40s around this read, almost all of it
+# NamespaceManager/gs.intelligence, and the dock line written at 12:53:44.941 was evicted before the row read it at
+# ~12:54:10 - so `lastlay` came back empty, twice in a row, and the row called a docked panel a missing line. The
+# same line was still in $OUT/logcat-full.txt, because the background capture streams it out as it is written. A row
+# cannot treat a rotating buffer as a record; the file is the record.
+lastlay() { grep -o 'layout w=.*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
 layres() { echo "layout line $1: $(lastlay)" >> "$OUT/results.md"; }
 stcount() { texts "$1" >/dev/null 2>&1; grep -o 'Ln [0-9]*, Col [0-9]*' "$OUT/$1.xml" 2>/dev/null | wc -l; }
-lastmenu() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'menu-row w=.*' | tail -1; }
-lastmopen() { adb logcat -d -s KeyPort:W 2>/dev/null | grep -o 'menu-row-open .*' | tail -1; }
+lastmenu() { grep -o 'menu-row w=.*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
+lastmopen() { grep -o 'menu-row-open .*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1; }
 hasex() { texts "hx$RANDOM" >/dev/null 2>&1; ls -t "$OUT"/hx*.xml 2>/dev/null | head -1 | xargs -r grep -cxE -- "$1"; }
 # the panel header carries the folder name, the editor's tab strip carries the file name: matching on
 # "lt.py" made the tree look open while it was closed, so Ctrl+B was never pressed (run 47277044216)
@@ -142,8 +148,8 @@ splitkey; shot 403-tablet-split; C3=$(stcount s403); L2=$(lastlay); layres table
 splitkey; sleep 1; L2b=$(lastlay); layres tablet-split-off
 adb shell input keycombination $CTRL 55; sleep 2; shot 404-tablet-settings; key esc; sleep 1
 echo "tablet status nodes: editor $C1 / tree $C2 / split $C3" >> "$OUT/results.md"
-ANY=$(adb logcat -d -s KeyPort:W 2>/dev/null | grep -c 'layout w=')
-res R15-LAYOUT-LINE "the app writes the layout line at all ($ANY lines in the buffer); every row below reads it and treats a missing line as FAIL" $([ "$ANY" -ge 1 ] && echo 1 || echo 0) "logcat KeyPort:W"
+ANY=$(grep -c 'layout w=' "$OUT/logcat-full.txt" 2>/dev/null || true); ANY=${ANY:-0}
+res R15-LAYOUT-LINE "the app writes the layout line at all ($ANY lines in the capture); every row below reads it and treats a missing line as FAIL" $([ "$ANY" -ge 1 ] && echo 1 || echo 0) "logcat KeyPort:W"
 res R15TAB-DOCK "tablet 1067dp: the sidebar docks beside the editor (layout line side=dock) with the panel inside the app's own 160..360dp clamp; a missing line is a FAIL" $(echo "$L1" | grep -q 'side=dock' && echo "$L1" | grep -qE 'panel=(1[6-9][0-9]|2[0-9][0-9]|3[0-6][0-9]) ' && echo 1 || echo 0) "layout line after ${L1W}s: ${L1:-MISSING}; 401-tablet-tree.png"
 res R15TAB-SPLIT "tablet 1067dp: Ctrl+backslash splits side by side (layout line split=side, then split=none when pressed again) and the focused pane keeps its status bar (nodes $C3); a missing line is a FAIL" $(echo "$L2" | grep -q 'split=side' && echo "$L2b" | grep -q 'split=none' && [ "$C3" -ge 1 ] && echo 1 || echo 0) "on: ${L2:-MISSING} / off: ${L2b:-MISSING}; 403-tablet-split.png"
 res R15TAB-ALIVE "tablet: app alive and the editor status bar is drawn (editor $C1, tree $C2, split $C3)" $([ "$C1" -ge 1 ] && [ "$C2" -ge 1 ] && echo 1 || echo 0) "400..404 png"
@@ -218,7 +224,9 @@ res R15MENU-411-OVERFLOW "411dp portrait: the menu row reports overflow=1 (eleve
 resm R15MENU-411-VIS "411dp portrait: the right-edge chevron is visible with no menu open - the chevron is the signal, the fade behind it is only a soft hint and is close to invisible on the bar colour - and Remote is fully on screen after the cycling" 1 "440-portrait-menu.png, 441-portrait-remote.png (REQUIRED)"
 key esc
 
-adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
+# The evidence comes out of the capture too: a ring-buffer dump taken here can have already lost the crash it is
+# meant to show, which is the same rotation that made the dock row read an empty buffer.
+grep -E ' KeyPort | AndroidRuntime' "$OUT/logcat-full.txt" > "$OUT/logcat-keyport.txt" 2>/dev/null || true
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
 TOT=$(grep -E '^\| [A-Z]' "$OUT/results.md" | grep -vc '^| Step |'); PS=$(grep -c '| PASS |' "$OUT/results.md"); MN=$(grep -c '| MANUAL |' "$OUT/results.md"); FL=$(grep -c '| FAIL |' "$OUT/results.md")
