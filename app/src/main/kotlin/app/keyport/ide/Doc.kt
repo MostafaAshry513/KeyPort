@@ -26,6 +26,15 @@ class Doc(uri: Uri?, name: String, text: String) {
     /** Provider modified time recorded when the file was read or last written (0 = unknown). */
     var diskMtime: Long = 0
 
+    /**
+     * SHA-256 of the bytes this tab last saw on disk (at open) or last wrote (at save), and their size. Null or 0
+     * means unknown: a tab restored from a store written before this existed, a remote tab, or a read that failed.
+     * The guard decides from these bytes, not from [diskMtime], because the provider's stamp is not a witness of our
+     * own write - see ExternalChange.decide.
+     */
+    var contentHash: String? = null
+    var contentSize: Int = 0
+
     /** Stable id of this tab's hot-exit copy. */
     var hotId: String = java.util.UUID.randomUUID().toString()
 

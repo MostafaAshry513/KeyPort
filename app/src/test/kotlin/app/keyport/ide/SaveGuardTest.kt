@@ -1,0 +1,109 @@
+package app.keyport.ide
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.io.File
+
+/**
+ * The save guard, decided from the file's own bytes instead of from a stamp the app does not control.
+ *
+ * Why it changed: run 47760415002 refused PY4C twice, and the numbers in the refusals say the app's baseline was
+ * never a witness of its own write. The read taken immediately after the write returned the value recorded BEFORE it
+ * (recordedMtime == wroteMtime to the millisecond), and 22 s later the same row reported a stamp 48 s and 57 s
+ * further on with no write by anyone. The provider's stamp sits on a constant +7200 s offset (the device's timezone)
+ * across all 18 save lines of that run, so the values were comparable and the arithmetic fine - the read-back was
+ * stale. Asking "does the file still hold what I last saw?" is answered by the file, and no stamp can make it stale.
+ *
+ * What this file proves is the decision and the store that carries the baseline across a restart. What it does NOT
+ * prove is the Activity wiring - the Ctrl+S path, the toast and the second-press overwrite are the device row PY4C's
+ * business, and this file is not a substitute for it.
+ */
+class SaveGuardTest {
+
+    private fun tmp(): File = File.createTempFile("keyport-save-guard", ".txt").also { it.deleteOnExit() }
+
+    private fun write(f: File, bytes: ByteArray) { f.outputStream().use { it.write(bytes) } }
+
+    private fun verdictFor(f: File, hash: String?, size: Int, mtime: Long): ExternalChange.Verdict {
+        val now = f.readBytes()
+        return ExternalChange.decide(hash, size, mtime, ContentHash.of(now), now.size, f.lastModified())
+    }
+
+    @Test fun theSameBytesAreNotAConflict() {
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide("aa", 2, 10L, "aa", 2, 10L))
+        // the stamp moved and the bytes did not: still not a conflict, which is the whole point of deciding on bytes
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide("aa", 2, 10L, "aa", 2, 99L))
+    }
+
+    @Test fun differentBytesAreAConflict() {
+        assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 10L, "bb", 2, 10L))
+        // the stamp did NOT move and the bytes did: the bytes decide, because a provider can leave the stamp alone
+        assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 10L, "bb", 2, 10L))
+    }
+
+    @Test fun aSizeChangeAloneIsAConflict() {
+        assertEquals(ExternalChange.Verdict.REFUSE, ExternalChange.decide("aa", 2, 10L, "aa", 3, 10L))
+    }
+
+    @Test fun anUnknownHashWithAStampThatMovedIsAsk() {
+        // neither side can be vouched for: the store predates the hash, the read failed, or the tab is remote
+        assertEquals(ExternalChange.Verdict.ASK, ExternalChange.decide(null, 0, 10L, "bb", 2, 11L))
+        assertEquals(ExternalChange.Verdict.ASK, ExternalChange.decide("aa", 2, 10L, null, 0, 11L))
+    }
+
+    @Test fun anUnknownHashWithTheSameStampSaves() {
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide(null, 0, 10L, "bb", 2, 10L))
+        // a provider that reports no stamp at all cannot say the file moved; refusing there would refuse every save
+        // on that provider, which is the behaviour this guard had before the hash existed
+        assertEquals(ExternalChange.Verdict.SAVE, ExternalChange.decide(null, 0, 0L, "bb", 2, 0L))
+    }
+
+    @Test fun theHashIsOfTheBytesAndNotOfTheText() {
+        val plain = "x=1\n".toByteArray()
+        val withBom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + plain
+        assertNotEquals(ContentHash.of(plain), ContentHash.of(withBom))
+        assertEquals(ContentHash.of(plain), ContentHash.of("x=1\n".toByteArray()))
+    }
+
+    @Test fun theMetaCarriesTheHashAcrossARestart() {
+        val back = HotStore.metaDecode(HotStore.metaEncode(mapOf("t" to HotStore.Meta(11L, 22L, null, "UTF-8", false, "abc123", 7))))["t"]
+        assertEquals("abc123", back?.hash)
+        assertEquals(7, back?.size)
+        assertEquals(11L, back?.diskMtime)
+    }
+
+    @Test fun aStoreWrittenBeforeTheHashHasNoHashRatherThanTheFilesOwn() {
+        // six fields, the shape every meta written before this change has: unknown, never "the file as it is now"
+        val back = HotStore.metaDecode("t\t11\t22\t\t\t0")["t"]
+        assertNull(back?.hash)
+        assertEquals(0, back?.size)
+        assertEquals(11L, back?.diskMtime)
+    }
+
+    @Test fun twoSavesWithARestartBetweenThemSaveAndAnExternalEditRefuses() {
+        val f = tmp()
+        val v1 = "greet x3\n".toByteArray()
+        write(f, v1)
+        var hash: String? = ContentHash.of(v1)
+        var size = v1.size
+        var mtime = f.lastModified()
+
+        // restart: only what the store keeps survives, so the baseline comes back through the real encoder
+        val meta = HotStore.metaDecode(HotStore.metaEncode(mapOf("t" to HotStore.Meta(mtime, 0L, null, null, false, hash, size))))["t"]!!
+        hash = meta.hash; size = meta.size; mtime = meta.diskMtime
+
+        // save 2, with nothing else touching the file: it must save
+        assertEquals(ExternalChange.Verdict.SAVE, verdictFor(f, hash, size, mtime))
+
+        // an external edit, then a save: it must refuse, whatever the provider did with the stamp
+        write(f, "greet x0 welcome x3\n".toByteArray())
+        assertEquals(ExternalChange.Verdict.REFUSE, verdictFor(f, hash, size, mtime))
+
+        // the second press overwrites: after it the baseline is the bytes that were written
+        write(f, v1)
+        val after = ContentHash.of(f.readBytes())
+        assertEquals(ExternalChange.Verdict.SAVE, verdictFor(f, after, f.length().toInt(), f.lastModified()))
+    }
+}
