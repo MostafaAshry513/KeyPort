@@ -104,15 +104,24 @@ jobs:
             # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
             # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
             # body, so its no-mutation leg would have redded for exactly the reason the mutation exists.
-            ('f19_pair_rows.sh', '', '', '', '', 'green'),
+            # green:2 - both directions must pass. One PASS and one NO-SIGNAL is a leg that measured half of itself, and
+            # run 47722575092 went green on exactly that before this column carried a count.
+            ('f19_pair_rows.sh', '', '', '', '', 'green:2'),
             ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-lf.patch', '',
              'the mutation inverts nothing: encode writes LF whatever ending is asked for, so the forward row reds '
              'directly (3 0 0 against an expected 0 3 3) and the reverse row still passes (2 0 0)',
-             '', 'red'),
+             '', 'red:1'),
             ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
              'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
              'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
-             '', 'red'),
+             '', 'red:1'),
+            # OPEN_OFF=1 skips the fixture open, so the forward row must report NO-SIGNAL naming the fixture rather than
+            # the command. green:2 is deliberate: this leg measures one of two, so it must ALSO come back red on the
+            # count, which is the demonstration that the count is asserted rather than printed.
+            ('f19_pair_rows.sh', '', 'OPEN_OFF=1',
+             'the guard skips the open, so the precondition must fire: the forward row is NO-SIGNAL naming the fixture '
+             'and the leg measures one of two against a requirement of two, which is the count assertion going red',
+             '', 'green:2'),
           ]
           # An entry that predates the expect column keeps the default, so the column is additive.
           entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
@@ -340,12 +349,24 @@ jobs:
           [ -f "$f" ] || { echo "::error::no results.md from $SCRIPT"; exit 1; }
           n_fail=$(grep -c '| FAIL |' "$f" || true)
           n_pass=$(grep -c '| PASS |' "$f" || true)
+          # An entry states what its leg must produce, and green/red alone cannot say how MUCH of the leg measured:
+          # "green" with one PASS and one NO-SIGNAL is a green in front of a row that never ran. So the expectation
+          # carries a required PASS count - "green:2" means both directions, "red:1" means the mutation reds one row and
+          # the other still passes - and the zero-PASS case is that count with a clearer message rather than a string
+          # of its own.
           expect="${EXPECT:-green}"
-          echo "expect=$expect  PASS rows=$n_pass  FAIL rows=$n_fail  patch=${PATCHES:-none}"
-          if [ "$expect" = red ]; then
+          kind="${expect%%:*}"; need=1
+          case "$expect" in *:*) need="${expect#*:}" ;; esac
+          echo "expect=$expect  kind=$kind  required PASS rows=$need  PASS rows=$n_pass  FAIL rows=$n_fail  patch=${PATCHES:-none}"
+          if [ "$kind" = red ]; then
             if [ "$n_fail" -eq 0 ]; then
               echo "::error::this is a mutation leg and no row went red - the mutation did not reach the row, so this control proves nothing"
               grep '| PASS |' "$f" || true
+              exit 1
+            fi
+            if [ "$n_pass" -lt "$need" ]; then
+              echo "::error::this leg redded a row but only $n_pass of the $need PASS rows it requires passed - the other direction did not measure"
+              cat "$f"
               exit 1
             fi
           else
@@ -356,6 +377,11 @@ jobs:
             fi
             if [ "$n_pass" -eq 0 ]; then
               echo "::error::no row passed and none failed: every row was a precondition or a manual note, so this leg measured nothing"
+              cat "$f"
+              exit 1
+            fi
+            if [ "$n_pass" -lt "$need" ]; then
+              echo "::error::$n_pass of the $need PASS rows this leg requires passed, with no FAIL - the leg measured less than its expectation"
               cat "$f"
               exit 1
             fi
