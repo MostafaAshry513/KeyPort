@@ -4,7 +4,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Area | Features | kbd | touch | Script / rows | Status |
 | --- | --- | --- | --- | --- | --- |
 | Launch | clean start, welcome panel, session restore, hot exit | y | - | run_f01_f22 F01-*, F20-*; qa_touch HF0 | PASS-run (F01-*, F20-*), ROW (HF0) |
-| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | covered by qa_features EF06, EF07, EF08, EF08u and qa_touch GT1, HF1; no e2e suite exists (e2e_flows.sh is not in this repo), so the e2e editing names E1-E7 stay uncovered | PASS-run, ROW |
+| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | covered by qa_features EF06, EF07, EF08, EF08u and qa_touch GT1, HF1; no e2e suite exists (e2e_flows.sh is not in this repo), so the e2e editing names E1-E7 stay uncovered <!-- gap: E1-E7 --> | PASS-run, ROW |
 | Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10-* (move), R07-*; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
 | Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07-* | PASS-run |
 | Find / replace | Ctrl+F, Ctrl+H, replace all, flags | y | - | e2e E2; qa_features EF05 | ROW |
@@ -20,10 +20,10 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Split view | split, focus panes, shared doc | y | tap pane | R06-SPLIT-MIRROR, R06-FOCUS, R06-TERMINAL, R06-TYPE-LEFT, R06-TYPE-RIGHT; landscape L4 | PASS-run (kbd) |
 | View | zoom, word wrap, sidebar, markdown preview | y | - | F15-*; qa_features EF09-EF11 | partial |
 | Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06-FOCUS, F06-KEYGEN, R05-SWITCH, R05-CLOSE; qa_touch TT*, GT5-GT8 | local shell is not bash (product); touch scroll absent (product) |
-| SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) | partial; needs the QA server, not the user's VPS |
+| SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) <!-- gap: F11, R03 --> | partial; needs the QA server, not the user's VPS |
 | Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | F13-* (status only) | mostly NONE |
 | Python | completion, diagnostics, hover, definition, references, rename, format, outline, run, pdb debug | y | - | F11 diag, F14-* (def, rename, format), hover; the run key and pdb need the server | partial |
-| Tasks | tasks.json, run task, rerun, error jump | y | - | uncovered: the task-runner row (F8) was never written, so nothing tests this | NONE |
+| Tasks | tasks.json, run task, rerun, error jump | y | - | uncovered: the task-runner row (F8) was never written, so nothing tests this <!-- gap: F8 --> | NONE |
 | Palette | open, filter, run command, scroll, selection | y | tap row | landscape L3, qa_features EF13 | PASS-run (L3 harness fixed in v3) |
 | Soft keyboard | opens on tap, layout above keyboard, landscape | - | y | qa_touch GT4, TT5; landscape L6 | ROW, needs hw.keyboard=no |
 | Rotation / small screens | landscape, 480dp, split-screen, fold chip | y | - | landscape v3, qa_touch HF2-HF3, R15-LAYOUT-LINE | partial |
