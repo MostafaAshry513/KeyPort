@@ -22,6 +22,35 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+# ===== Reading the status line =====
+# The status line is where the app says which charset the buffer is in, and unlike a Toast it is in the accessibility
+# tree (PureLogic.kt:141-143: "unlike a toast it stays long enough to be read and is in the accessibility tree").
+# Observed on a device in artifact 16015458655 (run 47717840470, plain leg): the same line reads
+# "Plain text   Ln 4, Col 1   UTF-8  LF   darcula" in e19p.xml and "UTF-8  CRLF" in e19t.xml, so the field does reach
+# the dump. The same artifact holds ten dumps and zero occurrences of "Line endings": the toast the old row counted
+# never reaches it on any build, which is why a row asserting the absence of that toast was satisfied by the very
+# defect it was written to catch.
+#
+# Same shape as f19_pair.inc.sh's EOLSTATUS (kp-f19-control-r2, 3ac5b814f), which reads the ending out of this line:
+# the label and the ending are two captures of one match, never one literal string. EncodingTools.label
+# (EncodingTools.kt:165) renders charset.uppercase() with WINDOWS-1252 spelled CP1252, then " BOM" when the file has
+# one, then TWO spaces, then the ending - so "CP1252  CRLF" has two spaces and "UTF-16LE BOM  CRLF" has one before
+# BOM and two after. A single-space pattern misses CP1252; a label-then-ending literal misses the BOM form.
+# "NONE|NONE" for a dump with no status line, so an editor that never came back reads NO-SIGNAL rather than passing
+# on a value nobody read.
+HERE=$(cd "$(dirname "$0")" && pwd)
+ENCSTATUS() { python3 - "$1" <<'PYE'
+import re,sys
+try: d=open(sys.argv[1],errors='replace').read()
+except OSError: print('NONE|NONE'); raise SystemExit
+m=re.search(r'Ln \d+, Col \d+\s+([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)\s', d)
+print('%s|%s' % (m.group(1), m.group(2)) if m else 'NONE|NONE')
+PYE
+}
+# The byte measurement, in one file with its own self-test (10 cases, two of them the defect itself), so a green here
+# means the measurement would have caught the bug. Exit 0 bytes as expected, 1 not, 2 could not read (a precondition).
+measure() { python3 "$HERE/hotenc_bytes.py" --file "$1" --marker "$2" --expect "$3" 2>&1; }
+
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
   grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
@@ -112,22 +141,25 @@ setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, 
 # alone, so a windows-1252 file on the server came back as UTF-8 and was uploaded with a plain "Uploaded" and no
 # warning. The fix stores the charset (Persist.Meta.enc) and restores it through HotStore.restoredEncoding.
 #
-# Three assertions, and each one is needed: the typed marker proves the upload happened at all, the toast proves
-# the save did not take the UTF-8 fallback, and the bytes prove what the server actually received. A save that
-# never happened would satisfy the last two by itself, which is why the marker comes first.
+# Two assertions in this block, and each one is needed: the typed marker proves the upload happened at all, and
+# the bytes prove what the server actually received - a UTF-8 save writes c3 a9 where the file had one e9. A save
+# that never happened would satisfy the bytes by itself, which is why the marker comes first. The third
+# assertion, which charset the restored tab came back with, is R-ENC-STATUS below and reads the status line:
+# it used to grep the dump for the upload toast, which is not in the accessibility tree, so it read 0 on
+# every build including the defect it was written for.
 sudo -u qa bash -c 'printf "caf\351\r\nline2\r\n" > /home/qa/cp.txt'
 sudo chown qa:qa /home/qa/cp.txt
 PRE=$(sudo python3 -c "d=open('/home/qa/cp.txt','rb').read(); print('e9' if b'\xe9' in d else 'no-e9', 'c3a9' if b'\xc3\xa9' in d else 'no-c3a9')")
 setup_ssh; SSHRC=$?
 fresh; cshift r; sleep 3; sleep 3; txt "cp"; sleep 1; key down; key enter; sleep 4; shot r0-sftp-open
 R0=$(texts r0 >/dev/null; grep -c 'cp.txt' "$OUT/r0.xml")
-ENC0=$(grep -c 'CP1252' "$OUT/r0.xml")
+ENC0S=$(ENCSTATUS "$OUT/r0.xml"); ENC0L=${ENC0S%%|*}
 if [ "$SSHRC" != 0 ]; then
   resn R-ENC "not reached: the ssh session did not open, so there is no SFTP target" "see r0-sftp-open.png"
 elif [ "$R0" -lt 1 ]; then
   resn R-ENC "not reached: the SFTP palette did not open cp.txt (cp.txt nodes: $R0)" "see r0-sftp-open.png"
-elif [ "$ENC0" -lt 1 ]; then
-  resn R-ENC "not reached: the opened tab does not show CP1252 in its status bar, so this run is not testing a windows-1252 file (nodes: $ENC0)" "see r0-sftp-open.png"
+elif [ "$ENC0L" != "CP1252" ]; then
+  resn R-ENC "not reached: the opened tab's status line does not name CP1252 (read '$ENC0S'), so this run is not testing a windows-1252 file" "see r0-sftp-open.png"
 else
   adb shell input tap 400 700; sleep 1; CE; txt "zz"; sleep 1
   shot r1-before-restart; texts r1 >/dev/null
@@ -136,7 +168,7 @@ else
   adb shell am force-stop $PKG; sleep 2
   adb shell am start -n $PKG/.MainActivity >/dev/null
   RS=0; for i in $(seq 1 30); do sleep 1; texts r2 >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/r2.xml" && { RS=1; break; }; done
-  shot r2-after-restart
+  sleep 2; shot r2-after-restart
   BACK=$(grep -c 'zz' "$OUT/r2.xml")
   TAB=$(grep -c 'cp.txt' "$OUT/r2.xml")
   if [ "$TYPED" -lt 1 ]; then
@@ -147,7 +179,6 @@ else
     resn R-ENC "not reached: cp.txt is not among the restored tabs, so the hot-exit entry was not restored" "see r2-after-restart.png"
   else
     adb shell input tap 400 700; sleep 1; ctrl s; sleep 6; shot r3-after-save; texts r3 >/dev/null
-    TOAST=$(grep -c 'as UTF-8' "$OUT/r3.xml")
     POST=$(sudo python3 -c "d=open('/home/qa/cp.txt','rb').read(); print(d.count(b'\xc3\xa9'), d.count(b'\xe9'), b'zz' in d)")
     ZZN=$(echo "$POST" | awk '{print $3}')
     C3A9=$(echo "$POST" | awk '{print $1}')
@@ -155,12 +186,120 @@ else
     if [ "$ZZN" != "True" ]; then
       resn R-ENC "not reached: the upload did not reach the server (no 'zz' in /home/qa/cp.txt after Ctrl+S; the save returned early)" "server bytes: $POST"
     else
-      res R-ENC "after a restart the restored remote tab saves with its own charset: marker on the server, no 'as UTF-8' toast, and one e9 rather than c3 a9 (before: $PRE; after: c3a9=$C3A9 e9=$E9 marker=$ZZN; toast nodes: $TOAST)" $([ "$C3A9" = 0 ] && [ "$E9" -ge 1 ] && [ "$TOAST" = 0 ] && echo 1 || echo 0) "r2-after-restart.png r3-after-save.png; server bytes: $POST"
+      res R-ENC "after a restart the restored remote tab saves with its own charset: marker on the server and one e9 rather than c3 a9 (before: $PRE; after: c3a9=$C3A9 e9=$E9 marker=$ZZN)" $([ "$C3A9" = 0 ] && [ "$E9" -ge 1 ] && echo 1 || echo 0) "r2-after-restart.png r3-after-save.png; server bytes: $POST"
     fi
   fi
 fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
+### before the R-ENC-16LE section below. It reads the r2 dump that block already took, and touches nothing in it.
+# ===== R-ENC-STATUS: the charset the restored tab came back with, read off the status line. =====
+# Its own assertion, not a term inside the save sequence: this is the one that reds on a1aca7c^ with no device save
+# and no server bytes. Before a1aca7c both restore sites built EncodingInfo("UTF-8", false, le, ...)
+# (MainActivity.kt:4639 and :4651 at that commit), so the label here read UTF-8 for a windows-1252 file; after the
+# fix the same line names the stored charset. RS is set by the block above only when the app came back to an editor,
+# so a restart that never happened is a precondition here, not a failed assertion.
+ENCR=$(ENCSTATUS "$OUT/r2.xml"); ENCR_L=${ENCR%%|*}; ENCR_E=${ENCR##*|}
+if [ "${RS:-0}" != 1 ]; then
+  resn R-ENC-STATUS "not reached: the app did not come back to an editor after the restart (see R-ENC), so no status line was read"
+elif [ "$ENCR_L" = NONE ]; then
+  resn R-ENC-STATUS "the restart dump carries no status line, so the charset on screen was not read" "r2-after-restart.png"
+else
+  res R-ENC-STATUS "after the restart the restored tab's status line names the file's own charset, not the UTF-8 fallback (read '$ENCR_L' with '$ENCR_E')" $([ "$ENCR_L" = "CP1252" ] && echo 1 || echo 0) "status line: $ENCR; r2-after-restart.png"
+fi
+
+# ===== R-ENC-16LE: the OTHER restore branch - a hot-exit tab whose file is gone (MainActivity.kt:4654) =====
+# R-ENC above covers a REMOTE tab. PR #3 fixed the second site: a tab whose file can no longer be opened still comes
+# back, with its text, and it must come back with the charset hot exit stored. Before the fix that line built
+# EncodingInfo("UTF-8", false, le, ...) exactly as the remote site did, so the same defect lived here and nothing had
+# exercised it. The subject is made reachable by DELETING the file after the edit: that is what sends the restore
+# down the unavailable-file branch instead of reopening the file and re-detecting its charset - which would pass on
+# every build and prove nothing.
+LOCAL16=renc16.txt
+python3 - "$LOCAL16" <<'PYF' > /tmp/renc16.bin
+import sys
+sys.stdout.buffer.write("first line\r\nR16 marker line\r\n".encode("utf-16"))
+PYF
+adb push /tmp/renc16.bin "/sdcard/Download/$LOCAL16" >/dev/null 2>&1
+adb exec-out cat "/sdcard/Download/$LOCAL16" > "$OUT/renc16-before.bin" 2>/dev/null
+FIXM=$(measure "$OUT/renc16-before.bin" "R16 marker line" utf16le); FIXRC=$?
+if [ "$FIXRC" != 0 ]; then
+  resn R-ENC-16LE-OPEN "not reached: the pushed fixture is not a UTF-16LE file with a BOM holding the marker ($FIXM)" "renc16-before.bin"
+  R16=0
+else
+  saf_open "$LOCAL16" 4
+  shot r16-open; texts r16 >/dev/null
+  R16TXT=$(grep -c 'R16 marker line' "$OUT/r16.xml")
+  ENC16O=$(ENCSTATUS "$OUT/r16.xml"); O16L=${ENC16O%%|*}; O16E=${ENC16O##*|}
+  if [ "$R16TXT" -lt 1 ]; then
+    resn R-ENC-16LE-OPEN "the picker did not open $LOCAL16 with its text in the dump (nodes: $R16TXT)" "r16-open.png"
+    R16=0
+  elif [ "$O16L" != "UTF-16LE BOM" ]; then
+    resn R-ENC-16LE-OPEN "the opened tab's status line does not name UTF-16LE BOM (read '$ENC16O'), so this run is not testing a UTF-16LE tab" "r16-open.png"
+    R16=0
+  else
+    res R-ENC-16LE-OPEN "a UTF-16LE file opens through the picker as a tab whose status line says UTF-16LE BOM (the row's subject is reachable)" 1 "status line: $ENC16O"
+    R16=1
+  fi
+fi
+if [ "$R16" = 1 ]; then
+  adb shell input tap 400 700; sleep 1; ctrl g; txt "1"; key enter; sleep 1
+  txt "ZMrenc16"; sleep 7
+  # Delete the file, THEN kill: the restore cannot reopen it, which is the branch this row exists for.
+  adb shell rm -f "/sdcard/Download/$LOCAL16"
+  adb shell am force-stop $PKG; sleep 2
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  RS16=0; for i in $(seq 1 30); do sleep 1; texts r16r >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/r16r.xml" && { RS16=1; break; }; done
+  shot r16-after-restart
+  R16MARK=$(grep -c 'ZMrenc16' "$OUT/r16r.xml")
+  if [ "$RS16" = 0 ]; then
+    resn R-ENC-16LE-RESTORE "not reached: the app did not come back to an editor after the restart" "r16-after-restart.png"
+    resn R-ENC-16LE-STATUS "not reached: no editor after the restart (see R-ENC-16LE-RESTORE)"
+    R16R=0
+  elif [ "$R16MARK" -lt 1 ]; then
+    resn R-ENC-16LE-RESTORE "the tab whose file was deleted did not come back with its text (marker nodes: $R16MARK), so the unavailable-file branch was not reached" "r16-after-restart.png"
+    resn R-ENC-16LE-STATUS "not reached: no restored tab to read a charset from (see R-ENC-16LE-RESTORE)"
+    R16R=0
+  else
+    res R-ENC-16LE-RESTORE "with the file deleted, the tab is restored from hot exit with its text - the unavailable-file branch at MainActivity:4654 ran" 1 "marker nodes after restart: $R16MARK"
+    ENC16=$(ENCSTATUS "$OUT/r16r.xml"); R16L=${ENC16%%|*}; R16E=${ENC16##*|}
+    if [ "$R16L" = NONE ]; then
+      resn R-ENC-16LE-STATUS "the restart dump carries no status line, so the charset on screen was not read" "r16-after-restart.png"
+      R16R=0
+    else
+      res R-ENC-16LE-STATUS "a restored UTF-16LE tab whose file is gone keeps UTF-16LE, not the UTF-8 fallback (status line read '$R16L' with '$R16E')" $([ "$R16L" = "UTF-16LE BOM" ] && echo 1 || echo 0) "status line: $ENC16; r16-after-restart.png"
+      R16R=$([ "$R16L" = "UTF-16LE BOM" ] && echo 1 || echo 0)
+    fi
+  fi
+else
+  resn R-ENC-16LE-RESTORE "precondition: the UTF-16LE tab never opened (see R-ENC-16LE-OPEN)"
+  resn R-ENC-16LE-STATUS "precondition: the UTF-16LE tab never opened (see R-ENC-16LE-OPEN)"
+  R16R=0
+fi
+# The bytes half. The status line says which charset the buffer is in; only bytes on disk say what a save writes,
+# and with the original file deleted the only way to disk is Save As. Driving that dialog is the fragile part of this
+# harness, so a failure here is a precondition, never a verdict on the feature.
+if [ "$R16R" = 1 ]; then
+  adb shell input tap 400 700; sleep 1; cshift s; sleep 5; shot r16-saveas
+  tapt r16sa0 'renc16|Save as|File name' && { adb shell input keycombination $CTRL 29; sleep 1; txt "renc16out.txt"; sleep 1; }
+  tapt r16sa1 '^SAVE$|^Save$' || tapt r16sa2 '^SAVE$|^Save$'
+  sleep 5; shot r16-saved
+  R16SAVED=$(adb shell "find /sdcard -name 'renc16out.txt' 2>/dev/null" | tr -d '\r' | head -1)
+  [ -n "$R16SAVED" ] && adb exec-out cat "$R16SAVED" > "$OUT/renc16out.bin" 2>/dev/null
+  if [ -z "$R16SAVED" ]; then
+    resn R-ENC-16LE-BYTES "Save As did not produce renc16out.txt on the device (dialog not driven, or the save did not happen): there are no bytes to measure" "r16-saved.png"
+  else
+    OUT16=$(measure "$OUT/renc16out.bin" "ZMrenc16" utf16le); OUT16RC=$?
+    if [ "$OUT16RC" = 2 ]; then
+      resn R-ENC-16LE-BYTES "the saved file could not be read back: $OUT16" "renc16out.bin"
+    else
+      res R-ENC-16LE-BYTES "a restored UTF-16LE tab whose file was unavailable writes UTF-16LE with its BOM on save, not single-byte" $([ "$OUT16RC" = 0 ] && echo 1 || echo 0) "$OUT16"
+    fi
+  fi
+else
+  resn R-ENC-16LE-BYTES "not reached: no restored UTF-16LE tab to save (see R-ENC-16LE-STATUS)"
+fi
+
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi

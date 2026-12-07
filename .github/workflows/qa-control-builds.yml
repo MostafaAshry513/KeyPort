@@ -89,7 +89,7 @@ jobs:
             # It asserts what reached the server, so it needs no mutation - the defect it proves was on the
             # restore path and the fix is what makes it pass. Its own gate exits 1 on a FAIL row and 2 on a row
             # that measured nothing, so the job goes red on both without this workflow having to look.
-            ('restore_enc_rows.sh', '', '', '', 'kp-restore-enc-row'),
+            ('restore_enc_rows.sh', '', '', '', 'kp-restore-enc-row-b'),
           ]
           only = os.environ.get('ONLY', '').strip()
           skip = os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true'
