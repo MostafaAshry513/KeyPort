@@ -134,9 +134,9 @@ jobs:
             # reached the file and the server, so they need no mutation - the defect they prove is on the restore
             # path and the fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row
             # that measured nothing, so the job goes red on both without this workflow having to look.
-            # green:6 - the six rows this script declares must all pass on the fix tree. An empty expect column
+            # green:7 - the seven rows this script declares must all pass on the fix tree. An empty expect column
             # is a leg that never states how much of itself measured, and the builder now refuses it.
-            ('restore_enc_rows.sh', '', '', '', '', 'green:6'),
+            ('restore_enc_rows.sh', '', '', '', '', 'green:7'),
           ]
           # An entry that predates the expect column keeps the default, so the column is additive.
           entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
