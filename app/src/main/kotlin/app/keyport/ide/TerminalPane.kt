@@ -121,7 +121,11 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
     private fun ensureFocus() {
         if (claimStart == 0L) claimStart = android.os.SystemClock.uptimeMillis()
         if (!ownsFocus()) return
-        if (isAttachedToWindow && !hasFocus()) requestFocus()
+        // QA VIOLATION (branch qa-violation-handoff-slow): the request that actually takes focus is posted four seconds
+        // out, so the pane really does take Android focus late and the interval from the handoff marker is a delay a
+        // person would feel. The earlier attempt delayed the claim call instead, which the attach path made irrelevant.
+        // Never merged.
+        if (isAttachedToWindow && !hasFocus()) ui.postDelayed({ if (isAttachedToWindow && !hasFocus()) requestFocus() }, 4000)
         if (isAttachedToWindow && hasFocus()) {
             val now = android.os.SystemClock.uptimeMillis()
             // t= is the same clock the handoff marker logs, so a row can measure marker -> focus ok and never depend on when
