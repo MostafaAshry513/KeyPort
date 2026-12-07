@@ -24,7 +24,7 @@ on:
         description: "accept_rows.sh and fold_rows.sh only, targeted per-edit check: space-separated block tags (e.g. 'ACCEPT-FILE' or 'FOLD1 FOLD2 FOLD3'), one serial job, no matrix. Empty = every row. Use shards=4 with empty rows for the full per-feature / pre-merge gate."
         default: ''
       fix_open:
-        description: "fold_rows.sh serial control leg: '0' skips the all-files grant and the open chain, so every FOLD row must come back NO-SIGNAL from the fallback. It exists to watch that fallback work and must never be '0' for a gate run. Ignored by the 4-shard path."
+        description: "fold_rows.sh control leg: '0' skips the all-files grant and the open chain, so every FOLD row must come back NO-SIGNAL from the fallback. It exists to watch that fallback work and must never be '0' for a gate run. Dispatch it with shards=4: a serial control run (47930505493) was cancelled at the job's 45-minute timeout after 12 of the 20 rows, so the serial path cannot carry a full control ledger."
         default: '1'
 
 jobs:
@@ -325,6 +325,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SHARD_ROWS: ${{ matrix.rows }}
+          KP_FIX_OPEN: ${{ inputs.fix_open || '1' }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
@@ -358,6 +359,13 @@ jobs:
       # '/home/runner/work/KeyPort/KeyPort/tools/qa/row_population_check.py'", exit 2, which the workflow reads as NOT
       # MEASURED. The step had never run before that run, so nothing had ever shown it working.
       - uses: actions/checkout@v4
+      # fix_open=0 must never be dispatched on main, on either path. main is where the gate runs, and a control
+      # leg that greens there is a green nobody can tell apart from fold coverage.
+      - name: "Refuse a control leg on main"
+        if: always() && inputs.fix_open == '0' && github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::fix_open=0 is the NO-SIGNAL control leg. It exercises the fallback and is NOT fold coverage; it must not run on main."
+          exit 1
       - uses: actions/download-artifact@v4
         with:
           pattern: split-results-*
@@ -437,6 +445,17 @@ jobs:
         if: always() && !inputs.rows
         run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
 
+      # THE CONTROL LEG'S ACCEPTANCE, and the reason the leg is evidence rather than a green job: 18 NO-SIGNAL
+      # rows and 2 FAIL would have gone green and told nobody. Every row fold_rows.sh declares has to be in the
+      # merged ledger as NO-SIGNAL, with zero PASS and zero FAIL; the declared set is the population, read from the
+      # script, so a run that emitted half the rows cannot satisfy it.
+      # It lives here as well as in the serial job because the serial job cannot finish a control run: 47930505493
+      # was cancelled at its 45-minute timeout after 12 of 20 rows, and its ledger was truncated. The shards exist
+      # because the whole suite does not fit one job; a control run needs all 20 rows for the same reason.
+      - name: "Control leg: every declared row says NO-SIGNAL, none passed, none failed"
+        if: always() && inputs.fix_open == '0'
+        run: python3 tools/qa/control_assert.py --results split-out/results.md --expect nosignal:fold_rows.sh
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -447,7 +466,12 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          { echo '## KeyPort Fold QA (4 shards, merged)'; echo; echo "APK from build run ${{ inputs.build_run_id }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## KeyPort Fold QA (4 shards, merged)'; echo
+            if [ "${{ inputs.fix_open }}" = "0" ]; then
+              echo '**CONTROL RUN - KP_FIX_OPEN=0. The all-files grant and the open chain were skipped on purpose, so every FOLD row must read NO-SIGNAL. This run exercises the fallback: it is NOT fold coverage and must never be read as a fold verdict.**'
+              echo
+            fi
+            echo "APK from build run ${{ inputs.build_run_id }}"; echo; cat split-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build verdict (the build may have still been running when the rows started)
         if: always()
