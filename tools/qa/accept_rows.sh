@@ -41,6 +41,12 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing:
+  # never a PASS, never a verdict on the feature. Its status is the word NO-SIGNAL so control_assert cannot
+  # count it, and its text says what was not measured.
+  local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"
+}
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
@@ -254,8 +260,8 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   if want ESC; then
     res ACCEPT-FILE-FOO-DOT "the foo. line above ESC's newline still reads exactly 'foo.' (host grep of ^foo\.$: $ND, expect 1; a completion that committed would leave foo.alpha there)" $([ "$ND" = 1 ] && echo 1 || echo 0) "host grep of /home/qa/foo.ts"
   else
-    echo "| ACCEPT-FILE-FOO-DOT | the foo. line above ESC's newline still reads exactly 'foo.' | NO-SIGNAL | ESC is not in this shard (SHARD_ROWS='${SHARD_ROWS:-}'), so nothing typed the foo. line and no text was read: this row measures nothing here and is not a pass |" >> "$OUT/results.md"
-    echo "ACCEPT-FILE-FOO-DOT NO-SIGNAL"
+    resn ACCEPT-FILE-FOO-DOT "the foo. line above ESC's newline still reads exactly 'foo.'" \
+      "ESC is not in this shard (SHARD_ROWS='${SHARD_ROWS:-}'), so nothing typed the foo. line and no text was read: this row measures nothing here and is not a pass"
   fi
   # ACCEPT-FILE-NO-SUBJECT: a verdict on the counts this shard could not measure. Every conditional count above is
   # expected to be 0 when its row is absent, so a 0 there is absence rather than evidence. This row names each one
@@ -269,8 +275,8 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   want TAB || NOSUBJ="$NOSUBJ foo.zz+indent"
   want MIDO || NOSUBJ="$NOSUBJ foo.betaalpha"
   if [ -n "$NOSUBJ" ]; then
-    echo "| ACCEPT-FILE-NO-SUBJECT | the line texts ACCEPT-FILE could not measure in this shard | NO-SIGNAL | not measured in this run:${NOSUBJ}. Each of these is expected 0 when its row is absent, so its 0 above is absence and not evidence; this row cannot be read as a pass |" >> "$OUT/results.md"
-    echo "ACCEPT-FILE-NO-SUBJECT NO-SIGNAL"
+    resn ACCEPT-FILE-NO-SUBJECT "the line texts ACCEPT-FILE could not measure in this shard" \
+      "not measured in this run:${NOSUBJ}. Each of these is expected 0 when its row is absent, so its 0 above is absence and not evidence; this row cannot be read as a pass"
   fi
   fi
 fi
