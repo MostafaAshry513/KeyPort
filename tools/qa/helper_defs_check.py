@@ -71,6 +71,17 @@ def defs_of(path, seen=None):
 INC = re.compile(r'\.inc\.sh$')
 
 
+def files_of(scripts):
+    """Every script under the directory, subdirectories included.
+
+    Recursive on purpose: tools/qa/maestro/run_maestro.sh and tools/qa/lib/welcome.sh are row scripts too, and a
+    glob that stops at the top level judges them not at all - a helper they never define is a row that is never
+    written, with nothing in the tree to say so. The count is printed by main() so a narrowing glob shows up as a
+    smaller number rather than as a quiet pass.
+    """
+    return sorted(glob.glob(os.path.join(scripts, '**', '*.sh'), recursive=True))
+
+
 def scan(scripts):
     """[(script, kind, detail)] for every defect this check can see.
 
@@ -83,7 +94,7 @@ def scan(scripts):
     one with a placeholder in the name's place.
     """
     bad = []
-    all_files = sorted(glob.glob(os.path.join(scripts, '*.sh')))
+    all_files = files_of(scripts)
     sourced = set()
     for f in all_files:
         for ref in refs_of(open(f, errors='ignore').read()):
@@ -117,11 +128,12 @@ def self_test():
         p = os.path.join(d, name)
         os.makedirs(p, exist_ok=True)
         for fn, body in files.items():
+            os.makedirs(os.path.dirname(os.path.join(p, fn)) or p, exist_ok=True)
             open(os.path.join(p, fn), 'w').write(body)
         return p
 
     def brief(files):
-        return [(os.path.basename(f), k) for f, k, _ in scan(files)]
+        return [(os.path.relpath(f, files), k) for f, k, _ in scan(files)]
 
     # 1. defined and called: clean
     f = fixture('clean', {'rows.sh': 'res() { :; }\nres A "d" 1 "e"\n'})
@@ -168,6 +180,13 @@ def self_test():
                    'no script sources' in msg,
                    'calls ' in msg)))
 
+    # 9. a row script one directory down is scanned. maestro/run_maestro.sh and lib/welcome.sh live there, and a
+    #    top-level glob does not judge them at all: a helper it never defines would be a row that is never
+    #    written, with nothing in the tree to say so.
+    f = fixture('subdir', {'maestro/rows.sh': 'resn B "d" 1 "e"\n'})
+    cases.append(('an undefined helper in a subdirectory script is named',
+                  [('maestro/rows.sh', 'undefined')], brief(f)))
+
     bad = 0
     for name, want, got in cases:
         if got == want:
@@ -189,7 +208,7 @@ def main():
     bad = scan(a.scripts)
     for f, kind, detail in bad:
         print(describe(f, kind, detail))
-    print('scripts that call an undefined row helper, and includes nothing sources: %d' % len(bad))
+    print('scanned %d scripts under %s; %d defect(s)' % (len(files_of(a.scripts)), a.scripts, len(bad)))
     return 1 if bad else 0
 
 
