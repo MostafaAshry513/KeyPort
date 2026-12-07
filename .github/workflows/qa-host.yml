@@ -34,6 +34,17 @@ jobs:
       - name: Workflow lint self-test
         run: python3 tools/qa/wf_lint.py --self-test
 
+      # A matrix entry whose ref names a branch is skipped silently on every other tree: the row stops
+      # existing, the job stays green, and nothing says a row was lost. Red when an entry could run here and
+      # is held anyway, and red when an entry with no ref names a file this tree does not carry.
+      - name: No row is held on a tree that carries it
+        run: python3 tools/qa/ref_lint.py
+
+      # The lint's own control: a stale ref, a landmine, an unreadable entries block and a file with no
+      # matrix must all come back red, or this is another check that cannot fail.
+      - name: Ref lint self-test
+        run: python3 tools/qa/ref_lint.py --self-test
+
       # Both directions: a doc id with no row, and a row named in no doc. Also fails when ROW_INDEX.md
       # is stale, which is how the index stays a description of this tree rather than of an older one.
       - name: Doc and row check
