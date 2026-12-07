@@ -19,7 +19,10 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# The one dump helper: tools/qa/lib/dump.inc.sh. It cannot return a screen older than the call - run 47727565939
+# measured the old helper handing r16r.xml the pre-kill image byte for byte (md5 68b5be9d...) - and a failed dump now
+# prints nothing and returns non-zero, so a row reports NO-SIGNAL with dump_reason instead of reading a stale screen.
+. "$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 # ===== Reading the status line =====
@@ -80,6 +83,13 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+# The anchor that cannot come from a screen: the process id AND the process start time from /proc/<pid>/stat field 22.
+# The pair, not the pid alone, so an OS that recycles the number cannot produce the same anchor twice. starttime is
+# field 22 of the whole line; the comm field can hold spaces and parentheses, so the line is cut at the last ')' and
+# field 20 of what remains is starttime.
+pid_now() { adb shell pidof $PKG 2>/dev/null | tr -d '\r' | head -1; }
+proc_start() { local p; p=$(pid_now); [ -z "$p" ] && return; adb shell "cat /proc/$p/stat 2>/dev/null" | tr -d '\r' | sed 's/.*) //' | awk '{print $20}'; }
+proc_anchor() { local p q; p=$(pid_now); q=$(proc_start); echo "pid=${p:-none} start=${q:-none}"; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
@@ -169,18 +179,27 @@ else
   shot r1-before-restart; texts r1 >/dev/null
   TYPED=$(grep -c 'zz' "$OUT/r1.xml")
   # Restart WITHOUT clearing data: prefs and the hot store are what restore reads.
+  PIDB=$(proc_anchor)
+  markl
   adb shell am force-stop $PKG; sleep 2
   adb shell am start -n $PKG/.MainActivity >/dev/null
   RS=0; for i in $(seq 1 30); do sleep 1; texts r2 >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/r2.xml" && { RS=1; break; }; done
   sleep 2; shot r2-after-restart
   BACK=$(grep -c 'zz' "$OUT/r2.xml")
-  TAB=$(grep -c 'cp.txt' "$OUT/r2.xml")
+  # The precondition comes from two facts that cannot exist before the restart: the process was replaced (pid plus
+  # start time), and the restore logged the branch it took. The dump is not asked to prove the restart happened.
+  PIDA=$(proc_anchor)
+  RESTORED=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only-remote')
+  PIDOK=0; case "$PIDB" in *none*) : ;; *) [ "$PIDB" != "$PIDA" ] && PIDOK=1 ;; esac
+  ANCHOR="process before the kill [$PIDB] after the restart [$PIDA]; remote restore log lines after the restart: $RESTORED"
   if [ "$TYPED" -lt 1 ]; then
     resn R-ENC "not reached: the typed marker is not in the editor dump before the restart (nodes: $TYPED)" "see r1-before-restart.png"
   elif [ "$RS" = 0 ]; then
     resn R-ENC "not reached: the app did not come back to an editor after the restart" "see r2-after-restart.png"
-  elif [ "$TAB" -lt 1 ]; then
-    resn R-ENC "not reached: cp.txt is not among the restored tabs, so the hot-exit entry was not restored" "see r2-after-restart.png"
+  elif [ "$PIDOK" != 1 ]; then
+    resn R-ENC "not reached: the app process was not replaced by the restart, so nothing below was measured after it ($ANCHOR)" "see r2-after-restart.png"
+  elif [ "$RESTORED" -lt 1 ]; then
+    resn R-ENC "not reached: the restore never logged the remote branch, so the remote tab was not shown to have been restored ($ANCHOR)" "see r2-after-restart.png"
   else
     adb shell input tap 400 700; sleep 1; ctrl s; sleep 6; shot r3-after-save; texts r3 >/dev/null
     POST=$(sudo python3 -c "d=open('/home/qa/cp.txt','rb').read(); print(d.count(b'\xc3\xa9'), d.count(b'\xe9'), b'zz' in d)")
@@ -190,7 +209,7 @@ else
     if [ "$ZZN" != "True" ]; then
       resn R-ENC "not reached: the upload did not reach the server (no 'zz' in /home/qa/cp.txt after Ctrl+S; the save returned early)" "server bytes: $POST"
     else
-      res R-ENC "after a restart the restored remote tab saves with its own charset: marker on the server and one e9 rather than c3 a9 (before: $PRE; after: c3a9=$C3A9 e9=$E9 marker=$ZZN)" $([ "$C3A9" = 0 ] && [ "$E9" -ge 1 ] && echo 1 || echo 0) "r2-after-restart.png r3-after-save.png; server bytes: $POST"
+      res R-ENC "after a restart the restored remote tab saves with its own charset: marker on the server and one e9 rather than c3 a9 (before: $PRE; after: c3a9=$C3A9 e9=$E9 marker=$ZZN)" $([ "$C3A9" = 0 ] && [ "$E9" -ge 1 ] && echo 1 || echo 0) "r2-after-restart.png r3-after-save.png; server bytes: $POST; $ANCHOR"
     fi
   fi
 fi
@@ -209,7 +228,7 @@ if [ "${RS:-0}" != 1 ]; then
 elif [ "$ENCR_L" = NONE ]; then
   resn R-ENC-STATUS "the restart dump carries no status line, so the charset on screen was not read" "r2-after-restart.png"
 else
-  res R-ENC-STATUS "after the restart the restored tab's status line names the file's own charset, not the UTF-8 fallback (read '$ENCR_L' with '$ENCR_E')" $([ "$ENCR_L" = "CP1252" ] && echo 1 || echo 0) "status line: $ENCR; r2-after-restart.png"
+  res R-ENC-STATUS "after the restart the restored tab's status line reads exactly 'CP1252  CRLF' (label '$ENCR_L', ending '$ENCR_E'); the same run read '$ENC0S' before the restart, so this is a reading taken after the restart, not an image of the one before it" $([ "$ENCR_L" = "CP1252" ] && [ "$ENCR_E" = "CRLF" ] && echo 1 || echo 0) "status line after the restart: $ENCR; before the restart: $ENC0S; ${ANCHOR:-anchor not recorded}; r2-after-restart.png"
 fi
 
 # ===== R-ENC-16LE-FILE-GONE: a hot-exit tab whose file is gone keeps its charset AND its BOM =====
@@ -264,6 +283,7 @@ if [ "$R16" = 1 ]; then
   # Deleting the file is what puts the restore on the unavailable-file branch, so it is proven, not assumed.
   adb shell rm -f "/sdcard/Download/$LOCAL16"
   R16GONE=$(adb shell "[ -e /sdcard/Download/$LOCAL16 ] && echo present || echo gone" | tr -d '\r')
+  PIDB16=$(proc_anchor)
   markl
   adb shell am force-stop $PKG; sleep 2
   adb shell am start -n $PKG/.MainActivity >/dev/null
@@ -271,14 +291,19 @@ if [ "$R16" = 1 ]; then
   sleep 2; shot r16-after-restart
   R16MARK=$(grep -c 'ZMrenc16' "$OUT/r16r.xml")
   R16TAB=$(grep -c "$LOCAL16" "$OUT/r16r.xml")
+  PIDA16=$(proc_anchor)
+  PIDOK16=0; case "$PIDB16" in *none*) : ;; *) [ "$PIDB16" != "$PIDA16" ] && PIDOK16=1 ;; esac
   BR16H=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only')
   BR16R=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=reopen')
-  BR16E="restore branch lines after the restart: hot-only=$BR16H reopen=$BR16R"
+  BR16E="restore branch lines after the restart: hot-only=$BR16H reopen=$BR16R; process before the kill [$PIDB16] after the restart [$PIDA16]"
   if [ "$R16TYPED" -lt 1 ]; then
     resn R-ENC-16LE-FILE-GONE "not reached: the typed marker never reached the buffer (nodes: $R16TYPED), so the doc was never dirty and hot exit would not have stored it" "r16pre.xml"
     R16R=0
   elif [ "$R16GONE" != "gone" ]; then
     resn R-ENC-16LE-FILE-GONE "not reached: $LOCAL16 is still on the device after the delete ($R16GONE), so the restore could reopen it and this run is not testing the unavailable-file branch" "r16-after-restart.png"
+    R16R=0
+  elif [ "$PIDOK16" != 1 ]; then
+    resn R-ENC-16LE-FILE-GONE "not reached: the app process was not replaced by the restart, so nothing below was measured after it ($BR16E)" "r16-after-restart.png"
     R16R=0
   elif [ "$RS16" = 0 ]; then
     resn R-ENC-16LE-FILE-GONE "not reached: the app did not come back to an editor after the restart" "r16-after-restart.png"
@@ -293,6 +318,7 @@ if [ "$R16" = 1 ]; then
     resn R-ENC-16LE-FILE-GONE "the tab came back without the typed marker (marker nodes: $R16MARK, '$LOCAL16' title nodes: $R16TAB), so its text did not come from the hot store" "r16-after-restart.png r16pre.xml"
     R16R=0
   else
+    res R-ENC-16LE-FILE-GONE "with the file deleted, the tab is restored from hot exit with its text: the restore logged branch=hot-only after the restart AND the dump holds the typed marker - neither half alone is the claim" 1 "marker nodes after restart: $R16MARK; file after rm: $R16GONE; $BR16E"
     R16R=1
   fi
 else
@@ -311,10 +337,11 @@ if [ "$R16R" = 1 ]; then
     resn R-ENC-16LE-STATUS "the restart dump carries no status line, so what the app says on screen was not read" "r16-after-restart.png"
   else
     case "$S16L" in
-      UTF-16LE*) S16OK=1 ;;
+      "UTF-16LE BOM") S16OK=1 ;;
       *) S16OK=0 ;;
     esac
-    res R-ENC-16LE-STATUS "the status line of the restored tab names UTF-16LE - the label's claim, not a statement about the bytes (read '$S16L' with '$S16E'; the bytes are R-ENC-16LE-BOM-AFTER-RESTORE's verdict)" "$S16OK" "status line: $ENC16S; r16-after-restart.png"
+    [ "$S16E" = "CRLF" ] || S16OK=0
+    res R-ENC-16LE-STATUS "the status line of the restored tab reads exactly 'UTF-16LE BOM  CRLF' - the label's claim, not a statement about the bytes (read '$S16L' with '$S16E'; the same run read '${ENC16O:-not read}' before the restart; the bytes are R-ENC-16LE-BOM-AFTER-RESTORE's verdict)" "$S16OK" "status line after the restart: $ENC16S; before the restart: ${ENC16O:-not read}; ${BR16E:-anchor not recorded}; r16-after-restart.png"
   fi
 else
   resn R-ENC-16LE-STATUS "not reached: no restored UTF-16LE tab to read the label off (see R-ENC-16LE-FILE-GONE)"
