@@ -229,12 +229,20 @@ class MainActivity : ComponentActivity() {
     // Keyboard selection inside the Search / Git / Run / Devices panels. Rows register their action in composition order.
     private var panelSel by mutableIntStateOf(0)
     private val panelActs = ArrayList<() -> Unit>()
+    /** The Ctrl+Enter action of each panel row, by the same index: R11a opens a file's hunks from the git panel. */
+    private val panelAltActs = ArrayList<(() -> Unit)?>()
     private var panelCount = 0
     private fun panelBegin() { panelCount = 0 }
     private fun panelVisible() = sidebar && sidePanel != SidePanel.EXPLORER
     private fun panelKey(event: KeyEvent) {
-        if (event.isCtrlPressed || event.isAltPressed) return
         val n = panelActs.size.coerceAtMost(panelCount)
+        // Ctrl+Enter is the row's second action (the git panel opens the file's hunks with it), so it is read
+        // before the bail-out that hands every other Ctrl chord back to the activity.
+        if (event.isCtrlPressed && (event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+            if (panelSel < n) panelAltActs.getOrNull(panelSel)?.invoke()
+            return
+        }
+        if (event.isCtrlPressed || event.isAltPressed) return
         if (n == 0) { if (event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BACK) goFocus(Focus.EDITOR); return }
         panelSel = panelSel.coerceIn(0, n - 1)
         when (event.keyCode) {
@@ -249,7 +257,7 @@ class MainActivity : ComponentActivity() {
     private var matches by mutableStateOf<List<Entry>>(emptyList())
     private enum class SidePanel { EXPLORER, SEARCH, GIT, RUN, DEVICES }
 
-private class PRow(val label: String, val stay: Boolean = false, val run: () -> Unit)
+private class PRow(val label: String, val stay: Boolean = false, val alt: (() -> Unit)? = null, val run: () -> Unit)
     private enum class PalMode { FILES, COMMANDS, SEARCH, REMOTE, INPUT, RFILES, RGREP, GIT, PROBLEMS, LIST }
     private var listAll: List<PRow> = emptyList()
     private var preview by mutableStateOf<MdDisplay?>(null)
@@ -1605,9 +1613,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
 
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     @androidx.compose.runtime.Composable
-    private fun PanelRow(label: String, info: String = "", onTap: () -> Unit) {
+    private fun PanelRow(label: String, info: String = "", onAlt: (() -> Unit)? = null, onTap: () -> Unit) {
         val idx = panelCount++
         if (idx < panelActs.size) panelActs[idx] = onTap else panelActs.add(onTap)
+        if (idx < panelAltActs.size) panelAltActs[idx] = onAlt else panelAltActs.add(onAlt)
         val sel = focus == Focus.PANEL && panelSel == idx
         val bring = androidx.compose.runtime.remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         androidx.compose.runtime.LaunchedEffect(sel) { if (sel) bring.bringIntoView() }
@@ -1664,14 +1673,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     for (i in list.indices) {
                         val c = list[i]
                         PanelRow((if (c.isStaged) "+ " else "  ") + c.code.trim().padEnd(2) + " " + c.path,
-                            if (c.isStaged) "staged - tap to unstage" else "tap to stage") {
-                            Thread({
-                                val said = runCatching { if (c.isStaged) git.unstage(remoteFs.cwd, c.path) else git.stage(remoteFs.cwd, c.path) }
-                                    .getOrElse { "Failed: ${it.message}" }
-                                runOnUiThread { gitTick++; sayIfFailed(said) }
-                            }, "git-stage").start()
-                        }
-                    }
+                            (if (c.isStaged) "Enter unstages the file" else "Enter stages the file") + "   Ctrl+Enter: one hunk",
+                            onTap = {
+                                Thread({
+                                    val said = runCatching { if (c.isStaged) git.unstage(remoteFs.cwd, c.path) else git.stage(remoteFs.cwd, c.path) }
+                                        .getOrElse { "Failed: ${it.message}" }
+                                    runOnUiThread { gitTick++; sayIfFailed(said) }
+                                }, "git-stage").start()
+                            },
+                            onAlt = { openHunkDiff(c.path, c.isStaged) },
+                        )                    }
                 }
             }
         }
@@ -3778,8 +3789,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             if (!ans.trim().equals("yes", ignoreCase = true)) { toast("Cancelled"); return@promptInput }
             Thread {
                 try {
-                    val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                    if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
+                    val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                    if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                     val rel = path.removePrefix(root).trimStart('/')
                     val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:" + rel)} 2>/dev/null; echo $?").trim().endsWith("0")
                     val out = git.discard(root, path, !inHead)
@@ -3847,8 +3858,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     /** `git show HEAD:file` split in lines; empty for a file git does not know yet (every line shows as added); null outside a repo. */
     private fun loadGitBase(path: String): List<String>? {
         val dir = path.substringBeforeLast('/')
-        val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
-        if (!root.startsWith("/")) return null
+        val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+        if (root == null) return null
         val rel = path.removePrefix(root.trimEnd('/') + "/")
         val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
         if (!inHead) return emptyList()
@@ -3874,11 +3885,68 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         diffView = DiffViewState(doc.name, path, head = { remoteHead(path) }, buffer = { doc.content.toString() })
     }
 
+    /**
+     * R11a: the diff route with one file's hunks, opened from the git panel row or the git palette row with
+     * Ctrl+Enter. Enter in the pane stages the change block under the view, and unstages it when the file's changes
+     * are already staged.
+     *
+     * The pane diffs the side `git add` is about: the working tree against the index when staging (the diff
+     * [GitRemote.unstagedHunks] numbers, and the one `git add -p` shows), the index against HEAD when unstaging.
+     * Diffing HEAD instead would put blocks on screen that no hunk index matches as soon as a file is half staged,
+     * and staging the wrong hunk is worse than staging none.
+     */
+    private fun openHunkDiff(path: String, staged: Boolean) {
+        val full = if (path.startsWith("/")) path else remoteFs.cwd.trimEnd('/') + "/" + path
+        val dir = full.substringBeforeLast('/')
+        Thread {
+            try {
+                if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
+                val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+                if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
+                val rel = full.removePrefix(root.trimEnd('/') + "/")
+                val name = full.substringAfterLast('/')
+                val state = if (!staged) DiffViewState(
+                    "$name  stage a hunk", rel,
+                    head = { git.indexText(root, rel)?.let { DiffBase.Text(it) } ?: DiffBase.NotInHead },
+                    buffer = { remoteFs.read(full) },
+                    applyBlock = { line ->
+                        val hs = git.unstagedHunks(root, rel)
+                        val i = GitPatch.hunkIndexForNewLine(hs, line)
+                        val r = if (i == null) "no unstaged hunk at line $line" else git.stageHunks(root, rel, setOf(i))
+                        runOnUiThread { gitTick++ }
+                        r
+                    },
+                    applyVerb = "stage",
+                    discardBlock = { line ->
+                        val hs = git.unstagedHunks(root, rel)
+                        val i = GitPatch.hunkIndexForNewLine(hs, line)
+                        val r = if (i == null) "no unstaged hunk at line $line" else git.discardHunks(root, rel, setOf(i))
+                        runOnUiThread { gitTick++ }
+                        r
+                    },
+                ) else DiffViewState(
+                    "$name  unstage a hunk", rel,
+                    head = { remoteHead(full) },
+                    buffer = { git.indexText(root, rel) ?: "" },
+                    applyBlock = { line ->
+                        val hs = git.stagedHunks(root, rel)
+                        val i = GitPatch.hunkIndexForNewLine(hs, line)
+                        val r = if (i == null) "no staged hunk at line $line" else git.unstageHunks(root, rel, setOf(i))
+                        runOnUiThread { gitTick++ }
+                        r
+                    },
+                    applyVerb = "unstage",
+                )
+                runOnUiThread { diffView = state }
+            } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
+        }.start()
+    }
+
     /** HEAD's text for [path] on the server, as [DiffBase] answers it. Runs off the UI thread, so it may block on the session. */
     private fun remoteHead(path: String): DiffBase {
         val dir = path.substringBeforeLast('/')
-        val root = remoteFs.exec("git -C ${shq(dir)} rev-parse --show-toplevel 2>&1").trim()
-        if (!root.startsWith("/")) return DiffBase.Unavailable("Not a git repository: $dir")
+        val root = repoRootOf(remoteFs.exec(toplevelCommand(dir)))
+        if (root == null) return DiffBase.Unavailable("Not a git repository: $dir")
         val rel = path.removePrefix(root.trimEnd('/') + "/")
         val inHead = remoteFs.exec("git -C ${shq(root)} cat-file -e ${shq("HEAD:$rel")} 2>/dev/null; echo KPRC=$?").contains("KPRC=0")
         if (!inHead) return DiffBase.NotInHead
@@ -3891,8 +3959,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
+                val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val hs = git.hunks(root, path)
                 val rows = hs.map { h ->
                     val tag = when (h.kind) { 'a' -> "added ${h.newCount}"; 'd' -> "deleted ${h.oldCount}"; else -> "changed ${h.newCount}" }
@@ -3908,8 +3976,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         val line = (editor?.cursor?.leftLine ?: 0) + 1
         Thread {
             try {
-                val root = remoteFs.exec("git -C ${shq(path.substringBeforeLast('/'))} rev-parse --show-toplevel 2>&1").trim()
-                if (!root.startsWith("/")) { runOnUiThread { noRepo() }; return@Thread }
+                val root = repoRootOf(remoteFs.exec(toplevelCommand(path.substringBeforeLast('/'))))
+                if (root == null) { runOnUiThread { toast("Not in a git repo") }; return@Thread }
                 val b = git.blameLine(root, path, line)
                 runOnUiThread { toast(if (b == null) "No blame for line $line" else "${b.hash} ${b.author} ${b.date}: ${b.summary}") }
             } catch (e: Throwable) { runOnUiThread { toast("Failed: ${e.message}") } }
@@ -3921,24 +3989,27 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
         Thread {
             try {
                 if (remoteFs.cwd.isEmpty()) remoteFs.canon(".").also { remoteFs.cwd = it }
-                gitRoot = remoteFs.exec("git -C ${shq(remoteFs.cwd)} rev-parse --show-toplevel 2>&1").trim()
-                if (!gitRoot.startsWith("/")) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
+                val root0 = repoRootOf(remoteFs.exec(toplevelCommand(remoteFs.cwd)))
+                if (root0 == null) { runOnUiThread { palInfo = "Not a git repo: ${remoteFs.cwd} (browse to it with Ctrl+Shift+R)" }; return@Thread }
+                gitRoot = root0
                 val br = git.branch(remoteFs.cwd)
                 var skipped = emptyList<String>()
                 val ch = git.status(remoteFs.cwd) { skipped = it }
                 val rows = ch.map { c ->
-                    PRow("${c.code} ${c.path}", true) {
-                        Thread {
-                            val said = try {
-                                if (c.isStaged && c.code[1] == ' ') git.unstage(gitRoot, c.path) else git.stage(gitRoot, c.path)
-                            } catch (t: Throwable) { "Failed: ${t.message}" }
-                            val sel = paletteSel
-                            runOnUiThread { loadGit(sel); sayIfFailed(said) }
-                        }.start()
-                    }
+                    PRow("${c.code} ${c.path}", true,
+                        run = {
+                            Thread {
+                                val said = try {
+                                    if (c.isStaged && c.code[1] == ' ') git.unstage(gitRoot, c.path) else git.stage(gitRoot, c.path)
+                                } catch (t: Throwable) { "Failed: ${t.message}" }
+                                val sel = paletteSel
+                                runOnUiThread { loadGit(sel); sayIfFailed(said) }
+                            }.start()
+                        },
+                        alt = { openHunkDiff(c.path, c.isStaged) },
+                    )
                 }
-                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages; Git: Diff Current File shows diff)" + (if (skipped.isEmpty()) "" else "  -  git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}") }
-            } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
+                runOnUiThread { palRows = rows; paletteSel = keepSel.coerceIn(0, (rows.size - 1).coerceAtLeast(0)); palInfo = "branch $br, ${ch.size} changes  (Enter stages/unstages the file, Ctrl+Enter stages one hunk)" + (if (skipped.isEmpty()) "" else "  -  git printed ${skipped.size} line(s) that are not file entries: ${skipped.first()}") }            } catch (e: Throwable) { runOnUiThread { palInfo = "Failed: ${e.message}" } }
         }.start()
     }
 
@@ -4274,6 +4345,12 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
             KeyEvent.KEYCODE_C -> if (event.isAltPressed && searchFlagsApply()) { caseSens = !caseSens; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_R -> if (event.isAltPressed && searchFlagsApply()) { useRegex = !useRegex; searchedQuery = ""; palInfo = flagsLabel() } else typeChar(event)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                // Ctrl+Enter is the row's second action: in the git palette it opens the file's hunks instead of
+                // staging the whole file, so file-level staging keeps Enter and hunk staging gets its own chord.
+                if (event.isCtrlPressed && palMode == PalMode.GIT) {
+                    val alt = palRows.getOrNull(paletteSel)?.alt
+                    if (alt != null) { goFocus(Focus.EDITOR); alt(); return }
+                }
                 if (palMode == PalMode.INPUT) {
                     val a = inputAction; val allow = inputAllowEmpty; val raw = query
                     val q = if (allow || inputNoTrim) raw else raw.trim()
@@ -4642,7 +4719,8 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         // The charset hot-exit stored, so a windows-1252 file on the server is not uploaded as UTF-8
                         // after a restart; an older store has none and restores as UTF-8, as it always did.
                         it.enc = HotStore.restoredEncoding(meta, eols[e.id])
-                        android.util.Log.i("KeyPort", "restore branch=hot-only-remote")
+                        // Debug builds only: the restore rows read this line to know which branch ran.
+                        if (perfLog) android.util.Log.i("KeyPort", "restore branch=hot-only-remote")
                         if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
@@ -4650,7 +4728,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
-                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; android.util.Log.i("KeyPort", "restore branch=reopen"); loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same
+                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; if (perfLog) android.util.Log.i("KeyPort", "restore branch=reopen"); loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same
                         // The unsaved buffer keeps the encoding hot exit stored. The file on disk is what the tab will
                         // overwrite, not what it is: re-detecting it here made a UTF-16LE tab come back as whatever the
                         // file had been rewritten to, and save in that instead. An older store has no charset and keeps
@@ -4659,7 +4737,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
                         it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
                     else {
-                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); android.util.Log.i("KeyPort", "restore branch=hot-only") })
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); if (perfLog) android.util.Log.i("KeyPort", "restore branch=hot-only") })
                         unavailable.add(e.name)
                     }
                 }

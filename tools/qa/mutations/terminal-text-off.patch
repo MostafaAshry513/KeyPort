@@ -1,0 +1,27 @@
+diff --git a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
+index 8d84d96..2fe54b3 100644
+--- a/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
++++ b/app/src/main/kotlin/app/keyport/ide/TerminalPane.kt
+@@ -198,9 +198,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+     private var top = 0
+ 
+     init {
+-        // The pane draws its text on a canvas, so without this the accessibility tree has an empty View where the
+-        // terminal is: nothing can read what the terminal shows, not TalkBack and not a QA row.
+-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
++        // QA mutation terminal-text-off: the pane stays out of the accessibility tree, the way it was before it had
++        // a node - uiautomator sees a View with nothing in it.
++        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+     }
+ 
+     /**
+@@ -232,8 +232,7 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
+      */
+     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+         super.onInitializeAccessibilityNodeInfo(info)
+-        val t = visibleText()
+-        if (t.isNotEmpty()) info.contentDescription = t
++        // QA mutation terminal-text-off: the node is reported with no text on it.
+     }
+ 
+     @Volatile private var session: Session? = null

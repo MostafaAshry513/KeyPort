@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""The control-build matrix, and the rules an entry has to satisfy.
+
+Every leg of .github/workflows/qa-control-builds.yml is one entry here: which row script runs, on which tree, with
+which mutation, which guard the mutation needs, and what the leg must produce. The matrix lives in a script rather
+than in the workflow so that it can be tested, because this file decides whether every other leg is right.
+
+expect is '<kind>:<n>', and n is a REQUIRED PASS COUNT, not a FAIL count:
+
+  green:8   eight rows must pass, so a leg where seven of them measured nothing cannot pass on the strength of the
+            eighth.
+  red:1     at least one row failed AND at least one still passed. That pair is what tells a mutation which reached
+            its row from a mutation which broke the build.
+
+The column used to be additive: an entry without a number defaulted to "green", which asserts at least one PASS row
+and no FAIL row. A mutation leg carrying that default can only ever fail for the wrong reason - run 47731554163 did,
+with "1 row(s) failed on a build that was expected to pass them" - and a green leg with eight rows could come back
+green on the strength of one of them. Both happened on the same night, to two different owners, which is why the
+default is gone: an entry with no number is now refused by name.
+
+Usage: control_matrix.py [--only SCRIPT] [--skip-mutations] [--ref TREE] [--out GITHUB_OUTPUT] [--self-test]
+"""
+import argparse
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from control_assert import STATUSES, parse_rows_expect  # noqa: E402  (same directory, run as a script)
+
+# script, patches, guards, why_no_guard, ref, expect
+# ref names the tree an entry was written for; empty means any tree that carries its files. A dispatch runs only
+# the entries written for its own ref, so a main dispatch cannot be judged by a branch's files and a branch dispatch
+# cannot quietly skip one of its own entries.
+ENTRIES = [
+    # Eight rows on main: PY0 by res, PY1..PY7 by row(). PYCTL is LSP_OFF-only.
+    # dev E's re-cut (78efb32) adds PY2N, PY4C and PY6C and declares eleven, so the
+    # commit that lands that branch moves this number to green:11 in the same commit.
+    ('python_lsp_rows.sh', '', '', '', '', 'green:8'),
+    # A count, not a named expectation. If this becomes rows:, the names are PY1..PY7:
+    # main's inverting row() writes PY1-CTRL..PY7-CTRL and dev E's re-cut does not, so
+    # the corrected spelling has to be pinned to the re-cut ref, or a name mismatch
+    # will look like a row that stopped existing.
+    ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', '', 'red:1'),
+    ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
+     'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists',
+     'kp-dev-e-f14-rows-seam-recut'),
+    ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
+     'the mutation changes what PY6C measures; no row is inverted, so no guard exists',
+     'kp-dev-e-f14-rows-seam-recut'),
+    ('r05_copy_rows.sh', '', '', '', '', 'green:1'),
+    ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', '', 'red:1'),
+    # The named form, and the reason it exists: a count cannot say that R03-DELOPEN-SAY is a MANUAL row. green:3
+    # states three PASS rows and says nothing about the fourth, so a run where the MANUAL row started failing would
+    # still be green; naming all four says what the leg means. A row named here and never written is a defect, which
+    # is the other thing a count cannot notice.
+    ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows',
+     'rows:R03-TABRENAME=PASS,R03-EXPAND=PASS,R03-DELOPEN=PASS,R03-DELOPEN-SAY=MANUAL'),
+    ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
+     'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
+     'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
+     'kp-r03-tab-rows'),
+    # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
+    # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
+    # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
+    # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
+    # carry an environment; this job does not need it.
+    # green:8 AND red:2, NOT THE DEFAULTS. These two entries carried no expectation column until run 47731524776, and
+    # the default green:1 read the mutated leg as "a build expected to pass" - six FAIL rows, step 18 red, on a leg
+    # whose rows were exactly right. green:8 says every one of the eight rows measured; red:2 says the mutation reds the
+    # six text rows while TXT-OPEN and TXT-ROUTE still pass - those two passing on BOTH legs is what makes them a
+    # control and not evidence, so they are the two this leg requires and the six are the ones it forbids.
+    # No ref on these two: the script and its mutation patch landed on main with dev F, so a ref naming their branch
+    # would skip them on every main dispatch and nothing would report their absence - which is what ref_lint caught
+    # when it read 6 holds instead of 4.
+    ('term_text_rows.sh', '', '', '', '', 'green:8'),
+    ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
+     '', 'red:2'),
+    # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
+    # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
+    # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
+    # body, so its no-mutation leg would have redded for exactly the reason the mutation exists.
+    # green:2 - both directions must pass. One PASS and one NO-SIGNAL is a leg that measured half of itself, and
+    # run 47722575092 went green on exactly that before this column carried a count.
+    ('f19_pair_rows.sh', '', '', '', '', 'green:2'),
+    ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-lf.patch', '',
+     'the mutation inverts nothing: encode writes LF whatever ending is asked for, so the forward row reds '
+     'directly (3 0 0 against an expected 0 3 3) and the reverse row still passes (2 0 0)',
+     '', 'red:1'),
+    ('f19_pair_rows.sh', 'tools/qa/mutations/eol-force-crlf.patch', '',
+     'the mutation inverts nothing: encode writes CRLF whatever ending is asked for, so the reverse row reds '
+     'directly (0 2 2 against an expected 2 0 0) and the forward row still passes (0 3 3)',
+     '', 'red:1'),
+    # OPEN_OFF=1 skips the fixture open, so the forward row must report NO-SIGNAL naming the fixture rather than
+    # the command. green:2 is deliberate: this leg measures one of two, so it must ALSO come back red on the
+    # count, which is the demonstration that the count is asserted rather than printed.
+    # OPEN_FAIL_ONCE=1 makes the forward open fail on purpose, so the retry path has to open the file for real.
+    # The row must then PASS with "open retries: 1" in its evidence: a retry that has never fired is a retry
+    # nobody has seen work, and this is the deterministic way to see it rather than waiting for the picker.
+    ('f19_pair_rows.sh', '', 'OPEN_FAIL_ONCE=1',
+     'the guard fails the first open on purpose, so the row must pass with open retries: 1 in its evidence and '
+     'the leg must be green on green:2 - the retry is proven rather than declared',
+     '', 'green:2'),
+    ('f19_pair_rows.sh', '', 'OPEN_OFF=1',
+     'the guard skips the open, so the precondition must fire: the forward row is NO-SIGNAL naming the fixture '
+     'and the leg measures one of two against a requirement of two, which is the count assertion going red',
+     '', 'green:2'),
+    # The restore-path rows: a remote windows-1252 tab (R-ENC), and the local UTF-16LE tab whose charset and
+    # BOM have to survive a kill (R-ENC-16LE-FILE-GONE, R-ENC-16LE-BOM-AFTER-RESTORE). They assert what
+    # reached the file and the server, so they need no mutation - the defect they prove is on the restore
+    # path and the fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row
+    # that measured nothing, so the job goes red on both without this workflow having to look.
+    # green:6 - the six rows this script declares must all pass on the fix tree. The number is dev B's, from
+    # kp-enc-log-gate 05ba457, which stated it where the column used to be empty; an empty expect is a leg that
+    # never says how much of itself measured, and this builder refuses one by name.
+    ('restore_enc_rows.sh', '', '', '', '', 'green:6'),
+]
+
+
+def entries():
+    """Every entry as a 6-tuple, so an entry written before the expect column still reads."""
+    return [tuple(list(e) + [''] * (6 - len(e))) for e in ENTRIES]
+
+
+def select(only='', skip_mutations=False, ref='', entries_list=None):
+    """(kept, skipped) for one dispatch: the entries this tree runs, and the ones written for another tree."""
+    ents = entries() if entries_list is None else entries_list
+    skipped = [e for e in ents if e[4] and e[4] != ref]
+    kept = [e for e in ents
+            if (not e[4] or e[4] == ref)
+            and (not only or e[0] == only)
+            and not (skip_mutations and e[1])]
+    return kept, skipped
+
+
+def check(kept):
+    """Every defect the matrix can carry, each as a sentence naming the entry it is about."""
+    bad = []
+    for s, p, g, w, r, x in kept:
+        leg = '%s (%s)' % (s, p or 'no mutation')
+        if not x:
+            bad.append('%s states no expect; every leg states what it must produce, because the old default '
+                       'asserted one PASS row and no FAIL' % leg)
+            continue
+        kind, _, n = x.partition(':')
+        if kind == 'rows':
+            # The named form. It exists because a count cannot say which row must red, so a leg whose defect reds
+            # one row of seven has to state a floor and hope. A mutation leg using it must name at least one FAIL,
+            # which is the same contradiction rule the count form has: the patch is there to red something.
+            try:
+                named = parse_rows_expect(n)
+            except ValueError as e:
+                bad.append('%s states %r, which does not parse: %s' % (leg, x, e))
+                continue
+            if p and not any(st == 'FAIL' for _, st in named):
+                bad.append('%s carries a mutation and names no row that must FAIL; a mutated leg states which row '
+                           'reds' % leg)
+            continue
+        if kind not in ('green', 'red'):
+            bad.append('%s states %r; the kind is green, red or rows' % (leg, x))
+        elif not n.isdigit():
+            bad.append('%s states %r; the count after the colon is a number' % (leg, x))
+        elif int(n) < 1 and kind != 'red':
+            # green:0 is a green leg that requires no PASS row at all, which measures nothing. red:0 is a real
+            # claim: every measured row must red and none may still pass - the shape of a leg whose only other
+            # row is MANUAL (r03's tree-noop: three measured rows red, R03-DELOPEN-SAY is a resm and is neither).
+            bad.append('%s states %r; a green leg requires at least one PASS row' % (leg, x))
+        elif p and kind != 'red':
+            bad.append('%s carries a mutation and states %r; a mutated leg states red:N' % (leg, x))
+    return bad
+
+
+def matrix(kept):
+    """The job matrix, in the shape the workflow's prepare step publishes."""
+    return {'include': [dict(script=s, patches=p, guards=g, why_no_guard=w, ref=r, expect=x)
+                        for s, p, g, w, r, x in kept]}
+
+
+def self_test():
+    cases = []
+
+    def defect_cases(name, ents, needle):
+        got = check(ents)
+        return (name, (True, True), (bool(got), needle in ' '.join(got)))
+
+    # The two shapes that must pass.
+    cases.append(('a numbered green leg passes', ([], ), (check([('rows.sh', '', '', '', '', 'green:2')]), )))
+    cases.append(('a numbered mutation leg passes', ([], ), (check([('rows.sh', 'mutations/x.patch', 'X=1', '', '', 'red:1')]), )))
+
+    # The shapes that must be refused, one case each, and the message has to say which one it is.
+    cases.append(defect_cases('a mutation leg that states green is refused',
+                              [('rows.sh', 'mutations/x.patch', 'X=1', '', '', 'green:2')], 'carries a mutation'))
+    cases.append(defect_cases('an entry with no expect is refused',
+                              [('rows.sh', '', '', '', '', '')], 'states no expect'))
+    cases.append(defect_cases('a green count of zero is refused',
+                              [('rows.sh', '', '', '', '', 'green:0')], 'at least one PASS row'))
+    cases.append(('red:0 is allowed: every measured row must red and none may pass',
+                  ([], ), (check([('rows.sh', 'mutations/x.patch', 'X=1', '', '', 'red:0')]), )))
+    cases.append(defect_cases('a count that is not a number is refused',
+                              [('rows.sh', '', '', '', '', 'green:two')], 'is a number'))
+    cases.append(defect_cases('an unknown kind is refused',
+                              [('rows.sh', '', '', '', '', 'amber:1')], 'the kind is green, red or rows'))
+    cases.append(('a rows: expectation on a mutation leg passes when it names a FAIL',
+                  ([], ), (check([('rows.sh', 'mutations/x.patch', 'X=1', '', '',
+                                   'rows:A=PASS,B=FAIL')]), )))
+    cases.append(defect_cases('a mutation leg whose rows: names no FAIL is refused',
+                              [('rows.sh', 'mutations/x.patch', 'X=1', '', '', 'rows:A=PASS,B=PASS')],
+                              'names no row that must FAIL'))
+    cases.append(defect_cases('a rows: expectation with an unknown status is refused',
+                              [('rows.sh', '', '', '', '', 'rows:A=SOMETIMES')], 'does not parse'))
+
+    # Selection: an entry written for another tree is reported and skipped, never failed; its own tree runs it.
+    ents = [('a.sh', '', '', '', '', 'green:1'), ('b.sh', '', '', '', 'br', 'green:1')]
+    kept, skipped = select(ref='', entries_list=ents)
+    cases.append(('an entry written for another tree is skipped, not failed',
+                  (['a.sh'], ['b.sh']), ([e[0] for e in kept], [e[0] for e in skipped])))
+    kept, skipped = select(ref='br', entries_list=ents)
+    cases.append(('its own tree runs it', (['a.sh', 'b.sh'], []), ([e[0] for e in kept], [e[0] for e in skipped])))
+    ents_m = [('a.sh', '', '', '', '', 'green:1'), ('m.sh', 'mutations/x.patch', 'X=1', '', '', 'red:1')]
+    kept, _ = select(skip_mutations=True, entries_list=ents_m)
+    cases.append(('--skip-mutations drops only the mutation legs', (['a.sh'], ), ([e[0] for e in kept], )))
+
+    # The live matrix parses, and every entry is a 6-tuple.
+    cases.append(('every entry in the live matrix reads as six fields',
+                  (True, len(ENTRIES)), (all(len(e) == 6 for e in entries()), len(entries()))))
+
+    bad = 0
+    for name, want, got in cases:
+        if got == want:
+            print('  ok   %s' % name)
+        else:
+            bad += 1
+            print('  FAIL %s (want %r, got %r)' % (name, want, got))
+    print('control_matrix self-test: %d passed, %d failed' % (len(cases) - bad, bad))
+    return 1 if bad else 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--only', default=os.environ.get('ONLY', '').strip())
+    ap.add_argument('--skip-mutations',
+                    action='store_true',
+                    default=os.environ.get('SKIP_MUTATIONS', '').strip().lower() == 'true')
+    ap.add_argument('--ref', default=os.environ.get('REF', '').strip())
+    ap.add_argument('--out', default=os.environ.get('GITHUB_OUTPUT', ''))
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    kept, skipped = select(a.only, a.skip_mutations, a.ref)
+    for e in skipped:
+        print('skip (written for %s, not %s): %s %s' % (e[4], a.ref, e[0], e[1] or '(no mutation)'))
+    if not kept:
+        print('no matrix entry matches only=%r skip_mutations=%r ref=%r' % (a.only, a.skip_mutations, a.ref))
+        return 1
+    bad = check(kept)
+    for d in bad:
+        print('DEFECT ' + d)
+    if bad:
+        print('%d of %d entries cannot say what their leg must produce' % (len(bad), len(kept)))
+        return 1
+    m = matrix(kept)
+    print('entries: %d of %d' % (len(kept), len(entries())))
+    for e in m['include']:
+        print('  %-20s %-45s %-12s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-',
+                                          e['expect']))
+    if a.out:
+        open(a.out, 'a').write('matrix=' + json.dumps(m) + '\n')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

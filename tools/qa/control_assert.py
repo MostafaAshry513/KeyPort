@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Decide whether a control leg produced what its matrix entry said it would.
+
+The matrix states an expectation, and this reads the leg's own results.md against it. It exists as a script rather
+than as inline shell for the same reason the matrix does: an assertion nobody tests is the class of thing this whole
+night has been about, and this file is the one that decides whether every leg is right.
+
+expect is one of three forms:
+
+  green:N     at least N rows must PASS and no row may FAIL.
+  red:N       at least one row must FAIL and at least N must still PASS. The pair is what separates a mutation that
+              reached its row from one that broke the build. N may be 0, which says every measured row must red and
+              none may still pass - the shape of a leg whose only other row is MANUAL.
+  rows:A=PASS,B=FAIL[,*=STATUS]
+              named rows, each with the status it must have. Two rules come with this form that a count cannot have:
+              a named row that never appears in results.md is a defect (a row that stopped existing), and any row
+              not named may not FAIL unless the wildcard says otherwise.
+
+Usage: control_assert.py --results control-out/results.md --expect green:2 [--patches ...] [--self-test]
+"""
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ledger_collect import parse_rows  # noqa: E402  (same directory, run as a script)
+
+STATUSES = ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL', 'INVALID')
+
+
+def rows_from(path):
+    """[(id, status)] for a results file, through the repo's one row reader.
+
+    This file used to parse results.md itself, into a dict keyed by row id. Two rows that share an id
+    collapsed into one, so a FAIL written before a PASS disappeared from the count, and a cell holding a
+    literal pipe shifted the status column, so a row whose feature text quoted 'CP1252|CRLF' was read as
+    prose and counted as neither PASS nor FAIL. Both were live on main on 2026-12-07: run 47738809788's
+    restore_enc leg wrote six PASS rows and this file counted four, and f19_pair_rows.sh writes both of
+    its directions under one id, so a healthy run counted one of two and a mutation leg that really did
+    red reported "no row went red".
+
+    ledger_collect.parse_rows already read both shapes correctly - it takes the first cell whose whole
+    value is a verdict, and it returns a list - so this reads through it. One reader in the repo; a copy
+    of it here would be a second reader with a delay.
+    """
+    text = open(path, errors='replace').read()
+    return [(r, s) for r, s, _cls in parse_rows(text)]
+
+
+def parse_rows_expect(spec):
+    """[(id or '*', STATUS)] from the part after 'rows:'."""
+    named = []
+    for part in spec.split(','):
+        part = part.strip()
+        if not part:
+            continue
+        if '=' not in part:
+            raise ValueError('%r is not ID=STATUS' % part)
+        rid, _, status = part.partition('=')
+        status = status.strip().upper()
+        if status not in STATUSES:
+            raise ValueError('%r is not one of %s' % (status, ', '.join(STATUSES)))
+        named.append((rid.strip(), status))
+    if not named:
+        raise ValueError('names no row')
+    return named
+
+
+def verdict(expect, rows):
+    """(ok, lines) for one leg. lines are printed either way; the first ::error:: is the reason."""
+    lines = []
+    kind, _, arg = expect.partition(':')
+    if kind in ('green', 'red'):
+        if not arg.isdigit():
+            return False, ['::error::expectation %r has no count' % expect]
+        need = int(arg)
+        n_fail = sum(1 for _r, s in rows if s == 'FAIL')
+        n_pass = sum(1 for _r, s in rows if s == 'PASS')
+        # This check came in from dev B's landing (f746ebf, merged as 6ae644fa) as inline code inside the assert
+        # block that AL replaces with this script. It is carried here field for field - the NO-SIGNAL count on
+        # the printed line and the refusal below - because replacing that block would otherwise have deleted a
+        # check that landed two commits before this patch was cut. That is why AL can land at all, and it is
+        # the reason a patch that replaces a block has to be re-cut after anything lands inside it.
+        # A row that reports NO-SIGNAL measured nothing. On a green leg the required PASS count already catches it
+        # (one PASS and one NO-SIGNAL is a leg that measured half of itself). On a red leg it has to be refused
+        # outright: the leg exists to prove the mutation reached the row, and a row that never ran cannot be part
+        # of that proof however many other rows went red.
+        n_nosig = sum(1 for _r, s in rows if s == 'NO-SIGNAL')
+        lines.append('expect=%s  kind=%s  required PASS rows=%d  PASS rows=%d  FAIL rows=%d  NO-SIGNAL rows=%d'
+                     % (expect, kind, need, n_pass, n_fail, n_nosig))
+        if kind == 'red':
+            if n_nosig > 0:
+                lines.append('::error::%d row(s) reported NO-SIGNAL on a red leg: a row that measured nothing '
+                             'cannot be part of the proof that the mutation reached the row' % n_nosig)
+                return False, lines
+            # red:0 is not "a minimum of zero PASS rows" - that would be red:1 with a weaker sentence. It says the
+            # leg has no row that may still pass: every measured row must red, and the only rows left are MANUAL,
+            # NO-SIGNAL or absent. r03's tree-noop leg is that shape (three measured rows red, one resm MANUAL).
+            if need == 0 and n_pass > 0:
+                lines.append('::error::this leg requires every measured row to red and none to pass; %d row(s) '
+                             'still passed' % n_pass)
+                return False, lines
+            if n_fail == 0:
+                lines.append('::error::this is a mutation leg and no row went red - the mutation did not reach the '
+                             'row, so this control proves nothing')
+                return False, lines
+            if n_pass < need:
+                lines.append('::error::this leg redded a row but only %d of the %d PASS rows it requires passed - '
+                             'the other direction did not measure' % (n_pass, need))
+                return False, lines
+            return True, lines
+        if n_fail > 0:
+            lines.append('::error::%d row(s) failed on a build that was expected to pass them' % n_fail)
+            return False, lines
+        if n_pass == 0:
+            lines.append('::error::no row passed and none failed: every row was a precondition or a manual note, '
+                         'so this leg measured nothing')
+            return False, lines
+        if n_pass < need:
+            lines.append('::error::%d of the %d PASS rows this leg requires passed, with no FAIL - the leg measured '
+                         'less than its expectation' % (n_pass, need))
+            return False, lines
+        return True, lines
+    if kind == 'rows':
+        try:
+            named = parse_rows_expect(arg)
+        except ValueError as e:
+            return False, ['::error::expectation %r does not parse: %s' % (expect, e)]
+        wildcard = dict((r, s) for r, s in named if r == '*')
+        named = [(r, s) for r, s in named if r != '*']
+        lines.append('expect=%s  named rows=%d  wildcard=%s  rows in the run=%d'
+                     % (expect, len(named), wildcard.get('*', '(unnamed may not FAIL)'), len(rows)))
+        ok = True
+        # Rows are a list, and an id may appear more than once: f19_pair_rows.sh writes both of its
+        # directions under one id on a healthy run, and both have to count. A named id is satisfied only
+        # when every row that carries it has the named status, so one direction going red under a named
+        # PASS is an error rather than a coin toss over which of the two the reader happened to keep.
+        written = {}
+        for rid, status in rows:
+            written.setdefault(rid, []).append(status)
+        for rid, want in named:
+            if rid not in written:
+                lines.append('::error::%s was named by the entry and the run never wrote it' % rid)
+                ok = False
+                continue
+            for status in written[rid]:
+                if status != want:
+                    lines.append('::error::%s is %s and the entry says %s' % (rid, status, want))
+                    ok = False
+        named_ids = dict(named)
+        for rid, statuses in written.items():
+            if rid in named_ids:
+                continue
+            for status in statuses:
+                if '*' in wildcard:
+                    if status != wildcard['*']:
+                        lines.append('::error::%s is %s and the entry says every unnamed row is %s'
+                                     % (rid, status, wildcard['*']))
+                        ok = False
+                elif status == 'FAIL':
+                    lines.append('::error::%s failed and the entry does not name it' % rid)
+                    ok = False
+        return ok, lines
+    return False, ['::error::expectation %r has an unknown kind' % expect]
+
+
+def self_test():
+    cases = []
+
+    def run(expect, text):
+        return verdict(expect, [(r, s) for r, s, _cls in parse_rows(text)])
+
+    def tbl(*pairs):
+        return '\n'.join('| %s | feature | %s | evidence |' % (i, s) for i, s in pairs) + '\n'
+
+    def case(name, want, got):
+        cases.append((name, want, got))
+
+    # THE FIXTURE THIS FILE HAS TO READ CORRECTLY, and it carries the three shapes that were live on main
+    # on 2026-12-07: a cell whose feature text contains a literal pipe, one id written twice, and the FAIL
+    # written BEFORE the PASS on that id. Measured with both readers on that table before this change:
+    # the dict-keyed reader this file used to carry read 7 data rows, PASS=5, FAIL=0, MANUAL=1 (it also
+    # counted the header line as a row); parse_rows reads 8 rows, PASS=6, FAIL=1, MANUAL=1, which is what
+    # the fixture says. The FAIL-before-PASS case is the one that matters: the old reader kept the last
+    # writer and turned a red row into a green.
+    FIXTURE = (
+        '| Step | Feature | Result | Evidence |\n'
+        '| --- | --- | --- | --- |\n'
+        '| A | one | PASS | e |\n'
+        '| B | two | PASS | e |\n'
+        "| PIPE | the status line reads 'CP1252|CRLF' after the restart | PASS | e |\n"
+        '| DUP | forward direction | FAIL | e |\n'
+        '| DUP | reverse direction | PASS | e |\n'
+        '| M | a precondition note | MANUAL | e |\n'
+        '| F | four | PASS | e |\n'
+        '| G | five | PASS | e |\n'
+    )
+    fix = [(r, s) for r, s, _cls in parse_rows(FIXTURE)]
+    case('the fixture is read as 8 rows', 8, len(fix))
+    case('the fixture counts 6 PASS, 1 FAIL, 1 MANUAL',
+         (6, 1, 1), (sum(1 for _r, s in fix if s == 'PASS'), sum(1 for _r, s in fix if s == 'FAIL'),
+                     sum(1 for _r, s in fix if s == 'MANUAL')))
+    case('a FAIL written before a PASS on one id is still a FAIL',
+         1, sum(1 for r, s in fix if r == 'DUP' and s == 'FAIL'))
+    case('a pipe inside a cell does not hide that row\'s verdict',
+         'PASS', [s for r, s in fix if r == 'PIPE'][0])
+    ok, _ = run('green:6', FIXTURE.replace('| DUP | forward direction | FAIL | e |\n', ''))
+    case('green:6 passes once the FAIL row is gone: a pipe row and a repeated id both still count', True, ok)
+    ok, ls = run('red:1', FIXTURE)
+    case('red:1 on the fixture passes on the FAIL that used to disappear', True, ok)
+    ok, ls = run('rows:DUP=FAIL,M=PASS', FIXTURE)
+    case('a named id is checked on every row that carries it', (False, True),
+         (ok, any('DUP is PASS and the entry says FAIL' in l for l in ls)))
+
+    ok, _ = run('green:2', tbl(('A', 'PASS'), ('B', 'PASS')))
+    case('green:2 with two PASS passes', True, ok)
+
+    ok, ls = run('green:2', tbl(('A', 'PASS'), ('B', 'NO-SIGNAL: nothing measured')))
+    case('green:2 with one PASS and one NO-SIGNAL is red', (False, True),
+         (ok, any('1 of the 2 PASS rows' in l for l in ls)))
+
+    ok, ls = run('green:1', tbl(('A', 'PASS'), ('B', 'FAIL')))
+    case('a FAIL on a green leg is red for the expected reason', (False, True),
+         (ok, any('expected to pass them' in l for l in ls)))
+
+    ok, _ = run('red:1', tbl(('A', 'FAIL'), ('B', 'PASS')))
+    case('red:1 with one FAIL and one PASS passes', True, ok)
+
+    ok, ls = run('red:1', tbl(('A', 'PASS'), ('B', 'PASS')))
+    case('red:1 with no FAIL is red', (False, True), (ok, any('no row went red' in l for l in ls)))
+
+    ok, ls = run('red:1', tbl(('A', 'FAIL'), ('B', 'NO-SIGNAL: fixture never opened'), ('C', 'PASS')))
+    case('a NO-SIGNAL row on a red leg is refused', (False, True),
+         (ok, any('NO-SIGNAL on a red leg' in l for l in ls)))
+
+    ok, _ = run('green:2', tbl(('A', 'PASS'), ('B', 'PASS'), ('C', 'NO-SIGNAL: note')))
+    case('a NO-SIGNAL row on a green leg is not itself an error', True, ok)
+
+    ok, _ = run('red:0', tbl(('A', 'FAIL'), ('B', 'FAIL'), ('C', 'MANUAL')))
+    case('red:0 with every measured row red and a MANUAL passes', True, ok)
+
+    ok, ls = run('red:0', tbl(('A', 'FAIL'), ('B', 'PASS')))
+    case('red:0 with a row still passing is red', (False, True),
+         (ok, any('none to pass' in l for l in ls)))
+
+    ok, _ = run('rows:A=PASS,B=FAIL', tbl(('A', 'PASS'), ('B', 'FAIL'), ('C', 'MANUAL')))
+    case('rows: passes on the named statuses, and an unnamed MANUAL is not a FAIL', True, ok)
+
+    ok, ls = run('rows:A=PASS', tbl(('A', 'PASS'), ('B', 'FAIL')))
+    case('an unnamed row that failed is red', (False, True), (ok, any('does not name it' in l for l in ls)))
+
+    ok, ls = run('rows:A=PASS,B=PASS', tbl(('A', 'PASS')))
+    case('a named row the run never wrote is red', (False, True), (ok, any('never wrote it' in l for l in ls)))
+
+    ok, _ = run('rows:B=FAIL,*=PASS', tbl(('A', 'PASS'), ('B', 'FAIL'), ('C', 'PASS')))
+    case('a wildcard states what the unnamed rows must be', True, ok)
+
+    ok, ls = run('rows:B=FAIL,*=PASS', tbl(('A', 'FAIL'), ('B', 'FAIL')))
+    case('a wildcard catches an unnamed row that is not what it says', (False, True),
+         (ok, any('every unnamed row is PASS' in l for l in ls)))
+
+    ok, ls = run('rows:A=SOMETIMES', tbl(('A', 'PASS')))
+    case('an unknown status is refused', (False, True), (ok, any('does not parse' in l for l in ls)))
+
+    ok, ls = run('rows:A', tbl(('A', 'PASS')))
+    case('a rows: part without = is refused', (False, True), (ok, any('does not parse' in l for l in ls)))
+
+    ok, ls = run('amber:1', tbl(('A', 'PASS')))
+    case('an unknown kind is refused', (False, True), (ok, any('unknown kind' in l for l in ls)))
+
+    ok, ls = run('green', tbl(('A', 'PASS')))
+    case('a kind with no count is refused', (False, True), (ok, any('has no count' in l for l in ls)))
+
+    bad = 0
+    for name, want, got in cases:
+        if got == want:
+            print('  ok   %s' % name)
+        else:
+            bad += 1
+            print('  FAIL %s (want %r, got %r)' % (name, want, got))
+    print('control_assert self-test: %d passed, %d failed' % (len(cases) - bad, bad))
+    return 1 if bad else 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--results', default='control-out/results.md')
+    ap.add_argument('--expect', default=os.environ.get('EXPECT', '').strip())
+    ap.add_argument('--patches', default=os.environ.get('PATCHES', '').strip())
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if not a.expect:
+        print('::error::this leg states no expectation; the matrix refuses an entry without one, and an assertion '
+              'with no expectation asserts nothing')
+        return 1
+    if not os.path.exists(a.results):
+        print('::error::no results.md at %s - the script did not run' % a.results)
+        return 1
+    ok, lines = verdict(a.expect, rows_from(a.results))
+    for l in lines:
+        print(l)
+    print('patch=%s' % (a.patches or 'none'))
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
