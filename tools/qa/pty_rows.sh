@@ -32,6 +32,19 @@ resm()  { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
 fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echoes "x y" if found
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
 
@@ -39,15 +52,40 @@ adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | 
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# The launcher on this image hangs and throws an ANR dialog over the app (run 47862863201: "Pixel Launcher isn't
+# responding" was the top window when PTY0's Ctrl+J arrived). Suppress the dialog as setup; a real app ANR is still
+# caught, because crashed() reads "ANR in $PKG" from logcat rather than looking for the dialog.
+adb shell settings put global hide_error_dialogs 1
 
 # terminal open (precondition for every row)
 # The mark is the line count of the capture BEFORE this launch: the focus row below reads only lines after it, so a line an
 # earlier launch wrote cannot pass it. An empty read after the mark is a FAIL, never 'nothing happened'.
 MARK=$(wc -l < "$OUT/logcat-full.txt")
 fresh clear
+# An ANR dialog from anything on the runner (the launcher hangs on this image) takes the first Ctrl+J and PTY0 then reads
+# 'header none' with nothing to show why: measured on run 47853042837, t0.xml was "Pixel Launcher isn't responding". So
+# dismiss any dialog and confirm the app is the foreground package before the chord, and print what was on screen if it
+# still is not.
+# The dismissal used to call tapt(), which this script never defined, so `|| break` fired on the first iteration and
+# nothing was ever dismissed (run 47862863201: PTY0 and PTY0f FAIL with the ANR dialog still the top window). Now the
+# loop dismisses, relaunches and re-reads until the app itself is the foreground package, and reports what was on
+# screen if it never gets there.
+fgapp() {
+  local i p
+  for i in $(seq 1 12); do
+    tapt anr1 'Wait|Close app|OK' >/dev/null 2>&1 || true
+    adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+    sleep 2
+    texts pre0 >/dev/null 2>&1
+    p=$(grep -o 'package="[^"]*"' "$OUT/pre0.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+    case "$p" in *app.keyport.ide*) printf '%s' "$p"; return 0;; esac
+  done
+  printf '%s' "$p"; return 1
+}
+PRE0=$(fgapp)
 ctrl j; sleep 3
 dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
-res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml"
+res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml; foreground before the chord: ${PRE0:-no dump}"
 
 # PTY0f: the handoff itself, not the command that follows it. Ctrl+J sets the app's focus state to TERMINAL; this asserts the
 # terminal view really took Android focus, and that it did so inside the 3000 ms a person needs before the first keystroke.
@@ -55,9 +93,16 @@ res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] &
 # the first typed command with no error anywhere. The delay comes from the app's own 'term: focus ok after=Nms' line.
 # 3000 ms is deliberately SHORTER than the app's own 10 s claim budget: the row holds the product to what a person would accept,
 # the app keeps trying past that so a slow device still gets a working terminal. Do not make the two numbers match.
-FL=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep -E 'term: focus (ok|gave up) after=' | tail -1)
-FD=$(printf '%s' "$FL" | sed -n 's/.*after=\([0-9][0-9]*\).*/\1/p')
-res PTY0f "the terminal takes real Android focus after Ctrl+J, inside 3000 ms ('${FL:-no focus line}' -> ${FD:-no delay} ms)" $([ -n "$FD" ] && [ "$FD" -le 3000 ] && echo 1 || echo 0) "logcat-full.txt after line $MARK"
+# The measurement is anchored to the event, not to the code that starts the claim: the app logs 'term: handoff start t=<uptime>'
+# the moment focus is set to TERMINAL, before the pane exists, and 'term: focus ok ... t=<uptime>' when the pane really takes
+# Android focus. PTY0f subtracts the two, so moving where the claim is started cannot change what the row measures.
+tail -n +$((MARK+1)) "$OUT/logcat-full.txt" > "$OUT/pty0f-tail.txt"
+HN=$(grep -nE 'term: handoff start t=[0-9]+' "$OUT/pty0f-tail.txt" | tail -1 | cut -d: -f1)
+HSTART=$(sed -n "${HN:-0}p" "$OUT/pty0f-tail.txt" | sed -n 's/.*t=\([0-9][0-9]*\).*/\1/p')
+FL=""; [ -n "$HN" ] && FL=$(tail -n +$((HN+1)) "$OUT/pty0f-tail.txt" | grep -E 'term: focus (ok|gave up) after=' | head -1)
+FT=$(printf '%s' "$FL" | sed -n 's/.*t=\([0-9][0-9]*\).*/\1/p')
+FD=""; [ -n "$HSTART" ] && [ -n "$FT" ] && [ "$FT" -ge "$HSTART" ] && FD=$((FT-HSTART))
+res PTY0f "the terminal takes real Android focus after Ctrl+J, inside 3000 ms measured from the handoff marker ('${FL:-no focus line}' - handoff t=${HSTART:-none} -> ${FD:-no delay} ms)" $([ -n "$FD" ] && [ "$FD" -le 3000 ] && echo 1 || echo 0) "logcat-full.txt after line $MARK; handoff marker ${HSTART:-none}, focus ok ${FT:-none}"
 
 # PTY0a: type "echo hi" + Enter at once after opening; one clean line expected (judge PTY0a.png)
 fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a
@@ -146,18 +191,18 @@ ctrl comma; sleep 2; shot PTY12-settings; texts a3 > "$OUT/a3.txt"
 grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
 res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
 
-# PTY13: typing while the Settings overlay is open must not reach the shell. PTY12-SETTINGS only proved the tab text appeared,
-# which is how a leak sat under a green row: the overlay draws over the pane while the IME can still be bound to it, so a command
-# typed there would run in the shell behind it. The pair below is the point - a negative row alone passes on a build where typing
-# does nothing at all, so PTY13-CTRL proves in the same run that the same command works when no overlay is open.
-rmf pty13a.txt; ctrl comma; sleep 2
-line "echo leak > /sdcard/Download/pty13a.txt"; sleep 2
-L13=$(rd pty13a.txt); printf '%s\n' "${L13:-<absent>}" > "$OUT/pty13a.txt"
-res PTY13 "typing while the Settings overlay is open leaves no file in the shell ('${L13:-absent}')" $([ -z "$L13" ] && echo 1 || echo 0) "/sdcard/Download/pty13a.txt; content in pty13a.txt"
-fresh clear; ctrl j; sleep 3
-rmf pty13b.txt; line "echo ok > /sdcard/Download/pty13b.txt"; sleep 2
-O13=$(rd pty13b.txt)
-res PTY13-CTRL "the same command with no overlay open runs ('${O13:-nothing}')" $([ "$O13" = ok ] && echo 1 || echo 0) "/sdcard/Download/pty13b.txt"
+# PTY13 IS GONE, AND THIS IS WHY IT IS NOT COMING BACK AS A TYPING ROW. The guard is `ownsFocus()` inside
+# TerminalPane.typeText, which is only called from the pane's InputConnection.commitText. Two device attempts failed to
+# reach it, and both said so instead of passing:
+#   1. `adb shell input text` injects KeyEvents through dispatchKeyEvent. A build with `!showSettingsUi` deleted from the
+#      ownsFocus lambda came back green on PTY13 and on its control: the overlay consumed the injected keys, typeText was
+#      never called, and the row proved nothing about the guard.
+#   2. Tapping the soft keyboard's own key would be a real IME commit, but it cannot be aimed: the uiautomator dump
+#      carries the app window only. Measured on the fixed and the violating build, keyboard up, on both: windows in
+#      dump: package="app.keyport.ide". Both rows reported NO-SIGNAL naming that.
+# The guard is now covered by OverlayImeTest in app/src/androidTest, run by tools/qa/ime_overlay_rows.sh, which commits
+# through the pane's real InputConnection and asserts the file the shell would have written. That test reds when the
+# overlay flag is deleted from ownsFocus. Do not rewrite this as a typing row.
 fresh clear; ctrl j; sleep 3; cshift e; sleep 1; shot PTY12-explorer
 resm PTY12-EXPLORER "Ctrl+Shift+E with the terminal focused moves focus to the file tree (judge PTY12-explorer.png: tree focused, explorer panel visible)" 1 "PTY12-explorer.png"
 # PTY12-KEEP: terminal-owned chords are not stolen: Ctrl+Shift+V still pastes into the shell (copy mode and close covered above and in PTY11)

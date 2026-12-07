@@ -17,6 +17,10 @@ android {
 
     defaultConfig {
         applicationId = "app.keyport.ide"
+        // The overlay-IME guard is only reachable through the pane's InputConnection, so it is covered by an instrumented
+        // test (src/androidTest) rather than a device row: the harness cannot address the soft keyboard, and the
+        // uiautomator dump carries the app window only.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 35
         // CI stamps every build with a higher versionCode (the repo run number on top of the 42 already
@@ -98,6 +102,11 @@ dependencies {
     implementation("io.github.rosemoe:language-textmate")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.1")
     implementation("com.github.mwiede:jsch:2.28.8")
+
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 
     testImplementation("junit:junit:4.13.2")
     // JVM screenshot tests (no emulator): see docs/DEV_LOOP.md
