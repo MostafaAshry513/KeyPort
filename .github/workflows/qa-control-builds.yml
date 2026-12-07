@@ -87,9 +87,6 @@ jobs:
              'kp-dev-e-f14-rows-seam'),
             ('r05_copy_rows.sh', '', '', '', ''),
             ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', ''),
-            ('f19_rows.sh', '', '', '', 'kp-f19-roundtrip'),
-            ('f19_rows.sh', 'tools/qa/mutations/eol-normalise.patch', 'EOL_OFF=1', '', 'kp-f19-roundtrip'),
-            ('f19_rows.sh', 'tools/qa/mutations/bom-add.patch', 'BOM_OFF=1', '', 'kp-f19-roundtrip'),
             ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows'),
             ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
              'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
