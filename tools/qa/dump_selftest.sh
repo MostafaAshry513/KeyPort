@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# dump_selftest.sh - prove the dump helper refuses a dump that did not happen.
+#
+# WHY THIS EXISTS
+#   A helper that returns the previous screen with a zero exit status is worse than no helper: every row that trusts it
+#   certifies an image from before the thing it is testing. Run 47727565939 is the case - r16r.xml after the restart was
+#   byte-identical to r16pre.xml taken before the kill. This test drives the four ways a dump fails against a fake adb and
+#   asserts the helper refuses each one, names the reason, prints nothing and leaves an empty artifact; plus the two cases
+#   that must succeed, one of them on the second attempt and reporting that it retried.
+#
+#   No device is needed: the fake adb is a file this test writes, and the property under test is the helper's decision.
+#
+# USAGE
+#   bash tools/qa/dump_selftest.sh        exit 0 when every case behaves, 1 when one does not
+set -u
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+INC=tools/qa/lib/dump.inc.sh
+[ -f "$INC" ] || { echo "dump_selftest: $INC is missing"; exit 2; }
+
+cat > "$tmp/adb" <<'FAKE'
+#!/usr/bin/env bash
+# fake adb: /sdcard/u.xml maps to $FAKE_STATE/u.xml; the device path is the last argument of rm, test and stat alike.
+st=$FAKE_STATE
+dev=$st/u.xml
+map() { case "$1" in /sdcard/*) printf '%s\n' "$dev" ;; *) printf '%s\n' "$st/other" ;; esac; }
+case "${1:-}" in
+  shell)
+    shift
+    case "${1:-}" in
+      rm)      if [ "$FAKE_MODE" = stale ]; then exit 0; fi; rm -f "$(map "${!#}")"; exit 0 ;;
+      date)    date +%s; exit 0 ;;
+      test)    [ -s "$(map "${!#}")" ] && exit 0 || exit 1 ;;
+      stat)    [ -e "$(map "${!#}")" ] || exit 1; stat -c %Y "$(map "${!#}")"; exit 0 ;;
+      uiautomator)
+        case "$FAKE_MODE" in
+          failcmd) printf 'ERROR: could not get idle state.\n' >&2; exit 1 ;;
+          nowrite) printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0 ;;
+          stale)   printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0 ;;
+          slow)
+            n=$(cat "$st/n" 2>/dev/null || echo 0)
+            echo $((n + 1)) > "$st/n"
+            if [ "$n" -lt 1 ]; then printf 'ERROR: could not get idle state.\n' >&2; exit 1; fi
+            printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$dev"; exit 0 ;;
+          *)       printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$dev"; exit 0 ;;
+        esac ;;
+    esac ;;
+  exec-out) cat "$(map "${!#}")" 2>/dev/null; exit 0 ;;
+esac
+exit 0
+FAKE
+chmod +x "$tmp/adb"
+
+pass=0; fail=0
+run() { # mode name [hidekb]
+  OUTDIR=$tmp/out-$2; mkdir -p "$OUTDIR"
+  HIDEKB=${3:-}
+  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 HIDEKB=$HIDEKB DUMP_ROW=${4:-} \
+    bash -c '
+      . "$1"
+      if [ -n "$HIDEKB" ]; then hidekb() { echo ran >> "$OUT/hidekb.txt"; }; fi
+      dump probe > "$2/printed.txt" 2>&1; rc=$?
+      dump_reason > "$2/reason.txt"; dump_stats > "$2/stats.txt"; exit $rc' \
+    _ "$INC" "$OUTDIR"
+  rc=$?
+  REASON=$(cat "$OUTDIR/reason.txt")
+  STATS=$(cat "$OUTDIR/stats.txt")
+  PRINTED=$(cat "$OUTDIR/printed.txt" 2>/dev/null)
+}
+prep() { # name
+  mkdir -p "$tmp/state-$1"
+  # every case starts with a stale screen already on the device, because that is the state the defect reads
+  printf '<hierarchy rotation="0"><node text="STALE FROM BEFORE THE KILL"/></hierarchy>' > "$tmp/state-$1/u.xml"
+  touch -d '1 hour ago' "$tmp/state-$1/u.xml"
+}
+check() { # name condition
+  if eval "$2"; then echo "PASS $1"; pass=$((pass+1)); else echo "FAIL $1"; fail=$((fail+1));
+    echo "     rc=$rc reason=$REASON stats=$STATS"; echo "     printed=$(printf '%s' "$PRINTED" | head -c 120)"; fi
+}
+
+prep ok; run ok ok "" SB1a
+check 'a real dump succeeds, prints the screen and writes it' \
+  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -z "$REASON" ] && grep -q "dumps=1 retries=0 failures=0" <<< "$STATS"'
+check 'the stats line names the row, so a failure is attributable' \
+  'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 reason=ok$" "$OUTDIR/dump-stats.txt"'
+
+prep failcmd; run failcmd failcmd
+check 'a dump command that fails is a failure, prints nothing, leaves an empty file' \
+  '[ "$rc" = 1 ] && grep -q "dump command failed" <<< "$REASON" && [ -z "$PRINTED" ] && [ -f "$OUTDIR/probe.xml" ] && [ ! -s "$OUTDIR/probe.xml" ] && grep -q "failures=1" <<< "$STATS"'
+
+prep nowrite; run nowrite nowrite
+check 'a dump that exits 0 and writes nothing is a failure' \
+  '[ "$rc" = 1 ] && grep -q "wrote nothing" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ]'
+
+prep stale; run stale stale
+check 'a stale device file that survives the delete is a failure, and the pre-kill screen is never returned' \
+  '[ "$rc" = 1 ] && grep -q "older than the request" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ] && ! grep -q "BEFORE THE KILL" <<< "$PRINTED"'
+check 'the failure line names the row and the reason it failed' \
+  'grep -q "^row=probe dump=probe outcome=FAIL attempts=3 retries=2 reason=the_dump_is_older_than_the_request" "$OUTDIR/dump-stats.txt"'
+
+prep slow; run slow slow
+check 'a dump that fails once then succeeds is a success that reports the retry' \
+  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q "dumps=2 retries=1 failures=0" <<< "$STATS"'
+
+prep kb; run kb kb hidekb
+check 'the sourcing script'"'"'s hidekb runs before the dump' \
+  '[ "$rc" = 0 ] && [ -s "$OUTDIR/hidekb.txt" ]'
+
+echo "selftest: $pass passed, $fail failed"
+[ "$fail" = 0 ] || exit 1
+exit 0
