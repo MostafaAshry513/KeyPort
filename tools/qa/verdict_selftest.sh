@@ -123,6 +123,15 @@ assert_rc() { python3 tools/qa/control_assert.py --results "$tmp/$1/results.md" 
 check 'the same ledger is still red at the assert on a green leg' '[ "$(assert_rc fail green:1)" != 0 ]' fail
 check 'and the same ledger passes at the assert on a mutation leg' '[ "$(assert_rc fail red:1)" = 0 ]' fail
 
+# A ledger of nothing but FAIL rows. The tail exits 2 on it, and that is right rather than the old gate surviving:
+# red:N means the mutation redded rows a healthy build passes, and with no PASS row there is no contrast to measure -
+# a leg whose every row is red cannot tell a mutation that did its job from a build that was broken for some other
+# reason. "Invalid, nothing measured" is the honest answer, and this case pins it so the next person does not read
+# exit 2 as an accident.
+case_dir failonly; row failonly t_fail;  gate failonly
+check 'a ledger of nothing but FAIL rows exits 2: no PASS row means no contrast, so nothing was measured' \
+      '[ "$rc" = 2 ] && grep -q "contains no PASS row" "$tmp/failonly/out.txt"' failonly
+
 case_dir nosig;    row nosig t_nosignal; gate nosig
 check 'a NO-SIGNAL row exits 2 and carries its reason' '[ "$rc" = 2 ] && grep -q "PRECONDITION NOT ESTABLISHED" "$tmp/nosig/out.txt"' nosig
 
