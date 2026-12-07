@@ -35,7 +35,9 @@ STALE=$'keyport$ echo TXT3MARK\nTXT3MARK\nkeyport$ '
 # screen and the first print's prefix scrolls away (run 47713520357), so the fixtures carry one header per print.
 KEYTWICE=$'keyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ '
 KEYONCE=$'keyport$ key\nPublic key (copied). Append it to ~/.ssh/authorized_keys on the server:\nssh-rsa AAAAB3Nza test\nkeyport$ '
-VISIBLE=$(python3 -c "print('\n'.join('L%03d' % i for i in range(177,201)))")
+# The screen as the node returns it: each line as the row typed it, then as the shell printed it. The echo matters to
+# the counts - TXT5's newest-line check needs two occurrences because the marker appears in the command as well.
+VISIBLE=$(python3 -c "print('\n'.join('keyport$ echo L%03d\nL%03d' % (i, i) for i in range(178,201)))")
 TRANSCRIPT=$(python3 -c "print('\n'.join('L%03d' % i for i in range(1,201)))")
 
 echo "== node present: every row must pass =="
