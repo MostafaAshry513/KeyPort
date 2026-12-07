@@ -30,8 +30,10 @@
 #   cannot report that mtime, or its own clock, is a failure with its own reason ("no freshness proof") - never a pass.
 #
 # CONTRACT, AND WHY IT IS THE OLD ONE
-#   dump NAME        prints the XML on success (as the helper it replaces did), writes $OUT/NAME.xml, returns 0
-#                    on failure prints nothing, leaves $OUT/NAME.xml empty, returns 1
+#   dump NAME [PATH] prints the XML on success (as the helper it replaces did), writes $OUT/NAME.xml, returns 0
+#                    on failure prints nothing, leaves $OUT/NAME.xml empty, returns 1. PATH names the device file for this
+#                    call only, for the scripts that dump the foreground to fg.xml and the screen to u.xml in the same run;
+#                    it defaults to DUMP_DEVICE_PATH and never changes it.
 #   dump_to NAME     the same, without printing: for callers that only want the file
 #   dump_reason      why the last dump failed, empty after a success
 #   dump_stats       "dumps=N retries=R failures=F" for the run summary
@@ -92,8 +94,8 @@ _dump_log() { # name outcome attempts
       "${DUMP_ROW:-$1}" "$1" "$2" "$3" "$(( $3 - 1 ))" "$why" >> "$f"; } 2>/dev/null || true
 }
 
-dump() { # NAME
-  local name=$1 f=${OUT:-}/$1.xml attempt=0 t0 t1 msg
+dump() { # NAME [DEVICE_PATH]
+  local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg
   local A=${DUMP_ADB:-${ADB:-adb}}
   DUMP_REASON=
   if [ -z "${OUT:-}" ]; then
@@ -108,23 +110,23 @@ dump() { # NAME
     rm -f "$f"
     # The device file goes first: a dump that writes nothing then cannot leave the previous screen behind, so the
     # existence check below is a freshness proof rather than a guess.
-    $A shell rm -f "$DUMP_DEVICE_PATH" >/dev/null 2>&1
+    $A shell rm -f "$dev" >/dev/null 2>&1
     t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
-    if ! msg=$($A shell uiautomator dump "$DUMP_DEVICE_PATH" 2>&1); then
+    if ! msg=$($A shell uiautomator dump "$dev" 2>&1); then
       DUMP_REASON="the dump command failed: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
       DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
-    if ! $A shell test -s "$DUMP_DEVICE_PATH" >/dev/null 2>&1; then
-      DUMP_REASON="the dump wrote nothing to $DUMP_DEVICE_PATH and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+    if ! $A shell test -s "$dev" >/dev/null 2>&1; then
+      DUMP_REASON="the dump wrote nothing to $dev and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
       DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
-    t1=$($A shell stat -c %Y "$DUMP_DEVICE_PATH" 2>/dev/null | tr -d '\r')
+    t1=$($A shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
     # No proof is a failure, not a skipped check. A device that cannot answer date or stat leaves nothing to compare the
     # file against, and a check that quietly steps aside on that path certifies exactly the dumps it cannot vouch for.
     if [ -z "$t0" ] || [ -z "$t1" ]; then
-      DUMP_REASON="no freshness proof: the device reported $( [ -z "$t0" ] && printf 'no clock time' || printf 'no mtime for %s' "$DUMP_DEVICE_PATH" ), so there is nothing to compare the file against and the dump is not evidence"
+      DUMP_REASON="no freshness proof: the device reported $( [ -z "$t0" ] && printf 'no clock time' || printf 'no mtime for %s' "$dev" ), so there is nothing to compare the file against and the dump is not evidence"
       DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
@@ -133,7 +135,7 @@ dump() { # NAME
       DUMP_LASTFAIL=$DUMP_REASON
       sleep "$DUMP_SETTLE"; continue
     fi
-    $A exec-out cat "$DUMP_DEVICE_PATH" > "$f" 2>/dev/null
+    $A exec-out cat "$dev" > "$f" 2>/dev/null
     if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then
       DUMP_REASON="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
       DUMP_LASTFAIL=$DUMP_REASON

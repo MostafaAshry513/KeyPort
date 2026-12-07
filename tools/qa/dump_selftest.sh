@@ -24,7 +24,7 @@ cat > "$tmp/adb" <<'FAKE'
 # fake adb: /sdcard/u.xml maps to $FAKE_STATE/u.xml; the device path is the last argument of rm, test and stat alike.
 st=$FAKE_STATE
 dev=$st/u.xml
-map() { case "$1" in /sdcard/*) printf '%s\n' "$dev" ;; *) printf '%s\n' "$st/other" ;; esac; }
+map() { case "$1" in /sdcard/*) printf '%s\n' "$st/$(basename "$1")" ;; *) printf '%s\n' "$st/other" ;; esac; }
 case "${1:-}" in
   shell)
     shift
@@ -34,6 +34,7 @@ case "${1:-}" in
       test)    [ -s "$(map "${!#}")" ] && exit 0 || exit 1 ;;
       stat)    [ "$FAKE_MODE" = statempty ] && exit 0; [ -e "$(map "${!#}")" ] || exit 1; stat -c %Y "$(map "${!#}")"; exit 0 ;;
       uiautomator)
+        out=$(map "${3:-/sdcard/u.xml}")
         case "$FAKE_MODE" in
           failcmd) printf 'ERROR: could not get idle state.\n' >&2; exit 1 ;;
           nowrite) printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0 ;;
@@ -42,8 +43,8 @@ case "${1:-}" in
             n=$(cat "$st/n" 2>/dev/null || echo 0)
             echo $((n + 1)) > "$st/n"
             if [ "$n" -lt 1 ]; then printf 'ERROR: could not get idle state.\n' >&2; exit 1; fi
-            printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$dev"; exit 0 ;;
-          *)       printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$dev"; exit 0 ;;
+            printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0 ;;
+          *)       printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0 ;;
         esac ;;
     esac ;;
   exec-out) cat "$(map "${!#}")" 2>/dev/null; exit 0 ;;
@@ -56,11 +57,11 @@ pass=0; fail=0
 run() { # mode name [hidekb]
   OUTDIR=$tmp/out-$2; mkdir -p "$OUTDIR"
   HIDEKB=${3:-}
-  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 HIDEKB=$HIDEKB DUMP_ROW=${4:-} \
+  OUT=$OUTDIR FAKE_STATE=$tmp/state-$2 FAKE_MODE=$1 DUMP_ADB="$tmp/adb" DUMP_SETTLE=0 DUMP_ATTEMPTS=3 HIDEKB=$HIDEKB DUMP_ROW=${4:-} DUMP_PATH=${5:-} \
     bash -c '
       . "$1"
       if [ -n "$HIDEKB" ]; then hidekb() { echo ran >> "$OUT/hidekb.txt"; }; fi
-      dump probe > "$2/printed.txt" 2>&1; rc=$?
+      dump probe ${DUMP_PATH:-} > "$2/printed.txt" 2>&1; rc=$?
       dump_reason > "$2/reason.txt"; dump_stats > "$2/stats.txt"; exit $rc' \
     _ "$INC" "$OUTDIR"
   rc=$?
@@ -98,6 +99,14 @@ check 'a stale device file that survives the delete is a failure, and the pre-ki
   '[ "$rc" = 1 ] && grep -q "older than the request" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ] && ! grep -q "BEFORE THE KILL" <<< "$PRINTED"'
 check 'the failure line names the row and the reason it failed' \
   'grep -q "^row=probe dump=probe outcome=FAIL attempts=3 retries=2 reason=the_dump_is_older_than_the_request" "$OUTDIR/dump-stats.txt"'
+
+prep path; run path path "" "" /sdcard/fg.xml
+check 'a per-call device path is used for that call and written to its own artifact' \
+  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -s "$tmp/state-path/fg.xml" ]'
+
+prep pathbad; run nowrite pathbad "" "" /sdcard/fg.xml
+check 'a per-call path the dump cannot write names that path in its reason' \
+  '[ "$rc" = 1 ] && grep -q "/sdcard/fg.xml" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ]'
 
 prep statempty; run statempty statempty
 check 'a device that reports no mtime is a failure, not a skipped check' \
