@@ -92,40 +92,40 @@ viewopen() { # file mime : explicit component, read grant (flag 1), content URI
 
 # R15a-1a: the manifest resolves a VIEW intent for text to KeyPort (no -n)
 RES=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu view1.txt)" -t text/plain 2>&1 | grep -c "$PKG")
-res R15a "package manager resolves ACTION_VIEW text/plain content:// to KeyPort (matches $RES)" $([ "$RES" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
+res R15a-VIEW-TEXT "package manager resolves ACTION_VIEW text/plain content:// to KeyPort (matches $RES)" $([ "$RES" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
 RES2=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "file://$D/view3.py" -t text/x-python 2>&1 | grep -c "$PKG")
-res R15a "ACTION_VIEW text/x-python file:// resolves to KeyPort (matches $RES2)" $([ "$RES2" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
+res R15a-VIEW-FILE "ACTION_VIEW text/x-python file:// resolves to KeyPort (matches $RES2)" $([ "$RES2" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
 
 # R15a-1b: cold start by VIEW
 adb shell am force-stop $PKG; adb shell am force-stop com.google.android.documentsui; sleep 1
 viewopen view1.txt text/plain; texts v1 >/dev/null; shot 300-view-cold
 T1=$(grep -c 'view1.txt' $OUT/v1.xml); I1=$(instances)
-res R15a "VIEW cold start opens view1.txt in a tab (nodes $T1) in one instance ($I1)" $([ "$T1" -ge 1 ] && [ "$I1" = 1 ] && echo 1 || echo 0) "300-view-cold.png"
+res R15a-COLD "VIEW cold start opens view1.txt in a tab (nodes $T1) in one instance ($I1)" $([ "$T1" -ge 1 ] && [ "$I1" = 1 ] && echo 1 || echo 0) "300-view-cold.png"
 # R15a-1c: warm start by VIEW (app already running, other file): same instance, second tab
 viewopen view2.txt text/plain; texts v2 >/dev/null; shot 301-view-warm
 T2=$(grep -c 'view2.txt' $OUT/v2.xml); T1b=$(grep -c 'view1.txt' $OUT/v2.xml); I2=$(instances); P2=$(adb shell pidof $PKG | wc -w)
-res R15a "VIEW warm start opens view2.txt (nodes $T2), keeps view1.txt (nodes $T1b), one instance ($I2), one process ($P2)" $([ "$T2" -ge 1 ] && [ "$I2" = 1 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "301-view-warm.png"
+res R15a-WARM "VIEW warm start opens view2.txt (nodes $T2), keeps view1.txt (nodes $T1b), one instance ($I2), one process ($P2)" $([ "$T2" -ge 1 ] && [ "$I2" = 1 ] && [ "$P2" = 1 ] && echo 1 || echo 0) "301-view-warm.png"
 # R15a-1d: warm start from the launcher in between (home, then VIEW again with an already open file)
 adb shell input keyevent 3; sleep 2; viewopen view1.txt text/plain; texts v3 >/dev/null; shot 302-view-again
 T3=$(grep -c 'view1.txt' $OUT/v3.xml); I3=$(instances)
-res R15a "VIEW of an already open file after Home: no duplicate instance ($I3), view1.txt nodes $T3 (expects 1 if the tab is reused, 2 means a duplicate tab)" $([ "$I3" = 1 ] && [ "$T3" -ge 1 ] && [ "$T3" -le 1 ] && echo 1 || echo 0) "302-view-again.png (tab count judged here too)"
+res R15a-REOPEN "VIEW of an already open file after Home: no duplicate instance ($I3), view1.txt nodes $T3 (expects 1 if the tab is reused, 2 means a duplicate tab)" $([ "$I3" = 1 ] && [ "$T3" -ge 1 ] && [ "$T3" -le 1 ] && echo 1 || echo 0) "302-view-again.png (tab count judged here too)"
 # R15a-1e: python file via VIEW picks the Python mode
 viewopen view3.py text/x-python; texts v4 >/dev/null; shot 303-view-py
 PYS=$(grep -c 'Python' $OUT/v4.xml)
-res R15a "VIEW view3.py shows Python status (nodes $PYS)" $([ "$PYS" -ge 1 ] && echo 1 || echo 0) "303-view-py.png"
+res R15a-PYSTATUS "VIEW view3.py shows Python status (nodes $PYS)" $([ "$PYS" -ge 1 ] && echo 1 || echo 0) "303-view-py.png"
 # R15a-1f: file:// URI (older senders); report only, Android 14 may refuse without the storage grant
 adb shell am start -a android.intent.action.VIEW -d "file://$D/view2.txt" -t text/plain -n $PKG/.MainActivity >> "$OUT/am-start.log" 2>&1; sleep 1.5; shot 304a-view-file-uri-early; sleep 3; shot 304-view-file-uri; alive && echo "| R15a | file:// VIEW did not crash the app | PASS | 304-view-file-uri.png |" >> "$OUT/results.md" || echo "| R15a | file:// VIEW did not crash the app | FAIL | app died |" >> "$OUT/results.md"
-resm R15a "back from VIEW works: Ctrl+W closes extra tabs without exiting" 1 "app alive"
+resm R15a-BACK "back from VIEW works: Ctrl+W closes extra tabs without exiting" 1 "app alive"
 
 # R15a-2: Arabic text, wrap on/off, RTL rows (screenshot-judged). Opened through the same VIEW path.
 viewopen ar.py text/x-python; sleep 2; shot 310-arabic-wrap-off
 alt z; sleep 2; shot 311-arabic-wrap-on
 adb shell input keycombination $CTRL 123; sleep 1; shot 312-arabic-wrap-on-end; SA=$(status s312)
 alt z; sleep 2; adb shell input keycombination $CTRL 123; sleep 1; shot 313-arabic-wrap-off-again; SB=$(status s313)
-res R15a "Arabic in a .py comment/string: wrap on/off, Ctrl+End, no crash (status wrap-on end $SA, wrap-off end $SB; expects same last line)" $([ -n "$SA" ] && [ "$SA" = "$SB" ] && echo 1 || echo 0) "310..313 png; RTL alignment must be judged from 311/312 (REQUIRED screenshots)"
+res R15a-ARABIC-WRAP "Arabic in a .py comment/string: wrap on/off, Ctrl+End, no crash (status wrap-on end $SA, wrap-off end $SB; expects same last line)" $([ -n "$SA" ] && [ "$SA" = "$SB" ] && echo 1 || echo 0) "310..313 png; RTL alignment must be judged from 311/312 (REQUIRED screenshots)"
 viewopen ar.txt text/plain; sleep 2; shot 314-arabic-txt; alt z; sleep 2; shot 315-arabic-txt-wrap; alt z; sleep 1
 ctrl g; txt "2"; key enter; sleep 1; adb shell input keyevent 122; sleep 1; adb shell input keyevent 22; sleep 0.3; adb shell input keyevent 22; sleep 0.3; adb shell input keyevent 22; sleep 1; shot 316-arabic-caret-arrows; SC=$(status s316)
-res R15a "caret arrows on an Arabic line move and stay on line 2 (status $SC)" $(echo "$SC" | grep -q 'Ln 2,' && echo 1 || echo 0) "316-arabic-caret-arrows.png (direction of the caret judged: Right arrow in an RTL run should move visually left or follow logical order; record what is shown)"
+res R15a-ARABIC-CARET "caret arrows on an Arabic line move and stay on line 2 (status $SC)" $(echo "$SC" | grep -q 'Ln 2,' && echo 1 || echo 0) "316-arabic-caret-arrows.png (direction of the caret judged: Right arrow in an RTL run should move visually left or follow logical order; record what is shown)"
 
 # R15a-3: small width / split-screen like sizes (judge clipping from the screenshots)
 adb shell wm size 480x960 >/dev/null 2>&1; sleep 3; viewopen view3.py text/x-python; shot 320-narrow-editor; texts s320 >/dev/null; N1=$(grep -c 'Ln [0-9]*, Col' $OUT/s320.xml)
@@ -133,12 +133,12 @@ ctrl b; sleep 1; shot 321-narrow-tree; cshift p; sleep 2; shot 322-narrow-palett
 ctrl bsl; sleep 2; shot 323-narrow-split; ctrl bsl; sleep 1
 adb shell wm size 1080x600 >/dev/null 2>&1; sleep 3; shot 324-wide-short; texts s324 >/dev/null; N2=$(grep -c 'Ln [0-9]*, Col' $OUT/s324.xml)
 adb shell wm size reset >/dev/null 2>&1; sleep 3
-res R15a "small width 480x960 and short height 1080x600: status bar present (nodes $N1 / $N2), app alive; clipping of tab strip, status bar, palette and tree judged from 320-324 png (REQUIRED)" $([ "$N1" -ge 1 ] && [ "$N2" -ge 1 ] && echo 1 || echo 0) "320..324 png"
+res R15a-WIDTH "small width 480x960 and short height 1080x600: status bar present (nodes $N1 / $N2), app alive; clipping of tab strip, status bar, palette and tree judged from 320-324 png (REQUIRED)" $([ "$N1" -ge 1 ] && [ "$N2" -ge 1 ] && echo 1 || echo 0) "320..324 png"
 # true split-screen window (may not be supported by this image: rc recorded, not asserted)
 adb shell am start -n $PKG/.MainActivity --windowingMode 3 >/dev/null 2>&1; echo "split-screen windowingMode 3 start rc=$?" >> "$OUT/results.md"; sleep 4; shot 325-splitscreen-try
 adb shell am start -n com.android.settings/.Settings --windowingMode 4 >/dev/null 2>&1; sleep 3; shot 326-splitscreen-pair
 adb shell input keyevent 3; sleep 1; adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; shot 327-landscape; adb shell settings put system user_rotation 0
-resm R15a "split-screen / landscape attempts leave the app alive (resizeableActivity); judge 325-327" 1 "325..327 png"
+resm R15a-SPLIT "split-screen / landscape attempts leave the app alive (resizeableActivity); judge 325-327" 1 "325..327 png"
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null

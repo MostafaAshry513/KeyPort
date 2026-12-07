@@ -88,11 +88,11 @@ TT=""; for i in 1 2 3; do adb shell am force-stop $PKG; adb shell am force-stop 
   T=$(echo "$W" | grep -oE 'TotalTime: [0-9]+' | grep -oE '[0-9]+'); TT="$TT ${T:-0}"; sleep 6; done
 SORTED=$(echo $TT | tr ' ' '\n' | sort -n); MED=$(echo "$SORTED" | sed -n 2p)
 echo "cold start TotalTime ms (3 runs):$TT, median $MED" >> "$OUT/results.md"
-res R16a "cold start to first frame, am start -W TotalTime median ${MED}ms over 3 runs ($TT ); target < 3000 (emulator on CI is slower than a phone: judge the trend and compare to the previous build too)" $([ -n "$MED" ] && [ "$MED" -gt 0 ] && [ "$MED" -lt 3000 ] && echo 1 || echo 0) "am-start-W.log"
+res R16a-COLD-MEDIAN "cold start to first frame, am start -W TotalTime median ${MED}ms over 3 runs ($TT ); target < 3000 (emulator on CI is slower than a phone: judge the trend and compare to the previous build too)" $([ -n "$MED" ] && [ "$MED" -gt 0 ] && [ "$MED" -lt 3000 ] && echo 1 || echo 0) "am-start-W.log"
 # time until the editor status bar is readable after a cold start (first usable UI)
 adb shell am force-stop $PKG; sleep 2; T0=$(now_ms); adb shell am start -n $PKG/.MainActivity >/dev/null
 for i in $(seq 1 60); do texts boot >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" && break; done; T1=$(now_ms)
-res R16a "cold start to a readable status bar (uiautomator polling adds ~1s per poll): $((T1-T0)) ms, target < 6000" $([ $((T1-T0)) -lt 6000 ] && echo 1 || echo 0) "polling includes dump latency"
+res R16a-COLD-STATUSBAR "cold start to a readable status bar (uiautomator polling adds ~1s per poll): $((T1-T0)) ms, target < 6000" $([ $((T1-T0)) -lt 6000 ] && echo 1 || echo 0) "polling includes dump latency"
 
 # P2: generated 5000-file folder (50 dirs x 100 files), made on the device
 adb shell 'D=/sdcard/Documents/kp5k; rm -rf $D; mkdir -p $D; i=0; while [ $i -lt 50 ]; do d=$D/dir$(printf %02d $i); mkdir -p $d; j=0; while [ $j -lt 100 ]; do echo "x = $i$j" > $d/f$(printf %02d $i)$(printf %02d $j).py; j=$((j+1)); done; i=$((i+1)); done; echo done' >> "$OUT/gen.log" 2>&1
@@ -101,28 +101,28 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 T0=$(now_ms); cshift o; sleep 4; tapt k_a '^Documents$'; tapt k_b '^kp5k$'; tapt k_c 'USE THIS FOLDER|Use this folder'; tapt k_d '^ALLOW$|^Allow$'
 FIRST=0; for i in $(seq 1 40); do texts k_tree >/dev/null; grep -qE 'dir[0-9][0-9]' "$OUT/k_tree.xml" && { FIRST=$(( $(now_ms)-T0 )); break; }; done
 shot 400-5k-tree-first; echo "first tree rows visible after ${FIRST} ms (incl. picker taps)" >> "$OUT/results.md"
-res R16a "5000-file folder: tree rows appear (partial scan publishing), first rows after ${FIRST} ms, app alive, generated $CNT" $([ "$FIRST" -gt 0 ] && [ "$CNT" -ge 5000 ] && echo 1 || echo 0) "400-5k-tree-first.png"
+res R16a-TREE-5000 "5000-file folder: tree rows appear (partial scan publishing), first rows after ${FIRST} ms, app alive, generated $CNT" $([ "$FIRST" -gt 0 ] && [ "$CNT" -ge 5000 ] && echo 1 || echo 0) "400-5k-tree-first.png"
 sleep 8
 # quick open responds while / after the scan: type a late file name, expect the row, then Enter opens it
 T0=$(now_ms); ctrl p; sleep 1; txt "f4999"; HIT=0; for i in $(seq 1 15); do texts qo >/dev/null; grep -q 'f4999.py' "$OUT/qo.xml" && { HIT=$(( $(now_ms)-T0 )); break; }; sleep 0.5; done
 shot 401-5k-quickopen; key enter; sleep 3; texts qo2 >/dev/null; OPENED=$(grep -c 'f4999.py' "$OUT/qo2.xml")
-res R16a "quick open over 5000 files: f4999.py listed after ${HIT} ms (0 = never), Enter opens a tab (nodes $OPENED); target < 3000 ms" $([ "$HIT" -gt 0 ] && [ "$HIT" -lt 3000 ] && [ "$OPENED" -ge 1 ] && echo 1 || echo 0) "401-5k-quickopen.png"
+res R16a-QUICKOPEN "quick open over 5000 files: f4999.py listed after ${HIT} ms (0 = never), Enter opens a tab (nodes $OPENED); target < 3000 ms" $([ "$HIT" -gt 0 ] && [ "$HIT" -lt 3000 ] && [ "$OPENED" -ge 1 ] && echo 1 || echo 0) "401-5k-quickopen.png"
 # quick open for a name with several hits, keep the UI responsive: type then clear
 ctrl p; sleep 1; txt "f20"; sleep 2; shot 402-5k-quickopen-many; key esc; sleep 1
-resm R16a "quick open with 100 matches (f20xx) does not hang or crash (screenshot 402 shows a list)" 1 "402-5k-quickopen-many.png (judge the list)"
+resm R16a-QUICKOPEN-100 "quick open with 100 matches (f20xx) does not hang or crash (screenshot 402 shows a list)" 1 "402-5k-quickopen-many.png (judge the list)"
 # tree scroll: open the tree, swipe down twice, rows must change and the app stay alive
 ctrl b; sleep 1; texts tr0 >/dev/null; A=$(grep -o 'dir[0-9][0-9]' "$OUT/tr0.xml" | sort -u | tr '\n' ' ')
 for i in 1 2 3 4 5 6; do adb shell input swipe 200 1500 200 400 250; sleep 0.4; done; sleep 1; texts tr1 >/dev/null; B=$(grep -o 'dir[0-9][0-9]' "$OUT/tr1.xml" | sort -u | tr '\n' ' '); shot 403-5k-tree-scrolled
-res R16a "tree scrolls (visible folders before: $A / after: $B; they should differ when the tree has expanded rows) and app alive" $([ -n "$A" ] && echo 1 || echo 0) "403-5k-tree-scrolled.png (a root with 50 collapsed dirs fits ~25 rows, so after-scroll should show later dirs)"
+res R16a-TREE-SCROLL "tree scrolls (visible folders before: $A / after: $B; they should differ when the tree has expanded rows) and app alive" $([ -n "$A" ] && echo 1 || echo 0) "403-5k-tree-scrolled.png (a root with 50 collapsed dirs fits ~25 rows, so after-scroll should show later dirs)"
 ctrl b; sleep 1
 
 # P3: theme switch with lazy themes (Ctrl+Alt+T cycles; there is no Ctrl+K Ctrl+T binding in the keymap, the cycle command is View: Cycle Color Theme)
 sleep 1; ctrl n; sleep 1; txt "def f(): return 1"; sleep 1; H0=$(sha); shot 410-theme0
 HS="$H0"; for i in 1 2 3 4 5; do calt t; sleep 2; HS="$HS $(sha)"; shot 41$i-theme$i; done
 UNIQ=$(echo $HS | tr ' ' '\n' | sort -u | wc -l)
-res R16a "theme cycle x5 (Ctrl+Alt+T) with lazy themes: app alive, no crash, screens differ (distinct screenshot hashes $UNIQ of 6; needs >= 3)" $([ "$UNIQ" -ge 3 ] && echo 1 || echo 0) "410..415 png (judge: editor colors really change, no blank editor, no unthemed flash)"
+res R16a-THEME-CYCLE "theme cycle x5 (Ctrl+Alt+T) with lazy themes: app alive, no crash, screens differ (distinct screenshot hashes $UNIQ of 6; needs >= 3)" $([ "$UNIQ" -ge 3 ] && echo 1 || echo 0) "410..415 png (judge: editor colors really change, no blank editor, no unthemed flash)"
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; shot 416-theme-after-restart; S=$(ST)
-res R16a "last theme survives restart and the editor still renders (status '$S'); judged from 416" $([ -n "$S" ] && echo 1 || echo 0) "416-theme-after-restart.png"
+res R16a-THEME-SURVIVE "last theme survives restart and the editor still renders (status '$S'); judged from 416" $([ -n "$S" ] && echo 1 || echo 0) "416-theme-after-restart.png"
 
 # P4: soak (SOAK minutes, default 30): activity every ~45 s, meminfo start vs end, logcat ANR/crash watch, pid must not change
 PID0=$(adb shell pidof $PKG | tr -d '\r'); M0=$(meminfo); P0=$(totpss); echo "soak start pid $PID0 meminfo $M0" >> "$OUT/results.md"
@@ -133,7 +133,7 @@ while [ $(date +%s) -lt $END ]; do n=$((n+1))
   alive || break; sleep 25; done
 PID1=$(adb shell pidof $PKG | tr -d '\r'); M1=$(meminfo); P1=$(totpss); echo "soak end pid $PID1 meminfo $M1" >> "$OUT/results.md"
 GROW=$(( ${P1:-0} - ${P0:-0} ))
-res R16a "soak ${SOAK} min, $n loops: same process (pid $PID0 -> $PID1), no ANR/crash, PSS $P0 -> $P1 KB (growth $GROW KB; fail if > 150000)" $([ -n "$PID0" ] && [ "$PID0" = "$PID1" ] && [ "$GROW" -lt 150000 ] && echo 1 || echo 0) "soak-mem.log, results.md meminfo lines"
+res R16a-SOAK "soak ${SOAK} min, $n loops: same process (pid $PID0 -> $PID1), no ANR/crash, PSS $P0 -> $P1 KB (growth $GROW KB; fail if > 150000)" $([ -n "$PID0" ] && [ "$PID0" = "$PID1" ] && [ "$GROW" -lt 150000 ] && echo 1 || echo 0) "soak-mem.log, results.md meminfo lines"
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"

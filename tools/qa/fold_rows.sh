@@ -160,9 +160,9 @@ fi
 if want FOLD3; then
 # 3 typing at the end of the start line keeps the fold; replace-all inside hidden text opens it
 unfoldall; goto 4; foldk; endk; B3=$(ST); txt "#"; waitst "$B3" >/dev/null; key esc; key esc; goto 3; key down; key down; N=$(waitln 8); shot 212-fold3a
-res FOLD3 "type at end of fold start line keeps the fold (goto 3, Down x2 expects Ln 8, got Ln $N)" $([ "$N" = 8 ] && echo 1 || echo 0) "see 212-fold3a.png"
+res FOLD3-TYPE "type at end of fold start line keeps the fold (goto 3, Down x2 expects Ln 8, got Ln $N)" $([ "$N" = 8 ] && echo 1 || echo 0) "see 212-fold3a.png"
 ctrl h; sleep 0.5; txt "b = 2"; key tab; txt "b = 9"; adb shell input keycombination $CTRL 66; sleep 1; key esc; sleep 0.3; goto 4; key down; N=$(waitln 5); shot 213-fold3b
-res FOLD3 "Replace-all inside hidden text opens the fold (Down from line 4 expects Ln 5, got Ln $N)" $([ "$N" = 5 ] && echo 1 || echo 0) "see 213-fold3b.png"
+res FOLD3-REPLACE "Replace-all inside hidden text opens the fold (Down from line 4 expects Ln 5, got Ln $N)" $([ "$N" = 5 ] && echo 1 || echo 0) "see 213-fold3b.png"
 fi
 if want FOLD4; then
 # 4 select-all + copy includes hidden lines
@@ -238,18 +238,18 @@ GX=$(( ${ELEFT:-120} + 56 ))
 GY4=$(( ${ETOP:-168} + 21 + 3*48 )); echo "fold12 editor top=$ETOP left=$ELEFT gutter x=$GX line4 y=$GY4" >> "$OUT/results.md"
 tapfolds() { grep -a 'fold-changed' "$OUT/logcat-full.txt" | grep -a 'onTouchEvent' | wc -l; }   # fold changes made by a touch (the app logs every fold change with its origin)
 T0=$(tapfolds); adb shell input tap $GX $GY4; C0=$(foldc); waitfold $C0; shot 222a-gutter-tap; T1=$(tapfolds)
-res FOLD12 "tap on the gutter arrow of line 4 folds it (the app logged $((T1-T0)) touch-made fold change, expect 1; the fold is visible in 222a-gutter-tap.png)" $([ $((T1-T0)) = 1 ] && grep -a 'fold-changed folds=1 by=fold:[0-9]* < onTouchEvent' "$OUT/logcat-full.txt" | tail -1 | grep -q . && echo 1 || echo 0) "222a-gutter-tap.png"
+res FOLD12-FOLD "tap on the gutter arrow of line 4 folds it (the app logged $((T1-T0)) touch-made fold change, expect 1; the fold is visible in 222a-gutter-tap.png)" $([ $((T1-T0)) = 1 ] && grep -a 'fold-changed folds=1 by=fold:[0-9]* < onTouchEvent' "$OUT/logcat-full.txt" | tail -1 | grep -q . && echo 1 || echo 0) "222a-gutter-tap.png"
 adb shell input tap $GX $GY4; C1=$(foldc); waitfold $C1; shot 222b-gutter-tap-again; T2=$(tapfolds)
-res FOLD12 "second gutter tap unfolds it (touch-made fold changes since the first tap: $((T2-T1)), expect 1, and the last one leaves 0 folds)" $([ $((T2-T1)) = 1 ] && grep -a 'fold-changed' "$OUT/logcat-full.txt" | grep -a 'onTouchEvent' | tail -1 | grep -q 'folds=0' && echo 1 || echo 0) "222b-gutter-tap-again.png"
+res FOLD12-UNFOLD "second gutter tap unfolds it (touch-made fold changes since the first tap: $((T2-T1)), expect 1, and the last one leaves 0 folds)" $([ $((T2-T1)) = 1 ] && grep -a 'fold-changed' "$OUT/logcat-full.txt" | grep -a 'onTouchEvent' | tail -1 | grep -q 'folds=0' && echo 1 || echo 0) "222b-gutter-tap-again.png"
 # keys must keep working after a gutter tap: fold by tap, then Down x2 from line 3 skips the folded block
 adb shell input tap $GX $GY4; C2=$(foldc); waitfold $C2; goto 3; G0=$(LN); key down; G1=$(LN); key down; NG=$(waitln 8); echo "fold12 steps after a tap fold: goto3=$G0 down1=$G1 down2=$NG" >> "$OUT/results.md"
-res FOLD12 "after a gutter-tap fold, Down x2 from line 3 expects Ln 8, got Ln $NG (goto $G0, down1 $G1)" $([ "$NG" = 8 ] && echo 1 || echo 0) "fold12 steps line in results.md"
+res FOLD12-DOWN "after a gutter-tap fold, Down x2 from line 3 expects Ln 8, got Ln $NG (goto $G0, down1 $G1)" $([ "$NG" = 8 ] && echo 1 || echo 0) "fold12 steps line in results.md"
 unfoldall; goto 4; foldk; shot 222c-folded; NM=0; for X in 660 540 780 420 300; do adb shell input tap $X $GY4; sleep 0.5; goto 3; key down; key down; NM=$(waitln 5 3); [ "$NM" = 5 ] && { echo "marker tap hit at x=$X" >> "$OUT/results.md"; break; }; done; shot 222d-marker-tap
-res FOLD12 "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); scans x=300..780 on the folded line; hit x logged" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
+res FOLD12-MARKER "tap on the '...' marker of the folded line 4 unfolds it (Down x2 expects Ln 5, got Ln $NM); scans x=300..780 on the folded line; hit x logged" $([ "$NM" = 5 ] && echo 1 || echo 0) "222c-folded.png 222d-marker-tap.png"
 
 # 12b gutter-tap fold with the caret INSIDE the block: caret must move to the fold start line (no caret in a hidden line)
 unfoldall; goto 6; adb shell input tap $GX $GY4; C3=$(foldc); waitfold $C3; NC=$(waitln 4); shot 222e-gutter-fold-caret-inside
-res FOLD12 "gutter tap folds line 4 while the caret is on line 6: caret moves to the fold start (expects Ln 4, got Ln $NC); coordinates provisional" $([ "$NC" = 4 ] && echo 1 || echo 0) "222e-gutter-fold-caret-inside.png"
+res FOLD12-CARET "gutter tap folds line 4 while the caret is on line 6: caret moves to the fold start (expects Ln 4, got Ln $NC); coordinates provisional" $([ "$NC" = 4 ] && echo 1 || echo 0) "222e-gutter-fold-caret-inside.png"
 fi
 
 if want FOLD13; then

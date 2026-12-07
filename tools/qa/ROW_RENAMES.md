@@ -1,0 +1,64 @@
+# ROW_RENAMES - old row id to the new ids it became
+
+Row ids are renamed when one id carried two assertions that could diverge in verdict, because a per-id
+report then cannot say which one red'd. One line per old id, every new id listed, so a report written
+before the rename can still be read against the tree after it.
+
+The rule for a rename: two emissions under one id that could plausibly disagree and that a reader would
+want to tell apart. Not renamed: an `if/else` pair where only one emission runs, a `resn` precondition
+followed by its verdict, and an id that emits the identical assertion twice.
+
+| Old id | Script | New ids |
+| --- | --- | --- |
+| PTY11 | pty_rows.sh | PTY11-CLOSE, PTY11-REOPEN |
+| MB3 | qa_touch.sh | MB3-OPEN, MB3-CLOSE |
+| FOLD3 | fold_rows.sh | FOLD3-TYPE, FOLD3-REPLACE |
+| FOLD12 | fold_rows.sh | FOLD12-FOLD, FOLD12-UNFOLD, FOLD12-DOWN, FOLD12-MARKER, FOLD12-CARET |
+| IME-STALE | fold_mc_rows.sh | IME-STALE-TYPE, IME-STALE-HIDE, IME-STALE-KBKEYS, IME-STALE-COMPOSE |
+| F13ABSENT | f13_grammar_rows.sh | F13ABSENT-MISSING, F13ABSENT-CONTROL |
+| R15a | r15a_rows.sh | R15a-VIEW-TEXT, R15a-VIEW-FILE, R15a-COLD, R15a-WARM, R15a-REOPEN, R15a-PYSTATUS, R15a-BACK, R15a-ARABIC-WRAP, R15a-ARABIC-CARET, R15a-WIDTH, R15a-SPLIT |
+| R16a | r16_rows.sh | R16a-COLD-MEDIAN, R16a-COLD-STATUSBAR, R16a-TREE-5000, R16a-QUICKOPEN, R16a-QUICKOPEN-100, R16a-TREE-SCROLL, R16a-THEME-CYCLE, R16a-THEME-SURVIVE, R16a-SOAK |
+| F19 | f19_pair.inc.sh | F19-LF, F19-CRLF |
+
+| F01 | run_f01_f22.sh | F01-CLEAN-START, F01-TYPING, F01-NEWTAB, F01-CLOSETAB, F01-NEWTAB-STATUS |
+| F04 | run_f01_f22.sh | F04-GOTO, F04-REPLACE-ALL, F04-FIND |
+| F06 | run_f01_f22.sh | F06-FOCUS, F06-KEYGEN, F06-SSH |
+| F07 | run_f01_f22.sh | F07-SFTP-LIST, F07-SFTP-SAVE |
+| F08 | run_f01_f22.sh | F08-PALETTE, F08-RUN |
+| F09 | run_f01_f22.sh | F09-SERVER-GREP, F09-GREP-ROW, F09-FIND-FILES |
+| F10 | run_f01_f22.sh | F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-FONT, F10-INDENT, F10-OUTDENT |
+| F11 | run_f01_f22.sh | F11-UNDEFINED, F11-JSON, F11-BRACKET |
+| F12 | run_f01_f22.sh | F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
+| F13 | run_f01_f22.sh | F13-GIT-LIST, F13-NOGRAMMAR |
+| F14 | run_f01_f22.sh | F14-HOVER, F14-DEFINITION, F14-RENAME, F14-FORMAT |
+| F15 | run_f01_f22.sh | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B |
+| F17 | run_f01_f22.sh | F17-SETTINGS, F17-THEME, F17-WRAP-ZOOM |
+| F18 | run_f01_f22.sh | F18-BRACKET, F18-OUTLINE |
+| F19 | run_f01_f22.sh | F19-LOCAL-CRLF, F19-WIN1252 |
+| F20 | run_f01_f22.sh | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-HOTEXIT |
+| F21 | run_f01_f22.sh | F21-LOGTAG, F21-ABI |
+| R01 | run_f01_f22.sh | R01-SAF-2MB, R01-SAF-12MB |
+| R01b | run_f01_f22.sh | R01B-GOTO, R01B-MODE, R01B-TRUNC, R01B-SCROLL, R01B-FIND, R01B-TAIL, R01B-REFUSED |
+| R05 | run_f01_f22.sh | R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC |
+| R06 | run_f01_f22.sh | R06-SPLIT-MIRROR, R06-CURSOR, R06-UNDO, R06-CLOSE-PANE, R06-ROTATE, R06-TOGGLE-RAPID, R06-TERMINAL, R06-TYPE-AFTER-TOGGLE, R06-CARET, R06-TYPE-RIGHT, R06-TYPE-LEFT, R06-TYPE-AFTER-CLOSE |
+| R07 | run_f01_f22.sh | R07-MULTI-TYPE, R07-MULTI-UNDO, R07-BACKSPACE, R07-ESC, R07-CTRL-D, R07-CTRL-D-UNDO |
+| R08 | run_f01_f22.sh | R08-CTRLK-SHELL, R08-KEYBINDINGS, R08-KEYBINDINGS-PRE, R08-USER-BINDING, R08-REMOVE-DEFAULT, R08-RESTORED |
+| R09 | run_f01_f22.sh | R09-REPLACE, R09-UNDO |
+| TABS | run_f01_f22.sh | TABS-NINTH, TABS-NEW-IN-VIEW |
+
+## Population corrections made in the same commit
+
+The row reader used to decide "commented out" from `'#' in the text before the declaration`, so a line whose
+earlier grep pattern held a '#' hid its row, and it decided "inside a string" from a count of single quotes,
+so a declaration inside a double-quoted string was counted as a row. It now tracks quote state
+(`doc_rows_check.py: code_position`). Three real rows that were invisible appear - F10-MOVE-UNDO,
+F10-DUPLICATE and F10-DELETE-LINE, all in run_f01_f22.sh on lines that grep an XML entity (&#10;) - and two
+prose matches that were counted as rows go away: AND (popup_themes.sh:105, from the phrase "the selected row
+AND the unselected rows") and FAILs (merged_flip_rows.sh:180, from a note that says the row FAILs by design).
+
+Ids left alone on purpose, with the shape that made them safe: restore_enc_rows' R-ENC ids (resn
+preconditions plus one verdict), gap_rows' GAP-* ids (if/else branches), qa_touch TV1/TV5/TV5d/TT2/NAV2,
+gate_walk W10/W13, pal_rail PALRAIL-ESC, r05 R05-SEL, preview_scale RESULT, tss TSS-WARMUP, diff_frames
+DTERM (case PASS/FAIL), term_text TXT-ROUTE/TXT5, term_probe's two, ux2 UX2-MENUSCROLL, split_rows'
+GIT-WRAP-PERF trio, debug_rows DBG1, r06 R06-FOCUS, and the three ids that emit the identical assertion
+twice (TXT4, DBG1, IME-MC).

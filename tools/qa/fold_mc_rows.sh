@@ -175,7 +175,7 @@ if [ $OK3 = 1 ]; then
   for ch in w o r l d; do skey "$ch" || OK4=0; done
   sleep 1; shot imestale; texts is1 >/dev/null
   W=$(grep -o 'world' $OUT/is1.xml | wc -l); H=$(grep -o 'item = 1hel\|b = 2hel' $OUT/is1.xml | wc -l)
-  res IME-STALE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, hel at both carets $H, expect >=1 and 2)" $([ "$W" -ge 1 ] && echo 1 || echo 0) "see imestale.png"
+  res IME-STALE-TYPE "two carets, type 'hel' uncommitted, tap elsewhere, type 'world': world inserted, abandoned hel NOT deleted (world $W, hel at both carets $H, expect >=1 and 2)" $([ "$W" -ge 1 ] && echo 1 || echo 0) "see imestale.png"
   # part 2: same focus and caret, keyboard hidden mid-word then shown again; typing must not diff against the stale mirror
   key esc; unfoldall; goto 5; sleep 1
   tapt ist3 'item = 1'; sleep 2
@@ -189,14 +189,14 @@ if [ $OK3 = 1 ]; then
     for ch in w o r l d; do skey "$ch" || OK6=0; done
     sleep 1; shot imestale2; texts is2 >/dev/null
     W2=$(grep -o 'world' $OUT/is2.xml | wc -l); H2=$(grep -o 'item = 1hel\|b = 2hel' $OUT/is2.xml | wc -l)
-    res IME-STALE "keyboard hidden mid-word with two carets, shown again, 'world' typed: world inserted, hel NOT deleted (world $W2, hel at both carets $H2, expect >=1 and 2)" $([ "$W2" -ge 1 ] && echo 1 || echo 0) "see imestale2.png"
+    res IME-STALE-HIDE "keyboard hidden mid-word with two carets, shown again, 'world' typed: world inserted, hel NOT deleted (world $W2, hel at both carets $H2, expect >=1 and 2)" $([ "$W2" -ge 1 ] && echo 1 || echo 0) "see imestale2.png"
   else
     shot imestale2
-    res IME-STALE "keyboard hide/show mid-word (soft keyboard keys not found in dump; check manually)" 0 "see imestale2.png (keyboard state)"
+    res IME-STALE-KBKEYS "keyboard hide/show mid-word (soft keyboard keys not found in dump; check manually)" 0 "see imestale2.png (keyboard state)"
   fi
 else
   shot imestale
-  res IME-STALE "abandoned composition must not delete text (soft keyboard keys not found in dump; check manually)" 0 "see imestale.png (keyboard state)"
+  res IME-STALE-COMPOSE "abandoned composition must not delete text (soft keyboard keys not found in dump; check manually)" 0 "see imestale.png (keyboard state)"
 fi
 # MC-SCROLL: 200-line file scrolled to line 150, two extra carets: they must sit ON lines 151/152, not above/below
 seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/zzscroll200.py
