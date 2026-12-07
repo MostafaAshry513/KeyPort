@@ -4642,6 +4642,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                         // The charset hot-exit stored, so a windows-1252 file on the server is not uploaded as UTF-8
                         // after a restart; an older store has none and restores as UTF-8, as it always did.
                         it.enc = HotStore.restoredEncoding(meta, eols[e.id])
+                        android.util.Log.i("KeyPort", "restore branch=hot-only-remote")
                         if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
@@ -4649,11 +4650,16 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
-                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same; it.enc = loaded[k].enc
+                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; android.util.Log.i("KeyPort", "restore branch=reopen"); loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same
+                        // The unsaved buffer keeps the encoding hot exit stored. The file on disk is what the tab will
+                        // overwrite, not what it is: re-detecting it here made a UTF-16LE tab come back as whatever the
+                        // file had been rewritten to, and save in that instead. An older store has no charset and keeps
+                        // the file's own detection, as it always did.
+                        it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]) ?: loaded[k].enc
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
                         it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
                     else {
-                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]) })
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); android.util.Log.i("KeyPort", "restore branch=hot-only") })
                         unavailable.add(e.name)
                     }
                 }
@@ -4697,7 +4703,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
     private fun saveHot(sync: Boolean) {
         hotSavedAt = edits
         val u = docs.filter { (it.remote != null && it.dirty) || (it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty))) }
-        val meta = HotStore.metaEncode(u.associate { it.hotId to HotStore.Meta(it.diskMtime, it.remoteMtime, it.remote, it.enc?.charset) })
+        val meta = HotStore.metaEncode(u.associate { it.hotId to HotStore.Meta(it.diskMtime, it.remoteMtime, it.remote, it.enc?.charset, it.enc?.bom == true) })
         val items = u.map { HotStore.Entry(it.hotId, if (it.remote != null) "-" else it.uri?.toString() ?: "-", it.name, it.content.toString()) }
         val eols = HotStore.eolEncode(u.mapNotNull { d -> d.enc?.let { d.hotId to it.lineEnding } }.toMap())
         val job = Runnable {
