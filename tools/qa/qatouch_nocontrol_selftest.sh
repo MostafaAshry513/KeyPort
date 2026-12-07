@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Self-test for the qa_touch verdict predicates. Usage: qatouch_nocontrol_selftest.sh
+# Every case removes one fact from a passing set and requires a red, so a predicate that has stopped reading one
+# of its facts fails here instead of passing rows on the device. SABOTAGE=1 makes every predicate pass, which must
+# turn the "red" cases green - that is what shows this selftest can itself go red.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+P=0; F=0
+ck() { if [ "$2" = "$3" ]; then P=$((P+1)); echo "  ok   $1"; else F=$((F+1)); echo "  FAIL $1 (want $2, got $3)"; fi; }
+if [ "${SABOTAGE:-0}" = 1 ]; then
+  echo "SABOTAGE=1: every predicate passes"
+  tv_recents_ok() { return 0; }; guest_ok() { return 0; }
+  term_menu_ok() { return 0; }; term_close_ok() { return 0; }
+else . "$HERE/qatouch_pred.sh"; fi
+yn() { if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
+
+# TV5: tab named the file, panel shown, name listed, no numeric id
+ck "TV5 all four facts: pass"          1 "$(yn tv_recents_ok 1 1 1 0)"
+ck "TV5 no tab named the file: red"    0 "$(yn tv_recents_ok 0 1 1 0)"
+ck "TV5 no Recents panel: red"         0 "$(yn tv_recents_ok 1 0 1 0)"
+ck "TV5 panel but the file is not in it: red" 0 "$(yn tv_recents_ok 1 1 0 0)"
+ck "TV5 listed by numeric content id: red"    0 "$(yn tv_recents_ok 1 1 1 2)"
+
+# GUEST1: the menu offers Join as Guest and tapping it opens the guest screen
+ck "GUEST1 both facts: pass"           1 "$(yn guest_ok 1 1)"
+ck "GUEST1 menu item absent: red"      0 "$(yn guest_ok 0 1)"
+ck "GUEST1 item present, screen never opened: red" 0 "$(yn guest_ok 1 0)"
+
+# MB3: New Terminal opens the panel, the header + adds one
+ck "MB3 both facts: pass"              1 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 1)"
+ck "MB3 panel never opened: red"       0 "$(yn term_menu_ok none 'Terminal 2/2' 1)"
+ck "MB3 + did not add one: red"        0 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 1/1' 1)"
+ck "MB3 + never tapped: red"           0 "$(yn term_menu_ok 'Terminal 1/1' 'Terminal 2/2' 0)"
+
+# MB3 second row: x closes down to a hidden panel
+ck "MB3 close both x: pass"            1 "$(yn term_close_ok 'Terminal 1/1' '' 1 1)"
+ck "MB3 first x did nothing: red"      0 "$(yn term_close_ok 'Terminal 2/2' '' 1 1)"
+ck "MB3 panel still shown after the 2nd x: red" 0 "$(yn term_close_ok 'Terminal 1/1' 'Terminal 1/1' 1 1)"
+ck "MB3 x taps missed: red"            0 "$(yn term_close_ok 'Terminal 1/1' '' 0 1)"
+echo "qatouch_nocontrol_selftest: $((P+F)) checks, $P PASS / $F FAIL"
+[ "$F" = 0 ]

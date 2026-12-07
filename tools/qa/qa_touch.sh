@@ -109,12 +109,28 @@ res() { # id feature ok evidence
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
-resp() { # portrait only: the menu bar scrolls and these rows cannot reach every menu there, so a failure is NO-SIGNAL (never PASS); landscape stays a hard FAIL
-  if [ "$3" != 1 ] && [ "${QA_GEOM:-1080x2400}" = 1080x2400 ]; then resn "$1" "$2 [portrait: menu bar overflow]" 0 "$4"; else res "$@"; fi; }
+# The menu bar scrolls sideways on a phone, so a group past the right edge is not on screen until the bar is
+# swiped - and a swipe has to run ALONG the bar. The old rows swiped at y=165, which is under the bar (it sits at
+# y=74), so the bar never moved and the group could only be missed; the row then reported a NO-SIGNAL instead of a
+# verdict. bar_y reads the bar's own y out of the dump, barmenu swipes until the group is on screen, and both
+# return non-zero when the bar or the group is not there, which the row must red on rather than skip.
+BAREXP=${BAREXP:-File,Settings,Edit,Search,View,Go,Code,Run,Terminal,Git,Remote}
+bar_y() { texts "$1" >/dev/null 2>&1; python3 tools/qa/menubar_seen.py --expect "$BAREXP" --bar-y "$OUT/$1.xml" 2>/dev/null; }
+barmenu() { # barmenu <group> <dump-prefix>: leave the bar scrolled so <group> is on screen; 1 when it never appeared
+  local g=$1 p=$2 y i
+  y=$(bar_y "${p}0"); [ -n "$y" ] || return 1
+  for i in 0 1 2 3 4 5; do
+    [ "$i" -gt 0 ] && { adb shell input swipe 1000 "$y" 200 "$y" 300; sleep 1; texts "${p}$i" >/dev/null 2>&1; }
+    grep -q "text=\"$g\"" "$OUT/${p}$i.xml" 2>/dev/null && { echo "$y"; return 0; }
+  done
+  echo "$y"; return 1
+}
+bar_home() { [ -n "${1:-}" ] && { adb shell input swipe 200 "$1" 1000 "$1" 300; sleep 1; }; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+. "$(dirname "$0")/qatouch_pred.sh"   # the qa_touch verdict predicates, tested in qatouch_nocontrol_selftest.sh
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -179,11 +195,15 @@ if [ "$S" != 1 ] && [ "${CHOOSER_STUCK:-0}" = 1 ]; then resn TV1 "cold implicit 
 res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
 fi
 # TV5: the tab is named ta.txt and Recents shows the same name (close the tab, read the welcome screen)
-texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w; sleep 2; texts tv5 >/dev/null; shot TV5-recents
-RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml")
+texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w
+# The welcome screen takes a moment to render after the last tab closes, and one dump two seconds later reported
+# "no Recents panel" on a build whose welcome screen has one. Wait for the panel, bounded, and record the seconds:
+# a panel that never appears is a FAIL carrying the wait, not a NO-SIGNAL.
+TVW=0; for i in $(seq 1 10); do sleep 1; texts tv5 >/dev/null; grep -q 'Recent files' "$OUT/tv5.xml" && { TVW=$i; break; }; done
+shot TV5-recents
+RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml"); RP=$(grep -q 'Recent files' "$OUT/tv5.xml" && echo 1 || echo 0)
 if [ "${TN:-0}" -lt 1 ]; then resn TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+): Recents cannot be judged" 0 "tv5a.xml TV5-recents.png"
-elif ! grep -q 'Recent files' "$OUT/tv5.xml"; then resn TV5 "the Recents panel never showed after closing the tab (no 'Recent files' node): Recents cannot be judged" 0 "tv5.xml TV5-recents.png"
-else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and Recents shows ta.txt (nodes $RN, numeric id nodes $RB, expect 0)" $([ "$RN" -ge 1 ] && [ "$RB" = 0 ] && echo 1 || echo 0) "TV5-recents.png"; fi
+else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and Recents shows ta.txt (panel shown=$RP after ${TVW}s, name nodes $RN, numeric id nodes $RB, expect 0)" $(tv_recents_ok "$TN" "$RP" "$RN" "$RB" && echo 1 || echo 0) "tv5.xml TV5-recents.png"; fi
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
@@ -204,11 +224,12 @@ viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/nul
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
 res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "TV1d.png TV1d-files.png keyport-logcat.txt"
-ctrl w; sleep 2; texts tv5d >/dev/null; shot TV5d-recents
-RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml")
+ctrl w
+T5W=0; for i in $(seq 1 10); do sleep 1; texts tv5d >/dev/null; grep -q 'Recent files' "$OUT/tv5d.xml" && { T5W=$i; break; }; done
+shot TV5d-recents
+RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml"); RP5=$(grep -q 'Recent files' "$OUT/tv5d.xml" && echo 1 || echo 0)
 if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): Recents cannot be judged" 0 "TV1d.png TV5d-recents.png"
-elif ! grep -q 'Recent files' "$OUT/tv5d.xml"; then resn TV5d "the Recents panel never showed after closing the tab (no 'Recent files' node): Recents cannot be judged" 0 "tv5d.xml TV5d-recents.png"
-else res TV5d "Files-app VIEW: Recents shows tadl.txt (nodes $RN) not a numeric id (nodes $RB, expect 0)" $([ "$RN" -ge 1 ] && [ "$RB" = 0 ] && echo 1 || echo 0) "TV5d-recents.png"; fi
+else res TV5d "Files-app VIEW: Recents shows tadl.txt (panel shown=$RP5 after ${T5W}s, nodes $RN) not a numeric id (nodes $RB, expect 0)" $(tv_recents_ok "$N1D" "$RP5" "$RN" "$RB" && echo 1 || echo 0) "tv5d.xml TV5d-recents.png"; fi
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
 res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
@@ -236,11 +257,13 @@ adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c 
 LN=$(grep -cE "^ *$PKG/" "$OUT/launchers.txt")
 res GUEST0 "exactly one launcher activity in the manifest (found $LN, expect 1)" $([ "$LN" = 1 ] && echo 1 || echo 0) "launchers.txt"
 fresh clear; sleep 1
-GM=0; GO=0
-tap_text gst0 '^Remote$' >/dev/null || { adb shell input swipe 1000 165 100 165 300; sleep 1; }   # the menu bar scrolls sideways on a phone: Remote can be off screen
-if tapt gst1 '^Remote$'; then texts gst2 >/dev/null; grep -q 'text="Join as Guest"' "$OUT/gst2.xml" && GM=1; tapt gst3 '^Join as Guest$' && { sleep 2; texts gst4 >/dev/null; grep -q 'text="KeyPort Terminal"' "$OUT/gst4.xml" && grep -q 'text="LINK"' "$OUT/gst4.xml" && GO=1; }; fi
+GM=0; GO=0; GY=
+if GY=$(barmenu Remote gstb); then   # the bar scrolls sideways on a phone: Remote is past the right edge until it does
+  if tapt gst1 '^Remote$'; then texts gst2 >/dev/null; grep -q 'text="Join as Guest"' "$OUT/gst2.xml" && GM=1; tapt gst3 '^Join as Guest$' && { sleep 2; texts gst4 >/dev/null; grep -q 'text="KeyPort Terminal"' "$OUT/gst4.xml" && grep -q 'text="LINK"' "$OUT/gst4.xml" && GO=1; }; fi
+fi
+bar_home "$GY"
 shot GUEST1
-resp GUEST1 "Remote menu has 'Join as Guest' ($GM) and tapping it opens the guest pairing screen ($GO)" $([ "$GM" = 1 ] && [ "$GO" = 1 ] && echo 1 || echo 0) "gst2.xml gst4.xml GUEST1.png"
+res GUEST1 "Remote menu has 'Join as Guest' ($GM) and tapping it opens the guest pairing screen ($GO); the bar was swiped along its own y=${GY:-unknown} to reach Remote" $(guest_ok "$GM" "$GO" && echo 1 || echo 0) "gst2.xml gst4.xml GUEST1.png"
 adb shell input keyevent 4; sleep 1
 # TA: first terminal open on a fresh install must not block the UI thread (busybox applets unpack in the background)
 fresh clear; sleep 1
@@ -364,14 +387,25 @@ resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.pn
 adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
 res HF6 "Ctrl+P opens the palette after the terminal was used (input row present)" $(grep -qE 'text="(&gt;|>|)[^"]*"' "$OUT/hf6.xml" && grep -q 'EditText\|text="[^"]*"' "$OUT/hf6.xml" && echo 1 || echo 0) "HF6-palette.png (weak, judge image)"
 # ===== MB: on-screen menu bar (every shortcut needs a touch option in a proper place) =====
+# MB1: the bar scrolls horizontally, so one dump is only what fits on a 1080-wide screen. Swipe ALONG the bar's own
+# y, which the dump reports, and judge the union of the dumps: 11 groups is the whole set. The row used to swipe at
+# y=165, which is under the bar (the bar sits at y=74), so both dumps were identical, it could only ever report 9/11,
+# and it had to call that NO-SIGNAL in portrait - a row that could not see its subject. It is a hard verdict now.
 fresh clear; sleep 1
+MBEXP=File,Settings,Edit,Search,View,Go,Code,Run,Terminal,Git,Remote
 dump mb1 >/dev/null
-adb shell input swipe 1000 165 200 165 300; sleep 1
-dump mb1b >/dev/null
-cat "$OUT/mb1.xml" "$OUT/mb1b.xml" > "$OUT/mb1u.xml"
-adb shell input swipe 200 165 1000 165 300; sleep 1   # scroll the bar back so File is reachable
-M1=0; for m in File Settings Edit Search View Go Code Run Terminal Git Remote; do grep -q "text=\"$m\"" "$OUT/mb1u.xml" && M1=$((M1+1)); done
-resp MB1 "top menu bar shows all menu groups across its scroll (found $M1/11)" $([ "$M1" = 11 ] && echo 1 || echo 0) "mb1u.xml"
+MBY=$(python3 tools/qa/menubar_seen.py --expect "$MBEXP" --bar-y "$OUT/mb1.xml")
+MBD="$OUT/mb1.xml"; MBS=0; MBV=; MBR=1
+for i in 1 2 3 4 5 6; do
+  MBV=$(python3 tools/qa/menubar_seen.py --expect "$MBEXP" $MBD); MBR=$?
+  [ "$MBR" = 0 ] && break
+  [ -n "$MBY" ] || break
+  adb shell input swipe 1000 "$MBY" 200 "$MBY" 300; sleep 1; MBS=$((MBS+1))
+  dump mb1_$i >/dev/null; MBD="$MBD $OUT/mb1_$i.xml"
+done
+[ -n "$MBY" ] && { adb shell input swipe 200 "$MBY" 1000 "$MBY" 300; sleep 1; }   # back, so MB2 can tap File
+cat $MBD > "$OUT/mb1u.xml" 2>/dev/null
+res MB1 "top menu bar shows all menu groups across its scroll ($MBV; $MBS swipes along the bar's own y=${MBY:-unknown}, union of $(echo $MBD | wc -w) dumps)" $([ "$MBR" = 0 ] && [ -n "$MBY" ] && echo 1 || echo 0) "mb1.xml mb1_*.xml, union in mb1u.xml"
 # MB2: File menu lists commands with their shortcuts; tapping New File adds a tab
 tapt mb2a '^File$'; sleep 1; shot MB2-file-menu
 texts mb2b >/dev/null
@@ -381,16 +415,19 @@ tapt mb2c '^New File$'; sleep 1.5
 texts mb2d >/dev/null; T1=$(grep -c 'text="untitled' "$OUT/mb2d.xml")
 res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "MB2-file-menu.png"
 # MB3: terminal controls on the terminal pane header: + new, x close, panel hides when none left
-tapt mb3a '^Terminal$'; sleep 1; tapt mb3b '^New Terminal$'; sleep 3
+# The Terminal group is past the right edge of a portrait bar, so the bar is swiped along its own y first; if the
+# group never comes into view the row reds on that instead of reporting the panel as "none".
+MY=$(barmenu Terminal mb3bar); MBAR=$?; MBOK=0; [ "$MBAR" = 0 ] && tapt mb3a '^Terminal$' && MBOK=1; sleep 1; [ "$MBOK" = 1 ] && tapt mb3b '^New Terminal$'; sleep 3
 texts mb3c >/dev/null; H0=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3c.xml" | head -1)
 xy=$(tap_text mb3d '^New terminal$'); T1P=0; [ -n "$xy" ] && { adb shell input tap $xy; T1P=1; }; sleep 2
 texts mb3e >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3e.xml" | head -1)
-resp MB3 "Terminal menu > New Terminal opens the panel ('${H0:-none}') and the header + adds one ('${H1:-none}', + tapped $T1P)" $([ "$H0" = "Terminal 1/1" ] && [ "$H1" = "Terminal 2/2" ] && [ "$T1P" = 1 ] && echo 1 || echo 0) "mb3e.xml"
+bar_home "$MY"
+res MB3 "Terminal menu > New Terminal opens the panel ('${H0:-none}') and the header + adds one ('${H1:-none}', + tapped $T1P); bar swiped along y=${MY:-unknown} and the Terminal menu opened=$MBOK" $([ "$MBOK" = 1 ] && $(term_menu_ok "$H0" "$H1" "$T1P" && echo 1 || echo 0) || echo 0) "mb3e.xml"
 xy=$(tap_text mb3f '^Close terminal$'); T2P=0; [ -n "$xy" ] && { adb shell input tap $xy; T2P=1; }; sleep 2
 texts mb3g >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3g.xml" | head -1)
 xy=$(tap_text mb3h '^Close terminal$'); T3P=0; [ -n "$xy" ] && { adb shell input tap $xy; T3P=1; }; sleep 2
 texts mb3i >/dev/null; H3=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/mb3i.xml" | head -1); shot MB3-closed
-resp MB3 "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}'; x taps $T2P/$T3P, expect 1/1)" $([ "$H2" = "Terminal 1/1" ] && [ -z "$H3" ] && [ "$T2P" = 1 ] && [ "$T3P" = 1 ] && echo 1 || echo 0) "MB3-closed.png"
+res MB3 "header x closes terminals down to a hidden panel (after 1st x '${H2:-none}', after 2nd x '${H3:-none}'; x taps $T2P/$T3P, expect 1/1)" $(term_close_ok "$H2" "$H3" "$T2P" "$T3P" && echo 1 || echo 0) "MB3-closed.png"
 
 # ===== NAV: keyboard focus cycles through every part, each part also on-screen (F6) =====
 fresh clear; sleep 1
