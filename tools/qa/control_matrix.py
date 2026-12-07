@@ -101,6 +101,12 @@ ENTRIES = [
      'the mutation changes what PY6C measures; no row is inverted, so no guard exists. MEANT TO RED: PY6 or '
      'PY6C, the rows that measure formatting (intent, not assertion)',
      '', 'red:1'),
+    # The terminal row script, with no mutation: its green leg is the population gate. pty_rows.sh declares 16
+    # PASS-capable rows through res and 5 MANUAL rows through resm (21 in all, measured on both of the 2026-12-07
+    # builds, run 47862873580 and 47867067733). green:16 is the res rows; green:21 would be unsatisfiable because a
+    # MANUAL row can never pass, and an unsatisfiable gate is one people learn to ignore. A row lost from the script
+    # drops the PASS count below 16 and reds this leg.
+    ('pty_rows.sh', '', '', '', '', 'green:16'),
     ('r05_copy_rows.sh', '', '', '', '', 'green:1'),
     ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', '', 'red:1'),
     # The named form, and the reason it exists: a count cannot say that R03-DELOPEN-SAY is a MANUAL row. green:3

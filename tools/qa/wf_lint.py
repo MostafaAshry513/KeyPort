@@ -112,6 +112,12 @@ def _reachable(root):
     matrix = os.path.join(root, 'tools', 'qa', 'control_matrix.py')
     if os.path.exists(matrix):
         wf.append(_without_comments(open(matrix, encoding='utf-8', errors='replace').read()))
+    # The host runner is an invoker in the same sense: since 2026-12-07 the host job calls one script that runs
+    # every host check, so the scripts it names are invoked even though no workflow line names them. Reading it
+    # here keeps "nothing invokes it" meaning what it says instead of turning into "no workflow line names it".
+    runner = os.path.join(root, 'tools', 'qa', 'host_all.py')
+    if os.path.exists(runner):
+        wf.append(_without_comments(open(runner, encoding='utf-8', errors='replace').read()))
     wf = '\n'.join(wf)
     reach = set()
     for f in names:
