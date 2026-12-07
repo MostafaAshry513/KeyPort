@@ -78,6 +78,9 @@ jobs:
           import json, os
           # script, patches, guards, why_no_guard, ref, expect ('red' for a mutation leg, otherwise 'green')
           # ref names the tree an entry was written for, and empty means any tree that carries its files.
+          # The two python_lsp mutation legs below name kp-dev-e-f14-rows-seam-recut: the old kp-dev-e-f14-rows-seam
+          # was superseded by a history rewrite that nobody force-pushed onto it, so the recut branch is the tree
+          # those legs are written for, and the old ref is left where it is rather than moved.
           # A dispatch runs only the entries written for its own ref, so a main dispatch cannot be judged by
           # a branch's files and a branch dispatch cannot quietly skip one of its own entries.
           entries = [
@@ -85,10 +88,10 @@ jobs:
             ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', ''),
             ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
              'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists',
-             'kp-dev-e-f14-rows-seam'),
+             'kp-dev-e-f14-rows-seam-recut'),
             ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
              'the mutation changes what PY6C measures; no row is inverted, so no guard exists',
-             'kp-dev-e-f14-rows-seam'),
+             'kp-dev-e-f14-rows-seam-recut'),
             ('r05_copy_rows.sh', '', '', '', ''),
             ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', ''),
             ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows'),
