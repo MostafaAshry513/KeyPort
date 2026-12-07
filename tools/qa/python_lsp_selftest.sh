@@ -119,13 +119,24 @@ xmlbuf() { # out-file  text -> a dump shaped like uiautomator's, one CodeEditor 
     printf '%s\n' "' resource-id=\"\" class=\"io.github.rosemoe.sora.widget.CodeEditor\" />"
     printf '%s\n' "<node text='● pylsp.py' class=\"android.widget.TextView\" /></hierarchy>"; } > "$1"
 }
-printf '%s' "$FMT_SHORT" > "$TMPD/fix"
+# THE EXACT PAIR FROM RUN 47745004117, not a synthetic mismatch: the 251-byte buffer PY6C formatted (PY6's saved
+# document, copied out of that run's artifact) against the 141-byte fixture the row pushed. Both byte counts are
+# asserted below, so this constant cannot drift into a pair that is merely the right shape.
+PY6C_RUN_BUFFER=$'def greet(name):\n    """Say hello to name."""\n    return "hi " + name\n\n\ndef main():\n    print(greet("world"))\n    greet("again")\n\n\nx = 1 + 2\nresult = compute(alpha, beta, gamma, delta, epsilon,\n                 zeta, eta, theta, iota, kappa, lam, mu)\n'
+# The row pushes the file with its final newline: FMT_SHORT is a command substitution, which strips it, so the
+# fixture is written back with one and the pair below is the exact 141 bytes rather than 140.
+printf '%s\n' "$FMT_SHORT" > "$TMPD/fix"
 xmlbuf "$TMPD/on.xml" "$FMT_SHORT"
 xmlbuf "$TMPD/off.xml" "$SRC"
 xmlbuf "$TMPD/nl.xml" "$FMT_SHORT"$'\n'
 printf '%s\n' "<hierarchy><node text='● pylsp.py' /></hierarchy>" > "$TMPD/none.xml"
 chk "subject: the buffer is the fixture"         1 "$(subject_of "$TMPD/on.xml" "$TMPD/fix" | cut -d' ' -f1)"
 chk "subject: the tab still holds PY6's document" 0 "$(subject_of "$TMPD/off.xml" "$TMPD/fix" | cut -d' ' -f1)"
+xmlbuf "$TMPD/real.xml" "$PY6C_RUN_BUFFER"
+chk "  (the run's buffer is the 251-byte one)"   1 "$([ "$(printf '%s' "$PY6C_RUN_BUFFER" | wc -c | tr -d ' ')" = 251 ] && echo 1 || echo 0)"
+chk "  (PY6C's fixture is the 141-byte one)"     1 "$([ "$(wc -c < "$TMPD/fix" | tr -d ' ')" = 141 ] && echo 1 || echo 0)"
+chk "subject: run 47745004117's exact pair"      0 "$(subject_of "$TMPD/real.xml" "$TMPD/fix" | cut -d' ' -f1)"
+chk "  (and it says which sizes it compared)"    1 "$(subject_of "$TMPD/real.xml" "$TMPD/fix" | grep -c 'buffer=other bytes=251 fixture=141')"
 chk "subject: only the final newline differs"    1 "$(subject_of "$TMPD/nl.xml" "$TMPD/fix" | cut -d' ' -f1)"
 chk "subject: no editor node in the dump"        0 "$(subject_of "$TMPD/none.xml" "$TMPD/fix" | cut -d' ' -f1)"
 chk "subject: a missing fixture file"            0 "$(subject_of "$TMPD/on.xml" "$TMPD/absent" | cut -d' ' -f1)"

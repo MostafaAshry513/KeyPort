@@ -512,6 +512,10 @@ row PY7 "cold start, then the first request is the hover: it answers (docstring 
   "$(py7_ok "$WOK" "$READY")" "py7b.xml; KeyPort lsp log lines: ${LT:-none}"
 
 if [ "${LSP_OFF:-0}" = 1 ]; then
+  # PYCTL MEASURES THE LEDGER, NOT A DOCUMENT. It is the only measuring row with no open of its own, so without this
+  # it inherits whatever PY7's openfix left in SUBJECT - and a PY7 whose subject check failed would turn this control
+  # into a NO-SIGNAL, which control_assert refuses on a red leg. Stated here rather than left to whatever ran last.
+  SUBJECT=1; SUBJECT_WHY=
   CTRL_OK=1; [ "$ROWPASS" = 0 ] || CTRL_OK=0
   res PYCTL "control build (Python LSP off): all $ROWN F14 rows must go red (they passed: $ROWPASS)" $CTRL_OK \
     "a row that still passes on this build cannot go red on the bug it claims to catch"
