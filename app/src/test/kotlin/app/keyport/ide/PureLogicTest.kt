@@ -177,6 +177,17 @@ class PureLogicTest {
         assertTrue(one.endsWith("detail=No references second line"))
     }
 
+    @Test fun lspOutcomeSaveLineNamesWhatItWrote() {
+        // PY4C could not be attributed because the save path said nothing at all: a lost Ctrl+S and a save that
+        // wrote the pre-edit text were both silence. The line carries the bytes and the hash of the text being
+        // written, in a fixed order, so a row can compare it with the buffer's own hash.
+        assertEquals("op=save result=begin file=pylsp.py bytes=236 hash=-123 uri=file:///a.py",
+            LspOutcome.save("begin", "pylsp.py", "file:///a.py", 236, -123))
+        assertEquals("op=save result=ok file=pylsp.py bytes=230 hash=45 uri=file:///a.py",
+            LspOutcome.save("ok", "pylsp.py", "file:///a.py", 230, 45))
+        assertTrue(LspOutcome.save("refused", "pylsp.py", "file:///a.py", 1, 2).startsWith("op=save result=refused file=pylsp.py bytes=1 hash=2 uri="))
+    }
+
     @Test fun lspOutcomeLineHasOneStableShape() {
         assertEquals("op=def result=empty caret0=7:0 word=- uri=file:///a.py",
             LspOutcome.line("def", "empty", 7, 0, "file:///a.py"))
