@@ -22,19 +22,19 @@ object HotStore {
      * path, and the charset the tab saves with. The charset is here because a tab restored without it came back
      * as UTF-8 and then uploaded a windows-1252 server file as UTF-8 with a plain "Uploaded".
      */
-    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?, val enc: String? = null)
+    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?, val enc: String? = null, val bom: Boolean = false)
     fun metaEncode(m: Map<String, Meta>): String = m.entries.joinToString("\n") { (k, v) ->
-        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}\t${v.enc ?: ""}" }
+        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}\t${v.enc ?: ""}\t${if (v.bom) "1" else "0"}" }
     /**
      * Reads both shapes. A meta written before the charset was stored has four fields and no charset, and that
      * is not an error: it restores as UTF-8, which is exactly what it did then, so there is no migration and an
      * old hot-exit store keeps working.
      */
     fun metaDecode(s: String?): Map<String, Meta> = (s ?: "").lines().mapNotNull { l ->
-        val p = l.split("\t", limit = 5)
+        val p = l.split("\t", limit = 6)
         if (p.size < 4) return@mapNotNull null
         p[0] to Meta(p[1].toLongOrNull() ?: 0L, p[2].toLongOrNull() ?: 0L, p[3].ifEmpty { null },
-            p.getOrNull(4)?.ifEmpty { null })
+            p.getOrNull(4)?.ifEmpty { null }, p.getOrNull(5) == "1")
     }.toMap()
     /** The charset a restored tab saves with: the one hot-exit stored, or UTF-8 - what every older meta restores as. */
     fun restoredCharset(m: Meta?): String = m?.enc ?: "UTF-8"
@@ -47,7 +47,7 @@ object HotStore {
      */
     fun restoredEncoding(m: Meta?, eol: LineEnding?): EncodingInfo? =
         if (eol == null && m?.enc == null) null
-        else EncodingInfo(restoredCharset(m), false, eol ?: LineEnding.LF, false, false, true)
+        else EncodingInfo(restoredCharset(m), m?.bom ?: false, eol ?: LineEnding.LF, false, false, true)
     /** Stable position of a tab across restarts: its file uri, or the id of its hot copy. */
     fun orderOf(keys: List<String>, key: String): Int = keys.indexOf(key).let { if (it < 0) Int.MAX_VALUE else it }
 
