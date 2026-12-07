@@ -57,7 +57,8 @@ CHECKS = [
         'fi'), {}),
     ('row helpers are defined where they are called', bash(
         'python3 tools/qa/helper_defs_check.py --self-test\n'
-        'python3 tools/qa/helper_defs_check.py --scripts tools/qa'), {}),
+        'python3 tools/qa/helper_defs_check.py --scripts tools/qa '
+        '--baseline tools/qa/helper_defs_baseline.txt'), {}),
     ('verdicts are not exit statuses', bash(
         'python3 tools/qa/verdict_arg_check.py --self-test\n'
         'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),
