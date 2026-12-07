@@ -35,8 +35,8 @@ argument for the census and for at least one row per screen that builds the real
 
 ## 6. A row that asserts on saved bytes proves the write first
 A row that reads back bytes the app is supposed to have written must first require evidence that the app wrote them:
-a typed marker present in those bytes, or the upload toast where the path has one (`Uploaded <name>`,
-MainActivity.kt:4554), and it reports NO-SIGNAL, never PASS, when the evidence is absent. Without that, the row
+a typed marker present in those bytes, or a value the app renders into a view that only the write can produce (the
+status line, below), and it reports NO-SIGNAL, never PASS, when the evidence is absent. Without that, the row
 cannot tell "wrote the wrong bytes" from "wrote nothing", because a save that arms the conflict guard
 (MainActivity.write:4576 for the local path, MainActivity.save:4535 and :4540 for the remote one) returns before it
 touches the file and leaves the fixture exactly in the state the row expects: F19's windows-1252 row
@@ -53,7 +53,8 @@ zero on a build where the command had run, which sent the F19 pair to NO-SIGNAL 
 and would have made the charset row pass on the build the fix replaced. What can be seen is the status line: it carries
 the charset and the line ending (`StatusLine.compact` through `EncodingTools.label`) and the dumps show it flipping
 `UTF-8  LF` to `UTF-8  CRLF` on the tap. Prefer a value the app renders into a view; a toast is a message to a person,
-not evidence for a script.
+not evidence for a script, and neither is the absence of one - a row asserting that no toast appeared is making a
+claim about something the dump never contained, in both directions.
 
 ## 7. A number in a comment states how it is reproduced
 A comment may state a number only if it also states how that number is reproduced, because a number without its
