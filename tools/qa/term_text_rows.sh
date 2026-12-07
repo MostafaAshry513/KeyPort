@@ -63,13 +63,19 @@ tt3_ok() { # terminal text  marker -> the marker is gone, the screen still holds
   # true for the wrong reason. This is the row that replaced HF5, whose old form passed on a dump with no terminal text.
   { [ "$(t_count "$1")" -ge 1 ] && [ "$(t_occ "$1" "$2")" = 0 ] && [ "$(t_occ "$1" unknown)" = 0 ] \
     && [ "$(t_occ "$1" 'not found')" = 0 ] && [ "$(t_occ "$1" 'command not')" = 0 ]; } && echo 1 || echo 0; }
-tt4_ok() { # terminal text -> the public key was printed exactly twice
+tt4_ok() { # terminal text -> THIS dump holds exactly one key print
   # Counted on 'Public key (copied)', the header line showKey prints once per invocation, NOT on 'ssh-rsa'. The key is
   # ~700 chars, about nine wrapped rows, so two prints overflow a 24-row screen and the first print's 'ssh-rsa' prefix
   # scrolls away while its body stays: counting the prefix counted 1 on a build that had printed the key twice (run
   # 47713520357, n4.xml). The header line is short, appears once per print, and stays on screen. A counter has to be
   # something that is still there when the row looks.
-  { [ "$(t_occ "$1" 'Public key (copied)')" = 2 ]; } && echo 1 || echo 0; }
+  #
+  # ONE, NOT TWO, SINCE THE ROW TAKES TWO DUMPS: the screen is cleared before each key, so a correct build shows one
+  # header in each dump and the "twice" is the conjunction over the two of them. This predicate kept asking for two in
+  # one dump and so kept TXT4 red on every run after the split (47723039271, 47725381462, 47727432798) while the
+  # evidence cell printed the right numbers beside it. A dump with two headers now means the clear between the keys did
+  # not happen, which is a real failure and not a pass.
+  { [ "$(t_occ "$1" 'Public key (copied)')" = 1 ]; } && echo 1 || echo 0; }
 tt4_live() { # terminal text -> the pane answered as a shell, not as the toy prompt
   # The defect TXT4 was built around: before the fix, `key` ended the session and the second `key` went to the toy
   # prompt, which answers "Unknown command: key. Type help." That string is the signature of a dead session, and it is
