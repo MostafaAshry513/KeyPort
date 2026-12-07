@@ -55,7 +55,10 @@ import sys
 import tempfile
 import textwrap
 
-ENTRIES_RE = re.compile(r'^(\s*)entries\s*=\s*\[')
+# The matrix lives in tools/qa/control_matrix.py, where the list is a module constant; the workflow's own inline
+# `entries = [` form is still read, because a workflow may carry one and a parser that stops seeing the old shape
+# would silently stop checking the entries it used to check.
+ENTRIES_RE = re.compile(r'^(\s*)(?:ENTRIES|entries)\s*=\s*\[')
 
 
 def _depth_delta(line):
@@ -236,7 +239,7 @@ def selftest():
             full = os.path.join(d, name)
             os.makedirs(os.path.dirname(full), exist_ok=True)
             open(full, 'w', encoding='utf-8').write(text)
-            if name.endswith('.yml'):
+            if name.endswith('.yml') or name.endswith('control_matrix.py'):
                 paths.append(full)
         if root:
             for rel in root:
@@ -283,6 +286,11 @@ def selftest():
     # 4. an entries block the lint cannot read is a defect, not a pass
     rc, out = run({'w.yml': 'entries = [\n  (\'a\', \n]\n'})
     cases.append(('an unreadable entries block is red', rc == 1 and 'does not read' in out, out))
+
+    # 4b. the entries block lives in the control matrix now, and it is still read: a ref whose files are absent is a
+    #     hold, not "reached nothing".
+    rc, out = run({'control_matrix.py': "ENTRIES = [\n  ('rows.sh', '', '', '', 'br', 'green:1'),\n]\n"})
+    cases.append(('an entries block in the control matrix is read', rc == 0 and 'hold' in out, out))
 
     # 5. an empty entries block is red
     rc, out = run({'w.yml': 'entries = [\n]\n'})
@@ -337,6 +345,13 @@ def main(argv):
         root = args[i + 1]
         del args[i:i + 2]
     paths = args or sorted(glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml'))
+    if not args:
+        # The control matrix moved out of the workflow and into a script, and it is still the thing this lint is
+        # about: reading only the workflows found no entries at all and said so ("the parser is looking at nothing"),
+        # which is the right alarm and the wrong subject.
+        matrix = os.path.join('tools', 'qa', 'control_matrix.py')
+        if os.path.exists(matrix):
+            paths.append(matrix)
     if not paths:
         print('ref_lint: no workflow files found; a lint that reads nothing is not a pass')
         return 2
