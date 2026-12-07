@@ -178,7 +178,6 @@ object AtomicUpload {
     }
 }
 
-/** Another app changed the file since we read it. Providers without a modified time report 0 and are never in conflict. */
 /**
  * The hash a save records, and what it is a hash OF: the bytes that went to the file, after the charset and BOM
  * decisions. Hashing the in-memory text instead would record a value that can never match a file whose bytes differ
@@ -199,8 +198,6 @@ object ContentHash {
 }
 
 object ExternalChange {
-    fun conflict(recorded: Long, current: Long): Boolean = recorded > 0 && current > 0 && recorded != current
-
     /**
      * What a save should do about the file on disk, decided from the file's own bytes rather than from a timestamp
      * the app does not control.

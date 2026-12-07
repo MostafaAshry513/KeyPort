@@ -128,13 +128,6 @@ class AtomicUploadTest {
         val f = Fake(); AtomicUpload.write(f, "/n.py", "x".toByteArray(), "s")
         assertEquals(mapOf("/n.py" to "x"), f.files)
     }
-
-    @Test fun externalChangeRule() {
-        assertTrue(ExternalChange.conflict(1000, 2000))
-        assertFalse(ExternalChange.conflict(1000, 1000))
-        assertFalse("unknown recorded time never blocks", ExternalChange.conflict(0, 2000))
-        assertFalse("provider without modified time never blocks", ExternalChange.conflict(1000, 0))
-    }
 }
 
 class FreshTest {
