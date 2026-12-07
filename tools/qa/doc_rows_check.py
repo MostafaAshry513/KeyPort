@@ -33,7 +33,13 @@ DECL = re.compile(r"(?<![A-Za-z0-9_.$-])(?:resn|resm|res|row)\s+([A-Za-z0-9_.\-]
 # fixtures look like rows, which is exactly why it must be declared: counted as population it inflates every number a
 # reader takes from this tool, and dropped silently it becomes a hole nobody can see. The script says which ids are its
 # fixtures in one comment line, this tool excludes them from that script and PRINTS how many it skipped and which.
+# TWO RULES make that declaration a fact rather than a promise, because a skip is only as good as the person who last
+# checked it. A list is honoured in a *_selftest.sh and nowhere else: in a row script one comment line would remove real
+# rows from the population. And inside a self-test it covers only the declarations the self-test GENERATES - the rows it
+# writes into a harness it then runs (a heredoc). A declaration of the same id in the self-test's own body is a row of
+# that self-test, so the skip would hide a real row. Both are defects, printed and fatal, never silent skips.
 FIXTURE = re.compile(r'^\s*#\s*qa-fixtures:\s*(.+)$')
+HEREDOC = re.compile(r'<<(-?)\s*([\'\"]?)([A-Za-z_][A-Za-z0-9_]*)\2')
 NOT_IDS = {'NONE', 'MANUAL', 'PASS', 'FAIL', 'MOVED', 'TODO', 'TBD', 'NA'}
 
 
@@ -90,23 +96,68 @@ MUT = re.compile(r'mutations/([A-Za-z0-9_.\-]+\.patch)')
 GUARD = re.compile(r'\$\{([A-Z][A-Z0-9_]+):-0\}')
 
 
+def heredoc_ranges(lines):
+    """(first, last) 1-based line numbers of the text inside each heredoc.
+
+    A fixture row is generated text: a self-test writes it into a harness it then runs, and that is the difference
+    between a declaration a script makes about itself and one it generates for another program. A heredoc whose
+    terminator never appears is ignored rather than swallowing the rest of the file."""
+    out = []
+    i = 0
+    while i < len(lines):
+        m = HEREDOC.search(lines[i])
+        if not m:
+            i += 1
+            continue
+        dash, word = m.group(1) == '-', m.group(3)
+        j = i + 1
+        while j < len(lines):
+            body = lines[j].lstrip('\t') if dash else lines[j]
+            if body.rstrip() == word:
+                break
+            j += 1
+        if j >= len(lines):
+            i += 1
+            continue
+        out.append((i + 2, j))          # 1-based; the terminator line is not part of the text
+        i = j + 1
+    return out
+
+
 def script_rows(root):
     """Every declaration with what it is: asserting (res), manual (resm), control (row/CTRL ids), and the
     mutation or guard the same script hangs it on. Fixture ids a script declares for itself are left out and
-    returned separately, so a caller can print the population it excluded instead of quietly shrinking it."""
+    returned separately, so a caller can print the population it excluded instead of quietly shrinking it.
+    A fixture list that is not allowed to be one comes back in the third list as a defect, never as a skip."""
     out = {}
     skipped = []
+    defects = []
     for dirpath, _, files in os.walk(root):
         for f in sorted(files):
             if not f.endswith('.sh'):
                 continue
             p = os.path.join(dirpath, f)
+            rel = os.path.relpath(p, root)
             lines = open(p, errors='ignore').read().split('\n')
+            hd = heredoc_ranges(lines)
+
+            def generated(ln):
+                return any(a <= ln <= b for a, b in hd)
+
             fixtures = set()
-            for l in lines:
+            decl_line = 0
+            for ln, l in enumerate(lines, 1):
                 m = FIXTURE.match(l)
                 if m:
+                    decl_line = decl_line or ln
                     fixtures.update(t for t in re.split(r'[\s,]+', m.group(1)) if t)
+            # RULE 1: honoured in a self-test only. Anywhere else the list is a defect and nothing is skipped, so
+            # the rows it named stay in the population and the build says why.
+            if fixtures and not f.endswith('_selftest.sh'):
+                defects.append({'script': rel, 'line': decl_line, 'id': ' '.join(sorted(fixtures)),
+                                'why': 'a # qa-fixtures: list is only honoured in a *_selftest.sh; in %s it would '
+                                       'remove real rows from the population, so it is a defect and nothing is skipped' % f})
+                fixtures = set()
             muts = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in MUT.finditer(l)]
             guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
             for ln, line in enumerate(lines, 1):
@@ -123,7 +174,14 @@ def script_rows(root):
                     if not i:
                         continue
                     if i in fixtures:
-                        skipped.append({'id': i, 'script': os.path.relpath(p, root), 'line': ln})
+                        # RULE 2: only the generated declarations are the fixture. One in the self-test's own
+                        # body is a row of that self-test, and skipping it would hide a real row.
+                        if generated(ln):
+                            skipped.append({'id': i, 'script': rel, 'line': ln})
+                        else:
+                            defects.append({'script': rel, 'line': ln, 'id': i,
+                                            'why': 'this script declares the id for real in its own body as well as '
+                                                   'listing it as a fixture, so the skip would hide the real row'})
                         continue
                     call = re.match(r'(res|resm|row)$', line[max(0, m.start() - 4):m.start()].strip()) if False else None
                     kind = 'asserting'
@@ -140,7 +198,17 @@ def script_rows(root):
                         'script': os.path.relpath(p, root), 'line': ln, 'kind': kind,
                         'mutation': near_mut[-1][1] if near_mut else '',
                         'guard': near_grd[-1][1] if near_grd else ''})
-    return out, skipped
+    return out, skipped, defects
+
+
+def print_defects(defects):
+    """The declarations that were NOT allowed to be skips. Printed whenever they exist, and they fail the run:
+    a skip the tool cannot stand behind is the hole this whole check exists to close."""
+    if not defects:
+        return
+    print('fixture declarations that are defects, not skips: %d' % len(defects))
+    for d in defects:
+        print('  %-18s %s:%d %s' % (d['id'], d['script'], d['line'], d['why']))
 
 
 def describe_fixtures(fixtures):
@@ -201,14 +269,15 @@ def main():
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
     if a.emit_index:                     # generating the index needs the scripts only, not a doc
-        srows, fixtures = script_rows(a.scripts)
+        srows, fixtures, defects = script_rows(a.scripts)
         open(a.emit_index, 'w').write(render_index(srows))
         print('wrote %s: %d rows, %d manual, %d control'
               % (a.emit_index, len(srows),
                  sum(1 for v in srows.values() for d in v if d['kind'] == 'manual'),
                  sum(1 for v in srows.values() for d in v if d['kind'] == 'control')))
+        print_defects(defects)
         print('fixtures skipped: %d%s' % (len(fixtures), describe_fixtures(fixtures)))
-        return 0
+        return 1 if defects else 0
     docs = a.doc or ['QA_MATRIX.md']
     doc, per_doc = {}, {}
     for d in docs:
@@ -218,7 +287,7 @@ def main():
         per_doc[d] = got
         for k, v in got.items():
             doc.setdefault(k, []).extend(v)
-    srows, fixtures = script_rows(a.scripts)
+    srows, fixtures, defects = script_rows(a.scripts)
     rows = {k: ['%s:%d' % (d['script'], d['line']) for d in v] for k, v in srows.items()}
     inv = inventory_ids(a.inventory)
     idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')
@@ -239,7 +308,7 @@ def main():
     res = {
         'doc_ids': len(doc), 'script_rows': len(rows), 'inventory_ids': len(inv),
         'doc_ids_with_no_row': missing_in_scripts, 'rows_in_no_doc': unlisted,
-        'fixtures_skipped': len(fixtures), 'fixtures': fixtures,
+        'fixtures_skipped': len(fixtures), 'fixtures': fixtures, 'fixture_defects': defects,
     }
     if a.json:
         print(json.dumps(res, indent=1)); 
@@ -256,9 +325,11 @@ def main():
                 print('  %-22s %s' % (k, ', '.join(rows[k][:2])))
         # Always printed, including zero: a skip count that only appears when it is non-zero cannot be told from a
         # run of an older tool, and this number is the difference between a population and a population with a hole.
+        print_defects(defects)
         print('fixtures skipped: %d%s' % (len(fixtures), describe_fixtures(fixtures)))
         print('note: names only. Reachability, whether a row can fail, and whether it ever ran are not checked here.')
     bad = 0
+    if defects: bad = 1     # a skip the tool cannot stand behind is a defect in any direction
     if a.direction in ('both', 'doc') and missing_in_scripts: bad = 1
     if a.direction in ('both', 'rows') and unlisted: bad = 1
     if stale: bad = 1   # a committed generated file that disagrees with the scripts is stale in any direction

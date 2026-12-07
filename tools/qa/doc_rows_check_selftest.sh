@@ -56,21 +56,43 @@ printf 'res AB01 "d" 1 "e"\nres AB02 "d" 1 "e"\n' > "$d/rows.sh"
 ck "padded range: the missing member fails the doc" 1 "$(run "$d" doc)"
 ck "padded range: AB03 is the one named" 0 "$(named AB03)"
 
-# fixture 6: a script that declares its own fixture ids is not counted as population, and the skip is printed
+# fixture 6: a self-test that GENERATES its fixture rows is not counted as population, and the skip is printed.
+# The generated script is built with printf rather than a heredoc here, because this file is itself scanned: a
+# literal `# qa-fixtures:` line at column 0 in it would be read as this self-test's own declaration.
 d=$OUT/fixtures; mkdir -p "$d"
 printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | REALROW |\n' > "$d/doc.md"
-printf '# qa-fixtures: FAKE1\nres REALROW "d" 1 "e"\nres FAKE1 "d" 1 "e"\n' > "$d/rows.sh"
-ck "declared fixture: rows direction is clean" 0 "$(run "$d" rows)"
-ck "declared fixture: the skip is counted and printed" 0 "$(grep -q 'fixtures skipped: 1' "$OUT/last.txt"; echo $?)"
-ck "declared fixture: the id is named in the skip line" 0 "$(named FAKE1)"
+printf '# qa-fixtures: FAKE1\ncat > "$tmp/harness.sh" <<H\nres REALROW "d" 1 "e"\nres FAKE1 "d" 1 "e"\nH\n' > "$d/rows_selftest.sh"
+ck "generated fixture: rows direction is clean" 0 "$(run "$d" rows)"
+ck "generated fixture: the skip is counted and printed" 0 "$(grep -q 'fixtures skipped: 1' "$OUT/last.txt"; echo $?)"
+ck "generated fixture: the id is named in the skip line" 0 "$(named FAKE1)"
+ck "generated fixture: no defect is reported" 0 "$(grep -q 'defects, not skips' "$OUT/last.txt" && echo 1 || echo 0)"
 
 # fixture 7: the same script with the declaration removed must go red - otherwise the marker is decoration
 d=$OUT/nofixtures; mkdir -p "$d"
 printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | REALROW |\n' > "$d/doc.md"
-printf 'res REALROW "d" 1 "e"\nres FAKE1 "d" 1 "e"\n' > "$d/rows.sh"
+printf 'cat > "$tmp/harness.sh" <<H\nres REALROW "d" 1 "e"\nres FAKE1 "d" 1 "e"\nH\n' > "$d/rows_selftest.sh"
 ck "undeclared fixture: the row is counted again" 1 "$(run "$d" rows)"
 ck "undeclared fixture: it is named as unlisted" 0 "$(named FAKE1)"
 ck "undeclared fixture: nothing is reported as skipped" 0 "$(grep -q 'fixtures skipped: 0' "$OUT/last.txt"; echo $?)"
+
+# fixture 8: RULE 1. A row script may not declare fixtures at all - one comment line there would take real rows out
+# of the population, which is the hole the declaration was meant to make visible rather than a licence to widen it.
+d=$OUT/proddecl; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | REALROW |\n' > "$d/doc.md"
+printf '# qa-fixtures: FAKE1\nres REALROW "d" 1 "e"\nres FAKE1 "d" 1 "e"\n' > "$d/rows.sh"
+ck "production script with a fixture list: exit" 1 "$(run "$d" rows)"
+ck "production script with a fixture list: it is a defect, not a skip" 0 "$(named 'only honoured in a')"
+ck "production script with a fixture list: nothing is skipped" 0 "$(grep -q 'fixtures skipped: 0' "$OUT/last.txt"; echo $?)"
+ck "production script with a fixture list: the id stays in the population" 0 "$(named 'named in no doc and no inventory: 1')"
+
+# fixture 9: RULE 2. Inside a self-test the list covers only what the self-test generates. An id it also declares in
+# its own body is a row of that self-test, so the skip would hide a real row.
+d=$OUT/selffordreal; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | REALROW |\n' > "$d/doc.md"
+printf '# qa-fixtures: F01\ncat > "$tmp/harness.sh" <<H\nres F01 "d" 1 "e"\nH\nres REALROW "d" 1 "e"\nres F01 "d" 1 "e"\n' > "$d/rows_selftest.sh"
+ck "selftest declaring a fixture id for real: exit" 1 "$(run "$d" rows)"
+ck "selftest declaring a fixture id for real: it is a defect" 0 "$(named 'declares the id for real')"
+ck "selftest declaring a fixture id for real: the generated one is still skipped" 0 "$(grep -q 'fixtures skipped: 1' "$OUT/last.txt"; echo $?)"
 
 echo
 echo "selftest: $PASS passed, $FAIL failed"
