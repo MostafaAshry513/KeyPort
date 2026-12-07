@@ -34,6 +34,27 @@ fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm cle
   for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
+imeup() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true'; }
+# The key's own bounds out of the uiautomator dump, never a hardcoded pixel: a layout or density change moves the
+# target instead of missing it. Prints the key's centre, or nothing when the dump has no node for that key.
+keyxy() { dump "$1" >/dev/null 2>&1
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); lab=sys.argv[2].strip().lower()
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not b: continue
+    vals=[v for v in (re.search(r' text="([^"]*)"',n), re.search(r'content-desc="([^"]*)"',n)) if v]
+    if any(v.group(1).strip().lower()==lab for v in vals):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# A row that measured nothing is MANUAL with the reason in front of the evidence, the shape control_assert.py counts
+# as NO-SIGNAL. A precondition that was never met is not the feature failing, and it is not a pass either.
+resn()  { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
 adb shell settings put global window_animation_scale 0
@@ -146,18 +167,43 @@ ctrl comma; sleep 2; shot PTY12-settings; texts a3 > "$OUT/a3.txt"
 grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
 res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
 
-# PTY13: typing while the Settings overlay is open must not reach the shell. PTY12-SETTINGS only proved the tab text appeared,
-# which is how a leak sat under a green row: the overlay draws over the pane while the IME can still be bound to it, so a command
-# typed there would run in the shell behind it. The pair below is the point - a negative row alone passes on a build where typing
-# does nothing at all, so PTY13-CTRL proves in the same run that the same command works when no overlay is open.
-rmf pty13a.txt; ctrl comma; sleep 2
-line "echo leak > /sdcard/Download/pty13a.txt"; sleep 2
-L13=$(rd pty13a.txt); printf '%s\n' "${L13:-<absent>}" > "$OUT/pty13a.txt"
-res PTY13 "typing while the Settings overlay is open leaves no file in the shell ('${L13:-absent}')" $([ -z "$L13" ] && echo 1 || echo 0) "/sdcard/Download/pty13a.txt; content in pty13a.txt"
+# PTY13: an IME commit while the Settings overlay is open must not reach the shell.
+# WHY THIS ROW IS NOT `input text`, and must never be "simplified" back to it. `adb shell input text` injects KeyEvents,
+# which the activity routes through dispatchKeyEvent; the guard lives on the pane's InputConnection.commitText
+# (TerminalPane.typeText), and that is the path a soft keyboard uses. So a row that types with adb never calls the guarded
+# function at all: the first control build, with `!showSettingsUi` deleted from ownsFocus, came back green on PTY13 and on
+# PTY13-CTRL, because the overlay consumed the injected keys and nothing ever reached typeText. This row taps the soft
+# keyboard's own key instead, so the character arrives as an IME commit, and the key's coordinates come from the
+# uiautomator dump of the keyboard view so a layout or density change moves the target instead of missing it.
+# THE SHAPE, and why it is not a pure negative. A letter typed at the end of an already-loaded line decides which file
+# that line creates:
+#   loaded: echo leak > /sdcard/Download/pty13a.txt     then the key 'z'     then Enter
+#   guard holds -> the 'z' is dropped -> the line runs as loaded   -> pty13a.txt
+#   guard gone  -> the 'z' lands      -> the line runs with a 'z'  -> pty13a.txtz
+# PTY13 demands pty13a.txt WITH the shell's own output in it, so it also proves the line ran, and PTY13-CTRL taps the same
+# key with no overlay open and demands pty13a.txtz, so a tap that missed the key cannot make PTY13 pass by doing nothing.
+rmf pty13a.txt pty13a.txtz; fresh clear; ctrl j; sleep 3
+txt "echo leak > /sdcard/Download/pty13a.txt"; sleep 1
+ctrl comma; sleep 2
+K13=$(keyxy k13 z); IU=$(imeup && echo up || echo down)
+W13=$(grep -o 'package="[^"]*"' "$OUT/k13.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+if [ "$IU" != up ] || [ -z "$K13" ]; then
+  resn PTY13 "an IME commit while the Settings overlay is open does not reach the shell" "the soft keyboard was ${IU} and the 'z' key ${K13:+was at $K13}${K13:-was not in the uiautomator dump} (windows in dump: ${W13:-none}), so the IME path was never exercised"
+else
+  adb shell input tap $K13; sleep 1; key esc; sleep 1; key enter; sleep 2
+  A13=$(rd pty13a.txt); Z13=$(rd pty13a.txtz)
+  res PTY13 "an IME key tapped while the Settings overlay is open does not reach the shell (pty13a.txt '${A13:-absent}', pty13a.txtz '${Z13:-absent}', key at $K13)" $([ "$A13" = leak ] && [ -z "$Z13" ] && echo 1 || echo 0) "key at $K13, keyboard ${IU}, windows in dump: ${W13:-none}; files /sdcard/Download/pty13a.txt and pty13a.txtz"
+fi
 fresh clear; ctrl j; sleep 3
-rmf pty13b.txt; line "echo ok > /sdcard/Download/pty13b.txt"; sleep 2
-O13=$(rd pty13b.txt)
-res PTY13-CTRL "the same command with no overlay open runs ('${O13:-nothing}')" $([ "$O13" = ok ] && echo 1 || echo 0) "/sdcard/Download/pty13b.txt"
+rmf pty13a.txt pty13a.txtz; txt "echo leak > /sdcard/Download/pty13a.txt"; sleep 1
+K13C=$(keyxy k13c z); IUC=$(imeup && echo up || echo down)
+if [ "$IUC" != up ] || [ -z "$K13C" ]; then
+  resn PTY13-CTRL "the same IME key tap with no overlay open lands in the shell" "the soft keyboard was ${IUC} and the 'z' key ${K13C:+was at $K13C}${K13C:-was not in the uiautomator dump}, so the tap that PTY13 depends on was never made"
+else
+  adb shell input tap $K13C; sleep 1; key enter; sleep 2
+  C13=$(rd pty13a.txtz); C13A=$(rd pty13a.txt)
+  res PTY13-CTRL "the same IME key tap with no overlay open lands in the shell (pty13a.txtz '${C13:-absent}', pty13a.txt '${C13A:-absent}', key at $K13C)" $([ "$C13" = leak ] && echo 1 || echo 0) "key at $K13C, keyboard ${IUC}; files /sdcard/Download/pty13a.txtz and pty13a.txt"
+fi
 fresh clear; ctrl j; sleep 3; cshift e; sleep 1; shot PTY12-explorer
 resm PTY12-EXPLORER "Ctrl+Shift+E with the terminal focused moves focus to the file tree (judge PTY12-explorer.png: tree focused, explorer panel visible)" 1 "PTY12-explorer.png"
 # PTY12-KEEP: terminal-owned chords are not stolen: Ctrl+Shift+V still pastes into the shell (copy mode and close covered above and in PTY11)
