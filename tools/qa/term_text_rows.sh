@@ -76,7 +76,11 @@ tt4_live() { # terminal text -> the pane answered as a shell, not as the toy pro
   # what makes this row able to fail on the defect rather than only on a missing key.
   { [ "$(t_occ "$1" 'Unknown command')" = 0 ]; } && echo 1 || echo 0; }
 tt5_ok() { # terminal text  last  first -> the newest line is there, the oldest is not, and the node is screen-sized
-  { [ "$(t_count "$1")" -le 60 ] && [ "$(t_lines "$1" "$2")" = 1 ] && [ "$(t_lines "$1" "$3")" = 0 ]; } && echo 1 || echo 0; }
+  # COUNTED, NOT MATCHED WHOLE-LINE, for the same reason TXT4 is: a line's boundaries are the last thing to settle, so an
+  # exact-line match reads "absent" for a line that is on screen and glued to its neighbour. That cuts both ways here and
+  # the false green is the worse one: with t_lines, the oldest line glued onto another line counted as "scrolled away",
+  # which is the row's whole claim passing for a layout reason. t_occ cannot be fooled by where the breaks landed.
+  { [ "$(t_count "$1")" -le 60 ] && [ "$(t_occ "$1" "$2")" = 1 ] && [ "$(t_occ "$1" "$3")" = 0 ]; } && echo 1 || echo 0; }
 
 # The verdict of a whole run: 0 when the rows held, non-zero otherwise. A function so the self-test can feed it
 # results files it builds itself - the accounting is the one thing here no device run can test.
@@ -254,6 +258,11 @@ else res TXT5 "the node is the visible region, not the scrollback (${L} line(s),
 # ---- probe typed `echo KPN=$KP_N` and NOT ONE LINE of it reached the screen on run 47721483895, on a leg where the
 # ---- shell was demonstrably alive - not "KPN=2" and not even an empty "KPN=". So that probe measured the typing, not
 # ---- the shell. The marker is typed twice at most, and the second attempt is a retry for exactly that reason.
+# ---- CANDIDATE FINDING, NOT CHASED HERE (run 47723039271, n4c.xml): on the twin leg the node's text held the key print,
+# ---- the echoed `echo TXT4ALIVE` and its output as ONE line, padded to the right of the key, and a dump three seconds
+# ---- later had them on separate lines. Either the node lags the layout after a long wrapped print, or the emulator really
+# ---- held one un-terminated line at that instant - one snapshot cannot tell those apart. It is recorded because a screen
+# ---- reader would read that merged run; if a second run shows it, it is a question about the node rather than about a row.
 # ---- STILL LAST: a build without the fix is a build where every row after this one would be measuring a toy prompt.
 line "clear"; sleep 2; line "key"; sleep 6
 T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
