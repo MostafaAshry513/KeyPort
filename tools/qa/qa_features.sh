@@ -176,5 +176,6 @@ res EF19 "Ctrl+N twice gives 3 tabs (untitled nodes $N)" $([ "$N" -ge 3 ] && ech
 for i in 1 2; do ctrl w; sleep 0.8; done; texts e20 >/dev/null; N=$(grep -o 'untitled' "$OUT/e20.xml" | wc -l)
 res EF20 "Ctrl+W closes two of them (untitled nodes $N, expect 1; a dirty-close prompt would show instead)" $([ "$N" -ge 1 ] && [ "$N" -le 2 ] && echo 1 || echo 0) "e20.xml"
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
-if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
+# No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
+# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
 exit 0

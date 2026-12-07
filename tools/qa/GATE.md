@@ -299,6 +299,25 @@ regex it never used.
 The general form: two readers of the same format are a disagreement waiting for the night it matters. Find the one
 that exists before writing another, and import it rather than copying it - a copy is a second reader with a delay.
 
+## 20. A row script does not fail its own job on a FAIL row
+Eleven row scripts ended with `if grep -q "| FAIL |" "$OUT/results.md"; then ...; exit 1; fi`, and a twelfth form of it
+sat in `python_lsp_rows.sh` on the seam branch. On a green leg that line is redundant: `control_assert.py` already reds
+a green leg that carries a FAIL row, and it reds it naming the row rather than grepping the file. On a mutation leg it
+is fatal: the red row is the outcome the leg asks for, so the script kills its own job before the assert can judge
+whether the red was the right red. Run 47741286641 measured it on both seam legs - the expect was present (`red:1`), the
+mutation redded a row by design, the assert was satisfied, and the job went red anyway on "a row went red against this
+build". The script's gate failed the leg, not the expect.
+
+So the exit status says what the script measured and never what it judged:
+    0  the rows ran. A FAIL row is a result, not an exit code.
+    2  nothing was measured: NO-SIGNAL, INVALID, PRECONDITION, or a run with no PASS row at all.
+    1  the install guard only, which fires before any row is measured and writes its own FAIL row for the assert.
+
+The assert is the only judge of whether a red was the right red. `tools/qa/exit_gate_lint.py` keeps the exit from
+coming back in a new script, and its self-test proves it can go red. The same rule reaches the local walk: W14 in
+`gate_walk.sh` reads each regression script's ledger for a FAIL row instead of trusting its exit code, because after
+this cut a script with a red row exits 0.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix

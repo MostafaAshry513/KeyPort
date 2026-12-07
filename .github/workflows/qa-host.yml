@@ -45,6 +45,16 @@ jobs:
       - name: Ref lint self-test
         run: python3 tools/qa/ref_lint.py --self-test
 
+      # A script that fails its own job on a FAIL row cannot serve a mutation leg: the job dies at the script's exit
+      # before the assert can rule on whether the red was the right red (GATE 20, run 47741286641).
+      - name: No row script fails its own job on a FAIL row
+        run: python3 tools/qa/exit_gate_lint.py
+
+      # The lint's own control: a gate, a commented-out gate and a declared script missing from the tree must each
+      # come back red, or this is another check that cannot fail.
+      - name: Exit-gate lint self-test
+        run: python3 tools/qa/exit_gate_lint.py --self-test
+
       # The exit status is the gate's policy - PASS 0, FAIL 1, NO-SIGNAL 2, and 2 for a run of nothing but MANUAL
       # rows - and it had no fixture until a row came back NO-SIGNAL for the wrong reason. This runs the real tail of
       # run_f01_f22.sh against fixture result files, including a toast used as proof and a row whose precondition
