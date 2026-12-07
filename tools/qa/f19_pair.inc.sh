@@ -3,6 +3,9 @@
 # The body below is moved verbatim from run_f01_f22.sh: a control run and the shipped row must be the same code,
 # and a copy of a row proves nothing about the row that ships.
 f19_pair() {
+# Every dump below is this row's, so a failure line in $OUT/dump-stats.txt says row=F19 rather than naming a dump file
+# whose row the reader has to reconstruct.
+dump_row F19
 # F19 line endings, BOTH directions, through the Change-line-ending command - the only path that puts an ending in
 # the buffer. The two rows above open an LF buffer and save it, so encode behaves and this command's own silent
 # corruption (a CRLF buffer written as CR CR LF, a CRLF buffer written into an LF file with its CRs) is invisible
@@ -81,14 +84,18 @@ openfix() { # file  expected-state  dump-suffix
   else
     saf_open "$1" 4; adb shell input tap 400 700; sleep 1
   fi
-  dump "e19f$3" >/dev/null; local st; st=$(EOLSTATE "$OUT/e19f$3.xml")
+  # A dump that cannot be certified is not "the fixture was not open": it is a screen nobody read. It says DUMPFAIL so
+  # the row reports the dump and the reason it gave, not the file it was supposed to be showing.
+  if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL 0"; DUMPWHY=$(dump_reason); return; fi
+  local st; st=$(EOLSTATE "$OUT/e19f$3.xml")
   if [ "$st" != "$2" ]; then
     r=1
     tapt "anr$3" 'Wait|Close app' >/dev/null 2>&1 || true
     adb shell am force-stop com.google.android.documentsui >/dev/null 2>&1 || true
     sleep 2
     saf_open "$1" 4; adb shell input tap 400 700; sleep 1
-    dump "e19f$3" >/dev/null; st=$(EOLSTATE "$OUT/e19f$3.xml")
+    if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL 0"; DUMPWHY=$(dump_reason); return; fi
+    st=$(EOLSTATE "$OUT/e19f$3.xml")
   fi
   echo "$st $r"
 }
@@ -113,12 +120,16 @@ cshift p; sleep 2; txt "line endings"; sleep 2
 # it. The first version read e19p.xml before tapt had written it and recorded NONE on every leg of run 47718616438.
 tapt e19p 'Edit: Line Endings -> CRLF'; TAPOK=$?
 EOLB=$(EOLSTATUS "$OUT/e19p.xml"); EOLA=NONE
-[ "$TAPOK" = 0 ] && { sleep 1; dump e19t >/dev/null; EOLA=$(EOLSTATUS "$OUT/e19t.xml"); }
+DUMPT=0; [ "$TAPOK" = 0 ] && { sleep 1; dump e19t >/dev/null || DUMPT=1; EOLA=$(EOLSTATUS "$OUT/e19t.xml"); }
 CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.txt)
 if [ "$LFPRE" != "3 0 0" ]; then
   resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
 elif [ "$FSTATE" != "LF" ]; then
-  resn F19 "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing; open retries: $FRETRY)" "e19f.xml e19p.xml"
+  resn F19 "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY)" "e19f.xml e19p.xml"
+elif [ "$TAPOK" = 2 ]; then
+  resn F19 "not reached: the palette dump could not be certified, so the tap was never attempted ($(dump_reason))" "e19p.xml"
+elif [ "$DUMPT" = 1 ]; then
+  resn F19 "not reached: the dump after the palette tap could not be certified ($(dump_reason))" "e19t.xml"
 elif [ "$EOLA" != "CRLF" ]; then
   resn F19 "not reached: 'Edit: Line Endings -> CRLF' did not take (status line read '$EOLB' before the tap, '$EOLA' after; expect LF then CRLF)" "e19p.xml e19t.xml"
 elif [ "$LFZ" != "True" ]; then
@@ -132,12 +143,16 @@ FS2=$(openfix crlfr.txt CRLF 2); FSTATE2=${FS2% *}; FRETRY2=${FS2#* }
 cshift p; sleep 2; txt "line endings"; sleep 2
 tapt e19p2 'Edit: Line Endings -> LF'; TAPOK2=$?
 EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
-[ "$TAPOK2" = 0 ] && { sleep 1; dump e19t2 >/dev/null; EOLA2=$(EOLSTATUS "$OUT/e19t2.xml"); }
+DUMPT2=0; [ "$TAPOK2" = 0 ] && { sleep 1; dump e19t2 >/dev/null || DUMPT2=1; EOLA2=$(EOLSTATUS "$OUT/e19t2.xml"); }
 CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt)
 if [ "$CRPRE" != "0 2 2" ]; then
   resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
 elif [ "$FSTATE2" != "CRLF" ]; then
-  resn F19 "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, or NOSTATUS if the editor was not showing; open retries: $FRETRY2)" "e19f2.xml e19p2.xml"
+  resn F19 "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY2)" "e19f2.xml e19p2.xml"
+elif [ "$TAPOK2" = 2 ]; then
+  resn F19 "not reached: the palette dump could not be certified, so the tap was never attempted ($(dump_reason))" "e19p2.xml"
+elif [ "$DUMPT2" = 1 ]; then
+  resn F19 "not reached: the dump after the palette tap could not be certified ($(dump_reason))" "e19t2.xml"
 elif [ "$EOLA2" != "LF" ]; then
   resn F19 "not reached: 'Edit: Line Endings -> LF' did not take (status line read '$EOLB2' before the tap, '$EOLA2' after; expect CRLF then LF)" "e19p2.xml e19t2.xml"
 elif [ "$CRZ" != "True" ]; then
