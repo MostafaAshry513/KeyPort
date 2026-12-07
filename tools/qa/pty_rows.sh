@@ -45,9 +45,17 @@ adb shell settings put global animator_duration_scale 0
 # earlier launch wrote cannot pass it. An empty read after the mark is a FAIL, never 'nothing happened'.
 MARK=$(wc -l < "$OUT/logcat-full.txt")
 fresh clear
+# An ANR dialog from anything on the runner (the launcher hangs on this image) takes the first Ctrl+J and PTY0 then reads
+# 'header none' with nothing to show why: measured on run 47853042837, t0.xml was "Pixel Launcher isn't responding". So
+# dismiss any dialog and confirm the app is the foreground package before the chord, and print what was on screen if it
+# still is not.
+for i in 1 2 3; do tapt anr1 'Wait|Close app|OK' || break; sleep 2; done
+texts pre0 >/dev/null 2>&1
+PRE0=$(grep -o 'package="[^"]*"' "$OUT/pre0.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+if ! printf '%s' "$PRE0" | grep -q 'app.keyport.ide'; then adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; texts pre0 >/dev/null 2>&1; PRE0=$(grep -o 'package="[^"]*"' "$OUT/pre0.xml" 2>/dev/null | sort -u | tr '\n' ' '); fi
 ctrl j; sleep 3
 dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
-res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml"
+res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml; foreground before the chord: ${PRE0:-no dump}"
 
 # PTY0f: the handoff itself, not the command that follows it. Ctrl+J sets the app's focus state to TERMINAL; this asserts the
 # terminal view really took Android focus, and that it did so inside the 3000 ms a person needs before the first keystroke.
