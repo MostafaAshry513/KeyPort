@@ -99,6 +99,20 @@ def verdict(expect, rows):
             lines.append('::error::expected PRECONDITION on %s and got %s - the simulation did not apply, so this '
                          'leg proved nothing about the harness' % (name, status))
             return False, lines
+        # And the simulation the entry exports has to be the one the row honoured. A PRECONDITION row that no
+        # simulation produced is a starved host, not a guard being ignored, and on a starved host this expectation
+        # is satisfied by the very condition the mutation exists to break: the leg would green and say the harness
+        # works. This sits after the class check so a PASS row still reports the mutation, not the host.
+        want_sim = ''
+        for g in os.environ.get('GUARDS', '').split():
+            if g.startswith('ENV_SIM='):
+                want_sim = g
+                break
+        if want_sim and sim != want_sim:
+            lines.append('::error::this entry exports %s and the row does not show it was honoured (%s): a '
+                         'PRECONDITION row no simulation produced means the host was starved, so this leg did '
+                         'not prove the guard was ignored' % (want_sim, sim or 'none'))
+            return False, lines
         app = sorted({r for r, _s, _c, _e in rows if not r.startswith('ENV-')})
         if app:
             lines.append('::error::%d app row(s) were written on a leg whose harness never reached the subject (%s); '
@@ -396,6 +410,21 @@ def self_test():
     ok, ls = run('precondition:ENV-KVM', tbl(('A', 'PASS')))
     case('precondition:ENV-KVM reds when the ENV row was never written', (False, True),
          (ok, any('never wrote ENV-KVM' in l for l in ls)))
+
+    # The guard the entry declares has to be the one the row honoured. Without this the leg greens on a starved
+    # host, where the row is PRECONDITION for the host's reason rather than because the mutation ignored the guard.
+    _saved = os.environ.get('GUARDS')
+    os.environ['GUARDS'] = 'ENV_SIM=nokvm'
+    ok, ls = run('precondition:ENV-KVM', env_row)
+    case('a precondition leg greens when the declared guard is the one the row honoured', True, ok)
+    os.environ['GUARDS'] = 'ENV_SIM=noadb'
+    ok, ls = run('precondition:ENV-KVM', env_row)
+    case('and reds when the row honoured a different guard than the entry declares', (False, True),
+         (ok, any('did not prove the guard was ignored' in l for l in ls)))
+    if _saved is None:
+        del os.environ['GUARDS']
+    else:
+        os.environ['GUARDS'] = _saved
 
     bad = 0
     for name, want, got in cases:

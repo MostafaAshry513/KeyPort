@@ -355,7 +355,14 @@ instead of the measurement.
 `ENV_SIM=nokvm|noadb|noapp|nosshd` makes one check fail on purpose, and the row names the simulation it honoured. A
 leg where the variable was set and the row still reads PASS is a simulation that never reached the harness - the same
 defect one level up, which is why the matrix's `precondition:ENV-NAME` kind requires the named row to be classed
-PRECONDITION and not merely present. `tools/qa/mutations/env-guard-broken.patch` is that red leg, kept in the tree.
+PRECONDITION and not merely present. `tools/qa/mutations/env-guard-broken.patch` is that red leg, and since 2026-12-07 it is an entry rather than a
+fixture: `f19_pair_rows.sh` with that patch and `ENV_SIM=nokvm`, expecting `precondition:ENV-KVM`. It is red on every
+dispatch by design - on a healthy runner the broken guard lets the KVM check pass, no PRECONDITION row is written, and
+the assert says "the simulation did not apply". Two things keep it honest. `mutation_provenance.py` fails the leg
+before the build if the broken guard is not in the tree, because a leg whose mutation never arrived would otherwise
+be satisfied by the precondition it exists to break. And the assert compares the honoured simulation against the guard
+the entry exports: a PRECONDITION row no simulation produced is a starved host, and on a starved host the expectation
+would be met for the host's reason.
 
 The general form: when the instrument is missing, report the instrument. A verdict needs rows that all ran.
 
@@ -379,6 +386,26 @@ return 1, and a `res` call with no subject must write a NO-SIGNAL row that is no
 
 The general form: a row that cannot see its subject reports that, and a product is never redded for a harness that did
 not get there. This is GATE 22's reading one level down - report the instrument, not the build.
+## 24. What an expectation means, in one place
+An entry in `control_matrix.py` states what its leg must produce, and the forms are not readable from their names. This
+is the definition, and the one that has already been given wrong to agents once tonight: **the number after `red:`
+counts PASS rows, not FAIL rows.**
+
+- `green:N` - at least N rows PASS and no row FAILs. A leg with no PASS row reds: nothing measured.
+- `red:N` - at least one row FAILs **and** at least N rows still PASS. Both directions in one ledger: the FAIL proves
+  the mutation reached the row, the PASS proves the rest of the build still works. `red:1` is therefore the ordinary
+  mutation leg, not "one row may fail".
+- `red:0` - at least one row FAILs and **no** measured row may pass. It is not "a minimum of zero PASS rows", which
+  would be a weaker `red:1`; it is the shape of a leg whose only other row is MANUAL, and it still reds when nothing
+  failed ("no row went red - the mutation did not reach the row").
+- `rows:A=PASS,B=FAIL[,*=STATUS]` - named rows with the status each must have. A named row the run never writes is a
+  defect (a row that stopped existing), and an unnamed row may not FAIL unless the wildcard says otherwise.
+- `precondition:ENV-NAME` - ENV-NAME is present and classed PRECONDITION, the leg carries no app rows at all, and the
+  simulation the row honoured is the one the entry exports.
+
+The counts are over app rows; `ENV-` harness rows are printed beside them as `harness rows=N` and never satisfy a
+floor. A NO-SIGNAL row reds a red leg outright, because a row that measured nothing cannot be part of the proof that
+the mutation reached anything.
 
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
