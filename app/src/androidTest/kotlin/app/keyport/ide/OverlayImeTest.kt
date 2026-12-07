@@ -122,8 +122,8 @@ class OverlayImeTest {
      * label's centre: on this AVD one of the three is enough, and if none is, the failure carries the tree.
      */
     private fun openSettingsPanel(tag: String, baseline: Int): String {
-        val nodes = nodesMentioning("Settings")
-        if (nodes.isEmpty()) return "$tag: no node mentions Settings (root=${'$'}{findRootPackage()})"
+        val nodes = waitForNodes("Settings")
+        if (nodes.isEmpty()) return "$tag: no node mentions Settings (root=${findRootPackage()})"
         val log = StringBuilder()
         for ((label, n) in nodes.take(4)) log.append(" | ").append(describe(n))
         for ((_, n) in nodes.take(4)) {
@@ -149,6 +149,17 @@ class OverlayImeTest {
             }
         }
         return "$tag: none of the routes opened it; nodes:$log"
+    }
+
+    /** The a11y tree can be empty for a moment after the activity settles; wait for it rather than call it absent. */
+    private fun waitForNodes(needle: String): List<Pair<String, AccessibilityNodeInfo>> {
+        val deadline = SystemClock.uptimeMillis() + 15_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            val n = nodesMentioning(needle)
+            if (n.isNotEmpty()) return n
+            Thread.sleep(500)
+        }
+        return emptyList()
     }
 
     private fun findRootPackage(): String {
