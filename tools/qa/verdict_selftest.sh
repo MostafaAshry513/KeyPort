@@ -40,12 +40,27 @@ INC=tools/qa/proof.inc.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-start=$(grep -n '^# EXIT STATUS\.' "$SRC" | head -1 | cut -d: -f1)
+# The verdict tail lives in tools/qa/lib/exit_tail.inc.sh now, and the script ends by sourcing it. Follow the source
+# line rather than assuming the tail is still in the script: this test exists to read the tail that actually runs,
+# and where the tree keeps it is not the test's business. If neither file carries the marker, the test says so and
+# exits 2 - reaching nothing is not a pass.
+TAILSRC=$SRC
+if ! grep -q '^# EXIT STATUS\.' "$TAILSRC"; then
+  # Every include the script sources, in order, and the one that carries the marker wins. The first include is not
+  # necessarily the tail: the harness rows are sourced near the top, so picking the first source line by position
+  # reads a file that never had a verdict in it.
+  TAILSRC=''
+  for inc in $(sed -n 's|^\. "\$(cd "\$(dirname "\$0")" && pwd)/lib/\([A-Za-z0-9_.-]*\)"$|tools/qa/lib/\1|p' "$SRC"); do
+    [ -f "$inc" ] && grep -q '^# EXIT STATUS\.' "$inc" && { TAILSRC=$inc; break; }
+  done
+  [ -n "$TAILSRC" ] || TAILSRC=$SRC
+fi
+start=$(grep -n '^# EXIT STATUS\.' "$TAILSRC" | head -1 | cut -d: -f1)
 if [ -z "${start:-}" ]; then
-  echo "verdict_selftest: no '# EXIT STATUS.' marker in $SRC; the tail this test exists for was not found"
+  echo "verdict_selftest: no '# EXIT STATUS.' marker in $SRC nor in the include it sources (${TAILSRC}); the tail this test exists for was not found"
   exit 2
 fi
-tail -n +"$start" "$SRC" > "$tmp/gate.sh"
+tail -n +"$start" "$TAILSRC" > "$tmp/gate.sh"
 if ! grep -q '^exit 0' "$tmp/gate.sh"; then
   echo "verdict_selftest: the extracted tail does not end in 'exit 0'; extraction is broken"
   exit 2
@@ -107,6 +122,15 @@ check 'a FAIL row no longer fails the script (the assert is the judge)' '[ "$rc"
 assert_rc() { python3 tools/qa/control_assert.py --results "$tmp/$1/results.md" --expect "$2" > "$tmp/$1/assert.txt" 2>&1; echo $?; }
 check 'the same ledger is still red at the assert on a green leg' '[ "$(assert_rc fail green:1)" != 0 ]' fail
 check 'and the same ledger passes at the assert on a mutation leg' '[ "$(assert_rc fail red:1)" = 0 ]' fail
+
+# A ledger of nothing but FAIL rows. The tail exits 2 on it, and that is right rather than the old gate surviving:
+# red:N means the mutation redded rows a healthy build passes, and with no PASS row there is no contrast to measure -
+# a leg whose every row is red cannot tell a mutation that did its job from a build that was broken for some other
+# reason. "Invalid, nothing measured" is the honest answer, and this case pins it so the next person does not read
+# exit 2 as an accident.
+case_dir failonly; row failonly t_fail;  gate failonly
+check 'a ledger of nothing but FAIL rows exits 2: no PASS row means no contrast, so nothing was measured' \
+      '[ "$rc" = 2 ] && grep -q "contains no PASS row" "$tmp/failonly/out.txt"' failonly
 
 case_dir nosig;    row nosig t_nosignal; gate nosig
 check 'a NO-SIGNAL row exits 2 and carries its reason' '[ "$rc" = 2 ] && grep -q "PRECONDITION NOT ESTABLISHED" "$tmp/nosig/out.txt"' nosig

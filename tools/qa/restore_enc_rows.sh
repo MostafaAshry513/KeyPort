@@ -478,15 +478,4 @@ fi
 
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
-# No exit on a FAIL row: a script that fails its own job here cannot serve a mutation leg, where a FAIL row is
-# the expected outcome, and the assert (control_assert.py) is the only judge of whether a red was the right red.
-# An INVALID row is the same family as NO-SIGNAL one layer out: the row ran, but its screen was never obtained, so it
-# measured nothing. It must never pass a run, and it gets its own message because "the device never gave a screen" and
-# "a condition was never seen" send a reader to different places. This tail is a copy of run_f01_f22.sh's, so the class
-# is added in both or the two disagree - which is how a run with a hole in it goes green.
-bad=0
-if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
-if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
-[ "$bad" = 0 ] || exit 2
-if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi
-exit 0
+. "$(cd "$(dirname "$0")" && pwd)/lib/exit_tail.inc.sh"

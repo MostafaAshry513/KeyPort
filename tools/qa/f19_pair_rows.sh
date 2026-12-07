@@ -9,6 +9,12 @@ adb wait-for-device
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
+# The harness rows: a leg that cannot reach the device measures the host, not the build, and a starved host that
+# reports its missing rows as a shortfall reads like a product failure. ENV-KVM and ENV-ADB are the same check in
+# every leg. ENV-APP needs that script's own status line, so it is wired in restore_enc_rows.sh only for now;
+# ENV-SSHD belongs to the legs that drive a host sshd (run_f01_f22.sh, restore_enc_rows.sh).
+. "$(cd "$(dirname "$0")" && pwd)/lib/env_precondition.inc.sh"
+env_precondition kvm adb || { kill $LCPID 2>/dev/null; exit 2; }
 CTRL=113; SHIFT=59; ALT=57
 declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [comma]=55 [period]=56 [slash]=76 [grave]=68 [tab]=61 [enter]=66 [esc]=111 [del]=67 [equals]=70 [minus]=69 [bsl]=73 [1]=8 [2]=9 [up]=19 [down]=20)
 ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }

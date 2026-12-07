@@ -189,6 +189,16 @@ PYX
 texts w12c >/dev/null; ARN=$(nodes w12c 'مرحبا')
 res W12-ARABIC-SAVED "after an edit and Ctrl+S through the app the device copy of gate.py still holds the Arabic line with exactly the bytes d9 85 d8 b1 d8 ad d8 a8 d8 a7 as its own line ($AR such lines, expect 1) and the editor tree shows the word ($ARN nodes, expect 1+)" $([ "${AR:-0}" = 1 ] && [ "${ARN:-0}" -ge 1 ] && echo 1 || echo 0) "dev-gate.py w12c.xml W12-arabic.png"
 
+# The ledger is the judge, not the exit code: after GATE 20 a script with a FAIL row exits 0, so trusting rc alone
+# would turn a red regression green. One function rather than two tests inline, so the judgement can be driven without
+# a device - tools/qa/gate_walk_selftest.sh reads it out of this file and the case that matters is a FAIL row on a
+# script that exited 0.
+reg_verdict() { # FAIL count, exit status -> 0 when that script is green
+  [ "${2:-0}" = 0 ] || return 1
+  [ "${1:-0}" = 0 ] || return 1
+  return 0
+}
+
 if [ -z "$GATE_WALK_ONLY" ]; then
 if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
   bash "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap" > "$OUT/gap.log" 2>&1; GRC=$?
@@ -205,10 +215,7 @@ for s in $SCRIPTS; do
   bash "$(dirname "$0")/$s" "$APK" "$OUT/reg-${s%.sh}" > "$OUT/reg-${s%.sh}.log" 2>&1; rc=$?
   P=$(grep -c '| PASS |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null); F=$(grep -c '| FAIL |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null)
   REGSUM="$REGSUM ${s%.sh}:${P:-0}/${F:-0}"
-  [ "$rc" = 0 ] || REGRC=1
-  # The ledger is the judge, not the exit code: after GATE 20 a script with a FAIL row exits 0, so trusting rc here
-  # would turn a red regression green.
-  [ "${F:-0}" = 0 ] || REGRC=1
+  reg_verdict "${F:-0}" "$rc" || REGRC=1
 done
 res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM)" $([ "$REGRC" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log"
 else
