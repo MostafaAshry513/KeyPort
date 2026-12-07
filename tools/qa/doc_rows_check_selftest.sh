@@ -56,6 +56,22 @@ printf 'res AB01 "d" 1 "e"\nres AB02 "d" 1 "e"\n' > "$d/rows.sh"
 ck "padded range: the missing member fails the doc" 1 "$(run "$d" doc)"
 ck "padded range: AB03 is the one named" 0 "$(named AB03)"
 
+# fixture 6: a script that declares its own fixture ids is not counted as population, and the skip is printed
+d=$OUT/fixtures; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | REALROW |\n' > "$d/doc.md"
+printf '# qa-fixtures: FAKE1\nres REALROW "d" 1 "e"\nres FAKE1 "d" 1 "e"\n' > "$d/rows.sh"
+ck "declared fixture: rows direction is clean" 0 "$(run "$d" rows)"
+ck "declared fixture: the skip is counted and printed" 0 "$(grep -q 'fixtures skipped: 1' "$OUT/last.txt"; echo $?)"
+ck "declared fixture: the id is named in the skip line" 0 "$(named FAKE1)"
+
+# fixture 7: the same script with the declaration removed must go red - otherwise the marker is decoration
+d=$OUT/nofixtures; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | REALROW |\n' > "$d/doc.md"
+printf 'res REALROW "d" 1 "e"\nres FAKE1 "d" 1 "e"\n' > "$d/rows.sh"
+ck "undeclared fixture: the row is counted again" 1 "$(run "$d" rows)"
+ck "undeclared fixture: it is named as unlisted" 0 "$(named FAKE1)"
+ck "undeclared fixture: nothing is reported as skipped" 0 "$(grep -q 'fixtures skipped: 0' "$OUT/last.txt"; echo $?)"
+
 echo
 echo "selftest: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ] || exit 1

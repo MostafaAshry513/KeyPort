@@ -176,9 +176,6 @@ when it is stale.
 | F01 | run_f01_f22.sh | 83 | asserting | - | - |
 | F01 | run_f01_f22.sh | 85 | asserting | - | - |
 | F01 | run_f01_f22.sh | 503 | asserting | - | - |
-| F01 | verdict_selftest.sh | 62 | asserting | - | - |
-| F01 | verdict_selftest.sh | 63 | asserting | - | - |
-| F01 | verdict_selftest.sh | 65 | manual | - | - |
 | F03 | run_f01_f22.sh | 475 | asserting | - | - |
 | F04 | run_f01_f22.sh | 95 | asserting | - | - |
 | F04 | run_f01_f22.sh | 420 | asserting | - | - |
@@ -243,10 +240,6 @@ when it is stale.
 | F19 | f19_pair.inc.sh | 161 | asserting | - | - |
 | F19 | run_f01_f22.sh | 436 | asserting | - | - |
 | F19 | run_f01_f22.sh | 442 | asserting | - | - |
-| F19 | verdict_selftest.sh | 64 | manual | - | - |
-| F19 | verdict_selftest.sh | 66 | manual | - | - |
-| F19 | verdict_selftest.sh | 67 | manual | - | - |
-| F19 | verdict_selftest.sh | 68 | asserting | - | - |
 | F20 | run_f01_f22.sh | 103 | asserting | - | - |
 | F20 | run_f01_f22.sh | 133 | asserting | - | - |
 | F20 | run_f01_f22.sh | 138 | asserting | - | - |

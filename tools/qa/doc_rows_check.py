@@ -29,6 +29,11 @@ ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 # A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
 # Anchoring at the start of the line missed 465 of the 975 declarations in this tree.
 DECL = re.compile(r"(?<![A-Za-z0-9_.$-])(?:resn|resm|res|row)\s+([A-Za-z0-9_.\-]+)")
+# A FIXTURE ROW is a row a test writes to exercise the verdict table, not a row of the product. It borrows a real id so the
+# fixtures look like rows, which is exactly why it must be declared: counted as population it inflates every number a
+# reader takes from this tool, and dropped silently it becomes a hole nobody can see. The script says which ids are its
+# fixtures in one comment line, this tool excludes them from that script and PRINTS how many it skipped and which.
+FIXTURE = re.compile(r'^\s*#\s*qa-fixtures:\s*(.+)$')
 NOT_IDS = {'NONE', 'MANUAL', 'PASS', 'FAIL', 'MOVED', 'TODO', 'TBD', 'NA'}
 
 
@@ -87,14 +92,21 @@ GUARD = re.compile(r'\$\{([A-Z][A-Z0-9_]+):-0\}')
 
 def script_rows(root):
     """Every declaration with what it is: asserting (res), manual (resm), control (row/CTRL ids), and the
-    mutation or guard the same script hangs it on."""
+    mutation or guard the same script hangs it on. Fixture ids a script declares for itself are left out and
+    returned separately, so a caller can print the population it excluded instead of quietly shrinking it."""
     out = {}
+    skipped = []
     for dirpath, _, files in os.walk(root):
         for f in sorted(files):
             if not f.endswith('.sh'):
                 continue
             p = os.path.join(dirpath, f)
             lines = open(p, errors='ignore').read().split('\n')
+            fixtures = set()
+            for l in lines:
+                m = FIXTURE.match(l)
+                if m:
+                    fixtures.update(t for t in re.split(r'[\s,]+', m.group(1)) if t)
             muts = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in MUT.finditer(l)]
             guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
             for ln, line in enumerate(lines, 1):
@@ -109,6 +121,9 @@ def script_rows(root):
                         continue
                     i = is_id(arg)
                     if not i:
+                        continue
+                    if i in fixtures:
+                        skipped.append({'id': i, 'script': os.path.relpath(p, root), 'line': ln})
                         continue
                     call = re.match(r'(res|resm|row)$', line[max(0, m.start() - 4):m.start()].strip()) if False else None
                     kind = 'asserting'
@@ -125,7 +140,13 @@ def script_rows(root):
                         'script': os.path.relpath(p, root), 'line': ln, 'kind': kind,
                         'mutation': near_mut[-1][1] if near_mut else '',
                         'guard': near_grd[-1][1] if near_grd else ''})
-    return out
+    return out, skipped
+
+
+def describe_fixtures(fixtures):
+    if not fixtures:
+        return ''
+    return ' (' + ', '.join('%s:%d %s' % (f['script'], f['line'], f['id']) for f in fixtures) + ')'
 
 
 def render_index(rows):
@@ -180,12 +201,13 @@ def main():
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
     if a.emit_index:                     # generating the index needs the scripts only, not a doc
-        srows = script_rows(a.scripts)
+        srows, fixtures = script_rows(a.scripts)
         open(a.emit_index, 'w').write(render_index(srows))
         print('wrote %s: %d rows, %d manual, %d control'
               % (a.emit_index, len(srows),
                  sum(1 for v in srows.values() for d in v if d['kind'] == 'manual'),
                  sum(1 for v in srows.values() for d in v if d['kind'] == 'control')))
+        print('fixtures skipped: %d%s' % (len(fixtures), describe_fixtures(fixtures)))
         return 0
     docs = a.doc or ['QA_MATRIX.md']
     doc, per_doc = {}, {}
@@ -196,7 +218,7 @@ def main():
         per_doc[d] = got
         for k, v in got.items():
             doc.setdefault(k, []).extend(v)
-    srows = script_rows(a.scripts)
+    srows, fixtures = script_rows(a.scripts)
     rows = {k: ['%s:%d' % (d['script'], d['line']) for d in v] for k, v in srows.items()}
     inv = inventory_ids(a.inventory)
     idx_path = a.index or os.path.join(a.scripts, 'ROW_INDEX.md')
@@ -217,6 +239,7 @@ def main():
     res = {
         'doc_ids': len(doc), 'script_rows': len(rows), 'inventory_ids': len(inv),
         'doc_ids_with_no_row': missing_in_scripts, 'rows_in_no_doc': unlisted,
+        'fixtures_skipped': len(fixtures), 'fixtures': fixtures,
     }
     if a.json:
         print(json.dumps(res, indent=1)); 
@@ -231,6 +254,9 @@ def main():
             print('script rows named in no doc%s: %d' % ('' if inv else ' and no inventory', len(unlisted)))
             for k in unlisted:
                 print('  %-22s %s' % (k, ', '.join(rows[k][:2])))
+        # Always printed, including zero: a skip count that only appears when it is non-zero cannot be told from a
+        # run of an older tool, and this number is the difference between a population and a population with a hole.
+        print('fixtures skipped: %d%s' % (len(fixtures), describe_fixtures(fixtures)))
         print('note: names only. Reachability, whether a row can fail, and whether it ever ran are not checked here.')
     bad = 0
     if a.direction in ('both', 'doc') and missing_in_scripts: bad = 1
