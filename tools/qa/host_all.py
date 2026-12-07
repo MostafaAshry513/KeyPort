@@ -58,6 +58,9 @@ CHECKS = [
     ('row helpers are defined where they are called', bash(
         'python3 tools/qa/helper_defs_check.py --self-test\n'
         'python3 tools/qa/helper_defs_check.py --scripts tools/qa'), {}),
+    ('verdicts are not exit statuses', bash(
+        'python3 tools/qa/verdict_arg_check.py --self-test\n'
+        'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),
     ('row population matches what the script declares', bash(
         'python3 tools/qa/row_population_check.py --self-test\n'
         'python3 tools/qa/row_population_check.py --list'), {}),

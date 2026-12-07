@@ -286,7 +286,12 @@ def inventory_ids(path):
     for ln, line in enumerate(open(path, errors='ignore'), 1):
         if not line.lstrip().startswith('|'):     # only table cells; header prose is not an id list
             continue
-        first = line.strip().strip('|').split('|')[0].strip()
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        # A table's header is not an id list: "| Row | Script | Line | ... |" made "Row" an id and the inventory
+        # read 644 against 643 script rows, a count wrong by one for a reason nobody would guess from the number.
+        if len(cells) > 1 and cells[0].lower() in ('row', 'rows') and cells[1].lower() in ('script', 'scripts'):
+            continue
+        first = cells[0]
         i = is_id(first)
         if i:
             out.setdefault(i, []).append('%s:%d' % (path, ln))

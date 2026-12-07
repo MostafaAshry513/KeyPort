@@ -51,6 +51,10 @@ resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
 # passing row FAIL and every failing row PASS: on 2026-12-07 all three R03 rows read inverted, R03-TABRENAME and
 # R03-EXPAND showing every printed fact satisfied with FAIL beside them. One conversion, named, used by all three.
 okflag() { [ "$1" = 0 ] && echo 1 || echo 0; }
+# The positive control for that conversion, run before any row: if okflag ever inverts, this script dies here
+# instead of writing three rows that read as honest failures. Nothing below can run past a wrong conversion.
+[ "$(okflag 0)" = 1 ] && [ "$(okflag 1)" = 0 ] || {
+  echo "R03 verdict conversion is inverted: okflag 0 -> '$(okflag 0)', okflag 1 -> '$(okflag 1)'"; exit 3; }
 res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
