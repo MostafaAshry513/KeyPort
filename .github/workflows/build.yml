@@ -416,7 +416,7 @@ jobs:
           # that cannot go red, and keeping it to hold the count steady is the same lie in the other direction. No
           # coverage is lost: decide's every branch is asserted in SaveGuardTest, including the two "never blocks"
           # cases this method used to hold.
-          EXPECTED_TESTS = 481
+          EXPECTED_TESTS = 482
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
