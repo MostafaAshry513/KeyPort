@@ -67,3 +67,12 @@ gate_walk W10/W13, pal_rail PALRAIL-ESC, r05 R05-SEL, preview_scale RESULT, tss 
 DTERM (case PASS/FAIL), term_text TXT-ROUTE/TXT5, term_probe's two, ux2 UX2-MENUSCROLL, split_rows'
 GIT-WRAP-PERF trio, debug_rows DBG1, r06 R06-FOCUS, and the three ids that emit the identical assertion
 twice (TXT4, DBG1, IME-MC).
+
+## One id that emits twice on purpose
+
+`F06-SSH` (run_f01_f22.sh:127 and :130) is the only id in that script with two emissions, and it stays that way. The
+two are the arms of an if/else on `$PUB`, so exactly one of them runs on any build: they are exclusive, not
+duplicated, and an exclusive pair cannot mask a failure, because the branch that did not run emits nothing to hide
+behind. Every other duplicate in the tree is either a fixture generator or a genuine repeat that the subject-id
+rename split; the generated counts section at the foot of QA_MATRIX.md keeps the per-feature numbers if that ever
+stops being true.
