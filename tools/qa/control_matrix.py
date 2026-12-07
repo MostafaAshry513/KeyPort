@@ -56,6 +56,14 @@ ENTRIES = [
     # dev E's re-cut (78efb32) adds PY2N, PY4C and PY6C and declares eleven, so the
     # commit that lands that branch moves this number to green:11 in the same commit.
     ('python_lsp_rows.sh', '', '', '', '', 'green:8'),
+    # THE REFUSAL PATH, AS A LEG. env-guard-broken makes the include ignore ENV_SIM, so on a healthy runner the KVM
+    # check passes, no PRECONDITION row is written and the assert must red with "the simulation did not apply" -
+    # which is the only way to show that a starved leg is refused instead of counted. Red on every dispatch by
+    # design. What stops it going green when the patch misses the tree is mutation_provenance.py, which fails the
+    # leg before the build if the broken guard is not in it: a precondition row that no simulation produced would
+    # otherwise satisfy the very expectation the mutation exists to break.
+    ('f19_pair_rows.sh', 'tools/qa/mutations/env-guard-broken.patch', 'ENV_SIM=nokvm', '', '',
+     'precondition:ENV-KVM'),
     # A count, not a named expectation. If this becomes rows:, the names are PY1..PY7:
     # main's inverting row() writes PY1-CTRL..PY7-CTRL and dev E's re-cut does not, so
     # the corrected spelling has to be pinned to the re-cut ref, or a name mismatch
@@ -190,8 +198,21 @@ def check(kept):
                 bad.append('%s carries a mutation and names no row that must FAIL; a mutated leg states which row '
                            'reds' % leg)
             continue
+        if kind == 'precondition':
+            # The refusal path as a leg. Its designed outcome is not a row going red, it is the assert refusing a
+            # ledger whose harness was starved - so it is the one shape where a mutated leg must NOT state red:N.
+            # The guard is what makes the leg mean anything: without ENV_SIM in the guards, the row would read
+            # PRECONDITION on a host that really had no /dev/kvm and the leg would pass for the host's reason
+            # rather than because the mutation ignored the simulation.
+            if not n.strip():
+                bad.append('%s states %r and names no row; a precondition leg names the row it expects classed '
+                           'PRECONDITION' % (leg, x))
+            elif not any(g.startswith('ENV_SIM=') for g in g.split()):
+                bad.append('%s states %r and exports no ENV_SIM guard; without a simulation the row can be '
+                           'PRECONDITION because the host is starved, which proves nothing about the guard' % (leg, x))
+            continue
         if kind not in ('green', 'red'):
-            bad.append('%s states %r; the kind is green, red or rows' % (leg, x))
+            bad.append('%s states %r; the kind is green, red, rows or precondition' % (leg, x))
         elif not n.isdigit():
             bad.append('%s states %r; the count after the colon is a number' % (leg, x))
         elif int(n) < 1 and kind != 'red':
@@ -233,7 +254,8 @@ def self_test():
     cases.append(defect_cases('a count that is not a number is refused',
                               [('rows.sh', '', '', '', '', 'green:two')], 'is a number'))
     cases.append(defect_cases('an unknown kind is refused',
-                              [('rows.sh', '', '', '', '', 'amber:1')], 'the kind is green, red or rows'))
+                              [('rows.sh', '', '', '', '', 'amber:1')],
+                              'the kind is green, red, rows or precondition'))
     cases.append(('a rows: expectation on a mutation leg passes when it names a FAIL',
                   ([], ), (check([('rows.sh', 'mutations/x.patch', 'X=1', '', '',
                                    'rows:A=PASS,B=FAIL')]), )))
@@ -255,6 +277,12 @@ def self_test():
     cases.append(('--skip-mutations drops only the mutation legs', (['a.sh'], ), ([e[0] for e in kept], )))
 
     # The live matrix parses, and every entry is a 6-tuple.
+    cases.append(('a precondition leg passes when it names a row and exports the simulation',
+                  ([], 0), (check([('rows.sh', 'mutations/x.patch', 'ENV_SIM=nokvm', '', '',
+                                    'precondition:ENV-KVM')]), 0)))
+    cases.append(defect_cases('a precondition leg with no ENV_SIM guard is refused',
+                              [('rows.sh', 'mutations/x.patch', '', '', '', 'precondition:ENV-KVM')],
+                              'exports no ENV_SIM guard'))
     cases.append(('every entry in the live matrix reads as six fields',
                   (True, len(ENTRIES)), (all(len(e) == 6 for e in entries()), len(entries()))))
 
