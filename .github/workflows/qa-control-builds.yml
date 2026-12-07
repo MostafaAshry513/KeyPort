@@ -316,6 +316,9 @@ jobs:
           EXPECT: ${{ matrix.expect }}
           SCRIPT: ${{ matrix.script }}
           PATCHES: ${{ matrix.patches }}
+          # The guards this entry exports. A precondition leg needs them: a row classed PRECONDITION that no
+          # simulation produced is a starved host, not a guard being ignored, and the assert must tell those apart.
+          GUARDS: ${{ matrix.guards }}
         run: |
           # The assertion is a script so that it can be tested: tools/qa/control_assert.py holds green:N, red:N and
           # the named-row form, and its own self-test runs here before it judges this leg.
