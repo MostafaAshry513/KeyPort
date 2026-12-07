@@ -109,6 +109,28 @@ f18_verdict() {
 # their lines through this instead of a hardcoded number: the red on BRACKET-JUMP-SAME was a row pressing line 9
 # of a ten-line fixture whose s-line is line 8, and the app duly reported the caret on line 9.
 lineof() { grep -n "$1" "${2:-$OUT/dev-br.js}" 2>/dev/null | head -1 | cut -d: -f1; }
+# atline <N> <expected-ERE|empty>: the pre-check for the rows that press a fixture line by NUMBER rather than by
+# content. It sets AT_OK and AT_V and always returns 0, like f18_case. Those rows type on the line they press, so a
+# fixture edit that adds or removes a line above them would have them type into a different line and then red with
+# "saved line does not match" - a message that names the wrong cause. This reds first and names the line it read.
+# The two rows that type onto the fixture's empty lines cannot be found by content, so for them the check is that the
+# line is still empty. aland folds one address into AL/AV for the row being built; AL is 1 only when every address
+# the row checks still holds what the row's text says it holds.
+atline() {
+  local n=$1 want=$2 got total
+  AT_OK=0; AT_V=
+  if [ ! -f "$OUT/dev-br.js" ]; then AT_V="no device copy of the fixture to check line $n in"; return 0; fi
+  total=$(wc -l < "$OUT/dev-br.js")
+  if [ "$total" -lt "$n" ]; then AT_V="line $n is past the end of the device copy ($total lines)"; return 0; fi
+  got=$(sed -n "${n}p" "$OUT/dev-br.js" 2>/dev/null)
+  if [ "$want" = empty ]; then
+    if [ -z "$got" ]; then AT_OK=1; AT_V="line $n is still empty"; else AT_V="line $n is <$got>, expected it empty"; fi
+    return 0
+  fi
+  if printf '%s' "$got" | grep -qE "$want"; then AT_OK=1; AT_V="line $n is <$got>"; else AT_V="line $n is <$got>, not <$want>"; fi
+  return 0
+}
+aland() { atline "$1" "$2"; if [ "$AT_OK" = 1 ]; then AV="${AV:+$AV; }$AT_V"; else AL=0; AV="${AV:+$AV; }$AT_V"; fi; return 0; }
 # f18_detail <line> <col|->: the detail the app must print for a jump landing just past the match on that
 # line, or "-" when the chord must not jump at all. A dash has to stay a dash: the first run of these
 # rows passed it through as at=<line>:- and three cases red on the row's own text while the product was
@@ -216,14 +238,16 @@ IME10=$(imeup && echo up || echo down); dump f18d >/dev/null 2>&1; ST4=$(status 
 res BRACKET-JUMP-NONE "F18 case 4 of 4, no bracket at the caret: landscape, keyboard $IME10 (must be up). Pressed line ${L4:-none} of the fixture, 's$U(p[q]r)', with the caret on the 's' at the start of the line; Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none caret0=$(( ${L4:-1} - 1 )):0' ($V4; status after '$ST4', which must still read Ln $L4, Col 1)" $([ "$K4" = 1 ] && [ "$IME10" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, with the caret it reports checked against the line the row pressed; br-f18-none.png"
 
 # ---- AUTOCLOSE: '(' gives '()' with the caret inside, ')' types over the closer ---------------------------
+AL=1; AV=; aland 6 empty
 at 6 0; txt "f$U("; txt "Z"; ctrl s; sleep 2; devfile
 AC1=$(grep -c "^f$U(Z)\$" "$OUT/dev-br.js"); IME1=$(imeup && echo up || echo down)
 txt ")"; txt "Q"; ctrl s; sleep 2; devfile
 AC2=$(grep -c "^f$U(Z)Q\$" "$OUT/dev-br.js"); AC3=$(grep -c "^f$U(Z))" "$OUT/dev-br.js")
 shot br-autoclose
-res BRACKET-AUTOCLOSE "landscape, keyboard $IME1 (must be up): typing 'f$U(' then Z saves 'f$U(Z)' - the closer was added and the caret sat inside it ($AC1, expect 1); then typing ')' and Q saves 'f$U(Z)Q' - the typed ')' went over the closer ($AC2 expect 1; a doubled closer 'f$U(Z))' would be $AC3, expect 0). Both lines carry a per-run token; an editor that never auto-closes saves 'f$U(Z' at the first read and fails" $([ "$AC1" = 1 ] && [ "$AC2" = 1 ] && [ "$AC3" = 0 ] && [ "$IME1" = up ] && echo 1 || echo 0) "host grep of the saved file after each step; br-autoclose.png"
+res BRACKET-AUTOCLOSE "landscape, keyboard $IME1 (must be up): typing 'f$U(' then Z saves 'f$U(Z)' - the closer was added and the caret sat inside it ($AC1, expect 1); then typing ')' and Q saves 'f$U(Z)Q' - the typed ')' went over the closer ($AC2 expect 1; a doubled closer 'f$U(Z))' would be $AC3, expect 0). Both lines carry a per-run token; an editor that never auto-closes saves 'f$U(Z' at the first read and fails Pre-check: $AV." $([ "$AL" = 1 ] && [ "$AC1" = 1 ] && [ "$AC2" = 1 ] && [ "$AC3" = 0 ] && [ "$IME1" = up ] && echo 1 || echo 0) "host grep of the saved file after each step; br-autoclose.png"
 
 # ---- ENTER between {} -------------------------------------------------------------------------------------
+AL=1; AV=; aland 7 empty
 at 7 0; txt "g$U{"; key enter; txt "Z"; ctrl s; sleep 2; devfile
 python3 - "$OUT/dev-br.js" "g$U{" > "$OUT/enter.txt" <<'PYX'
 import sys
@@ -234,16 +258,18 @@ i=i[0]; a,b,c=(L[i+1:i+4]+['','',''])[:3]
 print('three' if a.strip()=='Z' and b=='}' and a[:1] in ' \t' else 'bad:%r|%r' % (a,b))
 PYX
 EN=$(cat "$OUT/enter.txt"); IME2=$(imeup && echo up || echo down); shot br-enter
-res BRACKET-ENTER "landscape, keyboard $IME2 (must be up): 'g$U{' auto-closes, Enter between the braces gives three lines - the opener line, an indented line holding the typed Z, and the lone '}' ('$EN', expect three)" $([ "$EN" = three ] && [ "$IME2" = up ] && echo 1 || echo 0) "host parse of the saved file; br-enter.png"
+res BRACKET-ENTER "landscape, keyboard $IME2 (must be up): 'g$U{' auto-closes, Enter between the braces gives three lines - the opener line, an indented line holding the typed Z, and the lone '}' ('$EN', expect three) Pre-check: $AV." $([ "$AL" = 1 ] && [ "$EN" = three ] && [ "$IME2" = up ] && echo 1 || echo 0) "host parse of the saved file; br-enter.png"
 
 # ---- SURROUND: selected text plus '(' wraps and the selection stays on the inner text ---------------------
+AL=1; AV=; aland 5 "^h${U} word end\$"
 at 5 $((${#U}+2));
 for i in 1 2 3 4; do adb shell input keycombination $SHIFT 22; sleep 0.25; done
 txt "("; txt "Z"; ctrl s; sleep 2; devfile
 SU=$(grep -c "^h$U (Z) end\$" "$OUT/dev-br.js"); SUB=$(grep -c "^h$U (word)Z end" "$OUT/dev-br.js"); IME3=$(imeup && echo up || echo down); shot br-surround
-res BRACKET-SURROUND "landscape, keyboard $IME3 (must be up): the word 'word' selected on the 'h$U' line and '(' typed wraps it, and the selection stays on the inner text, so the next typed Z REPLACES the word: saved line 'h$U (Z) end' ($SU expect 1; a caret left after the wrap would give 'h$U (word)Z end' = $SUB, expect 0)" $([ "$SU" = 1 ] && [ "$SUB" = 0 ] && [ "$IME3" = up ] && echo 1 || echo 0) "host grep of the saved file; br-surround.png"
+res BRACKET-SURROUND "landscape, keyboard $IME3 (must be up): the word 'word' selected on the 'h$U' line and '(' typed wraps it, and the selection stays on the inner text, so the next typed Z REPLACES the word: saved line 'h$U (Z) end' ($SU expect 1; a caret left after the wrap would give 'h$U (word)Z end' = $SUB, expect 0) Pre-check: $AV." $([ "$AL" = 1 ] && [ "$SU" = 1 ] && [ "$SUB" = 0 ] && [ "$IME3" = up ] && echo 1 || echo 0) "host grep of the saved file; br-surround.png"
 
 # ---- ENCLOSE: Ctrl+Alt+] selects the innermost pair, repeating grows ---------------------------------------
+AL=1; AV=; aland 4 "^i${U}\(a\[b\]c\)\$"
 at 4 $((${#U}+4))
 adb shell input keycombination $CTRL $ALT 72; sleep 1
 key z; ctrl s; sleep 2; devfile
@@ -251,25 +277,29 @@ EN1=$(grep -c "^i$U(a\[z\]c)\$" "$OUT/dev-br.js"); EL1=$(grep "^i$U" "$OUT/dev-b
 for i in 1 2 3; do adb shell input keycombination $CTRL $ALT 72; sleep 1; done
 key y; ctrl s; sleep 2; devfile
 EN2=$(grep -c "^i$U(y)\$" "$OUT/dev-br.js"); EL2=$(grep "^i$U" "$OUT/dev-br.js" | head -1); IME4=$(imeup && echo up || echo down); shot br-enclose
-res BRACKET-ENCLOSE "landscape, keyboard $IME4 (must be up): on 'i$U(a[b]c)' with the caret inside the square pair, Ctrl+Alt+] selects the innermost pair's contents, so typing z gives 'i$U(a[z]c)' ($EN1 expect 1; saved line '$EL1'); three more presses select z, then '[z]', then 'a[z]c', so typing y gives 'i$U(y)' ($EN2 expect 1; saved line '$EL2')" $([ "$EN1" = 1 ] && [ "$EN2" = 1 ] && [ "$IME4" = up ] && echo 1 || echo 0) "host grep of the saved file; br-enclose.png"
+res BRACKET-ENCLOSE "landscape, keyboard $IME4 (must be up): on 'i$U(a[b]c)' with the caret inside the square pair, Ctrl+Alt+] selects the innermost pair's contents, so typing z gives 'i$U(a[z]c)' ($EN1 expect 1; saved line '$EL1'); three more presses select z, then '[z]', then 'a[z]c', so typing y gives 'i$U(y)' ($EN2 expect 1; saved line '$EL2') Pre-check: $AV." $([ "$AL" = 1 ] && [ "$EN1" = 1 ] && [ "$EN2" = 1 ] && [ "$IME4" = up ] && echo 1 || echo 0) "host grep of the saved file; br-enclose.png"
 
 # ---- NOSTRING: a bracket inside a string or a comment opens no pair ----------------------------------------
+AL=1; AV=; aland 2 "^var j${U} = \"x\";\$"
 at 2 $((${#U}+10)); txt "("; ctrl s; sleep 2; devfile
 NS1=$(grep -c "^var j$U = \"x(\";\$" "$OUT/dev-br.js")
+aland 3 "^// k${U} ?\$"
 at 3 0; adb shell input keyevent 123; sleep 0.3; txt "("; ctrl s; sleep 2; devfile
 NS2=$(grep -c -E "^// k$U( \(|\( ?)\$" "$OUT/dev-br.js"); NSL=$(grep "^// k$U" "$OUT/dev-br.js" | head -1); IME5=$(imeup && echo up || echo down)
-res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside the string on the 'j$U' line leaves 'var j$U = \"x(\";' with no closer ($NS1 expect 1), and '(' typed at the end of the comment line 'k$U' leaves '// k$U (' (the editor may keep the fixture's trailing space after the bracket; the saved line is '$NSL') with no closer ($NS2 expect 1). The same two lines would end ')' on an editor that paired inside strings and comments" $([ "$NS1" = 1 ] && [ "$NS2" = 1 ] && [ "$IME5" = up ] && echo 1 || echo 0) "host grep of the saved file"
+res BRACKET-NOSTRING "landscape, keyboard $IME5 (must be up): '(' typed inside the string on the 'j$U' line leaves 'var j$U = \"x(\";' with no closer ($NS1 expect 1), and '(' typed at the end of the comment line 'k$U' leaves '// k$U (' (the editor may keep the fixture's trailing space after the bracket; the saved line is '$NSL') with no closer ($NS2 expect 1). The same two lines would end ')' on an editor that paired inside strings and comments Pre-check: $AV." $([ "$AL" = 1 ] && [ "$NS1" = 1 ] && [ "$NS2" = 1 ] && [ "$IME5" = up ] && echo 1 || echo 0) "host grep of the saved file"
 
 # ---- ONECHAR: a hardware letter typed over a ONE-character selection replaces it (Sora once committed a NUL here) ----
+AL=1; AV=; aland 1 "^// bracket fixture ${U}\$"
 at 1 0; adb shell input keycombination $SHIFT 22; sleep 0.4
 adb shell input keyevent 45; sleep 0.6; ctrl s; sleep 2; devfile
 OC1=$(grep -c "^q/ bracket fixture $U\$" "$OUT/dev-br.js"); OCL=$(head -1 "$OUT/dev-br.js"); NULS=$(tr -cd '\000' < "$OUT/dev-br.js" | wc -c); IME6=$(imeup && echo up || echo down)
-res BRACKET-ONECHAR "landscape, keyboard $IME6 (must be up): line 1 '// bracket fixture $U', one character selected with Shift+Right, hardware key Q: the saved first line is 'q/ bracket fixture $U' ($OC1 expect 1; saved line '$OCL') and the whole saved file holds no NUL byte ($NULS expect 0). Before the Sora fix the Q was committed as a NUL and lost" $([ "$OC1" = 1 ] && [ "$NULS" = 0 ] && [ "$IME6" = up ] && echo 1 || echo 0) "host grep and byte count of the saved file"
+res BRACKET-ONECHAR "landscape, keyboard $IME6 (must be up): line 1 '// bracket fixture $U', one character selected with Shift+Right, hardware key Q: the saved first line is 'q/ bracket fixture $U' ($OC1 expect 1; saved line '$OCL') and the whole saved file holds no NUL byte ($NULS expect 0). Before the Sora fix the Q was committed as a NUL and lost Pre-check: $AV." $([ "$AL" = 1 ] && [ "$OC1" = 1 ] && [ "$NULS" = 0 ] && [ "$IME6" = up ] && echo 1 || echo 0) "host grep and byte count of the saved file"
 
 # ---- PLAINCLOSE: a plain hardware ']' alone (no Ctrl, no Alt) types a ']' and leaves the selection and the text alone ----
+AL=1; AV=; aland 6 "^f${U}\(Z\)Q"
 at 6 0; txt "m$U"; adb shell input keyevent 72; sleep 0.6; txt "Y"; ctrl s; sleep 2; devfile
 PC1=$(grep -c "^m$U]Y" "$OUT/dev-br.js"); PCL=$(grep "^m$U" "$OUT/dev-br.js" | head -1); IME7=$(imeup && echo up || echo down)
-res BRACKET-PLAINCLOSE "landscape, keyboard $IME7 (must be up): on line 6 (it already holds the AUTOCLOSE text after the caret), typing 'm$U', a plain hardware ']' (keycode 72, no modifiers) and then Y saves a line that STARTS with 'm$U]Y' ($PC1 expect 1; saved line '$PCL'): the ordinary ']' key still types a character and does not run Select Enclosing Brackets" $([ "$PC1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "host grep of the saved file"
+res BRACKET-PLAINCLOSE "landscape, keyboard $IME7 (must be up): on line 6 (it already holds the AUTOCLOSE text after the caret), typing 'm$U', a plain hardware ']' (keycode 72, no modifiers) and then Y saves a line that STARTS with 'm$U]Y' ($PC1 expect 1; saved line '$PCL'): the ordinary ']' key still types a character and does not run Select Enclosing Brackets Pre-check: $AV." $([ "$AL" = 1 ] && [ "$PC1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "host grep of the saved file"
 
 resm BRACKET-SOFTKEY-HAND "THE SOFT-KEYBOARD PATH, HIS HAND TEST: with Gboard in landscape, '(' gives '()' with the caret inside, ')' types over, Backspace between the pair removes both, Enter between {} gives three lines. The soft path is asserted in BracketImeTest through the real InputConnection, but the runner cannot press Gboard keys, so this row records his verdict" 1 "hand test, no artifact"
 echo "geo end: $(rotstate)" >> "$OUT/geo.txt"
