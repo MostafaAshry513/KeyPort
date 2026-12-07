@@ -107,7 +107,9 @@ ENTRIES = [
     # states three PASS rows and says nothing about the fourth, so a run where the MANUAL row started failing would
     # still be green; naming all four says what the leg means. A row named here and never written is a defect, which
     # is the other thing a count cannot notice.
-    ('r03_tab_rows.sh', '', '', '', 'kp-r03-tab-rows',
+    # The branch landed, so the hold is gone: the ref named kp-r03-tab-rows while the script was only there.
+    # Leaving it would make control_matrix skip the leg on every main dispatch and nothing would fail.
+    ('r03_tab_rows.sh', '', '', '', '',
      'rows:R03-TABRENAME=PASS,R03-EXPAND=PASS,R03-DELOPEN=PASS,R03-DELOPEN-SAY=MANUAL'),
     # THE NAME IS ABOUT THE TREE OPERATIONS, NOT THE PATCH. tree-noop makes rename, delete and refresh do nothing;
     # it changes three real things (two early returns and an emptied expanded set), and a patch that changed nothing
@@ -124,7 +126,7 @@ ENTRIES = [
     ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
      'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
      'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
-     'kp-r03-tab-rows', 'red:0'),
+     '', 'red:0'),
     # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
     # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
     # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
