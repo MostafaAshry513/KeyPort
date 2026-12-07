@@ -81,6 +81,12 @@ def strip_comments(text):
 
 
 HEREDOC = re.compile(r"<<-?\s*'?\"?([A-Za-z_][A-Za-z0-9_]*)'?\"?")
+# A row emitter writes a LEDGER ROW into results.md: a quoted pipe then a cell. A helper that appends a provenance
+# line to the same file is not an emitter - gap_rows.sh's geo() writes "geometry start: 1080x1920 ..." there, and
+# counting it made `geo start` and `geo end` into declarations with the ids "start" and "end", which no ledger can
+# contain: run 47919401791 redded a correct run with "declared, never emitted: start / end". The test is the shape of
+# the write, not the file name it goes to.
+LEDGER_WRITE = re.compile(r'''["']\|\s''')
 
 
 def emitter_names(lines):
@@ -89,6 +95,9 @@ def emitter_names(lines):
     Braces inside a heredoc (the scripts embed python) are not shell structure, so a heredoc body is skipped
     whole; a one-line function is closed on its own definition line, not by the next `}` anywhere below it.
     """
+    def writes_row(line):
+        return 'results.md' in line and LEDGER_WRITE.search(line) is not None
+
     names, cur, depth, body, heredoc = [], None, 0, [], None
     for line in lines:
         if heredoc:
@@ -103,7 +112,7 @@ def emitter_names(lines):
             cur, body = m.group(1), [line]
             depth = line.count('{') - line.count('}')
             if depth <= 0:
-                if 'results.md' in line:
+                if writes_row(line):
                     names.append(cur)
                 cur = None
             if h:
@@ -112,7 +121,7 @@ def emitter_names(lines):
         body.append(line)
         depth += line.count('{') - line.count('}')
         if depth <= 0:
-            if any('results.md' in b for b in body[1:]):
+            if any(writes_row(b) for b in body[1:]):
                 names.append(cur)
             cur, body = None, []
             continue
@@ -280,6 +289,20 @@ res "$DYN" "not a literal id"
              'a conditional marker with no reason is a defect', 1)
     run_text(cond_undeclared, base_ledger,
              'a conditional marker for an undeclared row is a defect', 1)
+
+    # A HELPER THAT WRITES TO results.md BUT NOT A LEDGER ROW IS NOT AN EMITTER. gap_rows.sh's geo() appends
+    # "geometry start: ..." to results.md, and treating that as an emitter declared two rows called start and end
+    # that no ledger can carry: run 47919401791 redded a correct 30-row run with "declared, never emitted: start".
+    prov = fixture + ('geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: 1080x1920 | density 420" '
+                      '>> "$OUT/results.md"; }\ngeo start\n')
+    d = tempfile.mkdtemp()
+    sp, rp = os.path.join(d, 'rows.sh'), os.path.join(d, 'results.md')
+    open(sp, 'w').write(prov)
+    open(rp, 'w').write(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n')
+    defects, nd, ne, dyn, cond = check(sp, rp)
+    cases.append((len(defects) == 0 and nd == 4,
+                  'a helper that writes a provenance line to results.md declares no rows (geo start is not a row)',
+                  defects, nd, ne, dyn))
 
     failed = 0
     for ok, label, defects, nd, ne, dyn in cases:
