@@ -125,6 +125,51 @@ py4c_ok() { # before-file  after-the-rename  after-renaming-back
   [ "$(printf '%s' "$2")" = "$(printf '%s' "$1" | sed 's/\bgreet\b/welcome/g')" ] || { echo 0; return; }
   # (3) and the trip back is exact: a rename that also edited something else leaves the file different
   [ "$(printf '%s' "$3")" = "$(printf '%s' "$1")" ] && echo 1 || echo 0; }
+
+# THE SAVE'S OWN RECORD, not only the bytes it left behind. A row that reads the file back proves what the file
+# holds; it does not prove a save happened. A refused save leaves the file exactly as it was, a Ctrl+S that never
+# reached the save path leaves it too, and a save that wrote the text from before an edit lands the wrong bytes
+# with nothing saying why. Run 47756000320's PY4C red was the first of those and its message could only say "the
+# file is not byte-identical", which is true of all three.
+# The app logs every save through LspOutcome.save (PureLogic.kt): `op=save result=begin` before the guard,
+# `result=refused ... why=changed-on-disk` when the guard refuses, `result=ok ... wrote=<n> buffer=<len>/<hash>`
+# after the write. The row reads that line out of the logcat it already captures.
+# ABSENCE IS A FAILURE. A log that stops carrying the line must red the row, not silence it: a row cannot claim a
+# save it cannot find. Only lines for this row's own document count, so a save of another file in the same window
+# is not evidence. The recordedMtime/diskMtime fields are deliberately not read here - this matches the line as it
+# exists, and extra fields appended to it ride along without changing the match.
+save_ok() { # log-text  file-name -> "1 ok ..." | "0 refused ..." | "0 missing ..." | "0 incomplete ..."
+  local log="$1" name="$2" hits last stage why
+  hits=$(printf '%s\n' "$log" | grep -F 'op=save ' | grep -F " file=$name " || true)
+  [ -n "$hits" ] || { echo "0 missing no op=save line for $name in this save's window - the Ctrl+S did not reach the save path, or the log no longer carries it"; return; }
+  # a refusal anywhere in the window means this save did not happen, whatever a later press would have done
+  if printf '%s\n' "$hits" | grep -qF ' result=refused '; then
+    why=$(printf '%s\n' "$hits" | grep -F ' result=refused ' | sed -n 's/.* why=\([^ ]*\).*/\1/p' | head -1)
+    echo "0 refused the save was refused${why:+ (why=$why)} - the file holds the text from before this save, and the bytes alone cannot say that"
+    return
+  fi
+  last=$(printf '%s\n' "$hits" | tail -1)
+  stage=$(printf '%s' "$last" | sed -n 's/.* result=\([a-z]*\) .*/\1/p')
+  case "$stage" in
+    ok) echo "1 ok $(printf '%s' "$last" | sed -n 's/.* result=ok //p')" ;;
+    begin) echo "0 incomplete the save began and never finished - only the begin line is in the window, so the write never reported back" ;;
+    *) echo "0 missing the last op=save line for $name has result='$stage', which is not a save outcome this row can read" ;;
+  esac; }
+# Both verdicts, not either. The byte comparison stays: a save that reports ok and writes nothing would pass the
+# log check on its own, so this ANDs the two rather than replacing one with the other.
+both() { { [ "$1" = 1 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
+# The line is written at the moment of the save, but logcat reaches the capture file asynchronously, so the row
+# waits for it the way the other rows wait for a slow thread: bounded, and a line that never arrives is still a
+# red. begin flushes before ok, so an `incomplete` verdict is waited out too - breaking on it would red a save
+# that simply had not finished reporting yet.
+save_wait() { # file-name  -> the save_ok verdict, polled until it settles or the bound runs out
+  local name="$1" i=0 out=''
+  while [ "$i" -lt 16 ]; do
+    out=$(save_ok "$(logtail)" "$name")
+    case "$out" in 0\ missing*|0\ incomplete*) sleep 0.5; i=$((i+1)) ;; *) break ;; esac
+  done
+  echo "$out"; }
+
 py5_ok() { # caret-before  caret-after-Enter (the first symbol, line 1)
   { [ "$1" = 11 ] && [ "$2" = 1 ]; } && echo 1 || echo 0; }
 py6_ok() { # before-file  after-file
@@ -450,21 +495,21 @@ B4=$(catfile); printf '%s\n' "$B4" > "$OUT/py4-before.py"
 $ADB shell input keyevent $F2; sleep 3
 texts py4a | grep -q 'Rename to' && PROMPT=yes || PROMPT=no
 txt welcome; key enter; sleep 6
-ctrl s; sleep 4
+markl; ctrl s; sleep 4; SV4=$(save_wait pylsp.py)
 F4=$(catfile); printf '%s\n' "$F4" > "$OUT/py4-saved.py"
-row PY4 "F2 renames 'greet' to 'welcome' (prompt: $PROMPT) and Ctrl+S saves it: the before-file had 'greet' x$(occ "$B4" greet), the saved file has 'greet' x$(occ "$F4" greet) and 'welcome' x$(occ "$F4" welcome) (expect 0 and 3), and it is the before-file with nothing else changed" \
-  "$(py4_ok "$B4" "$F4" "$PROMPT")" "py4a.xml py4-before.py py4-saved.py"
+row PY4 "F2 renames 'greet' to 'welcome' (prompt: $PROMPT) and Ctrl+S saves it: the before-file had 'greet' x$(occ "$B4" greet), the saved file has 'greet' x$(occ "$F4" greet) and 'welcome' x$(occ "$F4" welcome) (expect 0 and 3), and it is the before-file with nothing else changed; save: ${SV4#* }" \
+  "$(both "$(py4_ok "$B4" "$F4" "$PROMPT")" "${SV4%% *}")" "py4a.xml py4-before.py py4-saved.py"
 
 # ===== PY4C: the control. Rename, then rename back, and the file returns byte-identical. =====
 openfix; goto 1; right; right; right; right; sleep 1
 B4C=$(catfile)
-$ADB shell input keyevent $F2; sleep 3; txt welcome; key enter; sleep 6; ctrl s; sleep 4
+$ADB shell input keyevent $F2; sleep 3; txt welcome; key enter; sleep 6; markl; ctrl s; sleep 4; SV4C1=$(save_wait pylsp.py)
 I4C=$(catfile); printf '%s\n' "$I4C" > "$OUT/py4c-mid.py"
 goto 1; right; right; right; right; sleep 1
-$ADB shell input keyevent $F2; sleep 3; txt greet; key enter; sleep 6; ctrl s; sleep 4
+$ADB shell input keyevent $F2; sleep 3; txt greet; key enter; sleep 6; markl; ctrl s; sleep 4; SV4C2=$(save_wait pylsp.py)
 F4C=$(catfile); printf '%s\n' "$F4C" > "$OUT/py4c-saved.py"
-res PY4C "the control: rename 'greet' to 'welcome' so the saved file is the original with all three occurrences renamed and is not the original, then rename back to 'greet' so it is byte-identical to the original ($(printf '%s' "$F4C" | wc -c | tr -d ' ') bytes, original $(printf '%s' "$B4C" | wc -c | tr -d ' '))" \
-  "$(py4c_ok "$B4C" "$I4C" "$F4C")" "py4c-mid.py py4c-saved.py"
+res PY4C "the control: rename 'greet' to 'welcome' so the saved file is the original with all three occurrences renamed and is not the original, then rename back to 'greet' so it is byte-identical to the original ($(printf '%s' "$F4C" | wc -c | tr -d ' ') bytes, original $(printf '%s' "$B4C" | wc -c | tr -d ' ')); save 1: ${SV4C1#* }; save 2: ${SV4C2#* }" \
+  "$(both "$(py4c_ok "$B4C" "$I4C" "$F4C")" "$(both "${SV4C1%% *}" "${SV4C2%% *}")")" "py4c-mid.py py4c-saved.py"
 
 # ===== PY5: Alt+O lists the Python symbols and Enter jumps to the first one. =====
 openfix; goto 11; sleep 1
@@ -480,10 +525,10 @@ row PY5 "Alt+O lists the pylsp document symbols (palette open: $([ "$PAL5" = 0 ]
 openfix; goto 11; sleep 1
 B6=$(catfile); printf '%s\n' "$B6" > "$OUT/py6-before.py"
 ashift f; sleep 6
-ctrl s; sleep 4
+markl; ctrl s; sleep 4; SV6=$(save_wait pylsp.py)
 F6=$(catfile); printf '%s\n' "$F6" > "$OUT/py6-saved.py"
 row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | grep -c '^x=1+2$') -> x$(printf '%s' "$F6" | grep -c '^x=1+2$'), 'x = 1 + 2' appears x$(printf '%s' "$F6" | grep -c '^x = 1 + 2$'), the ${#PY6_LONG}-char call statement was on one line x$(printf '%s' "$B6" | grep -cxF "$PY6_LONG") before and the saved file's longest line is $(py6_maxlen "$F6") chars (limit $PY6_MAX), the file went $(py6_lines "$B6") -> $(py6_lines "$F6") lines, the statement is intact after removing whitespace ($(py6_stmt "$F6")), and the code lines are untouched" \
-  "$(py6_ok "$B6" "$F6")" "py6-before.py py6-saved.py"
+  "$(both "$(py6_ok "$B6" "$F6")" "${SV6%% *}")" "py6-before.py py6-saved.py; save: ${SV6#* }"
 
 # ===== PY6C: the control. A file that is already formatted must come back byte-identical. =====
 # openfix closes the tab before it restarts AND asserts the close took, then asserts the buffer is the fixture it
@@ -497,10 +542,10 @@ openfix fmt; goto 11; sleep 1
 T6C=$(texts py6c0 >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/py6c0.xml" | head -1 | sed 's/text="//;s/"$//')
 B6C=$(catfile); printf '%s\n' "$B6C" > "$OUT/py6c-before.py"
 ashift f; sleep 6
-ctrl s; sleep 4
+markl; ctrl s; sleep 4; SV6C=$(save_wait pylsp.py)
 F6C=$(catfile); printf '%s\n' "$F6C" > "$OUT/py6c-after.py"
-res PY6C "the control: an already-formatted file, Alt+Shift+F + Ctrl+S leaves it byte-identical ($(printf '%s' "$F6C" | wc -c | tr -d ' ') bytes, before $(printf '%s' "$B6C" | wc -c | tr -d ' '))" \
-  "$(py6c_ok "$B6C" "$F6C")" "py6c-before.py py6c-after.py; tab: ${T6C:-none}"
+res PY6C "the control: an already-formatted file, Alt+Shift+F + Ctrl+S leaves it byte-identical ($(printf '%s' "$F6C" | wc -c | tr -d ' ') bytes, before $(printf '%s' "$B6C" | wc -c | tr -d ' ')); save: ${SV6C#* }" \
+  "$(both "$(py6c_ok "$B6C" "$F6C")" "${SV6C%% *}")" "py6c-before.py py6c-after.py; tab: ${T6C:-none}"
 
 # ===== PY7: the first language request after a cold start answers (server warm-up). =====
 markl; openfix; goto 1; right; right; right; right; sleep 1

@@ -149,6 +149,34 @@ chk "res: no subject writes a NO-SIGNAL row"     1 "$(grep -c '| PY6C | the cont
 chk "  (and the row is not written as FAIL)"     0 "$(grep -c '| FAIL |' "$OUT/results.md")"
 ROWN=0; ROWPASS=0; SUBJECT=0; SUBJECT_WHY="x"; row PY6C "the control" 1 "e"; SUBJECT=1
 chk "row: a NO-SIGNAL row is not a pass"         0 "$ROWPASS"
+
+# THE SAVE'S OWN RECORD. These are the cases that make save_ok able to go red: a row that measures bytes and
+# claims a save has to fail when the log says the save was refused, and fail when the log says nothing at all.
+LOG_OK=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=save result=begin file=pylsp.py bytes=236 hash=99 uri=content://d/1\n12-07 07:00:00.140  1234  1234 I KeyPortLsp: op=save result=ok file=pylsp.py bytes=236 hash=99 uri=content://d/1 wrote=236 buffer=236/99'
+LOG_REFUSED=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=save result=begin file=pylsp.py bytes=236 hash=99 uri=content://d/1\n12-07 07:00:00.020  1234  1234 I KeyPortLsp: op=save result=refused file=pylsp.py bytes=236 hash=99 uri=content://d/1 why=changed-on-disk'
+# the same capture with its outcome line taken out: the write never reported back
+LOG_STRIPPED=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=save result=begin file=pylsp.py bytes=236 hash=99 uri=content://d/1'
+# a capture with every save line taken out: the Ctrl+S never reached the save path
+LOG_NO_SAVE=$'12-07 07:00:00.000  1234  1234 I KeyPortLsp: op=rename result=ok caret0=1:4 word=greet uri=content://d/1'
+# a save of another document in the same window is not this row's evidence
+LOG_OTHER=$'12-07 07:00:00.140  1234  1234 I KeyPortLsp: op=save result=ok file=notes.py bytes=9 hash=7 uri=content://d/2 wrote=9 buffer=9/7'
+chk "save: begin+ok is a save"                   1 "$(save_ok "$LOG_OK" pylsp.py | cut -d' ' -f1)"
+chk "  (and it carries the write's own numbers)" 1 "$(save_ok "$LOG_OK" pylsp.py | grep -c 'wrote=236')"
+chk "save: refused fails the row"                0 "$(save_ok "$LOG_REFUSED" pylsp.py | cut -d' ' -f1)"
+chk "  (and the message says refused, not bytes)" 1 "$(save_ok "$LOG_REFUSED" pylsp.py | grep -c 'refused the save was refused (why=changed-on-disk)')"
+chk "save: the outcome line stripped"            0 "$(save_ok "$LOG_STRIPPED" pylsp.py | cut -d' ' -f1)"
+chk "  (and it says the write never reported)"   1 "$(save_ok "$LOG_STRIPPED" pylsp.py | grep -c 'began and never finished')"
+chk "save: no save line at all"                  0 "$(save_ok "$LOG_NO_SAVE" pylsp.py | cut -d' ' -f1)"
+chk "  (and it says so rather than passing)"     1 "$(save_ok "$LOG_NO_SAVE" pylsp.py | grep -c 'no op=save line for pylsp.py')"
+chk "save: a save of another file is not this one" 0 "$(save_ok "$LOG_OTHER" pylsp.py | cut -d' ' -f1)"
+# The combination the row actually uses, on the state that used to pass silently: PY6C's file comes back
+# byte-identical because the save was refused, which py6c_ok is happy with. The row must still be red.
+chk "PY6C: unchanged bytes and no save line is red" 0 "$(both "$(py6c_ok "$FMT_SHORT" "$FMT_SHORT")" "$(save_ok "$LOG_NO_SAVE" pylsp.py | cut -d' ' -f1)")"
+chk "PY6C: unchanged bytes and a refused save is red" 0 "$(both "$(py6c_ok "$FMT_SHORT" "$FMT_SHORT")" "$(save_ok "$LOG_REFUSED" pylsp.py | cut -d' ' -f1)")"
+chk "PY6C: unchanged bytes and a real save is green" 1 "$(both "$(py6c_ok "$FMT_SHORT" "$FMT_SHORT")" "$(save_ok "$LOG_OK" pylsp.py | cut -d' ' -f1)")"
+# And PY4C's exact failure: the round trip's bytes are perfect and the second save was refused.
+chk "PY4C: perfect bytes with a refused save is red" 0 "$(both "$(py4c_ok "$SRC" "$RENAMED" "$SRC")" "$(both 1 "$(save_ok "$LOG_REFUSED" pylsp.py | cut -d' ' -f1)")")"
+chk "PY4C: perfect bytes and two real saves is green" 1 "$(both "$(py4c_ok "$SRC" "$RENAMED" "$SRC")" "$(both "$(save_ok "$LOG_OK" pylsp.py | cut -d' ' -f1)" "$(save_ok "$LOG_OK" pylsp.py | cut -d' ' -f1)")")"
 rm -rf "$TMPD"
 
 echo
