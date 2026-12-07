@@ -191,6 +191,14 @@ not a wait. Prove the dump fresh first and only then look for the condition in i
 content check, never after it. If the condition is still absent when the bounded wait runs out, the row is NO-SIGNAL and
 names the state it never saw, not green.
 
+## 14. The verdict and the evidence come from the same measurement
+A row reads a screen once and decides from that reading. When the evidence cell and the verdict are computed from separate
+passes they can disagree, and the disagreement is invisible in the output: dev F's row printed "header x1 then x1" in its
+cell - true - while the verdict predicate asked for two headers in a single dump and answered no. The row was red for the
+predicate's reason, not the build's, and nothing a reader could see said so. So: read once, decide from that reading, and
+print the fact the decision used. A cell assembled from a different pass than the predicate is not evidence for that
+verdict. If the two can disagree, the disagreement is the finding, and the row reports it rather than either of its sides.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
