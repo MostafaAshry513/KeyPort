@@ -12,10 +12,29 @@ import argparse
 import glob
 import os
 import re
+import shutil
 import sys
 import tempfile
 
 DEF = re.compile(r'^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\)', re.M)
+# A command word in command position: the first word of a line or of a ; | && || segment, after any VAR=value
+# prefixes and after `!`. Only words that are function names somewhere in the tree are judged, so adb, grep and
+# prose cannot be mistaken for helpers.
+CMDPOS = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:!\s*)?([A-Za-z_][A-Za-z0-9_]*)')
+SEG = re.compile(r'\|\||&&|;|\|')
+HEREDOC = re.compile(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?")
+# Words that are not helpers even when some script happens to define a function of that name. `sleep`, `adb` and `r`
+# are all defined as wrappers somewhere in this tree, and every script that calls the external of the same name is not
+# borrowing a helper; a check that said so would be red on 72 files and read as noise.
+LEAD = re.compile(r'^(?:do|then|else|elif|!|time|sudo)\s+')
+BUILTIN = set('''if then else elif fi for while until do done case esac function select in time return local declare
+    export readonly shift set unset eval exec exit source : true false read cd echo printf test break continue trap wait
+    kill type command hash alias umask pwd jobs bg fg getopts let mapfile pushd popd'''.split())
+EXTERNAL = set('''adb am pm uiautomator gradlew gradle java kotlinc python python3 pip node npm git curl wget unzip zip
+    tar ssh scp sshd ssh-keygen busybox sh bash dash mkfifo sha1sum sha256sum md5sum realpath readlink pgrep pkill nohup
+    setsid timeout xargs awk sed grep egrep fgrep find sort uniq cut tr head tail wc seq basename dirname cat cp mv rm
+    mkdir rmdir ln chmod chown ls touch diff cmp tee date sleep env which file stat du df ps top killall ping nc
+    ffmpeg magick convert'''.split())
 CALL = re.compile(r'^\s*(res|resm|resn|resl|resp|[a-z][a-z0-9_]*_ok)\s+\S', re.M)
 # `. file.sh` and `source file.sh`, with or without a VAR=1 prefix and with or without
 # quotes, which is how r12_kotlin_rows.sh pulls helpers in: R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh".
@@ -39,6 +58,15 @@ def refs_of(text):
     vars = dict(ASSN.findall(text))
     out = []
     for target in SRCANY.findall(text):
+        # Strip the command and variable parts of the directory: `"$(cd "$(dirname "$0")" && pwd)/lib/dump.inc.sh"`
+        # and `"$HERE/bracket_rows.sh"` both name a file after the prefix comes off. A path that is only a variable
+        # is resolved from the assignments above, as before.
+        plain = re.sub(r'\$\([^)]*\)', '', target)
+        plain = re.sub(r'\$\{?[A-Za-z_][A-Za-z0-9_]*\}?', '', plain)
+        m = SH.search(plain)
+        if m:
+            out.append(m.group(1))
+            continue
         m = SH.search(target)
         if m:
             out.append(m.group(1))
@@ -49,6 +77,115 @@ def refs_of(text):
                 out.append(mv.group(1))
                 break
     return out
+
+
+def split_unquoted(ln, state=None):
+    """(segments, quote still open at the end of the line), cutting only at unquoted ; | && || and at a comment.
+
+    Three things the first version got wrong, each of which made a word that is not a command look like one:
+    it split on every pipe, so `grep -q "isn't responding\\|has stopped"` produced a segment starting with `has`; it
+    read `land=1` and `LN=$(grep ...)` as commands named land and LN; and it scanned the tail of a comment. The quote
+    state has to cross lines too, because dump_selftest.sh and term_text_selftest.sh carry whole script bodies inside
+    one quoted string.
+    """
+    out, cur, i = [], [], 0
+    q = state
+    while i < len(ln):
+        c = ln[i]
+        if c == '\\' and i + 1 < len(ln):
+            cur.append(ln[i:i + 2]); i += 2; continue
+        if q is None and c in ('"', "'"):
+            q = c; cur.append(c); i += 1; continue
+        if q is not None and c == q:
+            q = None; cur.append(c); i += 1; continue
+        if q is None and c == '#' and (i == 0 or ln[i - 1] in ' \t;|&'):
+            break
+        if q is None and c in ';|':
+            out.append(''.join(cur)); cur = []
+            i += 1
+            while i < len(ln) and ln[i] in '|&':
+                i += 1
+            continue
+        if q is None and c == '&' and ln[i:i + 2] == '&&':
+            out.append(''.join(cur)); cur = []
+            i += 2; continue
+        cur.append(c); i += 1
+    out.append(''.join(cur))
+    return out, q
+
+
+def after_open_quote(ln, q):
+    """The part of the line after the quote that was open at its start, or None if it is still open at the end."""
+    i = 0
+    while i < len(ln):
+        c = ln[i]
+        if c == '\\':
+            i += 2; continue
+        if c == q:
+            return ln[i + 1:]
+        i += 1
+    return None
+
+
+def calls_of(text):
+    """Command words this script invokes, with heredoc bodies, comments and quoted strings left out."""
+    out = set()
+    heredoc = None
+    q = None
+    for ln in text.splitlines():
+        s = ln.strip()
+        if heredoc is not None:
+            if s == heredoc:
+                heredoc = None
+            continue
+        m = HEREDOC.search(ln)
+        if m:
+            heredoc = m.group(1)
+            continue
+        if q is not None:
+            # A line that starts inside a string continues an argument: dump_selftest.sh's embedded script and
+            # verdict_selftest.sh's multi-line verdict both end with an argument after the closing quote, and neither
+            # is a command position.
+            tail = after_open_quote(ln, q)
+            if tail is None:
+                continue
+            q = None
+            continue
+        if not s or s.startswith('#'):
+            continue
+        segs, q = split_unquoted(ln)
+        for seg in segs:
+            prev = None
+            while prev != seg:
+                prev, seg = seg, LEAD.sub('', seg.lstrip())
+            seg = seg.strip()
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*=', seg):
+                continue
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\s*\(\)', seg):
+                continue
+            if re.match(r'^[A-Za-z_][A-Za-z0-9_]*\)', seg):
+                continue
+            m = CMDPOS.match(seg)
+            if m:
+                out.add(m.group(1))
+    return out
+
+
+def is_helper_name(w):
+    """A word this check is willing to judge: not a builtin, not something on PATH, not a one-letter variable."""
+    if len(w) < 2 or w in BUILTIN or w in EXTERNAL:
+        return False
+    return shutil.which(w) is None
+
+
+def helper_universe(files):
+    """Every function name any script in the tree defines: the names a row script can borrow by mistake."""
+    uni = set()
+    for f in files:
+        if INC.search(f):
+            continue
+        uni |= set(DEF.findall(open(f, errors='ignore').read()))
+    return uni
 
 
 def defs_of(path, seen=None):
@@ -100,16 +237,54 @@ def scan(scripts):
         for ref in refs_of(open(f, errors='ignore').read()):
             sourced.add(os.path.normpath(os.path.join(os.path.dirname(f), ref)))
             sourced.add(os.path.normpath(ref))
+    universe = helper_universe(all_files)
     for f in all_files:
         if INC.search(f):
             if os.path.normpath(f) not in sourced:
                 bad.append((f, 'dead-include', []))
             continue
+        text = open(f, errors='ignore').read()
         have = defs_of(f)
-        missing = sorted({c for c in CALL.findall(open(f, errors='ignore').read()) if c not in have})
+        missing = sorted({c for c in CALL.findall(text) if c not in have})
         if missing:
             bad.append((f, 'undefined', missing))
+        # A helper defined in a sibling script and called here without sourcing it is the same defect one step
+        # quieter: bash says "command not found", and a `|| break` after it ends the block instead of failing it.
+        borrowed = sorted({c for c in calls_of(text) if c in universe and c not in have and is_helper_name(c)})
+        if borrowed:
+            bad.append((f, 'borrowed', borrowed))
     return bad
+
+
+def load_baseline(path):
+    """Entries already in the tree when a rule was added: {('path', 'kind', 'names'): note}.
+
+    A baseline is not a list of known reds nobody has to look at. Each entry carries the classification a reader can
+    check - `real:` for a call that is genuinely undefined at runtime and has to be fixed, `static-reader-limit:` for
+    a script whose helpers arrive through a target this reader cannot follow - and main() reds on an entry that no
+    longer reproduces, so the file only ever shrinks.
+    """
+    out = {}
+    if not path or not os.path.isfile(path):
+        return out
+    for ln in open(path, errors='ignore'):
+        ln = ln.strip()
+        if not ln or ln.startswith('#'):
+            continue
+        body, _, note = ln.partition('#')
+        parts = [p.strip() for p in body.split('|')]
+        if len(parts) != 3:
+            continue
+        out[(os.path.normpath(parts[0]), parts[1], parts[2])] = note.strip()
+    return out
+
+
+def apply_baseline(bad, baseline):
+    """(hits not in the baseline, baseline entries that no longer reproduce)."""
+    keyed = {(os.path.normpath(f), k, ', '.join(d)): (f, k, d) for f, k, d in bad}
+    new = [v for k, v in keyed.items() if k not in baseline]
+    stale = [k for k in baseline if k not in keyed]
+    return new, stale
 
 
 def describe(path, kind, detail):
@@ -117,6 +292,9 @@ def describe(path, kind, detail):
     if kind == 'dead-include':
         return ('%s is an include that no script sources, so nothing runs it; source it from the script that '
                 'needs it, or delete it' % path)
+    if kind == 'borrowed':
+        return ('%s calls %s, which is defined in another QA script but not in this one or anything it sources; '
+                'bash reports command not found and the block ends instead of failing' % (path, ', '.join(detail)))
     return '%s calls %s with no definition in the file or in anything it sources' % (path, ', '.join(detail))
 
 
@@ -187,6 +365,24 @@ def self_test():
     cases.append(('an undefined helper in a subdirectory script is named',
                   [('maestro/rows.sh', 'undefined')], brief(f)))
 
+    # 10. a helper defined in a sibling script and called without sourcing it: the pty_rows.sh shape. tapt() lived in
+    #     accept_rows.sh and arabic_ime_rows.sh, pty_rows.sh called it, bash said command not found and `|| break`
+    #     ended the dismissal loop on its first iteration. No row was written, so nothing on the device could show it.
+    f = fixture('borrowed', {'a.sh': 'tapt() { :; }\n', 'b.sh': "for i in 1 2 3; do tapt anr1 'Wait' || break; done\n"})
+    cases.append(('a helper borrowed from a sibling script is named',
+                  [('b.sh', 'borrowed')], brief(f)))
+
+    # 11. the baseline: a hit it covers is not new, and an entry it carries that no longer reproduces is red. The
+    #     point of the pair is that the file can only shrink - a fixed entry has to be deleted, not left behind.
+    f = fixture('baseline', {'a.sh': 'tapt() { :; }\n', 'b.sh': "tapt anr1 'Wait' || break\n"})
+    hits = scan(f)
+    cov = {(os.path.normpath(os.path.join(f, 'b.sh')), 'borrowed', 'tapt'): 'real: fix'}
+    new, stale = apply_baseline(hits, cov)
+    cases.append(('a baselined hit is not new and nothing is stale', ([], []), (new, stale)))
+    new, stale = apply_baseline(hits, {(os.path.normpath(os.path.join(f, 'c.sh')), 'borrowed', 'gone'): 'real: fix'})
+    cases.append(('a hit the baseline does not cover is new, and its own entry is stale',
+                  (1, 1), (len(new), len(stale))))
+
     bad = 0
     for name, want, got in cases:
         if got == want:
@@ -202,14 +398,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default='tools/qa')
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--baseline', default=None,
+                    help='file of hits that predate the rule: anything not in it is a defect, and an entry that no '
+                         'longer reproduces is one too, so the file only ever shrinks')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
     bad = scan(a.scripts)
-    for f, kind, detail in bad:
+    baseline = load_baseline(a.baseline)
+    new, stale = apply_baseline(bad, baseline) if baseline else (bad, [])
+    for f, kind, detail in new:
         print(describe(f, kind, detail))
-    print('scanned %d scripts under %s; %d defect(s)' % (len(files_of(a.scripts)), a.scripts, len(bad)))
-    return 1 if bad else 0
+    for path, kind, names in stale:
+        print('%s|%s|%s is in the baseline and no longer reproduces; delete the line' % (path, kind, names))
+    print('scanned %d scripts under %s; %d hit(s), %d in the baseline, %d new, %d stale'
+          % (len(files_of(a.scripts)), a.scripts, len(bad), len(bad) - len(new), len(new), len(stale)))
+    return 1 if (new or stale) else 0
 
 
 if __name__ == '__main__':
