@@ -63,6 +63,8 @@ chk "TXT3 the marker still on screen"            0 "$(tt3_ok "$STALE" TXT3MARK)"
 chk "TXT3 an unknown-command message"            0 "$(tt3_ok "$CLEARED"$'\nsh: foo: not found' TXT3MARK)"
 chk "TXT4 only one key printed"                  0 "$(tt4_ok "$KEYONCE")"
 chk "TXT4 three keys printed"                     0 "$(tt4_ok "$KEYTWICE"$'\nPublic key (copied). Append it')"
+chk "TXT4 the shell answered as a shell"         1 "$(tt4_live "$KEYTWICE")"
+chk "TXT4 a dead session answers as the toy"     0 "$(tt4_live "$KEYTWICE"$'\nUnknown command: key. Type help.')"
 chk "TXT5 the whole transcript, not the screen"  0 "$(tt5_ok "$TRANSCRIPT" L200 L001)"
 chk "TXT5 screen-sized but the old line is there" 0 "$(tt5_ok "$(printf '%s\n' "$VISIBLE" L001)" L200 L001)"
 
