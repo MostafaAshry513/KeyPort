@@ -16,6 +16,11 @@
 #        did come back with its text, the typed marker had never been typed, and the row's reason blamed the feature.
 #        On a build without the :4654 fix that row would have PASSED on the case the fix exists for.
 #
+# qa-fixtures: F01 F19
+#   Those two ids are the fixtures' - rows this test writes to exercise the verdict table, borrowing ids from real rows so
+#   the fixtures look like rows. They are not rows of the product: doc_rows_check excludes them from this file and prints
+#   how many it skipped, so the inventory counts what the product declares and not what the test invents.
+#
 # WHAT IT STUBS, AND WHY THAT IS NOT A WEAK TEST
 #   The fixture rows borrow their ids from real rows (F01, F19) rather than inventing one: a fixture is not a row of
 #   the product, and an id of its own would arrive in the inventory as a row nobody can find in the matrix.
