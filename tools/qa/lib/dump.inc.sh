@@ -26,7 +26,8 @@
 #   A dump either returns the screen as it was when dump() was called, or returns nothing with a non-zero status and a
 #   reason naming what failed. It cannot return an older image: the device file is deleted before every attempt, the local
 #   file is emptied first so a failed attempt leaves an empty file rather than yesterday's, and what comes back has to be
-#   non-empty, parse as a hierarchy, and carry an mtime no older than the moment the dump was asked for.
+#   non-empty, parse as a hierarchy, and carry an mtime no older than the moment the dump was asked for. A device that
+#   cannot report that mtime, or its own clock, is a failure with its own reason ("no freshness proof") - never a pass.
 #
 # CONTRACT, AND WHY IT IS THE OLD ONE
 #   dump NAME        prints the XML on success (as the helper it replaces did), writes $OUT/NAME.xml, returns 0
@@ -103,12 +104,16 @@ dump() { # NAME
       DUMP_REASON="the dump wrote nothing to $DUMP_DEVICE_PATH and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
       sleep "$DUMP_SETTLE"; continue
     fi
-    if [ -n "$t0" ]; then
-      t1=$($A shell stat -c %Y "$DUMP_DEVICE_PATH" 2>/dev/null | tr -d '\r')
-      if [ -n "$t1" ] && [ "$t1" -lt "$t0" ] 2>/dev/null; then
-        DUMP_REASON="the dump is older than the request (mtime $t1 is before $t0), so it is a screen from before the ask"
-        sleep "$DUMP_SETTLE"; continue
-      fi
+    t1=$($A shell stat -c %Y "$DUMP_DEVICE_PATH" 2>/dev/null | tr -d '\r')
+    # No proof is a failure, not a skipped check. A device that cannot answer date or stat leaves nothing to compare the
+    # file against, and a check that quietly steps aside on that path certifies exactly the dumps it cannot vouch for.
+    if [ -z "$t0" ] || [ -z "$t1" ]; then
+      DUMP_REASON="no freshness proof: the device reported $( [ -z "$t0" ] && printf 'no clock time' || printf 'no mtime for %s' "$DUMP_DEVICE_PATH" ), so there is nothing to compare the file against and the dump is not evidence"
+      sleep "$DUMP_SETTLE"; continue
+    fi
+    if [ "$t1" -lt "$t0" ] 2>/dev/null; then
+      DUMP_REASON="the dump is older than the request (mtime $t1 is before $t0), so it is a screen from before the ask"
+      sleep "$DUMP_SETTLE"; continue
     fi
     $A exec-out cat "$DUMP_DEVICE_PATH" > "$f" 2>/dev/null
     if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then

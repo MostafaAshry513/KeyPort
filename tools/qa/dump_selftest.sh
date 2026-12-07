@@ -30,9 +30,9 @@ case "${1:-}" in
     shift
     case "${1:-}" in
       rm)      if [ "$FAKE_MODE" = stale ]; then exit 0; fi; rm -f "$(map "${!#}")"; exit 0 ;;
-      date)    date +%s; exit 0 ;;
+      date)    [ "$FAKE_MODE" = dateempty ] && exit 0; date +%s; exit 0 ;;
       test)    [ -s "$(map "${!#}")" ] && exit 0 || exit 1 ;;
-      stat)    [ -e "$(map "${!#}")" ] || exit 1; stat -c %Y "$(map "${!#}")"; exit 0 ;;
+      stat)    [ "$FAKE_MODE" = statempty ] && exit 0; [ -e "$(map "${!#}")" ] || exit 1; stat -c %Y "$(map "${!#}")"; exit 0 ;;
       uiautomator)
         case "$FAKE_MODE" in
           failcmd) printf 'ERROR: could not get idle state.\n' >&2; exit 1 ;;
@@ -98,6 +98,14 @@ check 'a stale device file that survives the delete is a failure, and the pre-ki
   '[ "$rc" = 1 ] && grep -q "older than the request" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ] && ! grep -q "BEFORE THE KILL" <<< "$PRINTED"'
 check 'the failure line names the row and the reason it failed' \
   'grep -q "^row=probe dump=probe outcome=FAIL attempts=3 retries=2 reason=the_dump_is_older_than_the_request" "$OUTDIR/dump-stats.txt"'
+
+prep statempty; run statempty statempty
+check 'a device that reports no mtime is a failure, not a skipped check' \
+  '[ "$rc" = 1 ] && grep -q "no freshness proof" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ] && ! grep -q fresh <<< "$PRINTED"'
+
+prep dateempty; run dateempty dateempty
+check 'a device that reports no clock is a failure too, with the same reason' \
+  '[ "$rc" = 1 ] && grep -q "no freshness proof" <<< "$REASON" && ! grep -q fresh <<< "$PRINTED"'
 
 prep slow; run slow slow
 check 'a dump that fails once then succeeds is a success that reports the retry' \
