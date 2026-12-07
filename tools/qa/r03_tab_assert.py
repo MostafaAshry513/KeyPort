@@ -64,6 +64,19 @@ def expanded_survives_refresh(before, after, child, newfile):
         child, cb, ca, newfile, nf)
 
 
+def deleted_says(after):
+    """Deleting an open file says the open tab keeps its unsaved text.
+
+    The toast is not in the accessibility tree, but the same sentence is the editor's status line, and that is what
+    a person reads on the screen. Two terms, because either one alone is a different failure: the app must say the
+    delete happened, and it must say what happens to the open tabs - a status line that only says "Deleted." leaves
+    the user to guess whether the buffer survived.
+    """
+    said = [t for t in after if "Deleted." in t]
+    ok = bool(said) and any("open tab" in t and "unsaved text" in t for t in said)
+    return ok, "status line: %r" % (said[0] if said else "")
+
+
 def _read(path):
     with open(path, errors="ignore") as f:
         return [l.rstrip("\n") for l in f if l.strip()]
@@ -75,6 +88,8 @@ if __name__ == "__main__":
         ok, why = tab_renamed(_read(sys.argv[2]), _read(sys.argv[3]), sys.argv[4], sys.argv[5], sys.argv[6])
     elif cmd == "delopen":
         ok, why = tab_kept_after_delete(_read(sys.argv[2]), sys.argv[3])
+    elif cmd == "delsay":
+        ok, why = deleted_says(_read(sys.argv[2]))
     elif cmd == "expand":
         ok, why = expanded_survives_refresh(_read(sys.argv[2]), _read(sys.argv[3]), sys.argv[4], sys.argv[5])
     else:
