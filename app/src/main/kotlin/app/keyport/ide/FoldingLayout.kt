@@ -50,8 +50,12 @@ class FoldingLayout(editor: CodeEditor, text: Content) : LineBreakLayout(editor,
         editor.postInvalidate()
     }
 
+    private val perfLog = (editor.context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
     private fun changed() {
-        android.util.Log.i("KeyPort", "fold-changed folds=${st.ranges.size} by=${Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { it.methodName + ":" + it.lineNumber }}")
+        // Debug builds only: this formats four stack frames on every fold change, and a release build pays for
+        // it on every one of them. Same gate as the perf lines in KpEditor and MainActivity.
+        if (perfLog) android.util.Log.i("KeyPort", "fold-changed folds=${st.ranges.size} by=${Throwable().stackTrace.drop(1).take(4).joinToString(" < ") { it.methodName + ":" + it.lineNumber }}")
         editor.postInvalidate()
         val snap = snapshot()
         (editor.tag as? Doc)?.setFolds(paneIsPrimary(), snap)
