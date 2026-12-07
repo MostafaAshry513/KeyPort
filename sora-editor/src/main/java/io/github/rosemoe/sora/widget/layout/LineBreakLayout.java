@@ -186,10 +186,18 @@ public class LineBreakLayout extends AbstractLayout {
      * measure again from the current text instead of indexing records that do not exist. Bumping reuseCount aborts the
      * in-flight measure, which is still writing into the list objects it captured.
      */
-    private boolean remeasureWhenNoRecords() {
-        if (widthMaintainer.size() != 0) {
+    private boolean remeasureWhenNoRecords(int lineIndex) {
+        int widthRecords = widthMaintainer.size();
+        int inlineRecords = inlineElementsWidths.size();
+        if (widthRecords > lineIndex && inlineRecords > lineIndex) {
             return false;
         }
+        // A line that carries no record is the crash: afterInsert indexes both lists by line number, and a list that
+        // stops short of the line throws. The condition names both lists because they are written together but read
+        // separately - the first version of this guard tested only widthMaintainer, which the failing insert had
+        // already extended, while inlineElementsWidths was the list that threw.
+        System.out.println("KP-FIRSTMEASURE remeasure line=" + lineIndex + " widthRecords=" + widthRecords
+                + " inlineRecords=" + inlineRecords + " lines=" + text.getLineCount());
         reuseCount.getAndIncrement();
         measureAllLines(widthMaintainer = new BlockIntList(), inlineElementsWidths = new BlockIntList());
         return true;
@@ -198,7 +206,7 @@ public class LineBreakLayout extends AbstractLayout {
     @Override
     public void afterInsert(@NonNull Content content, int startLine, int startColumn, int endLine, int endColumn, @NonNull CharSequence insertedContent) {
         super.afterInsert(content, startLine, startColumn, endLine, endColumn, insertedContent);
-        if (remeasureWhenNoRecords()) {
+        if (remeasureWhenNoRecords(startLine)) {
             return;
         }
         for (int i = startLine; i <= endLine; i++) {
@@ -220,7 +228,7 @@ public class LineBreakLayout extends AbstractLayout {
     @Override
     public void afterDelete(@NonNull Content content, int startLine, int startColumn, int endLine, int endColumn, @NonNull CharSequence deletedContent) {
         super.afterDelete(content, startLine, startColumn, endLine, endColumn, deletedContent);
-        if (remeasureWhenNoRecords()) {
+        if (remeasureWhenNoRecords(startLine)) {
             return;
         }
         if (startLine < endLine) {
