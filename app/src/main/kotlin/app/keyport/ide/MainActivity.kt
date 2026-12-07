@@ -2537,7 +2537,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         p.projectPathProvider = { projectFsPath() }
         // Input belongs to the terminal only when the terminal is what the person is looking at. An open Settings overlay draws
         // over the pane while the IME can still be bound to it, so keystrokes typed there must not reach the shell.
-        p.ownsFocus = { focus == Focus.TERMINAL && !showSettingsUi }
+        // QA VIOLATION (branch qa-violation-ime-instr6): the overlay flag is dropped, so the pane believes it owns
+        // input while Settings draws over it. OverlayImeTest must red on OVERLAY and keep CONTROL green. Never merged.
+        p.ownsFocus = { focus == Focus.TERMINAL }
         p.onNotice = { toast(it) }
         p.onTapped = {
             if (focus == Focus.EDITOR || focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) {
