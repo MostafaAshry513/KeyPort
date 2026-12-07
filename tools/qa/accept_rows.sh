@@ -263,6 +263,9 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     resn ACCEPT-FILE-FOO-DOT "the foo. line above ESC's newline still reads exactly 'foo.'" \
       "ESC is not in this shard (SHARD_ROWS='${SHARD_ROWS:-}'), so nothing typed the foo. line and no text was read: this row measures nothing here and is not a pass"
   fi
+  # conditional row: ACCEPT-FILE-NO-SUBJECT - it exists only when this shard left one of the counts above
+  # unmeasured, and a run that measured all six has nothing to report: a row that appeared then would be a
+  # green on nothing, so it is absent by design and row_population_check counts it as conditional.
   # ACCEPT-FILE-NO-SUBJECT: a verdict on the counts this shard could not measure. Every conditional count above is
   # expected to be 0 when its row is absent, so a 0 there is absence rather than evidence. This row names each one
   # of them, and it exists only when at least one was not measured: a shard that ran all six subjects gets no row

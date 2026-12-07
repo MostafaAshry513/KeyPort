@@ -51,6 +51,12 @@ ROW_ID = r'[A-Za-z0-9][A-Za-z0-9_.-]*'
 LEDGER_ROW = re.compile(r'^\|\s*(' + ROW_ID + r')\s*\|')
 FUNC_DEF = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{')
 
+# A row the script itself says is conditional: it exists only when its subject was in the run, so a full run may
+# legitimately never emit it. The script owns the declaration and its reason; the check reads both and prints them,
+# so nothing is excused silently. The emit direction stays strict: a conditional id that appears in a ledger still
+# has to be declared, and it has to carry evidence saying what it did not measure.
+CONDITIONAL = re.compile(r'^#\s*conditional row:\s*(' + ROW_ID + r')(?:\s*[-:]\s*(\S.*))?$')
+
 
 def strip_comments(text):
     """Remove shell comments, quote-aware, so a commented-out declaration is not a declaration."""
@@ -147,21 +153,67 @@ def ledger_ids(path):
     return ids
 
 
+def conditional_rows(raw):
+    """(ids, reasons, defects) for the conditional-row markers the script declares about itself."""
+    ids, reasons, defects = [], {}, []
+    for line in raw.splitlines():
+        m = CONDITIONAL.match(line.strip())
+        if not m:
+            continue
+        rid, reason = m.group(1), (m.group(2) or '').strip()
+        if rid in reasons:
+            continue
+        ids.append(rid)
+        if not reason:
+            defects.append('conditional row %s is marked with no reason: a conditional id with no stated reason '
+                           'is an exemption, not a declaration' % rid)
+        reasons[rid] = reason
+    return ids, reasons, defects
+
+
+def ledger_evidence(path):
+    """id -> evidence cell, for the rows in the ledger."""
+    out = {}
+    with open(path, errors='ignore') as f:
+        for line in f:
+            m = LEDGER_ROW.match(line)
+            if not m:
+                continue
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if len(cells) > 1 and cells[0].lower() == 'step' and cells[1].lower() == 'feature':
+                continue
+            out[m.group(1)] = cells[3] if len(cells) > 3 else ''
+    return out
+
+
 def check(script, results):
     with open(script, errors='ignore') as f:
-        lines = strip_comments(f.read())
+        raw = f.read()
+    lines = strip_comments(raw)
     emitters = emitter_names(lines)
     if not emitters:
-        return ['no emitter function found: no function in %s appends to results.md' % script], 0, 0, []
+        return ['no emitter function found: no function in %s appends to results.md' % script], 0, 0, [], []
     declared, dynamic = declared_ids(lines, emitters)
     emitted = ledger_ids(results)
     dset, eset = set(declared), set(emitted)
-    defects = []
-    for i in sorted(dset - eset):
+    cond, _reasons, defects = conditional_rows(raw)
+    cset = set(cond)
+    for i in cond:
+        if i not in dset:
+            defects.append('conditional row %s is marked conditional and declared nowhere: the marker excuses a '
+                           'row that does not exist' % i)
+    evidence = ledger_evidence(results)
+    for i in sorted(cset & eset):
+        # a conditional row that appeared has to say what it did not measure; appearing with an empty evidence
+        # cell is the row showing up without a subject, which is the thing the marker must not excuse.
+        if not evidence.get(i, '').strip():
+            defects.append('conditional row %s is in the ledger with no evidence: it has to say what it did not '
+                           'measure' % i)
+    for i in sorted(dset - eset - cset):
         defects.append('declared, never emitted (the row did not run): %s' % i)
     for i in sorted(eset - dset):
         defects.append('emitted, not declared (something other than a declaration wrote it): %s' % i)
-    return defects, len(dset), len(eset), dynamic
+    return defects, len(dset), len(eset), dynamic, cond
 
 
 def self_test():
@@ -183,7 +235,7 @@ res "$DYN" "not a literal id"
         sp, rp = os.path.join(d, 'rows.sh'), os.path.join(d, 'results.md')
         open(sp, 'w').write(fixture)
         open(rp, 'w').write(ledger)
-        defects, nd, ne, dyn = check(sp, rp)
+        defects, nd, ne, dyn, cond = check(sp, rp)
         ok = len(defects) == expect_defects
         cases.append((ok, label, defects, nd, ne, dyn))
 
@@ -200,6 +252,35 @@ res "$DYN" "not a literal id"
         'a commented-out declaration does not declare: its ledger row is a defect')
     run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A1f | f | PASS | e |\n| Z9 | f | PASS | e |\n', 2,
         'one row missing and one undeclared are two defects, named separately')
+    # THE CONDITIONAL MARKER. A row the script says may legitimately not be emitted is counted and printed, not
+    # excused silently - and the marker cannot excuse a row that is declared nowhere, a row with no reason, or a
+    # row that shows up with no evidence.
+    cond_fixture = fixture + '# conditional row: A2 - emitted only when its subject was in the run\n'
+    cond_no_reason = fixture + '# conditional row: A2\n'
+    cond_undeclared = fixture + '# conditional row: A2 - emitted only when its subject was in the run\n' \
+                               '# conditional row: Q7 - a row nobody declares\n'
+
+    def run_text(text, ledger, label, expect):
+        d = tempfile.mkdtemp()
+        sp, rp = os.path.join(d, 'rows.sh'), os.path.join(d, 'results.md')
+        open(sp, 'w').write(text)
+        open(rp, 'w').write(ledger)
+        defects, nd, ne, dyn, cond = check(sp, rp)
+        ok = len(defects) == expect and 'A2' in cond
+        cases.append((ok, label, defects, nd, ne, dyn))
+
+    base_ledger = head + '| A1 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n'
+    run_text(cond_fixture, base_ledger,
+             'a conditional row that did not run is counted, not a defect', 0)
+    run_text(cond_fixture, base_ledger + '| A2 | f | NO-SIGNAL | nothing was measured |\n',
+             'a conditional row that did run with evidence is clean', 0)
+    run_text(cond_fixture, base_ledger + '| A2 | f | NO-SIGNAL |  |\n',
+             'a conditional row in the ledger with no evidence is a defect', 1)
+    run_text(cond_no_reason, base_ledger,
+             'a conditional marker with no reason is a defect', 1)
+    run_text(cond_undeclared, base_ledger,
+             'a conditional marker for an undeclared row is a defect', 1)
+
     failed = 0
     for ok, label, defects, nd, ne, dyn in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
@@ -255,10 +336,11 @@ def main(argv):
     if not os.path.isfile(results):
         print('row population: %s was not written - the script produced no ledger' % results, file=sys.stderr)
         return 2
-    defects, nd, ne, dynamic = check(script, results)
+    defects, nd, ne, dynamic, cond = check(script, results)
     for n, name in dynamic:
         print('  note %s:%d: %s call site with a non-literal row id, not checkable' % (script, n, name))
-    print('row population: %d declared, %d emitted, %d defect(s)' % (nd, ne, len(defects)))
+    print('row population: %d declared, %d emitted, %d conditional (named by the script: %s), %d defect(s)'
+          % (nd, ne, len(cond), ', '.join(cond) if cond else 'none', len(defects)))
     for d in defects:
         print('  RED ' + d)
     return 1 if defects else 0
