@@ -64,11 +64,13 @@ class RtlScreenshotTest {
         ed.primaryPane = true
         ed.setTextSize(15f)
         ed.setText(sample)
+        // Nothing between constructing the layout and the hook: its records come from a measure that has not run,
+        // and no edit has had time to wake it. The assertion is the absence of the exception - that is what the
+        // crash was - plus the layout answering for the text it now holds.
         val layout = FoldingLayout(ed, ed.text)
-        ed.text.insert(0, 0, "\n")
         layout.afterInsert(ed.text, 0, 0, 1, 0, "\n")
-        assertEquals("the insert landed", 8, ed.text.lineCount)
-        assertTrue("the new first line is empty", ed.text.getLineString(0).isEmpty())
+        layout.afterInsert(ed.text, 1, 0, 2, 0, "\n")
+        assertEquals("the layout answers for the lines it holds", ed.text.lineCount, layout.getRowCount())
     }
 
     /**
