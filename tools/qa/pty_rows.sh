@@ -126,7 +126,7 @@ dump t11b >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11b.xml" | head
 res PTY11 "Ctrl+Shift+W closes the last terminal and hides the panel (header before '${H0:-none}', after '${H1:-none}')" $([ -n "$H0" ] && [ -z "$H1" ] && echo 1 || echo 0) "PTY11-closed.png"
 ctrl j; sleep 3; dump t11c >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11c.xml" | head -1)
 rmf pty11.txt; txt "echo pty11ok > /sdcard/Download/pty11.txt"; key enter; sleep 2; R11=$(rd pty11.txt)
-res PTY11 "Ctrl+J after closing reopens a fresh shell that runs commands (header '${H2:-none}', file says '${R11:-nothing}')" $([ -n "$H2" ] && [ "$R11" = pty11ok ] && echo 1 || echo 0) "t11c.xml /sdcard/Download/pty11.txt"; rmf pty11.txt
+res PTY11-REOPEN "Ctrl+J after closing reopens a fresh shell that runs commands (header '${H2:-none}', file says '${R11:-nothing}')" $([ -n "$H2" ] && [ "$R11" = pty11ok ] && echo 1 || echo 0) "t11c.xml /sdcard/Download/pty11.txt"; rmf pty11.txt
 
 # PTY12: app chords reach the app while the terminal has focus (Ctrl+Shift+P/G/E, Ctrl+,); shell chords stay the terminal's
 # A leak shows as stray text in the shell: "zqx" typed while the overlay is open must not prefix the next command.
@@ -145,6 +145,19 @@ res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not
 ctrl comma; sleep 2; shot PTY12-settings; texts a3 > "$OUT/a3.txt"
 grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
 res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
+
+# PTY13: typing while the Settings overlay is open must not reach the shell. PTY12-SETTINGS only proved the tab text appeared,
+# which is how a leak sat under a green row: the overlay draws over the pane while the IME can still be bound to it, so a command
+# typed there would run in the shell behind it. The pair below is the point - a negative row alone passes on a build where typing
+# does nothing at all, so PTY13-CTRL proves in the same run that the same command works when no overlay is open.
+rmf pty13a.txt; ctrl comma; sleep 2
+line "echo leak > /sdcard/Download/pty13a.txt"; sleep 2
+L13=$(rd pty13a.txt); printf '%s\n' "${L13:-<absent>}" > "$OUT/pty13a.txt"
+res PTY13 "typing while the Settings overlay is open leaves no file in the shell ('${L13:-absent}')" $([ -z "$L13" ] && echo 1 || echo 0) "/sdcard/Download/pty13a.txt; content in pty13a.txt"
+fresh clear; ctrl j; sleep 3
+rmf pty13b.txt; line "echo ok > /sdcard/Download/pty13b.txt"; sleep 2
+O13=$(rd pty13b.txt)
+res PTY13-CTRL "the same command with no overlay open runs ('${O13:-nothing}')" $([ "$O13" = ok ] && echo 1 || echo 0) "/sdcard/Download/pty13b.txt"
 fresh clear; ctrl j; sleep 3; cshift e; sleep 1; shot PTY12-explorer
 resm PTY12-EXPLORER "Ctrl+Shift+E with the terminal focused moves focus to the file tree (judge PTY12-explorer.png: tree focused, explorer panel visible)" 1 "PTY12-explorer.png"
 # PTY12-KEEP: terminal-owned chords are not stolen: Ctrl+Shift+V still pastes into the shell (copy mode and close covered above and in PTY11)

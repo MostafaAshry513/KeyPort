@@ -84,20 +84,6 @@ class S8Test {
         assertTrue(StatusLine.compact("Python", "Ln 3, Col 4", 2, true, false, "UTF-8").contains("Ln 3, Col 4"))
     }
 
-    @Test fun retryStopsOnSuccessAndGivesUp() {
-        val q = ArrayList<Pair<Long, Runnable>>()
-        var n = 0
-        Retry.until({ d, r -> q.add(d to r) }, listOf(50L, 150L, 400L)) { ++n >= 3 }
-        assertEquals(1, n); assertEquals(50L, q.removeAt(0).also { it.second.run() }.first)
-        assertEquals(2, n); assertEquals(100L, q.removeAt(0).also { it.second.run() }.first)   // 150 - 50
-        assertEquals(3, n); assertTrue(q.isEmpty())
-        var m = 0
-        val q2 = ArrayList<Runnable>()
-        Retry.until({ _, r -> q2.add(r) }, listOf(1L, 2L)) { m++; false }
-        while (q2.isNotEmpty()) q2.removeAt(0).run()
-        assertEquals(3, m)                                                                    // now + 2 retries, then stops
-    }
-
     @Test fun editorHandsKeyboardTextToTheTerminalWhileItOwnsFocus() {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
         val ed = KpEditor(act); ed.setText("x = 1"); act.setContentView(ed); ed.isEditable = true; ed.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(600, android.view.View.MeasureSpec.EXACTLY)); ed.layout(0, 0, 1080, 600); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); ed.requestFocus()

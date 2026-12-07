@@ -101,18 +101,6 @@ object FindIndex {
     }
 }
 
-/** Runs [step] now and again after each delay until it returns true. [post] schedules a runnable after a delay in ms. */
-object Retry {
-    fun until(post: (Long, Runnable) -> Unit, delays: List<Long>, step: () -> Boolean) {
-        if (step()) return
-        fun go(i: Int) {
-            if (i >= delays.size) return
-            post(delays[i] - (if (i > 0) delays[i - 1] else 0L), Runnable { if (!step()) go(i + 1) })
-        }
-        go(0)
-    }
-}
-
 /** Status line text. Pure so the layout of the line can be unit tested. */
 object StatusLine {
     /** Short windows: only what fits and matters, never blank. */

@@ -399,7 +399,7 @@ when it is stale.
 | MB1 | qa_touch.sh | 460 | asserting | - | LB |
 | MB2 | qa_touch.sh | 468 | asserting | - | - |
 | MB3 | qa_touch.sh | 477 | asserting | - | - |
-| MB3 | qa_touch.sh | 482 | asserting | - | - |
+| MB3-CLOSE | qa_touch.sh | 482 | asserting | - | - |
 | MC-SCROLL | fold_mc_rows.sh | 207 | asserting | - | - |
 | NAV1 | qa_touch.sh | 492 | asserting | - | P3 |
 | NAV2 | qa_touch.sh | 514 | asserting | - | P3 |
@@ -427,12 +427,14 @@ when it is stale.
 | PTY1 | pty_rows.sh | 79 | asserting | - | - |
 | PTY10 | pty_rows.sh | 119 | manual | - | - |
 | PTY11 | pty_rows.sh | 126 | asserting | - | - |
-| PTY11 | pty_rows.sh | 129 | asserting | - | - |
-| PTY12-EXPLORER | pty_rows.sh | 149 | manual | - | - |
+| PTY11-REOPEN | pty_rows.sh | 129 | asserting | - | - |
+| PTY12-EXPLORER | pty_rows.sh | 162 | manual | - | - |
 | PTY12-GIT | pty_rows.sh | 144 | asserting | - | - |
-| PTY12-KEEP | pty_rows.sh | 153 | manual | - | - |
+| PTY12-KEEP | pty_rows.sh | 166 | manual | - | - |
 | PTY12-PALETTE | pty_rows.sh | 139 | asserting | - | - |
 | PTY12-SETTINGS | pty_rows.sh | 147 | asserting | - | - |
+| PTY13 | pty_rows.sh | 156 | asserting | - | - |
+| PTY13-CTRL | pty_rows.sh | 160 | control | - | - |
 | PTY2 | pty_rows.sh | 84 | asserting | - | - |
 | PTY5 | pty_rows.sh | 96 | asserting | - | - |
 | PTY6 | pty_rows.sh | 101 | asserting | - | - |
