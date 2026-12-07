@@ -83,7 +83,7 @@ prep ok; run ok ok "" SB1a
 check 'a real dump succeeds, prints the screen and writes it' \
   '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -z "$REASON" ] && grep -q "dumps=1 retries=0 failures=0" <<< "$STATS"'
 check 'the stats line names the row, so a failure is attributable' \
-  'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 reason=ok$" "$OUTDIR/dump-stats.txt"'
+  'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 reason=ok$" "$OUTDIR/dump-stats.txt" && ! grep -q recovered_from "$OUTDIR/dump-stats.txt"'
 
 prep failcmd; run failcmd failcmd
 check 'a dump command that fails is a failure, prints nothing, leaves an empty file' \
@@ -110,6 +110,8 @@ check 'a device that reports no clock is a failure too, with the same reason' \
 prep slow; run slow slow
 check 'a dump that fails once then succeeds is a success that reports the retry' \
   '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q "dumps=2 retries=1 failures=0" <<< "$STATS"'
+check 'a retried success reads as one verdict, with the failure it recovered from in its own field' \
+  'grep -q "^row=probe dump=probe outcome=ok attempts=2 retries=1 reason=ok_recovered recovered_from=the_dump_command_failed" "$OUTDIR/dump-stats.txt" && ! grep -q "reason=the_dump_command_failed$" "$OUTDIR/dump-stats.txt"'
 
 prep kb; run kb kb hidekb
 check 'the sourcing script'"'"'s hidekb runs before the dump' \
