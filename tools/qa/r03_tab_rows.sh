@@ -138,3 +138,34 @@ resm R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved 
 adb shell rm -rf /sdcard/Documents/kptree
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"
+
+# THE SCRIPT GATES ITSELF. It used to end on a cat, so it exited 0 whatever the rows said: three red rows and a run
+# that measured nothing both read as a completed step, and only the workflow's count could notice - which cannot see
+# WHY a row was not a PASS. FAIL exits 1; NO-SIGNAL, INVALID and PRECONDITION exit 2.
+#
+# TREE_NOOP=1 is the guard for tools/qa/mutations/tree-noop.patch. That patch inverts nothing - each of its three
+# hunks reds one row directly - so a guard was not needed to invert a verdict. It is needed for THIS tail: without
+# it, a control leg that produced exactly the reds it exists to produce would exit 1 and fail the control job on its
+# own success. Under the guard the leg passes only when all three rows went red and nothing passed, which is the
+# whole claim of that mutation.
+if [ "${TREE_NOOP:-0}" = 1 ]; then
+  reds=$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R03-DELOPEN) \|.*\| FAIL \|" "$OUT/results.md" || true)
+  green=$(grep -c "| PASS |" "$OUT/results.md" || true)
+  if [ "$reds" = 3 ] && [ "$green" = 0 ]; then
+    echo "TREE_NOOP=1: all three R03 rows went red and none passed, which is what this leg asks for"; exit 0
+  fi
+  echo "QA CONTROL FAILED: $reds of the three R03 rows went red and $green row(s) still passed - a row that still"
+  echo "passes on the tree-noop build cannot go red on the bug it claims to catch"
+  grep "| PASS |" "$OUT/results.md" || true
+  exit 1
+fi
+if grep -q "| FAIL |" "$OUT/results.md"; then
+  echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1
+fi
+bad=0
+if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
+if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
+if grep -q "| PRECONDITION |" "$OUT/results.md"; then echo "QA PRECONDITION rows (the row ran but its setup did not hold, so it measured nothing):"; grep "| PRECONDITION |" "$OUT/results.md"; bad=2; fi
+[ "$bad" = 0 ] || exit 2
+if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi
+exit 0
