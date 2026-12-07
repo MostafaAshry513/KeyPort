@@ -255,7 +255,16 @@ PYF
 openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   fixture "${1:-raw}"; $ADB push "$FIX" /sdcard/Download/pylsp.py >/dev/null
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/pylsp.py >/dev/null 2>&1; sleep 2
-  $ADB shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
+  $ADB shell am force-stop com.google.android.documentsui
+  # THE TAB IS CLOSED BEFORE THE RESTART, and this is the general fix for a defect that was invisible while every
+  # row pushed the same bytes. The app restores its tabs across a force-stop, and opening a path it already has
+  # focuses the existing tab instead of re-reading the file - so a fixture pushed under a path the tab already
+  # holds never reaches the buffer, and the row reads and saves the previous document. Run 47737975218: PY4C
+  # compared PY4's renamed buffer (235 bytes) against the 229-byte original it had just pushed, and PY6C wrote
+  # 250 bytes over a 140-byte file. Every other row passed because the buffer happened to match the file it had
+  # just written, which is two things agreeing rather than anything being checked.
+  ctrl w; sleep 2
+  fresh; ctrl o; sleep 4
   local n=0 ok=0
   while [ $n -lt 5 ]; do tapt "saf_$n" '^pylsp\.py$' && { ok=1; break; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
   if [ $ok = 0 ]; then tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'
@@ -400,12 +409,8 @@ row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | 
   "$(py6_ok "$B6" "$F6")" "py6-before.py py6-saved.py"
 
 # ===== PY6C: the control. A file that is already formatted must come back byte-identical. =====
-# The tab is closed before the fixture is replaced, because openfix re-pushes the same path and the app keeps
-# the tab it already has: reopening that path focuses the existing tab instead of re-reading the file, so the
-# buffer still holds PY6's formatted result while the file on disk is the already-formatted variant. Run
-# 47737975218 is that mismatch - 250 bytes saved from a 140-byte before, which is PY6's output written over the
-# file this row had just pushed, not a formatter that changed an already-formatted file.
-ctrl w; sleep 2
+# openfix closes the tab before it restarts, so the buffer here is the already-formatted fixture and not PY6's
+# formatted result. Run 47737975218 is what it looked like before that: 250 bytes saved from a 140-byte before.
 openfix fmt; goto 11; sleep 1
 # The tab the row is about to read, printed so a close that did not take is visible in one dispatch instead of
 # two: if the buffer is still PY6's document, this reads the tab the app kept rather than the one it opened.
@@ -434,11 +439,10 @@ fi
 kill $LCPID 2>/dev/null
 echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
 
-# THE SCRIPT GATES ITSELF. It used to end on an echo, so it exited 0 whatever the rows said: a run where seven
-# of eight rows measured nothing was indistinguishable from a run where eight passed, and the only thing that
-# could notice was the workflow's count - which is the wrong place, because it cannot see WHY a row was not a
-# PASS. The three verdicts that mean "nothing was measured" - NO-SIGNAL, INVALID and PRECONDITION - exit 2,
-# apart from a FAIL (exit 1) which means the behaviour is broken.
+# THE SCRIPT STILL GATES THE RUN, BUT ONLY ON ROWS THAT MEASURED NOTHING. It used to end on an echo, so it
+# exited 0 whatever the rows said: a run where seven of eight rows measured nothing was indistinguishable from a
+# run where eight passed. The three verdicts that mean "nothing was measured" - NO-SIGNAL, INVALID and
+# PRECONDITION - exit 2 here. A FAIL does not: that verdict belongs to the control assert, which counts rows.
 # A failed PY0 is the one FAIL that explains all the others: the fixture never opened, so every row below it
 # measured a screen that was not there. Run 47715576660 was six red text rows from one broken precondition, read
 # as six product failures. PY0 red is a NO-SIGNAL for the leg, not a row verdict.
@@ -448,19 +452,11 @@ if grep -q "^| PY0 |.*| FAIL |" "$OUT/results.md"; then
   echo "QA NO-SIGNAL: the fixture never opened; the seven rows below PY0 are not product findings on this build"
   exit 2
 fi
-if grep -q "| FAIL |" "$OUT/results.md"; then
-  echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"
-  # A mutation leg EXPECTS its rows to go red, and PYCTL above is the row that says all of them did. Exiting 1
-  # here would fail the control job on the result it asked for, so the guard decides which verdict is a failure:
-  # under LSP_OFF the leg passes only when PYCTL passed, which requires every row to have gone red.
-  if [ "${LSP_OFF:-0}" = 1 ]; then
-    if grep -q "| PYCTL | .* | PASS |" "$OUT/results.md"; then
-      echo "LSP_OFF=1: every F14 row went red on the control build, which is what this leg asks for"; exit 0
-    fi
-    echo "QA CONTROL FAILED: a row still passed on the LSP-off build, so it cannot go red on the bug it claims to catch"; exit 1
-  fi
-  exit 1
-fi
+# THE SCRIPT NO LONGER JUDGES A FAIL. It used to exit 1 on any FAIL row, which made it a second judge beside the
+# control assert: both seam mutation legs have their rows right - rename-half 10 PASS 1 FAIL, format-reflow 9
+# PASS 2 FAIL - and both jobs were red anyway on this gate, so a red:N leg could never pass while it existed.
+# Rows are printed, the assert decides. The verdicts that mean "nothing was measured" - NO-SIGNAL, INVALID and
+# PRECONDITION - still exit 2 below, because those are not row verdicts at all.
 bad=0
 if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
 if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
