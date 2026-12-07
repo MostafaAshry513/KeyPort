@@ -272,8 +272,13 @@ jobs:
           # script still took its no-mutation branch and counted six red text rows as six product failures - a control
           # run reported as the opposite of what it measured. The export, the check that shows what was exported, and
           # the run share one line so they share one shell.
+          # The alternation that prints what was exported is a second hand-kept list, and it had fallen behind the
+          # matrix: TREE_NOOP, ENV_SIM, OPEN_FAIL_ONCE and OPEN_OFF are declared by entries and were not in it, so a
+          # leg whose guard was working printed "no guard exported". QA checked the list against ENTRIES rather than
+          # grepping the file; all four names are in it now, so the evidence line is true for every leg the matrix
+          # declares rather than for the seven it happened to be written for.
           script: |
-            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out; rc=$?; if [ "$rc" = 2 ]; then echo "::error title=NOT MEASURED - invalid run (exit 2)::the rows could not be measured: a screen was never obtained or a condition was never seen. This is not a product failure; see control-out/results.md for the INVALID rows and their dump reasons."; elif [ "$rc" != 0 ]; then echo "::error title=PRODUCT FAIL (exit $rc)::a row went red against this build; see control-out/results.md."; fi; exit $rc
+            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF|TREE_NOOP|ENV_SIM|OPEN_FAIL_ONCE|OPEN_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out; rc=$?; if [ "$rc" = 2 ]; then echo "::error title=NOT MEASURED - invalid run (exit 2)::the rows could not be measured: a screen was never obtained or a condition was never seen. This is not a product failure; see control-out/results.md for the INVALID rows and their dump reasons."; elif [ "$rc" != 0 ]; then echo "::error title=PRODUCT FAIL (exit $rc)::a row went red against this build; see control-out/results.md."; fi; exit $rc
 
       # THE TWO KINDS OF RED HAVE TO LOOK DIFFERENT. Exit 2 (not measured) and exit 1 (measured red) are the same colour
       # in the job status, so the distinction the row script builds would be invisible exactly when someone is deciding
