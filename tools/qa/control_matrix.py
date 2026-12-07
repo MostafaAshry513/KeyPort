@@ -131,10 +131,18 @@ ENTRIES = [
     # cannot go red on the bug it claims to catch". red:0 is the count that says exactly that, and it is the only
     # count that does: red:3 would pass a leg where one row stayed green and the other three red, which is the shape
     # this mutation exists to make impossible.
+    # THE EXPECT IS NAMED, and it had to become named. red:0 means every measured row in the results file must red,
+    # and that was true when this script was four rows all about the tree. It has two rows about the all-files
+    # permission flow above them now (AF-FIRSTOPEN, AF-FIRSTOPEN-EXPLAIN), and the tree-noop mutation does not touch
+    # that flow: on run 47887574141 all four R03 rows went red exactly as claimed and the leg still failed with
+    # "2 row(s) still passed", which is a true statement about the file and a false one about the mutation. Naming all
+    # six says the whole table: the four tree rows red, and the two permission rows stay green - so a mutation that
+    # broke the build broadly would red them and fail this leg.
     ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
      'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
      'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
-     '', 'red:0'),
+     '', 'rows:AF-FIRSTOPEN=PASS,AF-FIRSTOPEN-EXPLAIN=PASS,R03-TABRENAME=FAIL,R03-EXPAND=FAIL,'
+          'R03-DELOPEN=FAIL,R03-DELOPEN-SAY=FAIL'),
     # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
     # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
     # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a

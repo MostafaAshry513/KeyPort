@@ -289,11 +289,15 @@ echo; cat "$OUT/results.md"
 # whole claim of that mutation.
 if [ "${TREE_NOOP:-0}" = 1 ]; then
   reds=$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R03-DELOPEN|R03-DELOPEN-SAY) \|.*\| FAIL \|" "$OUT/results.md" || true)
-  green=$(grep -c "| PASS |" "$OUT/results.md" || true)
+  # The green count is the same four rows, not every PASS in the file: the AF rows above measure the all-files
+  # permission flow, which this mutation does not touch, so they pass on this build by design. Counting them here
+  # made the guard read "4 of four R03 rows went red and 2 row(s) still passed" on run 47887574141 - a guard that
+  # named the right reds and then failed on rows it was never about.
+  green=$(grep -cE "^\| (R03-TABRENAME|R03-EXPAND|R03-DELOPEN|R03-DELOPEN-SAY) \|.*\| PASS \|" "$OUT/results.md" || true)
   if [ "$reds" = 4 ] && [ "$green" = 0 ]; then
     echo "TREE_NOOP=1: all four R03 rows went red and none passed, which is what this leg asks for"; exit 0
   fi
-  echo "QA CONTROL FAILED: $reds of the four R03 rows went red and $green row(s) still passed - a row that still"
+  echo "QA CONTROL FAILED: $reds of the four R03 rows went red and $green of them still passed - a row that still"
   echo "passes on the tree-noop build cannot go red on the bug it claims to catch"
   grep "| PASS |" "$OUT/results.md" || true
   exit 1
