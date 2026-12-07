@@ -85,17 +85,28 @@ class OverlayImeTest {
 
     private fun settingsImeLines(): List<String> = keyPortLog().lines().filter { it.contains("settings-ime ") }
 
-    private fun findByText(text: String): AccessibilityNodeInfo? {
+    /** Every node whose text or description contains $needle, with what the tree says about it. */
+    private fun nodesMentioning(needle: String): List<Pair<String, AccessibilityNodeInfo>> {
         val ia = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val root = ia.rootInActiveWindow ?: return null
+        val root = ia.rootInActiveWindow ?: return emptyList()
+        val out = ArrayList<Pair<String, AccessibilityNodeInfo>>()
         val q = ArrayDeque<AccessibilityNodeInfo>()
         q.add(root)
         while (q.isNotEmpty()) {
             val n = q.removeLast()
-            if (n.text?.toString() == text) return n
+            val label = listOfNotNull(n.text?.toString(), n.contentDescription?.toString())
+                .firstOrNull { it.contains(needle) }
+            if (label != null) out.add(label to n)
             for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
         }
-        return null
+        return out
+    }
+
+    private fun describe(n: AccessibilityNodeInfo): String {
+        val r = Rect()
+        n.getBoundsInScreen(r)
+        return "text=${n.text} desc=${n.contentDescription} clickable=${n.isClickable} enabled=${n.isEnabled} " +
+            "bounds=[${r.left},${r.top}][${r.right},${r.bottom}] cls=${n.className}"
     }
 
     private fun tap(x: Int, y: Int) {
@@ -105,19 +116,45 @@ class OverlayImeTest {
         inst.sendPointerSync(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x.toFloat(), y.toFloat(), 0))
     }
 
-    /** Taps the activity bar's Settings button - the one entry point that opens the panel without moving focus. */
-    private fun openSettingsPanel(): Boolean {
-        val n = findByText("Settings") ?: return false
-        var cur: AccessibilityNodeInfo? = n
-        while (cur != null) {
-            if (cur.isClickable && cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-            cur = cur.parent
+    /**
+     * Opens the Settings panel the one way that does not move focus, trying each route the tree allows and logging
+     * what it saw. The a11y click is tried on the label and on its clickable ancestor, then as a raw tap at the
+     * label's centre: on this AVD one of the three is enough, and if none is, the failure carries the tree.
+     */
+    private fun openSettingsPanel(tag: String, baseline: Int): String {
+        val nodes = nodesMentioning("Settings")
+        if (nodes.isEmpty()) return "$tag: no node mentions Settings (root=${'$'}{findRootPackage()})"
+        val log = StringBuilder()
+        for ((label, n) in nodes.take(4)) log.append(" | ").append(describe(n))
+        for ((_, n) in nodes.take(4)) {
+            var cur: AccessibilityNodeInfo? = n
+            while (cur != null) {
+                if (cur.isClickable) {
+                    cur.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    Thread.sleep(1_500)
+                    if (settingsImeLines().size > baseline) return ""
+                    break
+                }
+                cur = cur.parent
+            }
+            n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Thread.sleep(1_500)
+            if (settingsImeLines().size > baseline) return ""
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            if (r.width() > 0 && r.height() > 0) {
+                tap(r.centerX(), r.centerY())
+                Thread.sleep(1_500)
+                if (settingsImeLines().size > baseline) return ""
+            }
         }
-        val r = Rect()
-        n.getBoundsInScreen(r)
-        if (r.width() <= 0 || r.height() <= 0) return false
-        tap(r.centerX(), r.centerY())
-        return true
+        return "$tag: none of the routes opened it; nodes:$log"
+    }
+
+    private fun findRootPackage(): String {
+        val ia = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val root = ia.rootInActiveWindow ?: return "no active window"
+        return "pkg=${'$'}{root.packageName} nodes=${'$'}{root.childCount}"
     }
 
     @Before
@@ -164,23 +201,26 @@ class OverlayImeTest {
                 loop(controlFile)
             )
 
+            // The read has to work before absence in it means anything: the app writes 'term:' lines on every run.
+            assertTrue(
+                "the logcat read returned nothing the app wrote, so 'the panel never opened' cannot be told from " +
+                    "'the read is empty'",
+                keyPortLog().contains("term:")
+            )
+
             // OVERLAY: open the panel the one way that does not move focus, and prove the vulnerable state first.
             val before = settingsImeLines().size
-            assertTrue(
-                "the activity bar has no Settings button in the accessibility tree, so this test cannot reach the " +
-                    "guard at all",
-                openSettingsPanel()
-            )
+            val openWhy = openSettingsPanel("overlay", before)
             var focusInLog: String? = null
-            val openDeadline = SystemClock.uptimeMillis() + 15_000
+            val openDeadline = SystemClock.uptimeMillis() + 10_000
             while (SystemClock.uptimeMillis() < openDeadline && focusInLog == null) {
                 Thread.sleep(300)
                 val lines = settingsImeLines()
                 if (lines.size > before) focusInLog = Regex("focus=([A-Za-z]+)").find(lines.last())?.groupValues?.get(1)
             }
             assertEquals(
-                "the panel did not open with focus on the terminal (log focus=$focusInLog): the commits would be " +
-                    "dropped by the focus term, not by the guard, so this half would measure nothing",
+                "the panel did not open with focus on the terminal (log focus=$focusInLog, $openWhy): the commits " +
+                    "would be dropped by the focus term, not by the guard, so this half would measure nothing",
                 "TERMINAL",
                 focusInLog
             )

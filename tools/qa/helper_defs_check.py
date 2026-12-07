@@ -12,10 +12,29 @@ import argparse
 import glob
 import os
 import re
+import shutil
 import sys
 import tempfile
 
 DEF = re.compile(r'^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\)', re.M)
+# A command word in command position: the first word of a line or of a ; | && || segment, after any VAR=value
+# prefixes and after `!`. Only words that are function names somewhere in the tree are judged, so adb, grep and
+# prose cannot be mistaken for helpers.
+CMDPOS = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:!\s*)?([A-Za-z_][A-Za-z0-9_]*)')
+SEG = re.compile(r'\|\||&&|;|\|')
+HEREDOC = re.compile(r"<<-?\s*'?([A-Za-z_][A-Za-z0-9_]*)'?")
+# Words that are not helpers even when some script happens to define a function of that name. `sleep`, `adb` and `r`
+# are all defined as wrappers somewhere in this tree, and every script that calls the external of the same name is not
+# borrowing a helper; a check that said so would be red on 72 files and read as noise.
+LEAD = re.compile(r'^(?:do|then|else|elif|!|time|sudo)\s+')
+BUILTIN = set('''if then else elif fi for while until do done case esac function select in time return local declare
+    export readonly shift set unset eval exec exit source : true false read cd echo printf test break continue trap wait
+    kill type command hash alias umask pwd jobs bg fg getopts let mapfile pushd popd'''.split())
+EXTERNAL = set('''adb am pm uiautomator gradlew gradle java kotlinc python python3 pip node npm git curl wget unzip zip
+    tar ssh scp sshd ssh-keygen busybox sh bash dash mkfifo sha1sum sha256sum md5sum realpath readlink pgrep pkill nohup
+    setsid timeout xargs awk sed grep egrep fgrep find sort uniq cut tr head tail wc seq basename dirname cat cp mv rm
+    mkdir rmdir ln chmod chown ls touch diff cmp tee date sleep env which file stat du df ps top killall ping nc
+    ffmpeg magick convert'''.split())
 CALL = re.compile(r'^\s*(res|resm|resn|resl|resp|[a-z][a-z0-9_]*_ok)\s+\S', re.M)
 # `. file.sh` and `source file.sh`, with or without a VAR=1 prefix and with or without
 # quotes, which is how r12_kotlin_rows.sh pulls helpers in: R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh".
@@ -49,6 +68,53 @@ def refs_of(text):
                 out.append(mv.group(1))
                 break
     return out
+
+
+def calls_of(text):
+    """Command words this script invokes, with heredoc bodies and comments left out.
+
+    The heredoc matters: several scripts carry a python program inside one, and a word in that program that happens
+    to be a helper name is not a call. Comments are dropped for the same reason.
+    """
+    out = set()
+    heredoc = None
+    for ln in text.splitlines():
+        s = ln.strip()
+        if heredoc is not None:
+            if s == heredoc:
+                heredoc = None
+            continue
+        m = HEREDOC.search(ln)
+        if m:
+            heredoc = m.group(1)
+            continue
+        if not s or s.startswith('#'):
+            continue
+        for seg in SEG.split(ln):
+            prev = None
+            while prev != seg:
+                prev, seg = seg, LEAD.sub('', seg.lstrip())
+            m = CMDPOS.match(seg)
+            if m:
+                out.add(m.group(1))
+    return out
+
+
+def is_helper_name(w):
+    """A word this check is willing to judge: not a builtin, not something on PATH, not a one-letter variable."""
+    if len(w) < 2 or w in BUILTIN or w in EXTERNAL:
+        return False
+    return shutil.which(w) is None
+
+
+def helper_universe(files):
+    """Every function name any script in the tree defines: the names a row script can borrow by mistake."""
+    uni = set()
+    for f in files:
+        if INC.search(f):
+            continue
+        uni |= set(DEF.findall(open(f, errors='ignore').read()))
+    return uni
 
 
 def defs_of(path, seen=None):
@@ -100,15 +166,22 @@ def scan(scripts):
         for ref in refs_of(open(f, errors='ignore').read()):
             sourced.add(os.path.normpath(os.path.join(os.path.dirname(f), ref)))
             sourced.add(os.path.normpath(ref))
+    universe = helper_universe(all_files)
     for f in all_files:
         if INC.search(f):
             if os.path.normpath(f) not in sourced:
                 bad.append((f, 'dead-include', []))
             continue
+        text = open(f, errors='ignore').read()
         have = defs_of(f)
-        missing = sorted({c for c in CALL.findall(open(f, errors='ignore').read()) if c not in have})
+        missing = sorted({c for c in CALL.findall(text) if c not in have})
         if missing:
             bad.append((f, 'undefined', missing))
+        # A helper defined in a sibling script and called here without sourcing it is the same defect one step
+        # quieter: bash says "command not found", and a `|| break` after it ends the block instead of failing it.
+        borrowed = sorted({c for c in calls_of(text) if c in universe and c not in have and is_helper_name(c)})
+        if borrowed:
+            bad.append((f, 'borrowed', borrowed))
     return bad
 
 
@@ -117,6 +190,9 @@ def describe(path, kind, detail):
     if kind == 'dead-include':
         return ('%s is an include that no script sources, so nothing runs it; source it from the script that '
                 'needs it, or delete it' % path)
+    if kind == 'borrowed':
+        return ('%s calls %s, which is defined in another QA script but not in this one or anything it sources; '
+                'bash reports command not found and the block ends instead of failing' % (path, ', '.join(detail)))
     return '%s calls %s with no definition in the file or in anything it sources' % (path, ', '.join(detail))
 
 
@@ -186,6 +262,13 @@ def self_test():
     f = fixture('subdir', {'maestro/rows.sh': 'resn B "d" 1 "e"\n'})
     cases.append(('an undefined helper in a subdirectory script is named',
                   [('maestro/rows.sh', 'undefined')], brief(f)))
+
+    # 10. a helper defined in a sibling script and called without sourcing it: the pty_rows.sh shape. tapt() lived in
+    #     accept_rows.sh and arabic_ime_rows.sh, pty_rows.sh called it, bash said command not found and `|| break`
+    #     ended the dismissal loop on its first iteration. No row was written, so nothing on the device could show it.
+    f = fixture('borrowed', {'a.sh': 'tapt() { :; }\n', 'b.sh': "for i in 1 2 3; do tapt anr1 'Wait' || break; done\n"})
+    cases.append(('a helper borrowed from a sibling script is named',
+                  [('b.sh', 'borrowed')], brief(f)))
 
     bad = 0
     for name, want, got in cases:
