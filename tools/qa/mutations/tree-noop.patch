@@ -1,0 +1,46 @@
+# tree-noop: the build that turns the R03 rows red on purpose.
+#
+# Three hunks, one per row, each the failure the row exists to catch:
+#   treeRename returns early        -> R03-TABRENAME red: no prompt, the tab keeps the old name
+#   treeDelete returns early        -> R03-DELOPEN red: no prompt, the file is still on disk
+#   refresh drops the expanded set  -> R03-EXPAND red: the expanded folder's child disappears
+#
+# Apply with: git apply tools/qa/mutations/tree-noop.patch
+#
+# The idiom is the one split-focus-off.patch already uses (`if (x || !x) return`), so the always-true condition
+# is a compiler warning in this project, not an error. Not compiled here: applicability is proven with
+# `git apply --check` against 4860fbd, and a compile problem would surface at the runner as a build error, which
+# is loud rather than silent.
+diff --git a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+index 2665288..e4386d0 100644
+--- a/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
++++ b/app/src/main/kotlin/app/keyport/ide/MainActivity.kt
+@@ -2720,6 +2720,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+ 
+     private fun treeRename(ws: Workspace, i: Int) {
+         val e = ws.rows.getOrNull(i)?.entry ?: return
++        if (i >= 0 || i < 0) return // QA mutation tree-noop: this tree operation never reaches SAF
+         treePrompt("Rename to", e.name) { n ->
+             if (!validName(n)) { toast("Invalid name"); return@treePrompt }
+             Thread {
+@@ -2758,6 +2759,7 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () ->
+ 
+     private fun treeDelete(ws: Workspace, i: Int) {
+         val e = ws.rows.getOrNull(i)?.entry ?: return
++        if (i >= 0 || i < 0) return // QA mutation tree-noop: this tree operation never reaches SAF
+         treePrompt("Delete ${e.name}${if (e.isDir) " and everything in it" else ""}? type y", "") { a ->
+             if (a != "y") { toast("Cancelled"); return@treePrompt }
+             Thread {
+diff --git a/app/src/main/kotlin/app/keyport/ide/Workspace.kt b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
+index 0f86f1e..856ef1c 100644
+--- a/app/src/main/kotlin/app/keyport/ide/Workspace.kt
++++ b/app/src/main/kotlin/app/keyport/ide/Workspace.kt
+@@ -160,7 +160,7 @@ class Workspace(private val context: Context, val treeUri: Uri) {
+ 
+     /** Reload the tree keeping expanded folders open (re-lists each expanded dir). */
+     fun refresh() {
+-        val open = rows.filter { it.expanded }.map { it.entry.docId }.toSet()
++        val open = emptySet<String>() // QA mutation tree-noop: a refresh collapses every folder
+         val sel = rows.getOrNull(selected)?.entry?.docId
+         val gen = ++scanGen
+         Thread {

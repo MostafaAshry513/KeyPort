@@ -44,6 +44,7 @@ import tempfile
 # --from-workflow compares whatever script the split actually ran, listed here or not, so coverage does not wait.
 CHECKED = [
     'pty_rows.sh',
+    'r03_tab_rows.sh',
 ]
 
 ROW_ID = r'[A-Za-z0-9][A-Za-z0-9_.-]*'
