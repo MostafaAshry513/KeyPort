@@ -138,7 +138,10 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # A count out of the streaming capture, always a number. The ring buffer is not a record: `adb logcat -d` rotates in
 # seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), so a count taken from it can lose
 # the line it is counting and a row whose verdict is "this line exists" would red for the buffer, not the app.
-logcount() { local n; n=$(grep -c -- "$1" "$OUT/logcat-full.txt" 2>/dev/null); echo "${n:-0}"; }
+logmark() { wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '; }
+# A count from the mark when one is given. The capture is never cleared, so a count that means "since here" has to
+# say where "here" was; without a mark it counts the whole run, which is only right for a line the app writes once.
+logcount() { local n; if [ -n "${2:-}" ]; then n=$(tail -n "+$(( $2 + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null | grep -c -- "$1"); else n=$(grep -c -- "$1" "$OUT/logcat-full.txt" 2>/dev/null); fi; echo "${n:-0}"; }
 . "$(dirname "$0")/qatouch_pred.sh"   # the qa_touch verdict predicates, tested in qatouch_nocontrol_selftest.sh
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -207,7 +210,10 @@ viewi() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 
   done
   echo "launch observed=$LAUNCHED (pidof or a START u0 line for $PKG, checked up to 10s after the chooser)" >> "$OUT/chooser-$1-taps.txt"
   sleep 3
-  { echo "--- viewi $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
+  # Evidence from the capture, not `adb logcat -d`: on gate 47818636957's TV1 failure this section came out with 0
+  # lines because the ring buffer had already evicted them, and a row that can red with empty evidence cannot be
+  # debugged. An empty evidence file is a defect, not "nothing happened".
+  { echo "--- viewi $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 selected() { # $1 dump, $2 name: 1 if the tab with this name exists and the editor shows that file's content (tab nodes carry no selected state)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -260,7 +266,7 @@ resm TV4 "VIEW of an unreadable uri: toast expected, app stays alive" 1 "TV4.png
 # TV1d/TV5d/TV3d: a REAL granting source. The system Files app (DocumentsUI) opens the file with KeyPort (user flow: Files > Download > tap file > Open with KeyPort, Just once)
 adb push /tmp/ta.txt /sdcard/Download/tadl.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/tadl.txt >/dev/null 2>&1; sleep 2
 viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 5
-  { echo "--- viewdoc $1"; adb logcat -d -s KeyPort:V; } >> "$OUT/keyport-logcat.txt" 2>&1; }
+  { echo "--- viewdoc $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
 res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "TV1d.png TV1d-files.png keyport-logcat.txt"
@@ -316,7 +322,7 @@ T1=$(date +%s); shot TA1-open
 res TA1 "first terminal open on a fresh install keeps the UI responsive (terminal header drawn: $TAH, File menu answered: $TAF (-1 = menu bar not reachable with the terminal open), ${T1}-${T0} s elapsed incl. dumps)" $([ "$TAH" -ge 1 ] && [ "$TAF" != 0 ] && echo 1 || echo 0) "ta1h.xml ta1m.xml TA1-open.png"
 rm -f /tmp/ta1.txt; adb shell rm -f /sdcard/Download/ta1.txt
 TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | grep -q TA1OK && { TAOK=1; break; }; done
-{ echo "--- preparing shell / terminal lines"; adb logcat -d -s KeyPort:V | grep -i 'preparing shell\|python: runtime'; } >> "$OUT/keyport-logcat.txt" 2>&1
+{ echo "--- preparing shell / terminal lines"; grep -i 'preparing shell\|python: runtime' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
 res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "/sdcard/Download/ta1.txt"
 # TERMRESIZE1: the soft keyboard opening/closing must not send a SIGWINCH storm to the shell
 fresh clear; sleep 1
@@ -572,26 +578,27 @@ adb shell input keyevent 4; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
 cshift p; sleep 1.5
 txt "Remote: Link Self-Test"; sleep 1
+LMARK=$(logmark)
 key enter; sleep 20
 # The LINK rows judge on these counts, so they read the capture, not `adb logcat -d`: the main ring buffer rotates
 # in seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), and a count taken from it can
 # lose the very 'link-selftest ok' line it is counting. A row whose verdict is "this line exists" cannot read a
 # source that can evict it. $OUT/logcat-full.txt is the streaming capture and keeps everything.
-LK=$(logcount 'link-selftest ok')
-LK2=$(logcount 'link-share ok')
-LK3=$(logcount 'link-multi ok')
+LK=$(logcount 'link-selftest ok' "$LMARK")
+LK2=$(logcount 'link-share ok' "$LMARK")
+LK3=$(logcount 'link-multi ok' "$LMARK")
 { echo "--- link selftest"; grep -i 'link' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
 res LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" $([ "$LK" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" $([ "$LK2" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" $([ "$LK3" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-LK4=$(logcount 'link-multi ok')
-LK5=$(logcount 'link-crypto ok')
-LK6=$(logcount 'link-revoke ok')
-LK7=$(logcount 'link-lockout ok')
+LK4=$(logcount 'link-multi ok' "$LMARK")
+LK5=$(logcount 'link-crypto ok' "$LMARK")
+LK6=$(logcount 'link-revoke ok' "$LMARK")
+LK7=$(logcount 'link-lockout ok' "$LMARK")
 resl LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" $([ "$LK4" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" $([ "$LK5" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
 resl LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" $([ "$LK6" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-LK10=$(logcount 'link-mirror ok')
+LK10=$(logcount 'link-mirror ok' "$LMARK")
 adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1
 resl LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" $([ "$LK10" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt LINK10-guest-view.jpg"
 resl LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" $([ "$LK7" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
