@@ -194,16 +194,19 @@ grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep 
 if [ "$S" != 1 ] && [ "${CHOOSER_STUCK:-0}" = 1 ]; then resn TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (chooser still open after 3 Just once taps, app never launched)" 0 "TV1.png"; else
 res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" $([ "$S" = 1 ] && echo 1 || echo 0) "TV1.png"
 fi
-# TV5: the tab is named ta.txt and Recents shows the same name (close the tab, read the welcome screen)
-texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w
-# The welcome screen takes a moment to render after the last tab closes, and one dump two seconds later reported
-# "no Recents panel" on a build whose welcome screen has one. Wait for the panel, bounded, and record the seconds:
-# a panel that never appears is a FAIL carrying the wait, not a NO-SIGNAL.
-TVW=0; for i in $(seq 1 10); do sleep 1; texts tv5 >/dev/null; grep -q 'Recent files' "$OUT/tv5.xml" && { TVW=$i; break; }; done
+# TV5: the app names a recent file, read from the Ctrl+E palette (showRecentFiles). The welcome screen was the old
+# route and the product closes that door on purpose: MainActivity's closeActive says "Closing Welcome (or the last
+# tab) leaves an empty editor: no tab is created and none comes back", and the Recent files panel renders only
+# inside WelcomePanel - so no wait after Ctrl+W could ever show it. The palette is the surface the app has, and its
+# close button (contentDescription "Close palette") is the marker that it is open at all.
+texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv5a.xml"); ctrl w; ctrl e
+# The palette draws at once, but a dump taken before the overlay settles reads an empty screen: wait for its marker,
+# bounded, and record the seconds. A palette that never appears is a FAIL carrying the wait, not a NO-SIGNAL.
+TVW=0; for i in $(seq 1 10); do sleep 1; texts tv5 >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && { TVW=$i; break; }; done
 shot TV5-recents
-RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml"); RP=$(grep -q 'Recent files' "$OUT/tv5.xml" && echo 1 || echo 0)
-if [ "${TN:-0}" -lt 1 ]; then resn TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+): Recents cannot be judged" 0 "tv5a.xml TV5-recents.png"
-else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and Recents shows ta.txt (panel shown=$RP after ${TVW}s, name nodes $RN, numeric id nodes $RB, expect 0)" $(tv_recents_ok "$TN" "$RP" "$RN" "$RB" && echo 1 || echo 0) "tv5.xml TV5-recents.png"; fi
+RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml"); RP=$(grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && echo 1 || echo 0)
+if [ "${TN:-0}" -lt 1 ]; then resn TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+): the recent-files list cannot be judged" 0 "tv5a.xml TV5-recents.png"
+else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and the Ctrl+E recent-files palette lists it by name (palette open=$RP after ${TVW}s, name nodes $RN, numeric id nodes $RB, expect 0)" $(tv_recents_ok "$TN" "$RP" "$RN" "$RB" && echo 1 || echo 0) "tv5.xml TV5-recents.png"; fi
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
@@ -224,12 +227,13 @@ viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/nul
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
 res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "TV1d.png TV1d-files.png keyport-logcat.txt"
-ctrl w
-T5W=0; for i in $(seq 1 10); do sleep 1; texts tv5d >/dev/null; grep -q 'Recent files' "$OUT/tv5d.xml" && { T5W=$i; break; }; done
+# TV5d judges the same surface as TV5 (the Ctrl+E palette, not a welcome screen that the product never restores).
+ctrl w; ctrl e
+T5W=0; for i in $(seq 1 10); do sleep 1; texts tv5d >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && { T5W=$i; break; }; done
 shot TV5d-recents
-RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml"); RP5=$(grep -q 'Recent files' "$OUT/tv5d.xml" && echo 1 || echo 0)
-if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): Recents cannot be judged" 0 "TV1d.png TV5d-recents.png"
-else res TV5d "Files-app VIEW: Recents shows tadl.txt (panel shown=$RP5 after ${T5W}s, nodes $RN) not a numeric id (nodes $RB, expect 0)" $(tv_recents_ok "$N1D" "$RP5" "$RN" "$RB" && echo 1 || echo 0) "tv5d.xml TV5d-recents.png"; fi
+RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml"); RP5=$(grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && echo 1 || echo 0)
+if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): the recent-files list cannot be judged" 0 "TV1d.png TV5d-recents.png"
+else res TV5d "Files-app VIEW: the Ctrl+E recent-files palette lists tadl.txt by name (palette open=$RP5 after ${T5W}s, nodes $RN) not a numeric id (nodes $RB, expect 0)" $(tv_recents_ok "$N1D" "$RP5" "$RN" "$RB" && echo 1 || echo 0) "tv5d.xml TV5d-recents.png"; fi
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
 res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
