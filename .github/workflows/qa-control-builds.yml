@@ -120,7 +120,7 @@ jobs:
             # file and the server, so they need no mutation - the defect they prove was on the restore path and the
             # fix is what makes them pass. The script's own gate exits 1 on a FAIL row and 2 on a row that measured
             # nothing, so the job goes red on both without this workflow having to look.
-            ('restore_enc_rows.sh', '', '', '', 'kp-enc-bom-fix'),
+            ('restore_enc_rows.sh', '', '', '', ''),
           ]
           # An entry that predates the expect column keeps the default, so the column is additive.
           entries = [tuple(list(e) + [''] * (6 - len(e))) for e in entries]
