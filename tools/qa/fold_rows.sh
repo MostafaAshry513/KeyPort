@@ -143,12 +143,21 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 # what that costs: every shard's 200-fixture.png was the Welcome tab with `fixture status: Ln 1, Col 1`, and nineteen
 # FOLD rows redded reading that tab's status line - one fact, not nineteen. Same grant accept_rows.sh and
 # r03_tab_rows.sh:197 use.
+#
+# CONTROL LEG: KP_FIX_OPEN=0 skips the grant and the whole open chain, the way 47915500875 was broken, so the
+# fallback below has to speak for every FOLD row. It is the only way to watch that fallback work: on a run where
+# fold.py opens, FIXOK is 1 and resn is never called. A control run must come back with every FOLD row NO-SIGNAL,
+# zero FAIL and zero missing rows. Never dispatched for a gate run - qa-split.yml's fix_open input is the only way in.
+FIXOK=0; FIXFG=""; FIXCTL=0
+if [ "${KP_FIX_OPEN:-1}" = 0 ]; then
+FIXCTL=1; AFG=0
+echo "CONTROL: KP_FIX_OPEN=0 - all-files grant and open chain skipped on purpose; this run measures the NO-SIGNAL fallback, not folding" >> "$OUT/results.md"
+else
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
 # THE FIXTURE IS PYTHON, so the status bar is the honest test that fold.py is the open tab: it reads "Python Ln n,
 # Col m". A Welcome tab answers "Plain text Ln 1, Col 1", which is exactly what every row read in 47915500875.
-FIXOK=0; FIXFG=""
 for try in 1 2 3; do
   if [ "$try" -gt 1 ]; then
     adb shell am force-stop com.google.android.documentsui; fresh clear
@@ -164,10 +173,14 @@ for try in 1 2 3; do
   [ -n "$FIXST" ] && { FIXOK=1; break; }
   echo "fixture open attempt $try did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)')" >> "$OUT/results.md"
 done
+fi
 S0=$(ST)
 FIXWHY="not measured: fold.py was never the open tab, so no fold key could reach it (foreground packages: ${FIXFG:-no dump}; status bar: '${S0:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about folding in either direction"
 # A row that could not see its subject says so by name, and is not counted as a pass or as a product red: a FAIL has
 # to mean the fold was measured and wrong.
+if [ "$FIXCTL" = 1 ]; then
+FIXWHY="CONTROL: the open chain was skipped on purpose (KP_FIX_OPEN=0), so fold.py was never opened and no fold key could reach it. This row says nothing about folding in either direction"
+fi
 if [ "$FIXOK" != 1 ]; then
   res() { resn "$1" "$2" "$FIXWHY"; }
 fi
