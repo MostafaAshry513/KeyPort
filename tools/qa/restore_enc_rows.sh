@@ -247,25 +247,45 @@ else
   fi
 fi
 if [ "$R16" = 1 ]; then
-  adb shell input tap 400 700; sleep 1; ctrl g; txt "1"; key enter; sleep 1
-  txt "ZMrenc16"; sleep 7
-  # Delete the file, THEN kill: the restore cannot reopen it, which is the branch this row exists for.
+  # Type the marker the way R-ENC does - focus the editor, go to the end of the buffer, type - and then PROVE it is
+  # in the buffer. Run 47719812832 on efa386a is why: the goto-line route (Ctrl+G, "1", Enter, then the text) left
+  # no marker in any dump, the doc stayed clean, and hot exit does not store a clean local file - so the row measured
+  # a restore that never happened, and said the tab had not come back when in fact it had, with its original text.
+  adb shell input tap 400 700; sleep 1; CE; txt "ZMrenc16"; sleep 7
+  texts r16pre >/dev/null; R16TYPED=$(grep -c 'ZMrenc16' "$OUT/r16pre.xml")
+  if [ "$R16TYPED" -lt 1 ]; then
+    adb shell input tap 540 1200; sleep 1; txt "ZMrenc16"; sleep 7
+    texts r16pre >/dev/null; R16TYPED=$(grep -c 'ZMrenc16' "$OUT/r16pre.xml")
+  fi
+  # The delete is what forces the unavailable-file branch, so it is proven too: a fixture still on the device means
+  # the restore reopens it and re-detects its charset, and the status-line row below would pass on a build without
+  # the fix.
   adb shell rm -f "/sdcard/Download/$LOCAL16"
+  R16GONE=$(adb shell "[ -e /sdcard/Download/$LOCAL16 ] && echo present || echo gone" | tr -d '\r')
   adb shell am force-stop $PKG; sleep 2
   adb shell am start -n $PKG/.MainActivity >/dev/null
   RS16=0; for i in $(seq 1 30); do sleep 1; texts r16r >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/r16r.xml" && { RS16=1; break; }; done
-  shot r16-after-restart
+  sleep 2; shot r16-after-restart
   R16MARK=$(grep -c 'ZMrenc16' "$OUT/r16r.xml")
-  if [ "$RS16" = 0 ]; then
+  R16TAB=$(grep -c "$LOCAL16" "$OUT/r16r.xml")
+  if [ "$R16TYPED" -lt 1 ]; then
+    resn R-ENC-16LE-RESTORE "not reached: the typed marker never reached the buffer (nodes: $R16TYPED), so the doc was never dirty and hot exit would not have stored it" "r16pre.xml"
+    resn R-ENC-16LE-STATUS "not reached: no edited tab was killed (see R-ENC-16LE-RESTORE)"
+    R16R=0
+  elif [ "$R16GONE" != "gone" ]; then
+    resn R-ENC-16LE-RESTORE "not reached: $LOCAL16 is still on the device after the delete ($R16GONE), so the restore could reopen it and this run is not testing the unavailable-file branch" "r16-after-restart.png"
+    resn R-ENC-16LE-STATUS "not reached: the file was not deleted (see R-ENC-16LE-RESTORE)"
+    R16R=0
+  elif [ "$RS16" = 0 ]; then
     resn R-ENC-16LE-RESTORE "not reached: the app did not come back to an editor after the restart" "r16-after-restart.png"
     resn R-ENC-16LE-STATUS "not reached: no editor after the restart (see R-ENC-16LE-RESTORE)"
     R16R=0
   elif [ "$R16MARK" -lt 1 ]; then
-    resn R-ENC-16LE-RESTORE "the tab whose file was deleted did not come back with its text (marker nodes: $R16MARK), so the unavailable-file branch was not reached" "r16-after-restart.png"
-    resn R-ENC-16LE-STATUS "not reached: no restored tab to read a charset from (see R-ENC-16LE-RESTORE)"
+    resn R-ENC-16LE-RESTORE "the tab came back without the typed marker (marker nodes: $R16MARK, '$LOCAL16' title nodes: $R16TAB), so its text did not come from the hot store and the unavailable-file branch was not exercised" "r16-after-restart.png r16pre.xml"
+    resn R-ENC-16LE-STATUS "not reached: the restored text did not come from the hot store, so the charset on screen may have been re-detected from the file (see R-ENC-16LE-RESTORE)"
     R16R=0
   else
-    res R-ENC-16LE-RESTORE "with the file deleted, the tab is restored from hot exit with its text - the unavailable-file branch at MainActivity:4654 ran" 1 "marker nodes after restart: $R16MARK"
+    res R-ENC-16LE-RESTORE "with the file deleted, the tab is restored from hot exit with its text - the unavailable-file branch at MainActivity:4654 ran" 1 "marker nodes after restart: $R16MARK; file after rm: $R16GONE"
     ENC16=$(ENCSTATUS "$OUT/r16r.xml"); R16L=${ENC16%%|*}; R16E=${ENC16##*|}
     if [ "$R16L" = NONE ]; then
       resn R-ENC-16LE-STATUS "the restart dump carries no status line, so the charset on screen was not read" "r16-after-restart.png"
@@ -280,6 +300,7 @@ else
   resn R-ENC-16LE-STATUS "precondition: the UTF-16LE tab never opened (see R-ENC-16LE-OPEN)"
   R16R=0
 fi
+
 # The bytes half. The status line says which charset the buffer is in; only bytes on disk say what a save writes,
 # and with the original file deleted the only way to disk is Save As. Driving that dialog is the fragile part of this
 # harness, so a failure here is a precondition, never a verdict on the feature.
