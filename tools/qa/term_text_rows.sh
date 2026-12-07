@@ -80,7 +80,11 @@ tt5_ok() { # terminal text  last  first -> the newest line is there, the oldest 
   # exact-line match reads "absent" for a line that is on screen and glued to its neighbour. That cuts both ways here and
   # the false green is the worse one: with t_lines, the oldest line glued onto another line counted as "scrolled away",
   # which is the row's whole claim passing for a layout reason. t_occ cannot be fooled by where the breaks landed.
-  { [ "$(t_count "$1")" -le 60 ] && [ "$(t_occ "$1" "$2")" = 1 ] && [ "$(t_occ "$1" "$3")" = 0 ]; } && echo 1 || echo 0; }
+  # TWO, NOT ONE, for the newest line: the row types `echo L040`, so the marker is on screen twice when the line
+  # printed - once in the echoed command and once as its output - and once if only the echo landed. On run 47725381462
+  # this predicate asked for exactly one and went red on a screen that was right ("23 line(s), L040 x1" in the evidence
+  # because the evidence still counted whole lines). The oldest line's check is 0, which no echo can satisfy.
+  { [ "$(t_count "$1")" -le 60 ] && [ "$(t_occ "$1" "$2")" -ge 2 ] && [ "$(t_occ "$1" "$3")" = 0 ]; } && echo 1 || echo 0; }
 
 # The verdict of a whole run: 0 when the rows held, non-zero otherwise. A function so the self-test can feed it
 # results files it builds itself - the accounting is the one thing here no device run can test.
@@ -238,7 +242,7 @@ res TXT3 "'clear' empties the screen (marker before x$BEFORE, after x$AFTER) and
 for n in $(seq -w 1 40); do line "echo L0$n"; done; sleep 4
 T=$(termtext n5); L=$(t_count "$T"); TOY=$(t_occ "$T" 'Unknown command')
 if [ "$TOY" -ge 1 ]; then resn TXT5 "the node is the visible region, not the scrollback" "the pane answered from the toy prompt ('Unknown command' on screen): no shell echoed the 40 lines, so the scrollback bound was never exercised"
-else res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L040 x$(t_lines "$T" L040), L001 x$(t_lines "$T" L001))" $(tt5_ok "$T" L040 L001) "n5.xml"; fi
+else res TXT5 "the node is the visible region, not the scrollback (${L} line(s), L040 x$(t_occ "$T" L040) counted as command+output, L001 x$(t_occ "$T" L001))" $(tt5_ok "$T" L040 L001) "n5.xml"; fi
 
 # ---- TXT4 (was SH-1-key): 'key' twice in the SAME tab prints the public key twice AND leaves the shell alive.
 # ---- The second half is the defect this row exists for. `key` is an rc function that prints an OSC 2 title;
