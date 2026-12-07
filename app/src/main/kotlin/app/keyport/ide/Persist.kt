@@ -22,19 +22,23 @@ object HotStore {
      * path, and the charset the tab saves with. The charset is here because a tab restored without it came back
      * as UTF-8 and then uploaded a windows-1252 server file as UTF-8 with a plain "Uploaded".
      */
-    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?, val enc: String? = null, val bom: Boolean = false)
+    data class Meta(val diskMtime: Long, val remoteMtime: Long, val remote: String?, val enc: String? = null, val bom: Boolean = false,
+                    val hash: String? = null, val size: Int = 0)
     fun metaEncode(m: Map<String, Meta>): String = m.entries.joinToString("\n") { (k, v) ->
-        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}\t${v.enc ?: ""}\t${if (v.bom) "1" else "0"}" }
+        "$k\t${v.diskMtime}\t${v.remoteMtime}\t${v.remote?.replace("\n", " ") ?: ""}\t${v.enc ?: ""}\t${if (v.bom) "1" else "0"}\t${v.hash ?: ""}\t${v.size}" }
     /**
      * Reads both shapes. A meta written before the charset was stored has four fields and no charset, and that
      * is not an error: it restores as UTF-8, which is exactly what it did then, so there is no migration and an
      * old hot-exit store keeps working.
      */
     fun metaDecode(s: String?): Map<String, Meta> = (s ?: "").lines().mapNotNull { l ->
-        val p = l.split("\t", limit = 6)
+        val p = l.split("\t", limit = 8)
         if (p.size < 4) return@mapNotNull null
         p[0] to Meta(p[1].toLongOrNull() ?: 0L, p[2].toLongOrNull() ?: 0L, p[3].ifEmpty { null },
-            p.getOrNull(4)?.ifEmpty { null }, p.getOrNull(5) == "1")
+            p.getOrNull(4)?.ifEmpty { null }, p.getOrNull(5) == "1",
+            // A store written before the content hash existed has six fields; its hash is UNKNOWN, not "the file as
+            // it is now", because the tab's unsaved text may be based on older bytes than the file holds today.
+            p.getOrNull(6)?.ifEmpty { null }, p.getOrNull(7)?.toIntOrNull() ?: 0)
     }.toMap()
     /** The charset a restored tab saves with: the one hot-exit stored, or UTF-8 - what every older meta restores as. */
     fun restoredCharset(m: Meta?): String = m?.enc ?: "UTF-8"
@@ -175,8 +179,61 @@ object AtomicUpload {
 }
 
 /** Another app changed the file since we read it. Providers without a modified time report 0 and are never in conflict. */
+/**
+ * The hash a save records, and what it is a hash OF: the bytes that went to the file, after the charset and BOM
+ * decisions. Hashing the in-memory text instead would record a value that can never match a file whose bytes differ
+ * from the text - a UTF-8 BOM, a CRLF line ending, a charset that is not UTF-8 - and the guard would then refuse the
+ * app's own save for a new reason.
+ */
+object ContentHash {
+    fun of(bytes: ByteArray): String {
+        val d = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+        val sb = StringBuilder(d.size * 2)
+        for (b in d) {
+            val v = b.toInt() and 0xFF
+            if (v < 16) sb.append('0')
+            sb.append(Integer.toHexString(v))
+        }
+        return sb.toString()
+    }
+}
+
 object ExternalChange {
     fun conflict(recorded: Long, current: Long): Boolean = recorded > 0 && current > 0 && recorded != current
+
+    /**
+     * What a save should do about the file on disk, decided from the file's own bytes rather than from a timestamp
+     * the app does not control.
+     *
+     * WHY THE BYTES. Run 47760415002 refused PY4C twice, and the numbers in those refusals say the app's baseline
+     * was never a witness of its own write: the read taken immediately after the write returned the value recorded
+     * BEFORE it (recordedMtime == wroteMtime to the millisecond), and 22 s later the same row reported a stamp 48 s
+     * and 57 s further on with no write by anyone. The provider's stamp is on a constant +7200 s offset (the device's
+     * timezone) across all 18 save lines in that run, so the values are comparable and the arithmetic was fine - the
+     * read-back was stale. A guard that asks "does the file still hold what I last saw?" is answered by the file's
+     * contents and does not depend on when the provider decides to stamp it.
+     *
+     * SAVE   - the file holds the bytes this tab last saw or wrote: writing over it loses nothing.
+     * REFUSE - the bytes differ: someone else changed the file. The tab keeps its text, the toast says so, and the
+     *          second Ctrl+S overwrites (the caller arms that).
+     * ASK    - neither side can be vouched for (a store written before the hash existed, a remote tab, a failed
+     *          read) AND the timestamps disagree. Behaviourally this takes the same path as REFUSE today; it is a
+     *          separate value so the log can say "we could not vouch for either side" instead of "the bytes differ".
+     */
+    enum class Verdict { SAVE, REFUSE, ASK }
+
+    fun decide(
+        recordedHash: String?, recordedSize: Int, recordedMtime: Long,
+        currentHash: String?, currentSize: Int, currentMtime: Long,
+    ): Verdict {
+        if (recordedHash != null && currentHash != null) {
+            return if (recordedHash == currentHash && recordedSize == currentSize) Verdict.SAVE else Verdict.REFUSE
+        }
+        // Unknown on either side. Both stamps known and different is the only thing that counts as evidence here; a
+        // provider that reports no stamp (0) cannot say the file moved, and refusing on that would refuse every save
+        // on a provider that never reports one - the behaviour this guard had before the hash existed.
+        return if (recordedMtime > 0 && currentMtime > 0 && recordedMtime != currentMtime) Verdict.ASK else Verdict.SAVE
+    }
 }
 
 /** Async results computed from a text snapshot are applied only if the document still holds that exact text. */

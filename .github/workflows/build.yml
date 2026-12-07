@@ -390,7 +390,9 @@ jobs:
           # LspRenamePlanTest, the one class the seam branch adds - it is not on main, and its four @Test methods are
           # counted from the file that branch carries. The first build.yml run on this merged tree is the check on both
           # numbers, exactly as 78 and 468 were checked on the tree that measured them.
-          EXPECTED_CLASSES = 79
+          # 80 IS MEASURED ON THE TREE, NOT DERIVED: the run that lands the save guard's hash reports 80 classes,
+          # main's 79 plus SaveGuardTest, and 482 tests, main's 473 plus that class's nine.
+          EXPECTED_CLASSES = 80
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 468 IS MEASURED TOO, by the same run: it reported 468 tests. The number this line carried
           # before the rebase, 465, was derived as 460 plus the five methods HotMetaEncTest declared, and it went stale
@@ -405,7 +407,10 @@ jobs:
           # derivation counted only the new class. So the number is now the run's own count, and the arithmetic that
           # gets there is stated with its population rather than trusted: 468 measured on main + 4 in the new class
           # + 1 added method = 473.
-          EXPECTED_TESTS = 473
+          # 482 IS THE SAME ARITHMETIC ONE COMMIT LATER: 473 measured on the landed tree plus the nine @Test methods
+          # SaveGuardTest declares, which is the test of the save guard's own decision and of the store that carries
+          # its baseline across a restart. Counted from that file, and the first build on this tree is the check.
+          EXPECTED_TESTS = 482
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose

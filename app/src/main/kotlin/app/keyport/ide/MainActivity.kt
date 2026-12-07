@@ -1121,6 +1121,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 doc.name = displayName(uri)
                 doc.remote = null
                 doc.noWrite = false
+                // Save As writes a different file. The bytes of the file the tab came from are not this target's
+                // baseline: keeping them would compare one file's contents against another's and refuse the save.
+                doc.contentHash = null; doc.contentSize = 0
                 write(doc)
             }
         }
@@ -4571,7 +4574,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     // Replace an untouched empty untitled tab instead of stacking tabs.
                     val first = docs.singleOrNull()
                     if (first != null && first.uri == null && first.remote == null && !first.dirty && first.content.length == 0) docs.clear()
-                    docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr); it.diskMtime = diskMtimeOf(uri) })
+                    docs.add(Doc(uri, name, text).also { LargeOpen.apply(it, pr); it.diskMtime = diskMtimeOf(uri)
+                        // What the tab last saw on disk: the guard's baseline is these bytes, so a file the app opens
+                        // and never writes is not an unknown case - it is the bytes it read.
+                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })
                     recordRecent("recent_files", uri)
                     prefs.edit().putString("recent_names", RecentNames.put(prefs.getString("recent_names", null), uri.toString(), name)).apply()
                     active = docs.size - 1
@@ -4654,22 +4660,39 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // Ctrl+S (no line at all) from a save that wrote the text from before an edit (a line whose hash is not the
         // buffer's). See LspOutcome.save.
         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("begin", doc.name, uri.toString(), text.length, text.hashCode()))
-        // A guard that fires on the app's own save is worse than no guard: the edit stays in the tab and the user
-        // believes it is on disk. Run 47753357924 refused PY4C's second save with why=changed-on-disk, 80 seconds
-        // after this app itself wrote that file, and the refusal is a decision made from two timestamps - so the
-        // refusal line carries both of them too, beside the save's own record. It says which of the two moved: the
-        // value recorded after our own write, or the one the provider reports now. One diskMtimeOf call, hoisted so
-        // the value the decision used is the value the log prints, and read once so the ok line reports the same pair.
-        val diskNow = diskMtimeOf(uri)
         val recordedMtime = doc.diskMtime
-        if (ExternalChange.conflict(recordedMtime, diskNow) && !doc.overwriteArmed) {
-            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("refused", doc.name, uri.toString(), text.length, text.hashCode()) + " recordedMtime=" + recordedMtime + " diskMtime=" + diskNow + " why=changed-on-disk")
-            if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") }
-            return
-        }
+        val recordedHash = doc.contentHash
+        val recordedSize = doc.contentSize
         // The write truncates the target first: make sure a recoverable copy of the text is on disk before it starts.
+        // It runs before the guard decides, so a refused save still leaves the user's text recoverable.
         saveHot(true)
         val job = Runnable {
+            // THE GUARD ASKS ABOUT THE FILE'S BYTES, NOT ABOUT A TIMESTAMP THE APP DOES NOT CONTROL. Run 47760415002
+            // refused PY4C twice with the numbers in it: the read taken right after the app's own write returned the
+            // value recorded BEFORE that write (recordedMtime == wroteMtime to the millisecond), and 22 s later the
+            // same row reported a stamp 48 s and 57 s further on with no write by anyone. The provider's stamp is on a
+            // constant +7200 s offset (the device's timezone) across all 18 save lines of that run, so the values were
+            // comparable and the arithmetic fine - the read-back was stale. Asking "does the file still hold what I
+            // last saw?" is answered by the file, and cannot be made stale by when the provider decides to stamp it.
+            //
+            // The read happens on this thread, not on the UI thread, and only when there is a baseline hash to compare
+            // against: with no baseline the timestamp branch decides and reading the file would prove nothing.
+            val currentBytes = if (recordedHash != null) runCatching { contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) } }.getOrNull() else null
+            val currentHash = currentBytes?.let { ContentHash.of(it) }
+            val currentSize = currentBytes?.size ?: 0
+            val diskNow = diskMtimeOf(uri)
+            val verdict = ExternalChange.decide(recordedHash, recordedSize, recordedMtime, currentHash, currentSize, diskNow)
+            if (verdict != ExternalChange.Verdict.SAVE && !doc.overwriteArmed) {
+                // The whole refusal on one line: the two mtimes, the two hashes and the two sizes, so the next refusal
+                // can be diagnosed from the log alone rather than from a re-run.
+                if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("refused", doc.name, uri.toString(), text.length, text.hashCode()) +
+                    " recordedMtime=" + recordedMtime + " diskMtime=" + diskNow +
+                    " recordedHash=" + (recordedHash ?: "unknown") + " diskHash=" + (currentHash ?: "unknown") +
+                    " recordedSize=" + recordedSize + " diskSize=" + (if (currentBytes != null) currentSize.toString() else "unknown") +
+                    " verdict=" + verdict.name.lowercase() + " why=changed-on-disk")
+                runOnUiThread { if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") } }
+                return@Runnable
+            }
             try {
                 val (bytes, usedInfo) = EncodingTools.encodeOrUtf8(text, info)
                 val converted = usedInfo !== info
@@ -4683,24 +4706,25 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     if (doc.content.toString() == text) doc.dirty = false
                     doc.closeArmed = false
                     doc.overwriteArmed = false
-                    // The same two values as the refusal line, so a refusal's numbers have something to be compared
-                    // against: recordedMtime and diskMtime are the pair the guard saw, and wroteMtime is what the file
-                    // reports after this write - the value the next save will compare against.
+                    // The baseline for the next save is the bytes THIS save put on disk, after the charset and BOM
+                    // decisions - never the in-memory text, which would not match a file that carries a BOM, a CRLF
+                    // line ending or a charset that is not UTF-8.
+                    doc.contentHash = ContentHash.of(bytes)
+                    doc.contentSize = bytes.size
+                    // The same values as the refusal line, so a refusal's numbers have something to be compared
+                    // against: recordedMtime and diskMtime are the pair the guard saw, wroteMtime is what the file
+                    // reports after this write, and wroteHash is the bytes this save actually wrote.
                     val wroteMtime = diskMtimeOf(uri)
                     doc.diskMtime = wroteMtime
-                    // TWO READS, TWO SECONDS APART, BOTH ON THE OK LINE. Run 47760415002 refused PY4C twice with the
-                    // numbers in it: the read taken right after our own write returned the value recorded BEFORE that
-                    // write (recordedMtime == wroteMtime to the millisecond), and 22 s later the same row reported a
-                    // stamp 48 s and 57 s further on, with no write by anyone. So the read-back is not a witness of
-                    // our write, and the open question is whether it is stale once - the true value arriving with the
-                    // next read - or the provider re-stamps on its own schedule. This prints both reads and changes
-                    // nothing else: the baseline stays the first read, exactly as before, and the line is written two
-                    // seconds later than it used to be, which is inside the bound every row already waits with.
+                    // TWO READS, TWO SECONDS APART, BOTH ON THE OK LINE - a log-only measurement kept from 125dc4c3,
+                    // so the next save says whether the stale read-back is replaced by the true value on the next
+                    // read. Nothing decides from wroteMtime2.
                     if (lspLogEnabled) handler.postDelayed({
                         val wroteMtime2 = diskMtimeOf(uri)
                         android.util.Log.i(LspOutcome.TAG, "op=save result=ok file=" + doc.name +
                             " bytes=" + bytes.size + " uri=" + uri + " recordedMtime=" + recordedMtime +
-                            " diskMtime=" + diskNow + " wroteMtime=" + wroteMtime + " wroteMtime2=" + wroteMtime2)
+                            " diskMtime=" + diskNow + " wroteMtime=" + wroteMtime + " wroteMtime2=" + wroteMtime2 +
+                            " wroteHash=" + doc.contentHash)
                     }, 2000L)
                     if (converted) { doc.enc = usedInfo; toast("Saved ${doc.name} as UTF-8: ${info.charset} cannot hold some characters") }
                     else toast("Saved ${doc.name}")
@@ -4737,7 +4761,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) } ?: continue
                     val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                     val prepared = LargeOpen.prepare(bytes, size) ?: continue
-                    loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri) })
+                    loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri)
+                        it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })
                 } catch (_: Exception) {
                 }
             }
@@ -4768,7 +4793,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         // the file's own detection, as it always did.
                         it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]) ?: loaded[k].enc
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
-                        it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
+                        it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime
+                        // The bytes the unsaved text was based on, from the store - NOT loaded[k]'s, which are the
+                        // file as it is right now: a tab that was killed, edited elsewhere and restarted would then
+                        // treat the other app's bytes as its own baseline and overwrite them without a word.
+                        it.contentHash = metas[e.id]?.hash; it.contentSize = metas[e.id]?.size ?: 0 } }
                     else {
                         loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); if (perfLog) android.util.Log.i("KeyPort", "restore branch=hot-only") })
                         unavailable.add(e.name)
@@ -4814,7 +4843,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun saveHot(sync: Boolean) {
         hotSavedAt = edits
         val u = docs.filter { (it.remote != null && it.dirty) || (it.remote == null && ((it.uri == null && it.content.length > 0) || (it.uri != null && it.dirty))) }
-        val meta = HotStore.metaEncode(u.associate { it.hotId to HotStore.Meta(it.diskMtime, it.remoteMtime, it.remote, it.enc?.charset, it.enc?.bom == true) })
+        val meta = HotStore.metaEncode(u.associate { it.hotId to HotStore.Meta(it.diskMtime, it.remoteMtime, it.remote, it.enc?.charset, it.enc?.bom == true, it.contentHash, it.contentSize) })
         val items = u.map { HotStore.Entry(it.hotId, if (it.remote != null) "-" else it.uri?.toString() ?: "-", it.name, it.content.toString()) }
         val eols = HotStore.eolEncode(u.mapNotNull { d -> d.enc?.let { d.hotId to it.lineEnding } }.toMap())
         val job = Runnable {
