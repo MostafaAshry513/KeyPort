@@ -147,6 +147,14 @@ a branch check cannot catch that because the branch's own runs do not make it ei
 they landed in still agrees with itself. The general form is the one this file keeps arriving at - a green states what
 was measured, never that the measurement still applies to the tree it is quoted about.
 
+## 12. A tool's success message is not evidence that the change exists
+A push that prints `Everything up-to-date` says the remote already had the ref, not that the commit you meant to make was
+made: dev F's commit step failed without failing, the push reported up-to-date, and the branch log still showed the old
+head. The evidence is the object, not the message - `git log -1 <ref>` printing the sha, a diff of zero lines against the
+tree you claim, the artifact holding the row. Every check in this file that failed silently failed this way: something
+reported success about work it had not done. Read the object, and when the tool cannot show it, the absence is the
+finding.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
