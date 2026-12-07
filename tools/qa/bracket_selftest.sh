@@ -56,5 +56,11 @@ ok "a missing token reds the case" 0 "$FC_OK"
 bad "a missing token says so" fixture-line-not-found "$FC_V"
 rm -f "$FX"
 
+# 12. the detail a case demands: a dash must stay a dash. Passing it through as at=<line>:- is how the first run of
+#     these rows red three cases that had declined correctly, so the conversion is checked on its own.
+ok "a dash detail stays a dash" - "$(f18_detail 9 -)"
+ok "an empty detail stays a dash" - "$(f18_detail 9 '')"
+ok "a column detail names the line it pressed" "at=8:13" "$(f18_detail 8 13)"
+
 echo "bracket_selftest: $((P+F)) checks, $P PASS / $F FAIL"
 [ "$F" = 0 ]
