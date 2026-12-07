@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# A staged change under tools/qa regenerates and stages tools/qa/ROW_INDEX.md, so a row edit cannot go out with an
+# index that still names the old line numbers. Enable once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+if git diff --cached --name-only | grep -q '^tools/qa/'; then
+  bash tools/qa/index_stage.sh >/dev/null
+fi
