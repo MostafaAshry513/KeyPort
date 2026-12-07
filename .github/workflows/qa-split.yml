@@ -327,6 +327,11 @@ jobs:
     if: always() && inputs.script == 'fold_rows.sh' && inputs.shards == '4'
     runs-on: ubuntu-latest
     steps:
+      # THE CHECKOUT IS LOAD-BEARING HERE. The population step at the foot of this job runs tools/qa/row_population_check.py,
+      # and without a checkout the runner has no such file: run 47915500875 died on "can't open file
+      # '/home/runner/work/KeyPort/KeyPort/tools/qa/row_population_check.py'", exit 2, which the workflow reads as NOT
+      # MEASURED. The step had never run before that run, so nothing had ever shown it working.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: split-results-*
