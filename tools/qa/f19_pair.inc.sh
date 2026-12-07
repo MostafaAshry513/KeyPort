@@ -68,7 +68,10 @@ PYF
 # and NO-SIGNAL naming the fixture, while the reverse direction still opens its own fixture and passes. One of two, on
 # purpose, so the required-PASS count has something to red on.
 openfix() { # file  expected-state  dump-suffix
-  if [ "${OPEN_OFF:-0}" = 1 ] && [ -z "$3" ]; then echo "NOFILE 0"; return; fi
+  # OPEN_OFF starts the app and skips only the file open: without the fresh() that saf_open does, the leg leaves the app
+  # in whatever state the snapshot had it, and the row then ends with a pidof that finds nothing, which resn turns into
+  # FAIL - a demonstration leg that reports the wrong verdict. The state being demonstrated is "app up, no file open".
+  if [ "${OPEN_OFF:-0}" = 1 ] && [ -z "$3" ]; then fresh; sleep 1; echo "NOFILE 0"; return; fi
   local r=0
   # OPEN_FAIL_ONCE=1 makes the FORWARD open fail on purpose - no open at all - so the retry path below has to fix it and
   # the row must report "open retries: 1". A retry that has never fired is a retry nobody has seen work, and this is the
