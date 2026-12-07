@@ -4719,7 +4719,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         // The charset hot-exit stored, so a windows-1252 file on the server is not uploaded as UTF-8
                         // after a restart; an older store has none and restores as UTF-8, as it always did.
                         it.enc = HotStore.restoredEncoding(meta, eols[e.id])
-                        android.util.Log.i("KeyPort", "restore branch=hot-only-remote")
+                        // Debug builds only: the restore rows read this line to know which branch ran.
+                        if (perfLog) android.util.Log.i("KeyPort", "restore branch=hot-only-remote")
                         if (it.remote != null) { /* a server file that happens to be named settings.json is not the app settings */ } else if (e.name == "settings.json") it.isSettings = true else if (e.name == "keybindings.json") it.isKeys = true
                         // A restored copy that equals the file on disk is not an unsaved change.
                         val disk = if (it.isKeys) (if (keysFile.exists()) keysFile.readText() else "[\n]\n") else if (it.isSettings && settingsFile.exists()) settingsFile.readText() else null
@@ -4727,7 +4728,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     })
                 } else {
                     val k = loaded.indexOfFirst { it.uri?.toString() == e.uri }
-                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; android.util.Log.i("KeyPort", "restore branch=reopen"); loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same
+                    if (k >= 0) { val same = loaded[k].content.toString() == e.text; if (perfLog) android.util.Log.i("KeyPort", "restore branch=reopen"); loaded[k] = Doc(loaded[k].uri, loaded[k].name, e.text).also { it.hotId = e.id; it.dirty = !same
                         // The unsaved buffer keeps the encoding hot exit stored. The file on disk is what the tab will
                         // overwrite, not what it is: re-detecting it here made a UTF-16LE tab come back as whatever the
                         // file had been rewritten to, and save in that instead. An older store has no charset and keeps
@@ -4736,7 +4737,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                         // Keep the mtime the unsaved text was based on: if the file changed meanwhile, Save must warn instead of overwriting.
                         it.diskMtime = metas[e.id]?.diskMtime?.takeIf { t -> t != 0L } ?: loaded[k].diskMtime } }
                     else {
-                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); android.util.Log.i("KeyPort", "restore branch=hot-only") })
+                        loaded.add(Doc(Uri.parse(e.uri), e.name, e.text).also { it.hotId = e.id; it.dirty = true; it.enc = HotStore.restoredEncoding(metas[e.id], eols[e.id]); if (perfLog) android.util.Log.i("KeyPort", "restore branch=hot-only") })
                         unavailable.add(e.name)
                     }
                 }
