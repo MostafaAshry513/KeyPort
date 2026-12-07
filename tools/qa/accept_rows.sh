@@ -242,11 +242,21 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # SHARD_ROWS: each count expects only the rows this shard actually ran (serial: all of them).
   XFZ=0; want Z && XFZ=1
   XNA=0; for t in CLEAN RESTART AL MID; do want $t && XNA=$((XNA+1)); done
-  XNB=0; want FUZZY && XNB=1; XND=0; want ESC && XND=1; XNZ=0; want ZZ && XNZ=1
+  XNB=0; want FUZZY && XNB=1; XNZ=0; want ZZ && XNZ=1
   XNZT=0; want TAB && XNZT=1; XNBO=0; want MIDO && XNBO=1
   adb shell input keyevent 111; sleep 1; ctrl s; sleep 5
   FZ=$(grep -c '^z$' /home/qa/foo.ts); FA=$(grep -c 'alphafoo' /home/qa/foo.ts || true); NG=$(grep -c 'alphalpha' /home/qa/foo.ts || true); NA=$(grep -c '^foo\.alpha$' /home/qa/foo.ts); NB=$(grep -c '^foo\.beta$' /home/qa/foo.ts); ND=$(grep -c '^foo\.$' /home/qa/foo.ts); NZ=$(grep -c '^foo\.zz$' /home/qa/foo.ts); NZT=$(grep -cE '^foo\.zz[ \t]+$' /home/qa/foo.ts); NBO=$(grep -c '^foo\.betaalpha$' /home/qa/foo.ts)
-  res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect $XFZ: Z), alphafoo-artifact=$FA (expect 0), alphalpha-artifact=$NG (expect 0), foo.alpha=$NA (expect $XNA: CLEAN+RESTART+AL+MID), foo.beta=$NB (expect $XNB: FUZZY), foo-dot=$ND (expect $XND: ESC), foo.zz=$NZ (expect $XNZ: ZZ), foo.zz+indent=$NZT (expect $XNZT: TAB), foo.betaalpha=$NBO (expect $XNBO: MID-OTHER)" $([ "$FZ" = "$XFZ" ] && [ "$FA" = 0 ] && [ "$NG" = 0 ] && [ "$NA" = "$XNA" ] && [ "$NB" = "$XNB" ] && [ "$ND" = "$XND" ] && [ "$NZ" = "$XNZ" ] && [ "$NZT" = "$XNZT" ] && [ "$NBO" = "$XNBO" ] && echo 1 || echo 0) "tail: $(tail -16 /home/qa/foo.ts | tr '\n' '|')"
+  res ACCEPT-FILE "Ctrl+S saved the remote buffer; host /home/qa/foo.ts line texts: z-line=$FZ (expect $XFZ: Z), alphafoo-artifact=$FA (expect 0), alphalpha-artifact=$NG (expect 0), foo.alpha=$NA (expect $XNA: CLEAN+RESTART+AL+MID), foo.beta=$NB (expect $XNB: FUZZY), foo.zz=$NZ (expect $XNZ: ZZ), foo.zz+indent=$NZT (expect $XNZT: TAB), foo.betaalpha=$NBO (expect $XNBO: MID-OTHER)" $([ "$FZ" = "$XFZ" ] && [ "$FA" = 0 ] && [ "$NG" = 0 ] && [ "$NA" = "$XNA" ] && [ "$NB" = "$XNB" ] && [ "$NZ" = "$XNZ" ] && [ "$NZT" = "$XNZT" ] && [ "$NBO" = "$XNBO" ] && echo 1 || echo 0) "tail: $(tail -16 /home/qa/foo.ts | tr '\n' '|')"
+  # ACCEPT-FILE-FOO-DOT: the text of the line above ESC's newline, as its own row. Its subject is one row's
+  # typing, so a shard without ESC used to leave this count at 0 and pass on a measurement nobody took - the
+  # line above could have been rewritten and ACCEPT-FILE would still have been green. It reports NO-SIGNAL by
+  # name when ESC is not in the shard, and control_assert cannot read a NO-SIGNAL row as a pass.
+  if want ESC; then
+    res ACCEPT-FILE-FOO-DOT "the foo. line above ESC's newline still reads exactly 'foo.' (host grep of ^foo\.$: $ND, expect 1; a completion that committed would leave foo.alpha there)" $([ "$ND" = 1 ] && echo 1 || echo 0) "host grep of /home/qa/foo.ts"
+  else
+    echo "| ACCEPT-FILE-FOO-DOT | the foo. line above ESC's newline still reads exactly 'foo.' | NO-SIGNAL | ESC is not in this shard (SHARD_ROWS='${SHARD_ROWS:-}'), so nothing typed the foo. line and no text was read: this row measures nothing here and is not a pass |" >> "$OUT/results.md"
+    echo "ACCEPT-FILE-FOO-DOT NO-SIGNAL"
+  fi
   fi
 fi
 
