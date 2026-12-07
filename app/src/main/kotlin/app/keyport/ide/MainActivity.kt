@@ -2454,7 +2454,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // clear any stuck meta state so plain arrows keep moving the caret.
             editor?.keyMetaStates?.clearMetaStates(android.text.method.MetaKeyKeyListener.META_SHIFT_ON or android.text.method.MetaKeyKeyListener.META_ALT_ON or android.text.method.MetaKeyKeyListener.META_SYM_ON)
         }
-        if (f == Focus.TERMINAL) term?.claimFocus()
+        if (f == Focus.TERMINAL) {
+            // The handoff starts here, not wherever the claim happens to get started: the pane does not exist yet on a
+            // first Ctrl+J, and a later reordering of who calls claimFocus must not move what a row measures. PTY0f reads
+            // this line and the pane's 'focus ok' line and subtracts, so the number is the interval a person waits.
+            android.util.Log.i("KeyPort", "term: handoff start t=${android.os.SystemClock.uptimeMillis()}")
+            term?.claimFocus()
+        }
     }
 
     /** Ctrl+`: move focus between editor and terminal (panel stays visible). Ctrl+J shows/hides the panel. */

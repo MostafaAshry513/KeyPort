@@ -109,6 +109,18 @@ jobs:
       - name: Dump probe plan
         run: bash tools/qa/dump_probe.sh --plan
 
+      # The two guards that keep a commit on the branch and a push on the sha it was checked on are scripts like any
+      # other: they have to parse, and the push helper has to refuse a sha that is not HEAD. Both are exercised here
+      # so they are reachable rather than files nothing runs.
+      - name: Pre-commit and push helpers refuse what they should
+        run: |
+          bash -n tools/qa/precommit_branch.sh
+          bash -n tools/qa/push_sha.sh
+          bash tools/qa/precommit_branch.sh "$(git rev-parse --abbrev-ref HEAD)" tools/qa/push_sha.sh 'REFUSED'
+          if bash tools/qa/push_sha.sh https://invalid.example.invalid main 0000000000000000000000000000000000000000; then
+            echo "push_sha.sh accepted a sha that is not HEAD"; exit 1
+          fi
+
       # A row helper that is called but never defined writes no row at all: the shell prints command not
       # found, the row vanishes, and the run looks shorter instead of wrong. Nothing inside a run can see a
       # row that was never written, so this is a static check over the scripts, with its own self-test.

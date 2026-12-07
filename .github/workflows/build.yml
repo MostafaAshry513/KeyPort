@@ -59,10 +59,29 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
 
+      # The instrumented test APK ships beside the debug APK: the overlay-IME guard is only reachable through the pane's
+      # InputConnection, so it is covered by an instrumented test, and the emulator jobs must not need a Gradle build of
+      # their own to run it.
+      - name: Instrumented test APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleDebugAndroidTest --stacktrace
+
+      # One flat staging directory, because upload-artifact keeps the directory prefixes when it is given more than one
+      # path: with the two paths above the artifact became debug/app-debug.apk and the split jobs, which pass
+      # apk/app-debug.apk, could not install it. Measured on run 47856494090: "the debug APK would not install".
+      - name: Stage APKs
+        run: |
+          mkdir -p apk-stage
+          cp app/build/outputs/apk/debug/app-debug.apk apk-stage/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apk-stage/
+
       - uses: actions/upload-artifact@v4
         with:
           name: KeyPort-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: apk-stage/*.apk
           if-no-files-found: error
 
       # The release variant carries no debug flag, and that flag alone decides whether a build takes a link host

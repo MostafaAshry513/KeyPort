@@ -19,7 +19,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Fold | fold/unfold, all, wrap interaction, panes | y | gutter tap | fold_rows FOLD0-FOLD2, FOLD4-FOLD11, FOLD13, FOLD14, FOLD3-TYPE, FOLD3-REPLACE, FOLD12-CARET, FOLD12-DOWN, FOLD12-FOLD, FOLD12-MARKER, FOLD12-UNFOLD | PASS-run (30e); needs rerun on later builds |
 | Split view | split, focus panes, shared doc | y | tap pane | R06-SPLIT-MIRROR, R06-FOCUS, R06-TERMINAL, R06-TYPE-LEFT, R06-TYPE-RIGHT; landscape L4 | PASS-run (kbd) |
 | View | zoom, word wrap, sidebar, markdown preview | y | - | F15-*; qa_features EF09-EF11 | partial |
-| Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06-FOCUS, F06-KEYGEN, R05-SWITCH, R05-CLOSE; qa_touch TT*, GT5-GT8 | local shell is not bash (product); touch scroll absent (product) |
+| Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06-FOCUS, F06-KEYGEN, R05-SWITCH, R05-CLOSE; qa_touch TT*, GT5-GT8; IM-OVERLAY (instrumented OverlayImeTest: an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does - the guard is only reachable through the pane's InputConnection, so no device row can test it) | local shell is not bash (product); touch scroll absent (product) |
 | SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) <!-- gap: F11, R03 --> | partial; needs the QA server, not the user's VPS |
 | Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | F13-* (status only) | mostly NONE |
 | Python | completion, diagnostics, hover, definition, references, rename, format, outline, run, pdb debug | y | - | F11 diag, F14-* (def, rename, format), hover; the run key and pdb need the server | partial |
@@ -91,7 +91,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - GT1: qa_touch.sh:385
 - GT3: qa_touch.sh:394
 - GT4: qa_touch.sh:398
-- GT5: pty_rows.sh:88, qa_touch.sh:408, maestro/run_maestro.sh:179
+- GT5: pty_rows.sh:133, qa_touch.sh:408, maestro/run_maestro.sh:179
 - GT6: qa_touch.sh:414
 - GT7: qa_touch.sh:417
 - GT8: qa_touch.sh:419, maestro/run_maestro.sh:185
@@ -99,6 +99,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - HF1: qa_touch.sh:425
 - HF2: qa_touch.sh:428
 - HF3: qa_touch.sh:430
+- IM-OVERLAY: ime_overlay_rows.sh:27, ime_overlay_rows.sh:31, ime_overlay_rows.sh:32, ime_overlay_rows.sh:42, ime_overlay_rows.sh:46
 - L3: landscape_rows.sh:170
 - L4: landscape_rows.sh:179
 - L6: landscape_rows.sh:194
