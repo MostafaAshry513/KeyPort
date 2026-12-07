@@ -56,6 +56,34 @@ class HotMetaEncTest {
     }
 
     @Test
+    fun theBomSurvivesTheStore() {
+        // A UTF-16LE tab's BOM is part of its encoding, not decoration: without it the file on disk is a different
+        // file to every other tool that reads it. Run 47726499584 measured the loss - the writer was handed
+        // bom=false, so the saved bytes began 66 00 instead of ff fe - and the store had no field to carry it.
+        val back = HotStore.metaDecode(HotStore.metaEncode(mapOf("a" to HotStore.Meta(11L, 22L, null, "UTF-16LE", true))))
+        assertEquals(true, back["a"]?.bom)
+        assertEquals(true, HotStore.restoredEncoding(back["a"], LineEnding.CRLF)?.bom)
+    }
+
+    @Test
+    fun aBomlessTabStaysBomless() {
+        // The other direction: a UTF-16LE tab that never had a BOM must not gain one on the way back, or the fix
+        // would be a new defect with the same shape as the old one.
+        val back = HotStore.metaDecode(HotStore.metaEncode(mapOf("a" to HotStore.Meta(1L, 0L, null, "UTF-16LE", false))))
+        assertEquals(false, HotStore.restoredEncoding(back["a"], LineEnding.LF)?.bom)
+    }
+
+    @Test
+    fun aMetaWrittenBeforeTheBomFieldRestoresWithoutOne() {
+        // Five fields: the shape every store has tonight. It must read as bom=false and keep its charset, which is
+        // what it restored as before this change - no migration, and no BOM invented for an old tab.
+        val back = HotStore.metaDecode("a\t11\t22\t\tUTF-16LE")
+        assertEquals("UTF-16LE", back["a"]?.enc)
+        assertEquals(false, back["a"]?.bom)
+        assertEquals(false, HotStore.restoredEncoding(back["a"], LineEnding.CRLF)?.bom)
+    }
+
+    @Test
     fun aLocalTabKeepsItsCharsetWithoutARemotePath() {
         val back = HotStore.metaDecode(HotStore.metaEncode(mapOf("b" to HotStore.Meta(5L, 0L, null, "UTF-16LE"))))
         assertNull(back["b"]?.remote)
