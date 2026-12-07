@@ -29,6 +29,14 @@ WHAT IT REFUSES
     4. Reaching nothing: a file with no entries block, an empty block, or a block
        that does not parse as a list of tuples. A lint that inspected nothing is
        not a pass; it is the same silence it was written to end.
+    5. A deferral to a file this tree does not carry: a row whose own text names a
+       script that is not here. EF08 read "Undo/redo ... do not crash; text judged
+       via e2e_flows" and e2e_flows.sh was in no commit, so the row ran, reported
+       MANUAL, and the judgement it pointed at did not exist. A row that defers to
+       an absent file asserts nothing while looking like it asserts something, and
+       nothing in the tree could say so. Only a row's verdict text is read, not the
+       whole script: a script mentioning a path in a comment or in a guard is not a
+       claim about where its judgement lives.
 
 WHAT IT ALLOWS, AND COUNTS
     A ref whose files are absent from this tree is a hold, and a hold is
@@ -43,6 +51,10 @@ USAGE
     tools/qa/ref_lint.py FILE...        lint the named files
     tools/qa/ref_lint.py --root DIR     resolve entry files against DIR
     tools/qa/ref_lint.py --self-test    prove it goes red on each defect
+
+    --rows-dir DIR (default tools/qa) is where defect 5 looks for row scripts;
+    every *.sh there is read for row texts, so the count line says how many rows
+    were read and a tree with no rows in it is not silently a pass.
 
     Exit 0 clean, 1 on any defect, 2 when the lint could not reach its subject or
     a self-test case failed.
@@ -59,6 +71,14 @@ import textwrap
 # `entries = [` form is still read, because a workflow may carry one and a parser that stops seeing the old shape
 # would silently stop checking the entries it used to check.
 ENTRIES_RE = re.compile(r'^(\s*)(?:ENTRIES|entries)\s*=\s*\[')
+
+# A row declaration and its verdict text: `res EF08 "text" ...`, `resm ID "text" 1 "-"`. The id is optional-looking
+# on purpose (`"?`), because some scripts quote it and some do not; the text is the first double-quoted argument.
+ROW_CALL = re.compile(r'\b(?:res|resm|resn)\s+"?([A-Za-z][A-Za-z0-9_.-]*)"?\s+"([^"\n]*)"')
+# What counts as naming a script: a .sh path, or a bare suite name of the shape every row script here has. Device
+# fixtures are .py and are not scripts this tree would carry - measured on 8e68155, adding .py turned 1 real
+# deferral into 33 hits, 32 of them fixture names like sp.py and gate.py that live on the device, not here.
+ROW_REF = re.compile(r'[A-Za-z0-9_./-]+\.sh\b|[A-Za-z0-9_]+_(?:flows|rows)\b')
 
 
 def _depth_delta(line):
@@ -271,6 +291,55 @@ def lint_file(path, root, tree_ref=''):
     return seen, holds, defects, here
 
 
+def tree_names(root):
+    """Every file name in the tree, so a row that names a script by bare name resolves wherever it lives."""
+    names = set()
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in ('.git', '__pycache__', '.gradle', 'build')]
+        for f in filenames:
+            names.add(f)
+    return names
+
+
+def resolves(token, root, names):
+    """True when a token a row names is a file this tree carries."""
+    candidates = [token, token + '.sh', os.path.join('tools', 'qa', token),
+                  os.path.join('tools', 'qa', token + '.sh'),
+                  os.path.join('tools', 'qa', 'lib', token)]
+    if any(os.path.exists(os.path.join(root, c)) for c in candidates):
+        return True
+    base = os.path.basename(token)
+    return base in names or base + '.sh' in names
+
+
+def row_deferrals(rows_dir, root, names=None):
+    """(rows_read, scripts_read, defects) for every row text that names a script this tree does not carry.
+
+    Only the verdict text is read. A script that mentions a path in a comment, or tests for one before running
+    something (`if [ -f tools/qa/e2e_flows.sh ]`), is not claiming that a row's judgement lives there.
+    """
+    names = tree_names(root) if names is None else names
+    rows, scripts, defects = 0, 0, []
+    for path in sorted(glob.glob(os.path.join(root, rows_dir, '*.sh'))):
+        scripts += 1
+        shown = path[2:] if path.startswith('./') else path
+        text = open(path, encoding='utf-8', errors='replace').read()
+        for n, line in enumerate(text.splitlines(), 1):
+            m = ROW_CALL.search(line)
+            if not m:
+                continue
+            rows += 1
+            row_id, verdict_text = m.group(1), m.group(2)
+            for token in sorted(set(ROW_REF.findall(verdict_text))):
+                if resolves(token, root, names):
+                    continue
+                defects.append(
+                    '%s:%d deferral: row %s says its judgement is %r and this tree carries no such file, '
+                    'so the row runs, reports a verdict and asserts nothing the text points at'
+                    % (shown, n, row_id, token))
+    return rows, scripts, defects
+
+
 def lint_paths(paths, root, tree_ref=''):
     seen, holds, defects, here = 0, [], [], 0
     for p in paths:
@@ -301,6 +370,8 @@ def selftest():
                 os.makedirs(os.path.dirname(full), exist_ok=True)
                 open(full, 'w', encoding='utf-8').write('')
         seen, holds, defects, _here = lint_paths(paths, d, tree_ref)
+        rows, scripts, deferrals = row_deferrals('tools/qa', d)
+        defects += deferrals
         if seen == 0 and not defects:
             return 2, 'reached no matrix entries'
         return (1 if defects else 0), '\n'.join(holds + defects)
@@ -409,6 +480,34 @@ def selftest():
     cases.append(('an entry naming another tree, with its files here, is still a stale ref',
                   rc == 1 and 'stale ref' in out, out))
 
+    # 10. THE DEFERRAL. A row whose verdict text names a script this tree does not carry asserts nothing, and the
+    #     row can sit in a script no entry dispatches - EF08 is in qa_features.sh, which the control matrix never
+    #     names - so the subject has to be the row text itself, not the matrix.
+    deferring = 'resm EF08 "Undo/redo do not crash; text judged via e2e_flows" 1 "-"\n'
+    rc, out = run({'w.yml': wf, 'tools/qa/a_rows.sh': deferring}, root=['tools/qa/b_rows.sh'])
+    cases.append(('a row deferring to a script this tree does not carry is red',
+                  rc == 1 and 'deferral: row EF08' in out and 'e2e_flows' in out, out))
+
+    # 10b. the same row is green once the file it names is here: the check is about absence, not about the words
+    rc, out = run({'w.yml': wf, 'tools/qa/a_rows.sh': deferring, 'tools/qa/e2e_flows.sh': ''},
+                  root=['tools/qa/b_rows.sh'])
+    cases.append(('a deferral to a file that is here is green',
+                  rc == 0 and 'deferral' not in out, out))
+
+    # 10c. a bare suite name resolves with .sh appended, or every row that writes gap_rows instead of gap_rows.sh
+    #      would be reported against a file that is on the tree under its real name
+    rc, out = run({'w.yml': wf, 'tools/qa/a_rows.sh': 'res G1 "five findings, see gap_rows" 1 "-"\n',
+                   'tools/qa/gap_rows.sh': ''}, root=['tools/qa/b_rows.sh'])
+    cases.append(('a bare suite name resolves to the script that carries it',
+                  rc == 0 and 'deferral' not in out, out))
+
+    # 10d. a device fixture is not a script this tree carries, and naming one is not a deferral: 32 of the 33 hits
+    #      a .py-inclusive pattern produced on 8e68155 were fixture names like sp.py that live on the device
+    rc, out = run({'w.yml': wf, 'tools/qa/a_rows.sh': 'res SP9 "split x RTL long line (line 32 of sp.py)" 1 "-"\n'},
+                  root=['tools/qa/b_rows.sh'])
+    cases.append(('a row naming a device fixture is not a deferral',
+                  rc == 0 and 'deferral' not in out, out))
+
     bad = 0
     for name, ok, out in cases:
         print('%-4s %s' % ('PASS' if ok else 'FAIL', name))
@@ -436,6 +535,11 @@ def main(argv):
         i = args.index('--ref')
         tree_ref = (args[i + 1] if i + 1 < len(args) else '').strip()
         del args[i:i + 2]
+    rows_dir = 'tools/qa'
+    if '--rows-dir' in args:
+        i = args.index('--rows-dir')
+        rows_dir = args[i + 1] if i + 1 < len(args) else rows_dir
+        del args[i:i + 2]
     paths = args or sorted(glob.glob('.github/workflows/*.yml') + glob.glob('.github/workflows/*.yaml'))
     if not args:
         # The control matrix moved out of the workflow and into a script, and it is still the thing this lint is
@@ -448,6 +552,9 @@ def main(argv):
         print('ref_lint: no workflow files found; a lint that reads nothing is not a pass')
         return 2
     seen, holds, defects, here = lint_paths(paths, root, tree_ref)
+    names = tree_names(root)
+    rows, scripts, deferrals = row_deferrals(rows_dir, root, names)
+    defects += deferrals
     for h in holds:
         print(h)
     for d in defects:
@@ -455,6 +562,8 @@ def main(argv):
     print('%d file(s), %d matrix entries, %d with a ref (%d hold(s), %d on this tree), %d defect(s)'
           % (len(paths), seen, len(holds) + len([d for d in defects if 'stale ref' in d]), len(holds), here,
              len(defects)))
+    print('%d row(s) read in %d script(s) under %s, %d deferral(s) to a file this tree does not carry'
+          % (rows, scripts, rows_dir, len(deferrals)))
     if tree_ref:
         print('ref_lint: this tree is %r; an entry naming it runs here and is not stale' % tree_ref)
     if seen == 0 and not defects:
