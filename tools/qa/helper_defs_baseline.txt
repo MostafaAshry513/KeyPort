@@ -1,0 +1,15 @@
+# Row helpers a QA script calls that it does not define, as they stood when the borrowed-helper rule was added.
+#
+# Format: <script>|<kind>|<names>   # classification
+#   real:                  the call is undefined at runtime; bash prints command not found and the row is never
+#                          written. Fix it by defining the helper in the script or sourcing the script that has it.
+#   static-reader-limit:   the script gets the helper through a target this reader cannot follow. Either teach the
+#                          reader or make the helper explicit; it is not a pass, it is an unverified call.
+#
+# The file is empty on purpose. The first run of the rule reported 59 hits, and every one was the reader's fault,
+# not the tree's: it split lines on pipes inside quotes ("isn't responding\|has stopped" made `has` a command), read
+# `land=1` and `LN=$(grep ...)` as commands named land and LN, scanned the tail of comments, and could not resolve
+# `"$(dirname "$0")/lib/dump.inc.sh"`. With those fixed the tree has no borrowed helper, so nothing needs a baseline
+# entry - and the control still reds: run against the pty_rows.sh that carried the bug, this check names
+# `pty_rows.sh calls tapt`. If a real backlog appears, entries go here classified, and an entry that stops
+# reproducing reds the check, so the file only ever shrinks.
