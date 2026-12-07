@@ -108,9 +108,12 @@ jobs:
             # rows while TXT-OPEN and TXT-ROUTE still pass. Those two passing on BOTH legs is what makes them
             # a control and not evidence - they prove the harness still reaches the terminal, not that the
             # node exists - so they are the two this leg requires and the six are the ones it forbids.
-            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r5', 'green:8'),
+            # The rows run from main now: kp-term-text-node-r5 was merged, its files are on this tree, and the
+            # ref is gone from the repository, so naming it held both legs out of every main dispatch and left
+            # them reading as green while nothing ran.
+            ('term_text_rows.sh', '', '', '', '', 'green:8'),
             ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
-             'kp-term-text-node-r5', 'red:2'),
+             '', 'red:2'),
             # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
             # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
             # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
