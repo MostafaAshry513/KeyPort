@@ -56,6 +56,11 @@ F10-DUPLICATE and F10-DELETE-LINE, all in run_f01_f22.sh on lines that grep an X
 prose matches that were counted as rows go away: AND (popup_themes.sh:105, from the phrase "the selected row
 AND the unselected rows") and FAILs (merged_flip_rows.sh:180, from a note that says the row FAILs by design).
 
+Said plainly, because it changes numbers already quoted: AND and FAILs were counted as rows in every population
+taken before this change, and the three F10 rows were missing from every one of them. A count of "542 rows" from
+that period therefore means 542 declarations as that reader saw them - one short by three and one long by two
+against the same tree read correctly. The totals are not comparable across this change; the ids are.
+
 Ids left alone on purpose, with the shape that made them safe: restore_enc_rows' R-ENC ids (resn
 preconditions plus one verdict), gap_rows' GAP-* ids (if/else branches), qa_touch TV1/TV5/TV5d/TT2/NAV2,
 gate_walk W10/W13, pal_rail PALRAIL-ESC, r05 R05-SEL, preview_scale RESULT, tss TSS-WARMUP, diff_frames
