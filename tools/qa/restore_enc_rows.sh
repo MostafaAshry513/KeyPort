@@ -38,12 +38,16 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 # BOM and two after. A single-space pattern misses CP1252; a label-then-ending literal misses the BOM form.
 # "NONE|NONE" for a dump with no status line, so an editor that never came back reads NO-SIGNAL rather than passing
 # on a value nobody read.
+# The token between the position and the charset is NOT always the charset: a remote tab's line reads
+# "Ln 3, Col 3   remote   CP1252  CRLF" (artifact from run 47718816412, the first R-ENC pass), so the pattern
+# allows a bounded gap there instead of requiring the label to follow "Col N" directly. Written the direct way it
+# returned NONE on every remote dump - the exact case this row exists for - and read as NO-SIGNAL, not as a bug.
 HERE=$(cd "$(dirname "$0")" && pwd)
 ENCSTATUS() { python3 - "$1" <<'PYE'
 import re,sys
 try: d=open(sys.argv[1],errors='replace').read()
 except OSError: print('NONE|NONE'); raise SystemExit
-m=re.search(r'Ln \d+, Col \d+\s+([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)\s', d)
+m=re.search(r'Ln \d+, Col \d+[^"<]{0,80}?([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)\s', d)
 print('%s|%s' % (m.group(1), m.group(2)) if m else 'NONE|NONE')
 PYE
 }
