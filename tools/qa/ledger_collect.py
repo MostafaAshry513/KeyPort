@@ -78,11 +78,19 @@ ROW_WORKFLOWS = (
 
 
 def parse_rows(text):
-    """[(row, verdict)] from markdown tables.
+    """[(row, verdict, cls)] from markdown tables.
 
     The verdict is the first cell whose whole value is a verdict, so a three-column apk-check row
     `| AB1 | PASS | evidence |` and a four-column results row `| R1 | feature | PASS | evidence |`
     both parse without a column count being assumed. A line with no verdict cell is not a row.
+
+    Two rows that share an id are two rows: this returns a list and never folds them together, because
+    f19_pair.inc.sh writes its two directions under one id and a FAIL written before a PASS is exactly
+    the pair a reader must not lose.
+
+    cls is '' or 'PRECONDITION'. It is carried beside the verdict rather than derived from it so a row
+    that names its own precondition (QA's ENV rows) is distinguishable from a NO-SIGNAL row by reading
+    a field instead of matching a string prefix. Nothing counts by it yet.
     """
     out = []
     for line in text.splitlines():
@@ -98,13 +106,24 @@ def parse_rows(text):
                 verdict = c
                 break
         if verdict is None:
+            # A row may carry its reason in the same cell - 'NO-SIGNAL: fixture never opened' is the shape
+            # resn() writes, and the inline counter this repository used before counted it with grep
+            # 'NO-SIGNAL:'. Exact matches are tried across every cell first, so a feature cell that starts
+            # with a verdict word cannot take the verdict away from the cell that holds it.
+            for c in cells[1:]:
+                head, sep, _rest = c.partition(':')
+                if sep and head.strip() in VERDICTS:
+                    verdict = head.strip()
+                    break
+        if verdict is None:
             continue
         row = cells[0]
         if not row or row.lower() in HEADER_WORDS:
             continue
         if set(row) <= set('-: '):
             continue
-        out.append((row, verdict))
+        cls = 'PRECONDITION' if any(c.upper() == 'PRECONDITION' for c in cells[1:]) else ''
+        out.append((row, verdict, cls))
     return out
 
 
@@ -209,7 +228,7 @@ def collect(repo, ledger, days, workdir, dry_run, log, workflows=ROW_WORKFLOWS):
                     # APK built by another run, so when results.md names that run, its head_sha is the
                     # tree; the QA run's own head_sha is recorded beside it rather than instead of it.
                     sha = head_sha(repo, build_run, shas) if build_run else run['head_sha']
-                    for row, verdict in rows:
+                    for row, verdict, _cls in rows:
                         key = (str(run['id']), art['name'], row, verdict)
                         if key in keys:
                             continue
@@ -263,6 +282,11 @@ def self_test():
         '| DBG1 | NO-CONTROL | no release apk supplied |\n'
     )
     agg = '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n| apk-static | OK | 1 | 0 | 0 | 0 | 12345 |\n'
+    # The two shapes control_assert.py got wrong on 2026-12-07: a cell that contains a pipe, and an id
+    # written twice with the FAIL first. parse_rows read both correctly then and still does; these cases
+    # hold it to that, because control_assert now reads through this function.
+    pipe = "| P1 | the status line reads 'CP1252|CRLF' after the restart | PASS | seen |\n"
+    pre = '| ENV-KVM | /dev/kvm present | PRECONDITION | not read |\n'
     os.makedirs(os.path.join(d, 'a'), exist_ok=True)
     open(os.path.join(d, 'a', 'results.md'), 'w').write(results)
     open(os.path.join(d, 'a', 'apk-check.txt'), 'w').write(apk)
@@ -274,6 +298,9 @@ def self_test():
         ('aggregate.md is not a row table', len(parse_rows(agg)), 0),
         ('a header row is not a row', len([r for r in parse_rows(results) if r[0].lower() == 'row']), 0),
         ('the MANUAL verdict is kept, not folded into FAIL', len([r for r in parse_rows(results) if r[1] == 'MANUAL']), 1),
+        ('an id written twice is two rows, not one', len([r for r in parse_rows(results) if r[0] == 'R1']), 2),
+        ('a pipe inside a cell still yields that row\'s verdict', len([r for r in parse_rows(pipe) if r[1] == 'PASS']), 1),
+        ('a PRECONDITION row is classed, not left as a bare verdict', len([r for r in parse_rows(pre) if r[2] == 'PRECONDITION']), 1),
     ]
     sabotage = os.environ.get('SABOTAGE') == '1'
     failed = 0
