@@ -43,7 +43,7 @@ CHECKS = [
                            '--scripts', 'tools/qa', '--direction', 'both'], {}),
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--check'], {}),
     ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
-    ('doc citations self-test', [PY, 'tools/qa/doc_citations.py', '--self-test'], {}),
+    ('doc citations', bash('python3 tools/qa/doc_citations.py --self-test && python3 tools/qa/doc_citations.py'), {}),
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),
     ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
     ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
@@ -58,6 +58,9 @@ CHECKS = [
     ('row helpers are defined where they are called', bash(
         'python3 tools/qa/helper_defs_check.py --self-test\n'
         'python3 tools/qa/helper_defs_check.py --scripts tools/qa'), {}),
+    ('verdicts are not exit statuses', bash(
+        'python3 tools/qa/verdict_arg_check.py --self-test\n'
+        'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),
     ('row population matches what the script declares', bash(
         'python3 tools/qa/row_population_check.py --self-test\n'
         'python3 tools/qa/row_population_check.py --list'), {}),
