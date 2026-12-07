@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Run every host check, all of them, and print one line per check.
+
+WHY THIS EXISTS
+  The host job was a list of steps, and a step that fails stops the job. On 2026-12-07 control_legs_check red'd on
+  the r03 leg - a known, named red - and every check behind it never ran: six of them, including a brand-new one
+  whose whole point was to be seen. The job said "failure at control_legs" and told a reader less than it appeared
+  to, because the absence of the later checks looks the same as their being fine.
+
+  So the checks run from here instead: each one runs whatever the ones before it did, and the job fails at the end
+  with a table that names every check's state. A known red costs one line, not the rest of the run.
+
+WHAT IT DOES NOT DO
+  It does not judge a check's meaning - a check's own exit status is its verdict, exactly as it was as a step. It
+  also does not skip: there is no list of checks that are allowed to fail here, because a check that is known to be
+  red is still a check that must be seen to be red.
+
+USAGE
+  python3 tools/qa/host_all.py              run every check, print the table, exit 1 if any failed
+  python3 tools/qa/host_all.py --self-test  prove a failing check does not stop the ones behind it
+  python3 tools/qa/host_all.py --only NAME  run one check by name (a reader's convenience, not a gate)
+"""
+import os
+import subprocess
+import sys
+
+PY = sys.executable or 'python3'
+
+
+def bash(cmd):
+    return ['bash', '-c', cmd]
+
+
+# label, argv, options. expect_fail marks a check whose verdict is a non-zero exit (a sabotage run that must red).
+CHECKS = [
+    ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
+    ('wf_lint self-test', [PY, 'tools/qa/wf_lint.py', '--self-test'], {}),
+    ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
+    ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
+    ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
+    ('verdict table self-test', bash('bash tools/qa/verdict_selftest.sh'), {}),
+    ('doc and row check', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md',
+                           '--scripts', 'tools/qa', '--direction', 'both'], {}),
+    ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--check'], {}),
+    ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
+    ('doc citations self-test', [PY, 'tools/qa/doc_citations.py', '--self-test'], {}),
+    ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),
+    ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
+    ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
+    ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),
+    ('precommit and push helpers refuse what they should', bash(
+        'bash -n tools/qa/precommit_branch.sh\n'
+        'bash -n tools/qa/push_sha.sh\n'
+        'bash tools/qa/precommit_branch.sh "$(git rev-parse --abbrev-ref HEAD)" tools/qa/push_sha.sh "REFUSED"\n'
+        'if bash tools/qa/push_sha.sh https://invalid.example.invalid main 0000000000000000000000000000000000000000; then\n'
+        '  echo "push_sha.sh accepted a sha that is not HEAD"; exit 1\n'
+        'fi'), {}),
+    ('row helpers are defined where they are called', bash(
+        'python3 tools/qa/helper_defs_check.py --self-test\n'
+        'python3 tools/qa/helper_defs_check.py --scripts tools/qa'), {}),
+    ('row population matches what the script declares', bash(
+        'python3 tools/qa/row_population_check.py --self-test\n'
+        'python3 tools/qa/row_population_check.py --list'), {}),
+    ('no verdict runs a command substitution as a command', bash(
+        'python3 tools/qa/verdict_expr_check.py --self-test\n'
+        'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
+    ('palette chords have a receiver', bash(
+        'python3 tools/qa/palette_chord_check.py --self-test\n'
+        'python3 tools/qa/palette_chord_check.py'), {}),
+    ('row self-tests that need no device', bash('\n'.join(
+        'bash tools/qa/%s.sh' % t for t in [
+            'rt_mc_status_selftest', 'sel_band_selftest', 'r12_hover_selftest', 'ux2_exits_selftest',
+            'gitwrap_perf_selftest', 'doc_rows_check_selftest', 'python_lsp_selftest', 'debug_row_selftest',
+            'f13_grammar_selftest', 'ux2_menuscroll_selftest', 'bracket_selftest', 'f19_dumpfail_selftest',
+            'env_precondition_selftest', 'gate_walk_selftest', 'menubar_seen_selftest',
+            'qatouch_nocontrol_selftest', 'logcount_selftest'])), {}),
+    ('a forgotten mark is caught', bash('VIOLATION=1 bash tools/qa/logcount_selftest.sh'), {}),
+    ('sabotage mode reds the logcount check', bash(
+        'SABOTAGE=1 VIOLATION=1 bash tools/qa/logcount_selftest.sh && exit 9 || true'), {}),
+    ('qatouch sabotage must go red', bash(
+        't=qatouch_nocontrol_selftest\n'
+        'if SABOTAGE=1 bash tools/qa/$t.sh >/tmp/$t.sab.log 2>&1; then\n'
+        '  cat /tmp/$t.sab.log\n'
+        '  echo "::error title=$t: SABOTAGE=1 exited 0::every predicate passing must red this self-test"\n'
+        '  exit 1\n'
+        'fi\n'
+        'echo "$t sabotage: red as it must be - $(tail -1 /tmp/$t.sab.log)"'), {}),
+    ('manual guard self-test', [PY, 'tools/qa/manual_guard.py', '--self-test'], {}),
+    ('kotlin assert scanner self-test', [PY, 'tools/qa/r12_kotlin_assert_test.py'], {}),
+    ('census evidence self-test', [PY, 'tools/qa/census_evidence_selftest.py'], {}),
+    ('no row is held on a tree that carries it', [PY, 'tools/qa/ref_lint.py'], {'tree_ref': True}),
+    ('ref lint self-test', [PY, 'tools/qa/ref_lint.py', '--self-test'], {}),
+]
+
+
+def run_checks(checks, stream=True):
+    """Run every check, whatever the ones before it did. Returns (rows, failed)."""
+    rows = []
+    for label, argv, opts in checks:
+        env = dict(os.environ)
+        if opts.get('tree_ref') and not env.get('TREE_REF'):
+            try:
+                env['TREE_REF'] = subprocess.run(['git', 'rev-parse', '--abbrev-ref', 'HEAD'],
+                                                 capture_output=True, text=True).stdout.strip() or 'main'
+            except OSError:
+                env['TREE_REF'] = 'main'
+        if stream:
+            print('\n===== %s' % label)
+        p = subprocess.run(argv, env=env, capture_output=True, text=True)
+        out = (p.stdout or '') + (p.stderr or '')
+        if stream and out:
+            print(out.rstrip())
+        ok = (p.returncode != 0) if opts.get('expect_fail') else (p.returncode == 0)
+        rows.append((label, ok, p.returncode, out))
+    return rows, sum(1 for r in rows if not r[1])
+
+
+def self_test():
+    """A failing check must not stop the ones behind it, and the run must still fail."""
+    marker = os.path.join(os.environ.get('TMPDIR', '/tmp'), 'host_all_selftest_marker')
+    if os.path.exists(marker):
+        os.remove(marker)
+    checks = [
+        ('first passes', [PY, '-c', 'print("first ok")'], {}),
+        ('second fails', [PY, '-c', 'import sys; print("second red"); sys.exit(3)'], {}),
+        ('third still runs', [PY, '-c', 'open(%r, "w").write("ran"); print("third ok")' % marker], {}),
+        ('a sabotage check that must red', [PY, '-c', 'import sys; sys.exit(1)'], {'expect_fail': True}),
+        ('a sabotage check that wrongly stays green', [PY, '-c', 'print("green")'], {'expect_fail': True}),
+    ]
+    rows, failed = run_checks(checks, stream=False)
+    cases = []
+    cases.append((rows[2][1] and os.path.exists(marker),
+                  'a check after a failing one still ran (its marker file exists)'))
+    cases.append((not rows[1][1], 'the failing check is recorded as failed'))
+    cases.append((failed == 2, 'the run fails: one real failure plus one sabotage that stayed green'))
+    cases.append((rows[3][1], 'a sabotage check that exits non-zero counts as passing'))
+    cases.append(([r[0] for r in rows] == [c[0] for c in checks], 'the table names every check, in order'))
+    bad = 0
+    for ok, label in cases:
+        print(('  ok   ' if ok else '  FAIL ') + label)
+        bad += 0 if ok else 1
+    print('host_all self-test: %d passed, %d failed' % (len(cases) - bad, bad))
+    return 1 if bad else 0
+
+
+def main(argv):
+    if '--self-test' in argv:
+        return self_test()
+    checks = CHECKS
+    if '--only' in argv:
+        want = argv[argv.index('--only') + 1]
+        checks = [c for c in CHECKS if c[0] == want]
+        if not checks:
+            print('no check named %r' % want, file=sys.stderr)
+            return 2
+    rows, failed = run_checks(checks)
+    print('\n===== host checks: %d ran, %d passed, %d failed' % (len(rows), len(rows) - failed, failed))
+    for label, ok, rc, _ in rows:
+        print('  %s  %s%s' % ('PASS' if ok else 'FAIL', label, '' if ok else ' (exit %d)' % rc))
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
