@@ -85,6 +85,7 @@ class MainActivity : ComponentActivity() {
         return "Ln ${c.leftLine + 1}, Col ${c.leftColumn + 1}" + (if (c.isSelected) " (${c.right - c.left} selected)" else "") + (if (ed.extras.isNotEmpty()) " [${ed.extras.size + 1} carets]" else "")
     }
     private var crumbs by mutableStateOf("")
+    private var encLogLast: String? = null
     private var crumbKey = ""
     private var crumbSyms: List<Symbol> = emptyList()
 
@@ -1343,6 +1344,10 @@ private class PRow(val label: String, val stay: Boolean = false, val run: () -> 
                                     color = Pal.hi, fontSize = 12.sp, fontFamily = FontFamily.Monospace,
                                     modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp),
                                 )
+                            }
+                            run {
+                                val lg = "${doc?.name}|bom=${doc?.enc?.bom}|charset=${doc?.enc?.charset}|label=${doc?.enc?.let { EncodingTools.label(it) }}|encNull=${doc?.enc == null}"
+                                if (lg != encLogLast) { encLogLast = lg; android.util.Log.i("KeyPort", "KPENC status $lg") }
                             }
                             if (!showTerm && !squeezed) Text(
                                 text = if (shortH || squeezed) StatusLine.compact(Syntax.languageName(doc?.scope), cursorText, problems.size, doc?.remote != null, doc?.readOnly == true, doc?.enc?.let { EncodingTools.label(it) }, statusMsg)
