@@ -14,7 +14,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 fails=0
-check() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want $3, got $2)"; fails=$((fails+1)); fi; }
+n=0
+check() { n=$((n+1)); if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want $3, got $2)"; fails=$((fails+1)); fi; }
 grep_row() { grep "^| $1 |" "$OUT/results.md" 2>/dev/null | head -1; }
 
 # a device that is up, so only the checks under test can fail
@@ -54,5 +55,21 @@ check "and nothing claims a simulation was honoured" no \
       "$(grep -q 'honoured' "$OUT/results.md" && echo yes || echo no)"
 
 rm -f "$KVMFILE"
-echo "env_precondition self-test: 3 scenarios, 10 checks, $fails failed"
+# The wiring, statically. A script that sources the include and never calls it writes no harness row at all, and the
+# leg it guards goes back to reporting a starved host as a shortfall - which is what happened when this cut landed
+# with restore_enc_rows.sh sourced but unwired. The functions can be perfect and the leg still blind.
+echo "the wiring: every script that sources the include calls it"
+for s in run_f01_f22 restore_enc_rows python_lsp_rows r05_copy_rows term_text_rows f19_pair_rows; do
+  check "$s.sh sources the include" "$(grep -q 'lib/env_precondition.inc.sh' "$HERE/$s.sh" && echo yes || echo no)" yes
+  check "$s.sh calls env_precondition" "$(grep -q 'env_precondition kvm adb' "$HERE/$s.sh" && echo yes || echo no)" yes
+done
+echo "and the two that need more ask for it"
+check "run_f01_f22.sh asks for sshd (it drives a host sshd over 10.0.2.2)" \
+      "$(grep -q 'env_precondition kvm adb sshd' "$HERE/run_f01_f22.sh" && echo yes || echo no)" yes
+check "restore_enc_rows.sh asks for sshd" \
+      "$(grep -q 'env_precondition kvm adb sshd' "$HERE/restore_enc_rows.sh" && echo yes || echo no)" yes
+check "restore_enc_rows.sh asks for the app row: it is the only script wired for ENV-APP" \
+      "$(grep -q 'env_precondition app:\$PKG:texts' "$HERE/restore_enc_rows.sh" && echo yes || echo no)" yes
+
+echo "env_precondition self-test: $n checks, $fails failed"
 [ "$fails" = 0 ]

@@ -5,6 +5,8 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from ledger_collect import parse_rows
+
 
 def diagnostic(xml):
     # The Problems row must be an error at fixture line 2, not an unrelated stdlib error,
@@ -14,25 +16,47 @@ def diagnostic(xml):
                for node in root.iter('node'))
 
 
+def rows_of(results):
+    """id -> [(verdict, cls, evidence)] through the one table reader in the tree.
+
+    The dict this replaces keyed on the id and kept whichever row was written last, so a table carrying an id twice
+    judged the second row and dropped the first - and f19_pair_rows.sh writes two rows under one id on purpose, so
+    "last wins" is not a safe default anywhere in this repo. It also read the verdict by position, so a pipe inside
+    a feature cell shifted the columns: on the table below the old reader takes the feature cell as the verdict and
+    the verdict as the evidence, which turns a FAIL into "the arm passed" and a red into a wrong reason.
+    parse_rows finds the verdict by value and returns every row, so neither shape can move it.
+    """
+    out = {}
+    for row, verdict, cls, evidence in parse_rows(results):
+        out.setdefault(row, []).append((verdict, cls, evidence))
+    return out
+
+
+def one(rows, rid):
+    """The single row for rid. Two rows under one id do not say which one this arm should judge, so it refuses."""
+    got = rows.get(rid, [])
+    assert len(got) == 1, '%s appears %d time(s) in the table; the arm needs exactly one row to judge' % (rid, len(got))
+    return got[0]
+
+
 def arm(mode, results, before, after):
-    rows = {}
-    for line in results.splitlines():
-        parts = [p.strip() for p in line.split('|')]
-        if len(parts) >= 6:
-            rows[parts[1]] = (parts[3], parts[4])
-    assert rows.get('R12-KT-PRE', ('', ''))[0] == 'PASS', 'prerequisite failure is not control evidence'
-    definition = rows.get('R12-KT-DEF', ('', ''))
-    diag = rows.get('R12-KT-DIAG', ('', ''))
+    rows = rows_of(results)
+    # Named, not indexed: (verdict, cls, evidence) is a triple, and reading the evidence out of [1] is how this
+    # function first read the class instead and called a correct FAIL a wrong failure.
+    pre_verdict, _pre_cls, _pre_ev = one(rows, 'R12-KT-PRE')
+    def_verdict, _def_cls, def_ev = one(rows, 'R12-KT-DEF')
+    diag_verdict, _diag_cls, diag_ev = one(rows, 'R12-KT-DIAG')
+    assert pre_verdict == 'PASS', 'prerequisite failure is not control evidence'
     if mode == 'live':
-        assert definition[0] == diag[0] == 'PASS', 'live server must pass both feature assertions'
+        assert def_verdict == diag_verdict == 'PASS', 'live server must pass both feature assertions'
         assert after > before, 'live arm never launched a Kotlin server'
         return 'GREEN: live definition and diagnostic returned'
     assert mode in ('absent-before', 'absent-after'), 'unknown arm'
     assert before == after, 'absent arm unexpectedly launched a Kotlin server'
-    assert definition[0] == diag[0] == 'FAIL', 'absent arm passed, stale-result false green'
-    assert 'No definition returned:' in definition[1], 'wrong definition failure'
-    assert 'No Kotlin diagnostic returned:' in diag[1], 'wrong diagnostic failure'
-    assert not any(x in definition[1] + diag[1] for x in ('app not running', 'crash in logcat')), 'crash is not the intended red'
+    assert def_verdict == diag_verdict == 'FAIL', 'absent arm passed, stale-result false green'
+    assert 'No definition returned:' in def_ev, 'wrong definition failure'
+    assert 'No Kotlin diagnostic returned:' in diag_ev, 'wrong diagnostic failure'
+    assert not any(x in def_ev + diag_ev for x in ('app not running', 'crash in logcat')), 'crash is not the intended red'
     return 'EXPECTED RED: No definition returned; No Kotlin diagnostic returned (prerequisites passed, no server launch)'
 
 
