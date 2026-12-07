@@ -11,6 +11,10 @@ expect is one of three forms:
   red:N       at least one row must FAIL and at least N must still PASS. The pair is what separates a mutation that
               reached its row from one that broke the build. N may be 0, which says every measured row must red and
               none may still pass - the shape of a leg whose only other row is MANUAL.
+  precondition:ENV-NAME
+              the leg exists to prove the harness check fired: ENV-NAME must be present and classed
+              PRECONDITION, and the leg must carry no app rows at all. This is the form that makes a
+              simulation that did not reach the harness fail, instead of passing as a healthy leg.
   rows:A=PASS,B=FAIL[,*=STATUS]
               named rows, each with the status it must have. Two rules come with this form that a count cannot have:
               a named row that never appears in results.md is a defect (a row that stopped existing), and any row
@@ -20,6 +24,7 @@ Usage: control_assert.py --results control-out/results.md --expect green:2 [--pa
 """
 import argparse
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,10 +75,55 @@ def verdict(expect, rows):
     """(ok, lines) for one leg. lines are printed either way; the first ::error:: is the reason."""
     lines = []
     kind, _, arg = expect.partition(':')
+    # A row classed PRECONDITION says the harness never reached the subject. Nothing about the build was judged, so
+    # a count over the remaining rows is not a verdict: it is a count of the rows that happened to run before the
+    # harness gave out. Refused before any counting, for every kind that counts.
+    pre = [(r, e) for _r, _s, c, e in rows if c == 'PRECONDITION' for r in [_r]]
+    sim = ''
+    for _r, e in pre:
+        m = re.search(r'honoured (ENV_SIM=[A-Za-z0-9_=.-]+)', e or '')
+        if m:
+            sim = m.group(1)
+            break
+    if kind == 'precondition':
+        name = arg.strip()
+        if not name:
+            return False, ['::error::expectation %r names no row' % expect]
+        lines.append('expect=%s  kind=precondition  row=%s  sim=%s' % (expect, name, sim or 'none'))
+        got = [(s, c, e) for r, s, c, e in rows if r == name]
+        if not got:
+            lines.append('::error::this leg never wrote %s, so the harness check it exists for did not run' % name)
+            return False, lines
+        status, cls, _e = got[0]
+        if cls != 'PRECONDITION':
+            lines.append('::error::expected PRECONDITION on %s and got %s - the simulation did not apply, so this '
+                         'leg proved nothing about the harness' % (name, status))
+            return False, lines
+        app = sorted({r for r, _s, _c, _e in rows if not r.startswith('ENV-')})
+        if app:
+            lines.append('::error::%d app row(s) were written on a leg whose harness never reached the subject (%s); '
+                         'a leg that could not run must not produce app rows' % (len(app), ', '.join(app)))
+            return False, lines
+        return True, lines
     if kind in ('green', 'red'):
+        if pre:
+            lines.append('::error::the harness never reached the subject: %s classed PRECONDITION%s - no app row was '
+                         'judged, so this leg says nothing about the build'
+                         % (', '.join(r for r, _e in pre), (' (%s)' % sim) if sim else ''))
+            return False, lines
         if not arg.isdigit():
             return False, ['::error::expectation %r has no count' % expect]
         need = int(arg)
+        # The count is over APP rows. The ENV- rows say whether this run could judge anything; they are not the
+        # subject, and a floor satisfied by two harness rows is a floor that counted the instrument instead of the
+        # measurement. They are printed beside the count so the population is never ambiguous - green:6 means six
+        # app rows passed, with the harness rows named separately.
+        # No existing matrix number moves: every leg before this cut wrote zero harness rows, so PASS rows=N is the
+        # same N it was, and the harness rows= field appears only once a leg writes ENV rows. The first dispatch of
+        # the harness rows changes the shape of every leg's assert line at once; that is this field appearing, not
+        # eight new findings.
+        harness = [r for r, _s, _c, _e in rows if r.startswith('ENV-')]
+        rows = [(r, s, c, e) for r, s, c, e in rows if not r.startswith('ENV-')]
         n_fail = sum(1 for _r, s, _c, _e in rows if s == 'FAIL')
         n_pass = sum(1 for _r, s, _c, _e in rows if s == 'PASS')
         # This check came in from dev B's landing (f746ebf, merged as 6ae644fa) as inline code inside the assert
@@ -92,8 +142,9 @@ def verdict(expect, rows):
         # 1 by verdict, 3 by the counter. That made this field and the refusal below blind on the rows they exist
         # for, which is dev B's check lost a second time.
         n_nosig = sum(1 for _r, _s, c, _e in rows if c == 'NO-SIGNAL')
-        lines.append('expect=%s  kind=%s  required PASS rows=%d  PASS rows=%d  FAIL rows=%d  NO-SIGNAL rows=%d'
-                     % (expect, kind, need, n_pass, n_fail, n_nosig))
+        lines.append('expect=%s  kind=%s  required PASS rows=%d  PASS rows=%d  FAIL rows=%d  NO-SIGNAL rows=%d%s'
+                     % (expect, kind, need, n_pass, n_fail, n_nosig,
+                        ('  harness rows=%d' % len(harness)) if harness else ''))
         if kind == 'red':
             if n_nosig > 0:
                 lines.append('::error::%d row(s) reported NO-SIGNAL on a red leg: a row that measured nothing '
@@ -307,6 +358,44 @@ def self_test():
 
     ok, ls = run('green', tbl(('A', 'PASS')))
     case('a kind with no count is refused', (False, True), (ok, any('has no count' in l for l in ls)))
+
+    # THE ENVIRONMENT LEGS. A harness check that could not be established is PRECONDITION, and the three legs this
+    # form has to tell apart are: healthy (the ENV rows pass and the app rows run), the guard honoured (the named ENV
+    # row is PRECONDITION, the leg wrote no app rows, and the line says which simulation it honoured), and the guard
+    # that never fired (the variable was set, the leg ran healthy, so the same entry has to come back red or the two
+    # green legs are a story the gate tells itself).
+    env_row = ('| ENV-KVM | the device has a usable /dev/kvm | MANUAL | PRECONDITION: /dev/kvm absent; '
+               'honoured ENV_SIM=nokvm |\n')
+    # The harness rows are not the subject. Two of them beside two app rows must not read as four: a floor
+    # satisfied by the instrument counted the instrument.
+    ok, ls = run('green:2', tbl(('A', 'PASS'), ('B', 'PASS'))
+                 + tbl(('ENV-KVM', 'PASS'), ('ENV-ADB', 'PASS')))
+    case('a floor counts app rows, not the two ENV rows beside them', (True, True),
+         (ok, any('PASS rows=2' in l and 'harness rows=2' in l for l in ls)))
+    ok, ls = run('green:2', tbl(('A', 'PASS')) + tbl(('ENV-KVM', 'PASS'), ('ENV-ADB', 'PASS')))
+    case('and two ENV PASS rows cannot satisfy a floor one app row short', (False, True), (ok, True))
+    ok, ls = run('green:2', tbl(('A', 'PASS'), ('B', 'PASS')) + env_row)
+    case('a leg carrying a PRECONDITION row is refused before the count', (False, True),
+         (ok, any('harness never reached the subject' in l and 'ENV-KVM' in l for l in ls)))
+    case('and the refusal names the simulation that was honoured', True,
+         any('ENV_SIM=nokvm' in l for l in ls))
+
+    ok, ls = run('precondition:ENV-KVM', env_row)
+    case('precondition:ENV-KVM passes on the guarded leg', True, ok)
+    case('and its line says which simulation it honoured', True,
+         any('sim=ENV_SIM=nokvm' in l for l in ls))
+
+    ok, ls = run('precondition:ENV-KVM', tbl(('ENV-KVM', 'PASS')))
+    case('precondition:ENV-KVM reds when the row passed - the simulation did not apply', (False, True),
+         (ok, any('the simulation did not apply' in l for l in ls)))
+
+    ok, ls = run('precondition:ENV-KVM', env_row + tbl(('A', 'PASS')))
+    case('precondition:ENV-KVM reds when app rows were written anyway', (False, True),
+         (ok, any('must not produce app rows' in l for l in ls)))
+
+    ok, ls = run('precondition:ENV-KVM', tbl(('A', 'PASS')))
+    case('precondition:ENV-KVM reds when the ENV row was never written', (False, True),
+         (ok, any('never wrote ENV-KVM' in l for l in ls)))
 
     bad = 0
     for name, want, got in cases:
