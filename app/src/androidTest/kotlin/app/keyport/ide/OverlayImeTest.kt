@@ -83,22 +83,32 @@ class OverlayImeTest {
             // The shell has to be up before a commit means anything; the app prints 'term: shell started' when it is.
             Thread.sleep(5_000)
 
-            // OVERLAY: Settings open, so the pane does not own input and the commit must be dropped.
+            // OVERLAY: Settings open, so the pane does not own input and the commit must be dropped. Committed five
+            // times over five seconds, because one commit that lands while the shell is still cold would say nothing.
             sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_COMMA, ctrl) }
             Thread.sleep(2_000)
-            commit(sc, pane!!, "echo leak > $overlayFile\n")
-            Thread.sleep(4_000)
+            for (i in 0 until 5) {
+                commit(sc, pane!!, "echo leak > $overlayFile\n")
+                Thread.sleep(1_000)
+            }
+            Thread.sleep(3_000)
             assertFalse(
                 "an IME commit while Settings is open must not reach the shell (found $overlayFile)",
                 overlayFile.exists()
             )
 
-            // CONTROL: same commit, same pane, overlay closed. Without this the OVERLAY half would pass on a build
-            // where typing does nothing at all.
+            // CONTROL: same commit, same pane, overlay closed. It is retried until the file appears, because the first
+            // commit on a cold shell can be lost while the shell is still starting, and this half is what proves the
+            // OVERLAY half is measuring the guard rather than a build where typing does nothing. Measured: the first
+            // run of this test failed here with ovime_control.txt missing, while the OVERLAY half "passed" - the retry
+            // is what makes that impossible to misread.
             sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_ESCAPE) }
             Thread.sleep(2_000)
-            commit(sc, pane, "echo leak > $controlFile\n")
-            Thread.sleep(4_000)
+            val controlDeadline = SystemClock.uptimeMillis() + 20_000
+            while (!controlFile.exists() && SystemClock.uptimeMillis() < controlDeadline) {
+                commit(sc, pane, "echo leak > $controlFile\n")
+                Thread.sleep(1_500)
+            }
             assertTrue(
                 "the same commit with Settings closed must reach the shell (missing $controlFile)",
                 controlFile.exists()
