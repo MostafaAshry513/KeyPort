@@ -45,6 +45,17 @@ class WorkingDiff(
         return if (top <= end) Block(i + 1, s.size, s[i]..end) else null
     }
 
+    /**
+     * The new-file line a staging command anchors [b] on: its first added line, or the line before a block that only
+     * deletes, which has no new lines of its own. That line is what [GitPatch.hunkIndexForNewLine] matches against
+     * the hunks `git diff -U0` numbers, so the pane and the index agree on which change the reader is looking at.
+     */
+    fun anchorOf(b: Block): Int {
+        rows[b.rows.first].newLine?.let { return it }
+        for (i in b.rows.first - 1 downTo 0) rows[i].newLine?.let { return it + 1 }
+        return 1
+    }
+
     /** Index of the first row of every change block, top to bottom: what n and N jump between. */
     fun changeStarts(): List<Int> = rows.indices.filter { i -> rows[i].changed && (i == 0 || !rows[i - 1].changed) }
 
