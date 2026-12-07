@@ -78,6 +78,10 @@ jobs:
       # coordinates from the scripts. Only its self-test gates today; the document check still has three references
       # to settle (GATE.md:143 quotes a run's verdict with two ids that no longer exist, GATE.md:317 names W14),
       # and a check that cannot go green is not a check.
+      # PTY0f's bound and the app's claim window mean different things on purpose; this reds if a later edit makes
+      # them match, so the relationship is a fact of the tree rather than two comments that drift.
+      - name: The row's focus bound stays below the app's claim window
+        run: python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py
       - name: Doc citation checker self-test
         run: python3 tools/qa/doc_citations.py --self-test
 
@@ -86,7 +90,10 @@ jobs:
       # leg it found names a script that is absent from the tree and four rows nobody declares. Only the self-test
       # gates until that leg is resolved; the check switches on with it.
       - name: Control leg subjects self-test
-        run: python3 tools/qa/control_legs_check.py --self-test
+        # The full check, not --self-test: it reds on the r03 leg today (r03_tab_rows.sh is not in this tree) and that
+        # red names a real defect. A self-test-only step would be a green that hides it. It goes green when the leg is
+        # restored from kp-r03-tab-rows or its entry is deleted.
+        run: python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py
 
       - name: ROW_INDEX is fresh
         run: bash tools/qa/index_stage.sh --check
