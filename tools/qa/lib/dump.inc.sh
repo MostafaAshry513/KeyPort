@@ -1,0 +1,109 @@
+# dump.inc.sh - the one dump helper. Source it; do not define your own.
+#
+# WHY THIS EXISTS
+#   uiautomator dump writes /sdcard/u.xml and LEAVES THE PREVIOUS FILE IN PLACE when it fails, which is what happens in the
+#   second or two after a force-stop while the app is still coming up. Forty-nine row scripts in this tree each defined the
+#   same helper -
+#     dump() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml"; }
+#   - which throws away the command's output and its exit status and then reads whatever is on the device. None checked the
+#   exit status, none checked that the file was written, none compared timestamps, and because every script uses the same
+#   path a failed dump could return the previous ROW's screen. Run 47727565939 measured it: r16r.xml, taken after the
+#   restart, was byte-identical to r16pre.xml taken before the kill (md5 68b5be9d9f3e6ebea5abb1a84de1b0b0), and r2.xml was
+#   identical to r1.xml. Every post-restart assertion in that run was certifying an image of the past.
+#
+# WHAT IT GUARANTEES
+#   A dump either returns the screen as it was when dump() was called, or returns nothing with a non-zero status and a
+#   reason naming what failed. It cannot return an older image: the device file is deleted before every attempt, the local
+#   file is emptied first so a failed attempt leaves an empty file rather than yesterday's, and what comes back has to be
+#   non-empty, parse as a hierarchy, and carry an mtime no older than the moment the dump was asked for.
+#
+# CONTRACT, AND WHY IT IS THE OLD ONE
+#   dump NAME        prints the XML on success (as the helper it replaces did), writes $OUT/NAME.xml, returns 0
+#                    on failure prints nothing, leaves $OUT/NAME.xml empty, returns 1
+#   dump_to NAME     the same, without printing: for callers that only want the file
+#   dump_reason      why the last dump failed, empty after a success
+#   dump_stats       "dumps=N retries=R failures=F" for the run summary
+#   Printing the content rather than the path keeps every existing call site working - `texts` pipes the old helper's
+#   output - so adopting this is a source line, not a rewrite of forty-nine scripts.
+#
+# A row uses it like this:
+#   if ! dump s12 >/dev/null; then resn F19 "the palette row" "NO-SIGNAL: $(dump_reason)"; return; fi
+#   n=$(grep -c 'Change-line-ending' "$OUT/s12.xml")
+#
+# ENVIRONMENT
+#   DUMP_ATTEMPTS      attempts before failing (default 5)
+#   DUMP_SETTLE        seconds between attempts (default 1)
+#   DUMP_DEVICE_PATH   device path (default /sdcard/u.xml)
+#   DUMP_ADB           adb command; defaults to the sourcing script's $ADB, resolved at call time, else `adb`. A test
+#                      points this at a fake, which is why the self-test needs no device.
+#   OUT                artifact directory; required, because a dump with no artifact directory is not evidence
+#   DUMP_STATS         per-dump log (default $OUT/dump-stats.txt), one line per dump with its outcome and attempt count
+#   hidekb             if the sourcing script defines it, it runs before each attempt, as the two scripts that had it did
+
+DUMP_ATTEMPTS=${DUMP_ATTEMPTS:-5}
+DUMP_SETTLE=${DUMP_SETTLE:-1}
+DUMP_DEVICE_PATH=${DUMP_DEVICE_PATH:-/sdcard/u.xml}
+DUMP_REASON=
+DUMP_TOTAL=0
+DUMP_RETRIES=0
+DUMP_FAILURES=0
+
+dump_reason() { printf '%s\n' "$DUMP_REASON"; }
+dump_stats()  { printf 'dumps=%d retries=%d failures=%d\n' "$DUMP_TOTAL" "$DUMP_RETRIES" "$DUMP_FAILURES"; }
+
+_dump_log() { # name outcome attempts
+  [ -n "${OUT:-}" ] || return 0
+  local f=${DUMP_STATS:-$OUT/dump-stats.txt}
+  mkdir -p "$(dirname "$f")" 2>/dev/null || true
+  { printf '%s %s attempts=%s retries=%s\n' "$1" "$2" "$3" "$(( $3 - 1 ))" >> "$f"; } 2>/dev/null || true
+}
+
+dump() { # NAME
+  local name=$1 f=${OUT:-}/$1.xml attempt=0 t0 t1 msg
+  local A=${DUMP_ADB:-${ADB:-adb}}
+  DUMP_REASON=
+  if [ -z "${OUT:-}" ]; then
+    DUMP_REASON='OUT is not set, so there is nowhere to keep the evidence'
+    return 1
+  fi
+  while [ "$attempt" -lt "$DUMP_ATTEMPTS" ]; do
+    attempt=$((attempt + 1))
+    DUMP_TOTAL=$((DUMP_TOTAL + 1))
+    [ "$attempt" -gt 1 ] && DUMP_RETRIES=$((DUMP_RETRIES + 1))
+    declare -F hidekb >/dev/null && hidekb
+    rm -f "$f"
+    # The device file goes first: a dump that writes nothing then cannot leave the previous screen behind, so the
+    # existence check below is a freshness proof rather than a guess.
+    $A shell rm -f "$DUMP_DEVICE_PATH" >/dev/null 2>&1
+    t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
+    if ! msg=$($A shell uiautomator dump "$DUMP_DEVICE_PATH" 2>&1); then
+      DUMP_REASON="the dump command failed: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+      sleep "$DUMP_SETTLE"; continue
+    fi
+    if ! $A shell test -s "$DUMP_DEVICE_PATH" >/dev/null 2>&1; then
+      DUMP_REASON="the dump wrote nothing to $DUMP_DEVICE_PATH and still exited 0: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+      sleep "$DUMP_SETTLE"; continue
+    fi
+    if [ -n "$t0" ]; then
+      t1=$($A shell stat -c %Y "$DUMP_DEVICE_PATH" 2>/dev/null | tr -d '\r')
+      if [ -n "$t1" ] && [ "$t1" -lt "$t0" ] 2>/dev/null; then
+        DUMP_REASON="the dump is older than the request (mtime $t1 is before $t0), so it is a screen from before the ask"
+        sleep "$DUMP_SETTLE"; continue
+      fi
+    fi
+    $A exec-out cat "$DUMP_DEVICE_PATH" > "$f" 2>/dev/null
+    if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then
+      DUMP_REASON="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
+      sleep "$DUMP_SETTLE"; continue
+    fi
+    _dump_log "$name" ok "$attempt"
+    cat "$f"
+    return 0
+  done
+  : > "$f"
+  DUMP_FAILURES=$((DUMP_FAILURES + 1))
+  _dump_log "$name" FAIL "$attempt"
+  return 1
+}
+
+dump_to() { dump "$@" >/dev/null; }
