@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# F19 line-ending pair, shared by run_f01_f22.sh (the shipped row) and f19_pair_rows.sh (the control build).
+# The body below is moved verbatim from run_f01_f22.sh: a control run and the shipped row must be the same code,
+# and a copy of a row proves nothing about the row that ships.
+f19_pair() {
+# F19 line endings, BOTH directions, through the Change-line-ending command - the only path that puts an ending in
+# the buffer. The two rows above open an LF buffer and save it, so encode behaves and this command's own silent
+# corruption (a CRLF buffer written as CR CR LF, a CRLF buffer written into an LF file with its CRs) is invisible
+# to them. The pair is the anti-fake: a converter that does nothing passes neither direction, one that strips every
+# CR passes only the second, one that doubles CRs fails both. Bytes are read back from the file on disk, not from
+# the status line: the status line says which ending the buffer carries, which is how the row proves the command ran,
+# but only the bytes on disk tell CRLF from the CR CR LF a buffer-shape bug writes.
+# bare LF, CRLF, and CR total. The third number is the one that matters: "0 3" is true both of a correct
+# CRLF file and of the CR CR LF a buffer-shape bug writes (\r\r\n counts once as CRLF and leaves no bare LF),
+# so a two-number count cannot tell the fixed bytes from the corrupted ones it exists to catch.
+# The ending the status line shows, read out of a dump: "Plain text   Ln 4, Col 1   UTF-8  CRLF   darcula   ...".
+# This is the row's proof that the Change-line-ending command ran, and it replaces a proof that could not fail: the
+# command raises a Toast ("Line endings: CRLF (applied on save)", MainActivity.setEol), a Toast is not in the
+# accessibility tree, so counting 'Line endings: CRLF' in the dump returned 0 on every build and both directions
+# reported NO-SIGNAL for a command that had run. The dumps from run 47717840470 show the status line flipping
+# "UTF-8  LF" before the tap to "UTF-8  CRLF" after it, and back to "UTF-8  LF" for the reverse command.
+# Three things it does not do, all of them fail-safe rather than wrong:
+#  - it needs a token after the ending. A status line whose last field is the ending reads NONE, which the row treats as
+#    NO-SIGNAL. The theme field always follows today.
+#  - it takes the first "Ln x, Col y" in the dump, so in a split pane whose inactive status line comes first it reads the
+#    other pane. F19 does not run in a split; any row that reuses this in one has to scope the dump first.
+#  - the status line puts the encoding, two spaces, then the ending: "CP1252  CRLF", and "UTF-16LE BOM  CRLF" has one
+#    space before BOM and two after. A label match that assumes one space between label and ending misses CP1252.
+#    This reads the ending as its own field, so it is unaffected.
+# What sits between the position and the encoding is NOT fixed, and a pattern that assumes it is reads nothing on half
+# the tabs: a local file reads "Ln 4, Col 1   UTF-8  LF" and a REMOTE one reads "Ln 3, Col 3   remote   CP1252  CRLF".
+# The first version of this pattern went straight from the position to the label, so it returned NONE on every remote
+# tab - a helper validated on local dumps and then pointed at a remote one. The gap is matched as "anything that is not
+# a quote or a tag, up to 80 characters", and the label is still a capture so a caller can take it (group 1) as well as
+# the ending (group 2). Checked against both populations: F19's local dumps from run 47718616438 (UTF-8 LF, UTF-8 CRLF,
+# UTF-8 CRLF, UTF-8 LF) and R-ENC's remote dumps from run 47718816412 (CP1252 CRLF on all four).
+EOLSTATUS() { python3 - "$1" <<'PYE'
+import re,sys
+try: d=open(sys.argv[1],errors='replace').read()
+except OSError: print('NONE'); raise SystemExit
+m=re.search(r'Ln \d+, Col \d+[^"<]{0,80}?([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)\s', d)
+print(m.group(2) if m else 'NONE')
+PYE
+}
+EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), d.count(b'\r'))"; }
+# Write proof for the local path, the way the CRLF row above proves its save with 'zz'. write() arms the same
+# conflict guard the remote path has (MainActivity.write, ExternalChange.conflict) and returns without writing, so
+# a save that never happened must read NO-SIGNAL, not FAIL on the feature.
+ZZMARK() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;print(b'zz' in sys.stdin.buffer.read())"; }
+printf 'lf1\nlf2\nlf3\n' > /tmp/lfonly.txt; adb push /tmp/lfonly.txt /sdcard/Download/lfonly.txt >/dev/null
+LFPRE=$(EOLBYTES lfonly.txt)
+saf_open lfonly.txt 4; adb shell input tap 400 700; sleep 1
+cshift p; sleep 2; txt "line endings"; sleep 2
+# The palette entry is "Edit: Line Endings -> CRLF" and that is how the pattern is written, because tap_text
+# unescapes the dump's text attribute before matching. It did not always: the dump is XML and carries "&gt;",
+# so a literal "->" matched nothing, the tap silently did not happen, and this row reported NO-SIGNAL for a
+# command that was sitting on the screen - on every leg of every run until the helper was fixed.
+# tapt dumps first and taps second, so the before-value is read from the dump it captured - after the tap, not before
+# it. The first version read e19p.xml before tapt had written it and recorded NONE on every leg of run 47718616438.
+tapt e19p 'Edit: Line Endings -> CRLF'; TAPOK=$?
+EOLB=$(EOLSTATUS "$OUT/e19p.xml"); EOLA=NONE
+[ "$TAPOK" = 0 ] && { sleep 1; dump e19t >/dev/null; EOLA=$(EOLSTATUS "$OUT/e19t.xml"); }
+CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.txt)
+if [ "$LFPRE" != "3 0 0" ]; then
+  resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
+elif [ "$EOLA" != "CRLF" ]; then
+  resn F19 "not reached: 'Edit: Line Endings -> CRLF' did not take (status line read '$EOLB' before the tap, '$EOLA' after; expect LF then CRLF)" "e19p.xml e19t.xml"
+elif [ "$LFZ" != "True" ]; then
+  resn F19 "not reached: Ctrl+S did not write (no 'zz' marker in the file on disk afterwards, so the save returned early - conflict guard or no-write path)" "see e19t.xml; bytes '$LFA'"
+else
+  res F19 "Edit: Line Endings -> CRLF then Ctrl+S writes one CRLF per line, no bare LF and no doubled CR (bare LF, CRLF, CR before: '$LFPRE'; after: '$LFA'; expect '0 3 3')" $([ "$LFA" = "0 3 3" ] && echo 1 || echo 0) "status line: $EOLB -> $EOLA; zz: $LFZ; see e19t.xml"
+fi
+printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
+CRPRE=$(EOLBYTES crlfr.txt)
+saf_open crlfr.txt 4; adb shell input tap 400 700; sleep 1
+cshift p; sleep 2; txt "line endings"; sleep 2
+tapt e19p2 'Edit: Line Endings -> LF'; TAPOK2=$?
+EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
+[ "$TAPOK2" = 0 ] && { sleep 1; dump e19t2 >/dev/null; EOLA2=$(EOLSTATUS "$OUT/e19t2.xml"); }
+CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt)
+if [ "$CRPRE" != "0 2 2" ]; then
+  resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
+elif [ "$EOLA2" != "LF" ]; then
+  resn F19 "not reached: 'Edit: Line Endings -> LF' did not take (status line read '$EOLB2' before the tap, '$EOLA2' after; expect CRLF then LF)" "e19p2.xml e19t2.xml"
+elif [ "$CRZ" != "True" ]; then
+  resn F19 "not reached: Ctrl+S did not write (no 'zz' marker in the file on disk afterwards, so the save returned early - conflict guard or no-write path)" "see e19t2.xml; bytes '$CRA'"
+else
+  res F19 "Edit: Line Endings -> LF then Ctrl+S writes no CR at all (bare LF, CRLF, CR before: '$CRPRE'; after: '$CRA'; expect '2 0 0')" $([ "$CRA" = "2 0 0" ] && echo 1 || echo 0) "status line: $EOLB2 -> $EOLA2; zz: $CRZ; see e19t2.xml"
+fi
+}

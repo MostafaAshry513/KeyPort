@@ -35,8 +35,8 @@ argument for the census and for at least one row per screen that builds the real
 
 ## 6. A row that asserts on saved bytes proves the write first
 A row that reads back bytes the app is supposed to have written must first require evidence that the app wrote them:
-a typed marker present in those bytes, or the upload toast where the path has one (`Uploaded <name>`,
-MainActivity.kt:4554), and it reports NO-SIGNAL, never PASS, when the evidence is absent. Without that, the row
+a typed marker present in those bytes, or a value the app renders into a view that only the write can produce (the
+status line, below), and it reports NO-SIGNAL, never PASS, when the evidence is absent. Without that, the row
 cannot tell "wrote the wrong bytes" from "wrote nothing", because a save that arms the conflict guard
 (MainActivity.write:4576 for the local path, MainActivity.save:4535 and :4540 for the remote one) returns before it
 touches the file and leaves the fixture exactly in the state the row expects: F19's windows-1252 row
@@ -45,6 +45,24 @@ touches the file and leaves the fixture exactly in the state the row expects: F1
 ideal to aim at: F07 (:255) requires the typed `zz` in the server file, and R09 (:493) requires `HOLA` in the file
 on disk after APPLY. A row that asserts a file did NOT change (F06, :105) cannot fail on a build that does nothing;
 it carries a NO-CONTROL marker rather than a rewrite, because that assertion is the point of the row.
+
+A Toast is not a proof. It is not in the accessibility tree, so a dump cannot see it, and a check that greps the dump
+for a toast's text passes on every build whether the toast appeared or not. Two rows were built that way tonight: F19's
+pair counted `Line endings: CRLF` after tapping Change-line-ending, and the charset row looked for `as UTF-8`. Both read
+zero on a build where the command had run, which sent the F19 pair to NO-SIGNAL on every leg of every run for a night,
+and would have made the charset row pass on the build the fix replaced. What can be seen is the status line: it carries
+the charset and the line ending (`StatusLine.compact` through `EncodingTools.label`) and the dumps show it flipping
+`UTF-8  LF` to `UTF-8  CRLF` on the tap. So the second option above is a value the app renders into a view, never a
+toast, and a toast is a message to a person, not evidence for a script - and neither is the absence of one, since a
+row asserting that no toast appeared is making a claim about something the dump never contained, in both directions.
+
+A rule kept in one script's comment does not travel. `tools/qa/r12_rows.sh:149-151` has said since run 47227562493 that
+a system Toast is its own window and does not appear in the uiautomator dump - in that run the rename and the upload both
+happened and both toasts read empty - and that script proves its two saves with the tab's dirty dot instead, labelling
+its toast reads "evidence only" and keeping them out of every pass criterion. The F19 pair was written afterwards,
+against a toast. The knowledge existed, with the reason and the run that taught it, and it reached one script's reader.
+That is why this rule is here rather than in a comment: a grep for a toast string is not a toast proof, and the
+difference is a call site.
 
 ## 7. A number in a comment states how it is reproduced
 A comment may state a number only if it also states how that number is reproduced, because a number without its
@@ -96,6 +114,14 @@ on run 47714243938 is the worked case: `control-python_lsp_rows.sh-0` (id 160151
 holds the all-pass results, while `...-1` (id 16014623889) holds the mutated run - the indices are the reverse of the
 meaning, and the ids are the reverse of the indices. A verdict read by name alone would have concluded that the mutation
 reddened nothing. What settles it is the artifact's own `results.md` and the job that uploaded it, not the name.
+
+## 10. An example cites a line so it can be read tonight, and a name so it can be found tomorrow
+Every example in this file that cites a line also names the thing at that line - a function, a row id, a helper -
+because the coordinate drifts and the name does not: the write-proof rule points at F19's windows-1252 row and the
+EOLBYTES helper rather than at a line in run_f01_f22.sh, and the restore example points at
+`HotStore.restoredEncoding` and `Persist.Meta` rather than at a MainActivity line, which moved twice tonight. A
+citation whose subject cannot be found again from what is written beside it is a dead citation, and keeping it alive
+costs one noun.
 
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
