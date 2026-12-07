@@ -248,18 +248,23 @@ else res TXT5 "the node is the visible region, not the scrollback (${L} line(s),
 # ---- both keys had printed - the same shape as the 'ssh-rsa' counter that counted one key when two had been printed.
 # ---- So the screen is cleared before each key and each print gets a dump of its own: a header in BOTH dumps is two
 # ---- prints, each visible, with no arithmetic about how much scrollback a screen holds.
-# ---- AND THE SHELL HAS TO STILL BE THERE. `echo KPN=$KP_N` reads the counter the rc increments on every `key` or `ssh`:
-# ---- KPN=2 says both calls reached a live shell, and the absence of "Unknown command" says that shell is not the toy.
+# ---- AND THE SHELL HAS TO STILL BE THERE. After the second key the row types a plain `echo TXT4ALIVE` and requires
+# ---- that line on screen: a shell that is gone cannot answer it, and the toy prompt answers it with "Unknown command".
+# ---- A typed echo is the idiom TXT1 and TXT5 already use, and it needs no shell variable: an earlier version of this
+# ---- probe typed `echo KPN=$KP_N` and NOT ONE LINE of it reached the screen on run 47721483895, on a leg where the
+# ---- shell was demonstrably alive - not "KPN=2" and not even an empty "KPN=". So that probe measured the typing, not
+# ---- the shell. The marker is typed twice at most, and the second attempt is a retry for exactly that reason.
 # ---- STILL LAST: a build without the fix is a build where every row after this one would be measuring a toy prompt.
 line "clear"; sleep 2; line "key"; sleep 6
 T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
 line "clear"; sleep 2; line "key"; sleep 6
 T=$(termtext n4); K2=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
-line "echo KPN=\$KP_N"; sleep 2
-T2=$(termtext n4c); N2=$(t_lines "$T2" 'KPN=2')
-res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell survives it (KPN=$N2, toy-prompt answers x$((TOY1+TOY)))" \
+line "echo TXT4ALIVE"; sleep 3
+T2=$(termtext n4c); A=$(t_lines "$T2" 'TXT4ALIVE')
+if [ "$A" = 0 ]; then line "echo TXT4ALIVE"; sleep 3; T2=$(termtext n4d); A=$(t_lines "$T2" 'TXT4ALIVE'); fi
+res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (alive x$A, toy-prompt answers x$((TOY1+TOY)))" \
   $([ "$(tt4_ok "$T1")" = 1 ] && [ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T1")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] \
-     && [ "$N2" = 1 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml"
+     && [ "$(tt4_live "$T2")" = 1 ] && [ "$A" = 1 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml"
 
 kill $LCPID 2>/dev/null
 # POPULATION, stated before the verdicts are read: a report that lists the rows that ran and stays quiet about the rest
