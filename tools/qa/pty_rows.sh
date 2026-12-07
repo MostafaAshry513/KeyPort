@@ -55,9 +55,16 @@ res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] &
 # the first typed command with no error anywhere. The delay comes from the app's own 'term: focus ok after=Nms' line.
 # 3000 ms is deliberately SHORTER than the app's own 10 s claim budget: the row holds the product to what a person would accept,
 # the app keeps trying past that so a slow device still gets a working terminal. Do not make the two numbers match.
-FL=$(tail -n +$((MARK+1)) "$OUT/logcat-full.txt" | grep -E 'term: focus (ok|gave up) after=' | tail -1)
-FD=$(printf '%s' "$FL" | sed -n 's/.*after=\([0-9][0-9]*\).*/\1/p')
-res PTY0f "the terminal takes real Android focus after Ctrl+J, inside 3000 ms ('${FL:-no focus line}' -> ${FD:-no delay} ms)" $([ -n "$FD" ] && [ "$FD" -le 3000 ] && echo 1 || echo 0) "logcat-full.txt after line $MARK"
+# The measurement is anchored to the event, not to the code that starts the claim: the app logs 'term: handoff start t=<uptime>'
+# the moment focus is set to TERMINAL, before the pane exists, and 'term: focus ok ... t=<uptime>' when the pane really takes
+# Android focus. PTY0f subtracts the two, so moving where the claim is started cannot change what the row measures.
+tail -n +$((MARK+1)) "$OUT/logcat-full.txt" > "$OUT/pty0f-tail.txt"
+HN=$(grep -nE 'term: handoff start t=[0-9]+' "$OUT/pty0f-tail.txt" | tail -1 | cut -d: -f1)
+HSTART=$(sed -n "${HN:-0}p" "$OUT/pty0f-tail.txt" | sed -n 's/.*t=\([0-9][0-9]*\).*/\1/p')
+FL=""; [ -n "$HN" ] && FL=$(tail -n +$((HN+1)) "$OUT/pty0f-tail.txt" | grep -E 'term: focus (ok|gave up) after=' | head -1)
+FT=$(printf '%s' "$FL" | sed -n 's/.*t=\([0-9][0-9]*\).*/\1/p')
+FD=""; [ -n "$HSTART" ] && [ -n "$FT" ] && [ "$FT" -ge "$HSTART" ] && FD=$((FT-HSTART))
+res PTY0f "the terminal takes real Android focus after Ctrl+J, inside 3000 ms measured from the handoff marker ('${FL:-no focus line}' - handoff t=${HSTART:-none} -> ${FD:-no delay} ms)" $([ -n "$FD" ] && [ "$FD" -le 3000 ] && echo 1 || echo 0) "logcat-full.txt after line $MARK; handoff marker ${HSTART:-none}, focus ok ${FT:-none}"
 
 # PTY0a: type "echo hi" + Enter at once after opening; one clean line expected (judge PTY0a.png)
 fresh clear; ctrl j; sleep 3; txt "echo hi"; key enter; sleep 2; shot PTY0a

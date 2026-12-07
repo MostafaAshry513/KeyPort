@@ -123,7 +123,10 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
         if (!ownsFocus()) return
         if (isAttachedToWindow && !hasFocus()) requestFocus()
         if (isAttachedToWindow && hasFocus()) {
-            android.util.Log.i("KeyPort", "term: focus ok after=${android.os.SystemClock.uptimeMillis() - claimStart} tries=$claimTries")
+            val now = android.os.SystemClock.uptimeMillis()
+            // t= is the same clock the handoff marker logs, so a row can measure marker -> focus ok and never depend on when
+            // the claim started. after= stays for the claim's own budget.
+            android.util.Log.i("KeyPort", "term: focus ok after=${now - claimStart} t=$now tries=$claimTries")
             context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.restartInput(this)
             return
         }
