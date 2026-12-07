@@ -46,6 +46,28 @@ class RtlScreenshotTest {
         assertEquals(7, ed.text.lineCount)
     }
 
+    /**
+     * A document that has just been opened: the editor is built and filled, and no measure or layout has run yet, so
+     * sora's per-line width records do not exist. Typing a character and pressing Enter both go through afterInsert,
+     * which indexes those records by line number, and an empty record list threw ArrayIndexOutOfBoundsException:
+     * index = 0, length = 0 (build 47799808344, the same path as duplicate() in arabicTextSurvivesEditOps). The unit
+     * harness never runs sora's background measure - the harness comment on the wrap rows says so - which makes this
+     * the steady state here and a real window on a slow device with a large file.
+     */
+    @Test fun aFreshDocumentTakesATypedCharacterAndAnEnterBeforeItsFirstMeasure() {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act)
+        FoldingLayout.install(ed)
+        ed.primaryPane = true
+        ed.setTextSize(15f)
+        ed.setText(sample)
+        ed.setSelection(0, 0)
+        ed.text.insert(0, 0, "x")
+        ed.text.insert(0, 1, "\n")
+        assertEquals("the Enter added exactly one line", 8, ed.text.lineCount)
+        assertTrue("the first line keeps the typed character", ed.text.getLineString(0).startsWith("x"))
+    }
+
     @Test fun arabicTextSurvivesEditOps() {
         val ed = editor(822, 1600)
         ed.setSelection(0, 0)
