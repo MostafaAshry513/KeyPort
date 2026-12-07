@@ -359,6 +359,27 @@ PRECONDITION and not merely present. `tools/qa/mutations/env-guard-broken.patch`
 
 The general form: when the instrument is missing, report the instrument. A verdict needs rows that all ran.
 
+## 23. A row proves it is on the subject before it measures
+`openfix` pushes a fixture and opens it, and the app can answer that open by focusing a tab it restored instead of
+reading the file. Run 47745004117: PY6C formatted PY6's 251-byte buffer while its own 141-byte fixture sat on disk, and
+the row wrote FAIL - the product was redded for a harness that never got there. The app had done the right thing and
+said so: `op=format result=empty` ("Nothing to format"), because the buffer it was handed was already formatted.
+
+So the close is asserted and the subject is asserted, not assumed. `openfix` dumps after the restart, closes again if a
+tab survived, and remembers the title it could not clear; then it compares the editor's own text, as the accessibility
+dump carries it, against the bytes it pushed (`subject_of`). Either check failing makes the next row write
+`NO-SIGNAL: <why>` instead of PASS or FAIL, and a NO-SIGNAL row is not counted as a pass.
+
+The tab evidence cell keeps the `● ` marker the dump prints. That marker was stripped by the row's own `sed`, and it was
+the one character that said the buffer was dirty; it is how the same harness red was read as a product finding twice.
+
+`tools/qa/python_lsp_selftest.sh` carries the control: the real pair from that run (PY6's buffer against PY6C's
+fixture) must return 0, the same buffer against its own fixture must return 1, a trailing-newline-only difference must
+return 1, and a `res` call with no subject must write a NO-SIGNAL row that is not a FAIL and not a pass.
+
+The general form: a row that cannot see its subject reports that, and a product is never redded for a harness that did
+not get there. This is GATE 22's reading one level down - report the instrument, not the build.
+
 ## Running it
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix

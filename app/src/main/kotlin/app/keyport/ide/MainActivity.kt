@@ -4650,7 +4650,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (doc.noWrite) { if (!sync) toast("No write access to ${doc.name}. Use Save As (Ctrl+Shift+S)"); return }
         val text = doc.content.toString()
         val info = doc.enc ?: EncodingInfo("UTF-8", false, LineEnding.LF, false, false, true)
+        // What this save is about to write, logged before the write and again after it: a row can then tell a lost
+        // Ctrl+S (no line at all) from a save that wrote the text from before an edit (a line whose hash is not the
+        // buffer's). See LspOutcome.save.
+        if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("begin", doc.name, uri.toString(), text.length, text.hashCode()))
         if (ExternalChange.conflict(doc.diskMtime, diskMtimeOf(uri)) && !doc.overwriteArmed) {
+            if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("refused", doc.name, uri.toString(), text.length, text.hashCode()) + " why=changed-on-disk")
             if (!auto) { doc.overwriteArmed = true; toast("${doc.name} changed on disk. Save again to overwrite it") }
             return
         }
@@ -4664,6 +4669,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     ?: error("cannot open file for writing")
                 val back = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
                 if (back != null && !SaveVerify.matches(bytes, back)) error("verify failed: file on disk differs after write; your text is kept in the tab")
+                if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, LspOutcome.save("ok", doc.name, uri.toString(), text.length, text.hashCode())
+                    + " wrote=" + (back?.size ?: -1) + " buffer=" + doc.content.length + "/" + doc.content.toString().hashCode())
                 runOnUiThread {
                     if (doc.content.toString() == text) doc.dirty = false
                     doc.closeArmed = false

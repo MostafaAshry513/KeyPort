@@ -18,7 +18,13 @@
 # instead of starting a run.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
-ADB=false LSP_PREDICATES_ONLY=1 . "$HERE/python_lsp_rows.sh"
+# Two assignments in front of the "." left helper_defs_check.py unable to see what this file sources, so the `res`
+# calls below read as calls to a helper nothing defines. Exported on their own lines, and with the path written as
+# `$(dirname "$0")/...` - the shape the checker's own comment says it follows - the source is visible to it.
+ADB=false
+LSP_PREDICATES_ONLY=1
+export ADB LSP_PREDICATES_ONLY
+. "$(dirname "$0")/python_lsp_rows.sh"
 N=0; BAD=0
 chk() { # name expected actual
   N=$((N+1)); local r=PASS; [ "$2" = "$3" ] || { r=FAIL; BAD=$((BAD+1)); }
@@ -100,6 +106,39 @@ chk "  (the reflow fixture really is different)" 1 "$([ "$REFLOWED" != "$FMT_SHO
 chk "  (the long line is really 92 chars)"      1 "$([ "${#PY6_LONG}" = 92 ] && echo 1 || echo 0)"
 chk "  (the long line is really over the limit)" 1 "$([ "$(py6_maxlen "$SRC")" -gt "$PY6_MAX" ] && echo 1 || echo 0)"
 chk "PY7 answered but no warm-up in logcat"     0 "$(py7_ok 0 no)"
+
+# == the subject guard: a row proves it is on the file it pushed before it measures ==
+# Run 47745004117: PY6C formatted PY6's 251-byte buffer while its own 141-byte fixture sat on disk, and the row
+# redded the product for a harness that never got there. The guard reads the editor's own text out of the dump, so
+# it is testable here with two dumps and no device. The mismatch case is the real pair from that run.
+TMPD=$(mktemp -d)
+xmlbuf() { # out-file  text -> a dump shaped like uiautomator's, one CodeEditor node carrying that text
+  printf '%s' "$2" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' | sed -e ':a' -e 'N' -e '$!ba' -e 's/\n/\&#10;/g' > "$TMPD/buf"
+  { printf '%s' "<?xml version='1.0' encoding='UTF-8'?><hierarchy rotation=\"0\"><node index=\"0\" text='"
+    cat "$TMPD/buf"
+    printf '%s\n' "' resource-id=\"\" class=\"io.github.rosemoe.sora.widget.CodeEditor\" />"
+    printf '%s\n' "<node text='● pylsp.py' class=\"android.widget.TextView\" /></hierarchy>"; } > "$1"
+}
+printf '%s' "$FMT_SHORT" > "$TMPD/fix"
+xmlbuf "$TMPD/on.xml" "$FMT_SHORT"
+xmlbuf "$TMPD/off.xml" "$SRC"
+xmlbuf "$TMPD/nl.xml" "$FMT_SHORT"$'\n'
+printf '%s\n' "<hierarchy><node text='● pylsp.py' /></hierarchy>" > "$TMPD/none.xml"
+chk "subject: the buffer is the fixture"         1 "$(subject_of "$TMPD/on.xml" "$TMPD/fix" | cut -d' ' -f1)"
+chk "subject: the tab still holds PY6's document" 0 "$(subject_of "$TMPD/off.xml" "$TMPD/fix" | cut -d' ' -f1)"
+chk "subject: only the final newline differs"    1 "$(subject_of "$TMPD/nl.xml" "$TMPD/fix" | cut -d' ' -f1)"
+chk "subject: no editor node in the dump"        0 "$(subject_of "$TMPD/none.xml" "$TMPD/fix" | cut -d' ' -f1)"
+chk "subject: a missing fixture file"            0 "$(subject_of "$TMPD/on.xml" "$TMPD/absent" | cut -d' ' -f1)"
+# The guard's effect, not only its predicate: with no subject the row writes NO-SIGNAL and counts as no pass.
+OUT=$TMPD; : > "$OUT/results.md"
+SUBJECT=0; SUBJECT_WHY="the buffer is not the fixture that was pushed (buffer=other bytes=251 fixture=141)"
+res PY6C "the control" 0 "py6c-after.py"
+SUBJECT=1
+chk "res: no subject writes a NO-SIGNAL row"     1 "$(grep -c '| PY6C | the control | NO-SIGNAL | NO-SIGNAL: the buffer is not the fixture that was pushed (buffer=other bytes=251 fixture=141) |' "$OUT/results.md")"
+chk "  (and the row is not written as FAIL)"     0 "$(grep -c '| FAIL |' "$OUT/results.md")"
+ROWN=0; ROWPASS=0; SUBJECT=0; SUBJECT_WHY="x"; row PY6C "the control" 1 "e"; SUBJECT=1
+chk "row: a NO-SIGNAL row is not a pass"         0 "$ROWPASS"
+rm -rf "$TMPD"
 
 echo
 echo "checks $N, failed $BAD"

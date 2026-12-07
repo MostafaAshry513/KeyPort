@@ -174,6 +174,17 @@ object LspOutcome {
     fun status(id: String, msg: String): String =
         "op=status result=said id=" + id + " detail=" + msg.replace('\n', ' ').replace('\r', ' ')
 
+    /**
+     * The save path's record. Until this line existed, a Ctrl+S that never arrived and a save that wrote the text
+     * from before an edit were the same evidence: nothing. Run 47745004117's PY4C red is exactly that pair - the
+     * rename logged `op=rename result=ok ... edits=1` and the file came back with the mid-rename bytes - and no
+     * line in logcat could say which of the two it was. [bytes] and [hash] are the text this save is about to
+     * write; the caller adds `buffer=<len>/<hash>` on the line it writes back, so a save that wrote something
+     * other than the tab's current text is visible as a difference rather than inferred from a file size.
+     */
+    fun save(stage: String, name: String, uri: String, bytes: Int, hash: Int): String =
+        "op=save result=" + stage + " file=" + name + " bytes=" + bytes + " hash=" + hash + " uri=" + uri
+
     private fun ident(c: Char) = c.isLetterOrDigit() || c == '_'
 
     /** Identifier at [col] on [line] (0-based, as sent to the server), or "" when the caret is on anything else. */

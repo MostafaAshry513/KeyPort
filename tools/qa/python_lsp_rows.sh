@@ -149,6 +149,71 @@ py6c_ok() { # before-file  after-file  (both must be the already-formatted fixtu
 py7_ok() { # hover-answered (0 = yes)  logcat-has-lsp-ready
   { [ "$1" = 0 ] && [ "$2" = yes ]; } && echo 1 || echo 0; }
 
+# THE BUFFER HAS TO BE THE FILE THAT WAS PUSHED BEFORE A ROW MEASURES IT.
+# openfix pushes a fixture and opens it, and the app can answer that open by focusing a tab it restored instead of
+# reading the file: run 47745004117 had PY6C format PY6's 251-byte buffer while the 141-byte fixture sat on disk, and
+# the row redded the product for it (logcat said `op=format result=empty` - the app was right, the buffer it was
+# given was already formatted). So the subject is checked, not assumed: the editor's own text, as the accessibility
+# dump carries it, against the bytes that were pushed.
+# Population of the check itself: six dumps from that run, five carrying a freshly read file and one carrying the
+# restored document, and the one that carried it is the row that measured the wrong file.
+subject_of() { # dump.xml  fixture-file -> "1 <detail>" when the editor's buffer is that file, "0 <detail>" when not
+  python3 - "$1" "$2" <<'PYX'
+import html,re,sys
+try:
+    x=open(sys.argv[1],errors='ignore').read()
+except OSError:
+    print('0 buffer=none'); sys.exit(0)
+m=re.search(r"text='([^']*)'[^>]*class=\"io\.github\.rosemoe\.sora\.widget\.CodeEditor\"",x) or \
+  re.search(r"class=\"io\.github\.rosemoe\.sora\.widget\.CodeEditor\"[^>]*text='([^']*)'",x)
+if not m:
+    print('0 buffer=none'); sys.exit(0)
+buf=html.unescape(m.group(1))
+try:
+    want=open(sys.argv[2],encoding='utf-8',errors='ignore').read()
+except OSError:
+    print('0 fixture=none'); sys.exit(0)
+if buf==want:
+    print('1 buffer=fixture bytes=%d'%len(buf)); sys.exit(0)
+# The editor may not carry the file's final newline: a difference that is only trailing newlines is not a different
+# document, and calling it one would turn every row on a correct build into NO-SIGNAL.
+if buf.rstrip('\n')==want.rstrip('\n'):
+    print('1 buffer=fixture bytes=%d (trailing newlines differ)'%len(buf)); sys.exit(0)
+print('0 buffer=other bytes=%d fixture=%d'%(len(buf),len(want))); sys.exit(0)
+PYX
+}
+# A row that cannot see its subject has measured nothing, and NO-SIGNAL is the verdict for that - the same reading
+# GATE 22 takes of a leg whose instrument was missing, applied one level down. It is written in the status cell so
+# control_assert.py counts it, and with 'NO-SIGNAL: ' in the evidence cell so this script's own exit-2 gate sees it.
+nosig() { # id feature why
+  echo "| $1 | $2 | NO-SIGNAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"
+}
+
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  [ "${SUBJECT:-1}" = 0 ] && { nosig "$1" "$2" "$SUBJECT_WHY"; return; }
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+ROWN=0; ROWPASS=0
+# A row whose precondition fails has not tested anything: the caret is not on an identifier, the palette
+# never opened, the file never loaded. That is not PASS, and it is not FAIL either - a FAIL says the
+# behaviour is broken, and a reader who sees FAIL looks for a product bug. It is not SKIP either, which
+# means the row did not apply to this build. PRECONDITION says the row ran, its setup did not hold, and
+# the row therefore says nothing about the feature.
+precond() { # id feature why
+  echo "| $1 | $2 | PRECONDITION | $3 |" >> "$OUT/results.md"; echo "$1 PRECONDITION $3"; }
+
+row() { # id feature ok evidence
+  ROWN=$((ROWN+1)); [ "${SUBJECT:-1}" = 1 ] && [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
+  # No inversion under LSP_OFF. The rows used to flip their own verdicts on the control build, which made a
+  # mutation leg whose results.md was all PASS: the workflow's own red assertion could not see the mutation at
+  # all, and a green leg and a mutation leg looked identical in the artifact. The rows now go red on their own
+  # merits and PYCTL below asserts that every one of them did.
+  res "$1" "$2" "$3" "$4"
+}
+
 if [ "${LSP_PREDICATES_ONLY:-0}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 APK=$1; OUT=${2:-lsp-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
@@ -198,29 +263,6 @@ alive() { $ADB shell pidof $PKG >/dev/null; }
 crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
   grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
-}
-ROWN=0; ROWPASS=0
-# A row whose precondition fails has not tested anything: the caret is not on an identifier, the palette
-# never opened, the file never loaded. That is not PASS, and it is not FAIL either - a FAIL says the
-# behaviour is broken, and a reader who sees FAIL looks for a product bug. It is not SKIP either, which
-# means the row did not apply to this build. PRECONDITION says the row ran, its setup did not hold, and
-# the row therefore says nothing about the feature.
-precond() { # id feature why
-  echo "| $1 | $2 | PRECONDITION | $3 |" >> "$OUT/results.md"; echo "$1 PRECONDITION $3"; }
-
-row() { # id feature ok evidence
-  ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
-  # No inversion under LSP_OFF. The rows used to flip their own verdicts on the control build, which made a
-  # mutation leg whose results.md was all PASS: the workflow's own red assertion could not see the mutation at
-  # all, and a green leg and a mutation leg looked identical in the artifact. The rows now go red on their own
-  # merits and PYCTL below asserts that every one of them did.
-  res "$1" "$2" "$3" "$4"
-}
 fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
@@ -263,6 +305,11 @@ PYF
   printf '%s\n' "$PY6_LONG" >> "$FIX"
   fi
 }
+# The tab's title exactly as the dump prints it, the "● " dirty marker included: a restored tab is marked, and that
+# marker is the cheapest signal that the buffer is not the file on disk. Stripping it is how a harness red got read as
+# a product finding twice.
+tabtitle() { dump subjtab >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/subjtab.xml" | head -1 | sed 's/text="//;s/"$//'; }
+
 # The fixture is rewritten and re-pushed before every row: rename and format change the saved file.
 openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   fixture "${1:-raw}"; $ADB push "$FIX" /sdcard/Download/pylsp.py >/dev/null
@@ -276,12 +323,30 @@ openfix() { # [$1 = fmt]  (the fixture variant, passed through)
   # 250 bytes over a 140-byte file. Every other row passed because the buffer happened to match the file it had
   # just written, which is two things agreeing rather than anything being checked.
   ctrl w; sleep 2
-  fresh; ctrl o; sleep 4
+  fresh
+  # THE CLOSE IS ASSERTED, NOT ASSUMED. Run 47745004117's logcat: the app was killed at 04:02:22.441, restarted at
+  # 04:02:23.567 and logged `restore branch=hot-only` at 04:02:24.973 - a tab came back after the ctrl w and the
+  # force-stop, so the reopen focused the restored tab instead of reading the 141-byte fixture, and PY6C formatted
+  # PY6's buffer. An openfix that assumes its close worked is the same defect as a mutation that assumes its patch
+  # changed something: the assumption is what the run is supposed to test.
+  local t=0 tt
+  while [ $t -lt 2 ]; do tt=$(tabtitle); [ -z "$tt" ] && break; ctrl w; sleep 2; t=$((t+1)); done
+  RESTORED_TAB=$(tabtitle)
+  ctrl o; sleep 4
   local n=0 ok=0
   while [ $n -lt 5 ]; do tapt "saf_$n" '^pylsp\.py$' && { ok=1; break; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
   if [ $ok = 0 ]; then tapt saf_b 'Show roots|Open drawer|Navigate up'; tapt saf_c '^Downloads$'
     n=0; while [ $n -lt 5 ]; do tapt "saf_d$n" '^pylsp\.py$' && { ok=1; break; }; $ADB shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done; fi
-  sleep 4; tapup; return $((1-ok))
+  sleep 4; tapup
+  # AND THE SUBJECT IS ASSERTED: the buffer the row is about to measure must be the file that was just pushed.
+  SUBJECT=1; SUBJECT_WHY=
+  if [ -n "$RESTORED_TAB" ]; then
+    SUBJECT=0; SUBJECT_WHY="a tab survived the close ('$RESTORED_TAB'), so the reopen focused it instead of reading the fixture"
+  else
+    local sres; sres=$(dump subj >/dev/null; subject_of "$OUT/subj.xml" "$FIX")
+    case $sres in 1*) : ;; *) SUBJECT=0; SUBJECT_WHY="the buffer is not the fixture that was pushed (${sres#0 })" ;; esac
+  fi
+  return $((1-ok))
 }
 
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
@@ -421,12 +486,15 @@ row PY6 "Alt+Shift+F + Ctrl+S: the raw line 'x=1+2' goes x$(printf '%s' "$B6" | 
   "$(py6_ok "$B6" "$F6")" "py6-before.py py6-saved.py"
 
 # ===== PY6C: the control. A file that is already formatted must come back byte-identical. =====
-# openfix closes the tab before it restarts, so the buffer here is the already-formatted fixture and not PY6's
-# formatted result. Run 47737975218 is what it looked like before that: 250 bytes saved from a 140-byte before.
+# openfix closes the tab before it restarts AND asserts the close took, then asserts the buffer is the fixture it
+# pushed, so a row that is not on its own document writes NO-SIGNAL instead of redding the product. Run 47737975218
+# is what this row looked like before the close existed (250 bytes saved from a 140-byte before); run 47745004117 is
+# what it looked like with the close assumed - 251 bytes saved from a 141-byte before, and PY6C FAIL on a build
+# whose format path had done the right thing and said `op=format result=empty`.
 openfix fmt; goto 11; sleep 1
 # The tab the row is about to read, printed so a close that did not take is visible in one dispatch instead of
 # two: if the buffer is still PY6's document, this reads the tab the app kept rather than the one it opened.
-T6C=$(texts py6c0 >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/py6c0.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
+T6C=$(texts py6c0 >/dev/null; grep -oE 'text="(● )?pylsp\.py"' "$OUT/py6c0.xml" | head -1 | sed 's/text="//;s/"$//')
 B6C=$(catfile); printf '%s\n' "$B6C" > "$OUT/py6c-before.py"
 ashift f; sleep 6
 ctrl s; sleep 4
