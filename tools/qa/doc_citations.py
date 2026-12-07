@@ -154,6 +154,19 @@ def check_doc(path, rows, coords, vocab):
             if i in gaps_on_line(lines[ids[i][0] - 1]):
                 continue
             problems.append('%s:%d names %s, which no script declares' % (os.path.basename(path), ids[i][0], i))
+    for ln, line in enumerate(lines, 1):
+        for gid in sorted(gaps_on_line(line)):
+            # A GAP THAT IS NOT A GAP. A marker naming a row some script declares exempts that id from the check for
+            # as long as the marker lives, so the next rename or deletion of it goes unseen - the fixture list wearing
+            # a new coat, because the exemption outlives the thing it exempts.
+            if gid.endswith('*'):
+                if any(k.startswith(gid[:-1]) for k in rows):
+                    problems.append('%s:%d marks %s as a gap and a script declares rows with that prefix'
+                                    % (os.path.basename(path), ln, gid))
+                continue
+            if gid in rows:
+                problems.append('%s:%d marks %s as a gap, but %s declares it'
+                                % (os.path.basename(path), ln, gid, rows[gid][0]['script']))
     for (script, line), lns in sorted(cites.items()):
         if not any(s == script or s.endswith('/' + script) for s, l in coords if l == line):
             problems.append('%s:%d cites %s:%d, which declares no row' % (os.path.basename(path), lns[0], script, line))
@@ -264,6 +277,12 @@ def self_test():
             f.write('\nthis line names GONE1 and GONE2 <!-- gap: GONE1 -->\n')
         stale, problems = check_doc(doc, rows, coords, vocab)
         ck('a marker exempts only the ids it names', 1, len(problems))
+        open(doc, 'w').write('GOOD1 lives at rows.sh:1. <!-- gap: GOOD1 -->\n')
+        stale, problems = check_doc(doc, rows, coords, vocab)
+        ck('a gap marker naming a declared id is a defect', 1, len(problems))
+        open(doc, 'w').write('GOOD1 lives at rows.sh:1. <!-- gap: GOOD* -->\n')
+        stale, problems = check_doc(doc, rows, coords, vocab)
+        ck('a gap marker naming a declared family is a defect', 1, len(problems))
     print('self-test: %d passed, %d failed' % (ok, fail))
     return 0 if fail == 0 else 1
 

@@ -21,9 +21,9 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Split view | split, focus panes, shared doc | y | tap pane | R06-SPLIT-MIRROR, R06-FOCUS, R06-TERMINAL, R06-TYPE-LEFT, R06-TYPE-RIGHT; landscape L4 | PASS-run (kbd) |
 | View | zoom, word wrap, sidebar, markdown preview | y | - | F15-*; qa_features EF09-EF11 | partial |
 | Terminal | local prompt, focus, new/close/switch, ssh, paste, copy mode, search scrollback, scroll | y | tap, drag | F06-FOCUS, F06-KEYGEN, R05-SWITCH, R05-CLOSE; qa_touch TT*, GT5-GT8; IM-OVERLAY (instrumented OverlayImeTest: an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does - the guard is only reachable through the pane's InputConnection, so no device row can test it) | local shell is not bash (product); touch scroll absent (product) |
-| SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) <!-- gap: F11, R03 --> | partial; needs the QA server, not the user's VPS |
+| SSH/SFTP | connect, browse, quick open, grep, remote edit/save, remote tree, replace | y | - | F11-*, F12-REMOTE-TYPE, R04, R09-REPLACE; no R03 SSH-browse row was ever written (uncovered) <!-- gap: R03 --> | partial; needs the QA server, not the user's VPS |
 | Git (remote) | status, diff, log, blame, stage, commit, pull, push, stash, branch | y | - | F13-* (status only) | mostly NONE |
-| Python | completion, diagnostics, hover, definition, references, rename, format, outline, run, pdb debug | y | - | F11 diag, F14-* (def, rename, format), hover; the run key and pdb need the server | partial |
+| Python | completion, diagnostics, hover, definition, references, rename, format, outline, run, pdb debug | y | - | F11-* diag, F14-* (def, rename, format), hover; the run key and pdb need the server | partial |
 | Tasks | tasks.json, run task, rerun, error jump | y | - | uncovered: the task-runner row (F8) was never written, so nothing tests this <!-- gap: F8 --> | NONE |
 | Palette | open, filter, run command, scroll, selection | y | tap row | landscape L3, qa_features EF13 | PASS-run (L3 harness fixed in v3) |
 | Soft keyboard | opens on tap, layout above keyboard, landscape | - | y | qa_touch GT4, TT5; landscape L6 | ROW, needs hw.keyboard=no |
@@ -68,7 +68,6 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - F03: run_f01_f22.sh:479
 - F06-FOCUS: run_f01_f22.sh:117
 - F06-KEYGEN: run_f01_f22.sh:123
-- F11: NO DECLARATION
 - F12-REMOTE-TYPE: run_f01_f22.sh:291
 - F8: NO DECLARATION
 - FOLD0: fold_rows.sh:146
