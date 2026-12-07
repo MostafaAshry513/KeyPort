@@ -64,6 +64,10 @@ jobs:
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
     steps:
+      # The job needs the tree: the dump helper's self-test runs bash against tools/qa/dump_selftest.sh, and without a
+      # checkout that step exits 127 on an empty workspace. Runs 47729280423 and 47729217602 failed exactly that way - a
+      # red step that said nothing about the helper, which was fine in both.
+      - uses: actions/checkout@v4
       - id: m
         env:
           ONLY: ${{ inputs.only }}
@@ -97,9 +101,16 @@ jobs:
             # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
             # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
             # carry an environment; this job does not need it.
-            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r2'),
+            # green:8 AND red:2, NOT THE DEFAULTS. This entry carried no expectation column until run
+            # 47731524776, and the default green:1 read the mutated leg as "a build expected to pass" - six
+            # FAIL rows, step 18 red, on a leg whose rows were exactly right. The count is also the point:
+            # green:8 says every one of the eight rows measured, and red:2 says the mutation reds the six text
+            # rows while TXT-OPEN and TXT-ROUTE still pass. Those two passing on BOTH legs is what makes them
+            # a control and not evidence - they prove the harness still reaches the terminal, not that the
+            # node exists - so they are the two this leg requires and the six are the ones it forbids.
+            ('term_text_rows.sh', '', '', '', 'kp-term-text-node-r5', 'green:8'),
             ('term_text_rows.sh', 'tools/qa/mutations/terminal-text-off.patch', 'EXPECT=notext', '',
-             'kp-term-text-node-r2'),
+             'kp-term-text-node-r5', 'red:2'),
             # The corrected F19 pair as it ships, on a branch cut from the tree under test. A control branch is never
             # cut from a historical branch that happens to carry the right script: the thing being mutated has to be
             # the thing that is correct. kp-f19-roundtrip was 80 commits behind main and still held the pre-fix encode
@@ -159,6 +170,11 @@ jobs:
               print('  %-20s %-45s %-12s %s' % (e['script'], e['patches'] or '(no mutation)', e['guards'] or '-', e['expect']))
           open(os.environ['GITHUB_OUTPUT'], 'a').write('matrix=' + json.dumps({'include': inc}) + '\n')
           PY
+      # The dump helper is a dependency of the rows now: term_text_rows.sh sources tools/qa/lib/dump.inc.sh and treats a
+      # dump it cannot certify as a NO-SIGNAL. Its own self-test needs no device, so a broken helper fails here, before a
+      # device run can produce rows that look like verdicts.
+      - name: dump helper self-test
+        run: bash tools/qa/dump_selftest.sh
 
   control:
     needs: prepare
@@ -337,7 +353,21 @@ jobs:
           # run reported as the opposite of what it measured. The export, the check that shows what was exported, and
           # the run share one line so they share one shell.
           script: |
-            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out
+            set -u; for g in $GUARDS; do export "$g"; done; env | grep -E '^(FOCUS_OFF|LSP_OFF|LSP_PREDICATES_ONLY|EOL_OFF|BOM_OFF|EXPECT|COPY_OFF)=' || echo 'no guard exported'; bash tools/qa/${{ matrix.script }} app/build/outputs/apk/debug/app-debug.apk control-out; rc=$?; if [ "$rc" = 2 ]; then echo "::error title=NOT MEASURED - invalid run (exit 2)::the rows could not be measured: a screen was never obtained or a condition was never seen. This is not a product failure; see control-out/results.md for the INVALID rows and their dump reasons."; elif [ "$rc" != 0 ]; then echo "::error title=PRODUCT FAIL (exit $rc)::a row went red against this build; see control-out/results.md."; fi; exit $rc
+
+      # THE TWO KINDS OF RED HAVE TO LOOK DIFFERENT. Exit 2 (not measured) and exit 1 (measured red) are the same colour
+      # in the job status, so the distinction the row script builds would be invisible exactly when someone is deciding
+      # whether to ship. This step puts the whole table and the INVALID rows in the run summary, and the step above puts
+      # a named annotation on the run page.
+      - name: Say which kind of red this was
+        if: always()
+        run: |
+          f=control-out/results.md
+          if [ ! -f "$f" ]; then echo "::warning::no control-out/results.md was produced"; exit 0; fi
+          inv=$(grep -c '| INVALID |' "$f" || true)
+          fails=$(grep -c '| FAIL |' "$f" || true)
+          { echo "### Row verdicts"; echo; cat "$f"; echo; echo "failed rows: $fails; invalid rows (not measured): $inv"; } >> "$GITHUB_STEP_SUMMARY"
+          echo "failed rows: $fails; invalid rows (not measured): $inv"
 
       - name: Anchor the results to this build, its patches and its guards
         if: always()
