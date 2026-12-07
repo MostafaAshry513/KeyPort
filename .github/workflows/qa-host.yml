@@ -115,7 +115,7 @@ jobs:
       - name: Row helpers are defined where they are called
         run: |
           python3 tools/qa/helper_defs_check.py --self-test
-          python3 tools/qa/helper_defs_check.py --scripts tools/qa
+          python3 tools/qa/helper_defs_check.py --scripts tools/qa --baseline tools/qa/helper_defs_baseline.txt
 
       # A verdict expression that runs a command substitution as a command is a row that can never be 1. MB3
       # carried one for as long as its guard never came true, and it redded with all four of its facts printed

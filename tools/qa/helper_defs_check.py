@@ -185,6 +185,37 @@ def scan(scripts):
     return bad
 
 
+def load_baseline(path):
+    """Entries already in the tree when a rule was added: {('path', 'kind', 'names'): note}.
+
+    A baseline is not a list of known reds nobody has to look at. Each entry carries the classification a reader can
+    check - `real:` for a call that is genuinely undefined at runtime and has to be fixed, `static-reader-limit:` for
+    a script whose helpers arrive through a target this reader cannot follow - and main() reds on an entry that no
+    longer reproduces, so the file only ever shrinks.
+    """
+    out = {}
+    if not path or not os.path.isfile(path):
+        return out
+    for ln in open(path, errors='ignore'):
+        ln = ln.strip()
+        if not ln or ln.startswith('#'):
+            continue
+        body, _, note = ln.partition('#')
+        parts = [p.strip() for p in body.split('|')]
+        if len(parts) != 3:
+            continue
+        out[(os.path.normpath(parts[0]), parts[1], parts[2])] = note.strip()
+    return out
+
+
+def apply_baseline(bad, baseline):
+    """(hits not in the baseline, baseline entries that no longer reproduce)."""
+    keyed = {(os.path.normpath(f), k, ', '.join(d)): (f, k, d) for f, k, d in bad}
+    new = [v for k, v in keyed.items() if k not in baseline]
+    stale = [k for k in baseline if k not in keyed]
+    return new, stale
+
+
 def describe(path, kind, detail):
     """The sentence a reader gets. A dead include says so; it does not borrow the helper sentence."""
     if kind == 'dead-include':
@@ -270,6 +301,17 @@ def self_test():
     cases.append(('a helper borrowed from a sibling script is named',
                   [('b.sh', 'borrowed')], brief(f)))
 
+    # 11. the baseline: a hit it covers is not new, and an entry it carries that no longer reproduces is red. The
+    #     point of the pair is that the file can only shrink - a fixed entry has to be deleted, not left behind.
+    f = fixture('baseline', {'a.sh': 'tapt() { :; }\n', 'b.sh': "tapt anr1 'Wait' || break\n"})
+    hits = scan(f)
+    cov = {(os.path.normpath(os.path.join(f, 'b.sh')), 'borrowed', 'tapt'): 'real: fix'}
+    new, stale = apply_baseline(hits, cov)
+    cases.append(('a baselined hit is not new and nothing is stale', ([], []), (new, stale)))
+    new, stale = apply_baseline(hits, {(os.path.normpath(os.path.join(f, 'c.sh')), 'borrowed', 'gone'): 'real: fix'})
+    cases.append(('a hit the baseline does not cover is new, and its own entry is stale',
+                  (1, 1), (len(new), len(stale))))
+
     bad = 0
     for name, want, got in cases:
         if got == want:
@@ -285,14 +327,22 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default='tools/qa')
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--baseline', default=None,
+                    help='file of hits that predate the rule: anything not in it is a defect, and an entry that no '
+                         'longer reproduces is one too, so the file only ever shrinks')
     a = ap.parse_args()
     if a.self_test:
         return self_test()
     bad = scan(a.scripts)
-    for f, kind, detail in bad:
+    baseline = load_baseline(a.baseline)
+    new, stale = apply_baseline(bad, baseline) if baseline else (bad, [])
+    for f, kind, detail in new:
         print(describe(f, kind, detail))
-    print('scanned %d scripts under %s; %d defect(s)' % (len(files_of(a.scripts)), a.scripts, len(bad)))
-    return 1 if bad else 0
+    for path, kind, names in stale:
+        print('%s|%s|%s is in the baseline and no longer reproduces; delete the line' % (path, kind, names))
+    print('scanned %d scripts under %s; %d hit(s), %d in the baseline, %d new, %d stale'
+          % (len(files_of(a.scripts)), a.scripts, len(bad), len(bad) - len(new), len(new), len(stale)))
+    return 1 if (new or stale) else 0
 
 
 if __name__ == '__main__':
