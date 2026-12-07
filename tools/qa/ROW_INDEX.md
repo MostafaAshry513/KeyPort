@@ -509,8 +509,8 @@ when it is stale.
 | R01B-TAIL | run_f01_f22.sh | 468 | asserting | - | - |
 | R01B-TRUNC | run_f01_f22.sh | 456 | asserting | - | - |
 | R01a | run_f01_f22.sh | 277 | asserting | - | - |
-| R03-DELOPEN | r03_tab_rows.sh | 260 | asserting | - | - |
-| R03-DELOPEN-SAY | r03_tab_rows.sh | 264 | manual | - | - |
+| R03-DELOPEN | r03_tab_rows.sh | 265 | asserting | - | - |
+| R03-DELOPEN-SAY | r03_tab_rows.sh | 274 | manual | - | - |
 | R03-EXPAND | r03_tab_rows.sh | 230 | asserting | - | - |
 | R03-TABRENAME | r03_tab_rows.sh | 219 | asserting | - | - |
 | R04 | run_f01_f22.sh | 302 | asserting | - | - |
