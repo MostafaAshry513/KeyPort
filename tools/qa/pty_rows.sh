@@ -32,6 +32,19 @@ resm()  { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
 fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echoes "x y" if found
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if b and ((t and pat.search(t.group(1))) or (d and pat.search(d.group(1)))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
 
@@ -39,6 +52,10 @@ adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | 
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
+# The launcher on this image hangs and throws an ANR dialog over the app (run 47862863201: "Pixel Launcher isn't
+# responding" was the top window when PTY0's Ctrl+J arrived). Suppress the dialog as setup; a real app ANR is still
+# caught, because crashed() reads "ANR in $PKG" from logcat rather than looking for the dialog.
+adb shell settings put global hide_error_dialogs 1
 
 # terminal open (precondition for every row)
 # The mark is the line count of the capture BEFORE this launch: the focus row below reads only lines after it, so a line an
@@ -49,10 +66,23 @@ fresh clear
 # 'header none' with nothing to show why: measured on run 47853042837, t0.xml was "Pixel Launcher isn't responding". So
 # dismiss any dialog and confirm the app is the foreground package before the chord, and print what was on screen if it
 # still is not.
-for i in 1 2 3; do tapt anr1 'Wait|Close app|OK' || break; sleep 2; done
-texts pre0 >/dev/null 2>&1
-PRE0=$(grep -o 'package="[^"]*"' "$OUT/pre0.xml" 2>/dev/null | sort -u | tr '\n' ' ')
-if ! printf '%s' "$PRE0" | grep -q 'app.keyport.ide'; then adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; texts pre0 >/dev/null 2>&1; PRE0=$(grep -o 'package="[^"]*"' "$OUT/pre0.xml" 2>/dev/null | sort -u | tr '\n' ' '); fi
+# The dismissal used to call tapt(), which this script never defined, so `|| break` fired on the first iteration and
+# nothing was ever dismissed (run 47862863201: PTY0 and PTY0f FAIL with the ANR dialog still the top window). Now the
+# loop dismisses, relaunches and re-reads until the app itself is the foreground package, and reports what was on
+# screen if it never gets there.
+fgapp() {
+  local i p
+  for i in $(seq 1 12); do
+    tapt anr1 'Wait|Close app|OK' >/dev/null 2>&1 || true
+    adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+    sleep 2
+    texts pre0 >/dev/null 2>&1
+    p=$(grep -o 'package="[^"]*"' "$OUT/pre0.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+    case "$p" in *app.keyport.ide*) printf '%s' "$p"; return 0;; esac
+  done
+  printf '%s' "$p"; return 1
+}
+PRE0=$(fgapp)
 ctrl j; sleep 3
 dump t0 >/dev/null; H=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t0.xml" | head -1)
 res PTY0 "Ctrl+J opens the terminal panel (header '${H:-none}')" $([ -n "$H" ] && echo 1 || echo 0) "t0.xml; foreground before the chord: ${PRE0:-no dump}"
