@@ -19,6 +19,14 @@ f19_pair() {
 # accessibility tree, so counting 'Line endings: CRLF' in the dump returned 0 on every build and both directions
 # reported NO-SIGNAL for a command that had run. The dumps from run 47717840470 show the status line flipping
 # "UTF-8  LF" before the tap to "UTF-8  CRLF" after it, and back to "UTF-8  LF" for the reverse command.
+# Three things it does not do, all of them fail-safe rather than wrong:
+#  - it needs a token after the ending. A status line whose last field is the ending reads NONE, which the row treats as
+#    NO-SIGNAL. The theme field always follows today.
+#  - it takes the first "Ln x, Col y" in the dump, so in a split pane whose inactive status line comes first it reads the
+#    other pane. F19 does not run in a split; any row that reuses this in one has to scope the dump first.
+#  - the status line puts the encoding, two spaces, then the ending: "CP1252  CRLF", and "UTF-16LE BOM  CRLF" has one
+#    space before BOM and two after. A label match that assumes one space between label and ending misses CP1252.
+#    This reads the ending as its own field, so it is unaffected.
 EOLSTATUS() { python3 - "$1" <<'PYE'
 import re,sys
 try: d=open(sys.argv[1],errors='replace').read()
@@ -40,8 +48,11 @@ cshift p; sleep 2; txt "line endings"; sleep 2
 # unescapes the dump's text attribute before matching. It did not always: the dump is XML and carries "&gt;",
 # so a literal "->" matched nothing, the tap silently did not happen, and this row reported NO-SIGNAL for a
 # command that was sitting on the screen - on every leg of every run until the helper was fixed.
+# tapt dumps first and taps second, so the before-value is read from the dump it captured - after the tap, not before
+# it. The first version read e19p.xml before tapt had written it and recorded NONE on every leg of run 47718616438.
+tapt e19p 'Edit: Line Endings -> CRLF'; TAPOK=$?
 EOLB=$(EOLSTATUS "$OUT/e19p.xml"); EOLA=NONE
-tapt e19p 'Edit: Line Endings -> CRLF' && { sleep 1; dump e19t >/dev/null; EOLA=$(EOLSTATUS "$OUT/e19t.xml"); }
+[ "$TAPOK" = 0 ] && { sleep 1; dump e19t >/dev/null; EOLA=$(EOLSTATUS "$OUT/e19t.xml"); }
 CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.txt)
 if [ "$LFPRE" != "3 0 0" ]; then
   resn F19 "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
@@ -56,8 +67,9 @@ printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Downlo
 CRPRE=$(EOLBYTES crlfr.txt)
 saf_open crlfr.txt 4; adb shell input tap 400 700; sleep 1
 cshift p; sleep 2; txt "line endings"; sleep 2
+tapt e19p2 'Edit: Line Endings -> LF'; TAPOK2=$?
 EOLB2=$(EOLSTATUS "$OUT/e19p2.xml"); EOLA2=NONE
-tapt e19p2 'Edit: Line Endings -> LF' && { sleep 1; dump e19t2 >/dev/null; EOLA2=$(EOLSTATUS "$OUT/e19t2.xml"); }
+[ "$TAPOK2" = 0 ] && { sleep 1; dump e19t2 >/dev/null; EOLA2=$(EOLSTATUS "$OUT/e19t2.xml"); }
 CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt)
 if [ "$CRPRE" != "0 2 2" ]; then
   resn F19 "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
