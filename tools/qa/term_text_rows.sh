@@ -259,15 +259,24 @@ line "clear"; sleep 2; line "key"; sleep 6
 T1=$(termtext n4a); K1=$(t_occ "$T1" 'Public key (copied)'); TOY1=$(t_occ "$T1" 'Unknown command')
 line "clear"; sleep 2; line "key"; sleep 6
 T=$(termtext n4); K2=$(t_occ "$T" 'Public key (copied)'); TOY=$(t_occ "$T" 'Unknown command')
+# COUNTED, NOT MATCHED WHOLE-LINE, and the count is 2 because the marker appears twice when the shell answers: once in
+# the echoed command line and once in its output. On run 47723039271 attempt 1 the two were on the SAME line - the key
+# print's 654-char line had not been terminated when the node was read, so "keyport$ echo TXT4ALIVE" and its output were
+# appended to the tail of the key's line and a whole-line match saw nothing, while the shell had plainly answered. An
+# occurrence count is blind to where the line boundaries are. It also cannot pass on the echo alone: a dead session or a
+# toy prompt shows the typed command once and answers "Unknown command", so 1 is not a pass and 0 means the typing did
+# not land. GLUED is not a verdict, it is the observation: how many marker rows carried other text, which is what the
+# merged-line snapshot looks like from the outside.
 line "echo TXT4ALIVE"; sleep 3
-T2=$(termtext n4c); A=$(t_lines "$T2" 'TXT4ALIVE'); ATT=1
+T2=$(termtext n4c); A=$(t_occ "$T2" 'TXT4ALIVE'); ATT=1
 # THE ATTEMPT COUNT IS PART OF THE VERDICT, not an aside. A retry that is what makes the marker appear has absorbed
 # the defect this probe exists to catch: a build that drops a keystroke would go green on the second try. So the row
 # reports which attempt answered, and a PASS on attempt 2 is a finding to report rather than a pass to lean on.
-if [ "$A" = 0 ]; then ATT=2; line "echo TXT4ALIVE"; sleep 3; T2=$(termtext n4d); A=$(t_lines "$T2" 'TXT4ALIVE'); fi
-res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (alive x$A on attempt $ATT, toy-prompt answers x$((TOY1+TOY)))" \
+if [ "$A" -lt 2 ]; then ATT=2; line "echo TXT4ALIVE"; sleep 3; T2=$(termtext n4d); A=$(t_occ "$T2" 'TXT4ALIVE'); fi
+GLUED=$(printf '%s\n' "$T2" | grep -F 'TXT4ALIVE' | awk 'length($0) > 40' | wc -l)
+res TXT4 "'key' twice in one tab prints the key twice (header x$K1 then x$K2 in two dumps) and the shell still answers (marker x$A on attempt $ATT: 2 = echoed command plus its output, 1 = the echo only; marker rows shared with other text x$GLUED, toy-prompt answers x$((TOY1+TOY)))" \
   $([ "$(tt4_ok "$T1")" = 1 ] && [ "$(tt4_ok "$T")" = 1 ] && [ "$(tt4_live "$T1")" = 1 ] && [ "$(tt4_live "$T")" = 1 ] \
-     && [ "$(tt4_live "$T2")" = 1 ] && [ "$A" = 1 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml"
+     && [ "$(tt4_live "$T2")" = 1 ] && [ "$A" -ge 2 ] && echo 1 || echo 0) "n4a.xml n4.xml n4c.xml n4d.xml"
 
 kill $LCPID 2>/dev/null
 # POPULATION, stated before the verdicts are read: a report that lists the rows that ran and stays quiet about the rest
