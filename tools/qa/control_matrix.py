@@ -45,9 +45,10 @@ from control_assert import STATUSES, parse_rows_expect  # noqa: E402  (same dire
 HOLDS = {
     ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch'):
         "main's row() inverts under LSP_OFF and writes PY1-CTRL..PY7-CTRL PASS, so no row can go red on the mutation "
-        "it exists for (GATE 17: run 47741284177 came back nine PASS and 'no row went red'). The leg runs on "
-        "kp-dev-e-f14-rows-seam-recut until dev E's re-cut lands here, and the commit that lands it deletes this "
-        "entry and the ref in ENTRIES together.",
+        "it exists for (GATE 17: run 47741284177 came back nine PASS and 'no row went red'). ENDS WHEN dev E's re-cut "
+        "is on main, and that is one command: `git fetch origin main && git merge-base --is-ancestor "
+        "1e4fb6b1257a31106ad9e11a175eb54fe1ea365a origin/main` exits 0 (on 2026-12-07 it exits 1). The commit that "
+        "makes it true deletes this entry and the ref in ENTRIES together.",
 }
 
 ENTRIES = [
