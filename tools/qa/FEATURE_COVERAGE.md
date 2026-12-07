@@ -4,7 +4,7 @@ Legend: PASS-run = a script row asserts it and it has passed on an emulator run;
 | Area | Features | kbd | touch | Script / rows | Status |
 | --- | --- | --- | --- | --- | --- |
 | Launch | clean start, welcome panel, session restore, hot exit | y | - | run_f01_f22 F01-*, F20-*; qa_touch HF0 | PASS-run (F01-*, F20-*), ROW (HF0) |
-| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | no e2e row exists for E1-E7 (uncovered), qa_features EF06-EF08, qa_touch GT1, HF1 | PASS-run (E-rows missing), ROW |
+| Editing | type, Backspace, Enter, select all, undo/redo | y | tap caret | covered by qa_features EF06, EF07, EF08, EF08u and qa_touch GT1, HF1; no e2e suite exists (e2e_flows.sh is not in this repo), so the e2e editing names E1-E7 stay uncovered | PASS-run, ROW |
 | Editing | duplicate, delete, move line, indent, comment, select next/line | y | - | run_f01_f22 F10-* (move), R07-*; qa_features EF01-EF03, EF06 | partial; comment NONE (needs file content read) |
 | Multi-cursor | add cursor above/below, Ctrl+D, Esc | y | - | R07-* | PASS-run |
 | Find / replace | Ctrl+F, Ctrl+H, replace all, flags | y | - | e2e E2; qa_features EF05 | ROW |
@@ -49,6 +49,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - EF06: qa_features.sh:85
 - EF07: qa_features.sh:87
 - EF08: qa_features.sh:89
+- EF08u: qa_features.sh:91
 - EF09: qa_features.sh:153
 - EF10: qa_features.sh:155
 - EF11: qa_features.sh:157
