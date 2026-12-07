@@ -59,10 +59,18 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebug --stacktrace
 
+      # The instrumented test APK ships beside the debug APK: the overlay-IME guard is only reachable through the pane's
+      # InputConnection, so it is covered by an instrumented test, and the emulator jobs must not need a Gradle build of
+      # their own to run it.
+      - name: Instrumented test APK
+        run: gradle :app:assembleDebugAndroidTest --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: KeyPort-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
 
       # The release variant carries no debug flag, and that flag alone decides whether a build takes a link host
