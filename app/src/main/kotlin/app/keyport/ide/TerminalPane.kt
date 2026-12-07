@@ -119,6 +119,9 @@ class TerminalPane(ctx: Context, private val vault: SshVault) : View(ctx) {
      * working terminal instead of a dead one. Do not make the two numbers match.
      */
     private fun ensureFocus() {
+        // QA VIOLATION (branch qa-violation-focus-claim): the claim never runs, so the handoff cannot happen and PTY0f
+        // must red. Nothing else in this branch differs from main; it is a control, never merged.
+        if (true) return
         if (claimStart == 0L) claimStart = android.os.SystemClock.uptimeMillis()
         if (!ownsFocus()) return
         if (isAttachedToWindow && !hasFocus()) requestFocus()
