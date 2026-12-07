@@ -476,6 +476,102 @@ else
   fi
 fi
 
+# ===== R-ENC-16LE-BOM-HOT-ONLY: the bytes a tab restored from the HOT STORE writes =====
+# The gap this closes: R-ENC-16LE-BOM-AFTER-RESTORE restores with the file still on disk, which takes the reopen
+# branch, and on that branch the encoding is re-detected from a file that still carries its BOM - so that row passes
+# on a tree without the fix (measured: run 47731554163, control tree, PASS). Here the file is deleted before the kill,
+# so the tab can only come back from the hot store, which is the path the fix lives on: the store now carries bom=true
+# and a build without it hands the writer bom=false. The tab is then saved under a new name, because its own file is
+# gone and a Save with nothing behind it is not a measurement.
+HOT16=renc16hot.txt
+python3 - "$HOT16" <<'PYF' > /tmp/renc16hot.bin
+import sys
+sys.stdout.buffer.write("first line\r\nHOT row marker line\r\n".encode("utf-16"))
+PYF
+adb push /tmp/renc16hot.bin "/sdcard/Download/$HOT16" >/dev/null 2>&1
+adb exec-out cat "/sdcard/Download/$HOT16" > "$OUT/renc16hot-before.bin" 2>/dev/null
+HOTFIX=$(measure "$OUT/renc16hot-before.bin" "HOT row marker line" utf16le); HOTFIXRC=$?
+if [ "$HOTFIXRC" != 0 ]; then
+  resn R-ENC-16LE-BOM-HOT-ONLY "not reached: the pushed fixture is not a UTF-16LE file with a BOM holding its marker ($HOTFIX)" "renc16hot-before.bin"
+else
+  fresh clear
+  saf_open "$HOT16" 4
+  if ! dismiss_welcome r17_0; then
+    resn R-ENC-16LE-BOM-HOT-ONLY "not reached: the welcome overlay would not close after the clear, so nothing below was measured" "r17_0.xml"
+  else
+    dump_row R-ENC-16LE-BOM-HOT-ONLY
+    shot r17-open; texts r17 >/dev/null
+    HOTTXT=$(grep -c 'HOT row marker line' "$OUT/r17.xml")
+    ENC17=$(ENCSTATUS "$OUT/r17.xml"); H17L=${ENC17%%|*}
+    if [ "$HOTTXT" -lt 1 ]; then
+      resn R-ENC-16LE-BOM-HOT-ONLY "the picker did not open $HOT16 with its text in the dump (nodes: $HOTTXT)" "r17-open.png"
+    elif [ "$H17L" != "UTF-16LE BOM" ]; then
+      resn R-ENC-16LE-BOM-HOT-ONLY "the opened tab's status line does not name UTF-16LE BOM (read '$ENC17'), so this run is not testing a UTF-16LE tab" "r17-open.png"
+    else
+      adb shell input tap 400 700; sleep 1; CE; txt "ZMhot16"; sleep 7
+      texts r17pre >/dev/null; HOTYPED=$(grep -c 'ZMhot16' "$OUT/r17pre.xml")
+      if [ "$HOTYPED" -lt 1 ]; then
+        adb shell input tap 540 1200; sleep 1; txt "ZMhot16"; sleep 7
+        texts r17pre >/dev/null; HOTYPED=$(grep -c 'ZMhot16' "$OUT/r17pre.xml")
+      fi
+      # Deleting the file is what puts the restore on the hot-only branch, so it is proven, not assumed.
+      adb shell rm -f "/sdcard/Download/$HOT16"
+      HOTGONE=$(adb shell "[ -e /sdcard/Download/$HOT16 ] && echo present || echo gone" | tr -d '\r')
+      PIDBH=$(proc_anchor)
+      markl
+      adb shell am force-stop $PKG; sleep 2
+      adb shell am start -n $PKG/.MainActivity >/dev/null
+      RSH=0; for i in $(seq 1 30); do sleep 1; texts r17r >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/r17r.xml" && { RSH=1; break; }; done
+      sleep 2; shot r17-after-restart
+      HOTMARK=$(grep -c 'ZMhot16' "$OUT/r17r.xml")
+      PIDAH=$(proc_anchor)
+      PIDOKH=0; case "$PIDBH" in *none*) : ;; *) [ "$PIDBH" != "$PIDAH" ] && PIDOKH=1 ;; esac
+      HBRH=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only')
+      HBRR=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=reopen')
+      HBRE="restore branch lines after the restart: hot-only=$HBRH reopen=$HBRR; file after rm: $HOTGONE; process before the kill [$PIDBH] after the restart [$PIDAH]"
+      if [ "$HOTYPED" -lt 1 ]; then
+        resn R-ENC-16LE-BOM-HOT-ONLY "not reached: the typed marker never reached the buffer (nodes: $HOTYPED), so the doc was never dirty and hot exit would not have stored it" "r17pre.xml"
+      elif [ "$RSH" = 0 ]; then
+        resn R-ENC-16LE-BOM-HOT-ONLY "not reached: the app did not come back to an editor after the restart" "r17-after-restart.png"
+      elif [ "$PIDOKH" != 1 ]; then
+        resn R-ENC-16LE-BOM-HOT-ONLY "not reached: the app process was not replaced by the restart, so nothing below was measured after it ($HBRE)" "r17-after-restart.png"
+      elif [ "$HOTMARK" -lt 1 ]; then
+        resn R-ENC-16LE-BOM-HOT-ONLY "the tab came back without the typed marker (nodes: $HOTMARK), so its text did not come from the hot store" "r17-after-restart.png r17pre.xml"
+      elif [ "$HBRH" -lt 1 ]; then
+        resn R-ENC-16LE-BOM-HOT-ONLY "the restore did not take the hot-only branch, so this row's premise was not shown ($HBRE)" "r17-after-restart.png; logcat-full.txt"
+      else
+        # Save. Ctrl+S first, because that is the route a user takes; with the file gone it should not write, and the
+        # row then uses Save As and names which route produced the bytes.
+        adb shell input tap 400 700; sleep 1; ctrl s; sleep 6
+        HROUTE="Ctrl+S"
+        HSAVED=$(adb shell "ls /sdcard/Download/$HOT16 2>/dev/null" | tr -d '\r' | head -1)
+        [ -n "$HSAVED" ] && adb exec-out cat "$HSAVED" > "$OUT/renc16hot-out.bin" 2>/dev/null
+        HCS=$(python3 -c "import os;d=open('$OUT/renc16hot-out.bin','rb').read() if os.path.exists('$OUT/renc16hot-out.bin') else b'';print(d.count('ZMhot16'.encode('utf-16-le')))" 2>/dev/null)
+        if [ "${HCS:-0}" -lt 1 ]; then
+          HROUTE="Save As (Ctrl+S did not write: the restored tab's own file is gone)"
+          adb shell input tap 400 700; sleep 1; cshift s; sleep 5; shot r17-saveas
+          tapt r17sa0 'renc16hot|Save as|File name' && { adb shell input keycombination $CTRL 29; sleep 1; txt "renc16hotout.txt"; sleep 1; }
+          tapt r17sa1 '^SAVE$|^Save$' || tapt r17sa2 '^SAVE$|^Save$'
+          sleep 5; texts r17post >/dev/null; shot r17-saved
+          HSAVED=$(adb shell "ls /sdcard/Download/renc16hotout.txt 2>/dev/null" | tr -d '\r' | head -1)
+          [ -n "$HSAVED" ] || HSAVED=$(adb shell "find /sdcard -name renc16hotout.txt 2>/dev/null" | tr -d '\r' | head -1)
+          [ -n "$HSAVED" ] && adb exec-out cat "$HSAVED" > "$OUT/renc16hot-out.bin" 2>/dev/null
+        fi
+        if [ ! -s "$OUT/renc16hot-out.bin" ]; then
+          resn R-ENC-16LE-BOM-HOT-ONLY "no saved file to measure after the hot-only restore (route: $HROUTE; ls of both paths empty)" "r17-saved.png; $HBRE"
+        else
+          HOUT=$(measure "$OUT/renc16hot-out.bin" "ZMhot16" utf16le); HOUTRC=$?
+          if [ "$HOUTRC" = 2 ]; then
+            resn R-ENC-16LE-BOM-HOT-ONLY "the saved file could not be read back ($HSAVED): $HOUT" "renc16hot-out.bin; $HBRE"
+          else
+            res R-ENC-16LE-BOM-HOT-ONLY "a tab restored from the hot store, its own file deleted, writes UTF-16LE with its BOM: the saved bytes start ff fe and hold the typed marker" $([ "$HOUTRC" = 0 ] && echo 1 || echo 0) "$HOUT; route: $HROUTE; $HBRE"
+          fi
+        fi
+      fi
+    fi
+  fi
+fi
+
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
 if grep -q "| FAIL |" "$OUT/results.md"; then echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"; exit 1; fi
