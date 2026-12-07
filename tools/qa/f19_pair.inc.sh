@@ -27,12 +27,19 @@ f19_pair() {
 #  - the status line puts the encoding, two spaces, then the ending: "CP1252  CRLF", and "UTF-16LE BOM  CRLF" has one
 #    space before BOM and two after. A label match that assumes one space between label and ending misses CP1252.
 #    This reads the ending as its own field, so it is unaffected.
+# What sits between the position and the encoding is NOT fixed, and a pattern that assumes it is reads nothing on half
+# the tabs: a local file reads "Ln 4, Col 1   UTF-8  LF" and a REMOTE one reads "Ln 3, Col 3   remote   CP1252  CRLF".
+# The first version of this pattern went straight from the position to the label, so it returned NONE on every remote
+# tab - a helper validated on local dumps and then pointed at a remote one. The gap is matched as "anything that is not
+# a quote or a tag, up to 80 characters", and the label is still a capture so a caller can take it (group 1) as well as
+# the ending (group 2). Checked against both populations: F19's local dumps from run 47718616438 (UTF-8 LF, UTF-8 CRLF,
+# UTF-8 CRLF, UTF-8 LF) and R-ENC's remote dumps from run 47718816412 (CP1252 CRLF on all four).
 EOLSTATUS() { python3 - "$1" <<'PYE'
 import re,sys
 try: d=open(sys.argv[1],errors='replace').read()
 except OSError: print('NONE'); raise SystemExit
-m=re.search(r'Ln \d+, Col \d+\s+[A-Za-z0-9-]+(?: BOM)?\s+(CRLF|LF|CR)\s', d)
-print(m.group(1) if m else 'NONE')
+m=re.search(r'Ln \d+, Col \d+[^"<]{0,80}?([A-Za-z0-9-]+(?: BOM)?)\s+(CRLF|LF|CR)\s', d)
+print(m.group(2) if m else 'NONE')
 PYE
 }
 EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), d.count(b'\r'))"; }
