@@ -177,6 +177,14 @@ jobs:
           f=split-out/results.md
           if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> "$f"; fi
 
+      # The ledger must be exactly the rows the script declares, in both directions: a row in the ledger that no
+      # declaration wrote means the count is not a count, and a declared row that never ran is coverage that looks
+      # present. It compares whatever script this dispatch ran; a script not in its checked list is named as such in
+      # the output rather than skipped in silence.
+      - name: "Row population: the ledger is exactly the rows the script declares"
+        if: always()
+        run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -298,6 +306,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/fold_rows.sh apk/app-debug.apk split-out
 
+      # The ledger must be exactly the rows the script declares, in both directions: a row in the ledger that no
+      # declaration wrote means the count is not a count, and a declared row that never ran is coverage that looks
+      # present. It compares whatever script this dispatch ran; a script not in its checked list is named as such in
+      # the output rather than skipped in silence.
+      - name: "Row population: the ledger is exactly the rows the script declares"
+        if: always()
+        run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -379,6 +395,14 @@ jobs:
         run: |
           f=split-out/results.md
           if [ -f "$f" ]; then printf '\nTested build: run %s\n' "${{ inputs.build_run_id }}" >> "$f"; fi
+
+      # The ledger must be exactly the rows the script declares, in both directions: a row in the ledger that no
+      # declaration wrote means the count is not a count, and a declared row that never ran is coverage that looks
+      # present. It compares whatever script this dispatch ran; a script not in its checked list is named as such in
+      # the output rather than skipped in silence.
+      - name: "Row population: the ledger is exactly the rows the script declares"
+        if: always()
+        run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
 
       - uses: actions/upload-artifact@v4
         if: always()
