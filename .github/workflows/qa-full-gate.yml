@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh]
+        script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, ime_overlay_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
