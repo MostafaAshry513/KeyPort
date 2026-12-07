@@ -25,7 +25,7 @@ when it is stale.
 | ACCEPT-FILE | accept_rows.sh | 255 | asserting | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 261 | asserting | - | - |
 | ACCEPT-FILE-FOO-DOT | accept_rows.sh | 263 | manual | - | - |
-| ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 278 | manual | - | - |
+| ACCEPT-FILE-NO-SUBJECT | accept_rows.sh | 281 | manual | - | - |
 | ACCEPT-FLIP-KEYS | completion_ime_rows.sh | 128 | asserting | - | - |
 | ACCEPT-FLIP-ONE | completion_ime_rows.sh | 144 | asserting | - | - |
 | ACCEPT-FUZZY | accept_rows.sh | 199 | asserting | - | - |
@@ -38,10 +38,10 @@ when it is stale.
 | ACCEPT-MID | accept_rows.sh | 228 | asserting | - | - |
 | ACCEPT-MID-OTHER | accept_rows.sh | 244 | asserting | - | - |
 | ACCEPT-NEG | completion_ime_rows.sh | 119 | asserting | - | - |
-| ACCEPT-PY | accept_rows.sh | 302 | asserting | - | PYL2 |
-| ACCEPT-PY-OK | accept_rows.sh | 313 | asserting | - | PYK2 |
+| ACCEPT-PY | accept_rows.sh | 305 | asserting | - | PYL2 |
+| ACCEPT-PY-OK | accept_rows.sh | 316 | asserting | - | PYK2 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 136 | asserting | - | PF3 |
-| ACCEPT-PY-Z | accept_rows.sh | 322 | asserting | - | PYK2 |
+| ACCEPT-PY-Z | accept_rows.sh | 325 | asserting | - | PYK2 |
 | ACCEPT-RESTART | accept_rows.sh | 152 | asserting | - | - |
 | ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 209 | manual | - | - |
 | ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 257 | asserting | - | FM1 |
