@@ -47,12 +47,34 @@ class RtlScreenshotTest {
     }
 
     /**
-     * A document that has just been opened: the editor is built and filled, and no measure or layout has run yet, so
-     * sora's per-line width records do not exist. Typing a character and pressing Enter both go through afterInsert,
-     * which indexes those records by line number, and an empty record list threw ArrayIndexOutOfBoundsException:
-     * index = 0, length = 0 (build 47799808344, the same path as duplicate() in arabicTextSurvivesEditOps). The unit
-     * harness never runs sora's background measure - the harness comment on the wrap rows says so - which makes this
-     * the steady state here and a real window on a slow device with a large file.
+     * The layout's per-line width records are written by an ASYNCHRONOUS first measure, so a layout object that has
+     * just been constructed holds none, and `afterInsert` indexes them by line number. An insert arriving in that
+     * window threw ArrayIndexOutOfBoundsException: index = 0, length = 0 and took the editor down (build 47799808344,
+     * through duplicate() in arabicTextSurvivesEditOps; the same records are reached by a keystroke or an Enter).
+     *
+     * Constructing the layout and calling the hook directly is what makes this deterministic. A measured editor only
+     * lands in the window when the background measure loses the race, which is why arabicTextSurvivesEditOps passed
+     * builds 47783144327 and 47790400426 and failed 47799808344 with identical code underneath it. This case must red
+     * on a tree without the guard and green on one with it.
+     */
+    @Test fun anInsertBeforeTheFirstMeasureDoesNotIndexRecordsThatDoNotExist() {
+        val act = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val ed = KpEditor(act)
+        FoldingLayout.install(ed)
+        ed.primaryPane = true
+        ed.setTextSize(15f)
+        ed.setText(sample)
+        val layout = FoldingLayout(ed, ed.text)
+        ed.text.insert(0, 0, "\n")
+        layout.afterInsert(ed.text, 0, 0, 1, 0, "\n")
+        assertEquals("the insert landed", 8, ed.text.lineCount)
+        assertTrue("the new first line is empty", ed.text.getLineString(0).isEmpty())
+    }
+
+    /**
+     * The same hazard reached the way a user reaches it: a filled editor that has been measured and laid out, then
+     * edited. It is not the control for the guard - it passes on an unguarded tree whenever the background measure wins
+     * the race, which is most runs - but it keeps the user path in the population.
      */
     @Test fun aFreshDocumentTakesATypedCharacterAndAnEnterBeforeItsFirstMeasure() {
         val act = Robolectric.buildActivity(Activity::class.java).setup().get()
