@@ -129,6 +129,16 @@ jobs:
           python3 tools/qa/helper_defs_check.py --self-test
           python3 tools/qa/helper_defs_check.py --scripts tools/qa
 
+      # A ledger is written by whichever helper the script calls, so a row can appear that no declaration asked for,
+      # and a declared row can silently not run. pty_rows.sh was reported as "19 rows, 14 PASS" while both of its
+      # builds measured 21 rows and 16 PASS, and nothing in the tree could contradict the wrong number. The self-test
+      # proves both directions red; --list is the population gate over the scripts this check covers, so the list
+      # cannot shrink without saying so.
+      - name: Row population matches what the script declares
+        run: |
+          python3 tools/qa/row_population_check.py --self-test
+          python3 tools/qa/row_population_check.py --list
+
       # A verdict expression that runs a command substitution as a command is a row that can never be 1. MB3
       # carried one for as long as its guard never came true, and it redded with all four of its facts printed
       # as satisfied (gate 47794249745).
