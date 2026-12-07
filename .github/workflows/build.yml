@@ -63,6 +63,10 @@ jobs:
       # InputConnection, so it is covered by an instrumented test, and the emulator jobs must not need a Gradle build of
       # their own to run it.
       - name: Instrumented test APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleDebugAndroidTest --stacktrace
 
       - uses: actions/upload-artifact@v4
