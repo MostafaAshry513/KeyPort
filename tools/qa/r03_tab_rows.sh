@@ -74,6 +74,19 @@ PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 focus_tree() { cshift e; sleep 2; }        # Ctrl+Shift+E: sidebar + Focus.TREE
+# HOME is the app's "first tree row" only while the app is the focused window: with anything else in front it goes to
+# the system and brings the launcher up, which is what run 47875037394 measured - R03-DELOPEN's dump found
+# mCurrentFocus=NexusLauncherActivity and the prompt was never up. So the app is put in front and verified before the
+# key, and verified again after it, and the focused window is recorded as the row's evidence.
+fgwin()  { adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus='; }
+fgapp()  { local i w
+  for i in 1 2 3 4 5; do
+    w=$(fgwin)
+    case "$w" in *$PKG*) printf '%s' "$w"; return 0;; esac
+    adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
+  done
+  printf '%s' "$w"; return 1; }
+tree_home() { fgapp >/dev/null || true; key home; sleep 1; fgapp >/dev/null || true; }
 clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
 ondisk()   { [ -n "$(adb shell "[ -e '$1' ] && echo 1" 2>/dev/null)" ] && echo 1 || echo 0; }
 
@@ -177,10 +190,10 @@ done
 grep -q 'kptree' "$OUT/openchk.xml" || { echo "| R03-OPEN | open kptree via SAF picker | FAIL | folder never opened; foreground before the picker steps: ${FGCHK:-no dump}" >> "$OUT/results.md"; kill $LCPID; exit 1; }
 
 # ===== R03-TABRENAME: F2 on an open file updates the tab =====
-focus_tree; key home; key j; sleep 1                 # rows: 0 da (dir), 1 fa.txt
+FG1=$(fgapp); focus_tree; tree_home; key j; sleep 1                 # rows: 0 da (dir), 1 fa.txt
 key enter; sleep 3                                   # open it: a tab named fa.txt exists now
 texts tab-before > "$OUT/tab-before.txt"; shot tab-before
-focus_tree; key home; key j; sleep 1
+focus_tree; tree_home; key j; sleep 1
 adb shell input keyevent 132; sleep 1                # F2
 texts p-ren >/dev/null
 grep -q 'Rename to' "$OUT/p-ren.xml" && grep -q 'fa\.txt' "$OUT/p-ren.xml"; PR=$?
@@ -192,7 +205,7 @@ res R03-TABRENAME "renaming an open file updates its tab: the old name is gone f
   "prompt named fa.txt: $([ $PR = 0 ] && echo yes || echo no); $OUTV"
 
 # ===== R03-EXPAND: r refreshes without collapsing what was expanded =====
-focus_tree; key home; sleep 1                        # row 0 = da
+FG2=$(fgapp); focus_tree; tree_home; sleep 1                        # row 0 = da
 adb shell input keyevent 22; sleep 2                 # Right: expand
 texts exp-before > "$OUT/exp-before.txt"; shot exp-before
 adb shell touch $D/fd2.txt; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$D/fd2.txt >/dev/null 2>&1; sleep 1
@@ -202,10 +215,10 @@ OUTV=$(python3 "$C" expand "$OUT/exp-before.txt" "$OUT/exp-after.txt" sub.txt fd
 res R03-EXPAND "r refreshes the tree without collapsing the folder that was expanded" "$OK" "$OUTV"
 
 # ===== R03-DELOPEN: deleting an open file keeps its tab and says so =====
-focus_tree; key home; key j; sleep 1                 # row 1 = fb.txt, a file, so the new file lands in the root
+FG3=$(fgapp); focus_tree; tree_home; key j; sleep 1   # row 1 = fb.txt, a file, so the new file lands in the root
 key n; sleep 1; txt fd.txt; key enter; sleep 4       # creates it and opens it: a tab named fd.txt
 texts del-before > "$OUT/del-before.txt"
-focus_tree; key home; key j; key j; sleep 1          # rows: 0 da, 1 fb.txt, 2 fd.txt
+focus_tree; tree_home; key j; key j; sleep 1          # rows: 0 da, 1 fb.txt, 2 fd.txt
 key fdel
 # The prompt is a dialog window, and one dump a second after the key can miss it: on run 47873183457 the dump showed
 # the app's own tree with no prompt in it while the delete that needs a "y" typed into that prompt went through.
@@ -226,7 +239,7 @@ OUTV=$(python3 "$C" delopen "$OUT/del-after.txt" fd.txt 2>&1); V=$?
 GONE=$(ondisk $D/fd.txt)
 OK=$(okflag "$V"); [ "$PD" = 0 ] || OK=0; [ "$GONE" = 0 ] || OK=0
 res R03-DELOPEN "deleting an open file keeps its tab and the editor keeps its caret" "$OK" \
-  "prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); focused window when it did not: $(tr '\n' ' ' < "$OUT/p-del-focus.txt" 2>/dev/null | cut -c1-160); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
+  "foreground at row start: ${FG3:-none}; prompt named fd.txt: $([ $PD = 0 ] && echo yes || echo no); focused window when it did not: $(tr '\n' ' ' < "$OUT/p-del-focus.txt" 2>/dev/null | cut -c1-160); file gone from disk: $([ "$GONE" = 0 ] && echo yes || echo no); $OUTV"
 # The app's message is an Android toast, and a toast is not in the accessibility tree, so "it says so" cannot be
 # asserted from a dump. Manual row, with the frame that shows it.
 resm R03-DELOPEN-SAY "deleting an open file says the open tab keeps its unsaved text (del-after.png: the toast frame)" 1 "see del-after.png"
