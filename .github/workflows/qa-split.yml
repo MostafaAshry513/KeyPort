@@ -306,13 +306,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/fold_rows.sh apk/app-debug.apk split-out
 
-      # The ledger must be exactly the rows the script declares, in both directions: a row in the ledger that no
-      # declaration wrote means the count is not a count, and a declared row that never ran is coverage that looks
-      # present. It compares whatever script this dispatch ran; a script not in its checked list is named as such in
-      # the output rather than skipped in silence.
-      - name: "Row population: the ledger is exactly the rows the script declares"
-        if: always()
-        run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
+      # No row-population step here. A shard ledger holds only its own rows by design, so comparing it against
+      # every row the script declares reads the rows of the other shards as "declared, never emitted" - a
+      # legitimate six-row shard-A ledger came back 20 declared / 6 emitted / 15 reds on a real fold run, which
+      # teaches everyone to ignore the check. The comparison belongs where the ledger is complete: the merge job
+      # below, over the merged results.md, which really does carry every row.
 
       - uses: actions/upload-artifact@v4
         if: always()
