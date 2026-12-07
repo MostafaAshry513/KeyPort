@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# verdict_selftest.sh - prove the verdict table and the proof rule can fail.
+#
+# WHY THIS EXISTS
+#   The exit status of the gate is a policy, not a shell line: PASS 0, FAIL 1, NO-SIGNAL 2, and 2 for a run of nothing
+#   but MANUAL and NO-CONTROL rows. A policy that is only ever exercised by real runs is tested by the runs it happens
+#   to get, and tonight the one verdict that mattered - NO-SIGNAL - had no fixture at all until a row came back with it
+#   for the wrong reason. This script runs the REAL tail of run_f01_f22.sh, extracted from that file, against fixture
+#   result files, so a change to the tail is exercised here instead of in a green run.
+#
+#   The three fixtures main asked for, and why each one is here:
+#     1. the exit table itself: PASS, FAIL, NO-SIGNAL, and all-MANUAL, each with the message it must print.
+#     2. a toast as the only proof: it must be NO-SIGNAL, because a row that cannot fail certifies nothing.
+#     3. a row whose precondition failed while its assertion would otherwise have passed. It must be NO-SIGNAL with a
+#        reason that names the precondition and not the feature. dev B's R-ENC-16LE-RESTORE row is the case: the tab
+#        did come back with its text, the typed marker had never been typed, and the row's reason blamed the feature.
+#        On a build without the :4654 fix that row would have PASSED on the case the fix exists for.
+#
+# WHAT IT STUBS, AND WHY THAT IS NOT A WEAK TEST
+#   The fixture rows borrow their ids from real rows (F01, F19) rather than inventing one: a fixture is not a row of
+#   the product, and an id of its own would arrive in the inventory as a row nobody can find in the matrix.
+#
+#   alive() and crashed() are device probes; they are stubbed so this runs without an emulator. Everything under test -
+#   res, resm, resn, proof_ok, proof_reason, precondition_failed and the exit tail - is read from the real files.
+#
+# USAGE
+#   bash tools/qa/verdict_selftest.sh        run from the repo root
+#   Exit 0 when every fixture behaves, 1 when one does not, 2 when the tail could not be extracted (the test reached
+#   nothing, which is not a pass).
+set -u
+
+SRC=tools/qa/run_f01_f22.sh
+INC=tools/qa/proof.inc.sh
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+start=$(grep -n '^# EXIT STATUS\.' "$SRC" | head -1 | cut -d: -f1)
+if [ -z "${start:-}" ]; then
+  echo "verdict_selftest: no '# EXIT STATUS.' marker in $SRC; the tail this test exists for was not found"
+  exit 2
+fi
+tail -n +"$start" "$SRC" > "$tmp/gate.sh"
+if ! grep -q '^exit 0' "$tmp/gate.sh"; then
+  echo "verdict_selftest: the extracted tail does not end in 'exit 0'; extraction is broken"
+  exit 2
+fi
+
+# The row writers and the proof helpers, taken from the files themselves rather than retyped.
+fn() { awk -v f="$1" 'index($0, f "()") == 1 {on=1} on {print} on && /^}$/ {exit}' "$2"; }
+{ fn res "$SRC"; fn resm "$SRC"; fn resn "$SRC"; } > "$tmp/rows.sh"
+if [ "$(grep -c '^}' "$tmp/rows.sh")" -ne 3 ]; then
+  echo "verdict_selftest: could not read res/resm/resn out of $SRC"
+  exit 2
+fi
+
+cat > "$tmp/harness.sh" <<'H'
+alive() { return 0; }
+crashed() { return 1; }
+. "$ROWS"
+. "$INC"
+t_pass()     { res F01 'a feature' 1 'marker abc present in the saved bytes'; }
+t_fail()     { res F01 'a feature' 0 'expected abc, found xyz'; }
+t_nosignal() { resn F19 'the row could not reach the command' 'PRECONDITION NOT ESTABLISHED: the palette never opened'; }
+t_manual()   { resm F01 'a human judgement' 1 'see 88-shot.png'; }
+t_toast()    { proof_ok toast 'Line endings: CRLF' || resn F19 'the pair counted a toast' "$(proof_reason toast 'Line endings: CRLF')"; }
+t_precond()  { local m=''; proof_ok marker "$m" || resn F19 'the 16LE restore row' "$(precondition_failed 'the typed marker 16LEMARK' "marker '$m'")"; }
+t_boundary() { res F19 'the pair counted a toast' 1 "toast 'Line endings: CRLF' seen"; }
+H
+
+case_dir() { mkdir -p "$tmp/$1"; : > "$tmp/$1/results.md"; }
+
+row() { # case command
+  OUT="$tmp/$1" ROWS="$tmp/rows.sh" INC="$INC" bash -c '. "$0/harness.sh"; "$@"' "$tmp" "$2" \
+    > "$tmp/$1/rows.txt" 2>&1
+}
+
+gate() { # case -> exit status in $rc, output in $tmp/<case>/out.txt
+  OUT="$tmp/$1" bash "$tmp/gate.sh" > "$tmp/$1/out.txt" 2>&1
+  rc=$?
+}
+
+pass=0; fail=0
+check() { # name condition
+  if eval "$2"; then echo "PASS $1"; pass=$((pass+1)); else echo "FAIL $1"; fail=$((fail+1));
+    echo "     case dir: $tmp/$3"; echo "     results.md: $(tr '\n' '|' < "$tmp/$3/results.md")";
+    echo "     gate said: $(tr '\n' '|' < "$tmp/$3/out.txt")"; fi
+}
+
+case_dir pass;     row pass t_pass;     gate pass
+check 'a run with a PASS row exits 0' '[ "$rc" = 0 ]' pass
+
+case_dir fail;     row fail t_fail;     gate fail
+check 'a FAIL row exits 1 and is printed' '[ "$rc" = 1 ] && grep -q "QA FAIL rows:" "$tmp/fail/out.txt"' fail
+
+case_dir nosig;    row nosig t_nosignal; gate nosig
+check 'a NO-SIGNAL row exits 2 and carries its reason' '[ "$rc" = 2 ] && grep -q "PRECONDITION NOT ESTABLISHED" "$tmp/nosig/out.txt"' nosig
+
+case_dir manual;   row manual t_manual;  gate manual
+check 'a run of nothing but MANUAL rows exits 2' '[ "$rc" = 2 ] && grep -q "no PASS row" "$tmp/manual/out.txt"' manual
+
+case_dir toast;    row toast t_toast;    gate toast
+check 'a toast as the only proof is NO-SIGNAL, never PASS' \
+  '[ "$rc" = 2 ] && grep -q "a toast is not a proof" "$tmp/toast/results.md" && ! grep -q "| PASS |" "$tmp/toast/results.md"' toast
+
+case_dir precond;  row precond t_precond; gate precond
+check 'a failed precondition is NO-SIGNAL naming the precondition, not the feature' \
+  '[ "$rc" = 2 ] && grep -q "PRECONDITION NOT ESTABLISHED" "$tmp/precond/results.md" \
+   && grep -q "typed marker 16LEMARK" "$tmp/precond/results.md" \
+   && ! grep -q "did not come back" "$tmp/precond/results.md" && ! grep -q "| FAIL |" "$tmp/precond/results.md"' precond
+
+# The boundary, recorded rather than hidden: the exit table cannot see HOW a row got its evidence. A row that hands a
+# toast to res() passes, and this case says so. That is why proof_ok exists and why the toast fixture above is written
+# against the row, not against the table.
+case_dir boundary; row boundary t_boundary; gate boundary
+check 'BOUNDARY: the table cannot see a toast used as evidence; only proof_ok can' '[ "$rc" = 0 ]' boundary
+
+echo "selftest: $pass passed, $fail failed"
+[ "$fail" = 0 ] || exit 1
+exit 0
