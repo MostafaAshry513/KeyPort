@@ -156,11 +156,24 @@ def measured_verdict(expect, declared, rows, allowed, unexplained):
     n_pass = sum(1 for rid in declared for st, _cl in seen.get(rid, []) if st == 'PASS')
     n_fail = sum(1 for rid in declared for st, _cl in seen.get(rid, []) if st == 'FAIL')
     measured = len(declared) - len(missing) - len(nosig)
+    undeclared = [rid for rid in allow if rid not in declared]
+    unused = [rid for rid in allow if rid not in nosig]
     lines.append('expect=%s  kind=measured  declared rows=%d  measured rows=%d (PASS=%d FAIL=%d)  MANUAL rows=%d  '
-                 'NO-SIGNAL rows=%d  missing rows=%d  no-signal allowed by the script=%d'
+                 'NO-SIGNAL rows=%d  missing rows=%d  no-signal allowed by the script=%d (used this run=%d)'
                  % (expect, len(declared), measured, n_pass, n_fail, len(manual), len(nosig), len(missing),
-                    len(allow)))
+                    len(allow), len(nosig_allowed)))
     ok = True
+    # An allowance has to be an exception to a real row. One that names an id the script does not declare is an
+    # exemption outliving its subject - the same defect the conditional-row markers were fixed for - and one that
+    # no row needed this run is printed rather than red, because a row that may legitimately be unmeasurable is
+    # PASS on a healthy run and its allowance is then simply not used.
+    for rid in undeclared:
+        lines.append('::error::%s is marked no-signal allowed and the script does not declare that row: an '
+                     'allowance for a row that does not exist covers nothing' % rid)
+        ok = False
+    for rid in unused:
+        lines.append('note: the no-signal allowance for %s was not needed in this run (%s)'
+                     % (rid, allow[rid]))
     for rid in missing:
         lines.append('::error::%s is declared by the script and the run never wrote it' % rid)
         ok = False
@@ -726,6 +739,20 @@ def self_test():
                               [], ['R1'])
     case('a no-signal allowance with no reason is a defect', (False, True),
          (ok, any('with no reason' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
+                              [('ZZZ9', 'a row this script does not declare')], [])
+    case('an allowance for an id the script does not declare reds, and the count says it covered nothing',
+         (False, True),
+         (ok, any('ZZZ9 is marked no-signal allowed and the script does not declare that row' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
+                              [('R2', 'this device has no such menu')], [])
+    case('an allowance no row needed is printed, not red, and the count separates allowed from used', (True, True),
+         (ok, any('no-signal allowed by the script=1 (used this run=0)' in l for l in ls)
+              and any('allowance for R2 was not needed in this run' in l for l in ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | NO-SIGNAL | why |\n'
