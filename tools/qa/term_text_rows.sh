@@ -370,6 +370,12 @@ for r in $ROWS; do
   grep -q "| $r |" "$OUT/results.md" || { echo "| $r | declared, never written | SKIP | the run ended before this row; see the rows above it |" >> "$OUT/results.md"; MISSING=$((MISSING+1)); }
 done
 { echo; echo "Declared rows: $(echo $ROWS | wc -w); written: $(tt_written "$OUT/results.md"); skipped: $MISSING; invalid: $(grep -c '| INVALID |' "$OUT/results.md" || true)"; } >> "$OUT/results.md"
+# THE INVALID ROWS ARE NAMED, NOT COUNTED. A count tells a reader the run is not green; it does not tell them which
+# screens were never obtained or why, and that is the difference between "the device flaked" and "the row is broken".
+if grep -q '| INVALID |' "$OUT/results.md"; then
+  { echo; echo "INVALID rows - the screen was never obtained, so these rows measured nothing (not a product failure):"
+    grep '| INVALID |' "$OUT/results.md" | sed -E 's/^\| ([^ ]+) \|.*\| INVALID \| (.*) \|$/  \1 - \2/'; } >> "$OUT/results.md"
+fi
 cat "$OUT/results.md"
 # A DUMP FAILURE IS INVALID FOR ITS ROW, NOT FOR THE RUN. Every dump goes through rowdump, which writes that row INVALID
 # with the helper's own reason and leaves every other row's verdict alone: one flaky dump must not throw away the rest of
