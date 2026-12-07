@@ -303,22 +303,33 @@ fi
 
 # The bytes half. The status line says which charset the buffer is in; only bytes on disk say what a save writes,
 # and with the original file deleted the only way to disk is Save As. Driving that dialog is the fragile part of this
-# harness, so a failure here is a precondition, never a verdict on the feature.
+# harness, so a failure to drive it is a precondition, never a verdict on the feature.
 if [ "$R16R" = 1 ]; then
   adb shell input tap 400 700; sleep 1; cshift s; sleep 5; shot r16-saveas
   tapt r16sa0 'renc16|Save as|File name' && { adb shell input keycombination $CTRL 29; sleep 1; txt "renc16out.txt"; sleep 1; }
   tapt r16sa1 '^SAVE$|^Save$' || tapt r16sa2 '^SAVE$|^Save$'
-  sleep 5; shot r16-saved
-  R16SAVED=$(adb shell "find /sdcard -name 'renc16out.txt' 2>/dev/null" | tr -d '\r' | head -1)
+  sleep 5; texts r16post >/dev/null; shot r16-saved
+  # Locate the saved file without trusting `find` on its own. Run 47720966992's r16-saved.png shows the save DID
+  # complete - the tab is renc16out.txt and holds the marker - while `find /sdcard -name renc16out.txt` returned
+  # nothing, so the row reported NO-SIGNAL on a save that had happened. The direct path the dialog's Downloads root
+  # maps to is tried first, then a listing of that directory, and the count of matching entries goes into the
+  # evidence, so a NO-SIGNAL names what was on the device instead of guessing at the dialog.
+  R16DIR=/sdcard/Download
+  R16SAVED=$(adb shell "ls $R16DIR/renc16out.txt 2>/dev/null" | tr -d '\r' | head -1)
+  R16LS=$(adb shell "ls $R16DIR 2>/dev/null | grep -c renc16out" | tr -d '\r')
+  [ -n "$R16SAVED" ] || R16SAVED=$(adb shell "find /sdcard -name renc16out.txt 2>/dev/null" | tr -d '\r' | head -1)
   [ -n "$R16SAVED" ] && adb exec-out cat "$R16SAVED" > "$OUT/renc16out.bin" 2>/dev/null
+  # What the app itself says about the doc after the save, independent of the bytes: a label that loses " BOM" here
+  # means the save path dropped it, which is the defect this row exists to catch.
+  ENC16P=$(ENCSTATUS "$OUT/r16post.xml")
   if [ -z "$R16SAVED" ]; then
-    resn R-ENC-16LE-BYTES "Save As did not produce renc16out.txt on the device (dialog not driven, or the save did not happen): there are no bytes to measure" "r16-saved.png"
+    resn R-ENC-16LE-BYTES "no renc16out.txt on the device after Save As (ls $R16DIR/renc16out.txt empty, matching entries in that directory: ${R16LS:-0}, find /sdcard empty): there are no bytes to measure" "r16-saved.png; status line after Save As: $ENC16P"
   else
     OUT16=$(measure "$OUT/renc16out.bin" "ZMrenc16" utf16le); OUT16RC=$?
     if [ "$OUT16RC" = 2 ]; then
-      resn R-ENC-16LE-BYTES "the saved file could not be read back: $OUT16" "renc16out.bin"
+      resn R-ENC-16LE-BYTES "the saved file could not be read back ($R16SAVED): $OUT16" "renc16out.bin; status line after Save As: $ENC16P"
     else
-      res R-ENC-16LE-BYTES "a restored UTF-16LE tab whose file was unavailable writes UTF-16LE with its BOM on save, not single-byte" $([ "$OUT16RC" = 0 ] && echo 1 || echo 0) "$OUT16"
+      res R-ENC-16LE-BYTES "a restored UTF-16LE tab whose file was unavailable writes UTF-16LE with its BOM on save, not single-byte" $([ "$OUT16RC" = 0 ] && echo 1 || echo 0) "$OUT16; status line after Save As: $ENC16P"
     fi
   fi
 else

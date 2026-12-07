@@ -443,10 +443,10 @@ when it is stale.
 | R-ENC | restore_enc_rows.sh | 183 | manual | - | - |
 | R-ENC | restore_enc_rows.sh | 191 | manual | - | - |
 | R-ENC | restore_enc_rows.sh | 193 | asserting | - | - |
-| R-ENC-16LE-BYTES | restore_enc_rows.sh | 315 | manual | - | - |
-| R-ENC-16LE-BYTES | restore_enc_rows.sh | 319 | manual | - | - |
-| R-ENC-16LE-BYTES | restore_enc_rows.sh | 321 | asserting | - | - |
-| R-ENC-16LE-BYTES | restore_enc_rows.sh | 325 | manual | - | - |
+| R-ENC-16LE-BYTES | restore_enc_rows.sh | 326 | manual | - | R16LS |
+| R-ENC-16LE-BYTES | restore_enc_rows.sh | 330 | manual | - | R16LS |
+| R-ENC-16LE-BYTES | restore_enc_rows.sh | 332 | asserting | - | R16LS |
+| R-ENC-16LE-BYTES | restore_enc_rows.sh | 336 | manual | - | R16LS |
 | R-ENC-16LE-OPEN | restore_enc_rows.sh | 231 | manual | - | RS |
 | R-ENC-16LE-OPEN | restore_enc_rows.sh | 239 | manual | - | - |
 | R-ENC-16LE-OPEN | restore_enc_rows.sh | 242 | manual | - | - |
