@@ -138,9 +138,17 @@ ENTRIES = [
     # "2 row(s) still passed", which is a true statement about the file and a false one about the mutation. Naming all
     # six says the whole table: the four tree rows red, and the two permission rows stay green - so a mutation that
     # broke the build broadly would red them and fail this leg.
-    ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', '',
-     'three hunks, one per row (treeRename early return, treeDelete early return, refresh drops the '
-     'expanded set); each reds its own row directly, so there is nothing to invert and no guard',
+    # THE GUARD IS TREE_NOOP=1, and it is not there to invert anything. The patch reds each row directly, so no
+    # inversion is needed - but this script ends on "if grep -q '| FAIL |' results.md; then exit 1", which is right
+    # for a gate and fatal for a mutation leg: the job dies at the script's exit before control_assert can rule on
+    # whether the reds were the right reds. Run 47889759406 is that: the rows came back exactly as this entry names
+    # them (four FAIL, two PASS) and the leg failed with "The process '/usr/bin/sh' failed with exit code 1".
+    # TREE_NOOP=1 makes the script pass only when all four R03 rows red and none of them passes, which is the same
+    # claim this entry states, checked one layer down before the assert sees it.
+    # The patch itself: three hunks, one per row (treeRename early return, treeDelete early return, refresh drops
+    # the expanded set); each reds its own row directly, so there is nothing to invert - the guard is for the
+    # script's own exit, not for the patch.
+    ('r03_tab_rows.sh', 'tools/qa/mutations/tree-noop.patch', 'TREE_NOOP=1', '',
      '', 'rows:AF-FIRSTOPEN=PASS,AF-FIRSTOPEN-EXPLAIN=PASS,R03-TABRENAME=FAIL,R03-EXPAND=FAIL,'
           'R03-DELOPEN=FAIL,R03-DELOPEN-SAY=FAIL'),
     # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
