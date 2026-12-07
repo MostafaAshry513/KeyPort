@@ -39,27 +39,27 @@ a typed marker present in those bytes, or a value the app renders into a view th
 status line, below), and it reports NO-SIGNAL, never PASS, when the evidence is absent. Without that, the row
 cannot tell "wrote the wrong bytes" from "wrote nothing", because a save that arms the conflict guard
 (MainActivity.write:4576 for the local path, MainActivity.save:4535 and :4540 for the remote one) returns before it
-touches the file and leaves the fixture exactly in the state the row expects: F19's windows-1252 row
-(run_f01_f22.sh:450) reads the fixture's own `e9` and calls it a correct save, and F12's variants B and C (:262,
+touches the file and leaves the fixture exactly in the state the row expects: the F19-WIN1252 row
+(run_f01_f22.sh:446) reads the fixture's own `e9` and calls it a correct save, and the F12-REMOTE-CRLF and F12-REMOTE-TYPE variants (run_f01_f22.sh:291 and run_f01_f22.sh:295,
 :268) assert the fixture's own `line1`. Two rows already do it, and they are the pattern to copy rather than an
-ideal to aim at: F07 (:255) requires the typed `zz` in the server file, and R09 (:493) requires `HOLA` in the file
-on disk after APPLY. A row that asserts a file did NOT change (F06, :105) cannot fail on a build that does nothing;
+ideal to aim at: F07-SFTP-SAVE (run_f01_f22.sh:278) requires the typed `zz` in the server file, and R09-REPLACE (run_f01_f22.sh:486) requires `HOLA` in the file
+on disk after APPLY. A row that asserts a file did NOT change (F06-FOCUS, run_f01_f22.sh:117) cannot fail on a build that does nothing;
 it carries a NO-CONTROL marker rather than a rewrite, because that assertion is the point of the row.
 
 A Toast is not a proof. It is not in the accessibility tree, so a dump cannot see it, and a check that greps the dump
-for a toast's text passes on every build whether the toast appeared or not. Two rows were built that way tonight: F19's
+for a toast's text passes on every build whether the toast appeared or not. Two rows were built that way tonight: F19-*'s
 pair counted `Line endings: CRLF` after tapping Change-line-ending, and the charset row looked for `as UTF-8`. Both read
-zero on a build where the command had run, which sent the F19 pair to NO-SIGNAL on every leg of every run for a night,
+zero on a build where the command had run, which sent the F19-* pair to NO-SIGNAL on every leg of every run for a night,
 and would have made the charset row pass on the build the fix replaced. What can be seen is the status line: it carries
 the charset and the line ending (`StatusLine.compact` through `EncodingTools.label`) and the dumps show it flipping
 `UTF-8  LF` to `UTF-8  CRLF` on the tap. So the second option above is a value the app renders into a view, never a
 toast, and a toast is a message to a person, not evidence for a script - and neither is the absence of one, since a
 row asserting that no toast appeared is making a claim about something the dump never contained, in both directions.
 
-A rule kept in one script's comment does not travel. `tools/qa/r12_rows.sh:149-151` has said since run 47227562493 that
+A rule kept in one script's comment does not travel. `tools/qa/r12_rows.sh` has said since run 47227562493 that
 a system Toast is its own window and does not appear in the uiautomator dump - in that run the rename and the upload both
 happened and both toasts read empty - and that script proves its two saves with the tab's dirty dot instead, labelling
-its toast reads "evidence only" and keeping them out of every pass criterion. The F19 pair was written afterwards,
+its toast reads "evidence only" and keeping them out of every pass criterion. The F19-* pair was written afterwards,
 against a toast. The knowledge existed, with the reason and the run that taught it, and it reached one script's reader.
 That is why this rule is here rather than in a comment: a grep for a toast string is not a toast proof, and the
 difference is a call site.
@@ -140,7 +140,7 @@ row(s) failed on a build that was expected to pass them" rather than asserting t
 built to red, and a green leg on a script with eight rows could come back green on one of them.
 
 The column can also name rows, and that is the form to use when a leg's claim is about particular rows rather than a
-number: `rows:R03-TABRENAME=PASS,R03-DELOPEN-SAY=MANUAL`. It carries two rules a count cannot. A named row that never
+number: <!-- qa-quote: an example verdict string, ids as they appear in results.md -->`rows:R03-TABRENAME=PASS,R03-DELOPEN-SAY=MANUAL`<!-- /qa-quote -->. It carries two rules a count cannot. A named row that never
 appears in results.md is a defect, so a row that stopped existing is caught rather than absorbed into a lower count;
 and a row that is not named may not FAIL unless a `*=` says otherwise, so the rest of the leg still has to hold. A
 mutation leg using the named form must name at least one FAIL, which is the same rule the count form has. All three
@@ -148,14 +148,14 @@ forms are evaluated by `tools/qa/control_assert.py`, which runs its own self-tes
 
 ## 10. An example cites a line so it can be read tonight, and a name so it can be found tomorrow
 Every example in this file that cites a line also names the thing at that line - a function, a row id, a helper -
-because the coordinate drifts and the name does not: the write-proof rule points at F19's windows-1252 row and the
+because the coordinate drifts and the name does not: the write-proof rule points at the F19-WIN1252 row and the
 EOLBYTES helper rather than at a line in run_f01_f22.sh, and the restore example points at
 `HotStore.restoredEncoding` and `Persist.Meta` rather than at a MainActivity line, which moved twice tonight. A
 citation whose subject cannot be found again from what is written beside it is a dead citation, and keeping it alive
 costs one noun.
 
 ## 11. A check that runs on a branch cannot see the merge
-The F19 control landed on 7482c2ddb verified with a zero-line diff against run 47719946143: the merged tree was
+The F19-* control landed on 7482c2ddb verified with a zero-line diff against run 47719946143: the merged tree was
 byte-identical to the tree that was certified. Main went red anyway. `tools/qa/ROW_INDEX.md` no longer matched the
 scripts - 71 row lines had moved in `run_f01_f22.sh` and `f19_pair.inc.sh` since the index was last generated at
 808e8a1, with no row id added or removed - and the run that certified the branch does not check the index, so a diff
@@ -180,7 +180,7 @@ after a restart while the app is still coming up. The row scripts here call it t
 uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml"; }` - discarding the
 command's output and its exit status, then reading the file. Measured on this tree: 49 scripts define that helper, 50
 carry that line (the extra is `tap_text` in `run_f01_f22.sh`, which dumps inline), 0 check the exit status or the
-resulting file, and 0 compare hashes. dev B's R-ENC-16LE-RESTORE run hit it: two dumps that had to differ came back
+resulting file, and 0 compare hashes. dev B's R-ENC-16LE-BOM-AFTER-RESTORE run hit it: two dumps that had to differ came back
 byte-identical, and every post-restart row was certifying a screen from before the kill. Because the path is shared by
 every script, a failed dump can return the previous row's screen too, which is the same defect with a longer memory. A
 check must be able to show its evidence is not older than the question: prove the dump succeeded, or that the file
@@ -246,7 +246,7 @@ the leg's declared population is eight. A ninth row added and passing would stil
 existing would lower the count without lowering the expectation - which is why the builder refuses an entry that
 states no number at all and why a green count of zero is refused.
 
-The form that says the split is the named one: `rows:R03-TABRENAME=PASS,R03-DELOPEN-SAY=MANUAL`. It carries two rules
+The form that says the split is the named one: <!-- qa-quote: the same example string, kept as it appears in results.md -->`rows:R03-TABRENAME=PASS,R03-DELOPEN-SAY=MANUAL`<!-- /qa-quote -->. It carries two rules
 a count cannot - a named row that never appears in results.md is a defect, so a row that stopped existing is caught
 rather than absorbed into a lower count, and a row that is not named may not FAIL unless a `*=` says otherwise. A
 mutation leg using it must name at least one FAIL, which is the count form's rule restated.
@@ -255,7 +255,7 @@ The general form: a floor is a statement about the rows that ran, never about th
 count as "at least this much measured", and when the claim is about particular rows, name them.
 
 ## 17. An inverting row writes the opposite of what it measured
-`python_lsp_rows.sh:104-109` on main is an inverting `row()`: under `LSP_OFF` a row that measured PASS is written
+`python_lsp_rows.sh` on main is an inverting `row()`: under `LSP_OFF` a row that measured PASS is written
 with `ok=0`, and a row that measured FAIL is written with `ok=1`. The reason was sound - the control build was meant to
 show the rows flipping - and the effect is that with the mutation applied the seven rows fail, the inversion writes them
 PASS, `results.md` comes back all PASS, and a green expectation sees no FAIL rows and passes. Run 47735199631 on
@@ -417,3 +417,18 @@ the mutation reached anything.
     tools/qa/gate_walk.sh app-debug.apk gate-out      # walk + gap rows + full regression, fails on any FAIL
     GATE_SCRIPTS="bracket_rows.sh pty_rows.sh" tools/qa/gate_walk.sh app-debug.apk out   # narrower set, for a fix
 A green gate means: zero FAIL rows, every walk frame present, and every prior row script green on that build.
+
+<!-- BEGIN ROW COORDINATES: generated by tools/qa/doc_citations.py, do not edit by hand -->
+- F06-FOCUS: run_f01_f22.sh:117
+- F07-SFTP-SAVE: run_f01_f22.sh:278
+- F12-REMOTE-CRLF: run_f01_f22.sh:295
+- F12-REMOTE-TYPE: run_f01_f22.sh:291
+- F19-WIN1252: run_f01_f22.sh:446
+- GIT-WRAP-PERF: split_rows.sh:249, split_rows.sh:251
+- PY4: python_lsp_rows.sh:500
+- PY6: python_lsp_rows.sh:530
+- PY6C: python_lsp_rows.sh:547, python_lsp_selftest.sh:146, python_lsp_selftest.sh:150
+- R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:412, restore_enc_rows.sh:417, restore_enc_rows.sh:423, restore_enc_rows.sh:426, restore_enc_rows.sh:445, restore_enc_rows.sh:448, restore_enc_rows.sh:451, restore_enc_rows.sh:454, restore_enc_rows.sh:478, restore_enc_rows.sh:482, restore_enc_rows.sh:484
+- R09-REPLACE: run_f01_f22.sh:486
+- W14: NO DECLARATION
+<!-- END ROW COORDINATES -->

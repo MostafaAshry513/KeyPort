@@ -66,6 +66,21 @@ jobs:
       # that had already gone out. This regenerates the index and diffs it, so the red names the coordinates that
       # moved and the fix in one line. tools/qa/index_stage.sh with no argument does the same and stages the file,
       # which is what .githooks/pre-commit calls.
+      # The matrix's per-feature counts come from the scripts, not from a hand. Every multiplier that was checked
+      # was wrong - T03 x10 against eleven rows, T04 x11 against twelve, F10 x3 against nine - and a number nothing
+      # reads drifts silently. matrix_counts.py writes the section at the foot of QA_MATRIX.md and reds when the
+      # file and the scripts disagree.
+      - name: Matrix counts are generated from the scripts
+        run: python3 tools/qa/matrix_counts.py --check
+
+      # GATE.md and FEATURE_COVERAGE.md name row ids and point at lines, and nothing read them: they had drifted to
+      # fourteen dead ids, including two names for rows that were never written. doc_citations.py generates the
+      # coordinates from the scripts. Only its self-test gates today; the document check still has three references
+      # to settle (GATE.md:143 quotes a run's verdict with two ids that no longer exist, GATE.md:317 names W14),
+      # and a check that cannot go green is not a check.
+      - name: Doc citation checker self-test
+        run: python3 tools/qa/doc_citations.py --self-test
+
       - name: ROW_INDEX is fresh
         run: bash tools/qa/index_stage.sh --check
 
