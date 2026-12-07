@@ -226,6 +226,16 @@ jobs:
           echo "::error::fix_open=0 is the NO-SIGNAL control leg. It exercises the fallback and is NOT fold coverage; it must not run on main."
           exit 1
 
+      # THE GATE'S OWN SUBJECT: did it measure anything? The union step and the row-population step beside this
+      # one only ask whether a declared id is present and whether a row says FAIL. A NO-SIGNAL row satisfies both,
+      # so run 47929790962 - eighteen rows saying the fixture never opened and two missing - would have gone GREEN
+      # had shard D not been cancelled. This is the assertion that makes a gate green mean the rows actually ran.
+      # A row that can legitimately be unmeasurable is named by its script with `# no-signal allowed: ID - reason`
+      # and printed with its count every run; MANUAL rows are printed by id and are not this check's subject.
+      - name: "Gate measured something: no declared row may be NO-SIGNAL"
+        if: always() && inputs.fix_open != '0'
+        run: python3 tools/qa/control_assert.py --results split-out/results.md --expect measured:${{ inputs.script || 'split_rows.sh' }}
+
       # THE CONTROL LEG'S ACCEPTANCE, and the reason the leg is evidence rather than a green job: 18 NO-SIGNAL
       # rows and 2 FAIL would have gone green and told nobody. Every row fold_rows.sh declares has to be in the
       # ledger as NO-SIGNAL, with zero PASS and zero FAIL; the declared set is the population, read from the
@@ -470,6 +480,16 @@ jobs:
       - name: "Row population: the ledger is exactly the rows the script declares"
         if: always() && !inputs.rows
         run: python3 tools/qa/row_population_check.py --from-workflow "${{ inputs.script || 'split_rows.sh' }}" --results split-out/results.md
+
+      # THE GATE'S OWN SUBJECT: did it measure anything? The union step and the row-population step beside this
+      # one only ask whether a declared id is present and whether a row says FAIL. A NO-SIGNAL row satisfies both,
+      # so run 47929790962 - eighteen rows saying the fixture never opened and two missing - would have gone GREEN
+      # had shard D not been cancelled. This is the assertion that makes a gate green mean the rows actually ran.
+      # A row that can legitimately be unmeasurable is named by its script with `# no-signal allowed: ID - reason`
+      # and printed with its count every run; MANUAL rows are printed by id and are not this check's subject.
+      - name: "Gate measured something: no declared row may be NO-SIGNAL"
+        if: always() && inputs.fix_open != '0'
+        run: python3 tools/qa/control_assert.py --results split-out/results.md --expect measured:${{ inputs.script || 'split_rows.sh' }}
 
       # THE CONTROL LEG'S ACCEPTANCE, and the reason the leg is evidence rather than a green job: 18 NO-SIGNAL
       # rows and 2 FAIL would have gone green and told nobody. Every row fold_rows.sh declares has to be in the

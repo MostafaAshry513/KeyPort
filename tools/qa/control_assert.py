@@ -22,6 +22,17 @@ expect is one of three forms:
               refusal instead of being a permanent red. Any other failure reds it: a leg whose subject is a refusal
               must not be satisfied by an unrelated one, and "the gate stopped refusing" is the defect it exists to
               catch.
+  measured:<script under tools/qa>
+              the leg is a GATE run, and its ledger has to show it measured something. Every row the script declares
+              must be in the ledger as PASS or FAIL - a NO-SIGNAL row reds this form and is named by id, because a
+              NO-SIGNAL row is a row that measured nothing and the union step in the merge job only looks for a
+              missing id or a "| FAIL |". Run 47929790962 would have gone GREEN with eighteen rows saying the
+              fixture never opened: that is the hole this form closes.
+              A row that can legitimately be unmeasurable is named by the script itself, the same way the conditional
+              rows are, with `# no-signal allowed: <ID> - <reason>`; the allowance is printed with its count every
+              run, so it can only be an explicit exception and never a place the gate hides.
+              MANUAL rows are counted and printed by id. They are a row that says it needs a human, not a row that
+              measured nothing, and they are not this form's subject.
   nosignal:<script under tools/qa>
               the leg exists to watch a NO-SIGNAL writer: every row the script declares must be in the ledger as
               NO-SIGNAL, with zero PASS and zero FAIL. The population is the script's own declarations, read through
@@ -98,6 +109,76 @@ def declared_rows(script):
     lines = rpc.strip_comments(open(path, errors='replace').read())
     declared, _dynamic = rpc.declared_ids(lines, rpc.emitter_names(lines))
     return declared
+
+
+ALLOWED_RE = re.compile(r'^\s*#\s*no-signal allowed:\s*([A-Za-z0-9_.-]+)\s*(?:-\s*(.*))?$')
+
+
+def no_signal_allowances(script):
+    """[(id, reason)] the script names as legitimately unmeasurable, from its own comments.
+
+    Read from the raw text, not through strip_comments: the marker is a comment, and it is the script's declaration
+    about itself rather than something an emitter can write. A marker with no reason is not an allowance - an
+    exception nobody had to explain is how a gate stops meaning anything - and it is reported as a defect by the
+    caller.
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(script))
+    out, bad = [], []
+    for line in open(path, errors='replace'):
+        m = ALLOWED_RE.match(line)
+        if not m:
+            continue
+        if (m.group(2) or '').strip():
+            out.append((m.group(1), m.group(2).strip()))
+        else:
+            bad.append(m.group(1))
+    return out, bad
+
+
+def measured_verdict(expect, declared, rows, allowed, unexplained):
+    """(ok, lines) for a gate leg: every declared row has to be PASS or FAIL, and none may be NO-SIGNAL."""
+    lines = []
+    if not declared:
+        return False, ['::error::%s names a script that declares no rows, so this run cannot be shown to have '
+                       'measured anything' % expect]
+    allow = dict(allowed)
+    seen = {}
+    for rid, status, cls, _e in rows:
+        seen.setdefault(rid, []).append((status, cls))
+    missing = [rid for rid in declared if rid not in seen]
+    nosig = [rid for rid in declared if rid in seen
+             and any(st == 'NO-SIGNAL' or cl == 'NO-SIGNAL' for st, cl in seen[rid])]
+    nosig_allowed = [rid for rid in nosig if rid in allow]
+    nosig_bad = [rid for rid in nosig if rid not in allow]
+    manual = [rid for rid in declared if rid in seen
+              and not any(st == 'NO-SIGNAL' or cl == 'NO-SIGNAL' for st, cl in seen[rid])
+              and any(cl == 'MANUAL' or st == 'MANUAL' for st, cl in seen[rid])]
+    n_pass = sum(1 for rid in declared for st, _cl in seen.get(rid, []) if st == 'PASS')
+    n_fail = sum(1 for rid in declared for st, _cl in seen.get(rid, []) if st == 'FAIL')
+    measured = len(declared) - len(missing) - len(nosig)
+    lines.append('expect=%s  kind=measured  declared rows=%d  measured rows=%d (PASS=%d FAIL=%d)  MANUAL rows=%d  '
+                 'NO-SIGNAL rows=%d  missing rows=%d  no-signal allowed by the script=%d'
+                 % (expect, len(declared), measured, n_pass, n_fail, len(manual), len(nosig), len(missing),
+                    len(allow)))
+    ok = True
+    for rid in missing:
+        lines.append('::error::%s is declared by the script and the run never wrote it' % rid)
+        ok = False
+    for rid in nosig_bad:
+        lines.append('::error::%s is NO-SIGNAL: this row measured nothing, and a gate run may not count it as '
+                     'coverage' % rid)
+        ok = False
+    for rid in nosig_allowed:
+        lines.append('note: %s is NO-SIGNAL and the script allows it: %s' % (rid, allow[rid]))
+    for rid in unexplained:
+        lines.append('::error::%s is marked no-signal allowed with no reason; an exception has to say why' % rid)
+        ok = False
+    if manual:
+        lines.append('note: MANUAL rows (a human judgement, not a measurement): %s' % ', '.join(sorted(manual)))
+    if measured == 0 and not missing:
+        lines.append('::error::no declared row of this script produced a measurement')
+        ok = False
+    return ok, lines
 
 
 def nosignal_verdict(expect, declared, rows):
@@ -282,6 +363,17 @@ def verdict(expect, rows):
                          'less than its expectation' % (n_pass, need))
             return False, lines
         return True, lines
+    if kind == 'measured':
+        script = arg.strip()
+        if not script:
+            return False, ['::error::expectation %r names no script; the form is measured:<script under tools/qa>'
+                           % expect]
+        try:
+            declared = declared_rows(script)
+            allowed, unexplained = no_signal_allowances(script)
+        except OSError as e:
+            return False, ['::error::expectation %r cannot read %s: %s' % (expect, script, e)]
+        return measured_verdict(expect, declared, rows, allowed, unexplained)
     if kind == 'nosignal':
         script = arg.strip()
         if not script:
@@ -580,6 +672,68 @@ def self_test():
     case('a resn row written MANUAL with NO-SIGNAL in its evidence counts as NO-SIGNAL', True, ok)
     ok, ls = run('nosignal:no_such_script_here.sh', tbl(('A', 'PASS')))
     case('nosignal on a script that is not there reds instead of passing quietly', (False, True),
+         (ok, any('cannot read' in l for l in ls)))
+
+    # measured:<script> - the gate form. It has to red on the two ways a gate can pass while measuring nothing: a
+    # NO-SIGNAL row, and a declared row that never ran. Run 47929790962 is the artifact this exists for: eighteen
+    # NO-SIGNAL rows and two missing, which the union step's "ids present, no FAIL" test would have called green.
+    MNS = '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R2 | f | FAIL | e |\n| R3 | f | PASS | e |\n')],
+                              [], [])
+    case('measured greens when every declared row is PASS or FAIL', True, ok)
+    case('and its line carries the population and both counts', True,
+         any('declared rows=3  measured rows=3 (PASS=2 FAIL=1)' in l for l in ls))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n'
+                                       '| R2 | f | NO-SIGNAL | not measured: the fixture never opened |\n'
+                                       '| R3 | f | PASS | e |\n')], [], [])
+    case('measured reds on a NO-SIGNAL row and names it', (False, True),
+         (ok, any('R2 is NO-SIGNAL' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | MANUAL | NO-SIGNAL: the picker never opened |\n'
+                                       '| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')], [], [])
+    case('a resn row written MANUAL with NO-SIGNAL in its evidence still reds the gate form', (False, True),
+         (ok, any('R1 is NO-SIGNAL' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R3 | f | PASS | e |\n')], [], [])
+    case('measured reds on a declared row the run never wrote', (False, True),
+         (ok, any('R2 is declared by the script and the run never wrote it' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', [],
+                              [(r, s, c, e) for r, s, c, e in parse_rows(MNS + '| R1 | f | PASS | e |\n')],
+                              [], [])
+    case('measured reds when the script declares nothing, rather than passing on an empty population', (False, True),
+         (ok, any('declares no rows' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R2 | f | MANUAL | a human looks at this |\n'
+                                       '| R3 | f | PASS | e |\n')], [], [])
+    case('a MANUAL row is not NO-SIGNAL: it greens the gate form and is printed by id', (True, True),
+         (ok, any('MANUAL rows (a human judgement, not a measurement): R2' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
+                              [('R1', 'this device has no such menu')], [])
+    case('a NO-SIGNAL the script names with a reason greens, and the allowance is printed', (True, True),
+         (ok, any('R1 is NO-SIGNAL and the script allows it' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
+                              [], ['R1'])
+    case('a no-signal allowance with no reason is a defect', (False, True),
+         (ok, any('with no reason' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | NO-SIGNAL | why |\n'
+                                       '| R3 | f | NO-SIGNAL | why |\n')], [], [])
+    case('a ledger of nothing but NO-SIGNAL reds every row and says no measurement was produced', (False, True),
+         (ok, any('may not count it as coverage' in l for l in ls)))
+    ok, ls = run('measured:no_such_script_here.sh', tbl(('A', 'PASS')))
+    case('measured on a script that is not there reds instead of passing quietly', (False, True),
          (ok, any('cannot read' in l for l in ls)))
 
     bad = 0
