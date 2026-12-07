@@ -320,10 +320,10 @@ jobs:
           mkdir -p split-out
           python3 - <<'MERGEPY'
           import glob, os, re, shutil, sys
-          canonical = [("FOLD0",1),("FOLD1",1),("FOLD2",1),("FOLD3",1),("FOLD3",2),("FOLD4",1),
-                       ("FOLD5",1),("FOLD6",1),("FOLD7",1),("FOLD8",1),("FOLD9",1),("FOLD10",1),
-                       ("FOLD11",1),("FOLD12",1),("FOLD12",2),("FOLD12",3),("FOLD12",4),("FOLD12",5),
-                       ("FOLD13",1),("FOLD14",1)]
+          canonical = [("FOLD0",1),("FOLD1",1),("FOLD2",1),("FOLD3-TYPE",1),("FOLD3-REPLACE",1),
+                       ("FOLD4",1),("FOLD5",1),("FOLD6",1),("FOLD7",1),("FOLD8",1),("FOLD9",1),
+                       ("FOLD10",1),("FOLD11",1),("FOLD12-FOLD",1),("FOLD12-UNFOLD",1),("FOLD12-DOWN",1),
+                       ("FOLD12-MARKER",1),("FOLD12-CARET",1),("FOLD13",1),("FOLD14",1)]
           rows = {}      # id -> list of row lines, in shard order A,B,C,D
           diag = {}      # shard -> diagnostic lines
           shards_found = []
@@ -335,7 +335,7 @@ jobs:
               shards_found.append(sh)
               for line in open(rp, errors='replace'):
                   line = line.rstrip('\n')
-                  m = re.match(r'^\| (FOLD\d+) \|', line)
+                  m = re.match(r'^\| (FOLD[0-9A-Za-z\-]+) \|', line)
                   if m:
                       rows.setdefault(m.group(1), []).append(line)
                   elif line.strip() and not line.startswith('| Step |') and not line.startswith('| --- |'):
