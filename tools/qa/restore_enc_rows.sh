@@ -300,30 +300,96 @@ else
   R16R=0
 fi
 
-# The bytes half. Only bytes on disk say what a save writes, and with the original file deleted the only way to disk
-# is Save As. Driving that dialog is the fragile part of this harness, so a failure to drive it is a precondition,
-# never a verdict on the feature.
-if [ "$R16R" = 1 ]; then
-  adb shell input tap 400 700; sleep 1; cshift s; sleep 5; shot r16-saveas
-  tapt r16sa0 'renc16|Save as|File name' && { adb shell input keycombination $CTRL 29; sleep 1; txt "renc16out.txt"; sleep 1; }
-  tapt r16sa1 '^SAVE$|^Save$' || tapt r16sa2 '^SAVE$|^Save$'
-  sleep 5; texts r16post >/dev/null; shot r16-saved
-  # Locate the saved file without trusting `find` on its own (run 47720966992's r16-saved.png shows a completed save
-  # that `find` could not see). The direct path is tried first, then a listing, and the count goes into the evidence.
-  R16DIR=/sdcard/Download
-  R16SAVED=$(adb shell "ls $R16DIR/renc16out.txt 2>/dev/null" | tr -d '\r' | head -1)
-  R16LS=$(adb shell "ls $R16DIR 2>/dev/null | grep -c renc16out" | tr -d '\r')
-  [ -n "$R16SAVED" ] || R16SAVED=$(adb shell "find /sdcard -name renc16out.txt 2>/dev/null" | tr -d '\r' | head -1)
-  [ -n "$R16SAVED" ] && adb exec-out cat "$R16SAVED" > "$OUT/renc16out.bin" 2>/dev/null
-  ENC16P=$(ENCSTATUS "$OUT/r16post.xml")
-  if [ -z "$R16SAVED" ]; then
-    resn R-ENC-16LE-FILE-GONE "no renc16out.txt on the device after Save As (ls $R16DIR/renc16out.txt empty, matching entries in that directory: ${R16LS:-0}, find /sdcard empty): there are no bytes to measure" "r16-saved.png; status line after Save As: $ENC16P"
+# ===== R-ENC-16LE-BOM-AFTER-RESTORE: the bytes a restored tab writes carry the BOM =====
+# This is the row that discriminates the BOM fix on a device, and it runs under the branch that actually runs there:
+# after a restart the app cannot reopen a picker-opened file (takePersistableUriPermission throws and the catch at
+# MainActivity:4470-4477 swallows it), so every restored local tab comes from the hot store. The fixture stays on
+# disk, the edit is typed after the open, and the save is the only thing that can put the typed marker in a file:
+# a save that never happened cannot satisfy this row, and a save that happened on an unfixed build writes 66 00
+# where a fixed one writes ff fe.
+BOM16=renc16bom.txt
+python3 - "$BOM16" <<'PYF' > /tmp/renc16bom.bin
+import sys
+sys.stdout.buffer.write("first line\r\nBOM row marker line\r\n".encode("utf-16"))
+PYF
+adb push /tmp/renc16bom.bin "/sdcard/Download/$BOM16" >/dev/null 2>&1
+adb exec-out cat "/sdcard/Download/$BOM16" > "$OUT/renc16bom-before.bin" 2>/dev/null
+BOMFIX=$(measure "$OUT/renc16bom-before.bin" "BOM row marker line" utf16le); BOMFIXRC=$?
+if [ "$BOMFIXRC" != 0 ]; then
+  resn R-ENC-16LE-BOM-AFTER-RESTORE "not reached: the pushed fixture is not a UTF-16LE file with a BOM holding its marker ($BOMFIX)" "renc16bom-before.bin"
+  BOMR=0
+else
+  fresh clear
+  saf_open "$BOM16" 4
+  dismiss_welcome r16b0 || { resn R-ENC-16LE-BOM-AFTER-RESTORE "not reached: the welcome overlay would not close after the clear, so nothing below was measured" "r16b0.xml"; BOMR=0; }
+  shot r16b-open; texts r16b >/dev/null
+  BOMTXT=$(grep -c 'BOM row marker line' "$OUT/r16b.xml")
+  ENC16B=$(ENCSTATUS "$OUT/r16b.xml"); B16L=${ENC16B%%|*}
+  if [ "$BOMTXT" -lt 1 ]; then
+    resn R-ENC-16LE-BOM-AFTER-RESTORE "the picker did not open $BOM16 with its text in the dump (nodes: $BOMTXT)" "r16b-open.png"
+    BOMR=0
+  elif [ "$B16L" != "UTF-16LE BOM" ]; then
+    resn R-ENC-16LE-BOM-AFTER-RESTORE "the opened tab's status line does not name UTF-16LE BOM (read '$ENC16B'), so this run is not testing a UTF-16LE tab" "r16b-open.png"
+    BOMR=0
   else
-    OUT16=$(measure "$OUT/renc16out.bin" "ZMrenc16" utf16le); OUT16RC=$?
-    if [ "$OUT16RC" = 2 ]; then
-      resn R-ENC-16LE-FILE-GONE "the saved file could not be read back ($R16SAVED): $OUT16" "renc16out.bin; status line after Save As: $ENC16P"
+    adb shell input tap 400 700; sleep 1; CE; txt "ZMbom16"; sleep 7
+    texts r16bpre >/dev/null; BOMTYPED=$(grep -c 'ZMbom16' "$OUT/r16bpre.xml")
+    if [ "$BOMTYPED" -lt 1 ]; then
+      adb shell input tap 540 1200; sleep 1; txt "ZMbom16"; sleep 7
+      texts r16bpre >/dev/null; BOMTYPED=$(grep -c 'ZMbom16' "$OUT/r16bpre.xml")
+    fi
+    markl
+    adb shell am force-stop $PKG; sleep 2
+    adb shell am start -n $PKG/.MainActivity >/dev/null
+    RSB=0; for i in $(seq 1 30); do sleep 1; texts r16br >/dev/null; grep -qE 'Ln [0-9]+, Col' "$OUT/r16br.xml" && { RSB=1; break; }; done
+    sleep 2; shot r16b-after-restart
+    BOMMARK=$(grep -c 'ZMbom16' "$OUT/r16br.xml")
+    BBRH=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=hot-only')
+    BBRR=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -c 'restore branch=reopen')
+    BBRE="restore branch lines after the restart: hot-only=$BBRH reopen=$BBRR"
+    if [ "$BOMTYPED" -lt 1 ]; then
+      resn R-ENC-16LE-BOM-AFTER-RESTORE "not reached: the typed marker never reached the buffer (nodes: $BOMTYPED), so the doc was never dirty and hot exit would not have stored it" "r16bpre.xml"
+      BOMR=0
+    elif [ "$RSB" = 0 ]; then
+      resn R-ENC-16LE-BOM-AFTER-RESTORE "not reached: the app did not come back to an editor after the restart" "r16b-after-restart.png"
+      BOMR=0
+    elif [ "$BOMMARK" -lt 1 ]; then
+      resn R-ENC-16LE-BOM-AFTER-RESTORE "the tab came back without the typed marker (nodes: $BOMMARK), so its text did not come from the hot store" "r16b-after-restart.png r16bpre.xml"
+      BOMR=0
+    elif [ "$BBRH" -lt 1 ]; then
+      resn R-ENC-16LE-BOM-AFTER-RESTORE "the restore never named the hot-only branch, so this row's premise was not shown ($BBRE)" "r16b-after-restart.png; logcat-full.txt"
+      BOMR=0
     else
-      res R-ENC-16LE-FILE-GONE "a tab restored from hot exit writes UTF-16LE with its BOM on save: the bytes decode as UTF-16LE and start ff fe" $([ "$OUT16RC" = 0 ] && echo 1 || echo 0) "$OUT16; $BR16E; status line after Save As (evidence only): $ENC16P"
+      # Save. Ctrl+S first, because that is the route a user takes; if it cannot write - no access after the restart -
+      # the row says so and uses Save As, and the evidence names which route produced the bytes.
+      adb shell input tap 400 700; sleep 1; ctrl s; sleep 6
+      SAVED=$(adb shell "ls /sdcard/Download/$BOM16 2>/dev/null" | tr -d '\r' | head -1)
+      [ -n "$SAVED" ] && adb exec-out cat "$SAVED" > "$OUT/renc16bom-cs.bin" 2>/dev/null
+      CSMARK=$(python3 -c "import sys;d=open('$OUT/renc16bom-cs.bin','rb').read() if __import__('os').path.exists('$OUT/renc16bom-cs.bin') else b'';print(d.count('ZMbom16'.encode('utf-16-le')))" 2>/dev/null)
+      ROUTE="Ctrl+S"
+      if [ "${CSMARK:-0}" -lt 1 ]; then
+        ROUTE="Save As (Ctrl+S did not write: the restored tab has no access to its old file)"
+        adb shell input tap 400 700; sleep 1; cshift s; sleep 5; shot r16b-saveas
+        tapt r16bsa0 'renc16bom|Save as|File name' && { adb shell input keycombination $CTRL 29; sleep 1; txt "renc16bomout.txt"; sleep 1; }
+        tapt r16bsa1 '^SAVE$|^Save$' || tapt r16bsa2 '^SAVE$|^Save$'
+        sleep 5; texts r16bpost >/dev/null; shot r16b-saved
+        SAVED=$(adb shell "ls /sdcard/Download/renc16bomout.txt 2>/dev/null" | tr -d '\r' | head -1)
+        [ -n "$SAVED" ] || SAVED=$(adb shell "find /sdcard -name renc16bomout.txt 2>/dev/null" | tr -d '\r' | head -1)
+        [ -n "$SAVED" ] && adb exec-out cat "$SAVED" > "$OUT/renc16bom-out.bin" 2>/dev/null
+      else
+        cp "$OUT/renc16bom-cs.bin" "$OUT/renc16bom-out.bin" 2>/dev/null
+      fi
+      ENC16P2=$(ENCSTATUS "$OUT/r16bpost.xml" 2>/dev/null)
+      if [ ! -s "$OUT/renc16bom-out.bin" ]; then
+        resn R-ENC-16LE-BOM-AFTER-RESTORE "no saved file to measure after the restart (route: $ROUTE; ls of both paths empty)" "r16b-saved.png; $BBRE"
+      else
+        OUTB=$(measure "$OUT/renc16bom-out.bin" "ZMbom16" utf16le); OUTBRC=$?
+        if [ "$OUTBRC" = 2 ]; then
+          resn R-ENC-16LE-BOM-AFTER-RESTORE "the saved file could not be read back ($SAVED): $OUTB" "renc16bom-out.bin; $BBRE"
+        else
+          res R-ENC-16LE-BOM-AFTER-RESTORE "a tab restored from hot exit writes UTF-16LE with its BOM: the saved bytes start ff fe and hold the typed marker" $([ "$OUTBRC" = 0 ] && echo 1 || echo 0) "$OUTB; route: $ROUTE; $BBRE; status line after save (evidence only): $ENC16P2"
+        fi
+      fi
     fi
   fi
 fi
