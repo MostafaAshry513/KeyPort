@@ -54,6 +54,7 @@ when it is stale.
 | ACCEPT-TAB-LIVE | completion_ime_rows.sh | 135 | asserting | - | - |
 | ACCEPT-Z | accept_rows.sh | 174 | asserting | - | - |
 | ACCEPT-ZZ | accept_rows.sh | 202 | asserting | - | - |
+| AF-FIRSTOPEN | r03_tab_rows.sh | 121 | asserting | - | - |
 | ALL | run_f01_f22.sh | 526 | asserting | - | - |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 173 | asserting | - | BD3 |
 | AR-CARET-LAND | arabic_ime_rows.sh | 159 | asserting | - | ARX |
@@ -504,10 +505,10 @@ when it is stale.
 | R01B-TAIL | run_f01_f22.sh | 468 | asserting | - | - |
 | R01B-TRUNC | run_f01_f22.sh | 456 | asserting | - | - |
 | R01a | run_f01_f22.sh | 277 | asserting | - | - |
-| R03-DELOPEN | r03_tab_rows.sh | 132 | asserting | - | - |
-| R03-DELOPEN-SAY | r03_tab_rows.sh | 136 | manual | - | - |
-| R03-EXPAND | r03_tab_rows.sh | 117 | asserting | - | - |
-| R03-TABRENAME | r03_tab_rows.sh | 106 | asserting | - | - |
+| R03-DELOPEN | r03_tab_rows.sh | 174 | asserting | - | - |
+| R03-DELOPEN-SAY | r03_tab_rows.sh | 178 | manual | - | - |
+| R03-EXPAND | r03_tab_rows.sh | 159 | asserting | - | - |
+| R03-TABRENAME | r03_tab_rows.sh | 148 | asserting | - | - |
 | R04 | run_f01_f22.sh | 302 | asserting | - | - |
 | R05-CLOSE | run_f01_f22.sh | 169 | asserting | - | - |
 | R05-COPYMODE | run_f01_f22.sh | 167 | asserting | - | - |

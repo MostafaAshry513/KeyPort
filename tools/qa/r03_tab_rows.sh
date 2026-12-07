@@ -98,6 +98,30 @@ FGCHK=$(grep -o 'package="[^"]*"' "$OUT/fgchk.xml" 2>/dev/null | sort -u | tr '\
 # page instead of the picker: run 47853860214 had the app in front before the chord and every picker dump after it was
 # package="com.android.settings". The permission is granted here, as setup, so the row measures the folder flow rather
 # than the permission prompt. The rows and their expects are unchanged.
+# AF-FIRSTOPEN: the flow a new user actually meets, before any permission is granted. Fresh install, no all-files access,
+# press open folder: the app must either open the picker or say something that names all-files access and why it needs
+# it. A bare jump to Settings is a red - the person is dropped into a system screen with no explanation from the app.
+# Measured on run 47853860214: every picker dump after the chord was com.android.settings showing "Allow access to
+# manage all files", with nothing from the app in between.
+adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
+for i in 1 2 3; do tapt anr2 'Wait|Close app|OK' || break; sleep 2; done
+cshift o; sleep 8
+texts fo1 >/dev/null 2>&1
+FO1=$(grep -o 'package="[^"]*"' "$OUT/fo1.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+FO1T=$(grep -o 'text="[^"]*"' "$OUT/fo1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -6 | tr '\n' '|')
+FO1OK=0; FO1WHY="foreground ${FO1:-nothing}"
+case "$FO1" in
+  *app.keyport.ide*)
+    if printf '%s' "$FO1T" | grep -qi 'all files\|files access\|storage'; then FO1OK=1; FO1WHY="the app names all-files access itself: $FO1T"
+    else FO1WHY="the app is in front but its text does not name all-files access: $FO1T"; fi ;;
+  *documentsui*) FO1OK=1; FO1WHY="the picker opened with no permission granted: $FO1" ;;
+  *com.android.settings*) FO1WHY="a bare jump to Settings with nothing from the app: $FO1T" ;;
+esac
+res AF-FIRSTOPEN "opening a folder on a fresh install with no all-files access opens the picker or the app explains the permission (${FO1WHY})" $FO1OK "fo1.xml; foreground ${FO1:-none}"
+adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6
+
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 
