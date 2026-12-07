@@ -61,6 +61,14 @@ jobs:
       - name: Doc and row check
         run: python3 tools/qa/doc_rows_check.py --doc tools/qa/QA_MATRIX.md --scripts tools/qa --direction both
 
+      # The index names every row's LINE NUMBER, so a row edit that adds or removes a line above a row makes it stale
+      # while every other check stays green - and the red used to arrive as one line inside the doc check on a head
+      # that had already gone out. This regenerates the index and diffs it, so the red names the coordinates that
+      # moved and the fix in one line. tools/qa/index_stage.sh with no argument does the same and stages the file,
+      # which is what .githooks/pre-commit calls.
+      - name: ROW_INDEX is fresh
+        run: bash tools/qa/index_stage.sh --check
+
       # A dump that fails leaves the previous screen on the device, and forty-nine scripts used to read it as the current
       # one. The helper refuses that; this is its control - a failing command, a command that writes nothing, a stale
       # file that survives the delete, and a retry that succeeds - driven against a fake adb, so no device is needed.
