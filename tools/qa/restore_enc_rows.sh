@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # KeyPort QA driver v4.7b (adb on an emulator). Usage: run_f01_f22.sh app-debug.apk outdir
-# Each step starts from a fresh app state, asserts through the accessibility tree (uiautomator dump:
+# Each step starts from a fresh app state, asserts through the accessibility tree (a UI dump through the shared helper:
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -99,7 +99,9 @@ adb shell settings put global animator_duration_scale 0
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  # The coordinates this taps come from the shared helper: a bare dump here can return the screen from before the last
+  # action, and a tap on those coordinates is an action aimed at a screen that is no longer there.
+  dump "$1" >/dev/null || return 1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -110,7 +112,7 @@ for m in re.finditer(r'<node [^>]*>',x):
 sys.exit(1)
 PYX
 }
-fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; adb shell uiautomator dump /sdcard/fg.xml >/dev/null 2>&1; adb exec-out cat /sdcard/fg.xml 2>/dev/null | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fgsnap() { local x; { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; x=$(dump fgsnap) && printf '%s' "$x" | grep -o 'package="[^"]*"' | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
@@ -176,6 +178,7 @@ elif [ "$ENC0L" != "CP1252" ]; then
   resn R-ENC "not reached: the opened tab's status line does not name CP1252 (read '$ENC0S'), so this run is not testing a windows-1252 file" "see r0-sftp-open.png"
 else
   adb shell input tap 400 700; sleep 1; CE; txt "zz"; sleep 1
+  dump_row R-ENC
   shot r1-before-restart; texts r1 >/dev/null
   TYPED=$(grep -c 'zz' "$OUT/r1.xml")
   # Restart WITHOUT clearing data: prefs and the hot store are what restore reads.
@@ -257,6 +260,7 @@ if [ "$FIXRC" != 0 ]; then
   R16=0
 else
   saf_open "$LOCAL16" 4
+  dump_row R-ENC-16LE-OPEN
   shot r16-open; texts r16 >/dev/null
   R16TXT=$(grep -c 'R16 marker line' "$OUT/r16.xml")
   ENC16O=$(ENCSTATUS "$OUT/r16.xml"); O16L=${ENC16O%%|*}; O16E=${ENC16O##*|}
@@ -275,6 +279,7 @@ if [ "$R16" = 1 ]; then
   # Type the marker and PROVE it is in the buffer: hot exit does not store a clean local file, so a marker that never
   # landed means the restore under test never had anything to restore (run 47719812832 measured exactly that).
   adb shell input tap 400 700; sleep 1; CE; txt "ZMrenc16"; sleep 7
+  dump_row R-ENC-16LE-FILE-GONE
   texts r16pre >/dev/null; R16TYPED=$(grep -c 'ZMrenc16' "$OUT/r16pre.xml")
   if [ "$R16TYPED" -lt 1 ]; then
     adb shell input tap 540 1200; sleep 1; txt "ZMrenc16"; sleep 7
@@ -369,6 +374,7 @@ else
   fresh clear
   saf_open "$BOM16" 4
   dismiss_welcome r16b0 || { resn R-ENC-16LE-BOM-AFTER-RESTORE "not reached: the welcome overlay would not close after the clear, so nothing below was measured" "r16b0.xml"; BOMR=0; }
+  dump_row R-ENC-16LE-BOM-AFTER-RESTORE
   shot r16b-open; texts r16b >/dev/null
   BOMTXT=$(grep -c 'BOM row marker line' "$OUT/r16b.xml")
   ENC16B=$(ENCSTATUS "$OUT/r16b.xml"); B16L=${ENC16B%%|*}
