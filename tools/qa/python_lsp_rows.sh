@@ -201,11 +201,13 @@ ROWN=0; ROWPASS=0
 precond() { # id feature why
   echo "| $1 | $2 | PRECONDITION | $3 |" >> "$OUT/results.md"; echo "$1 PRECONDITION $3"; }
 
-row() { # id feature ok evidence  (LSP_OFF=1 inverts: the control build must fail every row)
+row() { # id feature ok evidence
   ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
-  if [ "${LSP_OFF:-0}" = 1 ]; then
-    if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: Python LSP off]" 0 "$4"; else res "$1-CTRL" "$2 [control build: Python LSP off]" 1 "$4"; fi
-  else res "$1" "$2" "$3" "$4"; fi
+  # No inversion under LSP_OFF. The rows used to flip their own verdicts on the control build, which made a
+  # mutation leg whose results.md was all PASS: the workflow's own red assertion could not see the mutation at
+  # all, and a green leg and a mutation leg looked identical in the artifact. The rows now go red on their own
+  # merits and PYCTL below asserts that every one of them did.
+  res "$1" "$2" "$3" "$4"
 }
 fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
@@ -407,7 +409,42 @@ row PY7 "cold start, then the first request is the hover: it answers (docstring 
 if [ "${LSP_OFF:-0}" = 1 ]; then
   CTRL_OK=1; [ "$ROWPASS" = 0 ] || CTRL_OK=0
   res PYCTL "control build (Python LSP off): all $ROWN F14 rows must go red (they passed: $ROWPASS)" $CTRL_OK \
-    "each row above is inverted; a row that still passes on this build cannot go red on the bug it claims to catch"
+    "a row that still passes on this build cannot go red on the bug it claims to catch"
 fi
 kill $LCPID 2>/dev/null
-echo; echo "results: $OUT/results.md"
+echo; cat "$OUT/results.md"; echo "results: $OUT/results.md"
+
+# THE SCRIPT GATES ITSELF. It used to end on an echo, so it exited 0 whatever the rows said: a run where seven
+# of eight rows measured nothing was indistinguishable from a run where eight passed, and the only thing that
+# could notice was the workflow's count - which is the wrong place, because it cannot see WHY a row was not a
+# PASS. The three verdicts that mean "nothing was measured" - NO-SIGNAL, INVALID and PRECONDITION - exit 2,
+# apart from a FAIL (exit 1) which means the behaviour is broken.
+# A failed PY0 is the one FAIL that explains all the others: the fixture never opened, so every row below it
+# measured a screen that was not there. Run 47715576660 was six red text rows from one broken precondition, read
+# as six product failures. PY0 red is a NO-SIGNAL for the leg, not a row verdict.
+if grep -q "^| PY0 |.*| FAIL |" "$OUT/results.md"; then
+  line="| PYSETUP | the fixture never opened through the SAF picker | NO-SIGNAL: PY0 failed, so every row below it measured nothing | py0.xml |"
+  echo "$line" >> "$OUT/results.md"; echo "$line"
+  echo "QA NO-SIGNAL: the fixture never opened; the seven rows below PY0 are not product findings on this build"
+  exit 2
+fi
+if grep -q "| FAIL |" "$OUT/results.md"; then
+  echo "QA FAIL rows:"; grep "| FAIL |" "$OUT/results.md"
+  # A mutation leg EXPECTS its rows to go red, and PYCTL above is the row that says all of them did. Exiting 1
+  # here would fail the control job on the result it asked for, so the guard decides which verdict is a failure:
+  # under LSP_OFF the leg passes only when PYCTL passed, which requires every row to have gone red.
+  if [ "${LSP_OFF:-0}" = 1 ]; then
+    if grep -q "| PYCTL | .* | PASS |" "$OUT/results.md"; then
+      echo "LSP_OFF=1: every F14 row went red on the control build, which is what this leg asks for"; exit 0
+    fi
+    echo "QA CONTROL FAILED: a row still passed on the LSP-off build, so it cannot go red on the bug it claims to catch"; exit 1
+  fi
+  exit 1
+fi
+bad=0
+if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
+if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
+if grep -q "| PRECONDITION |" "$OUT/results.md"; then echo "QA PRECONDITION rows (the row ran but its setup did not hold, so it measured nothing):"; grep "| PRECONDITION |" "$OUT/results.md"; bad=2; fi
+[ "$bad" = 0 ] || exit 2
+if ! grep -q "| PASS |" "$OUT/results.md"; then echo "QA INVALID: the run contains no PASS row"; exit 2; fi
+exit 0
