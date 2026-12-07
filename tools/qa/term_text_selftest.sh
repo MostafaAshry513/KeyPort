@@ -41,7 +41,9 @@ VISIBLE=$(python3 -c "print('\n'.join('keyport$ echo L%03d\nL%03d' % (i, i) for 
 TRANSCRIPT=$(python3 -c "print('\n'.join('L%03d' % i for i in range(1,201)))")
 
 echo "== node present: every row must pass =="
-chk "TXT0 the node carries text"                 1 "$(tt0_ok "$SCREEN")"
+chk "TXT0 the node carries the row's marker"      1 "$(tt0_ok "$SCREEN" TXT1OK1)"
+chk "TXT0 text but not this row's marker"        0 "$(tt0_ok "$SCREEN" TXT0OK9)"
+chk "TXT0 the marker only echoed, never printed" 0 "$(tt0_ok "$'keyport$ echo TXT0OK9'" TXT0OK9)"
 chk "TXT1 the marker appears as exactly one line" 1 "$(tt1_ok "$SCREEN" TXT1OK1)"
 chk "TXT2 three outputs, once each, in order"    1 "$(tt2_ok "$ORDERED" TXT2A TXT2B TXT2C)"
 chk "TXT3 clear: marker gone, prompt left"       1 "$(tt3_ok "$CLEARED" TXT3MARK)"
@@ -49,7 +51,7 @@ chk "TXT4 one print in the dump taken for it"     1 "$(tt4_ok "$KEYONCE")"
 chk "TXT5 visible region, not the transcript"    1 "$(tt5_ok "$VISIBLE" L200 L001)"
 
 echo "== node absent (tools/qa/mutations/terminal-text-off.patch): every text row must fail =="
-chk "TXT0 no text on the node"                   0 "$(tt0_ok "")"
+chk "TXT0 no text on the node"                   0 "$(tt0_ok "" TXT0OK9)"
 chk "TXT1 nothing to count"                      0 "$(tt1_ok "" TXT1OK1)"
 chk "TXT2 nothing to order"                      0 "$(tt2_ok "" TXT2A TXT2B TXT2C)"
 chk "TXT3 an empty screen is not a cleared one"  0 "$(tt3_ok "" TXT3MARK)"
