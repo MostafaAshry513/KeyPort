@@ -78,14 +78,18 @@ focus_tree() { cshift e; sleep 2; }        # Ctrl+Shift+E: sidebar + Focus.TREE
 # the system and brings the launcher up, which is what run 47875037394 measured - R03-DELOPEN's dump found
 # mCurrentFocus=NexusLauncherActivity and the prompt was never up. So the app is put in front and verified before the
 # key, and verified again after it, and the focused window is recorded as the row's evidence.
-fgwin()  { adb shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus='; }
+# The first `mCurrentFocus=` line in dumpsys window is not the app's: run 47876681026 read the launcher there while
+# TABRENAME and EXPAND in the same run were passing against the app's own tree. So the test is membership - does any
+# focus line name the package - and the evidence prints the app's line when there is one.
+fgwin()  { adb shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' | grep "$PKG" | tail -1 \
+             || adb shell dumpsys window 2>/dev/null | grep 'mCurrentFocus=' | tail -1; }
+fgalive() { adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus=.*$PKG"; }
 fgapp()  { local i w
   for i in 1 2 3 4 5; do
-    w=$(fgwin)
-    case "$w" in *$PKG*) printf '%s' "$w"; return 0;; esac
+    if fgalive; then printf '%s' "$(fgwin)"; return 0; fi
     adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
   done
-  printf '%s' "$w"; return 1; }
+  printf '%s' "$(fgwin)"; return 1; }
 tree_home() { fgapp >/dev/null || true; key home; sleep 1; fgapp >/dev/null || true; }
 clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
 ondisk()   { [ -n "$(adb shell "[ -e '$1' ] && echo 1" 2>/dev/null)" ] && echo 1 || echo 0; }
@@ -130,7 +134,7 @@ for i in 1 2 3; do tapt anr2 'Wait|Close app|OK' || break; sleep 2; done
 cshift o; sleep 8
 texts fo1 >/dev/null 2>&1
 FO1=$(grep -o 'package="[^"]*"' "$OUT/fo1.xml" 2>/dev/null | sort -u | tr '\n' ' ')
-FO1T=$(grep -o 'text="[^"]*"' "$OUT/fo1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -6 | tr '\n' '|')
+FO1T=$(grep -o 'text="[^"]*"' "$OUT/fo1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$' | head -6 | tr '\n' ' ' | tr '|' '/')
 FO1OK=0; FO1WHY="foreground ${FO1:-nothing}"
 case "$FO1" in
   *app.keyport.ide*)
@@ -150,14 +154,15 @@ UID_APP=$(adb shell dumpsys package $PKG 2>/dev/null | grep -m1 -o 'userId=[0-9]
 MARK=$(wc -l < "$OUT/logcat-full.txt")
 FO2OK=0
 for _fo in 1 2 3; do
-  tapt fo1a '^Documents$'; sleep 2; tapt fo1b '^kptree$'; sleep 2; tapt fo1c 'USE THIS FOLDER|Use this folder'; sleep 4
+  tapt fo1a '^Documents$'; sleep 2; tapt fo1b '^kptree$'; sleep 2; tapt fo1c 'USE THIS FOLDER|Use this folder'; sleep 3
+  tapt fo1d '^ALLOW$|^Allow$'; sleep 4
   texts fo2 >/dev/null 2>&1
   grep -q 'Allow all files access' "$OUT/fo2.xml" && break
   cshift o; sleep 6
 done
 FO2=$(grep -o 'package="[^"]*"' "$OUT/fo2.xml" 2>/dev/null | sort -u | tr '\n' ' ')
 FO2L=$(grep -o 'text="[^"]*"' "$OUT/fo2.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -v '^$')
-FO2T=$(printf '%s' "$FO2L" | tr '\n' '|')
+FO2T=$(printf '%s' "$FO2L" | tr '\n' ' ' | tr '|' '/')
 SAY=0
 printf '%s' "$FO2L" | grep -qi 'all files access' && SAY=$((SAY+1))
 printf '%s' "$FO2L" | grep -qi 'read and write' && SAY=$((SAY+1))
