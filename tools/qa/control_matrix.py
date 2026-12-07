@@ -42,12 +42,20 @@ ENTRIES = [
     # the corrected spelling has to be pinned to the re-cut ref, or a name mismatch
     # will look like a row that stopped existing.
     ('python_lsp_rows.sh', 'tools/qa/mutations/python-lsp-off.patch', 'LSP_OFF=1', '', '', 'red:1'),
+    # red:1 is a floor, not an equality: the mutation reds at least one row and the leg still measures
+    # something. What a floor cannot say is which row, so each of these two states the row it is MEANT to
+    # red as intent rather than as an assertion - the run reports the actual red set beside it, and a
+    # difference is a finding about the mutation, not a reason to loosen the expect. On 19311eb17 the
+    # shapes were already wrong in a way that matters: rename-half redded none of its own rows, and
+    # format-reflow redded PY4C, which is the control for rename and has nothing to do with formatting.
     ('python_lsp_rows.sh', 'tools/qa/mutations/rename-half.patch', '',
-     'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists',
-     'kp-dev-e-f14-rows-seam-recut'),
+     'the mutation changes what PY4 and PY4C measure; no row is inverted, so no guard exists. MEANT TO RED: '
+     'PY4, the row that asserts the saved file holds greet x0 and welcome x3 (intent, not assertion)',
+     'kp-dev-e-f14-rows-seam-recut', 'red:1'),
     ('python_lsp_rows.sh', 'tools/qa/mutations/format-reflow.patch', '',
-     'the mutation changes what PY6C measures; no row is inverted, so no guard exists',
-     'kp-dev-e-f14-rows-seam-recut'),
+     'the mutation changes what PY6C measures; no row is inverted, so no guard exists. MEANT TO RED: PY6 or '
+     'PY6C, the rows that measure formatting (intent, not assertion)',
+     'kp-dev-e-f14-rows-seam-recut', 'red:1'),
     ('r05_copy_rows.sh', '', '', '', '', 'green:1'),
     ('r05_copy_rows.sh', 'tools/qa/mutations/term-copy-off.patch', 'COPY_OFF=1', '', '', 'red:1'),
     # The named form, and the reason it exists: a count cannot say that R03-DELOPEN-SAY is a MANUAL row. green:3
