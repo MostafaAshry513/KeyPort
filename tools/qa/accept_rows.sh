@@ -257,6 +257,21 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     echo "| ACCEPT-FILE-FOO-DOT | the foo. line above ESC's newline still reads exactly 'foo.' | NO-SIGNAL | ESC is not in this shard (SHARD_ROWS='${SHARD_ROWS:-}'), so nothing typed the foo. line and no text was read: this row measures nothing here and is not a pass |" >> "$OUT/results.md"
     echo "ACCEPT-FILE-FOO-DOT NO-SIGNAL"
   fi
+  # ACCEPT-FILE-NO-SUBJECT: a verdict on the counts this shard could not measure. Every conditional count above is
+  # expected to be 0 when its row is absent, so a 0 there is absence rather than evidence. This row names each one
+  # of them, and it exists only when at least one was not measured: a shard that ran all six subjects gets no row
+  # at all, rather than a green row that says nothing.
+  NOSUBJ=""
+  want Z || NOSUBJ="$NOSUBJ z-line"
+  [ "$XNA" -ge 1 ] || NOSUBJ="$NOSUBJ foo.alpha"
+  want FUZZY || NOSUBJ="$NOSUBJ foo.beta"
+  want ZZ || NOSUBJ="$NOSUBJ foo.zz"
+  want TAB || NOSUBJ="$NOSUBJ foo.zz+indent"
+  want MIDO || NOSUBJ="$NOSUBJ foo.betaalpha"
+  if [ -n "$NOSUBJ" ]; then
+    echo "| ACCEPT-FILE-NO-SUBJECT | the line texts ACCEPT-FILE could not measure in this shard | NO-SIGNAL | not measured in this run:${NOSUBJ}. Each of these is expected 0 when its row is absent, so its 0 above is absence and not evidence; this row cannot be read as a pass |" >> "$OUT/results.md"
+    echo "ACCEPT-FILE-NO-SUBJECT NO-SIGNAL"
+  fi
   fi
 fi
 

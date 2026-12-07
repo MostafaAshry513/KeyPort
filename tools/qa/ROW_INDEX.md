@@ -36,10 +36,10 @@ when it is stale.
 | ACCEPT-MID | accept_rows.sh | 222 | asserting | - | - |
 | ACCEPT-MID-OTHER | accept_rows.sh | 238 | asserting | - | - |
 | ACCEPT-NEG | completion_ime_rows.sh | 119 | asserting | - | - |
-| ACCEPT-PY | accept_rows.sh | 281 | asserting | - | PYL2 |
-| ACCEPT-PY-OK | accept_rows.sh | 292 | asserting | - | PYK2 |
+| ACCEPT-PY | accept_rows.sh | 296 | asserting | - | PYL2 |
+| ACCEPT-PY-OK | accept_rows.sh | 307 | asserting | - | PYK2 |
 | ACCEPT-PY-OK-FLIP | merged_flip_rows.sh | 136 | asserting | - | PF3 |
-| ACCEPT-PY-Z | accept_rows.sh | 301 | asserting | - | PYK2 |
+| ACCEPT-PY-Z | accept_rows.sh | 316 | asserting | - | PYK2 |
 | ACCEPT-RESTART | accept_rows.sh | 146 | asserting | - | - |
 | ACCEPT-ROTATE-POPUP | merged_flip_rows.sh | 209 | manual | - | - |
 | ACCEPT-ROTATE-POPUP-RETRIGGER | merged_flip_rows.sh | 257 | asserting | - | FM1 |
