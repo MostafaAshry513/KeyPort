@@ -82,6 +82,18 @@ D=/sdcard/Documents/kptree
 adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
 for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
+# The all-files prompt on a fresh install can land the runner in Settings' "All files access" page, where Ctrl+Shift+O
+# does nothing and the picker never opens. The first device run of this row failed exactly there: every dump it took
+# was package="com.android.settings" showing "Allow access to manage all files". Dismiss the prompt, and if Settings is
+# in front, come back to the app, before the picker steps. The rows and their expects are unchanged.
+for i in 1 2 3; do
+  texts af >/dev/null 2>&1
+  if grep -q 'Allow all files access?' "$OUT/af.xml"; then tapt afn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$'; sleep 2; fi
+  texts fg >/dev/null 2>&1
+  if grep -q 'package="com.android.settings"' "$OUT/fg.xml"; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; fi
+done
+texts fgchk >/dev/null 2>&1
+FGCHK=$(grep -o 'package="[^"]*"' "$OUT/fgchk.xml" 2>/dev/null | sort -u | tr '\n' ' ')
 
 for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
@@ -89,7 +101,7 @@ for try in 1 2 3; do
   tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'kptree' "$OUT/openchk.xml" && break
 done
-grep -q 'kptree' "$OUT/openchk.xml" || { echo '| R03-OPEN | open kptree via SAF picker | FAIL | folder never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+grep -q 'kptree' "$OUT/openchk.xml" || { echo "| R03-OPEN | open kptree via SAF picker | FAIL | folder never opened; foreground before the picker steps: ${FGCHK:-no dump}" >> "$OUT/results.md"; kill $LCPID; exit 1; }
 
 # ===== R03-TABRENAME: F2 on an open file updates the tab =====
 focus_tree; key home; key j; sleep 1                 # rows: 0 da (dir), 1 fa.txt
