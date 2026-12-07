@@ -53,11 +53,30 @@ class GitRemote(private val exec: (String) -> String) {
     fun commitStaged(dir: String, msg: String) = git(dir, "commit -m ${q(msg)}")
     fun stagedDiff(dir: String, path: String) = git(dir, "diff --cached --no-color -U3 -- ${q(path)}")
     /** [notInHead]: file is new (untracked, or staged but never committed): unstage it if needed, then delete it. */
+    /**
+     * Discard the hunks at [indices] of the file's unstaged diff, and only those: the other changes in the file stay
+     * in the working tree. The indices are the ones [unstagedHunks] reports for the same file at the same moment, and
+     * the patch is cut from the same `-U0` diff those indices are numbered on, exactly as [stageHunks] does.
+     *
+     * `git apply -R` without `--cached` changes the working tree and leaves the index alone, which is what discarding
+     * means: the change is gone from the file, and a staged copy of it would still be committed.
+     */
+    fun discardHunks(dir: String, path: String, indices: Set<Int>): String {
+        val patch = GitPatch.select(gitOut(dir, "diff --no-color -U0 -- ${q(path)}"), indices)
+        return if (patch.isEmpty()) "no hunk $indices in $path" else applyToTree(dir, patch)
+    }
+
     fun discard(dir: String, path: String, notInHead: Boolean) =
         if (notInHead) git(dir, "rm -f -q --cached -- ${q(path)}; git -C ${q(dir)} clean -f -q -- ${q(path)}")
         else git(dir, "checkout HEAD -- ${q(path)}")
+    /**
+     * Every local and remote branch, the current one first.
+     *
+     * `for-each-ref` with `%1f`, not `branch --format` with `%x1f`: `git branch --format` does not expand `%x1f`, it
+     * prints the literal text, so splitting on 0x1F yields one field and the list comes back empty with no error.
+     */
     fun branches(dir: String): List<GitBranch> =
-        GitParse.parseBranches(gitOut(dir, "branch -a --format=%(HEAD)%x1f%(refname:short)"))
+        GitParse.parseBranches(gitOut(dir, "for-each-ref --format='%(HEAD)%1f%(refname:short)' refs/heads refs/remotes"))
     fun checkout(dir: String, name: String) = git(dir, "checkout ${q(name)}")
     fun checkoutTrack(dir: String, remoteName: String) = git(dir, "checkout --track ${q(remoteName)}")
     fun createBranch(dir: String, name: String) = git(dir, "checkout -b ${q(name)}")
@@ -70,6 +89,85 @@ class GitRemote(private val exec: (String) -> String) {
     fun stashPop(dir: String) = git(dir, "stash pop")
     fun hunks(dir: String, path: String): List<GitHunk> =
         GitParse.parseHunks(gitOut(dir, "diff HEAD --no-color -U0 -- ${q(path)}"))
+
+    /**
+     * Stage the hunks at [indices] of the file's unstaged diff, and only those: the diff is cut to the chosen hunks
+     * and applied to the index, so the other hunks stay in the working tree. The indices are the ones [hunks] reports
+     * for the same file at the same moment, so the caller has to re-read the diff after every stage or unstage.
+     *
+     * The patch is cut from `-U0`, the same diff the indices are numbered on. Cutting it from `-U3` would merge two
+     * changes a few lines apart into one hunk, so index 0 would be both of them and the commit would take a change
+     * nobody chose. A `-U0` patch only applies with `--unidiff-zero`, which is why [applyToIndex] passes it.
+     */
+    fun stageHunks(dir: String, path: String, indices: Set<Int>): String {
+        val patch = GitPatch.select(git(dir, "diff --no-color -U0 -- ${q(path)}"), indices)
+        return if (patch.isEmpty()) "no hunk $indices in $path" else applyToIndex(dir, patch, reverse = false)
+    }
+
+    /** Unstage the hunks at [indices] of the file's staged diff, leaving the rest of the index as it was. */
+    fun unstageHunks(dir: String, path: String, indices: Set<Int>): String {
+        val patch = GitPatch.select(git(dir, "diff --cached --no-color -U0 -- ${q(path)}"), indices)
+        return if (patch.isEmpty()) "no staged hunk $indices in $path" else applyToIndex(dir, patch, reverse = true)
+    }
+
+    /**
+     * The text the index holds for [path] - what a commit would take right now - or null when git has no entry for
+     * it (an untracked file, or a path never added). A trailing `echo` carries the exit code, because `git show`
+     * prints nothing at all for a missing entry and an empty string would read as an empty file.
+     */
+    fun indexText(dir: String, path: String): String? {
+        val r = exec("git -C ${q(dir)} show ${q(":$path")} 2>/dev/null; echo KPRC=$?")
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return null
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        return if (code == "0") r.substring(0, i) else null
+    }
+
+    /**
+     * Feeds a patch to `git apply --cached`, which changes the index and never the working tree.
+     *
+     * [patch] must end with a newline: `printf '%s'` does not add one, and git rejects a patch whose last line is
+     * unterminated with "patch fragment without header" or "corrupt patch". The strings from [GitPatch] carry it.
+     *
+     * `--unidiff-zero` is required because the patch carries no context lines: without it git refuses a `-U0` hunk
+     * ("patch does not apply") even though the text matches.
+     */
+    private fun applyToIndex(dir: String, patch: String, reverse: Boolean): String {
+        // stdout only, with the exit status on its own marker. `git apply` prints nothing at all when it succeeds, so
+        // with `2>&1` a success whose only output is a warning ("unable to access .../.config/git/attributes") hands
+        // the pane footer that warning as its first line - and the footer shows git's first line instead of "staged".
+        // The reader of this string is a person: a warning where the outcome belongs takes the confirmation away.
+        return markerOut(exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --cached --unidiff-zero --whitespace=nowarn ${if (reverse) "-R " else ""}- 2>/dev/null; echo KPRC=$?"), "git apply")
+    }
+
+    /** Reverse-applies [patch] to the working tree, leaving the index as it is. */
+    private fun applyToTree(dir: String, patch: String): String =
+        markerOut(exec("printf '%s' ${q(patch)} | git -C ${q(dir)} apply --unidiff-zero --whitespace=nowarn -R - 2>/dev/null; echo KPRC=$?"), "git apply")
+
+    /**
+     * The command's stdout, or its own words when it failed. The exit status arrives on a marker of its own because
+     * `git apply` prints nothing when it succeeds: with stderr folded in, a success whose only output was a warning
+     * would hand the caller that warning in place of the outcome, and an empty string cannot be told from a failure.
+     */
+    private fun markerOut(r: String, what: String): String {
+        val i = r.lastIndexOf("KPRC=")
+        if (i < 0) return r.trim()
+        val code = r.substring(i + 5).trim().takeWhile { it.isDigit() }
+        val out = r.substring(0, i).trim()
+        if (code != "0") throw IllegalStateException(out.ifEmpty { "$what exited ${code.ifEmpty { "?" }}" })
+        return out
+    }
+
+    /**
+     * The hunks the working tree has and the index does not: what [stageHunks] numbers. [hunks] is the diff against
+     * HEAD, which is what the pane draws, and the two differ as soon as a file is partly staged.
+     */
+    fun unstagedHunks(dir: String, path: String): List<GitHunk> =
+        GitParse.parseHunks(gitOut(dir, "diff --no-color -U0 -- ${q(path)}"))
+
+    /** The hunks the index holds for [path], in the same shape as [hunks]. */
+    fun stagedHunks(dir: String, path: String): List<GitHunk> =
+        GitParse.parseHunks(gitOut(dir, "diff --cached --no-color -U0 -- ${q(path)}"))
     fun blameLine(dir: String, path: String, line: Int): GitBlame? =
         GitParse.parseBlame(gitOut(dir, "blame --porcelain -L $line,$line -- ${q(path)}"))
 
