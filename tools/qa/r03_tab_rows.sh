@@ -94,6 +94,12 @@ for i in 1 2 3; do
 done
 texts fgchk >/dev/null 2>&1
 FGCHK=$(grep -o 'package="[^"]*"' "$OUT/fgchk.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+# Opening a folder asks for all-files access, and on a fresh install that request lands on Settings' "All files access"
+# page instead of the picker: run 47853860214 had the app in front before the chord and every picker dump after it was
+# package="com.android.settings". The permission is granted here, as setup, so the row measures the folder flow rather
+# than the permission prompt. The rows and their expects are unchanged.
+adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 
 for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done
