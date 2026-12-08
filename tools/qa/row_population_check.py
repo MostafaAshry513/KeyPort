@@ -290,6 +290,8 @@ def check_index(script, results, excepted=None):
     extra = sorted(written - set(declared))
     print('row population: %d of %d row ids the index declares have a row in %s'
           % (len(declared & written), len(declared), results))
+    print('  declared by: the index (doc_rows_check on this script), %d id(s); %d written that the index does not carry'
+          % (len(declared), len(written - set(declared))))
     if extra:
         print('  note %d row id(s) written that the index does not carry: %s' % (len(extra), ', '.join(extra[:12])))
     if missing:
@@ -392,8 +394,10 @@ def self_test():
     fixture = '''#!/usr/bin/env bash
 res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
 resm() { echo "| $1 | x | MANUAL | e |" >> "$OUT/results.md"; }
+resn() { echo "| $1 | x | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; }
 note() { echo "not a ledger"; }
 # res COMMENTED "a commented-out declaration is not a declaration"
+alive() { true; }   # one failed probe is not a death certificate, and resn turns that into FAIL
 res A1 "one"
 T=$(x); res A2 "two"
 resm A3 "three"
@@ -414,6 +418,8 @@ res "$DYN" "not a literal id"
     head = '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
     run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n', 0,
         'a ledger that matches its declarations, including the resm row, the inline call site and a lowercase id')
+    run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n', 0,
+        'a trailing comment that names an emitter declares nothing: "resn turns" in a comment is not a row called turns')
     run(head + '| A1 | f | PASS | e |\n| A2 | f | PASS | e |\n| A3 | f | MANUAL | e |\n', 1,
         'a lowercase declared row missing from the ledger is a defect (a pattern that cannot see it would say 0)')
     run(head + '| A1 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n', 1,
@@ -643,7 +649,11 @@ def main(argv):
         return 2
     defects, nd, ne, dynamic, cond = check(script, results)
     for n, name in dynamic:
-        print('  note %s:%d: %s call site with a non-literal row id, not checkable' % (script, n, name))
+        print('  note %s:%d: %s call site with a non-literal row id, skipped as dynamic, not checkable' % (script, n, name))
+    # WHERE THE DECLARATIONS CAME FROM, so a reader can tell a phantom from a gap: every id in this path is a literal at
+    # an emitter call site, and the dynamic call sites are named above rather than counted as unknown ids.
+    print('  declared by: %d literal call site(s) in %s; %d dynamic call site(s) skipped by name'
+          % (nd, os.path.basename(script), len(dynamic)))
     print('row population: %d declared, %d emitted, %d conditional (named by the script: %s), %d defect(s)'
           % (nd, ne, len(cond), ', '.join(cond) if cond else 'none', len(defects)))
     for d in defects:
