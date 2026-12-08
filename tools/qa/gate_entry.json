@@ -3,14 +3,14 @@
   "entries": [
     {
       "script": "gate_walk.sh",
-      "basis": "gate",
+      "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 47805820304,
-      "build_run": 47802624156,
-      "date": "2026-12-07",
-      "script_sha256": "2fe649fdfb7c1adc4ee4be5477c6179998f02b6458cdf7c07a33e4045ee0b7c0",
-      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
+      "passing_run": 48011679683,
+      "build_run": 47963922605,
+      "date": "2026-12-08",
+      "script_sha256": "5d3d0354ca09784b527b42171b543134b974d4bb7ac55d33adee668d2e95fbb2",
+      "run_commit": "c0e5f1e2746b41381173da4d1a53ee109e94d178"
     },
     {
       "script": "gap_rows.sh",
@@ -50,11 +50,11 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 47971722737,
+      "passing_run": 47996636677,
       "build_run": 47963922605,
       "date": "2026-12-08",
-      "script_sha256": "405698de6c09ebaa0df510fbcb8eccadd11295c317e8d8b2cad3d5c7539609f5",
-      "run_commit": "872b8f1ee31f5feb3de85e2ae847e05694c66c6e"
+      "script_sha256": "31276a478eca3859a6804ab8c5479d3f8fd6a99e7e4a2662be155d8ad76c22de",
+      "run_commit": "0779f04bcdd102177293f95603b07e125545428c"
     },
     {
       "script": "merged_flip_rows.sh",
