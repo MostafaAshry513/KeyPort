@@ -411,7 +411,11 @@ jobs:
           # numbers, exactly as 78 and 468 were checked on the tree that measured them.
           # 80 IS MEASURED ON THE TREE, NOT DERIVED: the run that lands the save guard's hash reports 80 classes,
           # main's 79 plus SaveGuardTest, and 482 tests, main's 473 plus that class's nine.
-          EXPECTED_CLASSES = 80
+          # 81 AND 490 ARE MAIN'S 80 AND 482 PLUS ONE NEW CLASS AND ITS EIGHT METHODS: LanguageNameTest, which holds
+          # the status line's name for a document as strings because the device row can only see the rendered line.
+          # Population: main's numbers are the ones this file already states, and the eight is the @Test count in
+          # app/src/test/kotlin/app/keyport/ide/LanguageNameTest.kt. The first build on this tree is the check on both.
+          EXPECTED_CLASSES = 81
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 468 IS MEASURED TOO, by the same run: it reported 468 tests. The number this line carried
           # before the rebase, 465, was derived as 460 plus the five methods HotMetaEncTest declared, and it went stale
@@ -439,7 +443,7 @@ jobs:
           # so S8Test.retryStopsOnSuccessAndGivesUp went with it. Population: CENSUS.txt of run 47843068940 on d7142dc
           # reported tests_reported=482 tests_expected=483, and a count of <testcase> across the 80 result XMLs in that
           # run's unit-test-reports artifact is 482. Classes unchanged at 80: S8Test.kt still exists.
-          EXPECTED_TESTS = 482
+          EXPECTED_TESTS = 490
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
