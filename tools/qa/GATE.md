@@ -366,6 +366,23 @@ would be met for the host's reason.
 
 The general form: when the instrument is missing, report the instrument. A verdict needs rows that all ran.
 
+Four shapes of one failure have now been paid for in one night, and they are the same family - a check whose subject
+it cannot reach. A selector matching a verdict cell no emitter writes (the allowance loop that read a column the
+aggregate never filled). A check iterating over nothing and reporting success (a rule loop over an empty set). A
+parser that only starts at a heading its producer never emits (`aggregate_counts.py` reading an aggregate table the
+aggregate job never headed). And a row whose evidence file cannot contain the failure it is meant to report: apk-static
+counted only `apk-check.txt`, so a red converter step would have printed PASS in the aggregate, and a missing
+`converter-check.txt` counted as zero FAIL rather than one. When a row reads an evidence file, the question to ask is
+whether that file could ever hold the failure - not whether the row passed.
+
+## 22b. A run's subject is read from its own prep log, never from the dispatch order
+Two qa-multi dispatches fired back to back are not created in the order they were sent: on 2026-12-08 two runs
+dispatched seconds apart came back as #87 and #88 with the subjects the other way round, and the first report of them
+had the ids swapped. A run id is not a label. So every run's subject is read from its own prep log's `SCRIPTS:` line,
+and every gate entry is written from that line - `passing_run` is taken from the log that names the script, not from the
+order the dispatches left. The same rule one level up is why `product_tree` exists: a pass attached to the wrong
+subject is a false certification whether the subject is the script or the app.
+
 ## 23. A row proves it is on the subject before it measures
 `openfix` pushes a fixture and opens it, and the app can answer that open by focusing a tab it restored instead of
 reading the file. Run 47745004117: PY6C formatted PY6's 251-byte buffer while its own 141-byte fixture sat on disk, and
