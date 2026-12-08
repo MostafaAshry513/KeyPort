@@ -28,7 +28,27 @@ import argparse, json, os, re, sys
 ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 # A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
 # Anchoring at the start of the line missed 465 of the 975 declarations in this tree.
-DECL = re.compile(r"(?<![A-Za-z0-9_.$-])(?:resn|resm|res|row)\s+([A-Za-z0-9_.\-]+)")
+#
+# WHICH NAMES COUNT AS A DECLARATION IS READ FROM THE SCRIPT, NOT KEPT HERE. This was the four names
+# resn|resm|res|row, and a hand-kept list is right exactly as long as nobody adds a fifth writer. qa_touch.sh's
+# resl was that fifth writer for seven rows (LINK2-LINK7, LINK10): it only forwarded to res/resn, so it declared
+# nothing this reader could see, the ledger carried 75 rows for the script, this index carried 67, and W14's
+# "qa_touch:ok" certified the gap. row_population_check already derives the emitter set from the script bodies;
+# this reader asks it, so the index and the population check cannot disagree about what a declaration is.
+# The four names this reader knew before it could derive anything. They stay as a floor, not as the rule: an emitter
+# written inside a heredoc - bracket_rows.sh and arabic_ime_rows.sh both define res/resm/resn in a snippet they write
+# out and source at run time - cannot be derived from the script body, and the rows those files declare through them
+# are real (f19_pair.inc.sh's F19-CRLF and F19-LF, the MA rows). Deriving alone lost them, and direction 1 is what
+# said so: eleven doc ids with no row in any script. The derived set is the general rule; this floor keeps the rows a
+# static reader cannot reach.
+KNOWN_EMITTERS = {'res', 'resm', 'resn', 'row'}
+
+
+def decl_re(lines, path=None):
+    """The declaration pattern for one script: every function in it that can write a row, plus `row`."""
+    import row_population_check as _rpc        # no cycle: that module imports this one only inside a function
+    names = sorted(set(_rpc.emitter_names(lines, path)) | KNOWN_EMITTERS, key=len, reverse=True)
+    return re.compile(r"(?<![A-Za-z0-9_.$-])(?:%s)\s+([A-Za-z0-9_.\-]+)" % '|'.join(re.escape(n) for n in names))
 
 
 def code_position(line, pos):
@@ -181,6 +201,7 @@ def script_rows(root):
             rel = os.path.relpath(p, root)
             lines = open(p, errors='ignore').read().split('\n')
             hd = heredoc_ranges(lines)
+            decl = decl_re(lines, p)
 
             def generated(ln):
                 return any(a <= ln <= b for a, b in hd)
@@ -204,7 +225,7 @@ def script_rows(root):
             muts = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in MUT.finditer(l)]
             guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
             for ln, line in enumerate(lines, 1):
-                for m in DECL.finditer(line):
+                for m in decl.finditer(line):
                     if not code_position(line, m.start()):         # commented out, or inside a quoted string
                         continue
                     arg = m.group(1)
