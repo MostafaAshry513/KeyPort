@@ -445,7 +445,7 @@ jobs:
           # run's unit-test-reports artifact is 482. Classes unchanged at 80: S8Test.kt still exists.
           # 492 IS 490 PLUS THE TWO METHODS THAT PIN THE TRUNCATED TAB'S STATUS LINE: the full form and the compact form,
           # both asserted exactly, so an edit that drops one of the two numbers fails the build rather than the row.
-          EXPECTED_TESTS = 492
+          EXPECTED_TESTS = 493   # +1: the truncated-open seam test (statusNote reaches the status line)
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
