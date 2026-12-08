@@ -72,9 +72,12 @@ for i, v in enumerate(t):
 print("")
 PYX
 }
-folder_gate() { # $1 = row id, $2 = feature : 0 when the project folder opened, else NO-SIGNAL and 1
+folder_gate() { # $1 = row id, $2 = feature : 0 when the project is open, else NO-SIGNAL naming which way it failed, 1
   [ "$FOLDER_OK" = 1 ] && return 0
-  resn "$1" "$2" "the project folder never opened, so nothing below was measured (picker refusal nodes: $REF, see 93-folder.png)"
+  # The two ways this row can measure nothing are different findings: the OS refused the folder, or the picker never
+  # got there. A single "not open" would send the next reader to the app for a tap that missed.
+  if [ "${REF:-0}" -gt 0 ]; then why="the picker refused the folder (Can't use this folder)"; else why="the picker never reached the project and no refusal appeared either, so the taps missed"; fi
+  resn "$1" "$2" "the project never opened, so nothing below was measured - $why (refusal nodes: ${REF:-0}, project files in the tree: ${PROJ:-0}, see 93-folder.png)"
   return 1
 }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
@@ -106,9 +109,9 @@ res F01-CLEAN-START "clean start shows editor with status bar" $ok "status bar: 
 # report NO-SIGNAL naming the overlay instead of a verdict on their own feature.
 welcome_probe s01 && WOK=1 || WOK=0
 if [ "$WELCOME_SEEN" = 0 ]; then
-  resn F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (no overlay in the dump, nothing to close)"
+  resn F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (branch NO OVERLAY: the cleared start showed none, so the close path was never exercised - this row is not coverage for the precondition)"
 else
-  res F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (overlay seen, taps used: $WELCOME_TAPS)" $WOK "overlay seen: yes; taps used: $WELCOME_TAPS; nodes left: $(grep -c 'Don.t show this again' "$OUT/s01.xml")"
+  res F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (branch OVERLAY SEEN, taps used: $WELCOME_TAPS)" $WOK "branch: overlay seen; taps used: $WELCOME_TAPS; overlay nodes left: $(grep -c 'Don.t show this again' "$OUT/s01.xml")"
 fi
 logwait "KeyPort : python: runtime ready" 60; ok=$?; ok=$((1-ok))
 KP=$(grep -m1 'KeyPort : python: runtime ready' "$OUT/logcat-full.txt" | cut -c1-110)
@@ -550,8 +553,11 @@ tapt fo_b '^kpproj$' || true; sleep 1
 tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1
 tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5
 shot 93-folder; texts s93 >/dev/null
+# POSITIVE EVIDENCE, NOT THE ABSENCE OF A REFUSAL: the project counts as open only when its own files are in the tree.
+# No refusal and no files means the taps missed, which is a harness fact and must not be reported as the app failing.
 REF=$(grep -c "Can.t use this folder" "$OUT/s93.xml")
-FOLDER_OK=0; [ "$REF" = 0 ] && FOLDER_OK=1
+PROJ=$(grep -cE 'p5\.py|f\.py' "$OUT/s93.xml")
+FOLDER_OK=0; [ "$PROJ" -gt 0 ] && FOLDER_OK=1
 ctrl p; sleep 3; txt "p5"; sleep 2; shot 94-quickopen; texts s94 >/dev/null; QO=$(grep -c 'p5.py' $OUT/s94.xml)
 folder_gate F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" && res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
 key esc; cshift f; sleep 2; txt "hello"; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
