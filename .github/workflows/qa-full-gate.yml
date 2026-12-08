@@ -201,6 +201,12 @@ jobs:
             exit 1
           fi
 
+      # The population, compared against what the script declares: a short ledger is a red here too, so
+      # a gate member cannot be green over the rows it happened to reach.
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/${{ matrix.script }} --results split-out/results.md
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

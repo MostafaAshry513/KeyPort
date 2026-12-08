@@ -218,6 +218,8 @@ jobs:
             echo "this job is red because its rows are red: the row gate and the job colour agree"
             exit 1
           fi
+          # And the population: a job that wrote fewer rows than its script declares measured less than it claims.
+          python3 tools/qa/row_population_check.py --index --script tools/qa/${{ matrix.script }} --results split-out/results.md
 
   merge:
     needs: rows
