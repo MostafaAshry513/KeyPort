@@ -64,10 +64,14 @@ jobs:
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
   matrix:
     needs: build-guard
+    # A replay of two screens should cost two emulators. The screens input selects from the fixed matrix above rather
+    # than building one from an expression, because the expression functions a dispatch will accept are fewer than the
+    # ones the docs suggest: replace() is refused at parse time, and a workflow that will not parse is not a workflow.
+    if: contains(format(',{0},', inputs.screens || 'portrait411,phone360,narrow270,land411,land360,unfolded'), format(',{0},', matrix.screen))
     strategy:
       fail-fast: false
       matrix:
-        screen: ${{ fromJSON(format('["{0}"]', replace(inputs.screens || 'portrait411,phone360,narrow270,land411,land360,unfolded', ',', '","'))) }}
+        screen: [portrait411, phone360, narrow270, land411, land360, unfolded]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
