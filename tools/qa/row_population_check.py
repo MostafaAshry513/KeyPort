@@ -21,6 +21,11 @@ WHAT IT CHECKS
   The counts are printed with their population - declared, emitted, defects - so a check that read one row
   cannot look like a check that read twenty-one.
 
+WHAT IT CANNOT SEE
+  The index is generated from the same scripts, so a row deleted from a script and from ROW_INDEX.md in the same
+  commit leaves both sides agreeing on a smaller population. That shows up only as a coverage change in
+  QA_MATRIX.md and FEATURE_COVERAGE.md, not here.
+
 CHECKED
   The scripts whose ledgers are compared, by name. A script not in this list is reported as not checked, with the
   count - it is not silently skipped, because a population that quietly stops being checked is the same defect one
@@ -194,7 +199,8 @@ def check_index(script, results):
     The emitter-based check above is the strict one and it only knows a script whose own body writes the ledger: a
     script that emits through a sourced helper has no emitter here, and a wrapper like qa_touch.sh's resl hides its
     call sites. This mode asks the one parser that already answers "what rows does this script declare" - the same
-    one ROW_INDEX and the gate entries are built from - and compares that set with the ids in the ledger. Every
+    one ROW_INDEX and the gate entries are built from (the index is generated from the scripts, so a row deleted
+    from both agrees with itself - see WHAT IT CANNOT SEE) - and compares that set with the ids in the ledger. Every
     declared id must have a row: PASS, MANUAL, FAIL and NO-SIGNAL all count, because a row that measured nothing
     still says so. A row written that the index does not carry is printed and is not a failure by itself.
     """
