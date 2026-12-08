@@ -1,5 +1,5 @@
 {
-  "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which is what the entries written on 2026-12-07 record, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 so the entry certifies the file that is here. A row that cannot be driven on this image is recorded as deferred with the run that proved it and the reason. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output.",
+  "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output.",
   "entries": [
     {
       "script": "gate_walk.sh",
@@ -9,7 +9,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "2fe649fdfb7c1adc4ee4be5477c6179998f02b6458cdf7c07a33e4045ee0b7c0"
+      "script_sha256": "2fe649fdfb7c1adc4ee4be5477c6179998f02b6458cdf7c07a33e4045ee0b7c0",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "gap_rows.sh",
@@ -19,7 +20,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "39ca2142352491e4166ddf3cb32f97752464e00c4704d5978779dae7873c5f52"
+      "script_sha256": "9a2c43def8ae7de1788064ae3be436158c7930448a40f63ca282a323026420cd",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "bracket_rows.sh",
@@ -29,7 +31,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "eba0c0369f1507e17a3bfdb02ccfd9ad005502c80290a493250db82ee6605523"
+      "script_sha256": "eba0c0369f1507e17a3bfdb02ccfd9ad005502c80290a493250db82ee6605523",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "bar_clipboard_rows.sh",
@@ -39,7 +42,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "eb34f87be5b53e6871a91551a6f749801abac8fc28b5ecc90e4a640b7821d7d2"
+      "script_sha256": "eb34f87be5b53e6871a91551a6f749801abac8fc28b5ecc90e4a640b7821d7d2",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "pal_rail_rows.sh",
@@ -49,7 +53,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "bf43c11990e362acf79c5bbc2e2e48a40a101c9da0c2089964731dac7443192f"
+      "script_sha256": "bf43c11990e362acf79c5bbc2e2e48a40a101c9da0c2089964731dac7443192f",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "merged_flip_rows.sh",
@@ -59,7 +64,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "bc7ab4b973f3d84bce71666036eae2a705fed9437a4c03671b418a2e4483258c"
+      "script_sha256": "bc7ab4b973f3d84bce71666036eae2a705fed9437a4c03671b418a2e4483258c",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "completion_ime_rows.sh",
@@ -69,7 +75,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "02f0051f2aafbbe779fc940af67aff3736c5b484bfd94040610c4e757fcf3a24"
+      "script_sha256": "02f0051f2aafbbe779fc940af67aff3736c5b484bfd94040610c4e757fcf3a24",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "pty_rows.sh",
@@ -79,7 +86,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "87648d8af368cd2021e9d5ebb73fd527ee9ce146be820c62697a44ab6a027bec"
+      "script_sha256": "2a0be68dd28d65cd828831426febb60e83212a942a0eb2f167ea0f8f58376ce0",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "arabic_ime_rows.sh",
@@ -89,7 +97,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "55682f1c430bdd0a03d0ccf4e2fcab337eddf7c5fd277432f2011002c2ccfdef"
+      "script_sha256": "55682f1c430bdd0a03d0ccf4e2fcab337eddf7c5fd277432f2011002c2ccfdef",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "tablet_rows.sh",
@@ -99,7 +108,8 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "7b4045baed818666eb6eabd974af4921559c2b9ae15fe39e6eaff17847307b2c"
+      "script_sha256": "670d8e54c6ab5ba9b7f915174577325795186bffd37bc48e6768649439b8074c",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
     },
     {
       "script": "qa_touch.sh",
@@ -109,7 +119,19 @@
       "passing_run": 47805820304,
       "build_run": 47802624156,
       "date": "2026-12-07",
-      "script_sha256": "c2d324f9eccc932e25fdf34f6f8f3d572e4c9b2bf8be8730680a4d6a61f8ce2d"
+      "script_sha256": "3789e9628d68182dd99802ab363b18874acc57ab79cae69468c35ce7b900157f",
+      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
+    },
+    {
+      "script": "ime_overlay_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 47965617644,
+      "build_run": 47964681538,
+      "run_commit": "8d8e9856c50cb6d834ce6c328a2172775ffeed8f",
+      "date": "2026-12-08",
+      "script_sha256": "5398a4465f37bcc6efc7ea5b200535cd0742f32fc5d8f9a04e1f857e7a5fc037"
     }
   ]
 }
