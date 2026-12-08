@@ -9,6 +9,7 @@
 APK=$1; OUT=${2:-gate-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/frames.txt"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/welcome.sh"  # the one copy of the "is this still the start document" guard
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -207,9 +208,26 @@ if [ -z "$GATE_WALK_ONLY" ]; then
 # are green on their own on the same build and bytes - the scripts inherited a device whose grant was gone. So the
 # regression set runs first and the gap run, the one that changes device state, runs last.
 SCRIPTS=${GATE_SCRIPTS:-"qa_touch.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh"}
-REGRC=0; REGSUM=""; REGPOP=""
+# THE LOOP MEASURES THE SCRIPTS AT THE GEOMETRY THEIR ENTRIES CERTIFY. Every one of these scripts' entries is a
+# portrait claim at the emulator's own size, and this job runs at 2400x1080 density 420 because the walk sets it. Run
+# 47980280714 ran all eight here, in landscape, and got 12 FAIL rows that are 0 in the same scripts' solo runs on the
+# same build. So the emulator's own size and density are restored before every nested script, and the restore is
+# VERIFIED rather than assumed: a read-back that did not take is reported, never silently inherited. The clear and the
+# Welcome-tab read-back are here for the same reason - inside this job the scripts' own `fresh clear` did not wipe the
+# walk's dark theme or the previous script's document (pal_rail's own boot dump still showed darcula and sp.py with
+# 992 characters selected), so the reset this loop depends on is checked, not trusted.
+REGRC=0; REGSUM=""; REGPOP=""; RESETBAD=0; RESETSUM=""
 for s in $SCRIPTS; do
   [ -f "$(dirname "$0")/$s" ] || { REGSUM="$REGSUM $s:MISSING"; REGPOP="$REGPOP ${s%.sh}:NO-SCRIPT"; REGRC=1; continue; }
+  adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 2
+  RSZ=$(adb shell wm size | tr -d '\r\n'); RDN=$(adb shell wm density | tr -d '\r\n')
+  adb shell pm clear $PKG >/dev/null 2>&1
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
+  if WM=$(welcome_marker gwboot); then WEL="yes ($WM)"; else WEL=no; fi
+  case "$RSZ" in *Override*) RB="size not reset ($RSZ)";; *) RB="";; esac
+  case "$RDN" in *Override*) RB="$RB density not reset ($RDN)";; *) ;; esac
+  case "$WEL" in yes*) ;; *) RB="$RB the app did not come back on the Welcome tab after pm clear";; esac
+  if [ -n "$RB" ]; then RESETBAD=1; RESETSUM="$RESETSUM ${s%.sh}:$RB"; else RESETSUM="$RESETSUM ${s%.sh}:ok"; fi
   bash "$(dirname "$0")/$s" "$APK" "$OUT/reg-${s%.sh}" > "$OUT/reg-${s%.sh}.log" 2>&1; rc=$?
   P=$(grep -c '| PASS |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null); F=$(grep -c '| FAIL |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null)
   REGSUM="$REGSUM ${s%.sh}:${P:-0}/${F:-0}"
@@ -224,7 +242,7 @@ for s in $SCRIPTS; do
   fi
   reg_verdict "${F:-0}" "$rc" || REGRC=1
 done
-res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM), and every nested ledger carries every row its script declares (nested population:$REGPOP)" $([ "$REGRC" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log population-short.log"
+res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM), every nested ledger carries every row its script declares (nested population:$REGPOP), and each one started from the emulator's own geometry with a cleared app on the Welcome tab (reset per script:$RESETSUM)" $([ "$REGRC" = 0 ] && [ "$RESETBAD" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log population-short.log gwboot.xml"
 
 if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
   bash "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap" > "$OUT/gap.log" 2>&1; GRC=$?
