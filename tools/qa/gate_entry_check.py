@@ -25,6 +25,12 @@ WHAT AN ENTRY HAS TO CARRY, and why each field is there rather than trusting a r
                   the tree as well. Two failures, two messages: an entry whose hash is not the run's bytes is lying
                   about what ran; a tree whose file is not the certified bytes is about to run a script that has
                   never passed. An entry that does not name its subject cannot certify it.
+WHY THE ROWS RUN COMES FIRST, and not the gate. The gate's `rows` job declares `needs: [gate-entry, build-guard]`, so
+a gate run on a tree whose member bytes changed refuses to run a single row until the entries are updated - and the
+stale entries are exactly what that run was meant to re-certify. The gate therefore cannot supply its own
+re-certification: the evidence is a rows dispatch on the same bytes and the same build, and the gate run on that tree
+follows with the entries already in place. A later reader must not conclude the gate run came first.
+
   deferred        the other state: {row: "NO-SIGNAL", reason, run, review_by}, the run that proved the row cannot be
                   driven on this image. A FAIL is not proof a row cannot be driven - it is a row that measured
                   something and did not like it - so only a NO-SIGNAL row may be deferred, and it carries the date the
