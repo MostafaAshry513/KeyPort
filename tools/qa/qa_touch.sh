@@ -99,21 +99,24 @@ print(n)
 PYX
 }
 borderblue() { borderleft "$1" "$2" "$3"; }   # args: raw-name header-bottom header-left (right edge unused); banner-independent
-# resl: a LINK row that needs a linked second device. It writes its own row instead of delegating to res/resn: a
-# wrapper that only forwards is invisible to row_population_check's static reader, so the seven rows it emitted
-# (LINK2-LINK7, LINK10) were never declared, and W14's "qa_touch:ok" covered 67 of the 75 rows the ledger writes. The
-# verdicts are the same two the delegation produced - PASS/FAIL from res when the guard held, MANUAL (FAIL only when the
-# app died or crashed) with the evidence prefixed NO-SIGNAL when it did not.
-resl() { # id feature ok evidence
-  local r=PASS
-  if [ "$3" = 1 ]; then
-    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-    echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
-  else
+# resl: a LINK row, judged by the app's in-process loopback self-test. <marker> is how many times that area's ok
+# marker was logged after the mark, <ran> is how many self-test lines appeared at all, and qatouch_pred.link_verdict
+# turns the pair into the row's verdict: PASS when the marker is there, FAIL when the self-test ran and it is not,
+# MANUAL only when no self-test line appeared at all. It writes its own row rather than handing the verdict to
+# res/resn: a wrapper that only forwards is invisible to row_population_check, which is how seven rows went
+# undeclared until they were given emitters. There is no second device in this flow - the self-test runs both ends
+# inside one process - so the row no longer says there is one.
+resl() { # id feature marker ran evidence
+  local v r
+  v=$(link_verdict "$3" "$4")
+  if [ "$v" = MANUAL ]; then
     r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-    echo "| $1 | $2 (needs a linked second device) | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+    echo "| $1 | $2 | $r | NO-SIGNAL: $5 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; return
   fi
+  r=PASS; [ "$v" = PASS ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" "$3" "$4" "app not running; $5"; }
+  crashed && { r=FAIL; set -- "$1" "$2" "$3" "$4" "crash in logcat; $5"; }
+  echo "| $1 | $2 | $r | $5 |" >> "$OUT/results.md"; echo "$1 $r $5"
 }
 # resq: a row whose subject is outside the app's process - a package-manager query, a file on disk - so it is judged on
 # its own terms. res() would turn it FAIL when KeyPort is not running, which is a false red about a question the app was
@@ -605,24 +608,25 @@ key enter; sleep 20
 # in seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), and a count taken from it can
 # lose the very 'link-selftest ok' line it is counting. A row whose verdict is "this line exists" cannot read a
 # source that can evict it. $OUT/logcat-full.txt is the streaming capture and keeps everything.
+LKRAN=$(logcount 'link-selftest' "$LMARK")   # did the self-test run at all: the guard every LINK row shares
 LK=$(logcount 'link-selftest ok' "$LMARK")
 LK2=$(logcount 'link-share ok' "$LMARK")
 LK3=$(logcount 'link-multi ok' "$LMARK")
 { echo "--- link selftest"; grep -i 'link' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
-res LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" $([ "$LK" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-resl LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" $([ "$LK2" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-resl LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" $([ "$LK3" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK1 "pairing self-test: wrong code rejected, right code links, host streams a screen frame (loopback)" "$LK" "$LKRAN" "keyport-logcat.txt: link-selftest ok x$LK, link-selftest x$LKRAN"
+resl LINK2 "linked device drives the host's own terminal session in the host's project directory (echo marker + pwd)" "$LK2" "$LKRAN" "keyport-logcat.txt: link-share ok x$LK2, link-selftest x$LKRAN"
+resl LINK3 "room takes a second device; terminal-only refused project files, promoted to full it reads them (access enforced on host)" "$LK3" "$LKRAN" "keyport-logcat.txt: link-multi ok x$LK3, link-selftest x$LKRAN"
 LK4=$(logcount 'link-multi ok' "$LMARK")
 LK5=$(logcount 'link-crypto ok' "$LMARK")
 LK6=$(logcount 'link-revoke ok' "$LMARK")
 LK7=$(logcount 'link-lockout ok' "$LMARK")
-resl LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" $([ "$LK4" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-resl LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" $([ "$LK5" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
-resl LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" $([ "$LK6" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK4 "access changes apply to live sessions: promoted device reads files, demoted device refused again" "$LK4" "$LKRAN" "keyport-logcat.txt: link-multi ok x$LK4, link-selftest x$LKRAN"
+resl LINK5 "transport is protected: a wrong HMAC proof after pairing is rejected (no plain-TCP session)" "$LK5" "$LKRAN" "keyport-logcat.txt: link-crypto ok x$LK5, link-selftest x$LKRAN"
+resl LINK6 "kick revokes: the room code rotates and the kicked device cannot rejoin on the old code" "$LK6" "$LKRAN" "keyport-logcat.txt: link-revoke ok x$LK6, link-selftest x$LKRAN"
 LK10=$(logcount 'link-mirror ok' "$LMARK")
 adb pull /sdcard/Android/data/app.keyport.ide/files/link-mirror.jpg "$OUT/LINK10-guest-view.jpg" >/dev/null 2>&1
-resl LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" $([ "$LK10" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt LINK10-guest-view.jpg"
-resl LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" $([ "$LK7" -ge 1 ] && echo 1 || echo 0) "keyport-logcat.txt"
+resl LINK10 "Project mode: a promoted guest is told its level, receives a JPEG of the host window, its touch and key frames are accepted, demotion re-routes it to the terminal screen" "$LK10" "$LKRAN" "keyport-logcat.txt: link-mirror ok x$LK10, link-selftest x$LKRAN LINK10-guest-view.jpg"
+resl LINK7 "pairing is attempt-limited: five wrong codes lock new joins for a minute even with the right code" "$LK7" "$LKRAN" "keyport-logcat.txt: link-lockout ok x$LK7, link-selftest x$LKRAN"
 # ===== QP: quick open with a folder open and a query typed (screenshot for review) =====
 fresh; sleep 2
 ctrl p; sleep 1.5
