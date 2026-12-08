@@ -113,7 +113,15 @@ object Syntax {
         return extToScope[ext]
     }
 
-    fun languageName(scope: String?): String = when (scope) {
+    /** The extension the status line can name, or "" when the name has none: a dotfile is a name, not an extension. */
+    fun extOf(fileName: String?): String {
+        val n = fileName ?: return ""
+        val i = n.lastIndexOf('.')
+        if (i <= 0 || i == n.length - 1) return ""
+        return n.substring(i + 1).lowercase()
+    }
+
+    fun languageName(scope: String?, fileName: String? = null): String = when (scope) {
         "source.python" -> "Python"
         "source.kotlin" -> "Kotlin"
         "source.java" -> "Java"
@@ -133,7 +141,7 @@ object Syntax {
         "source.toml" -> "TOML"
         "source.sql" -> "SQL"
         "source.dockerfile" -> "Dockerfile"
-        else -> "Plain text"
+        else -> extOf(fileName).let { if (it.isEmpty()) "Plain text" else "Plain text, no grammar for .$it" }
     }
 
     fun language(scope: String?, filePath: String? = null, remoteClient: (() -> LspClient?)? = null, remoteUri: String? = null, remoteSync: ((String) -> Unit)? = null): Language {

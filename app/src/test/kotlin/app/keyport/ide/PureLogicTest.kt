@@ -102,6 +102,19 @@ class PureLogicTest {
         assertTrue(t.startsWith("Python   Ln 1, Col 1   darcula   Ctrl+P"))
     }
 
+    @Test fun statusLineNamesATruncatedTab() {
+        val t = StatusLine.text("Plain text", "Ln 1, Col 1", "", 0, false, true, true, null, "darcula", hint = false,
+            trunc = "read-only, first 2 of 13 MB")
+        assertTrue(t.startsWith("Plain text   Ln 1, Col 1   read-only, first 2 of 13 MB   darcula"))
+        assertFalse(t.contains("light mode"))
+        assertEquals(1, Regex("read-only").findAll(t).count())
+    }
+
+    @Test fun compactStatusLineNamesATruncatedTab() {
+        assertEquals("Plain text  Ln 1, Col 1  read-only, first 2 of 13 MB",
+            StatusLine.compact("", "", 0, false, true, null, trunc = "read-only, first 2 of 13 MB"))
+    }
+
     @Test fun statusLineOptionalParts() {
         val t = StatusLine.text("Go", "Ln 2, Col 3", "main > f", 2, true, true, false, "UTF-8", "ayu-dark", hint = false)
         assertEquals("Go   Ln 2, Col 3   main > f   2 problems   remote   read-only   UTF-8   ayu-dark   ", t)
