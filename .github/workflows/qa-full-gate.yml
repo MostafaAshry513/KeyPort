@@ -14,7 +14,20 @@ on:
         default: ''
 
 jobs:
+  # EVERY MEMBER HAS PASSED ONCE ON ITS OWN. IM-OVERLAY joined this gate at 6c9a77c and its first ever execution was
+  # inside the gate (run 47963927077), where it failed on a precondition and read as a product regression. A row with
+  # no prior pass has no baseline to regress from, so the gate refuses before it spends twelve emulators.
+  gate-entry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every script in this gate has a recorded passing run
+        run: |
+          python3 tools/qa/gate_entry_check.py --self-test
+          python3 tools/qa/gate_entry_check.py
+
   rows:
+    needs: gate-entry
     strategy:
       fail-fast: false
       matrix:
