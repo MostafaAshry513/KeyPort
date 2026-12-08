@@ -406,6 +406,32 @@ jobs:
           printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
           [ $BAD = 0 ]
+      # THE TABLE'S NUMBER, READ BY A FILE THAT DOES NOT TRUST IT. Every number in this gate's cert line comes from the
+      # table the step above wrote, and that table is shell arithmetic over greps: when its NO-CONTROL selector accepted
+      # either marker word it printed 4 NO-CONTROL / 0 NO-SIGNAL on a gate whose ledgers said 3 and 1, and that number
+      # travelled into a report before anyone opened a ledger. aggregate_counts.py reads the table's COLUMNS - not the
+      # verdict words in its evidence cells, which is how a token count reported 191 PASS and 42 MANUAL where the table
+      # said 185 and 37 - derives the same four columns from each job's own results.md through ledger_collect.parse_rows,
+      # and reds when the two disagree or when the table counts a job with no ledger. ALLOW is printed and labelled not
+      # row-derived: no ledger carries it, and guessing a rule for it is the defect the file exists to catch.
+      #
+      # ITS SELF-TEST RUNS HERE, not only on a desk: a new step in this job is the one change no earlier gate can
+      # certify, so the control has to be in the same log as the reading it certifies - the three shapes that beat a
+      # token count, a job counted with no ledger, the gate's own heading-less artifact, and --sabotage-tokens making
+      # the reader count words instead of columns so the control reds on the same fixture.
+      - name: The table's numbers are the ledgers' numbers
+        if: always()
+        run: |
+          python3 tools/qa/aggregate_counts.py --self-test
+          # THE READER HAS TO REACH ITS SUBJECT. aggregate_counts.py exits 1 with "no aggregate table ... nothing was
+          # counted" when it finds no table, so a missing or unreadable artifact is a red here rather than a silent
+          # pass - that is the exact failure that made this file unreadable against the real 48127541267 artifact, and
+          # it is asserted here rather than assumed.
+          if [ ! -s aggregate.md ]; then
+            echo "aggregate_counts: aggregate.md is missing or empty, so the aggregate step above wrote no table to check"
+            exit 1
+          fi
+          python3 tools/qa/aggregate_counts.py --merged aggregate.md --led res
       - uses: actions/upload-artifact@v4
         if: always()
         with:

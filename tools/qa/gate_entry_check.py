@@ -233,6 +233,26 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             problems.append("%s claims a full-gate pass, but it is not one of the eleven scripts that were passed "
                             "inside a full gate on 2026-12-07: a new member passes on a solo dispatch, and no date on "
                             "the entry changes that" % s)
+        # WHY A SOLO PASS IS ONE ROWS JOB, AND WHAT A FULL GATE WOULD HAVE TO CARRY TO CERTIFY A FIRST PASS.
+        # The entry's claim is "this script's rows pass on these bytes". A run whose job list holds one rows job can
+        # only be about this script: its colour is the script's, and a starved host or a failed artifact download shows
+        # up as that job going red, not as somebody else's job doing so. A full gate runs this script beside fifteen
+        # others, and its overall colour is a statement about the gate, not about this script - so a green gate is not
+        # evidence for any single member, which is exactly the blindness that made twelve identical certifications
+        # look like twelve independent ones.
+        # The gate route that does exist is deliberately narrower: basis "gate-same-rows" re-certifies an EXISTING
+        # entry when a full-gate run on new bytes declares the identical row id set and no row came back FAIL. It
+        # re-certifies; it cannot establish a first pass. For a gate run to establish one, four things would have to be
+        # true, and none of them is true today:
+        #   1. the ledger would name, per script, the rows job id, the script bytes and the product tree it ran on,
+        #      so an entry could cite the job rather than the run;
+        #   2. a rows job that failed for a harness reason would be distinguishable in that ledger from one that
+        #      failed on a row (the PRECONDITION and NO-SIGNAL rows are most of this, not all of it);
+        #   3. a cancelled or partially-run gate could not be read as a pass - the aggregate refuses an incomplete
+        #      job list, but nothing today refuses a gate whose rows jobs ran before the cancellation;
+        #   4. the entry would have to say basis "gate" for a script that is not in the legacy list, which is refused
+        #      on purpose: the eleven legacy entries are the ones written before this rule existed.
+        # Until all four hold, solo is the only basis that says what it means, and one rows job is what makes it so.
         if basis == "solo" and e.get("solo_jobs") != 1:
             problems.append("%s claims a solo pass but solo_jobs is %r: a solo pass is one rows job"
                             % (s, e.get("solo_jobs")))
