@@ -80,14 +80,14 @@
     },
     {
       "script": "pty_rows.sh",
-      "basis": "gate",
+      "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 47805820304,
-      "build_run": 47802624156,
-      "date": "2026-12-07",
-      "script_sha256": "2a0be68dd28d65cd828831426febb60e83212a942a0eb2f167ea0f8f58376ce0",
-      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
+      "passing_run": 47967502542,
+      "build_run": 47963922605,
+      "date": "2026-12-08",
+      "script_sha256": "87648d8af368cd2021e9d5ebb73fd527ee9ce146be820c62697a44ab6a027bec",
+      "run_commit": "2d8989a8bf374bcc23fc7e34c721c4f7e463ebeb"
     },
     {
       "script": "arabic_ime_rows.sh",
@@ -102,14 +102,14 @@
     },
     {
       "script": "tablet_rows.sh",
-      "basis": "gate",
+      "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 47805820304,
-      "build_run": 47802624156,
-      "date": "2026-12-07",
-      "script_sha256": "670d8e54c6ab5ba9b7f915174577325795186bffd37bc48e6768649439b8074c",
-      "run_commit": "d9c7401275292c53b2b62edbd020f6e0265c8364"
+      "passing_run": 47967505491,
+      "build_run": 47963922605,
+      "date": "2026-12-08",
+      "script_sha256": "7b4045baed818666eb6eabd974af4921559c2b9ae15fe39e6eaff17847307b2c",
+      "run_commit": "2d8989a8bf374bcc23fc7e34c721c4f7e463ebeb"
     },
     {
       "script": "qa_touch.sh",
