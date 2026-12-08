@@ -99,7 +99,11 @@ class RemoteFs(private val vault: SshVault) {
     fun readPrefix(path: String): Pair<ByteArray, Long> {
         val ch = ensure()
         val size = ch.stat(path).size
-        return ch.get(path).use { LargeOpen.readCapped(it) } to size
+        // A file past the light cap only ever shows its window, so read the window: reading 8 MB to throw 7 of them
+        // away is one of the four live copies of the same file this open used to hold at once.
+        val cap = if (size > LargeFileStrategy.LIGHT_MAX_BYTES) LargeOpen.VIEW_BYTES.toLong()
+                  else LargeFileStrategy.LIGHT_MAX_BYTES + 1
+        return ch.get(path).use { LargeOpen.readWindow(it, cap) } to size
     }
 
     /** Streams a remote file to [dest] (used for the large-file viewer). */
