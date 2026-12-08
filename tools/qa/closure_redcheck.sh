@@ -22,10 +22,15 @@ row() { # label want ok
 }
 
 echo "R07 Esc - mutation: drop ed.clearExtras(), so the four carets stay live and all four type the z"
-drift '[ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ]'
-ZONE=1; ZTWO=0; ok=0; [ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && ok=1; row "R07 correct build" PASS $ok
-ZONE=1; ZTWO=1; ok=0; [ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && ok=1; row "R07 mutated build (4 live carets)" FAIL $ok
-Z=2;            ok=0; [ "$Z" -ge 1 ] && ok=1;                     row "  pre-fix row, same observation" PASS $ok
+# THE SUBJECT MOVED, THE ROW DID NOT GO AWAY. This leg mirrored a ZONE/ZTWO pair until ccd27c7 ("the rows that could not
+# see their subject say so, and the ones that can now read the app's own settings") replaced it with the z-character count
+# in R07-ESC: same property - Esc leaves one caret, so one keystroke edits one place - read from the document instead of
+# from two status zones. The leg follows the assertion the row makes now. It is not a deleted line: the property is in the
+# product and still has a row.
+drift '[ "$ZT" = 1 ]'
+ZT=1; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 correct build" PASS $ok
+ZT=4; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 mutated build (4 live carets)" FAIL $ok
+ZT=2; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 mutated build (Esc cleared only two of four carets)" FAIL $ok
 
 echo "F04 Ctrl+F - mutation: runSearch(jump = false), the find bar opens and highlights but the caret stays"
 drift 'case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac'
@@ -76,7 +81,10 @@ VTL=$WLINES; VTL9=1; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ 
 VTL=58562; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (a remembered 2 MB window)" FAIL $ok
 
 echo "F09 remote grep - mutation: grep -rIl drops the :line: field, so no row matches the palette regex"
-drift 'res F09 "Alt+G greps the server'
+# F09 was split into F09-SERVER-GREP / F09-GREP-ROW / F09-FIND-FILES (ROW_RENAMES.md:28), so the old "res F09 \"Alt+G
+# greps the server" prefix names a row id that no longer exists while the assertion does. The drift names the text
+# F09-SERVER-GREP carries today.
+drift 'Alt+G greps the server:'
 RG=1; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing correct build" PASS $ok
 RG=0; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing mutated build" FAIL $ok
 echo "F09 open-at-line - mutation: openRemote(f, 1) ignores the line the grep found"
@@ -85,7 +93,10 @@ RS="Ln 3, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "
 RS="Ln 1, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open mutated build" FAIL $ok
 
 echo "F10 wrap - mutation: view-log-off.patch removes the view: line the row reads"
-drift 'Alt+Z toggles word wrap and the app reports it'
+# The Alt+Z leg used to name "Alt+Z toggles word wrap and the app reports it", the logcat reading. The app emits no such
+# line - the script says so at the F10 block - and F10-WRAP now reads the value Settings renders before and after the
+# chord. The property is the same (wrap toggles) and the leg follows the instrument the row uses.
+drift 'Alt+Z toggles word wrap: Settings shows it flipping'
 W1="view: font=14 wrap=false via=wrap"; W2="view: font=14 wrap=true via=wrap"
 ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap correct build" PASS $ok
 W1=""; W2=""; ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap mutated build" FAIL $ok
