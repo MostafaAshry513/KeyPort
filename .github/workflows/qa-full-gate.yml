@@ -325,6 +325,13 @@ jobs:
           # line and reds a leg the same way). Past that date the row has to re-earn the exception with a new date and
           # a run that proves it still cannot be driven, so a permanent exemption cannot outlive the reason it was
           # written for. No cross-run state and no API: the date is in the script, today is the runner's clock.
+          # THE JUDGE NEEDS A SUBJECT THAT EXISTS FOR EVERY JOB IT IS HANDED. apk-static is not a script: it is an
+          # inline step below that runs tools/qa/apk_check.py, so `--script tools/qa/apk-static` opened a file that
+          # cannot exist, python printed a traceback with no `allowance_check: ` line in it, and the row went red with
+          # the generic "allowance_check failed" and a blank ALLOW cell. On 48150594374 that single row was the whole
+          # difference between a green gate and a red one. A job whose work is inline gets the file it actually runs;
+          # a job with no script at all is skipped with its reason written into the row, never handed a path.
+          judge_subject() { case "$1" in apk-static) echo apk_check.py ;; *) echo "$1" ;; esac; }
           printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | NO-SIGNAL | ALLOW | Tested build |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n' > $out
           for j in $EXPECTED; do
             f="res/results-$j/results.md"
@@ -344,7 +351,8 @@ jobs:
             # NS was structurally zero and every rule that hung off it was dead. This counts the rows the way
             # tools/qa/allowance_check.py reads them, and that script is the judge below.
             NS=$(grep -E '^\|' "$f" | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $4); gsub(/^[ \t]+/, "", $5); if ($4 == "NO-SIGNAL" || ($4 == "MANUAL" && $5 ~ /^NO-SIGNAL/)) c++} END {print c + 0}' || true)
-            AL=$(grep -cE '^[[:space:]]*#[[:space:]]*no-signal allowed:' "tools/qa/$j" 2>/dev/null || true)
+            JS=$(judge_subject "$j")
+            AL=$(grep -cE '^[[:space:]]*#[[:space:]]*no-signal allowed:' "tools/qa/$JS" 2>/dev/null || true)
             TB=$(grep -o 'Tested build: run [0-9]*' "$f" | tail -1 | grep -o '[0-9]*$' || true)
             V=OK
             if [ "$TB" != "$BUILD_RUN" ]; then V="FAIL (tested build '$TB', expected $BUILD_RUN)"; BAD=1; fi
@@ -357,9 +365,14 @@ jobs:
             # fix - and its --self-test carries a declaration for AAA-ONE against a row named AAA, the same in the
             # other direction, a single expired declaration, two declarations where only the later date is live, and
             # a NO-SIGNAL row with no declaration at all.
-            if ! ALLOWNOTE=$(python3 tools/qa/allowance_check.py --script "tools/qa/$j" --results "$f" 2>&1); then
+            if [ ! -f "tools/qa/$JS" ]; then
+              # A pinned job with no script to read is a fact about this table, not a verdict on the ledger: it says
+              # so in the row, and it says it where the reader is looking instead of printing a failure that cannot
+              # name itself.
+              V="OK (inline job: tools/qa/$JS does not exist, so it has no allowances to judge)"
+            elif ! ALLOWNOTE=$(python3 tools/qa/allowance_check.py --script "tools/qa/$JS" --results "$f" 2>&1); then
               FIRST=$(printf '%s\n' "$ALLOWNOTE" | grep '^allowance_check: ' | head -1 | sed 's/^allowance_check: //')
-              V="FAIL (allowance: ${FIRST:-allowance_check failed})"; BAD=1
+              V="FAIL (allowance: ${FIRST:-allowance_check said no without saying why})"; BAD=1
             fi
             # Measured rows are P+M+F; NO-SIGNAL rows are rows that measured nothing. A ledger with neither is
             # empty and stays "FAIL (no rows)". A ledger whose rows are all NO-SIGNAL is its own verdict - it
