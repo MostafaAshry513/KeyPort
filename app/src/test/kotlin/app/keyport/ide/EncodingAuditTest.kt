@@ -31,6 +31,26 @@ class EncodingAuditTest {
         assertTrue(p.truncated)
     }
 
+    @Test fun aTruncatedOpenPutsTheNoteOnTheDocAndTheStatusLineShowsIt() {
+        // THE SEAM, WHICH NEITHER END'S TEST REACHED. LargeOpen.prepare's `truncated` is asserted above and StatusLine's
+        // `trunc` rendering is asserted in PureLogicTest, but nothing joined them: whether a truncated tab can tell the
+        // user at all depends on LargeOpen.apply copying statusNote onto the Doc and the status bar reading it. R01B-TRUNC
+        // is the device row for that property and it was the only thing that had ever looked at the join, which is why a
+        // note that stopped arriving would have shown up as a device red with no unit red under it.
+        val bytes = ByteArray(LargeOpen.VIEW_BYTES + 4096) { if (it % 64 == 63) '\n'.code.toByte() else 'a'.code.toByte() }
+        val p = LargeOpen.prepare(bytes, LargeFileStrategy.LIGHT_MAX_BYTES + 1)!!
+        assertTrue(p.truncated)
+        val note = p.statusNote
+        assertNotNull(note)
+        assertTrue(note!!.startsWith("read-only, first 2 of "))
+        val d = Doc(null, "big.txt", p.text)
+        LargeOpen.apply(d, p)
+        assertEquals(note, d.statusNote)
+        assertTrue(d.readOnly)
+        assertTrue(StatusLine.text("Plain text", "Ln 1, Col 1", "", 0, false, d.readOnly, d.light, null, "ayu", trunc = d.statusNote).contains(note))
+        assertTrue(StatusLine.compact("Plain text", "Ln 1, Col 1", 0, false, d.readOnly, null, trunc = d.statusNote).contains(note))
+    }
+
     @Test fun utf8SafeEndBacksUpOverAPartialCharacter() {
         val b = "ab\u0645".toByteArray(Charsets.UTF_8)   // a b D9 85
         assertEquals(2, EncodingTools.utf8SafeEnd(b, 3))
