@@ -216,27 +216,40 @@ SCRIPTS=${GATE_SCRIPTS:-"qa_touch.sh bracket_rows.sh bar_clipboard_rows.sh pal_r
 # Welcome-tab read-back are here for the same reason - inside this job the scripts' own `fresh clear` did not wipe the
 # walk's dark theme or the previous script's document (pal_rail's own boot dump still showed darcula and sp.py with
 # 992 characters selected), so the reset this loop depends on is checked, not trusted.
+# THE CLEAR HAS TO HAPPEN BEFORE ANYTHING STARTS, AND IT HAS TO BE VERIFIED. In run 48001111046 two of eight
+# iterations came back on a restored document - gwboot.xml held sp.py open at "Python Ln 32, Col 4, 1 problems" -
+# so the app's prefs had survived the clear. `pm clear` and `am start` are two commands a few hundred milliseconds
+# apart, the clear kills the process asynchronously, and the start can land on the process that still holds its
+# state. So the clear is checked by its own output and by the package's pid being gone before the app is started,
+# and if the Welcome marker is still absent the whole reset is done once more before the row reds.
+clr() { local i o; adb shell am force-stop $PKG >/dev/null 2>&1
+  o=$(adb shell pm clear $PKG 2>&1 | tr -d '\r\n')
+  for i in $(seq 1 20); do adb shell pidof $PKG >/dev/null 2>&1 || break; sleep 0.5; done
+  echo "$o"; }
+welpoll() { WTRY=0; for i in 1 2 3 4 5 6 7 8; do WTRY=$i
+    if WM=$(welcome_marker gwboot); then WEL="yes ($WM) after $WTRY attempt(s)"; return 0; fi
+    sleep 1; done; WEL=no; return 1; }
 REGRC=0; REGSUM=""; REGPOP=""; RESETBAD=0; RESETSUM=""
 for s in $SCRIPTS; do
   [ -f "$(dirname "$0")/$s" ] || { REGSUM="$REGSUM $s:MISSING"; REGPOP="$REGPOP ${s%.sh}:NO-SCRIPT"; REGRC=1; continue; }
   adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 2
   RSZ=$(adb shell wm size | tr -d '\r\n'); RDN=$(adb shell wm density | tr -d '\r\n')
-  adb shell pm clear $PKG >/dev/null 2>&1
+  RB0=""
+  CLR=$(clr); case "$CLR" in *Success*) ;; *) RB0="pm clear said '$CLR';";; esac
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
-  # A COLD START AFTER pm clear IS NOT READY IN TWO SECONDS, AND AN IMPATIENT READ-BACK IS WORSE THAN NONE: it reds
-  # good runs and teaches everyone to re-run until green. The marker is polled instead, the attempt count is carried
-  # into the row either way, and a marker still absent after the last attempt keeps the red and says what the last
-  # dump actually contained. Same shape as the foreground probe in pal_rail_rows.sh.
-  WEL=no; WTRY=0
-  for i in 1 2 3 4 5 6 7 8; do
-    WTRY=$i
-    if WM=$(welcome_marker gwboot); then WEL="yes ($WM) after $WTRY attempt(s)"; break; fi
-    sleep 1
-  done
+  # A COLD START IS NOT READY IN TWO SECONDS, AND AN IMPATIENT READ-BACK IS WORSE THAN NONE: it reds good runs and
+  # teaches everyone to re-run until green. The marker is polled, the attempt count is carried into the row either
+  # way, and a marker still absent after the last attempt keeps the red and says what the last dump contained.
+  WEL=no; WTRY=0; ROUND=1
+  if ! welpoll; then
+    ROUND=2; CLR2=$(clr); case "$CLR2" in *Success*) ;; *) RB0="$RB0 second pm clear said '$CLR2';";; esac
+    adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; welpoll
+  fi
   case "$RSZ" in *Override*) RB="size not reset ($RSZ)";; *) RB="";; esac
   case "$RDN" in *Override*) RB="$RB density not reset ($RDN)";; *) ;; esac
-  case "$WEL" in yes*) ;; *) RB="$RB the app did not come back on the Welcome tab after pm clear ($WTRY attempt(s); last dump text: $(texts gwboot | grep -v '^$' | head -6 | tr '\n' '/'))";; esac
-  if [ -n "$RB" ]; then RESETBAD=1; RESETSUM="$RESETSUM ${s%.sh}:$RB"; else RESETSUM="$RESETSUM ${s%.sh}:ok($WTRY)"; fi
+  case "$WEL" in yes*) ;; *) RB="$RB the app did not come back on the Welcome tab after pm clear ($WTRY attempt(s) in round $ROUND; last dump text: $(texts gwboot | grep -v '^$' | head -6 | tr '\n' '/'))";; esac
+  [ -n "$RB0" ] && RB="$RB0 $RB"
+  if [ -n "$RB" ]; then RESETBAD=1; RESETSUM="$RESETSUM ${s%.sh}:$RB"; else RESETSUM="$RESETSUM ${s%.sh}:ok($WTRY)$([ "$ROUND" = 2 ] && echo '+2nd-clear')"; fi
   bash "$(dirname "$0")/$s" "$APK" "$OUT/reg-${s%.sh}" > "$OUT/reg-${s%.sh}.log" 2>&1; rc=$?
   P=$(grep -c '| PASS |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null); F=$(grep -c '| FAIL |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null)
   REGSUM="$REGSUM ${s%.sh}:${P:-0}/${F:-0}"

@@ -430,5 +430,5 @@ A green gate means: zero FAIL rows, every walk frame present, and every prior ro
 - PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:146, python_lsp_selftest.sh:150
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:414, restore_enc_rows.sh:419, restore_enc_rows.sh:425, restore_enc_rows.sh:428, restore_enc_rows.sh:447, restore_enc_rows.sh:450, restore_enc_rows.sh:453, restore_enc_rows.sh:456, restore_enc_rows.sh:480, restore_enc_rows.sh:484, restore_enc_rows.sh:486
 - R09-REPLACE: run_f01_f22.sh:488
-- W14-REGRESSION: gate_walk.sh:254
+- W14-REGRESSION: gate_walk.sh:267
 <!-- END ROW COORDINATES -->
