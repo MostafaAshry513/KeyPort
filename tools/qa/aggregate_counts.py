@@ -55,6 +55,14 @@ def aggregate(merged, sabotage_tokens=False):
         if line.startswith("### aggregate"):
             started = True
             continue
+        # THE TABLE THIS FILE EXISTS TO READ HAS NO HEADING. The aggregate job writes `| Job | Verdict | PASS | ...` as
+        # the first line of aggregate.md and never writes "### aggregate", so a reader that waited for that heading
+        # never reached the table it was pointed at: run against the real 48127541267 artifact it printed "no aggregate
+        # table ... nothing was counted" and exited 1. The heading is what a MERGED document uses to mark which table is
+        # the aggregate; a header row whose first two cells are Job and Verdict is the table itself, in either shape.
+        if not started and line.startswith("|") and [c.lower() for c in _cells(line)[:2]] == ["job", "verdict"]:
+            started = True
+            continue
         if not started:
             continue
         if not line.startswith("|"):
@@ -155,6 +163,14 @@ W14-REGRESSION: MANUAL and NO-SIGNAL rows never roll up to PASS.
 | GT5 | feature | PASS | the same row again |
 """
 # shape 2: a bare " PASS" token in prose, and "14 checks PASS, 0 FAIL (expect 0)" inside an evidence cell
+# shape 0: the gate's own artifact - the header row is the first line, there is no "### aggregate" heading anywhere.
+FIXTURE_GATE = """| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | NO-SIGNAL | ALLOW | Tested build |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a_rows.sh | OK | 2 | 3 | 0 | 1 | 1 | 0 | 11 |
+| b_rows.sh | OK | 1 | 0 | 0 | 0 | 0 | 2 | 11 |
+
+W14-REGRESSION: every pinned job present.
+"""
 FIXTURE_A = """
 | HF4 | feature | PASS | 14 checks PASS, 0 FAIL (expect 0) |
 | GT5 | feature | PASS | PASS count 1 (expect 1) |
@@ -177,6 +193,12 @@ def self_test():
             ok += 1
         else:
             fail.append(name)
+
+    # SHAPE 0: the artifact as the gate writes it - a header row and no heading. This is the shape that was unreadable.
+    rows, total = aggregate(FIXTURE_GATE)
+    check("a table with no heading is still the table", len(rows) == 2 and total["PASS"] == 3 and total["NO-SIGNAL"] == 1)
+    check("and the same table with a heading reads the same", aggregate("### aggregate\n" + FIXTURE_GATE)[1] == total)
+    check("a document with no table at all is not read as an empty one", aggregate("| nothing | here |\n")[0] == {})
 
     rows, total = aggregate(FIXTURE_MERGED)
     check("the table is read by column",
