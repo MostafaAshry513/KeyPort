@@ -48,7 +48,11 @@ res() { # id feature ok evidence
   # A row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's outcome, and
   # counting zero nodes off an empty file is not the product's answer (run 48167159951: the dumper died walking a 2 MB
   # text node and rows reported "app not running" over a live app).
-  dump_last_ok || { resn "$1" "$2" "the dump this row judges with ($(dump_last_name)) failed: $(dump_last_reason); the screen was never read, so this row has no reading of the feature"; return; }
+  local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
+  if ! dump_last_ok; then
+    resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
+    dump_last_consume; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
