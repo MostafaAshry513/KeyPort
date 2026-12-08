@@ -202,24 +202,44 @@ reg_verdict() { # FAIL count, exit status -> 0 when that script is green
 }
 
 if [ -z "$GATE_WALK_ONLY" ]; then
-if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
-  bash "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap" > "$OUT/gap.log" 2>&1; GRC=$?
-  GF=$(grep -c '| FAIL |' "$OUT/gap/results.md" 2>/dev/null); GP=$(grep -c '| PASS |' "$OUT/gap/results.md" 2>/dev/null); GM=$(grep -c '| MANUAL |' "$OUT/gap/results.md" 2>/dev/null)
-  res W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC, $GP PASS / $GM MANUAL / $GF FAIL" $([ "${GF:-1}" = 0 ] && echo 1 || echo 0) "gap/results.md gap.log"
-else
-  res W13-GAP-ROWS "gap_rows.sh must sit beside gate_walk.sh; it was not found" 0 "missing gap_rows.sh"
-fi
-
+# THE ORDER IS PART OF THE MEASUREMENT. gap_rows ends by revoking the all-files grant, and the system may restart the
+# process on a revoke. Run 47971703503 ran the regression set after it and got 12 FAIL rows across four scripts that
+# are green on their own on the same build and bytes - the scripts inherited a device whose grant was gone. So the
+# regression set runs first and the gap run, the one that changes device state, runs last.
 SCRIPTS=${GATE_SCRIPTS:-"qa_touch.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh"}
-REGRC=0; REGSUM=""
+REGRC=0; REGSUM=""; REGPOP=""
 for s in $SCRIPTS; do
-  [ -f "$(dirname "$0")/$s" ] || { REGSUM="$REGSUM $s:MISSING"; REGRC=1; continue; }
+  [ -f "$(dirname "$0")/$s" ] || { REGSUM="$REGSUM $s:MISSING"; REGPOP="$REGPOP ${s%.sh}:NO-SCRIPT"; REGRC=1; continue; }
   bash "$(dirname "$0")/$s" "$APK" "$OUT/reg-${s%.sh}" > "$OUT/reg-${s%.sh}.log" 2>&1; rc=$?
   P=$(grep -c '| PASS |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null); F=$(grep -c '| FAIL |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null)
   REGSUM="$REGSUM ${s%.sh}:${P:-0}/${F:-0}"
+  # A NESTED RUN IS A SECOND POPULATION, and this is the same comparison every runner now makes for itself: a nested
+  # run that wrote 2 rows of its 41 must not pass inside this script either. It is folded into W14's verdict rather
+  # than given its own id because in the gate's mode (GATE_WALK_ONLY) W14 is computed by the aggregator, and a new id
+  # written only by the inline path would be a row no job writes - the same hole one level up.
+  if python3 "$(dirname "$0")/row_population_check.py" --index --script "$(dirname "$0")/$s" --results "$OUT/reg-${s%.sh}/results.md" > "$OUT/reg-${s%.sh}.pop" 2>&1; then
+    REGPOP="$REGPOP ${s%.sh}:ok"
+  else
+    REGPOP="$REGPOP ${s%.sh}:SHORT"; REGRC=1; cat "$OUT/reg-${s%.sh}.pop" >> "$OUT/population-short.log" 2>/dev/null
+  fi
   reg_verdict "${F:-0}" "$rc" || REGRC=1
 done
-res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM)" $([ "$REGRC" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log"
+res W14-REGRESSION "every prior feature's row script runs on this same build and none reports a FAIL (PASS/FAIL per script:$REGSUM), and every nested ledger carries every row its script declares (nested population:$REGPOP)" $([ "$REGRC" = 0 ] && echo 1 || echo 0) "reg-*/results.md reg-*.log population-short.log"
+
+if [ -f "$(dirname "$0")/gap_rows.sh" ]; then
+  bash "$(dirname "$0")/gap_rows.sh" "$APK" "$OUT/gap" > "$OUT/gap.log" 2>&1; GRC=$?
+  GF=$(grep -c '| FAIL |' "$OUT/gap/results.md" 2>/dev/null); GP=$(grep -c '| PASS |' "$OUT/gap/results.md" 2>/dev/null); GM=$(grep -c '| MANUAL |' "$OUT/gap/results.md" 2>/dev/null)
+  # gap_rows' last act is the revoke, and a revoke can restart the process, so the app is put back on its feet before
+  # this row is judged: restore the grant, relaunch, wait for it. Without this the row called a green nested run
+  # (30 rows, 25 PASS / 5 MANUAL / 0 FAIL) a FAIL with "app not running" - run 47971703503.
+  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+  for i in 1 2 3 4 5 6 7 8 9 10; do alive && break; sleep 1; done
+  AL=$([ "$(adb shell pidof $PKG 2>/dev/null | tr -d '\r\n ')" != "" ] && echo yes || echo no)
+  res W13-GAP-ROWS "the five real-device findings (Welcome close, settings full screen, theme app-wide, fling rebound, terminal IME newline, split on a non-text tab) all pass: gap_rows exit $GRC, $GP PASS / $GM MANUAL / $GF FAIL; the grant its last row revoked is restored and the app relaunched before this row was judged (alive=$AL)" $([ "${GF:-1}" = 0 ] && echo 1 || echo 0) "gap/results.md gap.log"
+else
+  res W13-GAP-ROWS "gap_rows.sh must sit beside gate_walk.sh; it was not found" 0 "missing gap_rows.sh"
+fi
 else
   echo "gate_walk: GATE_WALK_ONLY set, gap_rows (W13) and the regression scripts (W14) run as separate parallel jobs; the aggregator job computes W13/W14" >> "$OUT/frames.txt.note"
 fi
