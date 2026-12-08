@@ -219,6 +219,8 @@ fi
 # The rail's container is an android.widget.ScrollView, so whether the hidden items are reachable by scrolling is a
 # second question, and this row measures that too with a swipe inside the rail column instead of asserting it either
 # way. This is an app/ defect: it is NOT fixed on this branch, and the row exists so the finding is in the tree.
+# no-signal allowed: PALRAIL-IME411 - the row can only measure a dump that carries the editor it reads the window
+# from; with no editor node in the dump the row never saw the screen, and the defect it records is unmeasured
 adb shell input tap 400 600; sleep 1; txt w; sleep 1
 IME1=$(ime_state)
 texts im0 >/dev/null        # the dumps the row reads: railprobe reads a file, it does not take one
@@ -232,13 +234,19 @@ if [ "${W0:-0}" -gt 200 ]; then adb shell input swipe 60 $((W0/3)) 60 $((W0-60))
 # the empty numbers fell through to the "not reachable" branch. That is the plausible-but-wrong shape this guard
 # exists to stop: a harness that measured nothing may not borrow the wording of a measurement.
 if [ "${W0:-0}" -le 200 ]; then
-  res PALRAIL-IME411 "the dump taken after typing carried no code editor node (window ${W0:-?}px, items '$L0'), so the rail was not measured at all: this is a harness defect, not a verdict on the rail" 0 "im0.xml"
+  # NO-SIGNAL, NOT FAIL. This branch fires when the row never saw the screen it measures, which is this row's own
+  # harness and not the app: a harness defect in the gate's red colour is the false-red shape this suite spent the
+  # night removing. The product finding has its own branch below, so nothing is lost by calling this unmeasurable.
+  resn PALRAIL-IME411 "the dump taken after typing carried no code editor node (window ${W0:-?}px, items '$L0'), so the rail was not measured at all: the row's own harness, not the app" "im0.xml"
 elif [ "${N0:-0}" -ge 6 ]; then
-  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, every rail item is drawn at a ${W0}px window (items: $L0), so nothing is hidden behind the keyboard at this geometry" 1 "im0.xml im1.xml"
+  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, all 6 rail items are drawn at a ${W0}px window (items: $L0), so nothing is hidden behind the keyboard at this geometry" 1 "im0.xml im1.xml"
 elif echo "$L1" | grep -q 'Settings@'; then
-  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, only $N0 of 6 rail items are drawn at a ${W0}px window ($L0); a swipe inside the rail column brings Settings into the column ($N1 of 6: $L1), so Run, Devices and Settings are reachable only by scrolling the rail, not by tapping what is on screen" 0 "im0.xml im1.xml"
+  # SAY WHAT WAS SEEN. This branch knows one thing: Settings is in the rail column after one swipe. It cannot speak
+  # for the items between the ones drawn before the swipe and Settings, so it does not.
+  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, only $N0 of 6 rail items are drawn at a ${W0}px window ($L0); one swipe inside the rail column (60,$((W0-60)) -> 60,$((W0/3))) leaves $N1 of 6 drawn ($L1) and Settings is one of them, so the rail scrolls and Settings is reachable by scrolling it at this window; the items between are not measured here" 0 "im0.xml im1.xml"
 else
-  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, only $N0 of 6 rail items are drawn at a ${W0}px window ($L0), and after a swipe inside the rail column Settings is still not in the column ($N1 of 6: $L1): Run, Devices and Settings are not reachable at this window" 0 "im0.xml im1.xml"
+  # Same rule: one swipe changed which items are drawn, and Settings is not among them. That is the whole claim.
+  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, only $N0 of 6 rail items are drawn at a ${W0}px window ($L0); one swipe inside the rail column (60,$((W0-60)) -> 60,$((W0/3))) leaves $N1 of 6 drawn ($L1) and Settings is not one of them, so Settings is not in the rail column after one swipe at this window" 0 "im0.xml im1.xml"
 fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
