@@ -423,17 +423,17 @@ A green gate means: zero FAIL rows, every walk frame present, and every prior ro
 - ENV-APP: lib/env_precondition.inc.sh:83
 - ENV-KVM: lib/env_precondition.inc.sh:49
 - ENV-SSHD: lib/env_precondition.inc.sh:96
-- F06-FOCUS: run_f01_f22.sh:164
-- F07-SFTP-SAVE: run_f01_f22.sh:340
-- F12-REMOTE-CRLF: run_f01_f22.sh:357
-- F12-REMOTE-END: run_f01_f22.sh:347
-- F12-REMOTE-TYPE: run_f01_f22.sh:353
-- F19-WIN1252: run_f01_f22.sh:550
+- F06-FOCUS: run_f01_f22.sh:230
+- F07-SFTP-SAVE: run_f01_f22.sh:344
+- F12-REMOTE-CRLF: run_f01_f22.sh:361
+- F12-REMOTE-END: run_f01_f22.sh:351
+- F12-REMOTE-TYPE: run_f01_f22.sh:357
+- F19-WIN1252: run_f01_f22.sh:565
 - GIT-WRAP-PERF: split_rows.sh:251, split_rows.sh:253
 - PY4: python_lsp_rows.sh:502
 - PY6: python_lsp_rows.sh:532
 - PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:146, python_lsp_selftest.sh:150
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:414, restore_enc_rows.sh:419, restore_enc_rows.sh:425, restore_enc_rows.sh:428, restore_enc_rows.sh:447, restore_enc_rows.sh:450, restore_enc_rows.sh:453, restore_enc_rows.sh:456, restore_enc_rows.sh:480, restore_enc_rows.sh:484, restore_enc_rows.sh:486
-- R09-REPLACE: run_f01_f22.sh:605
+- R09-REPLACE: run_f01_f22.sh:620
 - W14-REGRESSION: gate_walk.sh:267
 <!-- END ROW COORDINATES -->

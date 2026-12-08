@@ -118,7 +118,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F11 diagnostics + Problems: 4 ids, 5 emissions
 - F12 git on the server: 2 ids, 2 emissions
 - F13 extra grammars: 2 ids, 2 emissions
-- F14 Python LSP: 4 ids, 4 emissions
+- F14 Python LSP: 4 ids, 5 emissions
 - F15 snippets with tab stops: 3 ids, 3 emissions
 - F16 markdown preview: 3 ids, 3 emissions
 - F17 settings.json live apply: 5 ids, 5 emissions
@@ -149,5 +149,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
-Counted at this tree: 43 feature rows, 288 ids named, 341 emissions. Per-id is coverage; per-emission is how many rows ran.
+Counted at this tree: 43 feature rows, 288 ids named, 342 emissions. Per-id is coverage; per-emission is how many rows ran.
 <!-- END ROW COUNTS -->

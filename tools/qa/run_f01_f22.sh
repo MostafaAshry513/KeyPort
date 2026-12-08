@@ -90,6 +90,72 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   local r=MANUAL a=yes; alive || { a=no; r=FAIL; }; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
+# The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
+# so line 98 called tapt and line 107 called welcome_probe before either existed ("command not found"), the v4.6 ANR
+# warm-up became a silent no-op through its || break, and F01-WELCOME-CLOSE reported an empty tap count on every run.
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
+  # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
+  dump_to "$1" || return 2
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import html,re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
+    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
+    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
+    tt = html.unescape(t.group(1)) if t else None
+    dd = html.unescape(d.group(1)) if d else None
+    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
+# The package list comes from the shared dump helper, not from a bare uiautomator call: this one used its own device path
+# (/sdcard/fg.xml), so it never read another row's screen, but it threw the exit status away like every other bare call and
+# a failed dump would report the packages of a screen that was already gone. fg_wait treats an empty list as "not seen
+# yet", so a failed dump still just retries; it no longer pretends to have measured anything.
+fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; dump fgsnap >/dev/null 2>&1; grep -o 'package="[^"]*"' "$OUT/fgsnap.xml" 2>/dev/null | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
+fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
+  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
+# A cleared start shows the welcome overlay ABOVE a live editor, so the status line behind it can read true while a
+# modal covers the screen the user is looking at - the assertion is right and the observation is of a screen nobody can
+# use. Every row that asserts on a dump takes this precondition first. It duplicates the shared helper's modal guard
+# until that helper is in this branch; when it lands, delete this function and its calls.
+# Returns 0 when no overlay is in the dump, 1 when one is - and 1 is a PRECONDITION, not a property result: an overlay
+# that will not close and a broken property are different findings, and a row that reports the second when the first is
+# true sends the next reader to the wrong file. Callers gate their assertion on the return code and paste
+# OVERLAY_UP into the evidence column, so a failure names the overlay instead of the feature.
+OVERLAY_UP="PRECONDITION NOT ESTABLISHED: the welcome overlay did not close after 3 taps, nothing below was measured"
+welcome_probe() { # $1 = dump name. Sets WELCOME_SEEN (0/1) and WELCOME_TAPS; returns 0 when no overlay is left.
+  # dismiss_welcome answers "is it gone"; this answers "was it ever there and how many taps did it take", which is what
+  # the row needs: a row that passes because there was no overlay measured nothing, and it must say so.
+  WELCOME_SEEN=0; WELCOME_TAPS=0
+  texts "$1" >/dev/null
+  grep -q "Don.t show this again" "$OUT/$1.xml" || return 0
+  WELCOME_SEEN=1
+  while [ "$WELCOME_TAPS" -lt 3 ]; do
+    tapt "${1}_w$WELCOME_TAPS" "Don.t show this again" || return 1
+    sleep 2; WELCOME_TAPS=$((WELCOME_TAPS+1))
+    texts "$1" >/dev/null
+    grep -q "Don.t show this again" "$OUT/$1.xml" || return 0
+  done
+  return 1
+}
+dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is the answer)
+  local n=0
+  texts "$1" >/dev/null
+  while grep -q "Don.t show this again" "$OUT/$1.xml"; do
+    [ $n -ge 3 ] && { echo "  $OVERLAY_UP (dump $1)" >&2; return 1; }
+    tapt "${1}_w$n" "Don.t show this again" || { echo "  overlay tap failed (dump $1)" >&2; return 1; }
+    sleep 2; n=$((n+1)); texts "$1" >/dev/null
+  done
+  return 0
+}
+
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -216,68 +282,6 @@ adb shell input keycombination $CTRL $SHIFT 51; sleep 1; T=$(texts s31 | grep -o
 res R05-CLOSE "Ctrl+Shift+W closes terminal" $ok "header: ${T:-none}"
 adb shell input keycombination $CTRL 31; sleep 1; resm R05-CTRLC "Ctrl+C in shell (no crash)" 1 "alive check applied"
 
-tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
-  # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
-  dump_to "$1" || return 2
-  python3 - "$OUT/$1.xml" "$2" <<'PYX'
-import html,re,sys
-x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
-for m in re.finditer(r'<node [^>]*>',x):
-    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
-    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
-    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
-    tt = html.unescape(t.group(1)) if t else None
-    dd = html.unescape(d.group(1)) if d else None
-    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
-        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
-sys.exit(1)
-PYX
-}
-# v4.9e: foreground probes retry (a single dumpsys read can land mid focus-transition) and fall back to the UI dump package
-# The package list comes from the shared dump helper, not from a bare uiautomator call: this one used its own device path
-# (/sdcard/fg.xml), so it never read another row's screen, but it threw the exit status away like every other bare call and
-# a failed dump would report the packages of a screen that was already gone. fg_wait treats an empty list as "not seen
-# yet", so a failed dump still just retries; it no longer pretends to have measured anything.
-fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; dump fgsnap >/dev/null 2>&1; grep -o 'package="[^"]*"' "$OUT/fgsnap.xml" 2>/dev/null | sort | uniq -c | sort -rn | head -3; } 2>/dev/null; }
-fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
-  local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
-tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
-# A cleared start shows the welcome overlay ABOVE a live editor, so the status line behind it can read true while a
-# modal covers the screen the user is looking at - the assertion is right and the observation is of a screen nobody can
-# use. Every row that asserts on a dump takes this precondition first. It duplicates the shared helper's modal guard
-# until that helper is in this branch; when it lands, delete this function and its calls.
-# Returns 0 when no overlay is in the dump, 1 when one is - and 1 is a PRECONDITION, not a property result: an overlay
-# that will not close and a broken property are different findings, and a row that reports the second when the first is
-# true sends the next reader to the wrong file. Callers gate their assertion on the return code and paste
-# OVERLAY_UP into the evidence column, so a failure names the overlay instead of the feature.
-OVERLAY_UP="PRECONDITION NOT ESTABLISHED: the welcome overlay did not close after 3 taps, nothing below was measured"
-welcome_probe() { # $1 = dump name. Sets WELCOME_SEEN (0/1) and WELCOME_TAPS; returns 0 when no overlay is left.
-  # dismiss_welcome answers "is it gone"; this answers "was it ever there and how many taps did it take", which is what
-  # the row needs: a row that passes because there was no overlay measured nothing, and it must say so.
-  WELCOME_SEEN=0; WELCOME_TAPS=0
-  texts "$1" >/dev/null
-  grep -q "Don.t show this again" "$OUT/$1.xml" || return 0
-  WELCOME_SEEN=1
-  while [ "$WELCOME_TAPS" -lt 3 ]; do
-    tapt "${1}_w$WELCOME_TAPS" "Don.t show this again" || return 1
-    sleep 2; WELCOME_TAPS=$((WELCOME_TAPS+1))
-    texts "$1" >/dev/null
-    grep -q "Don.t show this again" "$OUT/$1.xml" || return 0
-  done
-  return 1
-}
-dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is the answer)
-  local n=0
-  texts "$1" >/dev/null
-  while grep -q "Don.t show this again" "$OUT/$1.xml"; do
-    [ $n -ge 3 ] && { echo "  $OVERLAY_UP (dump $1)" >&2; return 1; }
-    tapt "${1}_w$n" "Don.t show this again" || { echo "  overlay tap failed (dump $1)" >&2; return 1; }
-    sleep 2; n=$((n+1)); texts "$1" >/dev/null
-  done
-  return 0
-}
 # ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
@@ -464,7 +468,7 @@ fi
 # so a dead dispatch cannot satisfy them: before the language table landed, Diagnostics.check returned emptyList()
 # for every file and these two rows were the only thing that would have said so.
 dl broken.json '{"a": }\n'
-saf_open broken.json 6; PRE=$(dismiss_welcome s97apre); adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97a-problems-json; texts s97a >/dev/null
+saf_open broken.json 6; PRE=0; dismiss_welcome s97apre || PRE=1; adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97a-problems-json; texts s97a >/dev/null
 PJ=$(grep -cE 'text="E [0-9]+:[0-9]+ +Expected literal value' "$OUT/s97a.xml")
 res F11-JSON "broken JSON raises a problem: Problems shows 'Expected literal value' at the gap, which is not in the source" $([ "$PRE" = 0 ] && [ "$PJ" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $PJ; see 97a-problems-json.png"
 dl broken.kt 'fun f() {\n  println(1)\n'
@@ -494,8 +498,19 @@ SN=$(texts s85 | grep -c 'for n in xs'); res F15-SNIPPET "snippet: for<Tab>, n, 
 dl snp2.py '\n'; saf_open snp2.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; adb shell input keyevent 42; sleep 1; snp 86a-B-typed-n; key tab; sleep 1; adb shell input keyevent 52 47; sleep 1; snp 86b-B-typed-xs
 SB=$(texts s86b >/dev/null; grep -c 'for n in xs' $OUT/d86b-B-typed-xs.xml); res F15-SNIPPET-B "variant B (keyevents n, Tab, x s) gives 'for n in xs:' (injection vs product)" $([ "$SB" -gt 0 ] && echo 1 || echo 0) "nodes: $SB; dump bytes $(wc -c < $OUT/d86b-B-typed-xs.xml)"
 # F14 format: Alt+Shift+F on x=1 gives x = 1
-dl fmt.py 'x=1\ny  =  2\n'; saf_open fmt.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $ALT $SHIFT 34; sleep 10; shot 87-format; texts s87 >/dev/null; FM=$(grep -c 'x = 1' $OUT/s87.xml)
-res F14-FORMAT "Alt+Shift+F formats x=1 to x = 1 (in-process formatter)" $([ "$FM" -gt 0 ] && echo 1 || echo 0) "nodes: $FM"
+dl fmt.py 'x=1\ny  =  2\n'; saf_open fmt.py 4; adb shell input tap 400 700; sleep 1
+# This row read the screen ONCE, ten seconds after the keystroke, and it came back 0 here and 1 on 849cc4e with the same
+# product bytes - a row that flips on unchanged bytes is worse than a red one. The formatter is in-process and the
+# emulator's speed is not a property of the product, so the observation gets a deadline instead of one look, and the
+# unformatted source has to be on screen before the keystroke or the row was never looking at the file it names.
+texts s87pre >/dev/null; FB=$(grep -c 'x=1' "$OUT/s87pre.xml" || true)
+adb shell input keycombination $ALT $SHIFT 34
+FM=0; for _i in $(seq 1 12); do sleep 2; texts s87 >/dev/null; FM=$(grep -c 'x = 1' "$OUT/s87.xml" || true); [ "${FM:-0}" -gt 0 ] && break; done; shot 87-format
+if [ "${FB:-0}" -lt 1 ]; then
+  resn F14-FORMAT "Alt+Shift+F formats x=1 to x = 1 (in-process formatter)" "the fmt.py source was not on screen before the keystroke (x=1 nodes ${FB:-0} in s87pre), so the formatter was not exercised"
+else
+  res F14-FORMAT "Alt+Shift+F formats x=1 to x = 1 (in-process formatter)" $([ "${FM:-0}" -gt 0 ] && echo 1 || echo 0) "formatted nodes: ${FM:-0}; the unformatted source was on screen before the keystroke: ${FB:-0}; waited up to 24s"
+fi
 # F10 line commands on an untitled doc (each one undo step)
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; line "one"; line "two"; txt "three"; adb shell input keycombination $CTRL 122; sleep 1
 adb shell input keycombination $ALT 20; sleep 1; texts s86 >/dev/null; M=$(grep -c 'two&#10;one' $OUT/s86.xml)
