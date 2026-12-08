@@ -321,11 +321,14 @@ jobs:
             if [ ! -s "$f" ]; then printf '| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - | - | - |\n' "$j" >> $out; BAD=1; continue; fi
             # Every one of these is `|| true`: a job with no MANUAL rows, or a results.md with no tested-build
             # line, is a verdict this step has to report, not a reason to abort before reporting anything.
-            # THE COLUMNS SAY WHAT THEY COUNT. NC used to count every MANUAL row whose text mentioned NO-SIGNAL or
-            # NO-CONTROL, so a resn() row (MANUAL with a 'NO-SIGNAL:' marker) landed in NO-CONTROL while the NO-SIGNAL
-            # column stayed 0: a cert line reading "0 NO-SIGNAL" while rows were saying exactly that. NS above now
-            # counts both shapes, so NC counts its own marker only, and neither verdict hides inside the other.
-            P=$(grep -c '| PASS |' "$f" || true); M=$(grep -c '| MANUAL |' "$f" || true); F=$(grep -c '| FAIL |' "$f" || true); NC=$(grep '| MANUAL |' "$f" | grep -c 'NO-CONTROL:' || true)
+            P=$(grep -c '| PASS |' "$f" || true); M=$(grep -c '| MANUAL |' "$f" || true); F=$(grep -c '| FAIL |' "$f" || true)
+            # NO-CONTROL IS NOT A SYNONYM FOR NO-SIGNAL. This counted MANUAL rows matching 'NO-SIGNAL\|NO-CONTROL', so
+            # every NO-SIGNAL row landed in the NO-CONTROL column and the NO-SIGNAL column read 0 on every gate. That
+            # is how bracket_rows.sh reported NO-CONTROL 1 while its ledger carries no such row and its script writes
+            # no such marker: the one row there is resn BRACKET-JUMP-CHANNEL, a precondition. The two are counted
+            # separately now, each by the marker its own emitter writes: a NO-CONTROL row is a MANUAL row whose
+            # feature says "NO-CONTROL guard:" or whose evidence starts "NO-CONTROL:", and it is not a NO-SIGNAL row.
+            NC=$(grep -E '^\|' "$f" | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $3); gsub(/^[ \t]+|[ \t]+$/, "", $4); gsub(/^[ \t]+/, "", $5); if ($4 == "MANUAL" && $5 !~ /^NO-SIGNAL/ && ($5 ~ /^NO-CONTROL/ || $3 ~ /^NO-CONTROL/)) c++} END {print c + 0}' || true)
             # NO-SIGNAL IS IN THE EVIDENCE CELL, NOT THE VERDICT CELL: both resn() bodies in this tree write MANUAL
             # with `NO-SIGNAL: ...` leading the evidence. The old selector grepped a verdict cell nothing writes, so
             # NS was structurally zero and every rule that hung off it was dead. This counts the rows the way
