@@ -330,6 +330,12 @@ jobs:
             if [ $((P+M+F+NS)) = 0 ]; then V="FAIL (no rows)"; BAD=1
             elif [ $((P+M+F)) = 0 ]; then V="NO ROWS MEASURED (all $NS NO-SIGNAL)"; BAD=1
             fi
+            # AND A NO-SIGNAL ROW NOBODY DECLARED IS A RED, NOT A COLUMN. NS beside ALLOW 0 with a green verdict
+            # would be a row that has quietly stopped measuring while the aggregate still reads OK - the same family
+            # as every other false green closed on 2026-12-08. The declaration is the script's own
+            # `# no-signal allowed: <ID> - <reason>`, the same line control_assert reads, so the aggregate and the
+            # leg agree about what an allowance is.
+            if [ "$NS" != 0 ] && [ "$AL" = 0 ]; then V="FAIL (NO-SIGNAL row with no allowance)"; BAD=1; fi
             printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$NS" "$AL" "$TB" >> $out
             # A FAIL row inside a green leg does not show up in the counts alone - six of the row scripts exit 0 by
             # design, so the aggregate's FAIL column is the only place it surfaces. Print the row itself, with its
