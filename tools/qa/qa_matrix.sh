@@ -5,9 +5,17 @@
 # Per case: fresh install state, build the state with real key chords, screenshot + uiautomator dump, layout_check.py oracle
 # (offscreen / overlapping text), crash + ANR scan. A case is FAIL on a crash or a layout finding; PASS otherwise. Screenshots are
 # saved for every case; the human-review column is the screenshot name. Exit 1 on any FAIL.
-APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:-$(date +%s)}; PKG=app.keyport.ide
+# The seed decides the case list, so a matrix run has to carry one that can be typed again. It was the clock, which
+# made every run a different sample: the two landscape reds in 47963929913 could not be replayed, because the seed
+# existed only in header.txt and nothing else in the artifact said which cases ran. 0 is gen_pairs.py's own
+# default, so a run that names no seed tests the canonical list instead of a lottery, and any run can be repeated.
+APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:-0}; BUILD=${6:-unknown}; PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"; : > "$OUT/results.md"
+# A result that cannot name its build is not evidence. Until 2026-12-08 a matrix artifact held no build id at all: the
+# only record of which APK a cell measured was the dispatch call, so run 47963929913's landscape reds could not even be
+# attributed to a build from their own files. The build run id comes in as the sixth argument and leads results.md.
+printf 'Tested build: run %s\n\n' "$BUILD" >> "$OUT/results.md"
 printf '| Case | State | Result | Findings | Screenshot |\n| --- | --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb install -r -t "$APK" >/dev/null || { echo "| install | APK install | FAIL | adb install failed | |" >> "$OUT/results.md"; exit 1; }
@@ -83,7 +91,7 @@ apply() { # sb doc term split ovl fold
 cleanup() { key 111; key 111; key 111; }
 screen_setup
 python3 "$HERE/gen_pairs.py" --seed "$SEED" --extra "$EXTRA" > "$OUT/cases.txt"
-echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt")" | tee "$OUT/header.txt"
+echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt") build=$BUILD" | tee "$OUT/header.txt"
 n=0; fails=0
 while read -r -u 3 sb doc term split ovl fold; do
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
@@ -135,5 +143,5 @@ case $SCREEN in phone360|narrow270|portrait411)
 esac
 kill $LCPID 2>/dev/null
 adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell wm user-rotation free >/dev/null 2>&1; adb shell settings put system user_rotation 0
-echo "matrix $SCREEN: $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
+echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
 [ "$fails" = 0 ]
