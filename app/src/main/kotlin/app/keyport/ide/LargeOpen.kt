@@ -1,7 +1,7 @@
 package app.keyport.ide
 
 /** Result of preparing raw bytes for a tab: text plus how the tab must behave. */
-class Prepared(val text: String, val enc: EncodingInfo, val policy: OpenPolicy, val truncated: Boolean)
+class Prepared(val text: String, val enc: EncodingInfo, val policy: OpenPolicy, val truncated: Boolean, val statusNote: String? = null)
 
 object LargeOpen {
     const val VIEW_BYTES = 2 shl 20
@@ -31,7 +31,10 @@ object LargeOpen {
         val p = LargeFileStrategy.decide(fullSize, max, false)
         val pol = if (cut) p.copy(editable = false, highlight = false, lsp = false, outline = false, wordWrap = false,
             reason = "file is ${fullSize shr 20} MB, showing the first ${VIEW_BYTES shr 20} MB read-only") else p
-        return Prepared(dec.text, dec.info, pol, cut)
+        // The truncation has to stay on screen for as long as it is in force: a tab showing 2 of 13 MB that says only
+        // "read-only" tells the user the file is protected when the truth is that most of it is missing.
+        val status = if (cut) "read-only, first ${VIEW_BYTES shr 20} of ${fullSize shr 20} MB" else null
+        return Prepared(dec.text, dec.info, pol, cut, status)
     }
 
     fun apply(doc: Doc, pr: Prepared) {
@@ -39,6 +42,7 @@ object LargeOpen {
         doc.light = pr.policy.mode != FileMode.NORMAL
         doc.readOnly = !pr.policy.editable
         doc.note = if (doc.light) pr.policy.reason else null
+        doc.statusNote = pr.statusNote
     }
 
     /** True when the first [n] bytes look like binary data: a NUL byte, or many control bytes that are not tab/CR/LF/FF/ESC. */
