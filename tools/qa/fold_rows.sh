@@ -163,9 +163,16 @@ open_fixture() {
     texts "$p-chk" >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/$p-chk.xml" && grep -q 'kpproj' "$OUT/$p-chk.xml" && break
   done
   tapt "$p-t" '^ *fold.py$'; sleep 3
-  texts "$p-fg" >/dev/null 2>&1; FIXFG=$(grep -o 'package="[^"]*"' "$OUT/$p-fg.xml" 2>/dev/null | sort -u | tr '\n' ' ')
-  FIXST=$(texts "$p-fg" | grep -o -m1 -E 'Python Ln [0-9]+, Col [0-9]+' | head -1)
-  [ -n "$FIXST" ]
+  # READY OR NOT MEASURED, on accept_rows.sh:318-322's shape: the app in front, a status bar, and the tab under its
+  # own name. The first version of this line asked for 'Python Ln n, Col m' and the app renders 'Python   Ln 1, Col 1',
+  # so a correct open reported itself as a failure and FOLD1 came back NO-SIGNAL with the editor in front (run
+  # 47959883509). It uses this script's own status() pattern now, not one invented here.
+  texts "$p-fg" > "$OUT/$p-fg.txt" 2>/dev/null
+  FIXFG=$(grep -o 'package="[^"]*"' "$OUT/$p-fg.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+  FIXST=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' "$OUT/$p-fg.txt" 2>/dev/null | head -1)
+  FIXTAB=$(grep -c '^fold\.py$' "$OUT/$p-fg.txt" 2>/dev/null)
+  case "$FIXFG" in *app.keyport.ide*) ;; *) return 1;; esac
+  [ -n "$FIXST" ] && [ "${FIXTAB:-0}" -ge 1 ]
 }
 
 # fixture: method one is lines 4-7, method two lines 9-11; "item" occurs on 5, 10 and 14; "zz_hidden" only on 10
@@ -200,7 +207,7 @@ else
 open_fixture fix && FIXOK=1
 want_close   # hide the tree so gutter/marker taps have fixed coordinates
 shot "200-fixture"
-[ "$FIXOK" = 1 ] || echo "fixture open did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)'; hide_error_dialogs '${HED:-unset}')" >> "$OUT/results.md"
+[ "$FIXOK" = 1 ] || echo "fixture open did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)'; fold.py tab ${FIXTAB:-0}; hide_error_dialogs '${HED:-unset}')" >> "$OUT/results.md"
 fi
 S0=$(ST)
 FIXWHY="not measured: fold.py was never the open tab, so no fold key could reach it (foreground packages: ${FIXFG:-no dump}; status bar: '${S0:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about folding in either direction"
@@ -291,7 +298,7 @@ adb shell am force-stop com.google.android.documentsui; fresh clear
 # `fresh clear` revoked the all-files grant, so the open has to be open_fixture's, which re-applies it and reads it
 # back. This block used to run its own unpaced chain here with no re-grant and retry it twice more: seven rows
 # (FOLD12-FOLD/-UNFOLD/-DOWN/-MARKER/-CARET, FOLD13, FOLD14) depend on the tab this re-creates.
-if ! open_fixture f12; then echo "fixture reset: fold.py did not open after the clear (foreground ${FIXFG:-no dump}; status '$(ST)'; hide_error_dialogs '${HED:-unset}')" >> "$OUT/results.md"; fi
+if ! open_fixture f12; then echo "fixture reset: fold.py did not open after the clear (foreground ${FIXFG:-no dump}; status '$(ST)'; fold.py tab ${FIXTAB:-0}; hide_error_dialogs '${HED:-unset}')" >> "$OUT/results.md"; fi
 want_close; shot 221z-fixture-reset
 # 12 tap gutter arrow / fold marker (coordinates are provisional: device is ~1080 wide, line 1 at y~252, line pitch ~40, gutter x~15, tree hidden)
 unfoldall; goto 1
