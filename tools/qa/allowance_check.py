@@ -35,6 +35,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from control_assert import ALLOWED_RE, allowance_until  # noqa: E402  (one grammar, not a second copy)
+from row_population_check import declared_ids, emitter_names, strip_comments  # noqa: E402  (one row reader)
 
 
 def declarations(path):
@@ -119,6 +120,21 @@ def check(script_path, results_path, today=None):
         else:
             notes.append('the no-signal allowance for %s expires on %s' % (d, until))
 
+    # AN ALLOWANCE HAS TO NAME A ROW THE SCRIPT DECLARES. control_assert reds this in a leg, and the gate never runs
+    # control_assert - it is not invoked anywhere in qa-full-gate.yml - so inside the gate the ALLOW column was a bare
+    # count of declarations with nothing behind it. The row reader is row_population_check's, the same one that builds
+    # ROW_INDEX, so an allowance for a row that was renamed or deleted cannot outlive it.
+    with open(script_path, encoding='utf-8', errors='replace') as f:
+        body = strip_comments(f.read())
+    declared_rows, _dynamic = declared_ids(body, emitter_names(body, script_path))
+    if not declared_rows:
+        notes.append('%s declares no rows this reader can see, so its allowances have nothing to name'
+                     % os.path.basename(script_path))
+    for d, _reason in decls:
+        if declared_rows and d not in declared_rows:
+            problems.append('%s is marked no-signal allowed and the script does not declare that row: an allowance '
+                            'for a row that does not exist covers nothing' % d)
+
     # EVERY NO-SIGNAL ROW NEEDS ITS OWN DECLARATION, BY EXACT ID. Not a family match: a declaration for AAA-ONE
     # says nothing about a row named AAA.
     for rid in sorted(set(no_signal_rows(ledger_rows(results_path)))):
@@ -137,41 +153,50 @@ def check(script_path, results_path, today=None):
 # ---------------------------------------------------------------- self-test
 
 SELF_TEST_CASES = [
-    # name, script body, ledger body, expected exit code, why
+    # name, the rows this fixture script declares, its own text, its ledger, expected exit code, why
     ('exact declaration, live date, row exercised',
+     ['AAA-ONE'],
      '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
      '| AAA-ONE | one | MANUAL | NO-SIGNAL: precondition |\n', 0,
      'the ordinary case: one row, one declaration, in date'),
     ('shorter row is not covered by a longer declaration',
+     ['AAA', 'AAA-ONE'],
      '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
      '| AAA | shorter | MANUAL | NO-SIGNAL: precondition |\n', 1,
      'a family match in one direction'),
     ('longer row is not covered by a shorter declaration',
+     ['AAA', 'AAA-ONE'],
      '# no-signal allowed: AAA - a reason until 2099-01-01\n',
      '| AAA-ONE | longer | MANUAL | NO-SIGNAL: precondition |\n', 1,
      'a family match in the other direction'),
     ('one expired declaration, its row measured PASS',
+     ['AAA-ONE'],
      '# no-signal allowed: AAA-ONE - a reason until 2020-01-01\n',
      '| AAA-ONE | one | PASS | ok |\n', 1,
      'an expiry has to be read whether or not the row was exercised'),
     ('two dated declarations, the first expired, both rows measured',
+     ['AAA-ONE', 'AAA-TWO'],
      '# no-signal allowed: AAA-ONE - one until 2020-01-01\n'
      '# no-signal allowed: AAA-TWO - two until 2099-01-01\n',
      '| AAA-ONE | one | PASS | ok |\n| AAA-TWO | two | PASS | ok |\n', 1,
      'the last-date-only reader read 2099 and stayed green'),
     ('NO-SIGNAL row with no declaration at all',
+     ['AAA-ONE'],
      '# nothing declared here\n',
      '| AAA-ONE | one | MANUAL | NO-SIGNAL: precondition |\n', 1,
      'the shape the aggregate grep could not see'),
     ('undated declaration, exercised',
+     ['AAA-ONE'],
      '# no-signal allowed: AAA-ONE - a reason\n',
      '| AAA-ONE | one | MANUAL | NO-SIGNAL: precondition |\n', 1,
      'an undated exemption doing work is the hole'),
     ('undated declaration, not exercised',
+     ['AAA-ONE'],
      '# no-signal allowed: AAA-ONE - a reason\n',
      '| AAA-ONE | one | PASS | ok |\n', 0,
      'CONTROL: an unused undated declaration is not a red, or the gate would red on a healthy tree'),
     ('verdict-cell NO-SIGNAL, live declaration',
+     ['AAA-ONE'],
      '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
      '| AAA-ONE | one | NO-SIGNAL | precondition |\n', 0,
      'a ledger written by an emitter that puts the class in the verdict cell'),
@@ -182,11 +207,13 @@ def self_test():
     import tempfile
     d = tempfile.mkdtemp(prefix='allowance-check-selftest-')
     fails = 0
-    for i, (name, script, ledger, want, why) in enumerate(SELF_TEST_CASES):
+    for i, (name, declares, script, ledger, want, why) in enumerate(SELF_TEST_CASES):
         sp = os.path.join(d, 'fixture_%d.sh' % i)
         rp = os.path.join(d, 'results_%d.md' % i)
+        body = '#!/usr/bin/env bash\nres() { :; }\n'
+        body += ''.join('res %s "feature" 1 "evidence"\n' % rid for rid in declares)
         with open(sp, 'w', encoding='utf-8') as f:
-            f.write('#!/usr/bin/env bash\n' + script)
+            f.write(body + script)
         with open(rp, 'w', encoding='utf-8') as f:
             f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' + ledger)
         problems, _notes = check(sp, rp)
@@ -197,6 +224,35 @@ def self_test():
             fails += 1
             for p in problems:
                 print('    %s' % p)
+    # THE ROW CHECK, ON A REAL SCRIPT. A synthetic fixture declares no rows, so this one is bracket_rows.sh copied
+    # twice: unmodified it must be green, and with an allowance for a row it does not declare it must red. That is the
+    # cross-check the gate never had - control_assert reds it in a leg, and qa-full-gate.yml does not run
+    # control_assert at all.
+    import shutil
+    real = os.path.join(HERE, 'bracket_rows.sh')
+    if os.path.exists(real):
+        clean = os.path.join(d, 'real_clean.sh')
+        dirty = os.path.join(d, 'real_dirty.sh')
+        shutil.copyfile(real, clean)
+        with open(real, encoding='utf-8', errors='replace') as f:
+            text = f.read()
+        with open(dirty, 'w', encoding='utf-8') as f:
+            f.write(text + '\n# no-signal allowed: NOT-A-ROW - a reason until 2099-01-01\n')
+        empty = os.path.join(d, 'real_results.md')
+        with open(empty, 'w', encoding='utf-8') as f:
+            f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| X | f | PASS | ok |\n')
+        for label, path, want in [('real script, unmodified', clean, 0),
+                                  ('real script, allowance for a row it does not declare', dirty, 1)]:
+            problems, _notes = check(path, empty)
+            got = 1 if problems else 0
+            ok = got == want
+            print('%-58s %s (exit %d, want %d)  %s'
+                  % (label[:58], 'ok' if ok else 'WRONG', got, want,
+                     'the ALLOW cross-check the gate never had'))
+            if not ok:
+                fails += 1
+                for p in problems:
+                    print('    %s' % p)
     # PARITY: the leg's reader and this one have to accept and refuse the same three lines. They share the parser,
     # and this asserts it, because sharing is the fix and a second copy is how the two drifted apart.
     from control_assert import ALLOWED_RE
@@ -215,11 +271,10 @@ def self_test():
         if not ok:
             fails += 1
     if fails:
-        print('allowance_check self-test: %d of %d case(s) wrong'
-              % (fails, len(SELF_TEST_CASES) + len(parity)))
+        print('allowance_check self-test: %d case(s) wrong' % fails)
         return 1
-    print('allowance_check self-test: %d of %d cases as expected'
-          % (len(SELF_TEST_CASES) + len(parity), len(SELF_TEST_CASES) + len(parity)))
+    total = len(SELF_TEST_CASES) + 2 + len(parity)
+    print('allowance_check self-test: %d of %d cases as expected' % (total, total))
     return 0
 
 
