@@ -36,14 +36,57 @@ on:
         description: JSON array of screens to run, e.g. ["land411","land360"] (default all six)
         default: '["portrait411","phone360","narrow270","land411","land360","unfolded"]'
         type: string
+  # ONE UNPINNED RUN A DAY, on a schedule and never on a decision. A run whose colour certifies a tree or a release
+  # uses the canonical seed 0, so its reds are comparable run to run and replayable. This one draws a seed (the run id)
+  # to keep sampling three-way interactions, and records it in the summary, so even a random-list red can be replayed
+  # on the exact list that produced it. The lottery was never the sample - it was the unrecorded sample.
+  schedule:
+    - cron: '17 3 * * *'
 
 jobs:
+  # WHAT THIS RUN IS ABOUT: the build, the product commit, and the seed. A dispatch says the first two and may say the
+  # third; a scheduled sampling run takes the newest successful build of the default branch, declares that build's
+  # commit, and draws a seed. One place decides, so the guard and the matrix cannot disagree about any of the three.
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      build_run: ${{ steps.r.outputs.build_run }}
+      product_sha: ${{ steps.r.outputs.product_sha }}
+      seed: ${{ steps.r.outputs.seed }}
+    steps:
+      - name: Resolve the build, the product commit and the seed
+        id: r
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const ev = context.eventName;
+            const inp = context.payload.inputs || {};
+            let buildRun = inp.build_run_id ? Number(inp.build_run_id) : 0;
+            if (!buildRun) {
+              const runs = await github.rest.actions.listWorkflowRuns({
+                owner: context.repo.owner, repo: context.repo.repo, workflow_id: 'build.yml',
+                branch: context.payload.repository.default_branch, status: 'success', per_page: 1 });
+              const r = runs.data.workflow_runs[0];
+              if (!r) throw new Error('no successful Build debug APK run on the default branch to sample');
+              buildRun = r.id;
+            }
+            const build = (await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: buildRun })).data;
+            const productSha = inp.product_sha || (ev === 'schedule' ? build.head_sha : context.sha);
+            const seed = (inp.seed !== undefined && inp.seed !== '') ? String(inp.seed)
+                       : (ev === 'schedule' ? String(context.runId) : '0');
+            core.setOutput('build_run', String(buildRun));
+            core.setOutput('product_sha', productSha);
+            core.setOutput('seed', seed);
+            core.info(`prep: event ${ev}, build ${buildRun} (${build.head_sha}), product ${productSha}, seed ${seed}`);
+
   # THE APK IS THE COMMIT THIS RUN IS ABOUT. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
   # head_sha is 5d10b5b, eighteen commits behind: the scripts came from one tree and the product from another, and
   # every row carried a build id that was not the tree it claimed. A results file whose build does not match is not
   # evidence, so the comparison happens here, once, before an emulator is spent, and names both commits when they
   # differ. build_guard.py is the check; its self-test runs with it.
   build-guard:
+    needs: prep
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -51,8 +94,8 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const runId = Number(context.payload.inputs.build_run_id);
-            if (!runId) throw new Error('build_run_id is required');
+            const runId = Number('${{ needs.prep.outputs.build_run }}');
+            if (!runId) throw new Error('prep resolved no build run');
             const build = (await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
             core.exportVariable('BUILD_SHA', build.head_sha || '');
@@ -62,11 +105,11 @@ jobs:
       - name: The APK build is the commit this run is about
         run: |
           python3 tools/qa/build_guard.py --self-test
-          python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" \
-            --workflow-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
+          python3 tools/qa/build_guard.py --ref-sha "${{ needs.prep.outputs.product_sha }}" \
+            --workflow-sha "$GITHUB_SHA" --build-run "${{ needs.prep.outputs.build_run }}" \
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
   matrix:
-    needs: build-guard
+    needs: [prep, build-guard]
     strategy:
       fail-fast: false
       matrix:
@@ -85,8 +128,8 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const runId = Number(context.payload.inputs.build_run_id);
-            if (!runId) throw new Error('build_run_id is required');
+            const runId = Number('${{ needs.prep.outputs.build_run }}');
+            if (!runId) throw new Error('prep resolved no build run');
             const build = await github.rest.actions.getWorkflowRun({
               owner: context.repo.owner, repo: context.repo.repo, run_id: runId });
             if (build.data.name !== 'Build debug APK' || build.data.status !== 'completed' || build.data.conclusion !== 'success') {
@@ -148,7 +191,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/qa_matrix.sh apk/app-debug.apk matrix-out ${{ matrix.screen }} ${{ inputs.extra_cases || 8 }} ${{ inputs.seed || 0 }} ${{ steps.dl.outputs.run }}
+          script: bash tools/qa/qa_matrix.sh apk/app-debug.apk matrix-out ${{ matrix.screen }} ${{ inputs.extra_cases || 8 }} ${{ needs.prep.outputs.seed }} ${{ needs.prep.outputs.build_run }}
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -162,6 +205,6 @@ jobs:
         run: |
           { echo '## KeyPort matrix ${{ matrix.screen }}'; echo
             echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
-            echo "seed ${{ inputs.seed || 0 }} (extra cases ${{ inputs.extra_cases || 8 }}) - the same seed replays the same cases"; echo
+            echo "seed ${{ needs.prep.outputs.seed }} (extra cases ${{ inputs.extra_cases || 8 }}, event ${{ github.event_name }}) - the same seed replays the same cases"; echo
             head -2 matrix-out/header.txt 2>/dev/null; echo
             cat matrix-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"
