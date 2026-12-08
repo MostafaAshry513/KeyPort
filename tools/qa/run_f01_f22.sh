@@ -34,6 +34,14 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # names why in dump_reason. A caller that ignores its exit status gets an empty file, never a stale one.
 . "$(dirname "${BASH_SOURCE[0]}")/lib/dump.inc.sh"
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+# A ROW THAT COULD NOT READ ITS SCREEN HAS NO READING OF THE FEATURE. Every count in this script comes from a dump taken in a
+# command substitution, so the failure cannot travel back in a variable; lib/dump.inc.sh writes the last dump's outcome to
+# $OUT/last-dump.txt and this reads it, for res() and resn() to judge with. Run 48167159951 is the reason it exists:
+# uiautomator itself died walking a 2 MB text node (NullPointerException in AccessibilityNodeInfoDumper.childNafCheck, 2325
+# frames of it after the 12 MB open), every dump came back empty, and rows reported "app not running" and "first-line nodes
+# 0" about an app that was alive the whole run. It is the last dump of the run, which in every row here is the one the row
+# just took; when a row's evidence names a dump, this is the dump whose outcome is being read.
+
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
@@ -47,6 +55,11 @@ res() { # id feature ok evidence
   # A row that could not reach its subject reports NO-SIGNAL, never a verdict on the feature: the guard is here, in the
   # emitter, so no caller can paste the precondition into an evidence cell and still write PASS or FAIL from it.
   precondition_unmet "$4" && { resn "$1" "$2" "$4"; return; }
+  # The same rule for the measurement itself. A dump that failed leaves an empty file, not an empty screen, so the row's
+  # count is zero because nothing was read. The cost of this guard is the other direction: a row that dumps for evidence
+  # and then judges from a log line also reports NO-SIGNAL when that dump failed. That is the safe direction - NO-SIGNAL
+  # is never a PASS - and the evidence cell names the dump, so the reason is never a guess.
+  dump_last_ok || { resn "$1" "$2" "the dump this row judges with ($(dump_last_name)) failed: $(dump_last_reason); the screen was never read, so this row has no reading of the feature"; return; }
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -87,7 +100,10 @@ folder_gate() { # $1 = row id, $2 = feature : 0 when the project is open, else N
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
   # The app's state goes into the evidence: a NO-SIGNAL that ends with the app gone is a different finding from one that
   # ends with it running, and without the reading nobody can tell which one they are looking at.
-  local r=MANUAL a=yes; alive || { a=no; r=FAIL; }; crashed && r=FAIL
+  # But a failed pidof is only a death certificate when the screen was readable. In 48167159951 both failed together - the
+  # dumper crashed and adb dropped calls under the load - and "app not running" was written about a live process. So when
+  # the row's own dump also failed, the app's state is unknown here, not dead.
+  local r=MANUAL a=yes; if ! alive; then a=no; if dump_last_ok; then r=FAIL; else a="unknown (pidof failed while the dump was failing)"; fi; fi; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
 # The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
