@@ -2036,6 +2036,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (idx < docs.size) { active = idx }
                 return true
             }
+            // The Alt chords that the menu and the shortcut list advertise are handled only when the focus is the
+            // editor, and the tree and the panel swallow every alt key (remoteTreeKey returns on one, and its caller
+            // returns true anyway). So Alt+E opens the server folder, moves the focus into the tree it just opened,
+            // and the Alt+G the menu advertises does nothing at all. These three chords act on the server, not on the
+            // document, so they are handled whatever the focus is; the editor-only ones (Alt+Z/O/H/D, Alt+Up/Down)
+            // stay where they are.
+            if (alt && !ctrl && focus != Focus.EDITOR) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_G -> { openPalette(PalMode.RGREP); return true }
+                    KeyEvent.KEYCODE_P -> { openPalette(PalMode.RFILES); return true }
+                    KeyEvent.KEYCODE_E -> { toggleRemoteTree(); return true }
+                }
+            }
             if (focus == Focus.PANEL) { if (!panelVisible()) goFocus(Focus.EDITOR) else { panelKey(event); return true } }
             if (focus == Focus.TREE && !treeVisible()) goFocus(Focus.EDITOR)
             else if (focus == Focus.TREE) { if (showRemoteTree && remoteTree != null) remoteTreeKey(event) else treeKey(event); return true }
