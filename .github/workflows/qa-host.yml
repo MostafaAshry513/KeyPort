@@ -30,7 +30,11 @@ jobs:
   host:
     runs-on: ubuntu-latest
     steps:
+      # Full history: the gate-entry check resolves each entry's run_commit with `git show <commit>:<script>`, and at
+      # the default depth of 1 the cited commit is absent, so the comparison degrades instead of failing.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # The runner's own control: a failing check must not stop the check behind it, the run must still
       # fail, and a sabotage check that stays green must count as a failure. Without this, a runner that

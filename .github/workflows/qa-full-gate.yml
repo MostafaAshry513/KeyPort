@@ -26,7 +26,13 @@ jobs:
   gate-entry:
     runs-on: ubuntu-latest
     steps:
+      # FULL HISTORY, because an entry resolves run_commit with `git show <commit>:tools/qa/<script>`. At the default
+      # depth of 1 that commit is not here, the run_commit comparison silently degrades, and the row-set check against
+      # the bytes that actually ran is lost - QA proved it: a full clone is clean, a --depth 1 clone of the same repo
+      # produces the extra problem and drops the run_commit line.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Every script in this gate has a recorded passing run
         run: |
           python3 tools/qa/gate_entry_check.py --self-test
