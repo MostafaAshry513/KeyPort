@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""The `# no-signal allowed:` grammar, read once, for the gate's aggregate.
+
+WHY THIS EXISTS
+  The aggregate step in qa-full-gate.yml carried its own copy of the allowance rules, in shell, and the copy had three
+  defects that this tree can show:
+
+  1. IT NEVER SAW A ROW. It selected NO-SIGNAL rows with `grep '| NO-SIGNAL |'`, a verdict cell. No emitter in this
+     repo writes that cell: resn() writes the verdict MANUAL and puts `NO-SIGNAL: <reason>` in the evidence cell
+     (run_f01_f22.sh:83, gap_rows.sh:46). So the per-row loop iterated over nothing on every run, and every rule
+     inside it - the missing declaration, the undated declaration, the expired declaration - was dead code. The NS
+     column of the aggregate table is structurally zero for the same reason, so the rule that reds a NO-SIGNAL row
+     with no allowance could not fire either.
+  2. ITS PATTERN MATCHED A FAMILY. `$nid([[:space:]]|-|$)` reads the row id and accepts any declaration that starts
+     with it, so a declaration for AAA-ONE satisfied a NO-SIGNAL row named AAA.
+  3. IT READ ONE EXPIRY. `... | tail -1` took the last date in the file, so with two dated declarations the earlier
+     one was never read unless its own row happened to land NO-SIGNAL - which, per defect 1, it never did.
+
+  The leg side already had this right: control_assert.py parses the same line with ALLOWED_RE, checks every
+  declaration's date, and refuses an undated allowance the moment it is exercised. Two readers of one grammar is how
+  this class of bug survives a fix, so this script imports that grammar instead of writing a second one, and the
+  aggregate calls this script instead of grepping.
+
+USAGE
+  allowance_check.py --script tools/qa/X.sh --results res/results-X.md   check one ledger against one script
+  allowance_check.py --self-test                                        prove the rules above, both directions
+"""
+import argparse
+import datetime
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+from control_assert import ALLOWED_RE, allowance_until  # noqa: E402  (one grammar, not a second copy)
+
+
+def declarations(path):
+    """[(id, reason)] the script declares, and the ids it declared with no reason.
+
+    The line grammar is control_assert's ALLOWED_RE and the date rule is its allowance_until: this reads a file the
+    caller names, and the leg's own reader resolves names inside tools/qa, so the two share the rules and not the
+    path handling.
+    """
+    decls, unexplained = [], []
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            m = ALLOWED_RE.match(line)
+            if not m:
+                continue
+            if (m.group(2) or '').strip():
+                decls.append((m.group(1), m.group(2).strip()))
+            else:
+                unexplained.append(m.group(1))
+    return decls, unexplained
+
+
+def ledger_rows(path):
+    """[(id, verdict, evidence)] from a results.md table. Header rows carry no verdict and are skipped."""
+    rows = []
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if not line.startswith('| '):
+                continue
+            cells = [c.strip() for c in line.rstrip('\n').split('|')]
+            if len(cells) < 5:
+                continue
+            rid, verdict, evidence = cells[1], cells[3], cells[4]
+            if rid.lower() in ('step', '---') or verdict.lower() in ('result', 'verdict', '---'):
+                continue
+            rows.append((rid, verdict, evidence))
+    return rows
+
+
+def no_signal_rows(rows):
+    """The rows that measured nothing, by the shape the emitters actually write.
+
+    A verdict cell of NO-SIGNAL is accepted for a ledger written by some future emitter, but the two resn() bodies in
+    this tree write MANUAL with `NO-SIGNAL: ...` leading the evidence cell, and a reader that only looks at the
+    verdict cell sees neither.
+    """
+    out = []
+    for rid, verdict, evidence in rows:
+        v = verdict.upper()
+        if v == 'NO-SIGNAL' or (v == 'MANUAL' and evidence.upper().startswith('NO-SIGNAL')):
+            out.append(rid)
+    return out
+
+
+def check(script_path, results_path, today=None):
+    """(problems, notes). An empty problems list is the only green."""
+    today = today or datetime.date.today()
+    problems, notes = [], []
+    decls, unexplained = declarations(script_path)
+    declared = {d for d, _reason in decls}
+    reasons = dict(decls)
+
+    # AN EXCEPTION NOBODY HAD TO EXPLAIN IS NOT AN ALLOWANCE. Same rule the leg applies.
+    for d in unexplained:
+        problems.append('%s is marked no-signal allowed with no reason: an exception has to say why' % d)
+
+    # EVERY DECLARATION'S DATE, WHETHER OR NOT ITS ROW WAS EXERCISED. An allowance that has run out is not an
+    # allowance: leaving it in the file is the permanent exemption this whole mechanism exists to prevent.
+    for d, reason in decls:
+        until = allowance_until(reason)
+        if until is None:
+            notes.append('%s declares an allowance with no expiry: safe while unused, red the moment its row lands '
+                         'NO-SIGNAL' % d)
+            continue
+        try:
+            expires = datetime.date.fromisoformat(until)
+        except ValueError:
+            problems.append('%s carries an allowance expiring on "%s", which is not a date' % (d, until))
+            continue
+        if today > expires:
+            problems.append('%s no-signal allowance expired on %s' % (d, until))
+        else:
+            notes.append('the no-signal allowance for %s expires on %s' % (d, until))
+
+    # EVERY NO-SIGNAL ROW NEEDS ITS OWN DECLARATION, BY EXACT ID. Not a family match: a declaration for AAA-ONE
+    # says nothing about a row named AAA.
+    for rid in sorted(set(no_signal_rows(ledger_rows(results_path)))):
+        if rid not in declared:
+            problems.append('NO-SIGNAL row %s has no allowance declaration in %s' % (rid, os.path.basename(script_path)))
+            continue
+        until = allowance_until(reasons[rid])
+        if until is None:
+            problems.append('%s is NO-SIGNAL on an allowance with no expiry: a NO-SIGNAL row cannot slide out on an '
+                            'undated exemption' % rid)
+        elif today > datetime.date.fromisoformat(until):
+            problems.append('%s is NO-SIGNAL and its allowance expired on %s' % (rid, until))
+    return problems, notes
+
+
+# ---------------------------------------------------------------- self-test
+
+SELF_TEST_CASES = [
+    # name, script body, ledger body, expected exit code, why
+    ('exact declaration, live date, row exercised',
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: precondition |\n', 0,
+     'the ordinary case: one row, one declaration, in date'),
+    ('shorter row is not covered by a longer declaration',
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA | shorter | MANUAL | NO-SIGNAL: precondition |\n', 1,
+     'a family match in one direction'),
+    ('longer row is not covered by a shorter declaration',
+     '# no-signal allowed: AAA - a reason until 2099-01-01\n',
+     '| AAA-ONE | longer | MANUAL | NO-SIGNAL: precondition |\n', 1,
+     'a family match in the other direction'),
+    ('one expired declaration, its row measured PASS',
+     '# no-signal allowed: AAA-ONE - a reason until 2020-01-01\n',
+     '| AAA-ONE | one | PASS | ok |\n', 1,
+     'an expiry has to be read whether or not the row was exercised'),
+    ('two dated declarations, the first expired, both rows measured',
+     '# no-signal allowed: AAA-ONE - one until 2020-01-01\n'
+     '# no-signal allowed: AAA-TWO - two until 2099-01-01\n',
+     '| AAA-ONE | one | PASS | ok |\n| AAA-TWO | two | PASS | ok |\n', 1,
+     'the last-date-only reader read 2099 and stayed green'),
+    ('NO-SIGNAL row with no declaration at all',
+     '# nothing declared here\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: precondition |\n', 1,
+     'the shape the aggregate grep could not see'),
+    ('undated declaration, exercised',
+     '# no-signal allowed: AAA-ONE - a reason\n',
+     '| AAA-ONE | one | MANUAL | NO-SIGNAL: precondition |\n', 1,
+     'an undated exemption doing work is the hole'),
+    ('undated declaration, not exercised',
+     '# no-signal allowed: AAA-ONE - a reason\n',
+     '| AAA-ONE | one | PASS | ok |\n', 0,
+     'CONTROL: an unused undated declaration is not a red, or the gate would red on a healthy tree'),
+    ('verdict-cell NO-SIGNAL, live declaration',
+     '# no-signal allowed: AAA-ONE - a reason until 2099-01-01\n',
+     '| AAA-ONE | one | NO-SIGNAL | precondition |\n', 0,
+     'a ledger written by an emitter that puts the class in the verdict cell'),
+]
+
+
+def self_test():
+    import tempfile
+    d = tempfile.mkdtemp(prefix='allowance-check-selftest-')
+    fails = 0
+    for i, (name, script, ledger, want, why) in enumerate(SELF_TEST_CASES):
+        sp = os.path.join(d, 'fixture_%d.sh' % i)
+        rp = os.path.join(d, 'results_%d.md' % i)
+        with open(sp, 'w', encoding='utf-8') as f:
+            f.write('#!/usr/bin/env bash\n' + script)
+        with open(rp, 'w', encoding='utf-8') as f:
+            f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' + ledger)
+        problems, _notes = check(sp, rp)
+        got = 1 if problems else 0
+        ok = got == want
+        print('%-58s %s (exit %d, want %d)  %s' % (name[:58], 'ok' if ok else 'WRONG', got, want, why))
+        if not ok:
+            fails += 1
+            for p in problems:
+                print('    %s' % p)
+    # PARITY: the leg's reader and this one have to accept and refuse the same three lines. They share the parser,
+    # and this asserts it, because sharing is the fix and a second copy is how the two drifted apart.
+    from control_assert import ALLOWED_RE
+    parity = [
+        ('# no-signal allowed: AAA-ONE - a reason until 2099-01-01', 'AAA-ONE', '2099-01-01'),
+        ('  #   no-signal allowed: PALRAIL-ESC - no rail node to tap', 'PALRAIL-ESC', None),
+        ('# no-signal allowed: IM-OVERLAY - a reason until 2026-12-15', 'IM-OVERLAY', '2026-12-15'),
+    ]
+    for line, want_id, want_until in parity:
+        m = ALLOWED_RE.match(line)
+        got_id = m.group(1) if m else None
+        got_until = allowance_until(m.group(2) if m else '')
+        ok = got_id == want_id and got_until == want_until
+        print('%-58s %s (%r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
+                                     got_id, got_until))
+        if not ok:
+            fails += 1
+    if fails:
+        print('allowance_check self-test: %d of %d case(s) wrong'
+              % (fails, len(SELF_TEST_CASES) + len(parity)))
+        return 1
+    print('allowance_check self-test: %d of %d cases as expected'
+          % (len(SELF_TEST_CASES) + len(parity), len(SELF_TEST_CASES) + len(parity)))
+    return 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--script')
+    ap.add_argument('--results')
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    if not a.script or not a.results:
+        print('allowance_check: --script and --results are both required (or --self-test)')
+        return 1
+    problems, notes = check(a.script, a.results)
+    for n in notes:
+        print('note: %s' % n)
+    for p in problems:
+        print('allowance_check: %s' % p)
+    if problems:
+        return 1
+    print('allowance_check: every NO-SIGNAL row of %s is declared by its own id, and every declaration is in date'
+          % os.path.basename(a.script))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
