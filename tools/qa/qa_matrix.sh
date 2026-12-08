@@ -97,7 +97,7 @@ cleanup() { key 111; key 111; key 111; }
 screen_setup
 python3 "$HERE/gen_pairs.py" --seed "$SEED" --extra "$EXTRA" > "$OUT/cases.txt"
 echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt") build=$BUILD" | tee "$OUT/header.txt"
-n=0; fails=0
+n=0; fails=0; nosig=0
 while read -r -u 3 sb doc term split ovl fold; do
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
   fresh; apply $sb $doc $term $split $ovl $fold
@@ -126,7 +126,11 @@ while read -r -u 3 sb doc term split ovl fold; do
       # its subject says what it saw instead: the page is up, so the terminal chrome is not measurable here.
       if [ "$ovl" = settings ]; then
         if grep -q 'text="Theme"' "$OUT/$id.xml"; then
-          note="overlay=settings covers the content view (settings page nodes present), so the terminal chrome is not measurable in this case"
+          # NO-SIGNAL, NOT A PASS WITH A NOTE. The case measured the settings page (it is up) and the app (alive), but
+          # the chrome assertion it exists for measured nothing, and a note in the evidence column is invisible to
+          # every count that reads this table. The word goes in the Result column, where the population sees it: never
+          # a PASS, and the FAIL-only row gates stay green because nothing here went red.
+          [ "$r" = PASS ] && { r=NO-SIGNAL; f="NO-SIGNAL: overlay=settings covers the content view (settings page nodes present), so the terminal chrome behind it is not measurable; the page is up and the app is alive"; }
         else
           r=FAIL; f="the Settings page was expected to cover the window and its Theme row is not in the dump; $f"
         fi
@@ -147,6 +151,7 @@ while read -r -u 3 sb doc term split ovl fold; do
   # the menu bar and a tab must be present when nothing is meant to cover them (no overlay, no terminal-only squeeze)
   if [ "$ovl" = none ] && ! grep -q 'text="File"' "$OUT/$id.xml"; then r=FAIL; f="menu bar item File missing (covered or not drawn); $f"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))
+  [ "$r" = NO-SIGNAL ] && nosig=$((nosig+1))
   ev=${f:-clean}; [ -n "${note:-}" ] && ev="$ev; $note"
   echo "| $id | $state | $r | $ev | $id.png |" >> "$OUT/results.md"; echo "$id $r $state $ev"
   cleanup
@@ -165,5 +170,5 @@ case $SCREEN in phone360|narrow270|portrait411)
 esac
 kill $LCPID 2>/dev/null
 adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell wm user-rotation free >/dev/null 2>&1; adb shell settings put system user_rotation 0
-echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n cases, $fails FAIL" | tee -a "$OUT/header.txt"
+echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n cases, $fails FAIL, $nosig NO-SIGNAL (a NO-SIGNAL row is never a PASS)" | tee -a "$OUT/header.txt"
 [ "$fails" = 0 ]
