@@ -40,10 +40,10 @@ status line, below), and it reports NO-SIGNAL, never PASS, when the evidence is 
 cannot tell "wrote the wrong bytes" from "wrote nothing", because a save that arms the conflict guard
 (MainActivity.write:4576 for the local path, MainActivity.save:4535 and :4540 for the remote one) returns before it
 touches the file and leaves the fixture exactly in the state the row expects: the F19-WIN1252 row
-(run_f01_f22.sh:479) reads the fixture's own `e9` and calls it a correct save, and the F12-REMOTE-CRLF and F12-REMOTE-TYPE variants (run_f01_f22.sh:327 and run_f01_f22.sh:323,
+(run_f01_f22.sh:511) reads the fixture's own `e9` and calls it a correct save, and the F12-REMOTE-CRLF and F12-REMOTE-TYPE variants (run_f01_f22.sh:350 and run_f01_f22.sh:346,
 :323) assert the fixture's own `line1`. Two rows already do it, and they are the pattern to copy rather than an
-ideal to aim at: F07-SFTP-SAVE (run_f01_f22.sh:310) requires the typed `zz` in the server file, and R09-REPLACE (run_f01_f22.sh:519) requires `HOLA` in the file
-on disk after APPLY. A row that asserts a file did NOT change (F06-FOCUS, run_f01_f22.sh:134) cannot fail on a build that does nothing;
+ideal to aim at: F07-SFTP-SAVE (run_f01_f22.sh:333) requires the typed `zz` in the server file, and R09-REPLACE (run_f01_f22.sh:563) requires `HOLA` in the file
+on disk after APPLY. A row that asserts a file did NOT change (F06-FOCUS, run_f01_f22.sh:157) cannot fail on a build that does nothing;
 it carries a NO-CONTROL marker rather than a rewrite, because that assertion is the point of the row.
 
 A Toast is not a proof. It is not in the accessibility tree, so a dump cannot see it, and a check that greps the dump
@@ -423,16 +423,16 @@ A green gate means: zero FAIL rows, every walk frame present, and every prior ro
 - ENV-APP: lib/env_precondition.inc.sh:83
 - ENV-KVM: lib/env_precondition.inc.sh:49
 - ENV-SSHD: lib/env_precondition.inc.sh:96
-- F06-FOCUS: run_f01_f22.sh:134
-- F07-SFTP-SAVE: run_f01_f22.sh:310
-- F12-REMOTE-CRLF: run_f01_f22.sh:327
-- F12-REMOTE-TYPE: run_f01_f22.sh:323
-- F19-WIN1252: run_f01_f22.sh:479
+- F06-FOCUS: run_f01_f22.sh:157
+- F07-SFTP-SAVE: run_f01_f22.sh:333
+- F12-REMOTE-CRLF: run_f01_f22.sh:350
+- F12-REMOTE-TYPE: run_f01_f22.sh:346
+- F19-WIN1252: run_f01_f22.sh:511
 - GIT-WRAP-PERF: split_rows.sh:251, split_rows.sh:253
 - PY4: python_lsp_rows.sh:502
 - PY6: python_lsp_rows.sh:532
 - PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:146, python_lsp_selftest.sh:150
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:414, restore_enc_rows.sh:419, restore_enc_rows.sh:425, restore_enc_rows.sh:428, restore_enc_rows.sh:447, restore_enc_rows.sh:450, restore_enc_rows.sh:453, restore_enc_rows.sh:456, restore_enc_rows.sh:480, restore_enc_rows.sh:484, restore_enc_rows.sh:486
-- R09-REPLACE: run_f01_f22.sh:519
+- R09-REPLACE: run_f01_f22.sh:563
 - W14-REGRESSION: gate_walk.sh:267
 <!-- END ROW COORDINATES -->

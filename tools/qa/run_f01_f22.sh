@@ -56,6 +56,27 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+setting_value() { # $1 = dump name, $2 = the label : the value the Settings overlay renders after that label
+  # Settings renders a label node and a value node ("Word wrap" then ON/OFF, "Font size" then 14), so the value is the
+  # next text node in document order. Prints nothing when the overlay is not on screen, which the row then reports.
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import re, sys
+try:
+    x = open(sys.argv[1], errors="ignore").read()
+except OSError:
+    print(""); raise SystemExit(0)
+t = [m.group(1) for m in re.finditer(r'text="([^"]*)"', x)]
+for i, v in enumerate(t):
+    if v.strip() == sys.argv[2]:
+        print(t[i + 1].strip() if i + 1 < len(t) else ""); raise SystemExit(0)
+print("")
+PYX
+}
+folder_gate() { # $1 = row id, $2 = feature : 0 when the project folder opened, else NO-SIGNAL and 1
+  [ "$FOLDER_OK" = 1 ] && return 0
+  resn "$1" "$2" "the project folder never opened, so nothing below was measured (picker refusal nodes: $REF, see 93-folder.png)"
+  return 1
+}
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
   # The app's state goes into the evidence: a NO-SIGNAL that ends with the app gone is a different finding from one that
   # ends with it running, and without the reading nobody can tell which one they are looking at.
@@ -130,8 +151,10 @@ alt z; ctrl equals; ctrl minus; shot 11-zoom; resm F17-WRAP-ZOOM "wrap and zoom 
 
 # F06: terminal focus moves; typing goes to terminal, not editor
 fresh; adb shell input tap 400 600; txt "ab"; S0=$(status s12a); ctrl j; sleep 2; line "help"; sleep 1; shot 12-terminal
-S1=$(status s12b); ok=0; [ "$S0" = "$S1" ] && ok=1
-res F06-FOCUS "Ctrl+J focuses terminal (typing leaves editor unchanged)" $ok "before: $S0 after: $S1"
+# The open terminal replaces the status line with its own header, so the editor is read after closing it again: the
+# property is that the keystrokes went to the terminal and not to the editor, and the caret line is what shows that.
+ctrl j; sleep 2; S1=$(status s12b)
+res F06-FOCUS "Ctrl+J focuses terminal: typing there leaves the editor alone (caret before $S0, after the terminal session $S1)" $([ -n "$S1" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "before: ${S0:-none} after: ${S1:-none}"
 
 # F06: key + ssh to local sshd with the app's own public key
 fresh; ctrl j; sleep 2; line "key"; sleep 5; shot 13-key
@@ -335,9 +358,10 @@ res R04 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || ech
 # F09 remote grep (Alt+G): a needle on line 3 of a server file must be listed with its line number, and the row must open the file at that line.
 # The file is written to both plausible roots of remoteFs.cwd so the row does not depend on which directory the session is in.
 sudo -u qa bash -c 'for d in /home/qa /home/qa/repo; do mkdir -p $d; printf "alpha\nbeta\nZZGREP42 needle\n" > $d/greptarget.txt; done'
-alt g; sleep 2; txt "ZZGREP42"; key enter; sleep 6; shot 96b-rgrep; texts s96b >/dev/null
+alt g; sleep 2; texts s96p >/dev/null; PAL=$(grep -c 'ZZGREP42\|Search in Files\|grep' "$OUT/s96p.xml")
+txt "ZZGREP42"; key enter; sleep 6; shot 96b-rgrep; texts s96b >/dev/null
 RG=$(grep -c 'greptarget.txt:3' $OUT/s96b.xml)
-res F09-SERVER-GREP "Alt+G greps the server: 'ZZGREP42' lists greptarget.txt:3" $([ "$RG" -gt 0 ] && echo 1 || echo 0) "row nodes: $RG; $(texts s96b | grep -m1 -iE 'results|Failed|No results' | cut -c1-70)"
+res F09-SERVER-GREP "Alt+G greps the server: 'ZZGREP42' lists greptarget.txt:3" $([ "$RG" -gt 0 ] && echo 1 || echo 0) "row nodes: $RG; palette nodes after Alt+G: $PAL (0 = the keystroke never opened the palette); $(texts s96b | grep -m1 -iE 'results|Failed|No results' | cut -c1-70)"
 key enter; sleep 5; shot 96c-rgrep-open; RS=$(status s96c)
 res F09-GREP-ROW "selecting the grep row opens the server file at that line (status '$RS', expect Ln 3)" $(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac) "see 96c-rgrep-open.png"
 
@@ -365,8 +389,13 @@ res R07-MULTI-UNDO "Ctrl+Z undoes the multi-cursor typing in one step" $([ "$U" 
 adb shell input keycombination $CTRL 122; calt down; calt down; key del; sleep 1; shot 72-bs; texts s72 >/dev/null
 BS1=$(grep -c 'one' $OUT/s72.xml); BS4=$(grep -c 'four' $OUT/s72.xml)
 res R07-BACKSPACE "Backspace at col 0 with three carets: the document still holds all four lines (one nodes $BS1, four nodes $BS4)" $([ "$BS1" -gt 0 ] && [ "$BS4" -gt 0 ] && echo 1 || echo 0) "text: $(grep -o 'one[^"]*four' $OUT/s72.xml | head -1 | cut -c1-80)"
-key esc; txt "z"; sleep 1; texts s73 >/dev/null; ZONE=$(grep -c 'zone' $OUT/s73.xml); ZTWO=$(grep -c 'ztwo' $OUT/s73.xml)
-res R07-ESC "Esc leaves multi-cursor; typing then edits one place only (line 1 got the z: $ZONE expect 1; line 2 got it: $ZTWO expect 0)" $([ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && echo 1 || echo 0) "see 73 dump"
+key esc; txt "z"; sleep 1; texts s73 >/dev/null
+# The property is that Esc left one caret, so one keystroke edits one place. Counting the z characters in the document
+# says that without betting on which line the surviving caret sits on - the Backspace row above joins the lines, so a
+# line number here was a bet on a neighbouring row's state, not on the feature.
+ZT=$(grep -o 'text="[^"]*"' "$OUT/s73.xml" | grep -o 'z' | wc -l | tr -d ' ')
+ZDOC=$(grep -o 'text="[^"]*z[^"]*"' "$OUT/s73.xml" | head -1 | cut -c1-60)
+res R07-ESC "Esc leaves multi-cursor: typing then edits one place only (z characters in the document: $ZT, expect 1)" $([ "$ZT" = 1 ] && echo 1 || echo 0) "document node: $ZDOC; see 73 dump"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "foo bar foo baz foo"
 adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep 1; shot 74-ctrld; texts s74 >/dev/null
 D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07-CTRL-D "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
@@ -440,12 +469,15 @@ ctrl z; adb shell input keycombination $CTRL $SHIFT 39; sleep 1; texts s89 >/dev
 # so these rows assert the state the app holds instead of a toast. Indent/outdent had no row at all.
 K[lbracket]=71; K[rbracket]=72
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "wrapcheck"; sleep 1
-alt z; sleep 2; W1=$(grep -o 'view: font=[0-9]* wrap=[a-z]* via=wrap' "$OUT/logcat-full.txt" | tail -1)
-alt z; sleep 2; W2=$(grep -o 'view: font=[0-9]* wrap=[a-z]* via=wrap' "$OUT/logcat-full.txt" | tail -1)
-res F10-WRAP "Alt+Z toggles word wrap and the app reports it (first '${W1:-none}', second '${W2:-none}')" $([ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && echo 1 || echo 0) "via=wrap lines in logcat"
-ctrl equals; sleep 1; F1=$(grep -o 'view: font=[0-9]*' "$OUT/logcat-full.txt" | tail -1 | tr -dc 0-9)
-ctrl equals; sleep 1; F2=$(grep -o 'view: font=[0-9]*' "$OUT/logcat-full.txt" | tail -1 | tr -dc 0-9)
-res F10-FONT "Ctrl+= raises the font by 2 per press and the app reports it (${F1:-none} -> ${F2:-none})" $([ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && echo 1 || echo 0) "via=zoom lines in logcat"
+# Both states are in the app's own Settings overlay - "Word wrap" renders ON/OFF and "Font size" renders the number - so
+# the rows read what the app says about itself. There is no logcat line for either: no Kotlin source emits one, and a
+# marker added to product code so a test could read it would make the row a lie.
+tapt f10_a '^Settings$'; sleep 2; texts s97w >/dev/null; W1=$(setting_value s97w "Word wrap"); key esc; sleep 1
+alt z; sleep 1; tapt f10_b '^Settings$'; sleep 2; texts s97w2 >/dev/null; W2=$(setting_value s97w2 "Word wrap"); key esc; sleep 1
+res F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping ('${W1:-none}' -> '${W2:-none}')" $([ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && echo 1 || echo 0) "Word wrap in Settings: '${W1:-none}' -> '${W2:-none}'"
+ctrl equals; sleep 1; tapt f10_c '^Settings$'; sleep 2; texts s97f >/dev/null; F1=$(setting_value s97f "Font size"); key esc; sleep 1
+ctrl equals; sleep 1; tapt f10_d '^Settings$'; sleep 2; texts s97f2 >/dev/null; F2=$(setting_value s97f2 "Font size"); key esc; sleep 1
+res F10-FONT "Ctrl+= raises the font by 2 per press: Settings shows the size ('${F1:-none}' -> '${F2:-none}')" $([ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && echo 1 || echo 0) "Font size in Settings: '${F1:-none}' -> '${F2:-none}'"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1
 ctrl rbracket; sleep 1; texts s97i >/dev/null; IN=$(grep -c 'text="    abc"' "$OUT/s97i.xml")
 res F10-INDENT "Ctrl+] indents the line by one unit of 4 spaces (text='    abc' nodes: $IN)" $([ "$IN" -gt 0 ] && echo 1 || echo 0) "see s97i dump"
@@ -507,16 +539,28 @@ res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the t
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/p5.py /sdcard/Documents/kpproj/p5.py >/dev/null; adb push /tmp/f.py /sdcard/Documents/kpproj/f.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/p5.py >/dev/null 2>&1
-adb shell am force-stop com.google.android.documentsui; fresh; cshift o; sleep 4; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'; sleep 5; shot 93-folder
+# Android 14 refuses a tree grant for the storage root and for Download ("Can't use this folder"), so the picker has to
+# land inside Documents/kpproj: open the device root, not Recent, then walk down. A refusal is recorded and every row
+# that needs the folder reports NO-SIGNAL naming it, instead of failing as though the app could not open a project.
+adb shell am force-stop com.google.android.documentsui; fresh; cshift o; sleep 4
+tapt fo_0 'Show roots|Open drawer' || true; sleep 1
+tapt fo_r '^sdk_gphone64_x86_64$|^.*_x86_64$' || true; sleep 1
+tapt fo_a '^Documents$' || true; sleep 1
+tapt fo_b '^kpproj$' || true; sleep 1
+tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1
+tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5
+shot 93-folder; texts s93 >/dev/null
+REF=$(grep -c "Can.t use this folder" "$OUT/s93.xml")
+FOLDER_OK=0; [ "$REF" = 0 ] && FOLDER_OK=1
 ctrl p; sleep 3; txt "p5"; sleep 2; shot 94-quickopen; texts s94 >/dev/null; QO=$(grep -c 'p5.py' $OUT/s94.xml)
-res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
+folder_gate F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" && res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
 key esc; cshift f; sleep 2; txt "hello"; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
-res F09-FIND-FILES "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" $([ "$FF" -gt 0 ] && echo 1 || echo 0) "f.py nodes: $FF"
+folder_gate F09-FIND-FILES "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" && res F09-FIND-FILES "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" $([ "$FF" -gt 0 ] && echo 1 || echo 0) "f.py nodes: $FF"
 # ===== v4.8: R09 replace in files (local folder from F03). Checks the file on disk via adb. =====
 F=/sdcard/Documents/kpproj/f.py; adb shell cat $F > "$OUT/f-before.txt"; HB=$(grep -c hello "$OUT/f-before.txt")
 key esc; sleep 1; cshift h; sleep 2; shot 101-repl-find; txt "hello"; key enter; sleep 2; txt "HOLA"; key enter; sleep 5; shot 102-repl-plan
 key enter; sleep 5; shot 103-repl-applied; adb shell cat $F > "$OUT/f-after.txt"; HA=$(grep -c HOLA "$OUT/f-after.txt"); HG=$(grep -c hello "$OUT/f-after.txt")
-res R09-REPLACE "Ctrl+Shift+H hello->HOLA, APPLY writes the file on disk (before hello lines $HB; after HOLA $HA, hello $HG)" $([ "$HB" -gt 0 ] && [ "$HA" -gt 0 ] && [ "$HG" = 0 ] && echo 1 || echo 0) "see 102-repl-plan.png 103-repl-applied.png"
+folder_gate R09-REPLACE "Ctrl+Shift+H hello->HOLA, APPLY writes the file on disk" && res R09-REPLACE "Ctrl+Shift+H hello->HOLA, APPLY writes the file on disk (before hello lines $HB; after HOLA $HA, hello $HG)" $([ "$HB" -gt 0 ] && [ "$HA" -gt 0 ] && [ "$HG" = 0 ] && echo 1 || echo 0) "see 102-repl-plan.png 103-repl-applied.png"
 cshift p; sleep 1; txt "Undo%sLast%sReplace"; sleep 1; key enter; sleep 4; shot 104-repl-undone; adb shell cat $F > "$OUT/f-undo.txt"; cmp -s "$OUT/f-before.txt" "$OUT/f-undo.txt" && UD=1 || UD=0
 res R09-UNDO "Undo Last Replace restores f.py byte-for-byte" $UD "cmp before vs undo"
 
@@ -549,8 +593,8 @@ adb shell am force-stop com.google.android.documentsui; fresh
 # ===== v4.9: tab strip scrolls to the active tab (phase28d fix). Tree p5.py is 1 node; once its tab is visible it is 2. =====
 fresh; adb shell input tap 400 600; sleep 1; for i in 1 2 3 4 5 6 7 8; do ctrl n; done; sleep 1; shot 105-many-tabs; texts s105a >/dev/null; U8=$(grep -c "untitled.txt" $OUT/s105a.xml)
 tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml); PY=$(grep -c "Python" $OUT/s106.xml); [ "$PY" -ge 1 ] && [ "$P5" -lt 2 ] && P5=2
-res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes $P5, expect 2 = tree + tab; untitled nodes visible before: $U8)" $([ "$P5" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
-res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "$PY" -ge 1 ] || [ "$P5" -ge 2 ] && echo 1 || echo 0) "Python nodes $PY, p5.py nodes $P5; see 106-p5-tab.png (required)"
+folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes $P5, expect 2 = tree + tab; untitled nodes visible before: $U8)" $([ "$P5" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
+folder_gate TREE "touch on a tree file row opens it" && res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "$PY" -ge 1 ] || [ "$P5" -ge 2 ] && echo 1 || echo 0) "Python nodes $PY, p5.py nodes $P5; see 106-p5-tab.png (required)"
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
 res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (visible untitled nodes $NT, p5.py tab scrolled off: p5 nodes $NTL)" $([ "$NT" -ge 1 ] && [ "$NTL" -le 1 ] && echo 1 || echo 0) "see 107-newtab-scrolled.png"
 
