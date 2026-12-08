@@ -197,6 +197,28 @@ jobs:
           path: split-out/
           if-no-files-found: warn
 
+      # THE ROW GATE IN THE JOB THAT RAN THE ROWS. A row script exits on what it measured, not on what it judged -
+      # exit_gate_lint enforces that, and control_assert.py decides whether a red was the right red - so a script that
+      # writes a FAIL row still exits 0. This job therefore used to go green while the merge job went red: run
+      # 47967163784 showed `rows (qa_touch.sh)` success with seven FAIL rows inside it, and anyone reading the job
+      # colour got a false green. The job now asserts the row verdict itself, so its colour is the rows' colour.
+      - name: The row gate - no FAIL row in what this job wrote
+        if: always()
+        run: |
+          f=split-out/results.md
+          if [ ! -f "$f" ]; then
+            echo "no $f: the script wrote no results at all, which is a red, not a pass"
+            exit 1
+          fi
+          total=$(grep -c '^| ' "$f" || true)
+          fails=$(grep -c '| FAIL |' "$f" || true)
+          echo "$f: $total row lines, $fails FAIL"
+          if [ "$fails" != 0 ]; then
+            grep '| FAIL |' "$f"
+            echo "this job is red because its rows are red: the row gate and the job colour agree"
+            exit 1
+          fi
+
   merge:
     needs: rows
     if: always()
