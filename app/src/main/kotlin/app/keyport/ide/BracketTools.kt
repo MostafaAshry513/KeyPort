@@ -87,10 +87,18 @@ object BracketTools {
         return null
     }
 
-    /** Caret position to jump to for "go to matching bracket" (just after the match for closers, before for openers). */
+    /**
+     * Caret position to jump to for "go to matching bracket", keeping the side of the bracket the caret is on: a caret
+     * just after "(" lands just after ")", and a caret just before "(" lands just before ")".
+     *
+     * The side, not the direction of the match. Keying on `m > p` made the round trip asymmetric - on "x(ab)" a caret
+     * between "(" and "a" (index 2) went to 5 and came back to 1, one column left of where it started, so a second
+     * Ctrl+Shift+\ did not return the user to where the first one found them (QA measured Ln 1 Col 3 -> Col 6 -> Col 2
+     * on build f0136c1d, and this function reproduces it exactly).
+     */
     fun jumpTarget(text: String, caret: Int): Int? {
         val (p, m) = matchAt(text, caret) ?: return null
-        return if (m > p) m + 1 else m
+        return if (caret > p) m + 1 else m
     }
 
     /** Index of the innermost unclosed opening bracket before caret (for "select enclosing"). */
