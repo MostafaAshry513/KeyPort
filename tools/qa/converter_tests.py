@@ -73,11 +73,17 @@ GAPS = {
                         "would pin the mapping that lane exists to decide", "2026-12-22"),
     "EditOps.commentPrefix": ("one of two comment-token tables that disagree. This one is keyed by scope and knows no "
                               "ruby and no lua; SnippetEngine.lineComment is keyed by extension and answers # for .rb "
-                              "and -- for .lua, while scopeFor returns null for both so this returns null. A test of "
-                              "either would certify one of two answers to the same question, so the single owner gets "
-                              "chosen first", "2026-12-22"),
+                              "and -- for .lua, while scopeFor returns null for both so Ctrl+/ does nothing on either. "
+                              "Ruling: this function owns the token, keyed by scope, because the token is a property "
+                              "of the language and the editor already resolves a file to one; SnippetEngine delegates "
+                              "through scopeFor and scopeFor grows the keys it is missing. Its row asserts both halves "
+                              "- Ctrl+/ on .rb and on .lua inserts the token a snippet variable reports for the same "
+                              "file, and the two agree - because a row on the delegation alone certifies a delegation",
+                              "2026-12-22"),
     "SnippetEngine.lineComment": ("the other half of that pair, and private: reachable only through ${LINE_COMMENT}. "
-                                  "Same decision as EditOps.commentPrefix before either can be tested", "2026-12-22"),
+                                  "It stops deciding and delegates through scopeFor once EditOps.commentPrefix owns "
+                                  "the token, and its test is the agreement half of that row rather than a table of "
+                                  "its own", "2026-12-22"),
     "Snippets.languageForFile": ("a one-line delegation to canonicalLanguage, and canonicalLanguage is where the "
                                  "contract lives (py/pyw/python -> python, ts/tsx -> javascript). A test of this "
                                  "wrapper alone would assert the delegation, so it closes with canonicalLanguage's own "
