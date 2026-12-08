@@ -97,6 +97,11 @@ CHECKS = [
     ('every gate member has passed once on its own', bash(
         'python3 tools/qa/gate_entry_check.py --self-test\n'
         'python3 tools/qa/gate_entry_check.py'), {}),
+    ('the aggregate pins every job the gate runs', bash(
+        'python3 tools/qa/aggregate_expected_check.py --self-test\n'
+        'python3 tools/qa/aggregate_expected_check.py'), {}),
+    ('a build run that is not this commit is refused', bash(
+        'python3 tools/qa/build_guard.py --self-test'), {}),
 ]
 
 

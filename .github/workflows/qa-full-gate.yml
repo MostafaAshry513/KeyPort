@@ -25,6 +25,12 @@ jobs:
         run: |
           python3 tools/qa/gate_entry_check.py --self-test
           python3 tools/qa/gate_entry_check.py
+      # A member the aggregate never reads is a member whose rows are never counted, which is how ime_overlay_rows.sh
+      # came to be in the gate and absent from its table.
+      - name: The aggregate pins every job this gate runs
+        run: |
+          python3 tools/qa/aggregate_expected_check.py --self-test
+          python3 tools/qa/aggregate_expected_check.py
 
   # THE APK IS THE COMMIT THIS GATE RUNS. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
   # head_sha is 5d10b5b, eighteen commits behind: the scripts came from 2d8989a and the product from 5d10b5b, and
@@ -262,7 +268,7 @@ jobs:
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
         run: |
-          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
+          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
           out=aggregate.md; BAD=0
           printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | Tested build |\n| --- | --- | --- | --- | --- | --- | --- |\n' > $out
           for j in $EXPECTED; do
