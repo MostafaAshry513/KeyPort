@@ -10,7 +10,8 @@ the same shape as the pacing bug: one fix, three copies, and the next script sta
 found.
 
 WHAT IT ENFORCES
-  1. a script that starts the app (an `am start` naming MainActivity) sources lib/anr.inc.sh and calls anr_suppress;
+  1. a script that starts the app (an `am start` naming MainActivity, or an `am instrument` that launches it) sources
+     lib/anr.inc.sh and calls anr_suppress;
   2. no script outside lib/anr.inc.sh sets hide_error_dialogs itself: the put lives in one place, so the next fix to it
      is one edit. A read is allowed, because a script that writes the value into its own ledger has to read it.
   3. the helper exists and defines both anr_suppress and anr_dialog_in, so a green check is not a green over an empty
@@ -30,7 +31,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELPER = os.path.join("lib", "anr.inc.sh")
 
-STARTS_APP = re.compile(r"am\s+start[^\n]*MainActivity")
+# The second half is the one that got away: ime_overlay_rows.sh never runs `am start`, it starts the app through
+# `am instrument`, so it was outside this rule and on 2026-12-08 it failed twice in a row on the launcher's ANR dialog
+# (runs 48023401164 and 48025569748, both dumping root=android with the dialog's own labels).
+STARTS_APP = re.compile(r"am\s+start[^\n]*MainActivity|am\s+instrument\b")
 SOURCES = re.compile(r"^\s*\.\s+\"?\$\(dirname \"\$0\"\)/lib/anr\.inc\.sh", re.M)
 CALLS = re.compile(r"^\s*anr_suppress\b", re.M)
 SETS_SETTING = re.compile(r"settings\s+put\s+global\s+hide_error_dialogs")
@@ -44,7 +48,7 @@ def check(scripts_dir=HERE, out=sys.stdout):
         return 1
     with open(helper, encoding="utf-8") as f:
         htext = f.read()
-    for fn in ("anr_suppress()", "anr_dialog_in()"):
+    for fn in ("anr_suppress()", "anr_dialog_in()", "_anr_dialog_pkg()"):
         if fn not in htext:
             problems.append("%s does not define %s" % (HELPER, fn))
     starters = 0
@@ -72,13 +76,15 @@ def check(scripts_dir=HERE, out=sys.stdout):
         print("anr setup: " + p, file=out)
     if problems:
         return 1
-    print("anr setup: %d scripts start the app and every one suppresses the dialog through %s" % (starters, HELPER),
+    print("anr setup: %d scripts launch the app (an `am start` naming MainActivity, or an `am instrument`) and every "
+          "one suppresses the dialog through %s" % (starters, HELPER),
           file=out)
     return 0
 
 
 SELFTEST_HELPER = """anr_suppress() { :; }
 anr_dialog_in() { :; }
+_anr_dialog_pkg() { :; }
 """
 
 
@@ -102,6 +108,12 @@ def self_test():
                                           "a.sh": '. "$(dirname "$0")/lib/anr.inc.sh"\nanr_suppress "$OUT"\n'
                                                   'adb shell am start -n $PKG/.MainActivity\n'}, 1),
         ("a script that never starts the app is not asked", {HELPER: SELFTEST_HELPER, "b.sh": "echo hi\n"}, 0),
+        ("instrumentation without the lib", {HELPER: SELFTEST_HELPER,
+                                            "a.sh": 'adb shell am instrument -w app.keyport.ide.test/x\n'}, 1),
+        ("instrumentation with the lib", {HELPER: SELFTEST_HELPER,
+                                          "a.sh": '. "$(dirname "$0")/lib/anr.inc.sh"\n'
+                                                  'anr_suppress "$OUT" ime-overlay || true\n'
+                                                  'adb shell am instrument -w app.keyport.ide.test/x\n'}, 0),
     ]
     fails = 0
     for name, files, want in cases:
