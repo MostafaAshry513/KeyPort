@@ -29,9 +29,12 @@ on:
         description: Case-list seed (0 = gen_pairs.py's canonical list; any other value is recorded and replayable)
         default: '0'
         type: string
+      # JSON array, because that is the one shape the matrix expression can read: fromJSON parses at dispatch time
+      # (replace() and a job-level if on matrix.* do not - both were refused), and a replay of two screens then costs
+      # two emulators instead of six.
       screens:
-        description: Comma-separated screens to run (default all six), so a replay can name two and spend two emulators
-        default: 'portrait411,phone360,narrow270,land411,land360,unfolded'
+        description: JSON array of screens to run, e.g. ["land411","land360"] (default all six)
+        default: '["portrait411","phone360","narrow270","land411","land360","unfolded"]'
         type: string
 
 jobs:
@@ -64,14 +67,13 @@ jobs:
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
   matrix:
     needs: build-guard
-    # A replay of two screens should cost two emulators. The screens input selects from the fixed matrix above rather
-    # than building one from an expression, because the expression functions a dispatch will accept are fewer than the
-    # ones the docs suggest: replace() is refused at parse time, and a workflow that will not parse is not a workflow.
-    if: contains(format(',{0},', inputs.screens || 'portrait411,phone360,narrow270,land411,land360,unfolded'), format(',{0},', matrix.screen))
     strategy:
       fail-fast: false
       matrix:
-        screen: [portrait411, phone360, narrow270, land411, land360, unfolded]
+        # The expression functions a dispatch accepts are fewer than the docs suggest: replace() and a job-level if on
+        # matrix.* are both refused at parse time, and a workflow that will not parse fails at the dispatch, not in
+        # lint. fromJSON is accepted and is the whole of what this needs.
+        screen: ${{ fromJSON(inputs.screens || '["portrait411","phone360","narrow270","land411","land360","unfolded"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
