@@ -50,15 +50,30 @@ ok=0; grep -q "KeyPort : python: runtime ready" "$L" && ok=1; row "F21 mutated b
 echo "  (the row asserts through logwait on that exact line, not through the KeyPort count in the evidence column)"
 
 echo "R01b find - mutation: the same find-no-jump.patch; line 9000 never comes into view"
-drift '12 MB viewer find (read-only tab, inside the loaded 2 MB window)'
+drift '12 MB viewer find (read-only tab, inside the loaded window)'
 VF=3; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find correct build" PASS $ok
 VF=0; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find mutated build" FAIL $ok
 
 echo "R01b tail - mutation: ctrl-end-ignored.patch drops ed.move('E', shift) for Ctrl+End"
 drift '12 MB viewer tail: Ctrl+End reaches the end of the loaded window'
-VTL=59917; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail correct build" PASS $ok
-VTL=1; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (Ctrl+End ignored)" FAIL $ok
-VTL=59917; VTL9=1; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (no truncation)" FAIL $ok
+# The band is derived from the codebase's own window constant and the file the row pushes, not from a remembered
+# 50000..70000: that band was the 2 MB window, and a control leg pinned to it certifies a formula the row no longer uses
+# once the window changes. The last leg is the point - a remembered number reds.
+LF_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/app/src/main/kotlin/app/keyport/ide/LargeFileStrategy.kt"
+WMB=$(sed -n 's/.*NORMAL_MAX_BYTES *= *\([0-9]*\)L.*/\1/p' "$LF_SRC" 2>/dev/null | head -1)
+WLINES=$(python3 -c "
+import sys
+mb=int(sys.argv[1]); tot=0; n=0
+while True:
+    ln=len('line of text %d abcdefghijklmnop\n' % n)
+    if tot+ln > (mb<<20): break
+    tot+=ln; n+=1
+print(max(0,n-1))" "${WMB:-0}" 2>/dev/null)
+echo "  (window ${WMB:-unread} MB = ${WLINES:-no line count} lines of the 12 MB fixture)"
+VTL=$WLINES; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail correct build" PASS $ok
+VTL=1; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (Ctrl+End ignored)" FAIL $ok
+VTL=$WLINES; VTL9=1; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (no truncation)" FAIL $ok
+VTL=58562; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (a remembered 2 MB window)" FAIL $ok
 
 echo "F09 remote grep - mutation: grep -rIl drops the :line: field, so no row matches the palette regex"
 drift 'res F09 "Alt+G greps the server'
@@ -95,7 +110,10 @@ OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent m
 
 echo "R01b truncation - the status line must name both numbers; a build without statusNote shows only read-only"
 drift 'the truncation is on screen before anyone types'
-TR="read-only, first 2 of 13 MB"; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation correct build" PASS $ok
+# The row compares the note's number to NORMAL_MAX_BYTES, so the control leg does too, and the second leg is a note that
+# names the wrong number - the shape that shipped as "first 2 of" while the window was 1 MB.
+TR="read-only, first ${WMB:-none} of 13 MB"; TRN=$(printf '%s' "$TR" | sed -n 's/read-only, first \([0-9]*\) of [0-9]* MB/\1/p'); ok=0; [ -n "$TRN" ] && [ "$TRN" = "$WMB" ] && ok=1; row "R01b truncation correct build" PASS $ok
+TR="read-only, first 2 of 13 MB"; TRN=$(printf '%s' "$TR" | sed -n 's/read-only, first \([0-9]*\) of [0-9]* MB/\1/p'); ok=0; [ -n "$TRN" ] && [ "$TRN" = "$WMB" ] && ok=1; row "R01b truncation mutated (note names a number the codebase does not hold)" FAIL $ok
 TR=""; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation mutated build" FAIL $ok
 
 echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"

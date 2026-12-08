@@ -128,7 +128,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
 - R01a large file policy: 2 ids, 2 emissions
-- R01b windowed viewer: 7 ids, 8 emissions
+- R01b windowed viewer: 7 ids, 11 emissions
 - R02 completion popup, signature: 1 id, 1 emission
 - R03 tree file operations: 12 ids, 13 emissions
 - R04 remote tree in sidebar: 15 ids, 18 emissions
@@ -149,5 +149,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
-Counted at this tree: 43 feature rows, 288 ids named, 358 emissions. Per-id is coverage; per-emission is how many rows ran.
+Counted at this tree: 43 feature rows, 288 ids named, 361 emissions. Per-id is coverage; per-emission is how many rows ran.
 <!-- END ROW COUNTS -->

@@ -59,7 +59,11 @@ res() { # id feature ok evidence
   # count is zero because nothing was read. The cost of this guard is the other direction: a row that dumps for evidence
   # and then judges from a log line also reports NO-SIGNAL when that dump failed. That is the safe direction - NO-SIGNAL
   # is never a PASS - and the evidence cell names the dump, so the reason is never a guess.
-  dump_last_ok || { resn "$1" "$2" "the dump this row judges with ($(dump_last_name)) failed: $(dump_last_reason); the screen was never read, so this row has no reading of the feature"; return; }
+  local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
+  if ! dump_last_ok; then
+    resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
+    dump_last_consume; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -352,6 +356,23 @@ open('/tmp/big2.txt','w').write(''.join('line of text %d\n'%i for i in range(120
 open('/tmp/big12.txt','w').write(''.join('line of text %d abcdefghijklmnop\n'%i for i in range(400000)))
 PYX
 adb push /tmp/big2.txt /sdcard/Download/big2.txt >/dev/null; adb push /tmp/big12.txt /sdcard/Download/big12.txt >/dev/null
+# THE WINDOW IS THE CODEBASE'S NUMBER, NOT A REMEMBERED ONE. Main's ruling is that the editor's window must not exceed
+# NORMAL_MAX_BYTES and that the note must name the number it actually holds, so the rows below read the constant from the
+# source they are testing instead of grepping a remembered "2". On f0136c1d the window became 1 MB for a good reason, and
+# three rows written against "first 2 of" and a 50000..70000 line band would have redded a correct fix.
+LF_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/app/src/main/kotlin/app/keyport/ide/LargeFileStrategy.kt"
+window_mb() { # the MB of a file the viewer shows, read from the source under test; empty when the constant cannot be read
+  sed -n 's/.*NORMAL_MAX_BYTES *= *\([0-9]*\)L.*/\1/p' "$LF_SRC" 2>/dev/null | head -1; }
+window_lines() { # $1 = MB shown, $2 = the host copy of the file that was pushed -> last line index inside that window
+  [ -s "$2" ] || return 1
+  python3 - "$1" "$2" <<'PYW'
+import sys
+mb, path = int(sys.argv[1]), sys.argv[2]
+with open(path, 'rb') as f: d = f.read(mb << 20)
+print(max(0, d.count(b'\n') - 1))
+PYW
+}
+WMB=$(window_mb); WLINES=""; [ -n "$WMB" ] && WLINES=$(window_lines "$WMB" /tmp/big12.txt)
 saf_open big2.txt 8; shot 57-big2; T=$(texts s57 | grep -c 'big2.txt'); LM=$(texts s57 | grep -c 'light mode')
 adb shell input tap 400 700; sleep 1; S0=$(status s57a); txt "qq"; sleep 1; S1=$(status s57b)
 C0=${S0##*Col }; C1=${S1##*Col }
@@ -649,13 +670,18 @@ res F19-WIN1252 "windows-1252 file (caf+0xE9) saved back with the single byte e9
 # R01b viewer go-to-line
 saf_open big12.txt 10; PRE92=0; dismiss_welcome s92pre || PRE92=1; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
 res R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$PRE92" = 0 ] && [ "$BG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")nodes: $BG"
-# Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first 2 MB, read-only, and the
+# Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first VIEW_BYTES, read-only, and the
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
 MO=$(grep -c 'read-only' "$OUT/s92.xml")
 res R01B-MODE "12 MB file opens in large-file mode: the status bar says read-only" $([ "$PRE92" = 0 ] && [ "$MO" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")read-only nodes: $MO"
 # The truncation must be on screen for as long as it is in force, not only in a toast after a refused keystroke.
-TR=$(grep -o 'read-only, first 2 of [0-9]* MB' "$OUT/s92.xml" | head -1)
-res R01B-TRUNC "the truncation is on screen before anyone types: status line '${TR:-none}'" $([ "$PRE92" = 0 ] && [ -n "$TR" ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")see s92 dump"
+TR=$(grep -o 'read-only, first [0-9]* of [0-9]* MB' "$OUT/s92.xml" | head -1)
+TRN=$(printf '%s' "$TR" | sed -n 's/read-only, first \([0-9]*\) of [0-9]* MB/\1/p')
+if [ -z "$WMB" ]; then
+  resn R01B-TRUNC "the truncation is on screen before anyone types and names the codebase's window" "NORMAL_MAX_BYTES could not be read from $LF_SRC, so there is no number to hold the status line to (note on screen: '${TR:-none}')"
+else
+  res R01B-TRUNC "the truncation is on screen before anyone types and names the codebase's window: status line '${TR:-none}' against NORMAL_MAX_BYTES ${WMB} MB" $([ "$PRE92" = 0 ] && [ -n "$TRN" ] && [ "$TRN" = "$WMB" ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")see s92 dump"
+fi
 # R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
 LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
 VB=$(LASTV s92); H0=$(sha)
@@ -671,15 +697,23 @@ else
 fi
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
 ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null; VF=$(grep -c 'line of text 9000' $OUT/s92c.xml)
-res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded 2 MB window): Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"
+res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded window): Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"
 # R01b tail: Ctrl+End must reach the last line of the file (399999)
 adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null
 VTL=$(LASTV s92d); VTL9=$(grep -c 'line of text 399999' "$OUT/s92d.xml")
-res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}, ~60000 of 400000 loaded) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
+if [ -z "$WMB" ] || [ -z "$WLINES" ]; then
+  resn R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window" "the window's line count could not be derived (NORMAL_MAX_BYTES '${WMB:-unread}', /tmp/big12.txt '${WLINES:-no line count}'), so there is nothing to hold the last visible line to (it read ${VTL:-none})"
+else
+  res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}; the window is ${WMB} MB = ${WLINES} lines of this file) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge $((WLINES - 200)) ] && [ "$VTL" -le $((WLINES + 200)) ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
+fi
 # The truncation must be announced, not silent: typing into the tab is refused with the reason.
 adb shell input tap 400 700; sleep 1; txt "zz"; sleep 2; shot 92e-big12-readonly; texts s92e >/dev/null
-RO=$(grep -c 'showing the first 2 MB read-only' "$OUT/s92e.xml")
-res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation" $([ "$RO" -gt 0 ] && echo 1 || echo 0) "toast nodes: $RO; see 92e-big12-readonly.png"
+if [ -z "$WMB" ]; then
+  resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation" "NORMAL_MAX_BYTES could not be read from $LF_SRC, so the refusal was not searched for the number it must name"
+else
+  RO=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92e.xml")
+  res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation" $([ "$RO" -gt 0 ] && echo 1 || echo 0) "toast nodes: $RO (searched for 'showing the first ${WMB} MB read-only'); see 92e-big12-readonly.png"
+fi
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/p5.py /sdcard/Documents/kpproj/p5.py >/dev/null; adb push /tmp/f.py /sdcard/Documents/kpproj/f.py >/dev/null
