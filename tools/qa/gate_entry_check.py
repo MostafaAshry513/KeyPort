@@ -12,6 +12,11 @@ WHAT IT ENFORCES, in both directions so the file cannot drift:
   - every entry names a script the gate actually runs (an entry for a script that left the gate fails, named);
   - every entry carries the passing run id, the build run id it was proven on, and the date.
 
+A member that cannot be driven on this image is DEFERRED rather than absent: its entry names the run that proved it
+cannot be driven and the reason, and the gate prints it in its own output (`deferred: <script> - <reason>, run <id>`)
+so the coverage gap is visible in every gate colour instead of being a row someone quietly deleted to get a green.
+A deferred row that later passes must drop the deferral and carry its passing run; both at once is a contradiction.
+
 The record is written when a targeted dispatch passes, and it names the run so the claim is checkable: `passing_run`
 is the workflow run that passed and `build_run` is the APK it was passed against.
 
@@ -70,6 +75,16 @@ def check(workflow, path, out=sys.stdout):
         if not s:
             problems.append("an entry names no script: %r" % (e,))
             continue
+        d = e.get("deferred")
+        if d is not None:
+            if e.get("passing_run") or e.get("build_run"):
+                problems.append("%s is marked deferred and also claims a passing run: a row is one or the other"
+                                % s)
+            if not isinstance(d, dict) or not d.get("reason") or not d.get("run"):
+                problems.append("%s is deferred without the reason and the run that proved it cannot be driven"
+                                % s)
+            by_script[s] = e
+            continue
         for field in ("passing_run", "build_run", "date"):
             if not e.get(field):
                 problems.append("%s has no %s, so its pass cannot be traced to a run" % (s, field))
@@ -82,8 +97,13 @@ def check(workflow, path, out=sys.stdout):
     for s in stale:
         problems.append("%s has a recorded passing run but the gate does not run it any more: remove its entry or "
                         "put the script back in the gate" % s)
-    print("gate entry: %d of %d gate scripts have a recorded passing run" % (len(scripts) - len(missing), len(scripts)),
-          file=out)
+    passed = [s for s in scripts if s in by_script and by_script[s].get("deferred") is None]
+    deferred = [s for s in scripts if s in by_script and by_script[s].get("deferred") is not None]
+    print("gate entry: %d of %d gate scripts have a recorded passing run, %d deferred, %d with no record"
+          % (len(passed), len(scripts), len(deferred), len(missing)), file=out)
+    for s in deferred:
+        d = by_script[s]["deferred"]
+        print("  deferred: %s - %s, run %s" % (s, d.get("reason"), d.get("run")), file=out)
     for p in problems:
         print("  " + p, file=out)
     return 1 if problems else 0
@@ -122,10 +142,28 @@ def self_test():
         json.dump({"entries": [
             {"script": "a_rows.sh", "build_run": 2, "date": "2026-12-08"},
             {"script": "b_rows.sh", "passing_run": 3, "build_run": 2, "date": "2026-12-08"}]}, f)
+    defer_ok = os.path.join(d, "defer_ok.json")
+    with open(defer_ok, "w", encoding="utf-8") as f:
+        json.dump({"entries": [
+            {"script": "a_rows.sh", "passing_run": 1, "build_run": 2, "date": "2026-12-08"},
+            {"script": "b_rows.sh", "deferred": {"reason": "cannot be driven on this image", "run": 7,
+                                                 "date": "2026-12-08"}}]}, f)
+    defer_both = os.path.join(d, "defer_both.json")
+    with open(defer_both, "w", encoding="utf-8") as f:
+        json.dump({"entries": [
+            {"script": "a_rows.sh", "passing_run": 1, "build_run": 2, "date": "2026-12-08"},
+            {"script": "b_rows.sh", "passing_run": 3, "build_run": 2, "date": "2026-12-08",
+             "deferred": {"reason": "x", "run": 7}}]}, f)
+    defer_bare = os.path.join(d, "defer_bare.json")
+    with open(defer_bare, "w", encoding="utf-8") as f:
+        json.dump({"entries": [
+            {"script": "a_rows.sh", "passing_run": 1, "build_run": 2, "date": "2026-12-08"},
+            {"script": "b_rows.sh", "deferred": {"reason": "no run named"}}]}, f)
     fails = 0
     import io
     for name, path, want in (("complete", full, 0), ("one missing", short, 1), ("stale entry", stale, 1),
-                             ("pass not traced", notrace, 1)):
+                             ("pass not traced", notrace, 1), ("deferred ok", defer_ok, 0),
+                             ("deferred and passed", defer_both, 1), ("deferred without run", defer_bare, 1)):
         buf = io.StringIO()
         got = check(wf, path, out=buf)
         ok = got == want
@@ -136,7 +174,7 @@ def self_test():
     if fails:
         print("gate_entry_check self-test: %d case(s) wrong" % fails)
         return 1
-    print("gate_entry_check self-test: 4 of 4 cases as expected")
+    print("gate_entry_check self-test: 7 of 7 cases as expected")
     return 0
 
 
