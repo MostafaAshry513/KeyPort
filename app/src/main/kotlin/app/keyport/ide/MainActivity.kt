@@ -4561,7 +4561,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
         Thread {
             try {
-                val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) }
+                // Size first, so an over-cap file is read only as far as its window: the rest is thrown away anyway.
+                val knownSize = runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }
+                // Only a known over-cap size buys the small read; with no size the cap has to stay the light cap, or a
+                // provider that hides its length would silently show one window of a file that would have fit.
+                val cap = if (knownSize != null && knownSize > LargeFileStrategy.LIGHT_MAX_BYTES) LargeOpen.VIEW_BYTES.toLong()
+                          else LargeFileStrategy.LIGHT_MAX_BYTES + 1
+                val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readWindow(it, cap) }
                 if (bytes == null) { runOnUiThread { openFailed("The file provider returned no data.", uri, IllegalStateException("null stream")) }; return@Thread }
                 val name = displayName(uri)
                 // A TEXT FILE OVER THE CAP BELONGS IN THE EDITOR, TRUNCATED, WITH ITS NOTE. This branch used to send
@@ -4569,7 +4575,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // "read-only, first 2 of N MB" note was never produced, and typing was "refused" by a surface that has
                 // no typing to refuse. The viewer is the destination for a BINARY file - which is exactly what a null
                 // from prepare below means - not for source that is merely large.
-                val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
+                val size = knownSize ?: bytes.size.toLong()
                 val pr = LargeOpen.prepare(bytes, size)
                 if (pr == null) { askBinary(name) { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }; return@Thread }
                 val text = pr.text
@@ -4770,7 +4776,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val uri = Uri.parse(s)
                 try {
                     val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) } ?: continue
-                    val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
+                    val size = knownSize ?: bytes.size.toLong()
                     val prepared = LargeOpen.prepare(bytes, size) ?: continue
                     loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri)
                         it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })
