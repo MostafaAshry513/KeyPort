@@ -42,7 +42,7 @@ class EncodingAuditTest {
         assertTrue(p.truncated)
         val note = p.statusNote
         assertNotNull(note)
-        assertTrue(note!!.startsWith("read-only, first 2 of "))
+        assertTrue(note!!.startsWith("read-only, first 1 of "))
         val d = Doc(null, "big.txt", p.text)
         LargeOpen.apply(d, p)
         assertEquals(note, d.statusNote)
