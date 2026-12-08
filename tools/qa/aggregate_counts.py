@@ -15,10 +15,14 @@ WHAT IT COMPARES
     the same four, derived from each job's own results.md with ledger_collect.parse_rows - the parser the aggregate's
     rows come from, so there is one rule for what a row is rather than two.
 
-    NO-CONTROL and ALLOW are printed and NOT cross-checked. They are the aggregate's own bookkeeping, not row
-    properties: on gate 48127541267 the aggregate counts bracket_rows.sh NO-CONTROL 1 and that job's ledger contains no
-    such row and not even the word. A checker that guessed at them would be inventing a rule, which is the defect this
-    file is about.
+    NO-SIGNAL and NO-CONTROL are counted from their own markers on MANUAL rows, which is what the aggregate job does:
+    resn() writes "NO-SIGNAL: <why>" at the front of a MANUAL row's evidence and a NO-CONTROL row carries the other
+    marker. They are subsets of MANUAL and are printed beside it, never instead of it - gate 48127541267's table said
+    NO-SIGNAL 0 and NO-CONTROL 4 while the ledgers said NO-SIGNAL 1 and NO-CONTROL 3, one verdict hiding inside
+    another, which is the same defect one level up from the token count.
+
+    ALLOW alone is printed and not cross-checked: it counts the scripts' own `# no-signal allowed:` declarations, which
+    no ledger carries. A checker that guessed at it would be inventing a rule, which is the defect this file is about.
 
 Usage:
   aggregate_counts.py --merged <merged.md>                  the table's totals
@@ -34,8 +38,8 @@ import re
 import sys
 import tempfile
 
-ROW_DERIVED = ["PASS", "MANUAL", "FAIL", "NO-SIGNAL"]
-BOOKKEEPING = ["NO-CONTROL", "ALLOW"]
+ROW_DERIVED = ["PASS", "MANUAL", "FAIL", "NO-SIGNAL", "NO-CONTROL"]
+BOOKKEEPING = ["ALLOW"]
 COLS = ["PASS", "MANUAL", "FAIL", "NO-CONTROL", "NO-SIGNAL", "ALLOW"]
 
 
@@ -74,13 +78,27 @@ def aggregate(merged, sabotage_tokens=False):
 
 
 def ledger_counts(text):
-    """{col: n} for one results.md, from ledger_collect.parse_rows: the verdict, nothing else."""
+    """{col: n} for one results.md, derived the way the aggregate derives it.
+
+    The verdicts come from ledger_collect.parse_rows - the parser the aggregate's rows come from, so there is one rule
+    for what a row is. The two markers are a text scan over MANUAL rows, because that is what the aggregate job does:
+    resn() writes "NO-SIGNAL: <why>" at the front of a MANUAL row's evidence, and a NO-CONTROL row carries the other
+    marker the same way. Both are subsets of MANUAL and are counted beside it, never instead of it - the defect this
+    whole file exists for was a cert line reading "0 NO-SIGNAL" while MANUAL rows were saying exactly that.
+    """
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import ledger_collect
     n = {c: 0 for c in ROW_DERIVED}
     for _row, verdict, _cls, _evidence in ledger_collect.parse_rows(text):
         if verdict in n:
             n[verdict] += 1
+    for line in text.splitlines():
+        if "| MANUAL |" not in line:
+            continue
+        if "NO-SIGNAL:" in line:
+            n["NO-SIGNAL"] += 1
+        if "NO-CONTROL:" in line:
+            n["NO-CONTROL"] += 1
     return n
 
 
@@ -104,7 +122,8 @@ def main(argv):
         print("aggregate_counts: no aggregate table in %s - nothing was counted" % merged_path, file=sys.stderr)
         return 1
     print("aggregate table, %d job(s): %s" % (len(rows), "  ".join("%s %d" % (c, total[c]) for c in COLS)))
-    print("  cross-checked: %s; not row-derived, printed only: %s" % (", ".join(ROW_DERIVED), ", ".join(BOOKKEEPING)))
+    print("  cross-checked against the ledgers: %s" % ", ".join(ROW_DERIVED))
+    print("  not row-derived; counted by the aggregate job, not by any ledger: %s" % ", ".join(BOOKKEEPING))
     if not led:
         return 0
     bad = 0
@@ -128,7 +147,7 @@ FIXTURE_MERGED = """### aggregate
 
 | Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | NO-SIGNAL | ALLOW | Tested build |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a_rows.sh | OK | 2 | 1 | 0 | 1 | 0 | 0 | 11 |
+| a_rows.sh | OK | 2 | 3 | 0 | 1 | 1 | 0 | 11 |
 | b_rows.sh | OK | 1 | 0 | 0 | 0 | 1 | 2 | 11 |
 
 W14-REGRESSION: MANUAL and NO-SIGNAL rows never roll up to PASS.
@@ -140,7 +159,8 @@ FIXTURE_A = """
 | HF4 | feature | PASS | 14 checks PASS, 0 FAIL (expect 0) |
 | GT5 | feature | PASS | PASS count 1 (expect 1) |
 | R3 | feature | MANUAL | a missing line is a FAIL |
-| R4 | feature | NO-CONTROL | PASS |
+| R4 | feature | MANUAL | NO-CONTROL: green on the ship as well |
+| R9 | feature | MANUAL | NO-SIGNAL: the dump was never taken |
 """
 FIXTURE_B = """
 | HF4 | feature | PASS | x |
@@ -161,16 +181,18 @@ def self_test():
     rows, total = aggregate(FIXTURE_MERGED)
     check("the table is read by column",
           rows.get("a_rows.sh", {}).get("PASS") == 2 and rows.get("b_rows.sh", {}).get("ALLOW") == 2)
-    check("the totals are the table's, not the prose's", total["PASS"] == 3 and total["MANUAL"] == 1)
+    check("the totals are the table's, not the prose's", total["PASS"] == 3 and total["MANUAL"] == 3)
     check("a prose line after the table is not a row", len(rows) == 2 and "W14-REGRESSION" not in rows)
-    check("rows repeated below the table are not counted again", sum(total.values()) == 8)
+    check("rows repeated below the table are not counted again", sum(total.values()) == 11)
 
     # shape 2
     a = ledger_counts(FIXTURE_A)
-    check("an evidence cell that says PASS is not a verdict", a["PASS"] == 2 and a["MANUAL"] == 1)
+    check("an evidence cell that says PASS is not a verdict", a["PASS"] == 2 and a["MANUAL"] == 3)
+    check("a NO-SIGNAL marker is counted as NO-SIGNAL, not as NO-CONTROL",
+          a["NO-SIGNAL"] == 1 and a["NO-CONTROL"] == 1)
     # shape 3: the flat row count of the two ledgers is 6, the table's verdicts are 4 + 2
     flat = len([l for t in (FIXTURE_A, FIXTURE_B) for l in t.splitlines() if l.startswith("|")])
-    check("a duplicated id does not become a second verdict", flat == 6 and sum(a.values()) == 3)
+    check("a duplicated id does not become a second verdict", flat == 7 and sum(a.values()) == 7)
 
     d = tempfile.mkdtemp()
     for job, text in (("a_rows.sh", FIXTURE_A), ("b_rows.sh", FIXTURE_B)):
@@ -186,7 +208,7 @@ def self_test():
     check("the sabotage makes the checker red", main(["--merged", mp, "--led", d, "--sabotage-tokens"]) == 1)
 
     # a ledger that disagrees with its own job's row
-    open(os.path.join(d, "results-a_rows.sh", "results.md"), "w").write(FIXTURE_A.replace("| MANUAL |", "| PASS |"))
+    open(os.path.join(d, "results-a_rows.sh", "results.md"), "w").write(FIXTURE_A.replace("| NO-SIGNAL: the dump was never taken |", "| clean |"))
     check("a ledger that disagrees with the table reds", main(["--merged", mp, "--led", d]) == 1)
 
     # a job the table counts with no ledger at all
