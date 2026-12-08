@@ -5,7 +5,6 @@
 # name here is a script that emits rows nothing runs; removing a line is the
 # commit that wires it up or deletes it.
 arabic_ime_probe.sh
-closure_redcheck.sh
 debug_rows.sh
 diff_frames.sh
 fling_probe.sh
