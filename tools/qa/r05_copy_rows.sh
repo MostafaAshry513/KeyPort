@@ -33,6 +33,8 @@
 # and COPYCTL passes only when it does.
 APK=$1; OUT=${2:-r05-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
 $ADB logcat -c

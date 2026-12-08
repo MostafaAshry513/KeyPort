@@ -25,6 +25,8 @@
 APK=$1; OUT=${2:-r03-out}; PKG=app.keyport.ide
 C="$(cd "$(dirname "$0")" && pwd)/r03_tab_assert.py"
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c

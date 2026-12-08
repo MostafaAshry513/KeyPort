@@ -5,6 +5,7 @@
 # the app died or logcat shows a crash.
 APK=$1; OUT=${2:-pty-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c
@@ -54,8 +55,9 @@ adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
 # The launcher on this image hangs and throws an ANR dialog over the app (run 47862863201: "Pixel Launcher isn't
 # responding" was the top window when PTY0's Ctrl+J arrived). Suppress the dialog as setup; a real app ANR is still
-# caught, because crashed() reads "ANR in $PKG" from logcat rather than looking for the dialog.
-adb shell settings put global hide_error_dialogs 1
+# caught, because crashed() reads "ANR in $PKG" from logcat rather than looking for the dialog. The put, the read-back
+# and the ledger are lib/anr.inc.sh, the one copy every script shares.
+anr_suppress "$OUT" setup || true
 
 # terminal open (precondition for every row)
 # The mark is the line count of the capture BEFORE this launch: the focus row below reads only lines after it, so a line an
