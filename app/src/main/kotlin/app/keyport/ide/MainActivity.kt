@@ -4776,7 +4776,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val uri = Uri.parse(s)
                 try {
                     val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) } ?: continue
-                    val size = knownSize ?: bytes.size.toLong()
+                    val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                     val prepared = LargeOpen.prepare(bytes, size) ?: continue
                     loaded.add(Doc(uri, displayName(uri), prepared.text).also { LargeOpen.apply(it, prepared); it.diskMtime = diskMtimeOf(uri)
                         it.contentHash = ContentHash.of(bytes); it.contentSize = bytes.size })

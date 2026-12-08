@@ -17,7 +17,7 @@ object LargeOpen {
         var data = bytes
         var cut = false
         if (fullSize > LargeFileStrategy.LIGHT_MAX_BYTES || bytes.size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-            val n = minOf(bytes.size, VIEW_BYTES)
+            val n = minOf(bytes.size.toLong(), VIEW_BYTES).toInt()
             var end = n
             while (end > 0 && bytes[end - 1].toInt() != 10 && n - end < 200_000) end--
             if (end > 0 && bytes[end - 1].toInt() == 10) data = bytes.copyOf(end)
