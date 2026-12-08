@@ -20,7 +20,34 @@ on:
         default: ''
 
 jobs:
+  # THE APK IS THE COMMIT THIS RUN IS ABOUT. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
+  # head_sha is 5d10b5b, eighteen commits behind: the scripts came from one tree and the product from another, and
+  # every row carried a build id that was not the tree it claimed. A results file whose build does not match is not
+  # evidence, so the comparison happens here, once, before an emulator is spent, and names both commits when they
+  # differ. build_guard.py is the check; its self-test runs with it.
+  build-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the build run's commit
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const runId = Number(context.payload.inputs.build_run_id);
+            if (!runId) throw new Error('build_run_id is required');
+            const build = (await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
+            core.exportVariable('BUILD_SHA', build.head_sha || '');
+            core.exportVariable('BUILD_NAME', build.name || '');
+            core.exportVariable('BUILD_BRANCH', build.head_branch || '');
+            core.info(`build run ${runId}: ${build.name} of ${build.head_sha} (${build.head_branch})`);
+      - name: The APK build is the commit this run is about
+        run: |
+          python3 tools/qa/build_guard.py --self-test
+          python3 tools/qa/build_guard.py --ref-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
+            --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
   prep:
+    needs: build-guard
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
