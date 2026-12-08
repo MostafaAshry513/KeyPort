@@ -196,6 +196,12 @@ jobs:
 
       - name: Run ${{ matrix.script }} on the APK
         uses: reactivecircus/android-emulator-runner@v2
+        # THE RUNNER TAKES ONE LINE. Run 47989533601 executed only the first line of a multi-line block and died with
+        # "Syntax error: end of file unexpected (expecting \"fi\")" before installing anything, so the geometry choice
+        # is read from env the way qa_touch.sh reads QA_GEOM, and the script below is one line: set the geometry when
+        # asked, print what it got, then run the row script.
+        env:
+          QA_GEOMETRY: ${{ inputs.geometry || 'default' }}
         with:
           api-level: ${{ inputs.api_level || '34' }}
           arch: x86_64
@@ -204,12 +210,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: |
-            if [ "${{ inputs.geometry || 'default' }}" = "gate_walk" ]; then
-              adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
-              echo "geometry for this run: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')"
-            fi
-            bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
+          script: if [ "$QA_GEOMETRY" = "gate_walk" ]; then adb shell wm size 2400x1080; adb shell wm density 420; sleep 3; adb shell wm size; adb shell wm density; fi; bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
 
       - uses: actions/upload-artifact@v4
         if: always()
