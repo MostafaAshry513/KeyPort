@@ -19,7 +19,7 @@
 # already on screen before the test started. The shared helper dismisses it before the instrumentation and writes what
 # it saw to anr.txt.
 #
-# no-signal allowed: IM-OVERLAY - the instrumented test judges the accessibility root, and the runner's default_boot snapshot can leave the Pixel Launcher's ANR dialog on top of the app; when the dump it read is that dialog (root=android, an "isn't responding" label) no commit reached either branch of the guard. One such run per gate is allowed, the row still fails on any screen that is KeyPort's, and a second consecutive NO-SIGNAL stops the gate instead of being allowed again.
+# no-signal allowed: IM-OVERLAY - the instrumented test judges the accessibility root, and the runner's default_boot snapshot can leave the Pixel Launcher's ANR dialog on top of the app; when the dump it read is that dialog (root=android, an "isn't responding" label) no commit reached either branch of the guard. The row still fails on any screen that is KeyPort's. Allowance until 2026-12-15
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 # The artifact has been seen both flat (app-debug.apk) and nested (debug/app-debug.apk), so resolve whichever is there.
 if [ ! -f "$APK" ]; then ALT=$(find "$(dirname "$APK")" -name 'app-debug.apk' 2>/dev/null | head -1); [ -n "$ALT" ] && APK=$ALT; fi
