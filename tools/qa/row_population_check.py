@@ -158,8 +158,34 @@ def ledger_ids(path):
             cells = [c.strip() for c in line.strip().strip('|').split('|')]
             if len(cells) > 1 and cells[0].lower() == 'step' and cells[1].lower() == 'feature':
                 continue
+            # Any other table's header row: it names its columns and carries no verdict. Counting it would let a
+            # one-row-short ledger look complete.
+            if any(c.lower() in ('result', 'verdict', 'findings', 'screenshot', 'evidence', 'state') for c in cells) \
+                    and not any(c.upper() in ('PASS', 'FAIL', 'MANUAL', 'NO-SIGNAL') for c in cells):
+                continue
             ids.append(m.group(1))
     return ids
+
+
+def unsatisfied(declared, written):
+    """Declared ids with no row. A row may carry a suffix on a declared id: a script that builds the id by
+    concatenation (`res L1$T`) declares L1 and writes L1-PORT. Each declared id still needs its own row, and
+    the longest declaration claims the row first, so one row cannot satisfy two declarations.
+    """
+    used, missing = set(), []
+    for d in sorted(declared, key=len, reverse=True):
+        hit = None
+        for w in sorted(written, key=len, reverse=True):
+            if w in used:
+                continue
+            if w == d or (w.startswith(d) and w[len(d)] in '-._:'):
+                hit = w
+                break
+        if hit is None:
+            missing.append(d)
+        else:
+            used.add(hit)
+    return sorted(missing)
 
 
 def check_index(script, results):
@@ -186,8 +212,8 @@ def check_index(script, results):
         shutil.rmtree(d, ignore_errors=True)
     declared = set(rows)
     written = set(ledger_ids(results))
-    missing = sorted(declared - written)
-    extra = sorted(written - declared)
+    missing = unsatisfied(declared, written)
+    extra = sorted(written - set(declared))
     print('row population: %d of %d row ids the index declares have a row in %s'
           % (len(declared & written), len(declared), results))
     if extra:
@@ -382,7 +408,14 @@ res "$DYN" "not a literal id"
                            '| c1 | s | PASS | clean | p |\n| c2 | s | PASS | clean | p |\n| c3 | s | PASS | clean | p |\n')
     open(cshort, 'w').write('| Case | State | Result | Findings | Shot |\n| --- | --- | --- | --- | --- |\n'
                             '| c1 | s | PASS | clean | p |\n')
+    suf, sufshort = os.path.join(px, 'suffix.md'), os.path.join(px, 'suffixshort.md')
+    open(suf, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                         '| I1-A | one | PASS | e |\n| I2-B | two | PASS | e |\n')
+    open(sufshort, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                              '| I1-A | one | PASS | e |\n| I1-C | one | PASS | e |\n')
     for label, got, want in (
+        ('an id built by concatenation matches its row', check_index(isp, suf), 0),
+        ('two rows on one declaration do not stand in for two declarations', check_index(isp, sufshort), 1),
         ('every id the index declares has a row', check_index(isp, ifull), 0),
         ('an index id with no row is a red', check_index(isp, ishort), 1),
         ('every case in the list has a row', check_cases(cp, cfull), 0),
