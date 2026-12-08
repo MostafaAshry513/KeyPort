@@ -135,7 +135,7 @@ while read -r -u 3 sb doc term split ovl fold; do
           r=FAIL; f="the Settings page was expected to cover the window and its Theme row is not in the dump; $f"
         fi
       elif [ "${TT:-0}" -gt 0 ] && [ "${CH:-0}" -gt 0 ]; then
-        pct=$(( TT*100/CH )); dp=$(( TT*160/(DEN:-160) ))
+        pct=$(( TT*100/CH )); dp=$(( TT*160/${DEN:-160} ))
         if [ "$pct" -gt 22 ]; then
           r=FAIL; f="terminal-open chrome takes $pct% of the ${CH}px height (target <= 22%): the terminal starts at y=$TT = ${dp}dp at density $DEN; $f"
         else
@@ -170,5 +170,14 @@ case $SCREEN in phone360|narrow270|portrait411)
 esac
 kill $LCPID 2>/dev/null
 adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb shell wm user-rotation free >/dev/null 2>&1; adb shell settings put system user_rotation 0
-echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n cases, $fails FAIL, $nosig NO-SIGNAL (a NO-SIGNAL row is never a PASS)" | tee -a "$OUT/header.txt"
+# EVERY CASE IN THE LIST HAS TO HAVE A ROW. A case that aborted the loop used to leave the script exiting 0 on the
+# cases it did run: run 47972620851 wrote 2 rows of 41, said "2 cases, 0 FAIL", and the job went green. A short
+# table is a red, named with the population it actually covered.
+want=$(wc -l < "$OUT/cases.txt")
+if [ "$n" != "$want" ]; then
+  r=FAIL; f="the case list has $want cases but this run wrote $n rows: the run stopped early, so the cases after $n were never measured"
+  echo "| $SCREEN-CASE-COUNT | every case in the list has a row | FAIL | $f | - |" >> "$OUT/results.md"
+  fails=$((fails+1))
+fi
+echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n of $want cases, $fails FAIL, $nosig NO-SIGNAL (a NO-SIGNAL row is never a PASS)" | tee -a "$OUT/header.txt"
 [ "$fails" = 0 ]
