@@ -706,14 +706,22 @@ if [ -z "$WMB" ] || [ -z "$WLINES" ]; then
 else
   res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}; the window is ${WMB} MB = ${WLINES} lines of this file) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge $((WLINES - 200)) ] && [ "$VTL" -le $((WLINES + 200)) ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
 fi
-# The truncation must be announced, not silent: typing into the tab is refused with the reason.
+res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}, ~60000 of 400000 loaded) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
+# The truncation is announced at open (the policy toast) and in the status line, and the swallowed keystroke is the
+# third announcement - ONCE PER VISIT. An editor that swallows keys in silence reads as a dead keyboard; one that
+# toasts on every swallowed key is worse. So: first keystroke announces once, the next one announces nothing, and the
+# control in the same row is a WRITABLE tab, where the same keystroke announces nothing and the text lands - without
+# that control a row that only ever sees silence passes for the wrong reason.
 adb shell input tap 400 700; sleep 1; txt "zz"; sleep 2; shot 92e-big12-readonly; texts s92e >/dev/null
-if [ -z "$WMB" ]; then
-  resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation" "NORMAL_MAX_BYTES could not be read from $LF_SRC, so the refusal was not searched for the number it must name"
-else
-  RO=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92e.xml")
-  res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation" $([ "$RO" -gt 0 ] && echo 1 || echo 0) "toast nodes: $RO (searched for 'showing the first ${WMB} MB read-only'); see 92e-big12-readonly.png"
-fi
+RO1=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92e.xml")
+# Wait for the first announcement to clear, so "the second keystroke announces nothing" is a reading rather than a
+# guess about how long a toast lives. The loop gives up rather than hanging, and CLR records which way it went.
+CLR=0; for i in 1 2 3 4 5 6 7 8; do sleep 1; texts s92f >/dev/null; [ "$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92f.xml")" = 0 ] && { CLR=1; break; }; done
+txt "zz"; sleep 2; texts s92g >/dev/null
+RO2=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92g.xml")
+dl w1.txt 'alpha beta\n'; saf_open w1.txt 4; adb shell input tap 400 700; sleep 1; txt "qq"; sleep 2; texts s92h >/dev/null
+WC=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92h.xml"); WL=$(grep -c 'qq' "$OUT/s92h.xml")
+res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation once per visit: first keystroke (announcement nodes $RO1, expect 1+), the announcement cleared ($CLR), second keystroke (announcement nodes $RO2, expect 0); control in a writable tab: announcement nodes $WC (expect 0) with the typed text on screen ($WL, expect 1+)" $([ "$RO1" -ge 1 ] && [ "$CLR" = 1 ] && [ "$RO2" = 0 ] && [ "$WC" = 0 ] && [ "$WL" -ge 1 ] && echo 1 || echo 0) "s92e.xml s92f.xml s92g.xml s92h.xml 92e-big12-readonly.png"
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/p5.py /sdcard/Documents/kpproj/p5.py >/dev/null; adb push /tmp/f.py /sdcard/Documents/kpproj/f.py >/dev/null
