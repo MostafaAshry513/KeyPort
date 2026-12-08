@@ -76,6 +76,12 @@ fi
 cat > "$tmp/harness.sh" <<'H'
 alive() { return 0; }
 crashed() { return 1; }
+# dump_last_ok() is the probe the emitters consult before judging a screen (lib/dump.inc.sh): it reads what the device's
+# last dump did. A fixture takes no dump, which on a real run reads as "no failed dump", so the probe answers that - and
+# t_dumpfail below turns it on, so the guard is exercised here rather than only in a run that happens to break.
+dump_last_ok()     { return "${DUMPFAIL:-0}"; }
+dump_last_name()   { echo sFIXTURE; }
+dump_last_reason() { echo 'the dump command failed: ERROR: could not get idle state.'; }
 . "$ROWS"
 . "$INC"
 t_pass()     { res F01 'a feature' 1 'marker abc present in the saved bytes'; }
@@ -88,6 +94,8 @@ t_boundary() { res F19 'the pair counted a toast' 1 "toast 'Line endings: CRLF' 
 # An INVALID row is what a row writes when its screen could not be certified: the verdict exists in the scripts that take
 # dumps, and the shared tail has to see it or a run with a hole in it exits 0.
 t_invalid()  { echo "| F19 | the pair | INVALID | INVALID: the dump r2 could not be certified - the dump command failed |" >> "$OUT/results.md"; }
+# The assertion t_pass above PASSes on. The only difference is that the dump probe says the screen was never read.
+t_dumpfail() { DUMPFAIL=1 res F01 'a feature' 1 'marker abc present in the saved bytes'; }
 H
 
 case_dir() { mkdir -p "$tmp/$1"; : > "$tmp/$1/results.md"; }
@@ -127,6 +135,13 @@ check 'and the same ledger passes at the assert on a mutation leg' '[ "$(assert_
 # a leg whose every row is red cannot tell a mutation that did its job from a build that was broken for some other
 # reason. "Invalid, nothing measured" is the honest answer, and this case pins it so the next person does not read
 # exit 2 as an accident.
+# A row whose dump failed must not judge the feature: run 48167159951 is what that costs - uiautomator itself died
+# walking a 2 MB text node, every dump came back empty, and rows reported "app not running" and "first-line nodes 0"
+# about an app that was alive throughout. Same row and same assertion as the PASS case above, one failed dump probe.
+case_dir dumpfail; row dumpfail t_dumpfail; gate dumpfail
+check 'a row whose dump failed is NO-SIGNAL naming the dump, not a verdict' 'grep -q "NO-SIGNAL: the dump this row judges with (sFIXTURE) failed" "$tmp/dumpfail/results.md" && ! grep -q "| PASS |" "$tmp/dumpfail/results.md"' dumpfail
+check 'and a run of it exits 2, because nothing here was measured' '[ "$rc" = 2 ]' dumpfail
+
 case_dir failonly; row failonly t_fail;  gate failonly
 check 'a ledger of nothing but FAIL rows exits 2: no PASS row means no contrast, so nothing was measured' \
       '[ "$rc" = 2 ] && grep -q "contains no PASS row" "$tmp/failonly/out.txt"' failonly

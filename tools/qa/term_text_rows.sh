@@ -171,7 +171,10 @@ rmp()   { for f in "$@"; do adb shell run-as $PKG rm -f "files/$f" >/dev/null 2>
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0; return 1; }
-res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
+res()   { # a row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's
+  # outcome, and counting zero nodes off an empty file is not the product's answer (run 48167159951).
+  dump_last_ok || { resn "$1" "$2" "the dump this row judges with ($(dump_last_name)) failed: $(dump_last_reason); the screen was never read, so this row has no reading of the feature"; return; }
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
@@ -179,7 +182,7 @@ resn() { # id what reason -> the row measured nothing; this is NOT a product fai
   # MANUAL in the verdict column with 'NO-SIGNAL: ...' at the front of the evidence is the shape tools/qa's own resn()
   # writes (bracket_rows.sh, gap_rows.sh, fling_probe.sh). This script writes the verdict the harness already writes
   # rather than a fourth one: a second name for one verdict is how a ledger counts the same row twice.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  local r=MANUAL; alive || { dump_last_ok && r=FAIL; }; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL: $3"; }
 resx() { # id what dumpname reason -> the screen was never obtained
   # INVALID IS ITS OWN VERDICT: a condition never seen is NO-SIGNAL, a screen never obtained is INVALID, and neither is

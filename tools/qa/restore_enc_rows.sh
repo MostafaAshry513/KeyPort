@@ -75,6 +75,10 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
+  # A row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's outcome, and
+  # counting zero nodes off an empty file is not the product's answer (run 48167159951: the dumper died walking a 2 MB
+  # text node and rows reported "app not running" over a live app).
+  dump_last_ok || { resn "$1" "$2" "the dump this row judges with ($(dump_last_name)) failed: $(dump_last_reason); the screen was never read, so this row has no reading of the feature"; return; }
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -85,7 +89,8 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  # A failed pidof is a death certificate only when the screen was readable; with the dump failing too, the app's state is unknown.
+  local r=MANUAL; alive || { dump_last_ok && r=FAIL; }; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
