@@ -791,9 +791,9 @@ when it is stale.
 | W11-TERMINAL-CLOSED | gate_walk.sh | 173 | asserting | - | - |
 | W12-ARABIC-SAVED | gate_walk.sh | 193 | asserting | - | ARN |
 | W12-EDITOR-FOCUS | gate_walk.sh | 180 | asserting | - | - |
-| W13-GAP-ROWS | gate_walk.sh | 257 | asserting | - | - |
-| W13-GAP-ROWS | gate_walk.sh | 259 | asserting | - | - |
-| W14-REGRESSION | gate_walk.sh | 245 | asserting | - | - |
+| W13-GAP-ROWS | gate_walk.sh | 266 | asserting | - | - |
+| W13-GAP-ROWS | gate_walk.sh | 268 | asserting | - | - |
+| W14-REGRESSION | gate_walk.sh | 254 | asserting | - | - |
 | WEL1 | qa_touch.sh | 287 | asserting | - | N1D |
 | WELCOME-TAB | r12_rows.sh | 81 | asserting | - | - |
 | WELROW1 | qa_touch.sh | 654 | asserting | - | SB1H |

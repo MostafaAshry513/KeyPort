@@ -222,12 +222,21 @@ for s in $SCRIPTS; do
   adb shell wm size reset >/dev/null 2>&1; adb shell wm density reset >/dev/null 2>&1; sleep 2
   RSZ=$(adb shell wm size | tr -d '\r\n'); RDN=$(adb shell wm density | tr -d '\r\n')
   adb shell pm clear $PKG >/dev/null 2>&1
-  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 2
-  if WM=$(welcome_marker gwboot); then WEL="yes ($WM)"; else WEL=no; fi
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+  # A COLD START AFTER pm clear IS NOT READY IN TWO SECONDS, AND AN IMPATIENT READ-BACK IS WORSE THAN NONE: it reds
+  # good runs and teaches everyone to re-run until green. The marker is polled instead, the attempt count is carried
+  # into the row either way, and a marker still absent after the last attempt keeps the red and says what the last
+  # dump actually contained. Same shape as the foreground probe in pal_rail_rows.sh.
+  WEL=no; WTRY=0
+  for i in 1 2 3 4 5 6 7 8; do
+    WTRY=$i
+    if WM=$(welcome_marker gwboot); then WEL="yes ($WM) after $WTRY attempt(s)"; break; fi
+    sleep 1
+  done
   case "$RSZ" in *Override*) RB="size not reset ($RSZ)";; *) RB="";; esac
   case "$RDN" in *Override*) RB="$RB density not reset ($RDN)";; *) ;; esac
-  case "$WEL" in yes*) ;; *) RB="$RB the app did not come back on the Welcome tab after pm clear";; esac
-  if [ -n "$RB" ]; then RESETBAD=1; RESETSUM="$RESETSUM ${s%.sh}:$RB"; else RESETSUM="$RESETSUM ${s%.sh}:ok"; fi
+  case "$WEL" in yes*) ;; *) RB="$RB the app did not come back on the Welcome tab after pm clear ($WTRY attempt(s); last dump text: $(texts gwboot | grep -v '^$' | head -6 | tr '\n' '/'))";; esac
+  if [ -n "$RB" ]; then RESETBAD=1; RESETSUM="$RESETSUM ${s%.sh}:$RB"; else RESETSUM="$RESETSUM ${s%.sh}:ok($WTRY)"; fi
   bash "$(dirname "$0")/$s" "$APK" "$OUT/reg-${s%.sh}" > "$OUT/reg-${s%.sh}.log" 2>&1; rc=$?
   P=$(grep -c '| PASS |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null); F=$(grep -c '| FAIL |' "$OUT/reg-${s%.sh}/results.md" 2>/dev/null)
   REGSUM="$REGSUM ${s%.sh}:${P:-0}/${F:-0}"
