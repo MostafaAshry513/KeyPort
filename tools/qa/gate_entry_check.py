@@ -21,6 +21,10 @@ WHAT AN ENTRY HAS TO CARRY, and why each field is there rather than trusting a r
   run_commit      the commit the passing run checked out. A hash means nothing without it: four of the eleven entries
                   written on 2026-12-07 (gap_rows, pty_rows, tablet_rows, qa_touch) carried the hash of a file that
                   changed after that run, so they certified bytes that never ran.
+  product_tree    the git tree hash of app/ at run_commit: the product bytes the device was running. script_sha256
+                  says which row ran and run_commit says which tree it ran in, but neither says which app was on the
+                  device. All twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3,
+                  while main's product had moved to fa0ea2ad - a fact that was invisible until the field existed.
   script_sha256   the script's sha256 AT run_commit - the bytes that ran - and it has to equal the hash of the file in
                   the tree as well. Two failures, two messages: an entry whose hash is not the run's bytes is lying
                   about what ran; a tree whose file is not the certified bytes is about to run a script that has
@@ -111,6 +115,26 @@ def hash_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     return hashlib.sha256(r.stdout).hexdigest()
 
 
+def product_tree_at(commit, root=ROOT):
+    """The git tree hash of app/ at one commit: the product bytes the row was measured against, or None when the
+    commit is not here.
+
+    WHY IT IS A FIELD. script_sha256 says which row ran; run_commit says which tree it ran in. Neither says which
+    product the device was running. A row can be green on a script that has not changed and a product that has: every
+    one of the twelve entries written on 2026-12-08 names a run_commit whose app/ tree is 07d7d3a3, and main's product
+    was fa0ea2ad by the time anyone asked. The field makes that answerable from the entry instead of from a git
+    archaeology exercise, and it lets the check refuse an entry that certifies a product that was never on the device.
+    """
+    try:
+        r = subprocess.run(["git", "-C", root, "rev-parse", "%s:app" % commit],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    if r.returncode != 0:
+        return None
+    return r.stdout.decode().strip() or None
+
+
 def row_ids_digest(text):
     """(digest, count) of the row ids one script declares - the SET of ids, not their lines.
 
@@ -157,7 +181,7 @@ def load_entries(path):
     return entries, None
 
 
-def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None,
+def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, product_at=None,
           legacy=LEGACY_GATE_BASIS, digest_at=None):
     at_commit = at_commit or hash_at_commit
     digest_at = digest_at or row_ids_at_commit
@@ -167,6 +191,8 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None,
         print(err, file=out)
         return 1
     by_script = {}
+    if product_at is None:
+        product_at = product_tree_at
     problems = []
     for e in entries:
         if not isinstance(e, dict):
@@ -193,7 +219,8 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None,
                                 "row with extra steps" % s)
             continue
         # A PASSED ENTRY: every field has to hold, and the row's own text is the evidence, not the run's colour.
-        for field in ("passing_run", "build_run", "run_commit", "date", "basis", "row", "script_sha256"):
+        for field in ("passing_run", "build_run", "run_commit", "date", "basis", "row", "script_sha256",
+                     "product_tree"):
             if not e.get(field):
                 problems.append("%s has no %s, so its pass cannot be traced to a row on a build" % (s, field))
         if e.get("row") and e["row"] != "PASS":
@@ -269,6 +296,16 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None,
         if want and got and want != got:
             problems.append("%s is %s in the tree but %s passed: the gate would run a file that has never passed, so "
                             "re-pass it on a solo dispatch and record that run" % (s, got[:12], str(want)[:12]))
+        # THE PRODUCT THE ROW WAS MEASURED AGAINST. A row is a claim about the app, not only about the script: an entry
+        # that records a product tree the run never had certifies bytes no device ran. When the commit is not in this
+        # clone the run_commit problem above already says so, and there is nothing to compare against.
+        pt = e.get("product_tree")
+        if pt and not re.match(r"^[0-9a-f]{40}$", str(pt)):
+            problems.append("%s records product_tree %r, which is not a git tree hash" % (s, pt))
+        ran_tree = product_at(commit) if commit else None
+        if pt and ran_tree and str(pt) != ran_tree:
+            problems.append("%s records product tree %s but app/ at run_commit %s is %s: the row was measured against "
+                            "different product bytes" % (s, str(pt)[:12], str(commit)[:12], ran_tree[:12]))
     missing = [s for s in scripts if s not in by_script]
     stale = [s for s in by_script if s not in scripts]
     for s in missing:
@@ -327,9 +364,17 @@ def self_test():
     def digest_at(commit, script):
         return ids_at.get(str(commit), {}).get(script)
 
+    # The product tree each fixture commit holds. c1 is the product every fixture entry records; c0 is a different
+    # product, the way a product commit lands under a green row.
+    trees = {"c1": "a" * 40, "c0": "b" * 40}
+
+    def product_at(commit):
+        return trees.get(str(commit))
+
     def entry(script, **kw):
         base = {"script": script, "passing_run": 1, "build_run": 2, "run_commit": "c1", "date": "2026-12-08",
-                "basis": "solo", "solo_jobs": 1, "row": "PASS", "script_sha256": sha[script]}
+                "basis": "solo", "solo_jobs": 1, "row": "PASS", "script_sha256": sha[script],
+                "product_tree": trees["c1"]}
         base.update(kw)
         return base
 
@@ -390,6 +435,14 @@ def self_test():
                                                              entry("b_rows.sh")]), {}, 1),
         ("run commit lacks the script", write("nocommit.json", [entry("a_rows.sh", run_commit="cgone"),
                                                                 entry("b_rows.sh")]), {}, 1),
+        # THE PRODUCT THE ROW WAS MEASURED AGAINST. All twelve entries of 2026-12-08 recorded no product at all, so
+        # nothing in the file could say that every one of them was measured on app/ 07d7d3a3 while main was on
+        # fa0ea2ad. Both directions: an entry that omits it, and one that names a product its run never had.
+        ("no product tree", write("noprod.json", [entry("a_rows.sh", product_tree=None), entry("b_rows.sh")]), {}, 1),
+        ("product is not the run's", write("wrongprod.json", [entry("a_rows.sh", product_tree=trees["c0"]),
+                                                              entry("b_rows.sh")]), {}, 1),
+        ("product tree not a hash", write("badprod.json", [entry("a_rows.sh", product_tree="07d7d3a3"),
+                                                           entry("b_rows.sh")]), {}, 1),
         # GATE-SAME-ROWS: the mechanical-edit route, in both directions.
         ("gate-same-rows ok", write("gsr_ok.json", [gsr(), entry("b_rows.sh")]), {}, 0),
         ("gate-same-rows with a FAIL", write("gsr_fail.json", [gsr(rows={"pass": 23, "manual": 6, "fail": 1}),
@@ -408,7 +461,7 @@ def self_test():
     for name, path, kw, want in cases:
         buf = io.StringIO()
         got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
-                    legacy=kw.get("legacy", LEGACY_GATE_BASIS))
+                    product_at=product_at, legacy=kw.get("legacy", LEGACY_GATE_BASIS))
         ok = got == want
         print("%-28s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
         if not ok:
