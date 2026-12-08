@@ -485,6 +485,6 @@ nothing, and it was the reason the two columns disagreed in the first place.
 - PY6: python_lsp_rows.sh:532
 - PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:146, python_lsp_selftest.sh:150
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:423, restore_enc_rows.sh:428, restore_enc_rows.sh:434, restore_enc_rows.sh:437, restore_enc_rows.sh:456, restore_enc_rows.sh:459, restore_enc_rows.sh:462, restore_enc_rows.sh:465, restore_enc_rows.sh:489, restore_enc_rows.sh:493, restore_enc_rows.sh:495
-- R09-REPLACE: run_f01_f22.sh:753
+- R09-REPLACE: run_f01_f22.sh:752
 - W14-REGRESSION: gate_walk.sh:267
 <!-- END ROW COORDINATES -->

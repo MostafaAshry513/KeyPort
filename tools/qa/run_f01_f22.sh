@@ -706,7 +706,6 @@ if [ -z "$WMB" ] || [ -z "$WLINES" ]; then
 else
   res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}; the window is ${WMB} MB = ${WLINES} lines of this file) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge $((WLINES - 200)) ] && [ "$VTL" -le $((WLINES + 200)) ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
 fi
-res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}, ~60000 of 400000 loaded) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
 # The truncation is announced at open (the policy toast) and in the status line, and the swallowed keystroke is the
 # third announcement - ONCE PER VISIT. An editor that swallows keys in silence reads as a dead keyboard; one that
 # toasts on every swallowed key is worse. So: first keystroke announces once, the next one announces nothing, and the
