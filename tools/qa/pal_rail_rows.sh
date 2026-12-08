@@ -52,6 +52,17 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
+# THE KEYBOARD SHRINKS THE WINDOW, AND A SHORT WINDOW CLIPS THE RAIL. At 2400x1080 with the keyboard up the app window
+# is 426px tall and only Files, Search and the top of Git are laid out: the rail's Settings item is below the window
+# edge and is not in the dump at all (run 47990693685, palrail-ctrl-settings.png). The rail rows measure the rail, so
+# the keyboard is put down before a target is derived, and a keyboard that will not go down is reported as itself
+# rather than as a missing rail.
+ime_down() { local i; for i in 1 2 3 4 5 6; do
+    adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true' || return 0
+    adb shell input keyevent 4; sleep 1
+  done
+  adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true' && return 1 || return 0; }
+ime_state() { adb shell dumpsys input_method 2>/dev/null | grep -q 'mInputShown=true' && echo up || echo down; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -92,8 +103,16 @@ for m in re.finditer(r'<node [^>]*>',x):
     if not b: continue
     a=list(map(int,b.groups())); t=re.search(r' text="([^"]*)"',n); c=re.search(r'clickable="(\w+)"',n)
     nodes.append((a,t.group(1) if t else '',c.group(1)=='true' if c else False))
-lab=[a for a,t,c in nodes if t=='Settings' and a[0]<160]
-if not lab: sys.exit(1)
+allset=[a for a,t,c in nodes if t=='Settings']
+lab=[a for a in allset if a[0]<160]
+winh=max((a[3] for a,_,_ in nodes), default=0)
+if not lab:
+  # SAY WHICH IT IS. A 'Settings' node at x>=160 is the menu bar's item, not the rail's, and reporting that as "not in
+  # the dump" hid the difference (QA, 2026-12-08): at 2400x1080 the only Settings node was the menu item at [251,91].
+  where=','.join('%d,%d' % (a[0],a[1]) for a in allset) or 'none'
+  print('')
+  print('no rail Settings node: %d Settings node(s) in the dump at %s, window %dpx tall, all of them outside the rail column (x<160)' % (len(allset), where, winh))
+  sys.exit(1)
 a=lab[0]; cx=(a[0]+a[2])//2; cy=(a[1]+a[3])//2
 cand=[a2 for a2,t,c in nodes if c and a2[0]<=cx<=a2[2] and a2[1]<=cy<=a2[3]]
 if not cand: cand=[a]
@@ -104,6 +123,7 @@ edge=min(pal) if pal else best[2]
 right=min(best[2],edge); exp=max(0,right-best[0])
 tx=(best[0]+right)//2 if exp>0 else (best[0]+best[2])//2
 print(tx,(best[1]+best[3])//2,best[2]-best[0],exp)
+print('rail Settings at %d,%d of a %dpx tall window; %d Settings node(s) in the dump, %d of them in the rail column' % (best[0],best[1],winh,len(allset),len(lab)))
 PYX
 }
 geo() { echo "" >> "$OUT/results.md"; echo "geometry $1: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n') | rotation=$(adb shell settings get system user_rotation | tr -d '\r\n') | accelerometer_rotation=$(adb shell settings get system accelerometer_rotation | tr -d '\r\n')" >> "$OUT/results.md"; }
@@ -113,13 +133,16 @@ geo start   # the rows assume portrait: record the geometry they ran in
 ctrl n; sleep 2      # a fresh install shows the Welcome tab, which has no caret: open an empty editable doc first
 adb shell input tap 400 600; sleep 1; txt w; sleep 1      # warmup keystroke: the first input after a fresh start can be dropped; the row measures the next two
 C0=$(col c0)
-RC=$(railset); read -r CX CY CW CE <<< "$RC"
-if [ -n "$RC" ]; then adb shell input tap "$CX" "$CY"; else adb shell input tap 60 915; fi; sleep 2; shot palrail-ctrl-settings
+IMEOK=yes; ime_down || IMEOK=no
+RC=$(railset); read -r CX CY CW CE <<< "$(echo "$RC" | sed -n 1p)"; RDIAG=$(echo "$RC" | sed -n 2p)
+# No fallback coordinate. The old one was `input tap 60 915`, a portrait constant that lands nowhere in a 1080-tall
+# landscape window; a target that cannot be derived is reported as such, with the reason, instead of guessed.
+if [ -n "$CX" ]; then adb shell input tap "$CX" "$CY"; sleep 2; fi; shot palrail-ctrl-settings
 texts c1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/c1.xml")
 adb shell input keyevent 111; sleep 2
 texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
-res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX:-none},${CY:-none}, layout width ${CW:-?}, exposed ${CE:-?}) opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
+res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX:-none},${CY:-none}, layout width ${CW:-?}, exposed ${CE:-?}; $RDIAG; keyboard put down first: $IMEOK) opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
 # PALRAIL-ESC (portrait, dump-derived tap): the rail Settings tapped while the palette is open must close the
 # palette and open Settings, and Esc must leave the keyboard on the editor.
 # Portrait is the layout that matters and the rail IS reachable there: the palette column covers it except a 21px
@@ -132,11 +155,11 @@ res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX
 adb shell input tap 400 600; sleep 1; txt w; sleep 1      # editor focused, first keystroke warmed up
 cshift p; sleep 2; shot palrail-palette-open2
 P0=$(pal_open && echo yes || echo no)
-RS=$(railset)
-if [ -z "$RS" ]; then
-  res PALRAIL-ESC "palette open ($P0, expect yes): the rail 'Settings' label is not in the dump, so the tap target cannot be derived" 0 "palrail-palette-open2.png"
+IME_STATE=$(ime_state)
+RS=$(railset); read -r TX TY RW RE <<< "$(echo "$RS" | sed -n 1p)"; EDIAG=$(echo "$RS" | sed -n 2p)
+if [ -z "$TX" ]; then
+  res PALRAIL-ESC "palette open ($P0, expect yes): no tap target could be derived - $EDIAG (keyboard $IME_STATE)" 0 "palrail-palette-open2.png"
 else
-  read -r TX TY RW RE <<< "$RS"
   adb shell input tap "$TX" "$TY"; sleep 2; shot palrail-after-rail2
   P1=$(pal_open && echo yes || echo no)
   texts r1 >/dev/null; S1=$(grep -c 'Close settings' "$OUT/r1.xml")
