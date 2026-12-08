@@ -162,6 +162,62 @@ def ledger_ids(path):
     return ids
 
 
+def check_index(script, results):
+    """The population every runner can name: the row ids the index declares for the script.
+
+    The emitter-based check above is the strict one and it only knows a script whose own body writes the ledger: a
+    script that emits through a sourced helper has no emitter here, and a wrapper like qa_touch.sh's resl hides its
+    call sites. This mode asks the one parser that already answers "what rows does this script declare" - the same
+    one ROW_INDEX and the gate entries are built from - and compares that set with the ids in the ledger. Every
+    declared id must have a row: PASS, MANUAL, FAIL and NO-SIGNAL all count, because a row that measured nothing
+    still says so. A row written that the index does not carry is printed and is not a failure by itself.
+    """
+    import tempfile, shutil
+    sys.path.insert(0, HERE)
+    import doc_rows_check as drc
+    d = tempfile.mkdtemp(prefix='population-index-')
+    try:
+        with open(script, encoding='utf-8', errors='ignore') as f:
+            body = f.read()
+        with open(os.path.join(d, os.path.basename(script)), 'w', encoding='utf-8') as f:
+            f.write(body)
+        rows, _skipped, _defects = drc.script_rows(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    declared = set(rows)
+    written = set(ledger_ids(results))
+    missing = sorted(declared - written)
+    extra = sorted(written - declared)
+    print('row population: %d of %d row ids the index declares have a row in %s'
+          % (len(declared & written), len(declared), results))
+    if extra:
+        print('  note %d row id(s) written that the index does not carry: %s' % (len(extra), ', '.join(extra[:12])))
+    if missing:
+        print('  RED %d declared id(s) have no row, so the run stopped before them: %s'
+              % (len(missing), ', '.join(missing[:20])))
+        return 1
+    return 0
+
+
+def check_cases(cases, results):
+    """The matrix's population is its case list: every case in the list must have written a row.
+
+    A cell that aborted its case loop used to exit on the FAIL count over the cases it managed, so run 47972620851
+    wrote 2 rows of its 41, printed "2 cases, 0 FAIL" and went green. The list is the population there, and it is
+    compared the same way a row script's declarations are.
+    """
+    want = [l for l in open(cases, encoding='utf-8', errors='replace').read().split('\n') if l.strip()]
+    got = ledger_ids(results)
+    print('row population: %d of %d cases in %s have a row in %s' % (min(len(got), len(want)), len(want), cases, results))
+    if len(got) < len(want):
+        print('  RED %d case(s) in the list never produced a row: the run stopped early, so it cannot report on them'
+              % (len(want) - len(got)))
+        return 1
+    if len(got) > len(want):
+        print('  note %d row(s) beyond the case list' % (len(got) - len(want)))
+    return 0
+
+
 def conditional_rows(raw):
     """(ids, reasons, defects) for the conditional-row markers the script declares about itself."""
     ids, reasons, defects = [], {}, []
@@ -310,6 +366,33 @@ res "$DYN" "not a literal id"
         if not ok:
             failed += 1
             print('       declared=%d emitted=%d defects=%r' % (nd, ne, defects))
+    # The index population and the case population, each in both directions.
+    px = tempfile.mkdtemp()
+    isp = os.path.join(px, 'i_rows.sh')
+    open(isp, 'w').write('#!/bin/sh\nres I1 "one" 1 1\nres I2 "two" 1 1\n')
+    ifull, ishort = os.path.join(px, 'ifull.md'), os.path.join(px, 'ishort.md')
+    open(ifull, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                           '| I1 | one | PASS | e |\n| I2 | two | MANUAL | e |\n')
+    open(ishort, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+                            '| I1 | one | PASS | e |\n')
+    cp = os.path.join(px, 'cases.txt')
+    open(cp, 'w').write('c1 a\nc2 b\nc3 c\n')
+    cfull, cshort = os.path.join(px, 'cfull.md'), os.path.join(px, 'cshort.md')
+    open(cfull, 'w').write('| Case | State | Result | Findings | Shot |\n| --- | --- | --- | --- | --- |\n'
+                           '| c1 | s | PASS | clean | p |\n| c2 | s | PASS | clean | p |\n| c3 | s | PASS | clean | p |\n')
+    open(cshort, 'w').write('| Case | State | Result | Findings | Shot |\n| --- | --- | --- | --- | --- |\n'
+                            '| c1 | s | PASS | clean | p |\n')
+    for label, got, want in (
+        ('every id the index declares has a row', check_index(isp, ifull), 0),
+        ('an index id with no row is a red', check_index(isp, ishort), 1),
+        ('every case in the list has a row', check_cases(cp, cfull), 0),
+        ('a case that never produced a row is a red', check_cases(cp, cshort), 1),
+    ):
+        ok = got == want
+        print(('  ok   ' if ok else '  FAIL ') + label)
+        if not ok:
+            print('       exit %d, want %d' % (got, want))
+        cases.append((ok, label, [], 0, 0, []))
     dynok = any(d for _, _, _, _, _, d in cases)
     print(('  ok   ' if dynok else '  FAIL ') + 'a call site with a non-literal id is reported, not skipped')
     failed += 0 if dynok else 1
@@ -334,6 +417,35 @@ def main(argv):
         return self_test()
     if '--list' in argv:
         return check_list()
+    if '--index' in argv or '--cases' in argv:
+        results = ''
+        if '--results' in argv and argv.index('--results') + 1 < len(argv):
+            results = argv[argv.index('--results') + 1]
+        if '--index' in argv:
+            i = argv.index('--script') if '--script' in argv else -1
+            script = argv[i + 1] if i >= 0 and i + 1 < len(argv) else ''
+            if not script or not results:
+                print('row population: --index needs --script and --results', file=sys.stderr)
+                return 2
+            if not os.path.isfile(script):
+                print('row population: %s is not in the tree' % script, file=sys.stderr)
+                return 2
+            if not os.path.isfile(results):
+                print('row population: %s was not written - the run produced no ledger' % results, file=sys.stderr)
+                return 1
+            return check_index(script, results)
+        i = argv.index('--cases')
+        cases = argv[i + 1] if i + 1 < len(argv) else ''
+        if not cases or not results:
+            print('row population: --cases needs a case list and --results', file=sys.stderr)
+            return 2
+        if not os.path.isfile(cases):
+            print('row population: %s is not here - there is no case list to compare against' % cases, file=sys.stderr)
+            return 2
+        if not os.path.isfile(results):
+            print('row population: %s was not written - the run produced no ledger' % results, file=sys.stderr)
+            return 1
+        return check_cases(cases, results)
     if '--from-workflow' in argv:
         i = argv.index('--from-workflow')
         name = os.path.basename(argv[i + 1]) if i + 1 < len(argv) else ''

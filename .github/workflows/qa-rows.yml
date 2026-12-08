@@ -103,6 +103,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/r06_focus_rows.sh apk/app-debug.apk r06-out
+      # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
+      # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/r06_focus_rows.sh --results r06-out/results.md
 
       - name: Anchor the results to the tested build
         if: always()
@@ -211,6 +216,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/ux2_rows.sh apk/app-debug.apk ux2-out
+      # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
+      # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/ux2_rows.sh --results ux2-out/results.md
 
       - name: Anchor the results to the tested build
         if: always()
@@ -328,6 +338,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/r12_rows.sh apk/app-debug.apk r12-out
+      # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
+      # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/r12_rows.sh --results r12-out/results.md
 
       - name: Anchor the results to the tested build
         if: always()
@@ -438,6 +453,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/ts_settings_popup.sh apk/app-debug.apk tss-out
+      # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
+      # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/ts_settings_popup.sh --results tss-out/results.md
 
       - name: Anchor the results to the tested build
         if: always()
@@ -545,6 +565,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/breadcrumb_rows.sh apk/app-debug.apk breadcrumb-out
+      # THE POPULATION, COMPARED. This runner's colour must not be able to be green over fewer rows than
+      # the script declares: the shared check compares the ledger to the declarations (row_population_check.py).
+      - name: The population - every declared row has a row
+        if: always()
+        run: python3 tools/qa/row_population_check.py --index --script tools/qa/breadcrumb_rows.sh --results breadcrumb-out/results.md
 
       - name: Anchor the results to the tested build
         if: always()

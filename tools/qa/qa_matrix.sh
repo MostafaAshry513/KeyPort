@@ -174,9 +174,11 @@ adb shell wm size reset >/dev/null; adb shell wm density reset >/dev/null; adb s
 # cases it did run: run 47972620851 wrote 2 rows of 41, said "2 cases, 0 FAIL", and the job went green. A short
 # table is a red, named with the population it actually covered.
 want=$(wc -l < "$OUT/cases.txt")
-if [ "$n" != "$want" ]; then
-  r=FAIL; f="the case list has $want cases but this run wrote $n rows: the run stopped early, so the cases after $n were never measured"
-  echo "| $SCREEN-CASE-COUNT | every case in the list has a row | FAIL | $f | - |" >> "$OUT/results.md"
+# The population check is shared, not a copy: row_population_check.py compares a ledger to a row script's
+# declarations for every other runner, and here to the case list, which is this runner's population.
+if ! pmsg=$(python3 "$HERE/row_population_check.py" --cases "$OUT/cases.txt" --results "$OUT/results.md"); then
+  echo "$pmsg"
+  echo "| $SCREEN-CASE-COUNT | every case in the list has a row | FAIL | the case list has $want cases and this run did not write a row for each; $pmsg | - |" >> "$OUT/results.md"
   fails=$((fails+1))
 fi
 echo "matrix $SCREEN: build=$BUILD seed=$SEED, $n of $want cases, $fails FAIL, $nosig NO-SIGNAL (a NO-SIGNAL row is never a PASS)" | tee -a "$OUT/header.txt"
