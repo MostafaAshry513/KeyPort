@@ -1523,6 +1523,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     ed.post { if (ed.tag === doc && ed === editor) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}" }
                 }
                 ed.isEditable = !doc.readOnly
+                // A read-only editor drops every keystroke without a word. On a truncated tab that silence is the whole
+                // problem: the file is cut and the user's typing disappears for a reason nothing on screen explains.
+                // The first swallowed keystroke says it (the note carries both numbers), later ones say nothing, and a
+                // writable tab never reaches this listener at all.
+                ed.setOnKeyListener { _, _, ev -> refuseTyping(doc, ev) }
                 ed.setEditorLanguage(editorLanguage(doc))
                 if (focus == Focus.EDITOR && focused) ed.requestFocus()
                 scheduleLint()
@@ -4894,6 +4899,22 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         } ?: (uri.lastPathSegment ?: "file")
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    /**
+     * True when this keystroke was swallowed by a truncated tab, after announcing the truncation the first time.
+     *
+     * Only a tab whose note says the file is cut speaks: a read-only tab with no note has nothing to explain, and a
+     * writable tab is not read-only at all. A shortcut is not a swallowed keystroke - Ctrl+S and Ctrl+F work in a
+     * truncated tab - so only a key that would have inserted text counts, and the announcement is not spent on one.
+     */
+    private fun refuseTyping(doc: Doc, ev: android.view.KeyEvent): Boolean {
+        if (ev.action != android.view.KeyEvent.ACTION_DOWN) return false
+        if (!doc.readOnly) return false
+        val note = doc.statusNote ?: return false
+        if (ev.isCtrlPressed || ev.isAltPressed || ev.unicodeChar == 0) return false
+        if (!doc.refusalAnnounced) { doc.refusalAnnounced = true; toast(note) }
+        return true
+    }
     /**
      * A git action the user asked for says something when it did not happen: git's own refusal, or the exception.
      * A tap that did nothing and said nothing reads exactly like a tap that worked.
