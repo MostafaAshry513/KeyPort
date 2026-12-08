@@ -64,11 +64,18 @@ CONDITIONAL = re.compile(r'^#\s*conditional row:\s*(' + ROW_ID + r')(?:\s*[-:]\s
 
 
 def strip_comments(text):
-    """Remove shell comments, quote-aware, so a commented-out declaration is not a declaration."""
+    """Remove shell comments, quote-aware, so a commented-out declaration is not a declaration.
+
+    A '#' starts a comment only where a word can start - at the beginning of the line or after whitespace or a
+    control operator. Inside a word it is data: `${g#*x}` strips a prefix, `$#` is the argument count. Reading every
+    '#' as a comment cut bracket_rows.sh's landof() in half at `${g#*x}`, which left one unmatched brace, which made
+    every function after it part of that function's body - so the script's own res/resm/resn were never seen, the
+    ledger's rows had no declarations to match, and the check could only say "no emitter function found".
+    """
     out = []
     for line in text.splitlines():
         buf, q = [], None
-        for ch in line:
+        for i, ch in enumerate(line):
             if q:
                 if ch == q:
                     q = None
@@ -78,7 +85,7 @@ def strip_comments(text):
                 q = ch
                 buf.append(ch)
                 continue
-            if ch == '#':
+            if ch == '#' and (i == 0 or line[i - 1] in ' \t;&|()'):
                 break
             buf.append(ch)
         out.append(''.join(buf))
@@ -478,6 +485,15 @@ resl L2 "f" 0 "e"
              0, (), include='res() { echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; }\n')
     run_decl('#!/usr/bin/env bash\nres L2 "f" 0 "e"\n', head + '| L2 | f | MANUAL | NO-SIGNAL: e |\n',
              'the same call site with the include removed is a call to nothing, so the row it writes is undeclared', 2, ('L2',))
+
+    # THE '#' INSIDE A WORD. bracket_rows.sh's landof() strips a prefix with ${g#*x}. A reader that treats every '#'
+    # as the start of a comment cuts that line in half, leaves one unmatched brace, and makes every function below it
+    # part of landof()'s body - so the script's own res/resm/resn were never seen and its ledger had no declarations
+    # to match. Both scripts that read declarations now stop at a '#' only where a word can start.
+    run_decl('#!/usr/bin/env bash\nlandof() { local g=1x2; echo "${g#*x}"; }\n'
+             'res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }\nres K1 "f" 1 "e"\n',
+             head + '| K1 | f | PASS | e |\n',
+             'a ${g#*x} inside a function does not swallow the emitters defined below it', 0)
     run_text(cond_fixture, base_ledger,
              'a conditional row that did not run is counted, not a defect', 0)
     run_text(cond_fixture, base_ledger + '| A2 | f | NO-SIGNAL | nothing was measured |\n',
