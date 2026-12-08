@@ -108,7 +108,7 @@ def declared_rows(script):
     import row_population_check as rpc
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(script))
     lines = rpc.strip_comments(open(path, errors='replace').read())
-    declared, _dynamic = rpc.declared_ids(lines, rpc.emitter_names(lines))
+    declared, _dynamic = rpc.declared_ids(lines, rpc.emitter_names(lines, path))
     return declared
 
 

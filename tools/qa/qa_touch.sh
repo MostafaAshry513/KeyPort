@@ -99,7 +99,29 @@ print(n)
 PYX
 }
 borderblue() { borderleft "$1" "$2" "$3"; }   # args: raw-name header-bottom header-left (right edge unused); banner-independent
-resl() { if [ "$3" = 1 ]; then res "$@"; else resn "$1" "$2 (needs a linked second device)" 0 "$4"; fi; }
+# resl: a LINK row that needs a linked second device. It writes its own row instead of delegating to res/resn: a
+# wrapper that only forwards is invisible to row_population_check's static reader, so the seven rows it emitted
+# (LINK2-LINK7, LINK10) were never declared, and W14's "qa_touch:ok" covered 67 of the 75 rows the ledger writes. The
+# verdicts are the same two the delegation produced - PASS/FAIL from res when the guard held, MANUAL (FAIL only when the
+# app died or crashed) with the evidence prefixed NO-SIGNAL when it did not.
+resl() { # id feature ok evidence
+  local r=PASS
+  if [ "$3" = 1 ]; then
+    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+    echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  else
+    r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+    echo "| $1 | $2 (needs a linked second device) | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+  fi
+}
+# resq: a row whose subject is outside the app's process - a package-manager query, a file on disk - so it is judged on
+# its own terms. res() would turn it FAIL when KeyPort is not running, which is a false red about a question the app was
+# never asked. It is still a real assertion: PASS or FAIL from the guard alone, never MANUAL.
+resq() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
@@ -226,7 +248,7 @@ print(1 if tab and body and body in txt else 0)
 PYX
 }
 resolves=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu ta.txt)" -t text/plain 2>&1 | grep -c $PKG)
-echo "| TV0 | implicit VIEW text/plain content:// resolves to KeyPort ($resolves) | $([ "$resolves" -ge 1 ] && echo PASS || echo FAIL) | cmd package query-activities |" >> "$OUT/results.md"
+resq TV0 "implicit VIEW text/plain content:// resolves to KeyPort ($resolves)" $([ "$resolves" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
 # TV1: cold VIEW with NO saved session
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
