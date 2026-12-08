@@ -193,7 +193,7 @@ def unsatisfied(declared, written):
     return sorted(missing)
 
 
-def check_index(script, results):
+def check_index(script, results, excepted=None):
     """The population every runner can name: the row ids the index declares for the script.
 
     The emitter-based check above is the strict one and it only knows a script whose own body writes the ledger: a
@@ -203,6 +203,8 @@ def check_index(script, results):
     from both agrees with itself - see WHAT IT CANNOT SEE) - and compares that set with the ids in the ledger. Every
     declared id must have a row: PASS, MANUAL, FAIL and NO-SIGNAL all count, because a row that measured nothing
     still says so. A row written that the index does not carry is printed and is not a failure by itself.
+    --except names ids that another job owns and writes; they are removed from the population by name, never by a
+    pattern, and the job that writes them carries its own check.
     """
     import tempfile, shutil
     sys.path.insert(0, HERE)
@@ -217,6 +219,11 @@ def check_index(script, results):
     finally:
         shutil.rmtree(d, ignore_errors=True)
     declared = set(rows)
+    if excepted:
+        # A row that another job owns is named here, not dropped: the caller has to say which ids it expects from
+        # somewhere else, and the place that writes them has its own check. Silence would be the short-run hole.
+        for x in excepted:
+            declared.discard(x)
     written = set(ledger_ids(results))
     missing = unsatisfied(declared, written)
     extra = sorted(written - set(declared))
@@ -424,6 +431,7 @@ res "$DYN" "not a literal id"
         ('two rows on one declaration do not stand in for two declarations', check_index(isp, sufshort), 1),
         ('every id the index declares has a row', check_index(isp, ifull), 0),
         ('an index id with no row is a red', check_index(isp, ishort), 1),
+        ('an excepted id is not a missing row', check_index(isp, ishort, ['I2']), 0),
         ('every case in the list has a row', check_cases(cp, cfull), 0),
         ('a case that never produced a row is a red', check_cases(cp, cshort), 1),
     ):
@@ -472,7 +480,10 @@ def main(argv):
             if not os.path.isfile(results):
                 print('row population: %s was not written - the run produced no ledger' % results, file=sys.stderr)
                 return 1
-            return check_index(script, results)
+            exc = []
+            if '--except' in argv and argv.index('--except') + 1 < len(argv):
+                exc = [x for x in argv[argv.index('--except') + 1].replace(',', ' ').split() if x]
+            return check_index(script, results, exc)
         i = argv.index('--cases')
         cases = argv[i + 1] if i + 1 < len(argv) else ''
         if not cases or not results:

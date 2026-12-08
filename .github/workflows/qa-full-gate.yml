@@ -205,7 +205,15 @@ jobs:
       # a gate member cannot be green over the rows it happened to reach.
       - name: The population - every declared row has a row
         if: always()
-        run: python3 tools/qa/row_population_check.py --index --script tools/qa/${{ matrix.script }} --results split-out/results.md
+        # gate_walk.sh runs here with GATE_WALK_ONLY, so its W13 and W14 are not this job's to write: gap_rows' own
+        # pinned job proves W13's subject and the aggregate's W14 line proves the regression set. They are named
+        # here, not dropped, and the aggregate checks the same population over the pinned jobs.
+        run: |
+          case "${{ matrix.script }}" in
+            gate_walk.sh) EX="--except W13-GAP-ROWS,W14-REGRESSION" ;;
+            *) EX="" ;;
+          esac
+          python3 tools/qa/row_population_check.py --index --script tools/qa/${{ matrix.script }} --results split-out/results.md $EX
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -284,6 +292,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4   # the tree's own population check, run over the pinned jobs' ledgers
       - uses: actions/download-artifact@v4
         with:
           path: res
@@ -316,7 +325,23 @@ jobs:
               printf '\n' >> $out
             fi
           done
-          printf '\nW14-REGRESSION: %s. MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" >> $out
+          # THE NESTED POPULATION. gate_walk's inline mode compares each nested ledger to its script's declared rows;
+          # this is the same comparison for the gate's mode, where the "nested" runs are these pinned jobs. A job that
+          # wrote 2 rows of its 41 cannot be green here either.
+          POPBAD=0; POPSUM=""
+          for j in $EXPECTED; do
+            case "$j" in apk-static) continue ;; esac
+            f="res/results-$j/results.md"
+            [ -s "$f" ] || { POPBAD=1; POPSUM="$POPSUM $j:NO-LEDGER"; continue; }
+            EX=""; [ "$j" = gate_walk.sh ] && EX="--except W13-GAP-ROWS,W14-REGRESSION"
+            if python3 tools/qa/row_population_check.py --index --script "tools/qa/$j" --results "$f" $EX > /tmp/pop-$j.txt 2>&1; then
+              POPSUM="$POPSUM $j:ok"
+            else
+              POPSUM="$POPSUM $j:SHORT"; POPBAD=1; printf '\n%s population:\n\n' "$j" >> $out; cat /tmp/pop-$j.txt >> $out
+            fi
+          done
+          [ "$POPBAD" = 0 ] || BAD=1
+          printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
           [ $BAD = 0 ]
       - uses: actions/upload-artifact@v4

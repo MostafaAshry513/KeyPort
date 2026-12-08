@@ -74,7 +74,13 @@ jobs:
   rows:
     needs: prep
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # gate_walk.sh's solo dispatch runs W13 and W14 inside this job - the full gate runs it with GATE_WALK_ONLY and
+    # computes those two from separate jobs - and the measured work is 71 minutes: 16.5 for the walk's own rows plus
+    # about 55 for the six nested row scripts, from run 47971703503's own timestamps (02:38:00 start, W13 at 02:54:30,
+    # reg-qa_touch 03:12:34, bracket 03:16:28, bar_clipboard 03:25:34, pal_rail 03:26:18, merged_flip 03:32:40,
+    # pty still running at 03:33:18 when the 60-minute timeout cancelled it). A timeout shorter than the work is a
+    # defect, not a limit.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 4
