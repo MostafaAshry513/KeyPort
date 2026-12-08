@@ -6,6 +6,12 @@ on:
       api_level:
         description: Android API level of the emulator image
         default: '34'
+      # A harness branch can test a build of another commit (that is how every fix is verified), but it has to say
+      # which product commit it is about; empty means this workflow's own commit, which is the strict default.
+      product_sha:
+        description: Product commit this run is about (empty = this workflow's own commit)
+        default: ''
+        type: string
       build_run_id:
         description: Required successful Build debug APK workflow run ID to test
         required: true
@@ -36,7 +42,8 @@ jobs:
       - name: The APK build is the commit this run is about
         run: |
           python3 tools/qa/build_guard.py --self-test
-          python3 tools/qa/build_guard.py --ref-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
+          python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" \
+            --workflow-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
   fold:
     needs: build-guard
