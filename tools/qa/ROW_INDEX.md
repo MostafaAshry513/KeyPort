@@ -428,9 +428,12 @@ when it is stale.
 | PALETTE-ENTRY | r11a_hunk_rows.sh | 231 | asserting | - | - |
 | PALETTE-ROUTE | r11a_hunk_rows.sh | 234 | asserting | - | - |
 | PALETTE-STAGE | r11a_hunk_rows.sh | 238 | asserting | - | - |
-| PALRAIL-CTRL | pal_rail_rows.sh | 145 | control | - | S1 |
-| PALRAIL-ESC | pal_rail_rows.sh | 161 | asserting | - | S1 |
-| PALRAIL-ESC | pal_rail_rows.sh | 172 | asserting | - | S1 |
+| PALRAIL-CTRL | pal_rail_rows.sh | 176 | control | - | S1 |
+| PALRAIL-ESC | pal_rail_rows.sh | 202 | manual | - | - |
+| PALRAIL-ESC | pal_rail_rows.sh | 213 | asserting | - | S1 |
+| PALRAIL-IME411 | pal_rail_rows.sh | 229 | asserting | - | N0 |
+| PALRAIL-IME411 | pal_rail_rows.sh | 231 | asserting | - | N0 |
+| PALRAIL-IME411 | pal_rail_rows.sh | 233 | asserting | - | N0 |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 195 | asserting | - | - |
 | PANEL-ENTRY | r11a_hunk_rows.sh | 166 | asserting | - | - |
 | PANEL-ROUTE | r11a_hunk_rows.sh | 174 | asserting | - | - |
