@@ -158,21 +158,25 @@ adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
 AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
 # THE FIXTURE IS PYTHON, so the status bar is the honest test that fold.py is the open tab: it reads "Python Ln n,
 # Col m". A Welcome tab answers "Plain text Ln 1, Col 1", which is exactly what every row read in 47915500875.
+# THE OPEN CHAIN IS accept_rows.sh's PY OPEN, VERBATIM (accept_rows.sh:304-309). That block opened sp.py on a
+# device and the rows after it read the status bar and the saved file, which is a row-level PASS on the picker path.
+# This script ran the same chain without its waits and its ANR dismissal and never reached fold.py once (47929790962
+# in all four shards, 47947366962 in the serial job). Nothing below is tidied, shortened or re-ordered: the 12-second
+# wait after the chord, the three anrwait tries, the sleeps between picker taps and the break on the dump are the
+# whole point, and a targeted rows=FOLD1 run is only interpretable while this block is identical to the one that
+# worked. Do not improve it on the way in.
+texts fgpre >/dev/null 2>&1
+if grep -q 'package="com.android.settings"' "$OUT/fgpre.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; fi
 for try in 1 2 3; do
-  if [ "$try" -gt 1 ]; then
-    adb shell am force-stop com.google.android.documentsui; fresh clear
-    adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
-  fi
-  texts fgpre >/dev/null 2>&1
-  if grep -q 'package="com.android.settings"' "$OUT/fgpre.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5; fi
-  cshift o; tapt fo_a '^Documents$'; tapt fo_b '^kpproj$'; tapt fo_c 'USE THIS FOLDER|Use this folder'; tapt fo_d '^ALLOW$|^Allow$'
-  tapt tr_fold '^ *fold.py$'; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
-  shot "200-fixture$([ "$try" = 1 ] || echo "-$try")"
-  texts fgfix >/dev/null 2>&1; FIXFG=$(grep -o 'package="[^"]*"' "$OUT/fgfix.xml" 2>/dev/null | sort -u | tr '\n' ' ')
-  FIXST=$(texts fgfix | grep -o -m1 -E 'Python Ln [0-9]+, Col [0-9]+' | head -1)
-  [ -n "$FIXST" ] && { FIXOK=1; break; }
-  echo "fixture open attempt $try did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)')" >> "$OUT/results.md"
+  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
 done
+tapt t '^ *fold.py$'; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
+shot "200-fixture"
+texts fgfix >/dev/null 2>&1; FIXFG=$(grep -o 'package="[^"]*"' "$OUT/fgfix.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+FIXST=$(texts fgfix | grep -o -m1 -E 'Python Ln [0-9]+, Col [0-9]+' | head -1)
+[ -n "$FIXST" ] && FIXOK=1
+[ "$FIXOK" = 1 ] || echo "fixture open did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)')" >> "$OUT/results.md"
 fi
 S0=$(ST)
 FIXWHY="not measured: fold.py was never the open tab, so no fold key could reach it (foreground packages: ${FIXFG:-no dump}; status bar: '${S0:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about folding in either direction"
