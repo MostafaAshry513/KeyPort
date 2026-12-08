@@ -96,16 +96,17 @@ adb shell wm size 2400x1080 >/dev/null 2>&1; adb shell wm density 420 >/dev/null
 geo start
 
 # ---- GAP-WELCOME-CLOSE: closing the Welcome tab must leave an empty editor, no new tab, no respawn ----------
-# Verdict settled by Mostafa 2026-12-04: empty editor, no auto-created tab, no respawn. Today closeActive() ends with
-# if (docs.isEmpty()) newDoc(false)   // "closing Welcome (or the last tab) leaves a blank tab, never a new Welcome"
-# so this row is red on purpose: it is the reproduction of his report.
+# Verdict settled by Mostafa 2026-12-04: empty editor, no auto-created tab, no respawn. The respawn was a race, not a
+# design: restoreSession()'s background load landed on the UI thread after the user had already closed Welcome, found
+# docs empty, and called startDoc(). closeActive() now records that a tab was closed and that callback consults it, so
+# the row asserts both halves - the launch's own Welcome appears, and the closed one does not come back.
 fresh clear
 texts w1 >/dev/null; WT=$(grep -c 'text="Welcome"' "$OUT/w1.xml")
 ctrl w; sleep 2; shot gap-welcome-close; texts w2 >/dev/null
 W2=$(grep -c 'text="Welcome"' "$OUT/w2.xml"); U2=$(grep -ci 'text="untitled' "$OUT/w2.xml"); S2=$(status w2)
 sleep 4; texts w3 >/dev/null
 W3=$(grep -c 'text="Welcome"' "$OUT/w3.xml"); U3=$(grep -ci 'text="untitled' "$OUT/w3.xml"); S3=$(status w3)
-res GAP-WELCOME-CLOSE "fresh install shows the Welcome tab ($WT, expect 1+); Ctrl+W on it must leave an empty editor with no new tab and nothing respawning: right after (Welcome x$W2, untitled x$U2, status '$S2') and 4 s later (Welcome x$W3, untitled x$U3, status '$S3') - all three must be 0. Today closeActive() calls newDoc(false) when the last tab closes, so an untitled tab appears by design" $([ "$WT" -ge 1 ] && [ "$U2" = 0 ] && [ "$W2" = 0 ] && [ "$U3" = 0 ] && [ "$W3" = 0 ] && echo 1 || echo 0) "w1.xml w2.xml w3.xml gap-welcome-close.png"
+res GAP-WELCOME-CLOSE "THE PAIR, BOTH WAYS. A start with nothing to restore shows Welcome ($WT, expect 1+): that is the launch's own tab, and the guard must not suppress it. Ctrl+W on it must then leave an empty editor with nothing respawning: right after (Welcome x$W2, untitled x$U2, status '$S2') and 4 s later (Welcome x$W3, untitled x$U3, status '$S3'), the second reading taken after restoreSession's background callback lands - which is exactly where the closed tab used to come back, because that callback called startDoc() whenever docs was empty" $([ "$WT" -ge 1 ] && [ "$U2" = 0 ] && [ "$W2" = 0 ] && [ "$U3" = 0 ] && [ "$W3" = 0 ] && echo 1 || echo 0) "w1.xml w2.xml w3.xml gap-welcome-close.png"
 
 # ---- GAP-SETTINGS-FULLSCREEN: the settings page must cover the window ------------------------------------
 # Ctrl+, is "Open Settings (JSON)" (MainActivity.kt:340), a settings.json tab, NOT the Settings screen. The screen is the
