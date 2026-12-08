@@ -38,7 +38,15 @@ adb shell am instrument -w -r -e class app.keyport.ide.OverlayImeTest "$PKG.test
 kill $LCPID 2>/dev/null
 # The test carries both halves: OVERLAY (file absent while Settings is open) and CONTROL (same commit, file present).
 # A build where typing does nothing cannot pass it, and deleting the overlay flag from ownsFocus reds it on OVERLAY.
-if grep -q '^OK (1 test)' "$OUT/instrument.txt"; then
+# NO SUBJECT IS NOT A FAILURE. The test prints KEYPORT-NO-SIGNAL when the Settings overlay never opened (the palette
+# carried no Settings row, or it opened with focus elsewhere), because then the commits would be dropped by the focus
+# term and nothing about the guard was measured. Run 47963927077 read that as a product red; this row now says what
+# happened instead of implying the guard failed.
+if grep -q 'KEYPORT-NO-SIGNAL' "$OUT/instrument.txt"; then
+  WHY=$(grep -m1 'KEYPORT-NO-SIGNAL' "$OUT/instrument.txt" | sed 's/.*KEYPORT-NO-SIGNAL: //' | cut -c1-400)
+  row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" NO-SIGNAL \
+    "not measured: the overlay never opened, so no commit could test the guard (${WHY:-no reason printed}); logcat-full.txt"
+elif grep -q '^OK (1 test)' "$OUT/instrument.txt"; then
   row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" PASS \
     "instrument.txt: OK (1 test); files /sdcard/Download/ovime_overlay.txt absent, ovime_control.txt present"
 else

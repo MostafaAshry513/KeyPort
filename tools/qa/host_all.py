@@ -94,6 +94,9 @@ CHECKS = [
     ('census evidence self-test', [PY, 'tools/qa/census_evidence_selftest.py'], {}),
     ('no row is held on a tree that carries it', [PY, 'tools/qa/ref_lint.py'], {'tree_ref': True}),
     ('ref lint self-test', [PY, 'tools/qa/ref_lint.py', '--self-test'], {}),
+    ('every gate member has passed once on its own', bash(
+        'python3 tools/qa/gate_entry_check.py --self-test\n'
+        'python3 tools/qa/gate_entry_check.py'), {}),
 ]
 
 
