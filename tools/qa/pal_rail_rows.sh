@@ -51,7 +51,7 @@ resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this ru
   # says so in the Result column rather than in a note beside a verdict: a note is invisible to every count that
   # reads this table. Never a PASS, never a verdict on the feature.
   local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"; }
 railprobe() { # dump basename -> "N winh items": how many of the rail's six labels are drawn in the rail column
   # (x0<160, which is what separates them from the menu bar's own Settings/Search/Run/Git), the app window's usable
   # bottom edge (the code editor's y2: with the IME up the window ends there), and each label's origin.
@@ -221,11 +221,19 @@ fi
 # way. This is an app/ defect: it is NOT fixed on this branch, and the row exists so the finding is in the tree.
 adb shell input tap 400 600; sleep 1; txt w; sleep 1
 IME1=$(ime_state)
+texts im0 >/dev/null        # the dumps the row reads: railprobe reads a file, it does not take one
 read -r N0 W0 L0 <<< "$(railprobe im0)"
 if [ "${W0:-0}" -gt 200 ]; then adb shell input swipe 60 $((W0-60)) 60 $((W0/3)) 200; sleep 1; fi
+texts im1 >/dev/null
 read -r N1 W1 L1 <<< "$(railprobe im1)"
 if [ "${W0:-0}" -gt 200 ]; then adb shell input swipe 60 $((W0/3)) 60 $((W0-60)) 200; sleep 1; fi
-if [ "${N0:-0}" -ge 6 ]; then
+# An unread dump is not a rail with nothing drawn on it. Run 47993763981 and 47993775877 both reported "only  of 6
+# rail items are drawn at a px window ()" - the probe had no file to read because the row never took the dump, and
+# the empty numbers fell through to the "not reachable" branch. That is the plausible-but-wrong shape this guard
+# exists to stop: a harness that measured nothing may not borrow the wording of a measurement.
+if [ "${W0:-0}" -le 200 ]; then
+  res PALRAIL-IME411 "the dump taken after typing carried no code editor node (window ${W0:-?}px, items '$L0'), so the rail was not measured at all: this is a harness defect, not a verdict on the rail" 0 "im0.xml"
+elif [ "${N0:-0}" -ge 6 ]; then
   res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, every rail item is drawn at a ${W0}px window (items: $L0), so nothing is hidden behind the keyboard at this geometry" 1 "im0.xml im1.xml"
 elif echo "$L1" | grep -q 'Settings@'; then
   res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, only $N0 of 6 rail items are drawn at a ${W0}px window ($L0); a swipe inside the rail column brings Settings into the column ($N1 of 6: $L1), so Run, Devices and Settings are reachable only by scrolling the rail, not by tapping what is on screen" 0 "im0.xml im1.xml"
