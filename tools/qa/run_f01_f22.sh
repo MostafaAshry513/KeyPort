@@ -68,7 +68,11 @@ except OSError:
 t = [m.group(1) for m in re.finditer(r'text="([^"]*)"', x)]
 for i, v in enumerate(t):
     if v.strip() == sys.argv[2]:
-        print(t[i + 1].strip() if i + 1 < len(t) else ""); raise SystemExit(0)
+        # The stepper renders an EMPTY text node between the label and its value ("Font size", "", "16"), so the next
+        # node is not the value: the next node that has text is. Word wrap happens to have no gap, which is why the
+        # same helper read it and reported 'none' for the font size.
+        nxt = next((t[j].strip() for j in range(i + 1, len(t)) if t[j].strip()), "")
+        print(nxt); raise SystemExit(0)
 print("")
 PYX
 }
@@ -361,12 +365,33 @@ res R04 "Alt+E shows server folder in sidebar" $([ "$N" -gt 0 ] && echo 1 || ech
 # F09 remote grep (Alt+G): a needle on line 3 of a server file must be listed with its line number, and the row must open the file at that line.
 # The file is written to both plausible roots of remoteFs.cwd so the row does not depend on which directory the session is in.
 sudo -u qa bash -c 'for d in /home/qa /home/qa/repo; do mkdir -p $d; printf "alpha\nbeta\nZZGREP42 needle\n" > $d/greptarget.txt; done'
+# Alt+E above ends with goFocus(Focus.TREE), and every Alt chord in MainActivity.dispatchKeyEvent sits inside
+# `if (alt && !ctrl && focus == Focus.EDITOR)`, while remoteTreeKey returns on an alt key and its caller still returns
+# true - so the next Alt+G is swallowed. Tap the editor first, which is where the shortcut is documented to work, and
+# say in the evidence that the focus was restored.
+adb shell input tap 400 600; sleep 2; texts s96f >/dev/null; FOC=$(status s96f)
 alt g; sleep 2; texts s96p >/dev/null; PAL=$(grep -c 'ZZGREP42\|Search in Files\|grep' "$OUT/s96p.xml")
 txt "ZZGREP42"; key enter; sleep 6; shot 96b-rgrep; texts s96b >/dev/null
 RG=$(grep -c 'greptarget.txt:3' $OUT/s96b.xml)
-res F09-SERVER-GREP "Alt+G greps the server: 'ZZGREP42' lists greptarget.txt:3" $([ "$RG" -gt 0 ] && echo 1 || echo 0) "row nodes: $RG; palette nodes after Alt+G: $PAL (0 = the keystroke never opened the palette); $(texts s96b | grep -m1 -iE 'results|Failed|No results' | cut -c1-70)"
-key enter; sleep 5; shot 96c-rgrep-open; RS=$(status s96c)
-res F09-GREP-ROW "selecting the grep row opens the server file at that line (status '$RS', expect Ln 3)" $(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac) "see 96c-rgrep-open.png"
+res F09-SERVER-GREP "Alt+G greps the server: 'ZZGREP42' lists greptarget.txt:3" $([ "$RG" -gt 0 ] && echo 1 || echo 0) "row nodes: $RG; palette nodes after Alt+G: $PAL (0 = the keystroke never opened the palette); focus restored to the editor before the keystroke (status '${FOC:-none}'); $(texts s96b | grep -m1 -iE 'results|Failed|No results' | cut -c1-70)"
+key enter; sleep 5; shot 96c-rgrep-open; texts s96c >/dev/null; RS=$(status s96c)
+
+# The status line alone was not evidence: the editor was already on line 3 of crlfl.txt, so "Ln 3," was true before the
+# keystroke and the row passed while the palette had never opened. The opened document has to be named.
+GT=$(grep -c 'greptarget.txt' "$OUT/s96c.xml" || true)
+res F09-GREP-ROW "selecting the grep row opens the server file at that line (greptarget.txt tab nodes ${GT:-0}, status '$RS', expect Ln 3)" $([ "${GT:-0}" -ge 1 ] && case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac || echo 0) "see 96c-rgrep-open.png"
+
+# F09-FROM-TREE: the same chord, from the state the app itself leaves you in. Alt+E opens the server folder and moves the
+# focus into the tree (toggleRemoteTree ends with goFocus(Focus.TREE)), so this is the very next keystroke a user makes
+# after opening the server folder. Before the fix it was swallowed and nothing happened.
+# The tree has to be CLOSED before the keystroke below, so that the Alt+E that opens it is the one that moves the focus
+# into it; a tree that was already on screen would leave the focus in the editor and this row would pass on the editor
+# path, which is the path that already worked.
+for _i in 1 2 3; do texts s96t >/dev/null; TR=$(grep -c 'SFTP' "$OUT/s96t.xml" || true); [ "${TR:-0}" -eq 0 ] && break; alt e; sleep 3; done
+alt e; sleep 4; texts s96t >/dev/null; TR=$(grep -c 'SFTP' "$OUT/s96t.xml" || true)
+alt g; sleep 3; texts s96t2 >/dev/null; PG=$(grep -c 'Search in Files\|grep\|Type, Enter to search\|rgrep' "$OUT/s96t2.xml" || true)
+key esc; sleep 1; adb shell input tap 400 600; sleep 1
+res F09-FROM-TREE "Alt+G opens the server grep palette from the tree that Alt+E just opened (server tree nodes ${TR:-0})" $([ "${PG:-0}" -gt 0 ] && echo 1 || echo 0) "palette nodes after Alt+G from the tree: ${PG:-0}; server tree nodes before the keystroke: ${TR:-0}; see s96t2 dump"
 
 
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
@@ -420,10 +445,16 @@ CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete; key enter; sleep 1
 G=$(texts s80 | grep -c 'os.getcwd'); res F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" $([ "$G" -gt 0 ] && echo 1 || echo 0) "os.getcwd nodes: $G"
 # F11 diagnostics (pyflakes) + Problems list
-saf_open d.py 4; PRE=0; dismiss_welcome s81pre || PRE=1; sleep 8; cshift m; sleep 3; shot 81-problems
+saf_open d.py 4; PRE=0; dismiss_welcome s81pre || PRE=1; sleep 8; cshift m; sleep 3; shot 81-problems; texts s81 >/dev/null
 # A problems row renders as "E <line>:<col>  <message>", so the count cannot be satisfied by the source text on screen.
-P=$(grep -cE 'text="E [0-9]+:[0-9]+.*undefined' "$OUT/s81.xml")
-res F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$PRE" = 0 ] && [ "$P" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $P"
+# The dump is taken here, by this row: the row used to grep s81.xml, which no line ever wrote, so an empty variable met
+# `[ "$P" -gt 0 ]`, the shell printed "integer expected", and the row reported FAIL with an empty evidence cell.
+if [ ! -s "$OUT/s81.xml" ]; then
+  resn F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" "the Problems dump s81.xml was never written, so the list was not read at all; see 81-problems.png"
+else
+  P=$(grep -cE 'text="E [0-9]+:[0-9]+.*undefined' "$OUT/s81.xml" || true)
+  res F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$PRE" = 0 ] && [ "${P:-0}" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: ${P:-0}"
+fi
 # F11 local diagnostics, JSON and brackets. Both messages are produced by the checker and appear nowhere in the file,
 # so a dead dispatch cannot satisfy them: before the language table landed, Diagnostics.check returned emptyList()
 # for every file and these two rows were the only thing that would have said so.
@@ -598,9 +629,21 @@ adb shell am force-stop com.google.android.documentsui; fresh
 
 # ===== v4.9: tab strip scrolls to the active tab (phase28d fix). Tree p5.py is 1 node; once its tab is visible it is 2. =====
 fresh; adb shell input tap 400 600; sleep 1; for i in 1 2 3 4 5 6 7 8; do ctrl n; done; sleep 1; shot 105-many-tabs; texts s105a >/dev/null; U8=$(grep -c "untitled.txt" $OUT/s105a.xml)
-tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml); PY=$(grep -c "Python" $OUT/s106.xml); [ "$PY" -ge 1 ] && [ "$P5" -lt 2 ] && P5=2
-folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes $P5, expect 2 = tree + tab; untitled nodes visible before: $U8)" $([ "$P5" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
-folder_gate TREE "touch on a tree file row opens it" && res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "$PY" -ge 1 ] || [ "$P5" -ge 2 ] && echo 1 || echo 0) "Python nodes $PY, p5.py nodes $P5; see 106-p5-tab.png (required)"
+# tp_a was the dump the tap read, and no line ever took it: tap_text read a file that did not exist, the tap never
+# happened, and the two rows below reported the tab strip as broken. Dump the screen the tap will land on, open the
+# sidebar once if the tree is closed, and say NO-SIGNAL when the tree does not show the file at all.
+TREE_ROW=0
+for _t in 1 2; do texts tp_a >/dev/null; TREE_ROW=$(grep -c 'text="p5.py"' "$OUT/tp_a.xml" 2>/dev/null || true); [ "${TREE_ROW:-0}" -ge 1 ] && break; ctrl b; sleep 2; done
+if [ ! -s "$OUT/tp_a.xml" ] || [ "${TREE_ROW:-0}" -lt 1 ]; then
+  folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab"
+  folder_gate TREE "touch on a tree file row opens it"
+  resn TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap and the tab strip was not measured; see 105-many-tabs.png"
+  resn TREE "touch on a tree file row opens it" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap; see 105-many-tabs.png"
+else
+tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml || true); PY=$(grep -c "Python" $OUT/s106.xml || true)
+folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes ${P5:-0}, expect 2 = tree + tab; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5:-0}" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
+folder_gate TREE "touch on a tree file row opens it" && res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "${PY:-0}" -ge 1 ] || [ "${P5:-0}" -ge 2 ] && echo 1 || echo 0) "Python nodes ${PY:-0}, p5.py nodes ${P5:-0}; see 106-p5-tab.png (required)"
+fi
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
 res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (visible untitled nodes $NT, p5.py tab scrolled off: p5 nodes $NTL)" $([ "$NT" -ge 1 ] && [ "$NTL" -le 1 ] && echo 1 || echo 0) "see 107-newtab-scrolled.png"
 
