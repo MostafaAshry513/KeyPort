@@ -39,7 +39,8 @@
 #   dump_stats       "dumps=N retries=R failures=F" for the run summary
 #   $OUT/last-dump.txt  the last dump's outcome, as outcome<TAB>name<TAB>reason. For an emitter that writes a verdict from
 #                    a count the row took in a subshell and cannot ask the caller whether the screen was read.
-#   dump_last_ok     false when that last dump failed; dump_last_name / dump_last_reason name it and say why.
+#   dump_last_ok     false when that last dump failed; dump_last_name / dump_last_reason name it and say why;
+#                    dump_last_consume clears it once a row has reported it.
 #   dump_row ID      names the row the following dumps belong to. $OUT/dump-stats.txt carries one line per dump -
 #                    row=... dump=... outcome=ok|FAIL attempts=N retries=R reason=... - so a failure is attributed to the
 #                    row that broke, not to the run. Defaults to the dump's own name, which in this tree is usually the row id.
@@ -94,6 +95,11 @@ _dump_mark() { # name outcome reason
 dump_last_ok()     { [ "$(cut -f1 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null)" != FAIL ]; }
 dump_last_name()   { cut -f2 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
 dump_last_reason() { cut -f3 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
+# The failure belongs to the row that took the dump, so it is reported once and cleared. Without this a later row that
+# judges from a log line and takes no dump of its own inherits the previous row's failure and reads as unmeasured
+# (fix owner's review of patch 08). The direction was safe - it could only turn a PASS into NO-SIGNAL - but a row that
+# was never broken should not look it.
+dump_last_consume() { : > "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
 
 _dump_log() { # name outcome attempts
   [ -n "${OUT:-}" ] || return 0
