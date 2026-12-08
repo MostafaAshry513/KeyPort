@@ -3133,13 +3133,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         toast("Downloading...")
         Thread {
             try {
-                val (raw, size) = remoteFs.readBytes(path)
-                if (size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-                    val nm = path.substringAfterLast('/')
-                    val view = { showBigViewer(nm) { remoteFs.download(path, it) } }
-                    if (LargeOpen.looksBinary(raw)) askBinary(nm, view) else view()
-                    return@Thread
-                }
+                // The prefix, not nothing: an over-cap remote file is a truncated editor tab with its note, the same
+                // rule as the local path, and the viewer stays the destination for binary only.
+                val (raw, size) = remoteFs.readPrefix(path)
                 val pr = LargeOpen.prepare(raw, size)
                 if (pr == null) { val nm = path.substringAfterLast('/'); askBinary(nm) { showBigViewer(nm) { remoteFs.download(path, it) } }; return@Thread }
                 val text = pr.text
@@ -4568,11 +4564,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) }
                 if (bytes == null) { runOnUiThread { openFailed("The file provider returned no data.", uri, IllegalStateException("null stream")) }; return@Thread }
                 val name = displayName(uri)
-                if (bytes.size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-                    val view = { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }
-                    if (LargeOpen.looksBinary(bytes)) askBinary(name, view) else view()
-                    return@Thread
-                }
+                // A TEXT FILE OVER THE CAP BELONGS IN THE EDITOR, TRUNCATED, WITH ITS NOTE. This branch used to send
+                // anything past the cap to the big viewer and return, so LargeOpen.prepare never ran on that path: the
+                // "read-only, first 2 of N MB" note was never produced, and typing was "refused" by a surface that has
+                // no typing to refuse. The viewer is the destination for a BINARY file - which is exactly what a null
+                // from prepare below means - not for source that is merely large.
                 val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
                 val pr = LargeOpen.prepare(bytes, size)
                 if (pr == null) { askBinary(name) { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }; return@Thread }
