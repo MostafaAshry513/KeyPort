@@ -9,6 +9,17 @@
 # app window only (measured: windows in dump: package="app.keyport.ide", keyboard up), so the keys have no coordinates.
 # Both attempts reported NO-SIGNAL naming that precondition, which is why PTY13's tap rows are gone and this script
 # runs OverlayImeTest instead.
+#
+# THE DIALOG THIS ROW KEPT FAILING ON. It starts the app through `am instrument`, not `am start`, so anr_setup_check.py's
+# rule never saw it and it never sourced lib/anr.inc.sh. On a043d15/build 48022492906 it failed twice in a row - run
+# 48023401164 in the gate and run 48025569748 solo - with one message: the accessibility root was `android` and the
+# labels were the launcher's ANR dialog ("Pixel Launcher isn't responding", Wait, Close app), so the palette's Settings
+# row was never in the tree the test read and neither branch of the guard was measured. That dialog was not raised by
+# this run: the runner loads the default_boot snapshot on every job and the run's logcat carries no ANR line, so it was
+# already on screen before the test started. The shared helper dismisses it before the instrumentation and writes what
+# it saw to anr.txt.
+#
+# no-signal allowed: IM-OVERLAY - the instrumented test judges the accessibility root, and the runner's default_boot snapshot can leave the Pixel Launcher's ANR dialog on top of the app; when the dump it read is that dialog (root=android, an "isn't responding" label) no commit reached either branch of the guard. One such run per gate is allowed, the row still fails on any screen that is KeyPort's, and a second consecutive NO-SIGNAL stops the gate instead of being allowed again.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 # The artifact has been seen both flat (app-debug.apk) and nested (debug/app-debug.apk), so resolve whichever is there.
 if [ ! -f "$APK" ]; then ALT=$(find "$(dirname "$APK")" -name 'app-debug.apk' 2>/dev/null | head -1); [ -n "$ALT" ] && APK=$ALT; fi
@@ -31,11 +42,23 @@ fi
 adb install -r -t "$APK" >/dev/null 2>&1 || { row IM-OVERLAY "instrumented overlay-IME test" FAIL "the debug APK would not install"; exit 1; }
 adb install -r -t "$TESTAPK" >/dev/null 2>&1 || { row IM-OVERLAY "instrumented overlay-IME test" FAIL "the androidTest APK would not install"; exit 1; }
 adb shell pm clear "$PKG" >/dev/null 2>&1
+# THE SETUP DISMISSAL IS THE WHOLE COVERAGE THIS ROW CLAIMS, and it is stated that narrowly on purpose. It runs before the
+# instrumentation. There is no watcher while the test runs: the instrumentation holds the UiAutomation and a second
+# uiautomator reader would take it away from the test, and a dumpsys-based watcher was never observed dismissing anything
+# on a device, so describing it as covering the test's own dump would be a claim nobody exercised. What covers that case
+# instead is the dump check below: when the screen the test judged is still a system dialog, the row is NO-SIGNAL with
+# that tree, never FAIL and never PASS.
+. "$(dirname "$0")/lib/anr.inc.sh"
+anr_suppress "$OUT" ime-overlay || true
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
 adb shell am instrument -w -r -e class app.keyport.ide.OverlayImeTest "$PKG.test/androidx.test.runner.AndroidJUnitRunner" > "$OUT/instrument.txt" 2>&1
 kill $LCPID 2>/dev/null
+# WHAT THE ROW'S EVIDENCE CARRIES ABOUT DIALOGS. anr.txt lands in the artifact whether or not anything was dismissed, so a
+# green row says what it saw instead of staying silent about it.
+ANR_EV=""
+[ -s "$OUT/anr.txt" ] && ANR_EV="; anr.txt: $(tr '\n' ' ' < "$OUT/anr.txt" | cut -c1-400)"
 # The test carries both halves: OVERLAY (file absent while Settings is open) and CONTROL (same commit, file present).
 # A build where typing does nothing cannot pass it, and deleting the overlay flag from ownsFocus reds it on OVERLAY.
 # NO SUBJECT IS NOT A FAILURE. The test prints KEYPORT-NO-SIGNAL when the Settings overlay never opened (the palette
@@ -45,14 +68,24 @@ kill $LCPID 2>/dev/null
 if grep -q 'KEYPORT-NO-SIGNAL' "$OUT/instrument.txt"; then
   WHY=$(grep -m1 'KEYPORT-NO-SIGNAL' "$OUT/instrument.txt" | sed 's/.*KEYPORT-NO-SIGNAL: //' | cut -c1-400)
   row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" NO-SIGNAL \
-    "not measured: the overlay never opened, so no commit could test the guard (${WHY:-no reason printed}); logcat-full.txt"
+    "not measured: the overlay never opened, so no commit could test the guard (${WHY:-no reason printed}); logcat-full.txt${ANR_EV}"
+elif grep -q 'root=android' "$OUT/instrument.txt" && grep -q "isn't responding" "$OUT/instrument.txt"; then
+  # THE DUMP IT JUDGED WAS A SYSTEM DIALOG, NOT THE APP - the state runs 48023401164 and 48025569748 were in. A row that
+  # cannot see its subject is NO-SIGNAL, never FAIL and never PASS, and the tree it saw goes in the evidence so the
+  # allowance can be audited. A dump that is KeyPort's own window still falls through to the FAIL branch below.
+  SYS=$(grep -m1 'the palette carried no node mentioning Settings' "$OUT/instrument.txt" | sed 's/^[[:space:]]*//' | cut -c1-500)
+  row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" NO-SIGNAL \
+    "not measured: the dump the test judged was a system dialog, not the app (${SYS:-root=android}); instrument.txt${ANR_EV}"
 elif grep -q '^OK (1 test)' "$OUT/instrument.txt"; then
   row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" PASS \
-    "instrument.txt: OK (1 test); files /sdcard/Download/ovime_overlay.txt absent, ovime_control.txt present"
+    "instrument.txt: OK (1 test); files /sdcard/Download/ovime_overlay.txt absent, ovime_control.txt present${ANR_EV}"
 else
-  MSG=$(grep -m1 -E 'junit.framework.AssertionFailedError|java.lang.AssertionError|AssertionError' -A2 "$OUT/instrument.txt" | tr '\n' ' ' | cut -c1-400)
+  # THE INSTRUMENT'S OWN SENTENCE, not the wrapper's. Three runs of this row reported "the runner reported no OK line"
+  # in the aggregate while instrument.txt held the line that identified the dialog; the longest message line is the one
+  # that carries the dump, and it is what the next reader needs in the artifact they already have.
+  MSG=$(grep -E '^[A-Za-z][A-Za-z0-9_.]*(Failure|Error|Exception):' "$OUT/instrument.txt" | awk '{ if (length($0) > m) { m = length($0); s = $0 } } END { print s }' | cut -c1-500)
   row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell, and the same commit with it closed does" FAIL \
-    "instrument.txt: ${MSG:-the runner reported no OK line}; logcat-full.txt"
+    "instrument.txt: ${MSG:-the runner reported no OK line and printed no message line}; logcat-full.txt${ANR_EV}"
 fi
 grep -E 'term: dropped|settings' "$OUT/logcat-full.txt" | tail -5 > "$OUT/ime-lines.txt" 2>/dev/null
 exit 0
