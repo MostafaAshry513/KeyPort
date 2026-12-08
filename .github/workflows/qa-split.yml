@@ -232,8 +232,12 @@ jobs:
       # had shard D not been cancelled. This is the assertion that makes a gate green mean the rows actually ran.
       # A row that can legitimately be unmeasurable is named by its script with `# no-signal allowed: ID - reason`
       # and printed with its count every run; MANUAL rows are printed by id and are not this check's subject.
+      # A TARGETED DISPATCH IS NOT A GATE. With rows set the run selects a subset on purpose, so this assertion
+      # would red on the declarations the dispatch did not choose, whatever the device did: run 47947366962 carried
+      # rows=FOLD1, its population step skipped (which is how that run proves rows was set) and this step failed
+      # naming 19 unselected declarations. Same guard as the population step above.
       - name: "Gate measured something: no declared row may be NO-SIGNAL"
-        if: always() && inputs.fix_open != '0'
+        if: always() && inputs.fix_open != '0' && !inputs.rows
         run: python3 tools/qa/control_assert.py --results split-out/results.md --expect measured:${{ inputs.script || 'split_rows.sh' }}
 
       # THE CONTROL LEG'S ACCEPTANCE, and the reason the leg is evidence rather than a green job: 18 NO-SIGNAL
@@ -487,8 +491,12 @@ jobs:
       # had shard D not been cancelled. This is the assertion that makes a gate green mean the rows actually ran.
       # A row that can legitimately be unmeasurable is named by its script with `# no-signal allowed: ID - reason`
       # and printed with its count every run; MANUAL rows are printed by id and are not this check's subject.
+      # A TARGETED DISPATCH IS NOT A GATE. With rows set the run selects a subset on purpose, so this assertion
+      # would red on the declarations the dispatch did not choose, whatever the device did: run 47947366962 carried
+      # rows=FOLD1, its population step skipped (which is how that run proves rows was set) and this step failed
+      # naming 19 unselected declarations. Same guard as the population step above.
       - name: "Gate measured something: no declared row may be NO-SIGNAL"
-        if: always() && inputs.fix_open != '0'
+        if: always() && inputs.fix_open != '0' && !inputs.rows
         run: python3 tools/qa/control_assert.py --results split-out/results.md --expect measured:${{ inputs.script || 'split_rows.sh' }}
 
       # THE CONTROL LEG'S ACCEPTANCE, and the reason the leg is evidence rather than a green job: 18 NO-SIGNAL
