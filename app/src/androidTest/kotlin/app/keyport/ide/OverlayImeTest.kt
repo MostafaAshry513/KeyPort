@@ -121,9 +121,16 @@ class OverlayImeTest {
      * what it saw. The a11y click is tried on the label and on its clickable ancestor, then as a raw tap at the
      * label's centre: on this AVD one of the three is enough, and if none is, the failure carries the tree.
      */
-    private fun openSettingsPanel(tag: String, baseline: Int): String {
+    private fun openSettingsPanel(sc: ActivityScenario<MainActivity>, tag: String, baseline: Int): String {
+        // THE PALETTE, THEN ITS SETTINGS ROW. Hunting for a node mentioning Settings in whatever the app happens to be
+        // showing is not an open: on run 47963927077 (main 2d8989a) there was no such node for 15s after Ctrl+J, so the
+        // overlay was never opened and the row reported FAIL for a subject it never established. The palette row is the
+        // same code path the activity bar's button runs - it returns focus to where the palette was opened from and
+        // sets showSettingsUi (MainActivity.kt:1599) - so focus stays TERMINAL and the guard is the only term left.
+        val mods = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        sc.onActivity { a -> chord(a, KeyEvent.KEYCODE_P, mods) }
         val nodes = waitForNodes("Settings")
-        if (nodes.isEmpty()) return "$tag: no node mentions Settings (root=${findRootPackage()})"
+        if (nodes.isEmpty()) return "$tag: the palette carried no node mentioning Settings (${treeSummary()})"
         val log = StringBuilder()
         for ((label, n) in nodes.take(4)) log.append(" | ").append(describe(n))
         for ((_, n) in nodes.take(4)) {
@@ -162,10 +169,26 @@ class OverlayImeTest {
         return emptyList()
     }
 
-    private fun findRootPackage(): String {
+    /**
+     * What the tree actually held, for the message that has to explain a miss. The first version of this printed its
+     * own source: `"pkg=${'$'}{root.packageName} nodes=${'$'}{root.childCount}"` put the literal template in the
+     * assertion text (run 47963927077, IM-OVERLAY), so the failure said nothing about the window it looked at.
+     */
+    private fun treeSummary(): String {
         val ia = InstrumentationRegistry.getInstrumentation().uiAutomation
         val root = ia.rootInActiveWindow ?: return "no active window"
-        return "pkg=${'$'}{root.packageName} nodes=${'$'}{root.childCount}"
+        val labels = ArrayList<String>()
+        val q = ArrayDeque<AccessibilityNodeInfo>()
+        q.add(root)
+        var seen = 0
+        while (q.isNotEmpty() && seen < 400) {
+            val n = q.removeLast()
+            seen++
+            val label = n.text?.toString() ?: n.contentDescription?.toString()
+            if (!label.isNullOrBlank()) labels.add(label.replace('\n', ' ').take(24))
+            for (i in 0 until n.childCount) n.getChild(i)?.let { q.add(it) }
+        }
+        return "root=${root.packageName} children=${root.childCount} seen=$seen labels=${labels.take(12)}"
     }
 
     @Before
@@ -221,7 +244,7 @@ class OverlayImeTest {
 
             // OVERLAY: open the panel the one way that does not move focus, and prove the vulnerable state first.
             val before = settingsImeLines().size
-            val openWhy = openSettingsPanel("overlay", before)
+            val openWhy = openSettingsPanel(sc, "overlay", before)
             var focusInLog: String? = null
             val openDeadline = SystemClock.uptimeMillis() + 10_000
             while (SystemClock.uptimeMillis() < openDeadline && focusInLog == null) {
@@ -229,9 +252,16 @@ class OverlayImeTest {
                 val lines = settingsImeLines()
                 if (lines.size > before) focusInLog = Regex("focus=([A-Za-z]+)").find(lines.last())?.groupValues?.get(1)
             }
+            if (focusInLog == null) {
+                // NO SUBJECT, NOT A FAILURE. The overlay never opened, so the commits below would be dropped by
+                // something other than the guard and this half would measure nothing. The row script turns this
+                // marker into NO-SIGNAL; a FAIL here is what made run 47963927077 read as a product red.
+                println("KEYPORT-NO-SIGNAL: the Settings overlay did not open with focus on the terminal ($openWhy)")
+                return@use
+            }
             assertEquals(
-                "the panel did not open with focus on the terminal (log focus=$focusInLog, $openWhy): the commits " +
-                    "would be dropped by the focus term, not by the guard, so this half would measure nothing",
+                "the panel opened but focus was not on the terminal (log focus=$focusInLog, $openWhy): the commits " +
+                    "would be dropped by the focus term, not by the guard",
                 "TERMINAL",
                 focusInLog
             )

@@ -366,8 +366,9 @@ when it is stale.
 | IM-OVERLAY | ime_overlay_rows.sh | 27 | asserting | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 31 | asserting | - | - |
 | IM-OVERLAY | ime_overlay_rows.sh | 32 | asserting | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 42 | asserting | - | - |
-| IM-OVERLAY | ime_overlay_rows.sh | 46 | asserting | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 47 | asserting | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 50 | asserting | - | - |
+| IM-OVERLAY | ime_overlay_rows.sh | 54 | asserting | - | - |
 | IME-KEYS | fold_mc_rows.sh | 137 | asserting | - | - |
 | IME-MC | fold_mc_rows.sh | 122 | asserting | - | - |
 | IME-MC | fold_mc_rows.sh | 125 | asserting | - | - |
