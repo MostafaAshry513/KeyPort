@@ -4501,6 +4501,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         snippetSession = null
         lspClose(doc)
         docs.removeAt(active)
+        tabClosedByUser = true
         // Closing Welcome (or the last tab) leaves an empty editor: no tab is created and none comes back.
         active = active.coerceAtMost(docs.size - 1).coerceAtLeast(0)
         if (docs.isEmpty()) { cursorText = ""; crumbs = "" }
@@ -4760,6 +4761,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (sync) job.run() else Thread(job).start()
     }
 
+    // A TAB THE USER CLOSED IS NOT A TAB TO RECREATE. restoreSession()'s background load lands on the UI thread later,
+    // and on a start with nothing to restore it called startDoc() whenever docs was empty - so closing Welcome while
+    // that load was still running brought it straight back. This is the mirror of the guard beside it, which protects a
+    // tab the user OPENED meanwhile; this one protects a tab the user CLOSED.
+    private var tabClosedByUser = false
+
     private fun restoreSession() {
         val saved = prefs.getString("open", null)?.split("\n")?.filter { it.isNotBlank() } ?: emptyList()
         val act = prefs.getInt("active", 0)
@@ -4826,7 +4833,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // Put the tabs back in their old order (hot-only tabs used to land after all file tabs).
                 if (orderKeys.isNotEmpty()) loaded.sortBy { HotStore.orderOf(orderKeys, docKey(it)) }
                 docs.addAll(0, loaded)
-                if (docs.isEmpty()) startDoc() else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
+                if (docs.isEmpty()) { if (!tabClosedByUser) startDoc() } else if (docs.size > loaded.size) { /* a doc was opened meanwhile */ }
                 val byKey = if (activeKey != null) docs.indexOfFirst { docKey(it) == activeKey } else -1
                 active = (if (byKey >= 0) byKey else act).coerceIn(0, (docs.size - 1).coerceAtLeast(0))
                 editor?.tag = null
