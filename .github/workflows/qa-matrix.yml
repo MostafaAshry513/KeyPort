@@ -4,6 +4,12 @@ name: KeyPort pairwise matrix QA
 on:
   workflow_dispatch:
     inputs:
+      # A harness branch can test a build of another commit (that is how every fix is verified), but it has to say
+      # which product commit it is about; empty means this workflow's own commit, which is the strict default.
+      product_sha:
+        description: Product commit this run is about (empty = this workflow's own commit)
+        default: ''
+        type: string
       build_run_id:
         description: Successful Build debug APK workflow run ID to test
         required: true
@@ -15,6 +21,17 @@ on:
       extra_cases:
         description: Extra random cases per screen on top of the pairwise set
         default: '8'
+        type: string
+      # The seed decides the case list. It was the clock, so no two matrix runs tested the same sample and a red cell
+      # could not be replayed. 0 is gen_pairs.py's own default: a run with no seed is the canonical list, and a run
+      # with a seed is one that somebody can type again.
+      seed:
+        description: Case-list seed (0 = gen_pairs.py's canonical list; any other value is recorded and replayable)
+        default: '0'
+        type: string
+      screens:
+        description: Comma-separated screens to run (default all six), so a replay can name two and spend two emulators
+        default: 'portrait411,phone360,narrow270,land411,land360,unfolded'
         type: string
 
 jobs:
@@ -42,14 +59,15 @@ jobs:
       - name: The APK build is the commit this run is about
         run: |
           python3 tools/qa/build_guard.py --self-test
-          python3 tools/qa/build_guard.py --ref-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
+          python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" \
+            --workflow-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
   matrix:
     needs: build-guard
     strategy:
       fail-fast: false
       matrix:
-        screen: [portrait411, phone360, narrow270, land411, land360, unfolded]
+        screen: ${{ fromJSON(format('["{0}"]', replace(inputs.screens || 'portrait411,phone360,narrow270,land411,land360,unfolded', ',', '","'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -124,7 +142,7 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/qa_matrix.sh apk/app-debug.apk matrix-out ${{ matrix.screen }} ${{ inputs.extra_cases || 8 }}
+          script: bash tools/qa/qa_matrix.sh apk/app-debug.apk matrix-out ${{ matrix.screen }} ${{ inputs.extra_cases || 8 }} ${{ inputs.seed || 0 }} ${{ steps.dl.outputs.run }}
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -138,4 +156,6 @@ jobs:
         run: |
           { echo '## KeyPort matrix ${{ matrix.screen }}'; echo
             echo "APK from build run ${{ steps.dl.outputs.run }}"; echo
+            echo "seed ${{ inputs.seed || 0 }} (extra cases ${{ inputs.extra_cases || 8 }}) - the same seed replays the same cases"; echo
+            head -2 matrix-out/header.txt 2>/dev/null; echo
             cat matrix-out/results.md 2>/dev/null || echo 'no results'; } >> "$GITHUB_STEP_SUMMARY"

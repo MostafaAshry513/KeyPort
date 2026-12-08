@@ -18,8 +18,16 @@ it would refuse the only builds the harness branches ever make.
 WHAT IT DOES NOT DO. It does not decide whether the two trees differ in product code. It refuses the run, and says
 which commit the APK actually came from, so the next step is a dispatch on the right build rather than a defence.
 
+A HARNESS BRANCH IS THE ONE EXCEPTION, AND IT HAS TO BE DECLARED. The full gate compares the build to its own commit and
+takes no override, because the gate is what certifies a tree. The four runners that take a build_run_id also get
+dispatched from a harness branch against a build of main, which is legitimate work and was how every fix tonight was
+verified. So they accept a declared product commit, and the run prints both commits: the one it says it is about and
+the one its own checkout is at. A declared commit still has to be the build's commit, so the stale id is refused either
+way.
+
 Usage:
-  build_guard.py --ref-sha SHA --build-run ID --build-name NAME --build-sha SHA [--build-branch BR]
+  build_guard.py --ref-sha SHA --build-run ID --build-name NAME --build-sha SHA
+                 [--build-branch BR] [--workflow-sha SHA]
   build_guard.py --self-test
 """
 import argparse
@@ -29,7 +37,7 @@ import sys
 BUILD_NAME = "Build debug APK"
 
 
-def guard(ref_sha, build_run, build_name, build_sha, build_branch=None, out=sys.stdout):
+def guard(ref_sha, build_run, build_name, build_sha, build_branch=None, workflow_sha=None, out=sys.stdout):
     problems = []
     if not build_run:
         problems.append("no build run was named: the gate cannot say which APK it tested")
@@ -48,8 +56,13 @@ def guard(ref_sha, build_run, build_name, build_sha, build_branch=None, out=sys.
         print("build guard: " + p, file=out)
     if problems:
         return 1
-    print("build guard: build run %s is %s%s, the same commit this gate runs"
-          % (build_run, build_sha, " (%s)" % build_branch if build_branch else ""), file=out)
+    if workflow_sha and workflow_sha != build_sha:
+        # A declared product commit on a harness branch: say both, so the log records which tree ran which product.
+        print("build guard: build run %s is %s%s, the product commit this run declares; the workflow itself is at %s"
+              % (build_run, build_sha, " (%s)" % build_branch if build_branch else "", workflow_sha), file=out)
+    else:
+        print("build guard: build run %s is %s%s, the same commit this run is about"
+              % (build_run, build_sha, " (%s)" % build_branch if build_branch else ""), file=out)
     return 0
 
 
@@ -61,6 +74,11 @@ def self_test():
         ("same commit, branch build",
          dict(ref_sha="a" * 40, build_run=1, build_name=BUILD_NAME, build_sha="a" * 40,
               build_branch="kp-branch"), 0),
+        # A harness branch testing main's APK: the declared product commit matches the build, the workflow's own
+        # commit does not, and that is a pass - the stale id is still refused.
+        ("declared product on a branch",
+         dict(ref_sha="a" * 40, build_run=1, build_name=BUILD_NAME, build_sha="a" * 40,
+              build_branch="kp-branch", workflow_sha="c" * 40), 0),
         ("different commit",
          dict(ref_sha="a" * 40, build_run=47912355394, build_name=BUILD_NAME, build_sha="b" * 40), 1),
         ("not an APK build",
@@ -101,11 +119,12 @@ def main(argv):
     ap.add_argument("--build-name", default="")
     ap.add_argument("--build-sha", default="")
     ap.add_argument("--build-branch", default="")
+    ap.add_argument("--workflow-sha", default="")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
-    return guard(a.ref_sha, a.build_run, a.build_name, a.build_sha, a.build_branch)
+    return guard(a.ref_sha, a.build_run, a.build_name, a.build_sha, a.build_branch, a.workflow_sha)
 
 
 if __name__ == "__main__":
