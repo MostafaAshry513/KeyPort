@@ -310,6 +310,11 @@ jobs:
           # 2026-12-08: a count that cannot see a row cannot be trusted about it. NS counts the row itself, ALLOW
           # counts the script's own `# no-signal allowed:` declarations, and the two are printed side by side so a
           # NO-SIGNAL row with no allowance behind it is visible in this artifact rather than only in a leg log.
+          #
+          # AND AN ALLOWANCE EXPIRES. The declaration ends `... until YYYY-MM-DD` (control_assert.py reads the same
+          # line and reds a leg the same way). Past that date the row has to re-earn the exception with a new date and
+          # a run that proves it still cannot be driven, so a permanent exemption cannot outlive the reason it was
+          # written for. No cross-run state and no API: the date is in the script, today is the runner's clock.
           printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | NO-SIGNAL | ALLOW | Tested build |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n' > $out
           for j in $EXPECTED; do
             f="res/results-$j/results.md"
@@ -323,6 +328,14 @@ jobs:
             V=OK
             if [ "$TB" != "$BUILD_RUN" ]; then V="FAIL (tested build '$TB', expected $BUILD_RUN)"; BAD=1; fi
             if [ "$F" != 0 ]; then V="FAIL"; BAD=1; fi
+            # AN ALLOWANCE PAST ITS DATE IS NOT AN ALLOWANCE. The date is the script's own `until YYYY-MM-DD`.
+            EXP=$(grep -h '^# no-signal allowed:' "tools/qa/$j" 2>/dev/null | grep -o 'until [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' | tail -1 | sed 's/^until //' || true)
+            if [ -n "$EXP" ]; then
+              TODAY=$(date -u +%Y-%m-%d)
+              if [ "$EXP" != "$(printf '%s\n%s\n' "$EXP" "$TODAY" | sort | tail -1)" ]; then
+                V="FAIL (no-signal allowance expired on $EXP)"; BAD=1
+              fi
+            fi
             # Measured rows are P+M+F; NO-SIGNAL rows are rows that measured nothing. A ledger with neither is
             # empty and stays "FAIL (no rows)". A ledger whose rows are all NO-SIGNAL is its own verdict - it
             # measured nothing, so it is neither the empty-ledger red nor a pass - and it reds the aggregate,

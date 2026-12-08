@@ -49,6 +49,7 @@ expect is one of three forms:
 Usage: control_assert.py --results control-out/results.md --expect green:2 [--patches ...] [--self-test]
 """
 import argparse
+import datetime
 import os
 import re
 import sys
@@ -112,6 +113,18 @@ def declared_rows(script):
 
 
 ALLOWED_RE = re.compile(r'^\s*#\s*no-signal allowed:\s*([A-Za-z0-9_.-]+)\s*(?:-\s*(.*))?$')
+# `... until YYYY-MM-DD` on the same declaration. WHY IT EXISTS: an allowance with no end is a permanent exemption from
+# measuring a row, and the only thing that ever revoked one was somebody remembering to. The date lives in the
+# declaration itself, so this needs no state from a previous run and no API - it reads the script, compares the date to
+# today and reds the leg once the date has passed. A row that has to keep its allowance re-earns it with a new date and
+# a run that proves the row still cannot be driven.
+ALLOWED_UNTIL_RE = re.compile(r'(?:^|\s)until\s+(\d{4}-\d{2}-\d{2})\s*$')
+
+
+def allowance_until(reason):
+    """The YYYY-MM-DD an allowance stops being one, or None when the declaration carries no `until`."""
+    m = ALLOWED_UNTIL_RE.search(reason or '')
+    return m.group(1) if m else None
 
 
 def no_signal_allowances(script):
@@ -174,6 +187,24 @@ def measured_verdict(expect, declared, rows, allowed, unexplained):
     for rid in unused:
         lines.append('note: the no-signal allowance for %s was not needed in this run (%s)'
                      % (rid, allow[rid]))
+    today = datetime.date.today()
+    for rid in sorted(allow):
+        until = allowance_until(allow[rid])
+        if until is None:
+            continue
+        try:
+            expires = datetime.date.fromisoformat(until)
+        except ValueError:
+            lines.append('::error::%s carries an allowance expiring on "%s", which is not a date'
+                         % (rid, until))
+            ok = False
+            continue
+        if today > expires:
+            lines.append('::error::%s no-signal allowance expired on %s: %s - re-earn it with a new date and a run '
+                         'that proves the row still cannot be driven' % (rid, until, allow[rid]))
+            ok = False
+        else:
+            lines.append('note: the no-signal allowance for %s expires on %s' % (rid, until))
     for rid in missing:
         lines.append('::error::%s is declared by the script and the run never wrote it' % rid)
         ok = False
@@ -762,6 +793,18 @@ def self_test():
     ok, ls = run('measured:no_such_script_here.sh', tbl(('A', 'PASS')))
     case('measured on a script that is not there reds instead of passing quietly', (False, True),
          (ok, any('cannot read' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
+                              [('R2', 'this device has no such menu until 2020-01-01')], [])
+    case('an allowance past its until date reds, with the date and the reason in the message', (False, True),
+         (ok, any('expired on 2020-01-01' in l and 'this device has no such menu' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
+                              [('R2', 'this device has no such menu until 2099-01-01')], [])
+    case('an allowance inside its until date is a note, not a red', (True, True),
+         (ok, any('expires on 2099-01-01' in l for l in ls)))
 
     bad = 0
     for name, want, got in cases:
