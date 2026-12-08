@@ -323,18 +323,36 @@ jobs:
             # line, is a verdict this step has to report, not a reason to abort before reporting anything.
             P=$(grep -c '| PASS |' "$f" || true); M=$(grep -c '| MANUAL |' "$f" || true); F=$(grep -c '| FAIL |' "$f" || true); NC=$(grep '| MANUAL |' "$f" | grep -c 'NO-SIGNAL\|NO-CONTROL' || true)
             NS=$(grep -c '| NO-SIGNAL |' "$f" || true)
-            AL=$(grep -c '^# no-signal allowed:' "tools/qa/$j" 2>/dev/null || true)
+            AL=$(grep -cE '^[[:space:]]*#[[:space:]]*no-signal allowed:' "tools/qa/$j" 2>/dev/null || true)
             TB=$(grep -o 'Tested build: run [0-9]*' "$f" | tail -1 | grep -o '[0-9]*$' || true)
             V=OK
             if [ "$TB" != "$BUILD_RUN" ]; then V="FAIL (tested build '$TB', expected $BUILD_RUN)"; BAD=1; fi
             if [ "$F" != 0 ]; then V="FAIL"; BAD=1; fi
-            # AN ALLOWANCE PAST ITS DATE IS NOT AN ALLOWANCE. The date is the script's own `until YYYY-MM-DD`.
-            EXP=$(grep -h '^# no-signal allowed:' "tools/qa/$j" 2>/dev/null | grep -o 'until [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' | tail -1 | sed 's/^until //' || true)
-            if [ -n "$EXP" ]; then
-              TODAY=$(date -u +%Y-%m-%d)
-              if [ "$EXP" != "$(printf '%s\n%s\n' "$EXP" "$TODAY" | sort | tail -1)" ]; then
-                V="FAIL (no-signal allowance expired on $EXP)"; BAD=1
+            # EVERY NO-SIGNAL ROW HAS TO CARRY AN ALLOWANCE THE SCRIPT DATED. The declaration is the script's own
+            # `# no-signal allowed: <ID> - <reason> until YYYY-MM-DD` - the same line control_assert reads in a leg,
+            # with the same leading-whitespace tolerance - and this job is the judge at merge time because it is the
+            # only place both the ledger and the tree at the run's commit are in hand. An undated declaration is fine
+            # while its row measures PASS or FAIL: the exemption was never exercised. It reds the moment that row lands
+            # NO-SIGNAL, which is the one state where the exemption is doing work and has no end in sight.
+            TODAY=$(date -u +%Y-%m-%d)
+            for nid in $(grep '| NO-SIGNAL |' "$f" | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2}'); do
+              decl=$(grep -E "^[[:space:]]*#[[:space:]]*no-signal allowed:[[:space:]]*$nid([[:space:]]|-|$)" "tools/qa/$j" 2>/dev/null | head -1 || true)
+              if [ -z "$decl" ]; then
+                V="FAIL (NO-SIGNAL row $nid has no allowance declaration in tools/qa/$j)"; BAD=1
+                continue
               fi
+              until=$(printf '%s\n' "$decl" | grep -o 'until [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' | tail -1 | sed 's/^until //' || true)
+              if [ -z "$until" ]; then
+                V="FAIL ($nid declares an allowance with no expiry: a NO-SIGNAL row cannot slide out on an undated exemption)"; BAD=1
+              elif [ "$until" != "$(printf '%s\n%s\n' "$until" "$TODAY" | sort | tail -1)" ]; then
+                V="FAIL ($nid no-signal allowance expired on $until)"; BAD=1
+              fi
+            done
+            # AND A DATED ALLOWANCE THAT HAS RUN OUT REDS WHETHER OR NOT ITS ROW WAS EXERCISED: the date is the script's
+            # own, and a date nobody reads is not an expiry.
+            EXP=$(grep -hE '^[[:space:]]*#[[:space:]]*no-signal allowed:' "tools/qa/$j" 2>/dev/null | grep -o 'until [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' | tail -1 | sed 's/^until //' || true)
+            if [ -n "$EXP" ] && [ "$EXP" != "$(printf '%s\n%s\n' "$EXP" "$TODAY" | sort | tail -1)" ]; then
+              V="FAIL (no-signal allowance expired on $EXP)"; BAD=1
             fi
             # Measured rows are P+M+F; NO-SIGNAL rows are rows that measured nothing. A ledger with neither is
             # empty and stays "FAIL (no rows)". A ledger whose rows are all NO-SIGNAL is its own verdict - it
