@@ -388,10 +388,15 @@ res F09-GREP-ROW "selecting the grep row opens the server file at that line (gre
 # into it; a tree that was already on screen would leave the focus in the editor and this row would pass on the editor
 # path, which is the path that already worked.
 for _i in 1 2 3; do texts s96t >/dev/null; TR=$(grep -c 'SFTP' "$OUT/s96t.xml" || true); [ "${TR:-0}" -eq 0 ] && break; alt e; sleep 3; done
-alt e; sleep 4; texts s96t >/dev/null; TR=$(grep -c 'SFTP' "$OUT/s96t.xml" || true)
+alt e; sleep 4; texts s96t >/dev/null; TR=$(grep -c 'SFTP' "$OUT/s96t.xml" || true); SR0=$(status s96t)
 alt g; sleep 3; texts s96t2 >/dev/null; PG=$(grep -c 'Search in Files\|grep\|Type, Enter to search\|rgrep' "$OUT/s96t2.xml" || true)
-key esc; sleep 1; adb shell input tap 400 600; sleep 1
+key esc; sleep 2; texts s96t3 >/dev/null; SR1=$(status s96t3); adb shell input tap 400 600; sleep 1
 res F09-FROM-TREE "Alt+G opens the server grep palette from the tree that Alt+E just opened (server tree nodes ${TR:-0})" $([ "${PG:-0}" -gt 0 ] && echo 1 || echo 0) "palette nodes after Alt+G from the tree: ${PG:-0}; server tree nodes before the keystroke: ${TR:-0}; see s96t2 dump"
+# The chord firing is half of what a user feels. The other half is getting back: a palette opened from the tree must
+# return the caret to the editor it was in, not leave the keyboard in the tree. openPalette sets
+# palReturn = if (focus == Focus.TERMINAL) Focus.TERMINAL else Focus.EDITOR, so this is the assertion that would red if
+# that ever stopped being true - and it needs the palette to have OPENED to count, or a dead chord would pass it.
+res F09-TREE-RESTORE "closing the palette opened from the tree puts the caret back in the editor where it was (status before '${SR0:-none}', after Esc '${SR1:-none}'; palette had opened: ${PG:-0} nodes)" $([ "${PG:-0}" -gt 0 ] && [ -n "$SR0" ] && [ "$SR0" = "$SR1" ] && echo 1 || echo 0) "see s96t/s96t3 dumps"
 
 
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
