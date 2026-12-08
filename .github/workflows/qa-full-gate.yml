@@ -261,12 +261,16 @@ jobs:
       - name: APK static checks, no device
         run: unzip -o apk.zip -d apk && mkdir -p split-out && python3 tools/qa/apk_check.py apk/app-debug.apk > split-out/apk-check.txt 2>&1
       # A detector, not coverage: it asks whether each of the eight language conversions has a test that names it,
-      # which catches a converter nobody tests at all. It is red today for known reasons while the one language
-      # table lands, so it stays non-blocking until it reads 8 of 8, and becomes blocking the moment it is green.
-      # Run with --self-check: it plants a synthetic entry that must FAIL, so a pass cannot be vacuous.
+      # which catches a converter nobody tests at all. It BLOCKS, and the exemption lives in the tree rather than in
+      # this file: an untested converter is declared in converter_tests.py's GAPS with a reason and a date and prints
+      # as a GAP row, a declaration whose subject has since got a test reds, an expired one reds, and a declaration
+      # naming no entry reds. It used to carry `continue-on-error: true` with a comment promising it "becomes blocking
+      # the moment it is green" - a switch a person had to remember to delete, which is the exemption-that-outlives-
+      # its-subject shape this gate keeps closing. Nothing here has to be edited when the last gap closes; the file
+      # tightens by itself. Run with --self-check: it plants a synthetic entry that must FAIL, and exercises the four
+      # gap rules in both directions, so neither a pass nor a red can be vacuous.
       - name: Conversions have a test
-        run: python3 tools/qa/converter_tests.py --self-check
-        continue-on-error: true
+        run: mkdir -p split-out && python3 tools/qa/converter_tests.py --self-check > split-out/converter-check.txt 2>&1
       # always(): the rows and the artifact are what a reader needs when the check above is red, so they are
       # written either way. Every count is `|| true` because a count of zero matches is a legitimate answer:
       # `grep -c` prints 0 and exits 1, and under the default `bash -e` that killed the step before it wrote
@@ -277,7 +281,13 @@ jobs:
           f=split-out/results.md
           F=$(grep -c '|FAIL|' split-out/apk-check.txt || true); P=$(grep -c '|PASS|' split-out/apk-check.txt || true)
           printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > $f
-          printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped | %s | apk-check.txt |\n' "$P" "$F" "$([ "$F" = 0 ] && echo PASS || echo FAIL)" >> $f
+          # THE ROW HAS TO CARRY THE CONVERTER STEP'S VERDICT TOO. That step blocks now, and a row that only counted
+          # apk-check.txt would print PASS over a red job - the shape this gate keeps closing, one level up: the
+          # aggregate reads this ledger, so a red that never reaches it is a red nobody sees. Its own FAIL rows are
+          # counted here, and a step that wrote no file at all counts as one, not as zero.
+          C=$(grep -c '^| CONV.*| FAIL |' split-out/converter-check.txt 2>/dev/null || true)
+          if [ ! -s split-out/converter-check.txt ]; then C=1; fi
+          printf '| APK-STATIC | apk_check.py on the exact APK (no device): %s PASS, %s FAIL (expect 0); the release-APK check DBG1 FAILS by itself when no release APK is given, it is not skipped; converter_tests.py --self-check: %s FAIL row(s) (expect 0) | %s | apk-check.txt, converter-check.txt |\n' "$P" "$F" "$C" "$([ "$F" = 0 ] && [ "$C" = 0 ] && echo PASS || echo FAIL)" >> $f
           printf 'apk-static: 1 rows\n\nTested build: run %s\n' "${{ steps.dl.outputs.run }}" >> $f
       - uses: actions/upload-artifact@v4
         if: always()
