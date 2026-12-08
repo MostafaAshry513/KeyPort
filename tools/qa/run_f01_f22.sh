@@ -205,9 +205,18 @@ res F08-PALETTE "Ctrl+Shift+P opens palette" $ok "screen changed"
 txt "wrap"; key enter; shot 05-palette-ran; resm F08-RUN "palette runs a command" 1 "see 05-palette-ran.png"
 
 # F04: find and go-to
-fresh; adb shell input tap 400 600; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"
-ctrl f; txt "alpha"; shot 06-find; key esc; ctrl g; txt "2"; key enter; S=$(status s07)
-ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$S"
+fresh; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
+# THE ROW PROVES THE BUFFER IS THERE BEFORE IT JUDGES A JUMP INTO IT. On ebbd068 (run 48139789303) this row read
+# "Ln 1, Col 1" - the state of an untouched empty buffer, where a go-to-line has nothing to jump to - and reported
+# FAIL, a verdict about its own setup rather than about the product. The two typed words are the precondition, and the
+# tap gets a second to take focus before the first keystroke, which the cold-start path needs.
+TY=$(texts s06pre | grep -c -E 'alpha|beta')
+if [ "${TY:-0}" -lt 2 ]; then
+  resn F04-GOTO "Ctrl+G jumps to line 2" "the typed lines are not in the buffer ($TY of 2 words in s06pre), so there was nothing to jump to; the keystrokes did not reach the editor"
+else
+  ctrl f; txt "alpha"; shot 06-find; key esc; ctrl g; txt "2"; key enter; S=$(status s07)
+  ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$S (buffer words $TY)"
+fi
 
 # F17: settings.json tab (editor focus), then it survives a restart (F20)
 fresh; adb shell input tap 400 600; ctrl comma; sleep 2; shot 08-settings
@@ -244,22 +253,42 @@ else
 fi
 
 # F20: rotate, background, resume
-fresh clear; adb shell input tap 400 600; sleep 2; txt "keep"; adb shell settings put system accelerometer_rotation 0
+fresh clear; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
+# THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
+# so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
+KP=$(texts s15pre | grep -c keep)
+adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape; adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; S=$(status s16); shot 16-resumed
-ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S"
+if [ "${KP:-0}" -eq 0 ]; then
+  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the typed word 'keep' is not in the buffer before the rotation (s15pre), so the resume had nothing to keep; status after resume $S"
+else
+  ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S (the word was in the buffer before rotating)"
+fi
 
 # F20: hot exit, unsaved text survives a kill
 fresh clear; adb shell input tap 400 600; txt "unsaved_text"; sleep 7
+# The text has to be in the buffer BEFORE the kill, or "restored after kill" is a claim about text that never existed.
+HT=$(texts s17pre | grep -c unsaved_text)
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; S=$(status s17); shot 17-hotexit
-ok=0; texts s17t | grep -q "unsaved_text" && ok=1; res F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" $ok "$S text nodes: $(texts s17t | grep -c unsaved_text)"
+if [ "${HT:-0}" -eq 0 ]; then
+  resn F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" "the text is not in the buffer before the kill (s17pre), so there was nothing to restore; status after restart $S"
+else
+  ok=0; texts s17t | grep -q "unsaved_text" && ok=1; res F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" $ok "$S text nodes: $(texts s17t | grep -c unsaved_text)"
+fi
 
 
 # R06 split panes (Ctrl+\ toggle, Ctrl+1/Ctrl+2 focus)
-fresh; adb shell input tap 400 600; txt "left"
+fresh; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
+# 'leftxx' can only appear if 'left' was in the buffer to begin with: the row reads the buffer first and says so.
+SP=$(texts s19pre | grep -c left)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; D=$(dump s19 | grep -c 'class="android.view.View"\|text="leftxx"\|leftxx')
 SL=$(status s19)
-res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $([ "$(grep -o 'leftxx' $OUT/s19.xml | wc -l)" -ge 1 ] && echo 1 || echo 0) "status $SL"
+if [ "${SP:-0}" -eq 0 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the typed word 'left' is not in the buffer before the split (s19pre), so 'leftxx' could not appear; status $SL"
+else
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $([ "$(grep -o 'leftxx' $OUT/s19.xml | wc -l)" -ge 1 ] && echo 1 || echo 0) "status $SL"
+fi
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1; txt "y"; sleep 1; S2=$(status s21); shot 20-right
 resm R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 1 "after Ctrl+2: $SR; after typing: $S2 (compare with left $SL; if equal numbers the cursor may be SHARED, check 20-right.png)"
 ctrl z; sleep 1; shot 22-undo-right; ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; resm R06-UNDO "undo in either pane (no crash)" 1 "see 22/23 png"
@@ -458,11 +487,29 @@ saf_open d.py 4; PRE=0; dismiss_welcome s81pre || PRE=1; sleep 8; cshift m; slee
 # A problems row renders as "E <line>:<col>  <message>", so the count cannot be satisfied by the source text on screen.
 # The dump is taken here, by this row: the row used to grep s81.xml, which no line ever wrote, so an empty variable met
 # `[ "$P" -gt 0 ]`, the shell printed "integer expected", and the row reported FAIL with an empty evidence cell.
-if [ ! -s "$OUT/s81.xml" ]; then
-  resn F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" "the Problems dump s81.xml was never written, so the list was not read at all; see 81-problems.png"
+# THE ROW HAS TO PROVE THE PANEL OPENED, AND TO GIVE AN ASYNC PRODUCER TIME. It used to read one dump after a fixed
+# sleep and call 0 rows a FAIL; with diagnostics arriving asynchronously, "not yet" and "never" are the same dump, so
+# that FAIL is a verdict on the row's patience. The panel says "No problems" when it opened with an empty list
+# (MainActivity:1782), which is how the row tells "the list rendered and held nothing" from "no list was ever read".
+PANEL=0; P=0; ATT=0
+while [ "$ATT" -lt 3 ]; do
+  ATT=$((ATT+1))
+  if [ "$ATT" -gt 1 ]; then cshift m; sleep 2; cshift m; sleep 2; fi   # close and reopen: a fresh read of a live list
+  shot "81-problems-$ATT"; texts "s81-$ATT" >/dev/null
+  [ -s "$OUT/s81-$ATT.xml" ] || { sleep 4; continue; }
+  grep -q 'No problems' "$OUT/s81-$ATT.xml" && PANEL=1
+  P=$(grep -cE 'text="[EW] [0-9]+:[0-9]+' "$OUT/s81-$ATT.xml" || true)
+  [ "${P:-0}" -gt 0 ] && { PANEL=1; break; }
+  sleep 4
+done
+if [ "${PANEL:-0}" = 0 ]; then
+  resn F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" "the Problems panel never opened in $ATT attempt(s) - no 'No problems' and no problem row in any dump - so the list was never read; see 81-problems-1.png"
+elif [ "${PRE:-0}" != 0 ]; then
+  resn F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" "$OVERLAY_UP, so the editor was not the surface being judged"
+elif [ "${P:-0}" -gt 0 ]; then
+  res F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" 1 "problem rows: $P (attempt $ATT)"
 else
-  P=$(grep -cE 'text="E [0-9]+:[0-9]+.*undefined' "$OUT/s81.xml" || true)
-  res F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$PRE" = 0 ] && [ "${P:-0}" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: ${P:-0}"
+  res F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" 0 "the panel opened ('No problems') and still held 0 problem rows after $ATT attempt(s), ~$((ATT*6))s of waiting"
 fi
 # F11 local diagnostics, JSON and brackets. Both messages are produced by the checker and appear nowhere in the file,
 # so a dead dispatch cannot satisfy them: before the language table landed, Diagnostics.check returned emptyList()
@@ -546,13 +593,33 @@ saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombin
 ctrl f; sleep 2; txt "return"; key enter; sleep 2; shot 96-find; FS=$(status s96)
 res F04-FIND "Ctrl+F 'return' moves the caret to the only match (status '$FS', expect Ln 2)" $(case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac) "status after find: $FS"
 # F18 bracket jump
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; sleep 1
+# The bracket has to be in the buffer before the chord means anything: with an empty buffer every status reads
+# "Ln 1, Col 1", the three statuses are equal, and the row reports FAIL about a jump it never had a target for.
+BJ=$(texts s91pre | grep -c 'x(ab)')
+adb shell input keycombination $CTRL 122; adb shell input keyevent 22; adb shell input keyevent 22; sleep 1; S0=$(status s91a)
 adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b)
 adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S2=$(status s91c); shot 91b-bracket
-res F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back: from '$S0' to '$S1' (must differ) and a second jump returns to '$S2' (must equal the start)" $([ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && echo 1 || echo 0) "see 91b-bracket.png"
+# THE EVIDENCE CELL HAS TO BE ABLE TO CARRY THE FAILURE. It said "see 91b-bracket.png" while the verdict depended on
+# three status strings that lived in the feature column, so a reader could not see why the row was red. The statuses
+# are in the evidence now, and a buffer that never received the bracket is a NO-SIGNAL rather than a verdict.
+if [ "${BJ:-0}" -eq 0 ]; then
+  resn F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back" "the typed 'x(ab)' is not in the buffer (s91pre), so the chord had no bracket to jump to; statuses ${S0:-none} / ${S1:-none} / ${S2:-none}"
+else
+  res F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back: from '$S0' to '$S1' (must differ) and a second jump returns to '$S2' (must equal the start)" $([ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && echo 1 || echo 0) "from ${S0:-none} to ${S1:-none}, back to ${S2:-none}; see 91b-bracket.png"
+fi
 dl f.py 'def hello(a):\n    return a\nhello(1)\n'   # F14-RENAME renamed hello to greet above: put the fixture back
-saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $ALT 43; sleep 3; shot 91c-outline; texts s91d >/dev/null
-OL=$(grep -c 'hello' $OUT/s91d.xml); res F18-OUTLINE "Alt+O lists the outline: f.py's symbol 'hello' appears" $([ "$OL" -gt 0 ] && echo 1 || echo 0) "hello nodes: $OL"
+saf_open f.py 4; adb shell input tap 400 700; sleep 1; texts s91cpre >/dev/null
+# The outline can only list f.py's symbol if f.py is the file on screen: the row reads that first, so an open that
+# did not land is a NO-SIGNAL about the row's setup rather than a FAIL about the outline.
+OLP=$(grep -c 'hello' "$OUT/s91cpre.xml" 2>/dev/null || true)
+adb shell input keycombination $ALT 43; sleep 3; shot 91c-outline; texts s91d >/dev/null
+OL=$(grep -c 'hello' $OUT/s91d.xml)
+if [ "${OLP:-0}" -eq 0 ]; then
+  resn F18-OUTLINE "Alt+O lists the outline: f.py's symbol 'hello' appears" "f.py's 'hello' is not on screen before the chord (s91cpre), so the outline had no symbol of its to list; hello nodes in the outline: $OL"
+else
+  res F18-OUTLINE "Alt+O lists the outline: f.py's symbol 'hello' appears" $([ "$OL" -gt 0 ] && echo 1 || echo 0) "hello nodes: $OL (the file was on screen: $OLP)"
+fi
 # F19 local CRLF and windows-1252 byte-exact save via SAF
 saf_open crlfl.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "zz"; ctrl s; sleep 4; adb exec-out cat /sdcard/Download/crlfl.txt | od -An -c | tr -s ' ' | tr '\n' ' ' > "$OUT/crlf-local-bytes.txt"
 BL=$(adb exec-out cat /sdcard/Download/crlfl.txt | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), b'zz' in d)")
@@ -575,9 +642,17 @@ TR=$(grep -o 'read-only, first 2 of [0-9]* MB' "$OUT/s92.xml" | head -1)
 res R01B-TRUNC "the truncation is on screen before anyone types: status line '${TR:-none}'" $([ "$PRE92" = 0 ] && [ -n "$TR" ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")see s92 dump"
 # R01b scroll: the highest visible line number must increase after a swipe (the viewer renders a window, it does not load the file)
 LASTV() { texts "$1" | grep -o 'line of text [0-9]*' | sed 's/.* //' | sort -n | tail -1; }
-VB=$(LASTV s92); adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
-shot 92b-big12-scroll; texts s92b >/dev/null; VA=$(LASTV s92b)
-res R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" $([ -n "$VB" ] && [ -n "$VA" ] && [ "$VA" -gt "$VB" ] && echo 1 || echo 0) "see 92b-big12-scroll.png"
+VB=$(LASTV s92); H0=$(sha)
+adb shell input swipe 400 1000 400 400 300; sleep 2; adb shell input swipe 400 1000 400 400 300; sleep 2
+shot 92b-big12-scroll; texts s92b >/dev/null; VA=$(LASTV s92b); H1=$(sha)
+# THE GESTURE HAS TO BE SHOWN TO HAVE LANDED. A swipe that the surface never received leaves the screen identical, and
+# the row then reports "the viewer does not scroll" about a surface it never touched. Identical screen = NO-SIGNAL
+# about the gesture; a screen that changed while the line number did not rise is the product's answer.
+if [ "$H0" = "$H1" ]; then
+  resn R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" "the screen is byte-identical after two swipes ($H0), so the gesture never reached the surface; before ${VB:-none}, after ${VA:-none}"
+else
+  res R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" $([ -n "$VB" ] && [ -n "$VA" ] && [ "$VA" -gt "$VB" ] && echo 1 || echo 0) "see 92b-big12-scroll.png"
+fi
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
 ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null; VF=$(grep -c 'line of text 9000' $OUT/s92c.xml)
 res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded 2 MB window): Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"

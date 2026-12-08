@@ -108,32 +108,32 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F01 editor, tabs, SAF open/save: 16 ids, 19 emissions
 - F02 syntax colours, 4 themes: 3 ids, 3 emissions
 - F03 file tree, quick open: 3 ids, 4 emissions
-- F04 find / replace / go to line: 4 ids, 4 emissions
+- F04 find / replace / go to line: 4 ids, 5 emissions
 - F05 Python completion (jedi): 1 id, 1 emission
 - F06 terminal + SSH, no host-key row yet: 31 ids, 54 emissions
-- F07 SFTP browse / edit / save: 6 ids, 7 emissions
+- F07 SFTP browse / edit / save: 6 ids, 9 emissions
 - F08 command palette: 5 ids, 5 emissions
-- F09 find in files / server grep: 6 ids, 7 emissions
+- F09 find in files / server grep: 6 ids, 9 emissions
 - F10 line commands, wrap, zoom: 16 ids, 16 emissions
-- F11 diagnostics + Problems: 4 ids, 5 emissions
+- F11 diagnostics + Problems: 4 ids, 7 emissions
 - F12 git on the server: 2 ids, 2 emissions
 - F13 extra grammars: 2 ids, 2 emissions
 - F14 Python LSP: 4 ids, 5 emissions
 - F15 snippets with tab stops: 3 ids, 3 emissions
 - F16 markdown preview: 3 ids, 3 emissions
 - F17 settings.json live apply: 5 ids, 5 emissions
-- F18 bracket jump, outline: 7 ids, 8 emissions
+- F18 bracket jump, outline: 7 ids, 10 emissions
 - F19 encoding and CRLF: 5 ids, 17 emissions
-- F20 hot exit, restore, rotate: 6 ids, 6 emissions
+- F20 hot exit, restore, rotate: 6 ids, 8 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
 - R01a large file policy: 2 ids, 2 emissions
-- R01b windowed viewer: 7 ids, 7 emissions
+- R01b windowed viewer: 7 ids, 8 emissions
 - R02 completion popup, signature: 1 id, 1 emission
 - R03 tree file operations: 12 ids, 13 emissions
-- R04 remote tree in sidebar: 15 ids, 16 emissions
+- R04 remote tree in sidebar: 15 ids, 18 emissions
 - R05 multiple terminals, copy mode: 5 ids, 5 emissions
-- R06 split editor: 12 ids, 12 emissions
+- R06 split editor: 12 ids, 13 emissions
 - R07 multi-cursor: 8 ids, 8 emissions
 - R08 keymap, keybindings.json: 6 ids, 6 emissions
 - R09 replace in files: 2 ids, 2 emissions
@@ -149,5 +149,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
-Counted at this tree: 43 feature rows, 288 ids named, 343 emissions. Per-id is coverage; per-emission is how many rows ran.
+Counted at this tree: 43 feature rows, 288 ids named, 358 emissions. Per-id is coverage; per-emission is how many rows ran.
 <!-- END ROW COUNTS -->
