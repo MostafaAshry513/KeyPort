@@ -49,7 +49,11 @@ import os
 import re
 import subprocess
 import sys
+import shutil
 import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doc_rows_check as drc  # noqa: E402  - one row parser in the tree, not a second copy of it
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -101,6 +105,38 @@ def hash_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     return hashlib.sha256(r.stdout).hexdigest()
 
 
+def row_ids_digest(text):
+    """(digest, count) of the row ids one script declares - the SET of ids, not their lines.
+
+    A line insert at the top of a script moves every row and changes nothing about what the script tests; a row that
+    disappears, arrives or is renamed is exactly what this catches. The parse is doc_rows_check's, so there is one
+    answer in the tree to "what rows does this script declare".
+    """
+    d = tempfile.mkdtemp(prefix="gate-entry-rows-")
+    p = os.path.join(d, "s_rows.sh")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(text)
+    try:
+        rows, _skipped, _defects = drc.script_rows(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    # script_rows keys its answer by row id; the set of those keys is the script's row set.
+    ids = sorted(rows)
+    return hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest(), len(ids)
+
+
+def row_ids_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
+    """The row set a script declared at one commit: the rows that actually ran, or None when the bytes are not here."""
+    try:
+        r = subprocess.run(["git", "-C", root, "show", "%s:%s/%s" % (commit, prefix, script)],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    if r.returncode != 0:
+        return None
+    return row_ids_digest(r.stdout.decode("utf-8", "replace"))
+
+
 def load_entries(path):
     if not os.path.exists(path):
         return None, "gate entry: %s does not exist, so no gate member has an entry" % path
@@ -116,8 +152,9 @@ def load_entries(path):
 
 
 def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None,
-          legacy=LEGACY_GATE_BASIS):
+          legacy=LEGACY_GATE_BASIS, digest_at=None):
     at_commit = at_commit or hash_at_commit
+    digest_at = digest_at or row_ids_at_commit
     scripts = gate_scripts(workflow)
     entries, err = load_entries(path)
     if err:
@@ -157,8 +194,8 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None,
             problems.append("%s records row %r: only a PASS row may be entered, and a NO-SIGNAL dispatch exits green "
                             "without measuring anything" % (s, e["row"]))
         basis = e.get("basis")
-        if basis and basis not in ("gate", "solo"):
-            problems.append("%s has basis %r, which is neither 'gate' nor 'solo'" % (s, basis))
+        if basis and basis not in ("gate", "solo", "gate-same-rows"):
+            problems.append("%s has basis %r, which is not 'gate', 'solo' or 'gate-same-rows'" % (s, basis))
         if basis == "gate" and s not in legacy:
             problems.append("%s claims a full-gate pass, but it is not one of the eleven scripts that were passed "
                             "inside a full gate on 2026-12-07: a new member passes on a solo dispatch, and no date on "
@@ -169,6 +206,46 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None,
         if basis == "gate" and str(e.get("date", "")) >= SOLO_REQUIRED_FROM:
             problems.append("%s is dated %s and claims a full-gate pass: from %s an entry has to come from a solo "
                             "dispatch" % (s, e.get("date"), SOLO_REQUIRED_FROM))
+        # GATE-SAME-ROWS: a full-gate run on new bytes re-certifies an entry when the script's row id set is identical
+        # to the one the entry rested on and no row came back FAIL. A mechanical edit (a setup call at the top) must
+        # not cost an emulator run per member; a script that quietly stopped testing a row, or a row that regressed,
+        # still has to be re-passed on its own. The comparison is recorded, not implied: same_rows_as names the run the
+        # entry rested on before, and row_ids_sha256 is the set of ids the cited run's bytes declare, checked against
+        # both the tree and run_commit.
+        if basis == "gate-same-rows":
+            for field in ("row_ids_sha256", "same_rows_as", "rows"):
+                if not e.get(field):
+                    problems.append("%s re-certifies on the same rows but has no %s: the comparison has to be recorded, "
+                                    "not implied" % (s, field))
+            rows = e.get("rows")
+            if isinstance(rows, dict):
+                bad = [k for k in ("pass", "manual", "fail") if not isinstance(rows.get(k), int)]
+                if bad:
+                    problems.append("%s re-certifies on the same rows but its rows summary has no integer %s"
+                                    % (s, ", ".join(bad)))
+                elif rows.get("fail") != 0:
+                    problems.append("%s re-certifies on the same rows but the run it cites has %d FAIL row(s): a run "
+                                    "with a red row is a regression to investigate, not a re-certification"
+                                    % (s, rows["fail"]))
+                elif rows.get("pass", 0) < 1:
+                    problems.append("%s re-certifies on the same rows but the run it cites has no PASS row: a run that "
+                                    "passed nothing certifies nothing" % s)
+            elif rows:
+                problems.append("%s has a rows summary that is not an object: %r" % (s, rows))
+            if e.get("same_rows_as") and str(e.get("same_rows_as")) == str(e.get("passing_run")):
+                problems.append("%s says its row set matches run %s, which is the run it certifies: the comparison "
+                                "needs the run the entry rested on before" % (s, e.get("same_rows_as")))
+            want_ids = e.get("row_ids_sha256")
+            tree = os.path.join(scripts_dir, s)
+            got_ids = row_ids_digest(open(tree, encoding="utf-8").read())[0] if os.path.exists(tree) else None
+            ran_ids = digest_at(e.get("run_commit"), s) if e.get("run_commit") else None
+            if want_ids and got_ids and want_ids != got_ids:
+                problems.append("%s records row-set digest %s but the script in the tree declares %s: the row set it "
+                                "certifies is not the row set the gate would run" % (s, want_ids[:12], got_ids[:12]))
+            if want_ids and ran_ids and want_ids != ran_ids[0]:
+                problems.append("%s records row-set digest %s but the script at run_commit %s declared %s: the run "
+                                "tested a different set of rows" % (s, want_ids[:12], str(e.get("run_commit"))[:12],
+                                                                    ran_ids[0][:12]))
         want = e.get("script_sha256")
         got = sha256_of(os.path.join(scripts_dir, s))
         if want and got is None:
@@ -224,7 +301,7 @@ def self_test():
     # The self-test needs real files to hash, so it writes its own two scripts.
     sd = os.path.join(d, "scripts")
     os.makedirs(sd)
-    for name, body in (("a_rows.sh", "#!/bin/sh\necho a\n"), ("b_rows.sh", "#!/bin/sh\necho b\n")):
+    for name, body in (("a_rows.sh", "#!/bin/sh\nres A1 \"x\" 1 1\n"), ("b_rows.sh", "#!/bin/sh\necho b\n")):
         with open(os.path.join(sd, name), "w", encoding="utf-8") as f:
             f.write(body)
     sha = {n: sha256_of(os.path.join(sd, n)) for n in ("a_rows.sh", "b_rows.sh")}
@@ -236,6 +313,14 @@ def self_test():
     def at_commit(commit, script):
         return at.get(str(commit), {}).get(script)
 
+    ids_here = row_ids_digest("#!/bin/sh\nres A1 \"x\" 1 1\n")
+    ids_other = row_ids_digest("#!/bin/sh\nres A2 \"x\" 1 1\n")
+    ids_at = {"c1": {"a_rows.sh": ids_here, "b_rows.sh": ids_here},
+              "c0": {"a_rows.sh": ids_other, "b_rows.sh": ids_here}}
+
+    def digest_at(commit, script):
+        return ids_at.get(str(commit), {}).get(script)
+
     def entry(script, **kw):
         base = {"script": script, "passing_run": 1, "build_run": 2, "run_commit": "c1", "date": "2026-12-08",
                 "basis": "solo", "solo_jobs": 1, "row": "PASS", "script_sha256": sha[script]}
@@ -246,6 +331,12 @@ def self_test():
         d = {"reason": "cannot be driven on this image", "run": 7, "row": "NO-SIGNAL", "review_by": "2026-12-15"}
         d.update(kw)
         return {"script": script, "deferred": d}
+
+    def gsr(script="a_rows.sh", **kw):
+        e = entry(script, basis="gate-same-rows", solo_jobs=None, same_rows_as=5,
+                  row_ids_sha256=ids_here[0], rows={"pass": 24, "manual": 6, "fail": 0})
+        e.update(kw)
+        return e
 
     def write(name, entries):
         p = os.path.join(d, name)
@@ -293,12 +384,24 @@ def self_test():
                                                              entry("b_rows.sh")]), {}, 1),
         ("run commit lacks the script", write("nocommit.json", [entry("a_rows.sh", run_commit="cgone"),
                                                                 entry("b_rows.sh")]), {}, 1),
+        # GATE-SAME-ROWS: the mechanical-edit route, in both directions.
+        ("gate-same-rows ok", write("gsr_ok.json", [gsr(), entry("b_rows.sh")]), {}, 0),
+        ("gate-same-rows with a FAIL", write("gsr_fail.json", [gsr(rows={"pass": 23, "manual": 6, "fail": 1}),
+                                                               entry("b_rows.sh")]), {}, 1),
+        ("gate-same-rows rows changed", write("gsr_changed.json", [gsr(row_ids_sha256=ids_other[0]),
+                                                                   entry("b_rows.sh")]), {}, 1),
+        ("gate-same-rows no prior run", write("gsr_noprior.json", [gsr(same_rows_as=None),
+                                                                   entry("b_rows.sh")]), {}, 1),
+        ("gate-same-rows same run twice", write("gsr_same.json", [gsr(same_rows_as=1), entry("b_rows.sh")]), {}, 1),
+        ("gate-same-rows no digest", write("gsr_nodigest.json", [gsr(row_ids_sha256=None), entry("b_rows.sh")]),
+         {}, 1),
+        ("gate-same-rows no rows summary", write("gsr_norows.json", [gsr(rows=None), entry("b_rows.sh")]), {}, 1),
     ]
     fails = 0
     import io
     for name, path, kw, want in cases:
         buf = io.StringIO()
-        got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit,
+        got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
                     legacy=kw.get("legacy", LEGACY_GATE_BASIS))
         ok = got == want
         print("%-28s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
@@ -318,9 +421,27 @@ def main(argv):
     ap.add_argument("--file", default=ENTRIES)
     ap.add_argument("--scripts", default=SCRIPTS)
     ap.add_argument("--self-test", action="store_true")
+    ap.add_argument("--row-digest", metavar="SCRIPT",
+                    help="print one script's row-set digest in the tree (and at --at-commit), then exit")
+    ap.add_argument("--at-commit", default=None, help="with --row-digest, also digest the script at this commit")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
+    if a.row_digest:
+        tree = os.path.join(a.scripts, a.row_digest)
+        if not os.path.exists(tree):
+            print("gate entry: no %s in %s" % (a.row_digest, a.scripts))
+            return 1
+        d, n = row_ids_digest(open(tree, encoding="utf-8").read())
+        print("%s: %d row ids, sha256 %s (tree)" % (a.row_digest, n, d))
+        if a.at_commit:
+            r = row_ids_at_commit(a.at_commit, a.row_digest)
+            if r is None:
+                print("  %s does not hold %s" % (a.at_commit, a.row_digest))
+                return 1
+            print("  at %s: %d row ids, sha256 %s%s"
+                  % (str(a.at_commit)[:12], r[1], r[0], "" if r[0] == d else "  DIFFERENT SET"))
+        return 0
     return check(a.workflow, a.file, a.scripts)
 
 
