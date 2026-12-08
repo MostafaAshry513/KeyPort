@@ -24,6 +24,16 @@ on:
         description: Build debug APK workflow run ID to test (may still be running)
         required: true
         default: ''
+      # ONE MEASUREMENT AT A NON-DEFAULT GEOMETRY. The scripts gate_walk runs nested are certified as portrait claims
+      # at the emulator's own size; inside gate_walk they run at 2400x1080 density 420, which gate_walk sets at line
+      # 83 and restores only in its exit trap. 'gate_walk' repeats that geometry for a solo run, so the two arms of a
+      # control differ in geometry alone. A named choice and not a free-form command: nothing here may run arbitrary
+      # adb, and a run that says nothing about geometry is the strict default.
+      geometry:
+        description: "default (the emulator's own) or gate_walk (2400x1080 at density 420, as gate_walk sets it)"
+        default: 'default'
+        type: choice
+        options: ['default', 'gate_walk']
 
 jobs:
   # THE APK IS THE COMMIT THIS RUN IS ABOUT. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
@@ -194,7 +204,12 @@ jobs:
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
-          script: bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
+          script: |
+            if [ "${{ inputs.geometry || 'default' }}" = "gate_walk" ]; then
+              adb shell wm size 2400x1080 >/dev/null; adb shell wm density 420 >/dev/null; sleep 3
+              echo "geometry for this run: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | tr -d '\r\n')"
+            fi
+            bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
 
       - uses: actions/upload-artifact@v4
         if: always()
