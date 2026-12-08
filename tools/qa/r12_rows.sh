@@ -13,6 +13,8 @@ APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/welcome.sh"   # welcome_marker / close_welcome_tab
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/r12_hover_pred.sh"   # the R12-HOVER verdict, tested in r12_hover_selftest.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c

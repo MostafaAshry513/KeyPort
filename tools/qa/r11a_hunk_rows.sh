@@ -22,6 +22,8 @@
 # after Enter, i.e. the palette route staging one hunk on the feature build.
 APK=$1; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c

@@ -175,6 +175,8 @@ skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo]
 [ "${BRACKET_ROWS_LIB:-0}" = 1 ] && { trap - EXIT; return 0 2>/dev/null; }
 
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c

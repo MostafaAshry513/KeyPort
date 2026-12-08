@@ -9,6 +9,8 @@ NEW=$1; OLD=$2; OUT=${3:-release-out}; ENV=${4:-emu}; REL=${5:-}; PKG=app.keypor
 if [ $# -le 3 ] && [ ! -f "$OLD" ] && [ -f apk-old/app-debug.apk ]; then OUT=${2:-release-out}; OLD=apk-old/app-debug.apk; ENV=${3:-emu}; REL=; fi
 [ -z "$REL" ] && REL=$(ls apk-rel/*.apk 2>/dev/null | head -1)
 HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| ID | Env | Check | Result | Evidence |\n| --- | --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0
 r() { # id check result evidence
