@@ -37,6 +37,9 @@
 #   dump_to NAME     the same, without printing: for callers that only want the file
 #   dump_reason      why the last dump failed, empty after a success
 #   dump_stats       "dumps=N retries=R failures=F" for the run summary
+#   $OUT/last-dump.txt  the last dump's outcome, as outcome<TAB>name<TAB>reason. For an emitter that writes a verdict from
+#                    a count the row took in a subshell and cannot ask the caller whether the screen was read.
+#   dump_last_ok     false when that last dump failed; dump_last_name / dump_last_reason name it and say why.
 #   dump_row ID      names the row the following dumps belong to. $OUT/dump-stats.txt carries one line per dump -
 #                    row=... dump=... outcome=ok|FAIL attempts=N retries=R reason=... - so a failure is attributed to the
 #                    row that broke, not to the run. Defaults to the dump's own name, which in this tree is usually the row id.
@@ -73,6 +76,24 @@ dump_reason() { printf '%s\n' "$DUMP_REASON"; }
 dump_stats()  { printf 'dumps=%d retries=%d failures=%d\n' "$DUMP_TOTAL" "$DUMP_RETRIES" "$DUMP_FAILURES"; }
 
 dump_row() { DUMP_ROW=$1; }
+
+# THE LAST DUMP'S OUTCOME, IN A FILE. A row reads its screen through a command substitution - `n=$(texts s57 | grep -c x)` -
+# and a variable set inside that subshell never reaches the emitter that writes the verdict, so the emitter cannot ask the
+# caller whether the screen it counted was ever read. It reads this file instead. Written in dump(), the one place that
+# knows the outcome, so every caller of the helper gets it without doing anything, and a script that judges from a dump
+# can no longer turn a failed one into a verdict about the product (run 48167159951: uiautomator died walking a 2 MB text
+# node, every dump came back empty, and rows reported "app not running" and "first-line nodes 0" about a live app).
+# One line, tab-separated: outcome<TAB>dump name<TAB>reason. A caller with no OUT has no evidence and writes nothing.
+_dump_mark() { # name outcome reason
+  [ -n "${OUT:-}" ] || return 0
+  printf '%s\t%s\t%s\n' "$2" "$1" "$(printf '%s' "$3" | tr '\t\n' '  ')" > "${DUMP_LAST:-$OUT/last-dump.txt}" 2>/dev/null || true
+}
+
+# The same fact, in the shape an emitter asks for it: `dump_last_ok || resn ID WHAT "..."` reads as a sentence. No marker
+# file yet (a row that never dumped) is ok, because there is nothing to overrule.
+dump_last_ok()     { [ "$(cut -f1 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null)" != FAIL ]; }
+dump_last_name()   { cut -f2 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
+dump_last_reason() { cut -f3 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
 
 _dump_log() { # name outcome attempts
   [ -n "${OUT:-}" ] || return 0
@@ -142,12 +163,14 @@ dump() { # NAME [DEVICE_PATH]
       sleep "$DUMP_SETTLE"; continue
     fi
     _dump_log "$name" ok "$attempt"
+    _dump_mark "$name" ok ""
     cat "$f"
     return 0
   done
   : > "$f"
   DUMP_FAILURES=$((DUMP_FAILURES + 1))
   _dump_log "$name" FAIL "$attempt"
+  _dump_mark "$name" FAIL "$DUMP_REASON"
   return 1
 }
 
