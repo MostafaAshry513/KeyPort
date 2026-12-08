@@ -214,6 +214,14 @@ def measured_verdict(expect, declared, rows, allowed, unexplained):
         ok = False
     for rid in nosig_allowed:
         lines.append('note: %s is NO-SIGNAL and the script allows it: %s' % (rid, allow[rid]))
+        # AN UNDATED ALLOWANCE IS ONLY SAFE WHILE IT IS NOT USED. A declaration with no `until` costs nobody anything
+        # on a run where its row measures PASS or FAIL: the exemption was never exercised, and pal_rail_rows.sh's two
+        # undated declarations are unused today for exactly that reason. The moment the row lands NO-SIGNAL on an
+        # undated declaration, the exemption is doing work with no end in sight, and that is the hole this closes.
+        if allowance_until(allow[rid]) is None:
+            lines.append('::error::%s declares an allowance with no expiry: a NO-SIGNAL row cannot slide out on an '
+                         'undated exemption - add `until YYYY-MM-DD` to the declaration' % rid)
+            ok = False
     for rid in unexplained:
         lines.append('::error::%s is marked no-signal allowed with no reason; an exception has to say why' % rid)
         ok = False
@@ -761,9 +769,16 @@ def self_test():
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
-                              [('R1', 'this device has no such menu')], [])
+                              [('R1', 'this device has no such menu until 2099-01-01')], [])
     case('a NO-SIGNAL the script names with a reason greens, and the allowance is printed', (True, True),
          (ok, any('R1 is NO-SIGNAL and the script allows it' in l for l in ls)))
+    ok, ls = measured_verdict('measured:x', DECL,
+                              [(r, s, c, e) for r, s, c, e in parse_rows(
+                                  MNS + '| R1 | f | NO-SIGNAL | why |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
+                              [('R1', 'this device has no such menu')], [])
+    case('an undated allowance that is actually used reds: a NO-SIGNAL row may not slide out on an exemption with no '
+         'end', (False, True),
+         (ok, any('R1 declares an allowance with no expiry' in l for l in ls)))
     ok, ls = measured_verdict('measured:x', DECL,
                               [(r, s, c, e) for r, s, c, e in parse_rows(
                                   MNS + '| R1 | f | PASS | e |\n| R2 | f | PASS | e |\n| R3 | f | PASS | e |\n')],
