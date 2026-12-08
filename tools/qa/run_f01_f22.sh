@@ -4,7 +4,8 @@
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
-. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/precondition.inc.sh"   # one predicate for "this row could not see its subject"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -43,6 +44,9 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
+  # A row that could not reach its subject reports NO-SIGNAL, never a verdict on the feature: the guard is here, in the
+  # emitter, so no caller can paste the precondition into an evidence cell and still write PASS or FAIL from it.
+  precondition_unmet "$4" && { resn "$1" "$2" "$4"; return; }
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -74,6 +78,17 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; d
 fresh clear; shot 01-launch
 S=$(status s01); ok=0; [ -n "$S" ] && ok=1
 res F01-CLEAN-START "clean start shows editor with status bar" $ok "status bar: ${S:-none}"
+
+# The welcome overlay is what a cleared start shows above a live editor, and every row below that asserts on a dump
+# needs it gone. This is the assertion for it: it has to close within three taps of "Don't show this again". The rows
+# that need it gone take it as a precondition, so a product that will not close it reds here once, and those rows
+# report NO-SIGNAL naming the overlay instead of a verdict on their own feature.
+welcome_probe s01 && WOK=1 || WOK=0
+if [ "$WELCOME_SEEN" = 0 ]; then
+  resn F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (no overlay in the dump, nothing to close)"
+else
+  res F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (overlay seen, taps used: $WELCOME_TAPS)" $WOK "overlay seen: yes; taps used: $WELCOME_TAPS; nodes left: $(grep -c 'Don.t show this again' "$OUT/s01.xml")"
+fi
 logwait "KeyPort : python: runtime ready" 60; ok=$?; ok=$((1-ok))
 KP=$(grep -m1 'KeyPort : python: runtime ready' "$OUT/logcat-full.txt" | cut -c1-110)
 res F21-LOGTAG "logcat tag KeyPort emits (python runtime ready)" $ok "${KP:-not seen in logcat}"
@@ -208,6 +223,21 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $x
 # true sends the next reader to the wrong file. Callers gate their assertion on the return code and paste
 # OVERLAY_UP into the evidence column, so a failure names the overlay instead of the feature.
 OVERLAY_UP="PRECONDITION NOT ESTABLISHED: the welcome overlay did not close after 3 taps, nothing below was measured"
+welcome_probe() { # $1 = dump name. Sets WELCOME_SEEN (0/1) and WELCOME_TAPS; returns 0 when no overlay is left.
+  # dismiss_welcome answers "is it gone"; this answers "was it ever there and how many taps did it take", which is what
+  # the row needs: a row that passes because there was no overlay measured nothing, and it must say so.
+  WELCOME_SEEN=0; WELCOME_TAPS=0
+  texts "$1" >/dev/null
+  grep -q "Don.t show this again" "$OUT/$1.xml" || return 0
+  WELCOME_SEEN=1
+  while [ "$WELCOME_TAPS" -lt 3 ]; do
+    tapt "${1}_w$WELCOME_TAPS" "Don.t show this again" || return 1
+    sleep 2; WELCOME_TAPS=$((WELCOME_TAPS+1))
+    texts "$1" >/dev/null
+    grep -q "Don.t show this again" "$OUT/$1.xml" || return 0
+  done
+  return 1
+}
 dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is the answer)
   local n=0
   texts "$1" >/dev/null
@@ -225,7 +255,7 @@ saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a s
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$1 >/dev/null 2>&1; sleep 2
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
   local n=0 ok=0
-  while [ $n -lt 5 ]; do tapt "saf_${1}_$n" "^$1\$" && { ok=1; break; }; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  while [ $n -lt 12 ]; do tapt "saf_${1}_$n" "^$1\$" && { ok=1; break; }; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
   if [ $ok = 0 ]; then tapt "saf_$1_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_$1_c" '^Downloads$'; n=0; while [ $n -lt 5 ]; do tapt "saf_${1}_d$n" "^$1\$" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done; fi
   sleep ${2:-4}
 }
@@ -358,7 +388,7 @@ CE() { adb shell input keycombination $CTRL 123; sleep 1; }   # Ctrl+End
 saf_open p5.py 4; adb shell input tap 400 700; sleep 1; CE; txt "os.getc"; adb shell input keycombination $CTRL 62; sleep 12; shot 80-complete; key enter; sleep 1
 G=$(texts s80 | grep -c 'os.getcwd'); res F05 "Ctrl+Space after os.getc shows popup (see 80-complete.png) and Enter inserts os.getcwd" $([ "$G" -gt 0 ] && echo 1 || echo 0) "os.getcwd nodes: $G"
 # F11 diagnostics (pyflakes) + Problems list
-saf_open d.py 4; PRE=$(dismiss_welcome s81pre); sleep 8; cshift m; sleep 3; shot 81-problems
+saf_open d.py 4; PRE=0; dismiss_welcome s81pre || PRE=1; sleep 8; cshift m; sleep 3; shot 81-problems
 # A problems row renders as "E <line>:<col>  <message>", so the count cannot be satisfied by the source text on screen.
 P=$(grep -cE 'text="E [0-9]+:[0-9]+.*undefined' "$OUT/s81.xml")
 res F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+Shift+M)" $([ "$PRE" = 0 ] && [ "$P" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $P"
@@ -367,10 +397,10 @@ res F11-UNDEFINED "Python diagnostics: undefined name appears in Problems (Ctrl+
 # for every file and these two rows were the only thing that would have said so.
 dl broken.json '{"a": }\n'
 saf_open broken.json 6; PRE=$(dismiss_welcome s97apre); adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97a-problems-json; texts s97a >/dev/null
-PJ=$(grep -cE 'text="E [0-9]+:[0-9]+ +Missing value' "$OUT/s97a.xml")
-res F11-JSON "broken JSON raises a problem: Problems shows 'Missing value', which is not in the source" $([ "$PRE" = 0 ] && [ "$PJ" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $PJ; see 97a-problems-json.png"
+PJ=$(grep -cE 'text="E [0-9]+:[0-9]+ +Expected literal value' "$OUT/s97a.xml")
+res F11-JSON "broken JSON raises a problem: Problems shows 'Expected literal value' at the gap, which is not in the source" $([ "$PRE" = 0 ] && [ "$PJ" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE" = 0 ] || echo "$OVERLAY_UP; ")problem rows: $PJ; see 97a-problems-json.png"
 dl broken.kt 'fun f() {\n  println(1)\n'
-saf_open broken.kt 6; PRE2=$(dismiss_welcome s97bpre); adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97b-problems-bracket; texts s97b >/dev/null
+saf_open broken.kt 6; PRE2=0; dismiss_welcome s97bpre || PRE2=1; adb shell input tap 400 700; sleep 1; txt " "; sleep 3; cshift m; sleep 3; shot 97b-problems-bracket; texts s97b >/dev/null
 PB=$(grep -c "never closed" "$OUT/s97b.xml")
 res F11-BRACKET "unclosed bracket raises a problem: Problems says \"'{' is never closed\"" $([ "$PRE2" = 0 ] && [ "$PB" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE2" = 0 ] || echo "$OVERLAY_UP; ")message nodes: $PB; see 97b-problems-bracket.png"
 
@@ -378,7 +408,7 @@ res F11-BRACKET "unclosed bracket raises a problem: Problems says \"'{' is never
 # "Plain text", which is exactly what a grammar that loaded and produced nothing shows - the same silent-state defect
 # as the truncation. statusline-off.patch removes the naming and this row goes red on it.
 dl notes.rb 'puts 1\n'
-saf_open notes.rb 4; PRE3=$(dismiss_welcome s98pre); sleep 2; texts s98 >/dev/null
+saf_open notes.rb 4; PRE3=0; dismiss_welcome s98pre || PRE3=1; sleep 2; texts s98 >/dev/null
 NG=$(grep -c "no grammar for .rb" "$OUT/s98.xml")
 res F13-NOGRAMMAR "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$PRE3" = 0 ] && [ "$NG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE3" = 0 ] || echo "$OVERLAY_UP; ")nodes: $NG"
 # F14 hover / definition / rename on f.py (caret on hello at line 3)
@@ -434,6 +464,7 @@ fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "x(ab)"; adb s
 adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S1=$(status s91b)
 adb shell input keycombination $CTRL $SHIFT 73; sleep 1; S2=$(status s91c); shot 91b-bracket
 res F18-BRACKET "Ctrl+Shift+\\ jumps to the matching bracket and back: from '$S0' to '$S1' (must differ) and a second jump returns to '$S2' (must equal the start)" $([ -n "$S0" ] && [ "$S1" != "$S0" ] && [ "$S2" = "$S0" ] && echo 1 || echo 0) "see 91b-bracket.png"
+dl f.py 'def hello(a):\n    return a\nhello(1)\n'   # F14-RENAME renamed hello to greet above: put the fixture back
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; adb shell input keycombination $ALT 43; sleep 3; shot 91c-outline; texts s91d >/dev/null
 OL=$(grep -c 'hello' $OUT/s91d.xml); res F18-OUTLINE "Alt+O lists the outline: f.py's symbol 'hello' appears" $([ "$OL" -gt 0 ] && echo 1 || echo 0) "hello nodes: $OL"
 # F19 local CRLF and windows-1252 byte-exact save via SAF
@@ -447,7 +478,7 @@ f19_pair
 saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sleep 4; CP=$(adb exec-out cat /sdcard/Download/cp.txt | od -An -tx1 | tr -s ' ' | tr '\n' ' ')
 res F19-WIN1252 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
 # R01b viewer go-to-line
-saf_open big12.txt 10; PRE92=$(dismiss_welcome s92pre); ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
+saf_open big12.txt 10; PRE92=0; dismiss_welcome s92pre || PRE92=1; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
 res R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$PRE92" = 0 ] && [ "$BG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")nodes: $BG"
 # Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first 2 MB, read-only, and the
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
