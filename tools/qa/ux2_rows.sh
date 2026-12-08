@@ -184,8 +184,15 @@ adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input k
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1; want_close; sleep 1
 shot ux2-chrome-land-noime; read T0 EH0 H0 <<< "$(edbounds ch0)"
 adb shell input tap 800 400; sleep 1.5; adb shell input tap 800 400; sleep 2.5; shot ux2-chrome-land-ime; read T1 EH1 H1 <<< "$(edbounds ch1)"
-P0=$(( T0 * 100 / ${H0:-1} )); P1=$(( T1 * 100 / ${H1:-1} ))
-res UX2-CHROME "landscape: chrome above the editor is ${T0}px of ${H0}px (${P0}%) without the keyboard and ${T1}px (${P1}%) with it; editor height ${EH0}px / ${EH1}px; target top chrome <= 22%" $([ "$T0" -gt 0 ] && [ "$P0" -le 22 ] && [ "$P1" -le 22 ] && echo 1 || echo 0) "see ux2-chrome-land-noime.png ux2-chrome-land-ime.png"
+# THE BUDGET IS dp, NOT A PERCENTAGE. A percentage of the height measures the screen: the same chrome passes on a
+# taller display and fails on a shorter one, which is the defect the matrix's terminal-open row carried until it was
+# converted. 88dp is current behaviour plus headroom, the same number the matrix row uses, and it is the same on
+# every screen. Both measurements are reported, keyboard down and keyboard up, because they can differ and a single
+# number would hide which one moved.
+DEN=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+DENN=$DEN; case $DENN in ''|*[!0-9]*) DENN=160; DPSRC="density ${DEN:-unknown} unreadable, assumed 160" ;; *) DPSRC="density $DEN" ;; esac
+DP0=$(( T0 * 160 / DENN )); DP1=$(( T1 * 160 / DENN ))
+res UX2-CHROME "landscape: chrome above the editor is ${DP0}dp (${T0}px of ${H0}px) without the keyboard and ${DP1}dp (${T1}px of ${H1}px) with it; editor height ${EH0}px / ${EH1}px; $DPSRC; target top chrome <= 88dp" $([ "$T0" -gt 0 ] && [ "$DP0" -le 88 ] && [ "$DP1" -le 88 ] && echo 1 || echo 0) "see ux2-chrome-land-noime.png ux2-chrome-land-ime.png"
 adb shell dumpsys input_method | grep -q 'mInputShown=true' && adb shell input keyevent 4; sleep 1
 # ---- overlays stay inside the editor: a foldable row half above the top edge must not draw into the menu bar (landscape, keyboard up) ----
 land; adb shell dumpsys input_method | grep -q 'mInputShown=true' || { adb shell input tap 800 300; sleep 1.5; }
