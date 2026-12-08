@@ -56,3 +56,18 @@ chooser_verdict() {
   if [ "${3:-0}" = 1 ]; then echo FAIL; return 0; fi
   echo MANUAL
 }
+
+# link_verdict <marker-count> <selftest-ran-count> -> PASS | FAIL | MANUAL
+# The LINK rows read the app's own loopback self-test, which logs a per-area marker only when that area passed
+# ("link-share ok", and "link-share FAILED marker=... cwd=..." when it did not). The row used to treat that marker as
+# its guard as well as its assertion, so a marker count of 0 - exactly what a regression produces - fell through to
+# the NO-SIGNAL branch and the row said "needs a linked second device" instead of FAIL. Seven rows that cannot report
+# a broken feature are seven rows that measure nothing. The guard is now whether the self-test ran at all: once it
+# ran, a missing marker is a FAIL; MANUAL is kept for the one case that really measured nothing.
+link_verdict() {
+  if [ "${2:-0}" -ge 1 ] 2>/dev/null; then
+    if [ "${1:-0}" -ge 1 ] 2>/dev/null; then echo PASS; else echo FAIL; fi
+    return 0
+  fi
+  echo MANUAL
+}

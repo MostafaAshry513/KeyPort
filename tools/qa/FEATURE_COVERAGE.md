@@ -97,17 +97,17 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - FOLD7: fold_rows.sh:271
 - FOLD8: fold_rows.sh:277
 - FOLD9: fold_rows.sh:282
-- GT1: qa_touch.sh:409
-- GT3: qa_touch.sh:418
-- GT4: qa_touch.sh:422
-- GT5: pty_rows.sh:135, qa_touch.sh:432, maestro/run_maestro.sh:179
-- GT6: qa_touch.sh:438
-- GT7: qa_touch.sh:441
-- GT8: qa_touch.sh:443, maestro/run_maestro.sh:185
-- HF0: qa_touch.sh:447
-- HF1: qa_touch.sh:449
-- HF2: qa_touch.sh:452
-- HF3: qa_touch.sh:454
+- GT1: qa_touch.sh:412
+- GT3: qa_touch.sh:421
+- GT4: qa_touch.sh:425
+- GT5: pty_rows.sh:135, qa_touch.sh:435, maestro/run_maestro.sh:179
+- GT6: qa_touch.sh:441
+- GT7: qa_touch.sh:444
+- GT8: qa_touch.sh:446, maestro/run_maestro.sh:185
+- HF0: qa_touch.sh:450
+- HF1: qa_touch.sh:452
+- HF2: qa_touch.sh:455
+- HF3: qa_touch.sh:457
 - IM-OVERLAY: ime_overlay_rows.sh:38, ime_overlay_rows.sh:42, ime_overlay_rows.sh:43, ime_overlay_rows.sh:70, ime_overlay_rows.sh:77, ime_overlay_rows.sh:80, ime_overlay_rows.sh:87
 - L3: landscape_rows.sh:172
 - L4: landscape_rows.sh:181
@@ -145,10 +145,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - SSH: diff_frames.sh:124, r11a_hunk_rows.sh:148
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:524
 - TREE: run_f01_f22.sh:522
-- TT5: qa_touch.sh:397
-- TV1: qa_touch.sh:256, qa_touch.sh:257, qa_touch.sh:258
-- TV2: qa_touch.sh:279
-- TV3: qa_touch.sh:283
-- TV4: qa_touch.sh:286
-- TV5: qa_touch.sh:271, qa_touch.sh:272, qa_touch.sh:273
+- TT5: qa_touch.sh:400
+- TV1: qa_touch.sh:259, qa_touch.sh:260, qa_touch.sh:261
+- TV2: qa_touch.sh:282
+- TV3: qa_touch.sh:286
+- TV4: qa_touch.sh:289
+- TV5: qa_touch.sh:274, qa_touch.sh:275, qa_touch.sh:276
 <!-- END ROW COORDINATES -->

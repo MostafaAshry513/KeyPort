@@ -11,8 +11,19 @@ if [ "${SABOTAGE:-0}" = 1 ]; then
   echo "SABOTAGE=1: every predicate passes"
   tv_recents_ok() { return 0; }; guest_ok() { return 0; }
   term_menu_ok() { return 0; }; term_close_ok() { return 0; }; chooser_verdict() { echo PASS; }
+  link_verdict() { echo PASS; }
 else . "$HERE/qatouch_pred.sh"; fi
 yn() { if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
+
+# LINK2-LINK7, LINK10: the guard is that the in-app loopback self-test ran, the assertion is that area's own marker.
+# A missing marker while the self-test ran has to be a FAIL - the row's whole job is to say the feature broke - and
+# MANUAL is kept for the case that measured nothing at all. Under the shape this replaces, every FAIL case below was
+# a MANUAL, which is how seven rows could never report a regression.
+ck "LINK row, self-test ran, marker logged: PASS"      PASS   "$(link_verdict 1 3)"
+ck "LINK row, self-test ran, marker missing: FAIL"     FAIL   "$(link_verdict 0 2)"
+ck "LINK row, self-test never ran: MANUAL, not a pass" MANUAL "$(link_verdict 0 0)"
+ck "LINK row, marker logged repeatedly: PASS"          PASS   "$(link_verdict 4 4)"
+ck "LINK row, a count that is not a number: no pass"   MANUAL "$(link_verdict REFUSED REFUSED)"
 
 # TV5: tab named the file, panel shown, name listed, no numeric id
 ck "TV5 all four facts: pass"          1 "$(yn tv_recents_ok 1 1 1 0)"
