@@ -108,6 +108,20 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
+# THE LAUNCHER'S ANR DIALOG CANNOT STEAL THE FOREGROUND. pty_rows.sh:55-58 sets this for the same dialog on this image
+# (run 47862863201: "Pixel Launcher isn't responding" over the app). Run 47955002109 is why one dismissal is not
+# enough: logcat has ANR in com.google.android.apps.nexuslauncher at 00:37:19.844 and the ANR window opening and being
+# disposed four times through the whole open window, while anrwait's own dump showed app.keyport.ide and every picker
+# dump after it showed the dialog again. Suppressed as setup; a real app ANR is still caught, because crashed() reads
+# "ANR in $PKG" from logcat and never looks for the dialog.
+HED=""
+hed_ensure() { # read it, set it if it is not there, read it again: a setting nobody checks is a setting nobody has
+  local v; v=$(adb shell settings get global hide_error_dialogs 2>/dev/null | tr -d '\r')
+  [ "$v" = 1 ] || { adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1; v=$(adb shell settings get global hide_error_dialogs 2>/dev/null | tr -d '\r'); }
+  HED=$v; [ "$v" = 1 ]
+}
+hed_ensure || true
+echo "hide_error_dialogs reads '${HED:-unset}' after setup (expect 1; pty_rows.sh:55-58 uses the same setting for this dialog)" >> "$OUT/results.md"
 adb shell am start -n $PKG/.MainActivity >/dev/null
 # v5.0: poll for the first editor frame instead of sleep 20; ANR dialogs are tapped as they appear
 for i in $(seq 1 60); do texts warmup | grep -qE 'Ln [0-9]+, Col' && break; xy=$(tap_text anr0 '^Wait$') && adb shell input tap $xy; sleep 0.5; done
@@ -132,6 +146,27 @@ clrfind() { adb shell input keyevent $(printf "67 %.0s" $(seq 1 40)); }
 endk()    { adb shell input keyevent 123; }
 # sharding: SHARD_ROWS lists the block tags this run executes (empty = every block, the serial default)
 want() { [ -z "${SHARD_ROWS:-}" ] && return 0; case " $SHARD_ROWS " in *" $1 "*) return 0;; *) return 1;; esac; }
+# THE ONE OPEN. Every site that needs fold.py open calls this, so a fourth site cannot be written unpaced - which is
+# how the FOLD12 block came to exist: it ran `fresh clear`, which revokes MANAGE_EXTERNAL_STORAGE, and then an unpaced
+# chain with no re-grant, so the app went to the Settings all-files page and the seven rows after it lost their tab.
+# The chain itself is accept_rows.sh:304-309 verbatim (see the note at the fixture open below). $1 is the dump prefix.
+open_fixture() {
+  local p=$1 try k
+  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
+  adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
+  AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+  hed_ensure || echo "hide_error_dialogs did not hold before the open chain (reads '${HED:-unset}')" >> "$OUT/results.md"
+  texts "$p-pre" >/dev/null 2>&1
+  if grep -q 'package="com.android.settings"' "$OUT/$p-pre.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; fi
+  for try in 1 2 3; do
+    cshift o; sleep 12; for k in 1 2 3; do tapt "$p-anrw" '^Wait$' || break; sleep 4; done; tapt "$p-a" '^Documents$'; sleep 2; tapt "$p-b" '^kpproj$'; sleep 2; tapt "$p-c" 'USE THIS FOLDER|Use this folder'; sleep 2; tapt "$p-d" '^ALLOW$|^Allow$'; sleep 5
+    texts "$p-chk" >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/$p-chk.xml" && grep -q 'kpproj' "$OUT/$p-chk.xml" && break
+  done
+  tapt "$p-t" '^ *fold.py$'; sleep 3
+  texts "$p-fg" >/dev/null 2>&1; FIXFG=$(grep -o 'package="[^"]*"' "$OUT/$p-fg.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+  FIXST=$(texts "$p-fg" | grep -o -m1 -E 'Python Ln [0-9]+, Col [0-9]+' | head -1)
+  [ -n "$FIXST" ]
+}
 
 # fixture: method one is lines 4-7, method two lines 9-11; "item" occurs on 5, 10 and 14; "zz_hidden" only on 10
 printf 'import os\n\nclass A:\n    def one(self):\n        item = 1\n        b = 2\n        return item + b\n\n    def two(self):\n        item = 3  # zz_hidden\n        return item\n\ndef tail():\n    return item\n' > /tmp/fold.py
@@ -153,9 +188,6 @@ if [ "${KP_FIX_OPEN:-1}" = 0 ]; then
 FIXCTL=1; AFG=0
 echo "CONTROL: KP_FIX_OPEN=0 - all-files grant and open chain skipped on purpose; this run measures the NO-SIGNAL fallback, not folding" >> "$OUT/results.md"
 else
-adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
-adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
-AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
 # THE FIXTURE IS PYTHON, so the status bar is the honest test that fold.py is the open tab: it reads "Python Ln n,
 # Col m". A Welcome tab answers "Plain text Ln 1, Col 1", which is exactly what every row read in 47915500875.
 # THE OPEN CHAIN IS accept_rows.sh's PY OPEN, VERBATIM (accept_rows.sh:304-309). That block opened sp.py on a
@@ -165,18 +197,10 @@ AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r'
 # wait after the chord, the three anrwait tries, the sleeps between picker taps and the break on the dump are the
 # whole point, and a targeted rows=FOLD1 run is only interpretable while this block is identical to the one that
 # worked. Do not improve it on the way in.
-texts fgpre >/dev/null 2>&1
-if grep -q 'package="com.android.settings"' "$OUT/fgpre.xml" 2>/dev/null; then adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; fi
-for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
-  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
-done
-tapt t '^ *fold.py$'; sleep 3; want_close   # open the file, hide the tree so gutter/marker taps have fixed coordinates
+open_fixture fix && FIXOK=1
+want_close   # hide the tree so gutter/marker taps have fixed coordinates
 shot "200-fixture"
-texts fgfix >/dev/null 2>&1; FIXFG=$(grep -o 'package="[^"]*"' "$OUT/fgfix.xml" 2>/dev/null | sort -u | tr '\n' ' ')
-FIXST=$(texts fgfix | grep -o -m1 -E 'Python Ln [0-9]+, Col [0-9]+' | head -1)
-[ -n "$FIXST" ] && FIXOK=1
-[ "$FIXOK" = 1 ] || echo "fixture open did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)')" >> "$OUT/results.md"
+[ "$FIXOK" = 1 ] || echo "fixture open did not reach fold.py (foreground ${FIXFG:-no dump}; status '$(ST)'; hide_error_dialogs '${HED:-unset}')" >> "$OUT/results.md"
 fi
 S0=$(ST)
 FIXWHY="not measured: fold.py was never the open tab, so no fold key could reach it (foreground packages: ${FIXFG:-no dump}; status bar: '${S0:-empty}'; all-files grant reads ${AFG:-0}, expect 1). This row says nothing about folding in either direction"
@@ -193,7 +217,7 @@ if want FOLD0 || want FOLD4; then
 # baseline line count of the fixture via paste into a new tab (used by FOLD4)
 adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; NL0=$(pasteln); shot 201-baseline-paste; ctrl w; sleep 0.5; ctrl w; sleep 0.3
 want FOLD0 && res FOLD0 "fixture opens and paste baseline works (lines after Ctrl+End: $NL0)" $([ -n "$NL0" ] && echo 1 || echo 0) "see 201-baseline-paste.png; if 0 the tab handling (Ctrl+W on a dirty tab asks twice) needs tuning"
-want_open; tapt tr_fold2 '^ *fold.py$'; want_close
+open_fixture ro1; want_close
 fi
 
 if want FOLD1; then
@@ -217,7 +241,7 @@ if want FOLD4; then
 # 4 select-all + copy includes hidden lines
 unfoldall; goto 4; foldk; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; N=$(pasteln); shot 214-fold4
 res FOLD4 "select-all + copy with a fold copies hidden lines (last Ln $N, baseline $NL0, the typed # adds no line)" $([ -n "$N" ] && [ "$N" = "$NL0" ] && echo 1 || echo 0) "see 214-fold4.png"
-ctrl w; sleep 0.5; ctrl w; sleep 0.3; want_open; tapt tr_fold3 '^ *fold.py$'; want_close
+ctrl w; sleep 0.5; ctrl w; sleep 0.3; open_fixture ro2; want_close
 fi
 if want FOLD5; then
 # 5 search a word only in hidden text
@@ -252,7 +276,7 @@ unfoldall; goto 9; foldk; goto 5; adb shell input keyevent 122
 adb shell input keycombination $CTRL 32; sleep 0.5; adb shell input keycombination $CTRL 32; sleep 0.5; adb shell input keycombination $CTRL 32; sleep 0.5
 B10=$(ST); txt "X"; waitst "$B10" >/dev/null; shot 220-fold10
 key esc; sleep 0.3; adb shell input keycombination $CTRL 29; sleep 0.3; ctrl c; sleep 0.3; ctrl n; sleep 0.5; P10=$(pasteln); echo "fold10 pasted lines: $P10" >> "$OUT/results.md"
-ctrl f; sleep 0.5; clrfind; txt "item"; waitnode findc '[0-9]+ */ *[0-9]+'; key enter; sleep 0.5; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 0.3; ctrl w; sleep 0.5; ctrl w; sleep 0.3; want_open; tapt tr_fold10 '^ *fold.py$'; want_close
+ctrl f; sleep 0.5; clrfind; txt "item"; waitnode findc '[0-9]+ */ *[0-9]+'; key enter; sleep 0.5; shot 220b-fold10-find; texts s220 >/dev/null; FI=$(grep -o -m1 -E '[0-9]+ ?/ ?[0-9]+|[0-9]+ of [0-9]+|no matches' $OUT/s220.xml | head -1 | tr -d " "); key esc; sleep 0.3; ctrl w; sleep 0.5; ctrl w; sleep 0.3; open_fixture ro3; want_close
 res FOLD10 "Ctrl+D x3 with a fold: hidden matches are skipped, no caret edits hidden text (after typing X over the carets, 'item' must still match exactly 2 times: lines 10 and 11; find shows '$FI', expects 1/2)" $([ "$FI" = "1/2" ] || [ "$FI" = "2/2" ] && echo 1 || echo 0) "220-fold10.png (carets at 5, 7, 14 only)"
 fi
 if want FOLD11; then
@@ -264,16 +288,11 @@ fi
 if want FOLD12; then
 # reload a pristine fixture: earlier rows typed into the document (FOLD3/FOLD10), which broke the gutter-tap rows
 adb shell am force-stop com.google.android.documentsui; fresh clear
-cshift o; tapt fo_a2 '^Documents$'; tapt fo_b2 '^kpproj$'; tapt fo_c2 'USE THIS FOLDER|Use this folder'; tapt fo_d2 '^ALLOW$|^Allow$'
-tapt tr_fold2 '^ *fold.py$'; want_close
-# the pristine reload ran blind on a slow runner (anrfix gate 47146762509: Welcome tab, every later row lost its keys): verify the fold.py tab, redo the chain up to twice
-for rr in 1 2; do texts fxv | grep -q '^fold.py$' && break
-  echo "fixture reset retry $rr (fold.py tab missing)" >> "$OUT/results.md"
-  adb shell am force-stop com.google.android.documentsui; fresh clear
-  cshift o; tapt fo_a3 '^Documents$'; tapt fo_b3 '^kpproj$'; tapt fo_c3 'USE THIS FOLDER|Use this folder'; tapt fo_d3 '^ALLOW$|^Allow$'
-  tapt tr_fold4 '^ *fold.py$'; want_close
-done
-shot 221z-fixture-reset
+# `fresh clear` revoked the all-files grant, so the open has to be open_fixture's, which re-applies it and reads it
+# back. This block used to run its own unpaced chain here with no re-grant and retry it twice more: seven rows
+# (FOLD12-FOLD/-UNFOLD/-DOWN/-MARKER/-CARET, FOLD13, FOLD14) depend on the tab this re-creates.
+if ! open_fixture f12; then echo "fixture reset: fold.py did not open after the clear (foreground ${FIXFG:-no dump}; status '$(ST)'; hide_error_dialogs '${HED:-unset}')" >> "$OUT/results.md"; fi
+want_close; shot 221z-fixture-reset
 # 12 tap gutter arrow / fold marker (coordinates are provisional: device is ~1080 wide, line 1 at y~252, line pitch ~40, gutter x~15, tree hidden)
 unfoldall; goto 1
 # line 4 centre y from the CodeEditor view top in the accessibility tree (line pitch 48px, first line centre = top+21); fixed y values broke when the tab strip height changed
