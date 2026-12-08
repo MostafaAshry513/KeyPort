@@ -13,6 +13,7 @@ APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$HERE/lib/chrome_budget.inc.sh"   # the chrome budget in dp, one definition for every row that asserts it
 anr_suppress "$OUT" setup || true
 # A result that cannot name its build is not evidence. Until 2026-12-08 a matrix artifact held no build id at all: the
 # only record of which APK a cell measured was the dispatch call, so run 47963929913's landscape reds could not even be
@@ -143,10 +144,10 @@ while read -r -u 3 sb doc term split ovl fold; do
         # `set -e` (run 47972620851 wrote 2 rows of 41 that way), so it falls back to mdpi and says so in the row.
         DENN=$DEN; case $DENN in ''|*[!0-9]*) DENN=160; DPSRC="density $DEN unreadable, assumed 160" ;; *) DPSRC="density $DEN" ;; esac
         dp=$(( TT*160/DENN ))
-        if [ "$dp" -gt 88 ]; then
-          r=FAIL; f="terminal-open chrome is ${dp}dp (terminal starts at y=$TT of ${CH}px, $DPSRC; target <= 88dp); $f"
+        if [ "$dp" -gt "$CHROME_BUDGET_DP" ]; then
+          r=FAIL; f="terminal-open chrome is ${dp}dp (terminal starts at y=$TT of ${CH}px, $DPSRC; target <= ${CHROME_BUDGET_DP}dp); $f"
         else
-          note="terminal-open chrome ${dp}dp (y=$TT of ${CH}px, $DPSRC, target <= 88dp)"
+          note="terminal-open chrome ${dp}dp (y=$TT of ${CH}px, $DPSRC, target <= ${CHROME_BUDGET_DP}dp)"
         fi
       else
         # WHICH FAILURE IS IT? An overlay can swallow the chord that opens the terminal, or the terminal can open
