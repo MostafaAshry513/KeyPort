@@ -12,6 +12,12 @@ on:
         description: Required successful Build debug APK workflow run ID to test
         required: true
         default: ''
+      # Same rule as qa-multi and the matrix: a harness branch verifies a build of another commit, and has to say
+      # which product commit that is. Empty means this run's own commit, which is the strict default.
+      product_sha:
+        description: Product commit this run is about (empty = this run's own commit)
+        default: ''
+        type: string
 
 jobs:
   # EVERY MEMBER HAS PASSED ONCE ON ITS OWN. IM-OVERLAY joined this gate at 6c9a77c and its first ever execution was
@@ -47,8 +53,14 @@ jobs:
           script: |
             const runId = Number(context.payload.inputs.build_run_id);
             if (!runId) throw new Error('build_run_id is required');
-            const build = (await github.rest.actions.getWorkflowRun({
-              owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
+            // A value that names no run used to come back as a raw 404 with nothing saying which input was wrong.
+            let build;
+            try {
+              build = (await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner, repo: context.repo.repo, run_id: runId })).data;
+            } catch (e) {
+              throw new Error(`build_run_id ${runId} is not a workflow run in this repo (HTTP ${e.status})`);
+            }
             core.exportVariable('BUILD_SHA', build.head_sha || '');
             core.exportVariable('BUILD_NAME', build.name || '');
             core.exportVariable('BUILD_BRANCH', build.head_branch || '');
@@ -56,7 +68,7 @@ jobs:
       - name: The APK build is the commit this gate runs
         run: |
           python3 tools/qa/build_guard.py --self-test
-          python3 tools/qa/build_guard.py --ref-sha "$GITHUB_SHA" --build-run "${{ inputs.build_run_id }}" \
+          python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" --build-run "${{ inputs.build_run_id }}" \
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
 
   rows:
