@@ -444,12 +444,15 @@ FAIL (expect 0)", "PASS count 1 (expect 1)", "a missing line is a FAIL" - so a t
 table. Counting rows is not it either: a merged document can carry the same row twice, so a flat row count read 186
 there.
 
-`tools/qa/aggregate_counts.py` prints the table's totals, derives the same four row columns from each job's own
+`tools/qa/aggregate_counts.py` prints the table's totals, derives the same five row columns from each job's own
 results.md through `ledger_collect.parse_rows` (the parser the aggregate's rows come from, so there is one rule for
 what a row is), and exits red when a job's ledger disagrees or a job the table counts has no ledger. Its self-test
 holds the three shapes that beat the token count, and it goes red when its own column read is sabotaged - otherwise it
-is decoration. NO-CONTROL and ALLOW are printed and not cross-checked, because they are the aggregate's bookkeeping:
-on that gate it counts bracket_rows.sh NO-CONTROL 1 and that job's ledger has no such row and not even the word.
+is decoration. NO-CONTROL and NO-SIGNAL are counted from their own markers on MANUAL rows and cross-checked like the
+row columns above, because both are subsets of MANUAL that were once invisible: on that gate the table said NO-CONTROL
+4 where the ledgers said 3, because the column counted either marker. ALLOW alone is printed and not cross-checked - it
+counts the scripts' own `# no-signal allowed:` declarations, which no ledger carries, so a checker that guessed at it
+would be inventing a rule.
 
 This is the same family as the row-level findings in sections 1, 14 and 17: a row that cannot fail, a verdict that
 cannot tell its two states apart, and a total that cannot be traced to a column all read as evidence while measuring
