@@ -8,6 +8,8 @@
 # the guest in Project mode, G4 guest keys drive the host screen.
 APK=$1; OUT=${2:-guest-out}; PKG=app.keyport.ide; HOST=emulator-5554; GUEST=emulator-5556
 mkdir -p "$OUT"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| ID | Check | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0
 r() { [ "$3" = FAIL ] && fails=$((fails+1)); echo "| $1 | $2 | $3 | $4 |" >> "$OUT/results.md"; echo "$1 $3 $4"; }

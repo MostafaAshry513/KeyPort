@@ -15,6 +15,8 @@
 APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
 $ADB logcat -c

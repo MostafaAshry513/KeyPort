@@ -4,6 +4,8 @@
 #   arabic_ime_probe.sh app-debug.apk outdir
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 adb wait-for-device
 {
 echo "# Arabic IME probe"

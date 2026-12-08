@@ -6,6 +6,7 @@
 # waits for the condition it asserts). A row now costs the time the app actually needs, not a guess.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 adb logcat -c
@@ -115,10 +116,13 @@ adb shell settings put global window_animation_scale 0; adb shell settings put g
 # dump after it showed the dialog again. Suppressed as setup; a real app ANR is still caught, because crashed() reads
 # "ANR in $PKG" from logcat and never looks for the dialog.
 HED=""
-hed_ensure() { # read it, set it if it is not there, read it again: a setting nobody checks is a setting nobody has
-  local v; v=$(adb shell settings get global hide_error_dialogs 2>/dev/null | tr -d '\r')
-  [ "$v" = 1 ] || { adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1; v=$(adb shell settings get global hide_error_dialogs 2>/dev/null | tr -d '\r'); }
-  HED=$v; [ "$v" = 1 ]
+# The suppression itself lives in lib/anr.inc.sh, one copy for every script: a setting nobody reads back is a setting
+# nobody has, and three copies of the read-back is how the pacing bug happened. This keeps the name the rows call.
+hed_ensure() { # read it, set it if it is not there, read it again, and say whether a dialog was on screen
+  local ok=0
+  anr_suppress "$OUT" refocus || ok=1
+  HED=$(adb shell settings get global hide_error_dialogs 2>/dev/null | tr -d '\r')
+  [ "$ok" = 0 ] && [ "$HED" = 1 ]
 }
 hed_ensure || true
 echo "hide_error_dialogs reads '${HED:-unset}' after setup (expect 1; pty_rows.sh:55-58 uses the same setting for this dialog)" >> "$OUT/results.md"

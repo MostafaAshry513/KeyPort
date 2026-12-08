@@ -12,6 +12,8 @@
 APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:-0}; BUILD=${6:-unknown}; PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 # A result that cannot name its build is not evidence. Until 2026-12-08 a matrix artifact held no build id at all: the
 # only record of which APK a cell measured was the dispatch call, so run 47963929913's landscape reds could not even be
 # attributed to a build from their own files. The build run id comes in as the sixth argument and leads results.md.

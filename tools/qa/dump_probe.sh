@@ -32,6 +32,8 @@ if [ "$PLAN" = 1 ]; then
   exit 0
 fi
 mkdir -p "$OUT"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 . "$(dirname "$0")/lib/dump.inc.sh"
 DUMP_TRIES=1     # the probe wants the first attempt's outcome, not a retried success
 DUMP_SETTLE=0

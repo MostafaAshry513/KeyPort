@@ -102,6 +102,9 @@ CHECKS = [
         'python3 tools/qa/aggregate_expected_check.py'), {}),
     ('a build run that is not this commit is refused', bash(
         'python3 tools/qa/build_guard.py --self-test'), {}),
+    ('every script that starts the app suppresses the ANR dialog', bash(
+        'python3 tools/qa/anr_setup_check.py --self-test\n'
+        'python3 tools/qa/anr_setup_check.py'), {}),
 ]
 
 

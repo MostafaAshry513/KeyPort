@@ -31,6 +31,8 @@ APK_A=$1; APK_B=$2; OUT=${3:-scale-out}; PKG=app.keyport.ide
 SIDES=${SIDES:-after}; SPECS=${SPECS:-small:1}; POLLS=${POLLS:-240}   # probe defaults: one sample, one size, ~4x the poll budget
 . "$(dirname "$0")/lib_cell.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"; : > "$OUT/samples.tsv"
+. "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+anr_suppress "$OUT" setup || true
 printf '| Step | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 CTRL=113; SHIFT=59
 declare -A K=([v]=50 [esc]=111 [end]=123)
