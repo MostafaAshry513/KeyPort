@@ -71,7 +71,9 @@ def code_position(line, pos):
                 q = None
         elif c in ("'", '"'):
             q = c
-        elif c == '#':
+        elif c == '#' and (i == 0 or line[i - 1] in ' \t;&|()'):
+            # A '#' where a word can start opens a comment; inside a word it is data (`${g#*x}`, `$#`). The old
+            # test stopped at every '#' and called the rest of the line commented out.
             return False
         i += 1
     return q is None
