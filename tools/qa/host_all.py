@@ -68,6 +68,8 @@ CHECKS = [
     ('no verdict runs a command substitution as a command', bash(
         'python3 tools/qa/verdict_expr_check.py --self-test\n'
         'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
+    ('no-signal allowances are declared by id and in date', bash(
+        'python3 tools/qa/allowance_check.py --self-test'), {}),
     ('palette chords have a receiver', bash(
         'python3 tools/qa/palette_chord_check.py --self-test\n'
         'python3 tools/qa/palette_chord_check.py'), {}),
