@@ -2,6 +2,9 @@
 # KeyPort palette + rail Settings rows (kp-pal-rail-settings): a palette open when the rail Settings is tapped must not stay open behind Settings.
 # v3: the palette-open row derives its tap from the dump instead of a constant. A fixed tap lands on a palette row
 # (the palette column spans the rail down to a 21px strip), which is what made the first version read a close-document toast.
+# v4: PALRAIL-IME411 measures the rail with the keyboard up, which is where the landscape defect lives; PALRAIL-ESC
+# declares the premise its tap needs and reports NO-SIGNAL where the premise does not hold; PALRAIL-CTRL reads its
+# baseline column with the keyboard down, because with the keyboard up the status line is not drawn at all.
 # Usage: pal_rail_rows.sh app-debug.apk outdir
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
@@ -43,6 +46,29 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing and
+  # says so in the Result column rather than in a note beside a verdict: a note is invisible to every count that
+  # reads this table. Never a PASS, never a verdict on the feature.
+  local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+railprobe() { # dump basename -> "N winh items": how many of the rail's six labels are drawn in the rail column
+  # (x0<160, which is what separates them from the menu bar's own Settings/Search/Run/Git), the app window's usable
+  # bottom edge (the code editor's y2: with the IME up the window ends there), and each label's origin.
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+names={'Files','Search','Git','Run','Devices','Settings'}
+x=open(sys.argv[1],errors='ignore').read(); rail=[]; winh=0
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    t=re.search(r' text="([^"]*)"',n); c=re.search(r'class="([^"]*)"',n)
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not b: continue
+    a=list(map(int,b.groups()))
+    if c and c.group(1)=='io.github.rosemoe.sora.widget.CodeEditor': winh=a[3]
+    if t and t.group(1) in names and a[0]<160: rail.append((t.group(1),a))
+print(len(rail), winh, ','.join('%s@%d,%d'%(n,a[0],a[1]) for n,a in rail) or 'none')
+PYX
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
@@ -91,8 +117,8 @@ pal_open()  { local f=po$RANDOM; dump $f >/dev/null; grep -q 'File: Save' "$OUT/
 # bounds are layout bounds and ignore what is drawn on top of them); exposedW = min(right edge, left edge of the
 # palette's rows) - left edge, taken from the same dump, so it is how much of the target the palette does not cover.
 # The tap goes to the middle of the exposed strip. Empty when the label is not in the dump.
-railset() {
-  local f=rs$RANDOM
+railset() { # [$1 = dump basename]
+  local f=${1:-rs$RANDOM}
   dump $f >/dev/null
   python3 - "$OUT/$f.xml" <<'PYX'
 import re,sys
@@ -132,8 +158,13 @@ geo start   # the rows assume portrait: record the geometry they ran in
 # PALRAIL-CTRL: control - rail Settings (no palette) -> Esc -> typed text lands in the editor (the rail tap and Esc work at all)
 ctrl n; sleep 2      # a fresh install shows the Welcome tab, which has no caret: open an empty editable doc first
 adb shell input tap 400 600; sleep 1; txt w; sleep 1      # warmup keystroke: the first input after a fresh start can be dropped; the row measures the next two
-C0=$(col c0)
+# THE BASELINE IS READ WITH THE KEYBOARD DOWN, and that is a fix, not a preference. Run 47992385320 read it with the
+# keyboard up at 914x411dp: the app window ended at 426px, the status line is below that edge and was not drawn at
+# all, so the baseline was empty and the "+2" could not be evaluated ("Col  -> 4"). The typing landed exactly as
+# claimed; only the reading it was compared against was missing. The row's subject is typing landing after the rail
+# tap and Esc, so the baseline is read where the status line exists.
 IMEOK=yes; ime_down || IMEOK=no
+C0=$(col c0)
 RC=$(railset); read -r CX CY CW CE <<< "$(echo "$RC" | sed -n 1p)"; RDIAG=$(echo "$RC" | sed -n 2p)
 # No fallback coordinate. The old one was `input tap 60 915`, a portrait constant that lands nowhere in a 1080-tall
 # landscape window; a target that cannot be derived is reported as such, with the reason, instead of guessed.
@@ -143,6 +174,8 @@ adb shell input keyevent 111; sleep 2
 texts c2 >/dev/null; S2=$(grep -c 'Close settings' "$OUT/c2.xml")
 txt zq; sleep 1; C1=$(col c3)
 res PALRAIL-CTRL "control: rail Settings, tap derived from the dump (target ${CX:-none},${CY:-none}, layout width ${CW:-?}, exposed ${CE:-?}; $RDIAG; keyboard put down first: $IMEOK) opens the panel (Close settings nodes $S1, expect 1+), Esc closes it ($S2, expect 0), typed 'zq' lands in the editor (Col $C0 -> $C1, expect +2)" $([ "${S1:-0}" -ge 1 ] && [ "${S2:-1}" = 0 ] && [ -n "$C0" ] && [ "$C1" = $((C0+2)) ] && echo 1 || echo 0) "palrail-ctrl-settings.png c1.xml c2.xml"
+# no-signal allowed: PALRAIL-ESC - the rail Settings node it taps does not exist while the IME has clipped the rail,
+# and at that window there is no strip of it to tap; the row states the rail items and the window it measured instead
 # PALRAIL-ESC (portrait, dump-derived tap): the rail Settings tapped while the palette is open must close the
 # palette and open Settings, and Esc must leave the keyboard on the editor.
 # Portrait is the layout that matters and the rail IS reachable there: the palette column covers it except a 21px
@@ -156,9 +189,17 @@ adb shell input tap 400 600; sleep 1; txt w; sleep 1      # editor focused, firs
 cshift p; sleep 2; shot palrail-palette-open2
 P0=$(pal_open && echo yes || echo no)
 IME_STATE=$(ime_state)
-RS=$(railset); read -r TX TY RW RE <<< "$(echo "$RS" | sed -n 1p)"; EDIAG=$(echo "$RS" | sed -n 2p)
+RS=$(railset escd); read -r TX TY RW RE <<< "$(echo "$RS" | sed -n 1p)"; EDIAG=$(echo "$RS" | sed -n 2p)
 if [ -z "$TX" ]; then
-  res PALRAIL-ESC "palette open ($P0, expect yes): no tap target could be derived - $EDIAG (keyboard $IME_STATE)" 0 "palrail-palette-open2.png"
+  # THE PREMISE, DECLARED RATHER THAN ASSUMED: this row taps a rail Settings node that the open palette leaves
+  # reachable, so it needs one to exist inside the rail column (x<160) with some of it exposed past the palette's
+  # left edge. At the emulator's own geometry that holds: 411x914dp portrait, a 21px strip of the rail past the
+  # palette, Close settings nodes 1 in runs 47250568837 and 47250581286. At 914x411dp with the IME up it does not:
+  # the window ends at 426px, the rail is clipped to its first two items and there is no rail Settings node to tap
+  # (run 47992385320: 1 Settings node in the dump, the menu bar's at 251,91). A verdict there would be a verdict on
+  # a premise that is not met, so the row reports what it measured.
+  read -r NE WE LE <<< "$(railprobe escd)"
+  resn PALRAIL-ESC "palette open ($P0, expect yes) at a ${WE}px window with the keyboard $IME_STATE: no rail Settings node exists to tap, so the tap this row measures was not performed - $EDIAG; rail items drawn: $NE of 6 ($LE)" "palrail-palette-open2.png escd.xml"
 else
   adb shell input tap "$TX" "$TY"; sleep 2; shot palrail-after-rail2
   P1=$(pal_open && echo yes || echo no)
@@ -170,6 +211,26 @@ else
   P3=$(pal_open && echo yes || echo no)
   IME=$(adb shell dumpsys input_method | grep -q 'mInputShown=true' && echo yes || echo no)
   res PALRAIL-ESC "palette open ($P0, expect yes), rail Settings target layout width $RW px, exposed past the palette $RE px (both recorded, tapped at $TX,$TY, the middle of the exposed strip) -> tap reaches the rail and opens Settings (nodes $S1, expect 1+) and the palette is gone (palette present $P1, expect no) -> Esc: Settings closed ($S2, expect 0), palette still gone ($P2, expect no) -> typed 'yy' lands in the editor (Col $C2 -> $C3, expect +2; palette after typing: $P3, expect no); IME after: $IME (recorded)" $([ "$P0" = yes ] && [ "${S1:-0}" -ge 1 ] && [ "$P1" = no ] && [ "${S2:-1}" = 0 ] && [ "$P2" = no ] && [ -n "$C2" ] && [ "$C3" = $((C2+2)) ] && [ "$P3" = no ] && echo 1 || echo 0) "palrail-palette-open2.png palrail-after-rail2.png palrail-after-esc2.png r1.xml r2.xml"
+fi
+
+# PALRAIL-IME411: THE LANDSCAPE DEFECT, MEASURED RATHER THAN DESCRIBED. With the soft keyboard up and no overlay
+# open, is the whole activity rail drawn at this window? At 914x411dp the app window ends at 426px and only Files and
+# Search are laid out: Run, Devices and Settings are not drawn at all (run 47990693685, palrail-ctrl-settings.png).
+# The rail's container is an android.widget.ScrollView, so whether the hidden items are reachable by scrolling is a
+# second question, and this row measures that too with a swipe inside the rail column instead of asserting it either
+# way. This is an app/ defect: it is NOT fixed on this branch, and the row exists so the finding is in the tree.
+adb shell input tap 400 600; sleep 1; txt w; sleep 1
+IME1=$(ime_state)
+read -r N0 W0 L0 <<< "$(railprobe im0)"
+if [ "${W0:-0}" -gt 200 ]; then adb shell input swipe 60 $((W0-60)) 60 $((W0/3)) 200; sleep 1; fi
+read -r N1 W1 L1 <<< "$(railprobe im1)"
+if [ "${W0:-0}" -gt 200 ]; then adb shell input swipe 60 $((W0/3)) 60 $((W0-60)) 200; sleep 1; fi
+if [ "${N0:-0}" -ge 6 ]; then
+  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, every rail item is drawn at a ${W0}px window (items: $L0), so nothing is hidden behind the keyboard at this geometry" 1 "im0.xml im1.xml"
+elif echo "$L1" | grep -q 'Settings@'; then
+  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, only $N0 of 6 rail items are drawn at a ${W0}px window ($L0); a swipe inside the rail column brings Settings into the column ($N1 of 6: $L1), so Run, Devices and Settings are reachable only by scrolling the rail, not by tapping what is on screen" 0 "im0.xml im1.xml"
+else
+  res PALRAIL-IME411 "with the keyboard $IME1 and no overlay, only $N0 of 6 rail items are drawn at a ${W0}px window ($L0), and after a swipe inside the rail column Settings is still not in the column ($N1 of 6: $L1): Run, Devices and Settings are not reachable at this window" 0 "im0.xml im1.xml"
 fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
