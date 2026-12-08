@@ -62,7 +62,10 @@ screen_setup() {
     land360)     adb shell wm size 1604x720; adb shell wm density 320; adb shell wm user-rotation lock 0 >/dev/null 2>&1; adb shell settings put system user_rotation 0 ;;
     unfolded)    adb shell wm size 1812x2176; adb shell wm density 420; adb shell settings put system user_rotation 0 ;;
   esac; sleep 3
-  echo "requested=$SCREEN display=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1) rotation=$(adb shell settings get system user_rotation | tr -d '\r')" | tee -a "$OUT/header.txt"; }
+  # The chrome above the terminal is a pixel count; whether it is too much depends on the screen, so the row reports
+  # it in dp as well. Density is fixed per screen, so it is read once here rather than per row.
+  DEN=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
+  echo "requested=$SCREEN display=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1) rotation=$(adb shell settings get system user_rotation | tr -d '\r') density=${DEN:-unknown}" | tee -a "$OUT/header.txt"; }
 fresh() { adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col|Start typing' "$OUT/boot.xml" && break; done; sleep 2; }
@@ -100,6 +103,7 @@ while read -r -u 3 sb doc term split ovl fold; do
   fresh; apply $sb $doc $term $split $ovl $fold
   dump "$id"; shot "$id"
   f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" $([ "$ovl" != none ] && echo --no-overlap) | grep -v '^$' | tr '\n' ';')
+  note=
   r=PASS
   alive || { r=FAIL; f="app not running; $f"; }
   crashed && { r=FAIL; f="crash/ANR in logcat; $f"; }
@@ -115,9 +119,24 @@ while read -r -u 3 sb doc term split ovl fold; do
     if [ "$term" != none ]; then
       read -r CW CH <<<"$(pngwh "$OUT/$id.png")"
       TT=$(termtop "$OUT/$id.xml")
-      if [ "${TT:-0}" -gt 0 ] && [ "${CH:-0}" -gt 0 ]; then
-        pct=$(( TT*100/CH ))
-        [ "$pct" -gt 22 ] && { r=FAIL; f="terminal-open chrome takes $pct% of the ${CH}px height (target <= 22%): the terminal starts at y=$TT; $f"; }
+      # THE SETTINGS PAGE COVERS THE CONTENT VIEW BY DESIGN. GAP-SETTINGS-FULLSCREEN requires it to cover the window
+      # and passes 16 of 16 pixel samples, so with it up the terminal header cannot be in the dump. This block used to
+      # call that "terminal did not open" and FAIL: twelve false FAILs per matrix run on behaviour we ship on purpose
+      # (run 47968831663 and 47968840614, 12 of 12 rows with overlay=settings and a terminal). A row that cannot see
+      # its subject says what it saw instead: the page is up, so the terminal chrome is not measurable here.
+      if [ "$ovl" = settings ]; then
+        if grep -q 'text="Theme"' "$OUT/$id.xml"; then
+          note="overlay=settings covers the content view (settings page nodes present), so the terminal chrome is not measurable in this case"
+        else
+          r=FAIL; f="the Settings page was expected to cover the window and its Theme row is not in the dump; $f"
+        fi
+      elif [ "${TT:-0}" -gt 0 ] && [ "${CH:-0}" -gt 0 ]; then
+        pct=$(( TT*100/CH )); dp=$(( TT*160/(DEN:-160) ))
+        if [ "$pct" -gt 22 ]; then
+          r=FAIL; f="terminal-open chrome takes $pct% of the ${CH}px height (target <= 22%): the terminal starts at y=$TT = ${dp}dp at density $DEN; $f"
+        else
+          note="terminal-open chrome ${TT}px = ${dp}dp at density $DEN, ${pct}% of the ${CH}px height"
+        fi
       else r=FAIL; f="terminal header not found while term=$term (terminal did not open); $f"; fi
     fi ;;
   esac
@@ -128,7 +147,8 @@ while read -r -u 3 sb doc term split ovl fold; do
   # the menu bar and a tab must be present when nothing is meant to cover them (no overlay, no terminal-only squeeze)
   if [ "$ovl" = none ] && ! grep -q 'text="File"' "$OUT/$id.xml"; then r=FAIL; f="menu bar item File missing (covered or not drawn); $f"; fi
   [ "$r" = FAIL ] && fails=$((fails+1))
-  echo "| $id | $state | $r | ${f:-clean} | $id.png |" >> "$OUT/results.md"; echo "$id $r $state ${f}"
+  ev=${f:-clean}; [ -n "${note:-}" ] && ev="$ev; $note"
+  echo "| $id | $state | $r | $ev | $id.png |" >> "$OUT/results.md"; echo "$id $r $state $ev"
   cleanup
 done 3< "$OUT/cases.txt"
 
