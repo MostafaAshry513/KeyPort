@@ -431,10 +431,10 @@ when it is stale.
 | PALRAIL-CTRL | pal_rail_rows.sh | 176 | control | - | S1 |
 | PALRAIL-ESC | pal_rail_rows.sh | 202 | manual | - | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 213 | asserting | - | S1 |
-| PALRAIL-IME411 | pal_rail_rows.sh | 235 | asserting | - | W0 |
-| PALRAIL-IME411 | pal_rail_rows.sh | 237 | asserting | - | N0 |
-| PALRAIL-IME411 | pal_rail_rows.sh | 239 | asserting | - | N0 |
-| PALRAIL-IME411 | pal_rail_rows.sh | 241 | asserting | - | N0 |
+| PALRAIL-IME411 | pal_rail_rows.sh | 240 | manual | - | W0 |
+| PALRAIL-IME411 | pal_rail_rows.sh | 242 | asserting | - | N0 |
+| PALRAIL-IME411 | pal_rail_rows.sh | 246 | asserting | - | N0 |
+| PALRAIL-IME411 | pal_rail_rows.sh | 249 | asserting | - | N0 |
 | PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 195 | asserting | - | - |
 | PANEL-ENTRY | r11a_hunk_rows.sh | 166 | asserting | - | - |
 | PANEL-ROUTE | r11a_hunk_rows.sh | 174 | asserting | - | - |
