@@ -94,6 +94,16 @@ def check(script_path, results_path, today=None):
     """(problems, notes). An empty problems list is the only green."""
     today = today or datetime.date.today()
     problems, notes = [], []
+    # A JUDGE THAT CANNOT READ ITS SUBJECT HAS TO SAY SO, BY NAME. The gate hands this script the file each pinned job
+    # runs, and for apk-static that file is inline in the workflow, so `--script tools/qa/apk-static` reached open()
+    # and came back as a FileNotFoundError traceback with no `allowance_check: ` line in it. The aggregate greps for
+    # that prefix to build the row's verdict, so the row printed "allowance_check failed" - a red that named neither
+    # the missing subject nor the fact that no row had been checked at all. That was the whole difference between a
+    # green gate and a red one on 48150594374.
+    for label, path in (('script', script_path), ('ledger', results_path)):
+        if not os.path.isfile(path):
+            return ['cannot read the %s it was handed: %s does not exist, so nothing here was checked - this is a '
+                    'subject problem in the caller, not a verdict on a row' % (label, path)], notes
     decls, unexplained = declarations(script_path)
     declared = {d for d, _reason in decls}
     reasons = dict(decls)
@@ -253,6 +263,25 @@ def self_test():
                 fails += 1
                 for p in problems:
                     print('    %s' % p)
+    # A JUDGE WITH NO SUBJECT MUST NAME IT. This is the case the gate hit: the subject did not exist, python raised,
+    # and the row printed a generic failure. It exits 1 either way - the point is that the line it prints starts with
+    # `allowance_check: ` and says which path it could not read, so the aggregate can put that in the row.
+    import io
+    from contextlib import redirect_stdout
+    probe = os.path.join(d, 'probe_results.md')
+    with open(probe, 'w', encoding='utf-8') as f:
+        f.write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n| X | f | PASS | ok |\n')
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        rc = main(['--script', os.path.join(d, 'no-such-script.sh'), '--results', probe])
+    out = buf.getvalue()
+    named = rc == 1 and any(l.startswith('allowance_check: ') and 'no-such-script.sh' in l for l in out.splitlines())
+    print('%-58s %s (exit %d, want 1)  %s'
+          % ('subject that does not exist names itself', 'ok' if named else 'WRONG', rc,
+             'the traceback case: a red that could not say what it was'))
+    if not named:
+        fails += 1
+        print('    output was: %r' % out)
     # PARITY: the leg's reader and this one have to accept and refuse the same three lines. They share the parser,
     # and this asserts it, because sharing is the fix and a second copy is how the two drifted apart.
     from control_assert import ALLOWED_RE
@@ -273,7 +302,7 @@ def self_test():
     if fails:
         print('allowance_check self-test: %d case(s) wrong' % fails)
         return 1
-    total = len(SELF_TEST_CASES) + 2 + len(parity)
+    total = len(SELF_TEST_CASES) + 3 + len(parity)
     print('allowance_check self-test: %d of %d cases as expected' % (total, total))
     return 0
 
@@ -289,7 +318,14 @@ def main(argv):
     if not a.script or not a.results:
         print('allowance_check: --script and --results are both required (or --self-test)')
         return 1
-    problems, notes = check(a.script, a.results)
+    try:
+        problems, notes = check(a.script, a.results)
+    except OSError as e:
+        # Belt and braces: check() answers for a missing file, and this catches anything else that cannot be read
+        # (permissions, a directory, a bad encoding) with the same prefix, so no path out of this script prints a
+        # failure the aggregate cannot quote.
+        print('allowance_check: cannot read what it was handed: %s' % e)
+        return 1
     for n in notes:
         print('note: %s' % n)
     for p in problems:
