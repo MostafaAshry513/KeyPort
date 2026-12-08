@@ -94,15 +94,69 @@ HEREDOC = re.compile(r"<<-?\s*'?\"?([A-Za-z_][A-Za-z0-9_]*)'?\"?")
 LEDGER_WRITE = re.compile(r'''["']\|\s''')
 
 
-def emitter_names(lines):
-    """Functions in the script whose body appends to results.md.
+def emitter_names(lines, path=None, _seen=None):
+    """Functions that can write a row: the script's own, plus those of the files it sources.
 
     Braces inside a heredoc (the scripts embed python) are not shell structure, so a heredoc body is skipped
     whole; a one-line function is closed on its own definition line, not by the next `}` anywhere below it.
     """
-    def writes_row(line):
-        return 'results.md' in line and LEDGER_WRITE.search(line) is not None
+    names = _own_emitters(lines)
+    if not path:
+        return names
+    seen = _seen if _seen is not None else set()
+    seen.add(os.path.abspath(path))
+    for inc in _sourced_files(lines, path):
+        if os.path.abspath(inc) in seen:
+            continue
+        try:
+            inc_lines = strip_comments(open(inc, errors='replace').read())
+        except OSError:
+            continue
+        for n in emitter_names(inc_lines, inc, seen):
+            if n not in names:
+                names.append(n)
+    return names
 
+
+# A script's rows are usually declared through a helper it sources: bracket_rows.sh and arabic_ime_rows.sh define no
+# emitter of their own, and every row they write goes through one that lives in an include. A reader that reads only
+# the script's own body finds no emitter there at all - so the index carried none of those rows, and the population
+# check could only say "declared by nothing" while the ledger held 26 of them. The set follows what the script
+# sources, by the file name it names, looked for beside the script and in its lib/.
+# The whole remainder of the line, not just the first quoted run: `. "$(dirname "$0")/lib/anr.inc.sh"` nests one
+# quote inside another, and a pattern that stopped at the inner quote resolved the include to `$(dirname `.
+INCLUDE = re.compile(r'^\s*(?:\.|source)\s+(\S.*)$')
+# Unanchored: the include usually ends in a closing quote (`. "$(dirname "$0")/lib/anr.inc.sh"`), and an anchored
+# pattern found no file in a line that names one plainly.
+SH_TAIL = re.compile(r'([A-Za-z0-9_.-]+\.sh)')
+
+
+def _sourced_files(lines, path):
+    """The files this script sources that exist on disk, resolved by basename beside it and in its lib/."""
+    base = os.path.dirname(os.path.abspath(path))
+    out = []
+    for line in lines:
+        m = INCLUDE.match(line)
+        if not m:
+            continue
+        tails = SH_TAIL.findall(m.group(1))
+        if not tails:
+            continue
+        name = tails[-1]
+        for cand in (os.path.join(base, name), os.path.join(base, 'lib', name)):
+            if os.path.isfile(cand):
+                out.append(cand)
+                break
+    return out
+
+
+def writes_row(line):
+    """True when this line appends a row - a quoted pipe then a cell - to results.md."""
+    return 'results.md' in line and LEDGER_WRITE.search(line) is not None
+
+
+def _own_emitters(lines):
+    """Functions defined in these lines whose body appends a row to results.md."""
     names, cur, depth, body, heredoc = [], None, 0, [], None
     for line in lines:
         if heredoc:
@@ -294,9 +348,16 @@ def check(script, results):
     with open(script, errors='ignore') as f:
         raw = f.read()
     lines = strip_comments(raw)
-    emitters = emitter_names(lines)
+    emitters = emitter_names(lines, script)
     if not emitters:
-        return ['no emitter function found: no function in %s appends to results.md' % script], 0, 0, [], []
+        # A script that writes rows through no function at all - a raw echo, or an emitter it only has at run time -
+        # used to stop at this one message, which hid the rows behind it: the ledger could carry twenty-six and the
+        # check reported "0 emitted". The rows it wrote are named instead, one defect each, so the population it
+        # could not explain is the population it prints.
+        emitted = ledger_ids(results)
+        defects = ['no emitter function found: no function in %s appends to results.md' % script]
+        defects += ['emitted, not declared (something other than a declaration wrote it): %s' % i for i in emitted]
+        return defects, 0, len(emitted), [], []
     declared, dynamic = declared_ids(lines, emitters)
     emitted = ledger_ids(results)
     dset, eset = set(declared), set(emitted)
@@ -374,6 +435,49 @@ res "$DYN" "not a literal id"
         cases.append((ok, label, defects, nd, ne, dyn))
 
     base_ledger = head + '| A1 | f | PASS | e |\n| A3 | f | MANUAL | e |\n| A1f | f | PASS | e |\n'
+
+    # THE FORWARDING WRAPPER, and the raw echo beside it. qa_touch.sh's resl only forwarded to res/resn for seven rows
+    # (LINK2-LINK7, LINK10), so it declared nothing any reader could see while the ledger carried all seven: the index
+    # held 67 of the script's 75 rows and W14's "qa_touch:ok" certified the gap. TV0 was a raw echo, the same hole with
+    # a different shape. These five cases are the control on that bug: the two shapes that hid rows must red, the
+    # shape that replaced them must not, and an emitter that lives in a sourced include must be found.
+    def run_decl(text, ledger, label, expect_defects, expect_ids=(), include=None):
+        d = tempfile.mkdtemp()
+        sp, rp = os.path.join(d, 'rows.sh'), os.path.join(d, 'results.md')
+        open(sp, 'w').write(text)
+        open(rp, 'w').write(ledger)
+        if include:
+            os.makedirs(os.path.join(d, 'lib'), exist_ok=True)
+            open(os.path.join(d, 'lib', 'emit.inc.sh'), 'w').write(include)
+        defects, nd, ne, dyn, cond = check(sp, rp)
+        text_of = ' '.join(map(str, defects))
+        ok = len(defects) == expect_defects and all(i in text_of for i in expect_ids)
+        cases.append((ok, label, defects, nd, ne, dyn))
+
+    forward = """#!/usr/bin/env bash
+res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+resn() { echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; }
+resl() { if [ "$3" = 1 ]; then res "$@"; else resn "$1" "$2 (needs a linked second device)" 0 "$4"; fi; }
+resl L2 "f" 0 "e"
+"""
+    run_decl(forward, head + '| L2 | f | MANUAL | NO-SIGNAL: e |\n',
+             'a row written through a forwarding wrapper is emitted but not declared - the shape that hid qa_touch row LINK2',
+             1, ('L2',))
+    own = """#!/usr/bin/env bash
+resl() { if [ "$3" = 1 ]; then echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; else echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; fi; }
+resl L2 "f" 0 "e"
+"""
+    run_decl(own, head + '| L2 | f | MANUAL | NO-SIGNAL: e |\n',
+             'the same row written by the emitter itself is declared - the shape that replaced it', 0)
+    run_decl('#!/usr/bin/env bash\necho "| TV0 | f | PASS | e |" >> "$OUT/results.md"\n',
+             head + '| TV0 | f | PASS | e |\n',
+             'a row written by a raw echo is emitted but not declared - the shape that hid qa_touch row TV0', 2, ('TV0',))
+    run_decl('#!/usr/bin/env bash\n. "$(dirname "$0")/lib/emit.inc.sh"\nres L2 "f" 0 "e"\n',
+             head + '| L2 | f | MANUAL | NO-SIGNAL: e |\n',
+             'an emitter defined in a sourced include declares its call site (bracket_rows.sh and arabic_ime_rows.sh have no emitter of their own)',
+             0, (), include='res() { echo "| $1 | x | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; }\n')
+    run_decl('#!/usr/bin/env bash\nres L2 "f" 0 "e"\n', head + '| L2 | f | MANUAL | NO-SIGNAL: e |\n',
+             'the same call site with the include removed is a call to nothing, so the row it writes is undeclared', 2, ('L2',))
     run_text(cond_fixture, base_ledger,
              'a conditional row that did not run is counted, not a defect', 0)
     run_text(cond_fixture, base_ledger + '| A2 | f | NO-SIGNAL | nothing was measured |\n',
