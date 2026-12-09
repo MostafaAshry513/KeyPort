@@ -16,11 +16,9 @@ qa_touch_land.sh
 qa_touch_port.sh
 r11a_hunk_control_rows.sh
 r11a_hunk_rows.sh
-r12_kotlin_rows.sh
 stack_restore_rows.sh
 term_chords_rows.sh
 term_probe_rows.sh
-ts_rows.sh
 viewer_fit.sh
 # Found the moment the reachability check stopped counting comments as invocations. Each of these
 # was "reachable" only because some other file said its name in a comment; nothing runs them. They
