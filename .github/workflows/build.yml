@@ -415,7 +415,7 @@ jobs:
           # the status line's name for a document as strings because the device row can only see the rendered line.
           # Population: main's numbers are the ones this file already states, and the eight is the @Test count in
           # app/src/test/kotlin/app/keyport/ide/LanguageNameTest.kt. The first build on this tree is the check on both.
-          EXPECTED_CLASSES = 81
+          EXPECTED_CLASSES = 82
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 468 IS MEASURED TOO, by the same run: it reported 468 tests. The number this line carried
           # before the rebase, 465, was derived as 460 plus the five methods HotMetaEncTest declared, and it went stale
