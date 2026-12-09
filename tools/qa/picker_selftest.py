@@ -38,7 +38,7 @@ INC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "dump.inc.
 
 FUNCS = ["txt", "key", "ctrl", "tap_text", "tapt", "saf_name_re", "saf_scroll_tap", "saf_search_tap",
          "saf_reach", "chooser_answer", "saf_open", "saf_opened", "saf_open_row", "ck_text", "ck_drawer",
-         "ck_crumb", "edge_drawer", "walk_tap", "folder_walk", "folder_why"]
+         "ck_crumb", "edge_drawer", "walk_tap", "folder_walk", "folder_why", "folder_use", "folder_search"]
 
 FAKE = r'''#!/usr/bin/env python3
 # fake adb for picker_selftest: a screen machine, so a tap only moves the screen when the screen really carries that node.
@@ -89,6 +89,11 @@ argv = sys.argv[1:]
 if argv[:1] == ["shell"]:
     a = argv[1:]
     head = a[0] if a else ""
+    if head.startswith("input "):
+        # txt() sends `input text 'x'` as ONE shell argument, so every text_input transition in these cases was dead code:
+        # the fake read the whole string as a subcommand and typed nothing. Split it the way the device shell would.
+        a = head.split(None, 2) + a[1:]
+        head = "input"
     if head == "rm":
         if os.path.exists(dev):
             os.remove(dev)
@@ -241,6 +246,11 @@ SCREENS = {
     "sfield":  screen(node("", 60, 100, 1020, 200, desc="Search", cls="android.widget.EditText")),
     "sempty":  screen(node("No results", 200, 480, 900, 540)),
     "shit":    screen(node("big12.txt", 200, 480, 900, 540)),
+    # the tree picker with a search in its toolbar, for the drawer-free path: the drawer here is the SYSTEM picker's, so
+    # a drawer that will not open must not decide whether the tree is measured at all
+    "startsearch": screen(node("Show roots", 20, 100, 100, 160, desc=True),
+                          node("Search", 980, 100, 1060, 160, desc=True), node("Recent", 200, 400, 800, 460)),
+    "sres":    screen(node("kpproj", 200, 480, 900, 540), node("Recent", 100, 180, 900, 240)),
     # "up" comes FIRST in document order, which is what let one alternation tap it instead of the drawer button
     "startback": screen(node("Navigate up", 20, 100, 100, 160, desc=True), node("Show roots", 900, 100, 1000, 160, desc=True),
                         node("Recent", 200, 400, 800, 460)),
@@ -350,6 +360,36 @@ def main():
             ("rc 1", field(out, "RC") == "1"),
             ("the step is named", field(out, "STOP") == "kpproj"),
             ("USE THIS FOLDER never tapped", "action=use-this-folder" not in acts),
+        ], out, acts))
+
+        # THE DRAWER IS THE SYSTEM PICKER'S, NOT KEYPORT'S. A picker whose drawer will not open still has a search, and
+        # the folder walk reaches kpproj through it - the fallback the file rows have had all along. Run 48225957126 lost
+        # the whole tree to a drawer: five rows reported NO-SIGNAL about it, so this case is the control for that.
+        ssearch = [{"screen": "start", "text": "Show roots", "next": None},
+                   {"screen": "start", "text": "Search", "next": "sfield"},
+                   {"screen": "sfield", "text_input": "kpproj", "next": "sres"},
+                   {"screen": "sres", "text": "kpproj", "next": "kpproj"},
+                   {"screen": "kpproj", "text": "USE THIS FOLDER", "action": "use-this-folder"}]
+        sscr = dict(SCREENS); sscr["start"] = SCREENS["startsearch"]
+        out, acts = run_case(tmp, "drawer_dead_search", walk_body, sscr, ssearch, {})
+        cases.append(("a drawer that will not open is walked around through the picker's search", [
+            ("rc 0", field(out, "RC") == "0"),
+            ("no step named", field(out, "STOP") == ""),
+            ("USE THIS FOLDER tapped once", acts.count("action=use-this-folder") == 1),
+            ("the drawer was tried first", "tap screen=start at=60,130 text='Show roots'" in acts),
+            ("the search was the way in", "tap screen=sres" in acts),
+        ], out, acts))
+
+        sempty_tr = [{"screen": "start", "text": "Show roots", "next": None},
+                     {"screen": "start", "text": "Search", "next": "sfield"},
+                     {"screen": "sfield", "text_input": "kpproj", "next": "sempty"}]
+        out, acts = run_case(tmp, "drawer_dead_search_empty", walk_body, sscr, sempty_tr, {})
+        cases.append(("a search that finds no folder names both attempts instead of only the last", [
+            ("rc 1", field(out, "RC") == "1"),
+            ("USE THIS FOLDER never tapped", "action=use-this-folder" not in acts),
+            ("the drawer attempt is kept", "attempt 1" in field(out, "WHY")),
+            ("the search attempt is kept", "search:" in field(out, "WHY")),
+            ("the stop names the drawer step", field(out, "STOP") == "the roots drawer"),
         ], out, acts))
 
         file_scroll = {"start": {"next": "filetop"}, "filetop": {"next": "filebot"}}
