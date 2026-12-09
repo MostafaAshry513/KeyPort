@@ -405,6 +405,40 @@ else
   res F04-FIND-REQUERY "Ctrl+F on an open find bar selects its query: the next typing replaces it (second query 'kqtwo' in the bar $RQ2, first query 'kqone' still in it $RQA, expect 1 and 0; bar on screen $RQB2)" $([ "${RQ2:-0}" -ge 1 ] && [ "${RQA:-0}" = 0 ] && [ "${RQB2:-0}" -ge 1 ] && echo 1 || echo 0) "bar nodes after the second query: '${RQT:-none}'; first query present before the second chord: $RQ1; s04rq1.xml s04rq2.xml 06d-requery.png"
 fi
 
+# THE WITH-TAB TWINS OF F04-GOTO AND F04-FIND-REQUERY. Run 48301157742's F04DIAG lines show the two rows above type into a
+# window with NO document (openFind doc=null/null docs=0, branch=nodoc), where Ctrl+F wipes the typed text: a product
+# defect, so those two rows stay as they are and stay red until it is fixed. These twins open a tab first (Ctrl+N, the setup
+# F04-REPLACE-ALL already passes on) and ask the same two questions, so a red here is the feature and a green here with
+# the originals red is the nodoc branch alone.
+# The verdicts are functions so the CTL rows can feed them evidence that is WRONG and require a 0: a check that returns 1
+# for the state it should reject cannot tell the states it is meant to tell apart.
+f4tab_goto_ok() { # $1 status after Ctrl+G 2, $2 status before it: moved to Ln 2 from somewhere else
+  [ "$1" != "$2" ] && printf '%s' "$1" | grep -qE '^Ln 2,' && echo 1 || echo 0; }
+f4tab_requery_ok() { # $1 nodes holding the second query, $2 nodes holding the first, $3 bar visible
+  [ "${1:-0}" -ge 1 ] && [ "${2:-0}" = 0 ] && [ "${3:-0}" -ge 1 ] && echo 1 || echo 0; }
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
+texts s06tpre >/dev/null; TW=0; for w in alpha beta; do grep -q "$w" "$OUT/s06tpre.xml" && TW=$((TW+1)); done
+TPRE=$(status s06tpre)
+if [ "$TW" -lt 2 ]; then
+  resn F04-GOTO-TAB "Ctrl+G jumps to line 2 (a tab opened with Ctrl+N first)" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so there was nothing to jump to"
+else
+  ctrl f; sleep 1; txt "alpha"; sleep 1; key esc; sleep 1
+  ctrl g; txt "2"; key enter; sleep 2; shot 06t-goto-tab; TPOST=$(status s06t)
+  res F04-GOTO-TAB "Ctrl+G jumps to line 2 (a tab opened with Ctrl+N first)" $(f4tab_goto_ok "$TPOST" "$TPRE") "status before: '${TPRE:-none}', after Ctrl+F, the query, Esc and Ctrl+G 2: '${TPOST:-none}' (buffer words $TW of 2; s06tpre.xml s06t.xml 06t-goto-tab.png)"
+fi
+res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a caret that did not move and a caret on the wrong line" $([ "$(f4tab_goto_ok 'Ln 3, Col 6' 'Ln 3, Col 6')" = 0 ] && [ "$(f4tab_goto_ok 'Ln 1, Col 1' 'Ln 3, Col 6')" = 0 ] && [ "$(f4tab_goto_ok 'Ln 2, Col 1' 'Ln 3, Col 6')" = 1 ] && echo 1 || echo 0) "unmoved Ln 3 -> 0, Ln 1 -> 0, Ln 2 from Ln 3 -> 1"
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; sleep 1
+ctrl f; sleep 1; txt "kqone"; sleep 1; texts s04tq1 >/dev/null
+TQ1=$(grep -c 'kqone' "$OUT/s04tq1.xml"); TQB1=$(grep -c 'Enter next' "$OUT/s04tq1.xml")
+ctrl f; sleep 1; txt "kqtwo"; sleep 1; shot 06t-requery; texts s04tq2 >/dev/null
+TQ2=$(grep -c 'kqtwo' "$OUT/s04tq2.xml"); TQA=$(grep -c 'kqone' "$OUT/s04tq2.xml"); TQB2=$(grep -c 'Enter next' "$OUT/s04tq2.xml")
+if [ "${TQ1:-0}" -eq 0 ] || [ "${TQB1:-0}" -eq 0 ]; then
+  resn F04-FIND-REQUERY-TAB "Ctrl+F on an open find bar selects its query: the next typing replaces it (a tab opened with Ctrl+N first)" "the first query did not reach the bar (bar visible $TQB1, nodes holding 'kqone' $TQ1, s04tq1.xml), so there was no query to replace"
+else
+  res F04-FIND-REQUERY-TAB "Ctrl+F on an open find bar selects its query: the next typing replaces it (a tab opened with Ctrl+N first)" $(f4tab_requery_ok "$TQ2" "$TQA" "$TQB2") "second query in the bar $TQ2, first query still in it $TQA, expect 1 and 0; bar on screen $TQB2; s04tq1.xml s04tq2.xml 06t-requery.png"
+fi
+res F04-FIND-REQUERY-TAB-CTL "the F04-FIND-REQUERY-TAB verdict refuses an appended query, a missing second query and a closed bar" $([ "$(f4tab_requery_ok 1 1 1)" = 0 ] && [ "$(f4tab_requery_ok 0 0 1)" = 0 ] && [ "$(f4tab_requery_ok 1 0 0)" = 0 ] && [ "$(f4tab_requery_ok 1 0 1)" = 1 ] && echo 1 || echo 0) "(second,first,bar): 1,1,1 -> 0; 0,0,1 -> 0; 1,0,0 -> 0; 1,0,1 -> 1"
+
 # F17: settings.json tab (editor focus), then it survives a restart (F20)
 fresh; adb shell input tap 400 600; ctrl comma; sleep 2; shot 08-settings
 T=$(texts s08 | grep -c 'settings.json'); ok=0; [ "$T" -gt 0 ] && ok=1
