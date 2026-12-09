@@ -10,9 +10,15 @@ WHY THIS EXISTS
   so a script that changes its emitter's shape moves the check with it, and a call site that drops an argument is
   reported at the line that dropped it.
 
+WHAT IT CATCHES BESIDES THE COUNT
+  A call that passes the right COUNT with the ok flag in the feature slot. Patch 23 made exactly that call -
+  `resm BRACKET-JUMP-CHANNEL 1 "<feature>" "<evidence>"` - and would have shipped "| BRACKET-JUMP-CHANNEL | 1 | MANUAL |"
+  with the feature text dropped, green under a count. The feature slot is not assumed either: it is the field of the
+  emitter's own emitted row that sits under the header's "Feature" column, so a bare 0 or 1 there reds.
+
 WHAT IT DOES NOT CATCH
-  A call that passes the right COUNT in the wrong ORDER, and a call whose last argument is an empty string on purpose.
-  Both are visible in the ledger; neither is a missing argument, and guessing at them from source would red correct rows.
+  A call whose last argument is an empty string on purpose, and a feature slot holding a wrong-but-non-flag word. Both
+  are visible in the ledger; guessing at them from source would red correct rows.
 
 USAGE
   python3 tools/qa/emitter_args_check.py               exit 0 when every call site passes its emitter's argument count
@@ -34,8 +40,8 @@ def scripts(root):
                 yield os.path.join(base, f)
 
 
-def arity_of(src, name):
-    """The highest $N the emitter's own body reads; None when this file does not define it."""
+def _body(src, name):
+    """The emitter's own definition body; None when this file does not define it."""
     m = re.search(r"^%s\(\)\s*\{" % re.escape(name), src, re.M)
     if not m:
         return None
@@ -48,10 +54,43 @@ def arity_of(src, name):
             if depth == 0:
                 break
         i += 1
-    body = src[m.start():i + 1]
+    return src[m.start():i + 1]
+
+
+def arity_of(src, name):
+    """The highest $N the emitter's own body reads; None when this file does not define it."""
+    body = _body(src, name)
+    if body is None:
+        return None
     # $4 and ${4} are the same argument; $((...)) and ${x#...} are not argument references at all.
     refs = [int(n) for n in re.findall(r"\$\{?([1-9])\}?(?![0-9(])", body)]
     return max(refs) if refs else None
+
+
+def feature_slot(src, name):
+    """Which argument the emitter prints in the ledger's Feature column, read from its own emitted row.
+
+    The table header is `| Step | Feature | Result | Evidence |`, so the third `|`-separated field of the emitted row is
+    the feature column and the `$N` in it is the slot that must carry a feature name. Both emitters in this tree print
+    `| $1 | $2 | $r | $4 |`: the ok flag lives in $3, and a call that puts a bare 0 or 1 in $2 has handed the feature
+    column the flag and dropped the feature text from the ledger. The count cannot see that; this does.
+    """
+    body = _body(src, name)
+    if body is None:
+        return None
+    m = re.search(r'(?:echo|printf)\s+"(\|[^"]*)"', body)
+    if not m:
+        return None
+    fields = m.group(1).split("|")
+    if len(fields) < 4:
+        return None
+    ref = re.search(r"\$\{?([1-9])\}?(?![0-9(])", fields[2])
+    return int(ref.group(1)) if ref else None
+
+
+def is_bare_flag(arg):
+    """A bare 0 or 1 (quoted or not) - the shape of an ok flag, never the shape of a feature name."""
+    return arg.strip("\"'") in ("0", "1") and arg.strip("\"'") == arg.strip("\"'")
 
 
 def _brace(text, i):
@@ -174,44 +213,57 @@ def call_sites(src):
                 if a in (";", "|", "&", "<", ">", "||", "&&"):
                     cut = k
                     break
-            out.append((start, m.group(1), cut, args[0] if args else ""))
+            out.append((start, m.group(1), cut, args[0] if args else "", args[:cut]))
         i += 1
     return out
 
 
 def scan(root):
-    defects, rows = [], []
+    defects, flags, rows = [], [], []
     for path in scripts(root):
         try:
             src = open(path, errors="ignore").read()
         except OSError:
             continue
         arity = {name: arity_of(src, name) for name in EMITTERS}
-        for line, name, argc, row_id in call_sites(src):
+        slot = {name: feature_slot(src, name) for name in EMITTERS}
+        for line, name, argc, row_id, args in call_sites(src):
             want = arity.get(name)
             rows.append((os.path.relpath(path, root), line, name, argc, want, row_id))
             if want is not None and argc < want:
                 defects.append((os.path.relpath(path, root), line, name, argc, want, row_id))
-    return rows, defects
+                continue      # a short call is already red; its slots are not where they look
+            fs = slot.get(name)
+            if fs and fs <= len(args) and is_bare_flag(args[fs - 1]):
+                flags.append((os.path.relpath(path, root), line, name, fs, args[fs - 1], row_id))
+    return rows, defects, flags
 
 
 def main(argv):
     if "--self-test" in argv:
         return self_test()
     root = os.path.dirname(HERE)
-    rows, defects = scan(root)
+    rows, defects, flags = scan(root)
     if "--list" in argv:
         for path, line, name, argc, want, row_id in rows:
             print("%s:%d %s %s argc=%s arity=%s" % (path, line, name, row_id, argc, want))
         return 0
-    if defects:
-        for path, line, name, argc, want, row_id in defects:
-            print("::error file=%s,line=%d::%s is called for row %s with %d argument(s) and reads %d - the missing one "
-                  "expands to the empty string and the row writes a blank slot" % (path, line, name, row_id, argc, want))
-        print("emitter args: %d call site(s) short of their emitter's arity" % len(defects))
+    bad = 0
+    for path, line, name, argc, want, row_id in defects:
+        print("::error file=%s,line=%d::%s is called for row %s with %d argument(s) and reads %d - the missing one "
+              "expands to the empty string and the row writes a blank slot" % (path, line, name, row_id, argc, want))
+        bad += 1
+    for path, line, name, fs, val, row_id in flags:
+        print("::error file=%s,line=%d::%s is called for row %s with %s in argument %d, which its own row prints in the "
+              "Feature column - the feature text is in another slot and the ledger would carry the ok flag as the "
+              "feature" % (path, line, name, row_id, val, fs))
+        bad += 1
+    if bad:
+        print("emitter args: %d call site(s) wrong - %d short of their emitter's arity, %d with the ok flag in the "
+              "feature slot" % (bad, len(defects), len(flags)))
         return 1
-    print("emitter args: %d call site(s) over %d script(s), every one passing its emitter's argument count"
-          % (len(rows), len({r[0] for r in rows})))
+    print("emitter args: %d call site(s) over %d script(s), every one passing its emitter's argument count and a "
+          "feature in the feature slot" % (len(rows), len({r[0] for r in rows})))
     return 0
 
 
@@ -235,7 +287,7 @@ if res G-CONT "a call continued onto the next line" \\
     rows = call_sites(sample)
     arity = {name: arity_of(sample, name) for name in EMITTERS}
     got = set()
-    for line, name, argc, row_id in rows:
+    for line, name, argc, row_id, _args in rows:
         if argc < arity[name]:
             got.add(row_id)
     ok = True
@@ -251,11 +303,49 @@ if res G-CONT "a call continued onto the next line" \\
     else:
         print("PASS arity is read from each script's own definition, not assumed")
     # a call site inside a comment is not a call site
-    if any(l == 2 for l, _n, _a, _i in rows):
+    if any(l == 2 for l, _n, _a, _i, _x in rows):
         print("FAIL a commented-out emitter line was counted as a call site")
         ok = False
     else:
         print("PASS a commented-out emitter line is not a call site")
+    # THE COUNT IS NOT THE SLOT. Patch 23 inserted the missing flag right after the id, so the call had four arguments
+    # and the row would have read "| BRACKET-JUMP-CHANNEL | 1 | MANUAL | <evidence> |" with the feature text gone.
+    sample2 = """resm() { # id feature ok evidence
+  local r=MANUAL; echo "| $1 | $2 | $r | $4 |"
+}
+resn() { # id feature ok evidence
+  local r=MANUAL; echo "| $1 | $2 | $r | NO-SIGNAL: $4 |"
+}
+resm BRACKET-JUMP-CHANNEL 1 "the channel precondition held" "channel=ready count 1"
+resn BRACKET-JUMP-CHANNEL 1 "the channel precondition held" "channel=ready count 0"
+resm BRACKET-JUMP-CHANNEL "the channel precondition held" 1 "channel=ready count 1"
+resn BRACKET-JUMP-CHANNEL "the channel precondition held" "channel=ready count 0"
+resm BRACKET-VAR "$FEATURE_NAME" 1 "evidence"
+resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || echo 0) "evidence"
+"""
+    rows2 = call_sites(sample2)
+    slot2 = {name: feature_slot(sample2, name) for name in EMITTERS}
+    flagged = set()
+    for line, name, argc, row_id, args in rows2:
+        fs = slot2.get(name)
+        if fs and fs <= len(args) and is_bare_flag(args[fs - 1]):
+            flagged.add((row_id, line))
+    want2 = {("BRACKET-JUMP-CHANNEL", 7), ("BRACKET-JUMP-CHANNEL", 8)}
+    if flagged != want2:
+        print("FAIL the positional sample: expected the two flag-in-feature calls red, got %s" % sorted(flagged))
+        ok = False
+    else:
+        print("PASS a bare 0/1 in the feature slot is red even when the argument count is right (patch 23 as written)")
+    if slot2 != {"resm": 2, "resn": 2, "res": None}:
+        print("FAIL feature slot read from the definitions: %s" % slot2)
+        ok = False
+    else:
+        print("PASS the feature slot is read from each emitter's own emitted row, not assumed")
+    if any(f == "BRACKET-VAR" or f == "BRACKET-EXPR" for f, _l in flagged):
+        print("FAIL a variable or a substitution in the feature slot was red")
+        ok = False
+    else:
+        print("PASS a variable or a substitution in the feature slot is not red")
     return 0 if ok else 1
 
 
