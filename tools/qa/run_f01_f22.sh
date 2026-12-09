@@ -879,9 +879,42 @@ fi
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
 res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (visible untitled nodes $NT, p5.py tab scrolled off: p5 nodes $NTL)" $([ "$NT" -ge 1 ] && [ "$NTL" -le 1 ] && echo 1 || echo 0) "see 107-newtab-scrolled.png"
 
-# Monkey stress (random touches and keys)
-fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions 1000 > "$OUT/monkey.txt" 2>&1
-ok=1; grep -q "CRASH:" "$OUT/monkey.txt" && ok=0; res ALL "monkey 1500 random events" $ok "$(grep -c 'Events injected' $OUT/monkey.txt) run"; shot 18-after-monkey
+# Monkey stress (random touches and keys). THE ROW'S NUMBERS ARE THE COMMAND'S NUMBERS: the command injects 1000 events and
+# the label said 1500 for as long as nobody compared the two, and "1 run" was the count of "Events injected" lines.
+# AN ANR IS NOT A CRASH, and monkey did not report one. Run 48192680555 ANR'd twice - "ANR in app.keyport.ide ... Waited
+# 5000ms for KeyEvent(... keyCode=TV_NETWORK(241))" - while monkey injected its own keycode mix with a 12 MB read-only tab
+# open, and the row wrote "crash in logcat", which is a crash it never saw. So: the count of ANRs of THIS app is taken
+# before and after, the row fails on a new one, the reason is quoted, and the trace Android wrote to /data/anr is pulled
+# while the emulator still has it - the runner is destroyed when the job ends, so a trace not pulled here is lost.
+MONKEY_EVENTS=1000
+ANR_PRE=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
+fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
+adb logcat -d -v threadtime > "$OUT/logcat-monkey.txt" 2>/dev/null || true
+ANR_POST=$(grep -c "ANR in $PKG" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_PRE:-0} ))
+# Monkey reports a dead system two ways - a "CRASH:" line and "System appears to have crashed at event N of M using seed S" -
+# and the second is what run 48192680555 printed when the app ANR'd. Both are a red, and the seed is the reproduction: the
+# same event stream replays with -s.
+ok=1; grep -qE "CRASH:|System appears to have crashed|Monkey aborted" "$OUT/monkey.txt" && ok=0
+SEED=$(grep -o 'using seed [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | head -1)
+AT=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | head -1)
+ANRW=""; TRACES=""
+if [ "$ANRN" -gt 0 ]; then
+  ok=0
+  ANRW=$(grep -m1 "ANR in $PKG" "$OUT/logcat-monkey.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
+  # The trace, before the runner that holds it is destroyed. adb root is tried once and only on the emulator: on hardware
+  # /data/anr belongs to the user's device and is not ours to pull.
+  if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then
+    adb root >/dev/null 2>&1; sleep 2
+    mkdir -p "$OUT/anr"; adb pull /data/anr/. "$OUT/anr" >/dev/null 2>&1 || true
+    TRACES=$(ls "$OUT/anr" 2>/dev/null | tr '\n' ' ')
+  fi
+fi
+INJ=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | head -1)
+if [ "$ANRN" -gt 0 ]; then
+  res ALL "monkey $MONKEY_EVENTS random events" 0 "ANR x$ANRN: $ANRW; trace: ${TRACES:-not pulled}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-unknown}${AT:+ at event $AT} - reproduce with -s ${SEED:-?}"
+else
+  res ALL "monkey $MONKEY_EVENTS random events" $ok "no crash, no new ANR; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
+fi; shot 18-after-monkey
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a
