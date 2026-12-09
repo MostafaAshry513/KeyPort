@@ -59,7 +59,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT, R01-SAF-OPEN |
 | R01b windowed viewer | Ctrl+G in a 12 MB file | y | - | - | R01B-GOTO, R01B-MODE, R01B-TRUNC, R01B-SCROLL, R01B-FIND, R01B-TAIL, R01B-REFUSED |
 | R02 completion popup, signature | signature bar for len( | y | - | - | F16 (signature row) |
-| R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
+| R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-OPEN, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
 | R04 remote tree in sidebar | Alt+E, remote open/create/rename/delete, focus | y | - | y | F11-UNDEFINED, F11-JSON, F11-BRACKET (Alt+E); T04-COLLIDE, T04-DEL, T04-DELCANCEL, T04-DELDIR, T04-EXPAND, T04-NEW, T04-NEWFOLDER, T04-OPEN, T04-REFRESH, T04-RENAME, T04-TREEFOCUS, T04-VISUAL (open asserts server content; ops asserted on the server; TREEFOCUS keeps the tree focused) |
 | R05 multiple terminals, copy mode | second terminal, switch, copy, search, close | y | - | - | R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC |
 | R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06-SPLIT-MIRROR, R06-CURSOR, R06-UNDO, R06-CLOSE-PANE, R06-ROTATE, R06-TOGGLE-RAPID, R06-TERMINAL, R06-TYPE-AFTER-TOGGLE, R06-CARET, R06-TYPE-RIGHT, R06-TYPE-LEFT, R06-TYPE-AFTER-CLOSE |
@@ -136,8 +136,8 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R01a large file policy: 4 ids, 7 emissions
 - R01b windowed viewer: 7 ids, 14 emissions
 - R02 completion popup, signature: 1 id, 1 emission
-- R03 tree file operations: 12 ids, 13 emissions
-- R04 remote tree in sidebar: 15 ids, 18 emissions
+- R03 tree file operations: 13 ids, 14 emissions
+- R04 remote tree in sidebar: 15 ids, 19 emissions
 - R05 multiple terminals, copy mode: 5 ids, 5 emissions
 - R06 split editor: 12 ids, 13 emissions
 - R07 multi-cursor: 8 ids, 8 emissions
@@ -173,11 +173,11 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - split_rows.sh: 2 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP14, SP15, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
 - term_text_rows.sh: 8 of 8 ids named
 - term_text_selftest.sh: 5 of 5 ids named
-- tree_rows.sh: 11 of 11 ids named
+- tree_rows.sh: 12 of 12 ids named
 - ux1_rows.sh: 7 of 7 ids named
 - ux2_rows.sh: 7 of 7 ids named
 - 32 scripts emit ids no feature row touches at all (260 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r12_kotlin_rows.sh, restore_enc_rows.sh, stack_restore_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 43 feature rows naming 267 ids in 388 emissions; the scripts emit 700 ids in 899 emissions, so 433 ids are named by no feature row and are listed by script above.
+Counted at this tree: 43 feature rows naming 268 ids in 390 emissions; the scripts emit 701 ids in 905 emissions, so 433 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
