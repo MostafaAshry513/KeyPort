@@ -156,10 +156,25 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # whether the product dropped the commit or the Ctrl+Space retrigger produced nothing.
   PU=0; popup_up tcpop && PU=1
   adb shell input keyevent 66; sleep 1.2; shot ts-completion-after; LB=$(status tcpa)
+  # Does the server hold the text typed in this session at all? Type a declaration that exists only in the edited
+  # buffer and hover it: an answer proves the server has the typed text, so a completion that offered nothing is the
+  # server's own answer (or the product not showing it); no answer proves the sync path never delivered the edit.
+  # Run 48372199307 could not tell those apart: its frames show no popup at either position while the problem count kept
+  # changing, and nothing in the app logs a completion's item count.
+  adb shell input keyevent 111; sleep 1
+  adb shell input keycombination $CTRL 123; sleep 1; key enter
+  line 'const kpSyncProbe = 41;'
+  sleep 3
+  for i in $(seq 1 10); do adb shell input keyevent 21; sleep 0.2; done
+  alt h; sleep 2
+  SY=0; for i in $(seq 1 4); do texts tcsync >/dev/null
+    if grep -q 'Esc closes' "$OUT/tcsync.xml" && ! grep -q 'Loading' "$OUT/tcsync.xml"; then SY=1; break; fi
+    sleep 3; done
+  adb shell input keyevent 111; sleep 1
   if [ "$PU" = 0 ]; then
-    resn TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" "no member list was on screen before Enter (dump tcpop.xml, status after Enter '${LB:-none}'), so this row cannot say whether Enter dropped a commit"
+    resn TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" "no member list was on screen before Enter (dump tcpop.xml, status after Enter '${LB:-none}'), so this row cannot say whether Enter dropped a commit; a symbol typed in this session answers hover: $([ "$SY" = 1 ] && echo yes || echo no)"
   else
-    res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (status '$LB', expect Col 10; a plain newline would read Col 1)" $(echo "$LB" | grep -q 'Col 10' && echo 1 || echo 0) "the popup listed alpha before Enter; see ts-completion.png ts-completion-after.png"
+    res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (status '$LB', expect Col 10; a plain newline would read Col 1)" $(echo "$LB" | grep -q 'Col 10' && echo 1 || echo 0) "the popup listed alpha before Enter; a symbol typed in this session answers hover: $([ "$SY" = 1 ] && echo yes || echo no); see ts-completion.png ts-completion-after.png"
   fi
   # TS-RESTART: pkill the server; the next hover restarts it (or errors cleanly), no hang or crash
   PIDB=$(pgrep -f typescript-language-server | sort -n | tr '\n' ','); sudo pkill -f typescript-language-server; sleep 3; PIDK=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
