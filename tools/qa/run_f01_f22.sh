@@ -417,18 +417,32 @@ res F01-LASTTAB-REFUSE-CTL "the F01-LASTTAB-REFUSE verdict refuses a buffer that
 # caught it the row reports NO-SIGNAL rather than a verdict on a toast it never saw. It fails only when a note was caught
 # carrying other words.
 f01_note_ok() { [ "${1:-0}" -ge 1 ] && printf '%s' "${2:-}" | grep -q 'No tab is open' && echo 1 || echo 0; }   # $1 note nodes, $2 the note's text
-FNT=""; FNODE=0; FNTRY=0
-for i in 1 2 3; do
-  FNTRY=$i; txt "a"; dump s36 >/dev/null; FNODE=$(grep -c 'No tab is open' "$OUT/s36.xml"); FNT=$(grep -o 'No tab is open[^"]*' "$OUT/s36.xml" | head -1)
-  [ "$FNODE" -ge 1 ] && break
-  sleep 5
-done
+FNT=""; FNODE=0; FNTRY=0; FROUTE=""
+# THE NOTE IS A SYSTEM TOAST (MainActivity.toast -> Toast.makeText, LENGTH_SHORT, at most one every four seconds), and
+# on API 34 a uiautomator dump does not carry the system's toast window: three dumps five seconds apart is a route that
+# cannot see it, which is why this row has only ever reported NO-SIGNAL (48376495356). A toast does raise an
+# accessibility TYPE_NOTIFICATION_STATE_CHANGED carrying its text, so the events stream is the route that can read it.
+# The dumps stay as the fallback for a build that shows the note in its own window.
+adb shell uiautomator events > "$OUT/toast-events.txt" 2>&1 &
+TEPID=$!
+sleep 1
+txt "a"; sleep 3
+kill $TEPID 2>/dev/null || true
+FNT=$(grep -o 'No tab is open[^]]*' "$OUT/toast-events.txt" 2>/dev/null | head -1)
+if [ -n "$FNT" ]; then FNODE=1; FNTRY=1; FROUTE="the accessibility events stream"
+else
+  for i in 1 2 3; do
+    FNTRY=$i; txt "a"; dump s36 >/dev/null; FNODE=$(grep -c 'No tab is open' "$OUT/s36.xml"); FNT=$(grep -o 'No tab is open[^"]*' "$OUT/s36.xml" | head -1)
+    [ "$FNODE" -ge 1 ] && { FROUTE="dump attempt $i of 3"; break; }
+    sleep 5
+  done
+fi
 if [ "${NT1:-0}" -gt 0 ]; then
   resn F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" "Ctrl+W left ${NT1:-?} untitled tab node(s) (s35pre), so there was no doc-less editor to refuse the typing and no note was due"
 elif [ "$FNODE" -ge 1 ]; then
-  res F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" $(f01_note_ok "$FNODE" "$FNT") "caught on attempt $FNTRY of 3: '$FNT' ($FNODE node(s), s36.xml)"
+  res F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" $(f01_note_ok "$FNODE" "$FNT") "caught via $FROUTE: '$FNT' ($FNODE node(s), s36.xml)"
 else
-  resn F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" "no dump in three attempts, five seconds apart, caught the note; the typing itself was still refused (F01-LASTTAB-REFUSE read the buffer after it), and a Toast can be gone before a dump lands, so its absence here is not a reading of it (s36.xml)"
+  resn F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" "neither the accessibility events stream nor three dumps five seconds apart caught the note; the typing itself was still refused (F01-LASTTAB-REFUSE read the buffer after it), and a Toast can be gone before a dump lands, so its absence here is not a reading of it (s36.xml)"
 fi
 res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note and a note carrying other words" $([ "$(f01_note_ok 0 '')" = 0 ] && [ "$(f01_note_ok 0 'No tab is open. Press Ctrl+N for a new one.')" = 0 ] && [ "$(f01_note_ok 1 'No tab')" = 0 ] && [ "$(f01_note_ok 1 'No tab is open. Press Ctrl+N for a new one.')" = 1 ] && echo 1 || echo 0) "no note -> 0, text but no node -> 0, another toast -> 0, the note -> 1"
 
@@ -572,31 +586,36 @@ PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep 
 ok=0; [ -n "$PUB" ] && ok=1
 res F06-KEYGEN "terminal 'key' generates a public key" $ok "${PUB:0:30}"
 SSHF="ssh to local sshd with the app key (a shell opens and the remote shell answers)"
-SSH_SETUP=""
+SSH_SETUP=""; SSHOK=1
 if [ -z "$PUB" ]; then SSH_SETUP="no public key in shared_prefs/keyport_ssh.xml after 'key' in the terminal"
 elif ! sshkey_authorize; then SSH_SETUP="$SSHKEY_WHY"
 fi
 if [ -z "$SSH_SETUP" ]; then
+  line "ssh qa@10.0.2.2"; logwait "KeyPort : ssh: shell open" 30; SSHOK=$?; shot 14-ssh
+  # SSHD'S LOG CAN ONLY SPEAK AFTER THE ATTEMPT. This is the first ssh in this script, so the gate that read the log
+  # before it demanded an "Accepted publickey for qa" line for a key nothing had used yet: F06-SSH could not reach its
+  # subject in this script on any build (48376495356). Read it here instead. A refusal names the fault; a log that
+  # cannot be read is no evidence either way, and then the product evidence below decides.
   sshkey_sshd_authline
   case "$SSHKEY_AUTHLINE" in
-    *"Accepted publickey for qa"*) : ;;
-    *) SSH_SETUP="the runner sshd never accepted the app's key${SSHKEY_AUTHLINE:+: $SSHKEY_AUTHLINE}" ;;
+    *"Failed publickey"*|*"Authentication refused"*|*"Connection closed by authenticating user qa"*)
+      SSH_SETUP="the runner sshd refused the app's key: $SSHKEY_AUTHLINE" ;;
   esac
 fi
 if [ -n "$SSH_SETUP" ]; then
   resn F06-SSH "$SSHF" "setup: $SSH_SETUP"
+elif [ "$SSHOK" = 1 ]; then
+  # The shell never opened and the log named no refusal: this row cannot say whether the key or the app failed.
+  resn F06-SSH "$SSHF" "the shell never opened and the sshd log named no refusal (${SSHKEY_AUTHLINE:-the log could not be read}), so this row cannot say whether the key or the app was refused"
 else
-  line "ssh qa@10.0.2.2"; logwait "KeyPort : ssh: shell open" 30; SSHOK=$?; shot 14-ssh
   REMOTEQ=0; REMOTE=""; TERMWHY=""
-  if [ "$SSHOK" = 0 ]; then
-    line "id -un"; sleep 3; shot 14-ssh-id
-    dump 14ssh >/dev/null 2>&1
-    if REMOTE=$(term_text 14ssh); then
-      printf '%s\n' "$REMOTE" > "$OUT/f06ssh-term.txt"
-      printf '%s\n' "$REMOTE" | grep -qx 'qa' && REMOTEQ=1
-    else
-      TERMWHY="the terminal exposed no text node, so the remote shell's answer cannot be read"
-    fi
+  line "id -un"; sleep 3; shot 14-ssh-id
+  dump 14ssh >/dev/null 2>&1
+  if REMOTE=$(term_text 14ssh); then
+    printf '%s\n' "$REMOTE" > "$OUT/f06ssh-term.txt"
+    printf '%s\n' "$REMOTE" | grep -qx 'qa' && REMOTEQ=1
+  else
+    TERMWHY="the terminal exposed no text node, so the remote shell's answer cannot be read"
   fi
   if [ -n "$TERMWHY" ]; then
     resn F06-SSH "$SSHF" "$TERMWHY (shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no))"
