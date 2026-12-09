@@ -60,6 +60,11 @@ res() { # id feature ok evidence
   # and then judges from a log line also reports NO-SIGNAL when that dump failed. That is the safe direction - NO-SIGNAL
   # is never a PASS - and the evidence cell names the dump, so the reason is never a guess.
   if [ -n "${SAF_REASON:-}" ]; then resn "$1" "$2" "$SAF_REASON"; SAF_REASON=""; return; fi
+  # THE BLOCK, NOT JUST THE NEXT ROW. SAF_REASON is spent by the first row that reports it, and in run 48192680555
+  # that was R01B-GOTO: it said NO-SIGNAL naming the picker, the six rows after it measured the same open picker with
+  # no reason left, and they wrote product FAILs about a screen nobody had read. One open serves a block of rows, so
+  # the block keeps the reason until its last row has reported it.
+  if [ -n "${SAF12:-}" ]; then resn "$1" "$2" "$SAF12"; return; fi
   local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
   if ! dump_last_ok; then
     resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
@@ -367,6 +372,16 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
     dump_to "safv_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv_${f}.xml" && { sleep "$sl"; return 0; }
     sleep 1; i=$((i+1))
   done
+  # THE PICKER'S OWN VIEW STATE SURVIVES A FORCE-STOP. Run 48192680555 left DocumentsUI in grid view, where uiautomator
+  # hands back tiles with neither text nor content-desc - the verify dump had zero of both - so no swipe and no tap could
+  # find the file and seven rows measured the picker. Clearing DocumentsUI's own data resets that view; the app's
+  # persisted URI grants are held by the system grant table and by KeyPort, not in DocumentsUI's data, so they survive.
+  adb shell pm clear com.google.android.documentsui >/dev/null 2>&1; sleep 2
+  fresh; ctrl o; sleep 4
+  n=0; while [ $n -lt 8 ]; do last="saf_${f}_r$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  i=0; while [ $i -lt 6 ]; do
+    dump_to "safv2_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv2_${f}.xml" && { sleep "$sl"; return 0; }
+    sleep 1; i=$((i+1)); done
   SAF_REASON="the picker never opened $f: no dump showed the file's name being tapped into the editor, and the editor's status line never appeared, so what this row measured after it was the picker and not the app"
   return 1
 }
@@ -416,10 +431,15 @@ res R01-SAF-2MB "2 MB file opens via SAF in light mode and stays editable (statu
 OPEN12=0; saf_open big12.txt 10 && OPEN12=1; shot 58-big12
 T=$(texts s58 | grep -c 'big12.txt'); TC=$(grep -c 'text="[^"]' "$OUT/s58.xml" 2>/dev/null)
 WN=0; [ -n "$WMB" ] && WN=$(texts s58 | grep -cF "read-only, first $WMB of")
-S0=$(status s58); adb shell input tap 400 700; sleep 1; txt "qq"; sleep 1; texts s58b >/dev/null; S1=$(status s58b)
+# THE TAP IS NOT TYPING. The caret starts at Ln 1 Col 1, then the tap that focuses the editor moves it wherever it lands -
+# in run 48192680555 that was Ln 8 Col 6 - and only then does qq get typed. Reading the status line before the tap and
+# after the keystrokes measured the tap, not the refusal. So the top-of-file reading is taken first, the post-tap reading
+# is taken after the tap, and the assertion compares that one with the reading after qq.
+A0=$(status s58); C00=${A0##*Col }
+adb shell input tap 400 700; sleep 1; S0=$(status s58a); txt "qq"; sleep 1; texts s58b >/dev/null; S1=$(status s58b)
 Q=$(grep -c '>qq\|qq<\|"qq' "$OUT/s58b.xml" 2>/dev/null)
 C0=${S0##*Col }; C1=${S1##*Col }
-res R01-SAF-12MB "12 MB file opens via SAF in the read-only viewer: the note names the codebase's window, the caret is at Ln 1 Col 1, and typing qq does not move it" $([ "$T" -gt 0 ] && [ "$WN" -gt 0 ] && [ "$C0" = 1 ] && [ "$C1" = "$C0" ] && echo 1 || echo 0) "tab nodes $T, window-note nodes $WN (NORMAL_MAX_BYTES=${WMB:-unread}), status before '$S0' after '$S1' (the editable 2 MB screen moves Col by +2 for the same qq), qq text nodes $Q, text nodes in the dump $TC"
+res R01-SAF-12MB "12 MB file opens via SAF in the read-only viewer: the note names the codebase's window, the caret starts at Ln 1 Col 1, and typing qq does not move it" $([ "$T" -gt 0 ] && [ "$WN" -gt 0 ] && [ "$C00" = 1 ] && [ "$C1" = "$C0" ] && echo 1 || echo 0) "tab nodes $T, window-note nodes $WN (NORMAL_MAX_BYTES=${WMB:-unread}), at open '$A0', after the focusing tap '$S0', after qq '$S1' (the editable 2 MB screen moves Col by +2 for the same qq), qq text nodes $Q, text nodes in the dump $TC"
 resm R01-SAF-12MB-TEXT "the first lines of the 12 MB file are drawn on screen" "$([ "$OPEN12" = 1 ] && printf '58-big12.png shows the viewer' || printf '58-big12.png shows the picker, not the viewer: the file never opened, see R01-SAF-12MB'); the dump carries $TC text nodes and none of them is the document's own text, so the picture is the evidence here"
 
 # F15 markdown preview
@@ -709,7 +729,7 @@ f19_pair
 saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sleep 4; CP=$(adb exec-out cat /sdcard/Download/cp.txt | od -An -tx1 | tr -s ' ' | tr '\n' ' ')
 res F19-WIN1252 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
 # R01b viewer go-to-line
-saf_open big12.txt 10; PRE92=0; dismiss_welcome s92pre || PRE92=1; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
+saf_open big12.txt 10; SAF12="$SAF_REASON"; PRE92=0; dismiss_welcome s92pre || PRE92=1; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
 res R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$PRE92" = 0 ] && [ "$BG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")nodes: $BG"
 # Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first VIEW_BYTES, read-only, and the
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
@@ -762,6 +782,7 @@ RO2=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92g.xml")
 dl w1.txt 'alpha beta\n'; saf_open w1.txt 4; adb shell input tap 400 700; sleep 1; txt "qq"; sleep 2; texts s92h >/dev/null
 WC=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92h.xml"); WL=$(grep -c 'qq' "$OUT/s92h.xml")
 res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation once per visit: first keystroke (announcement nodes $RO1, expect 1+), the announcement cleared ($CLR), second keystroke (announcement nodes $RO2, expect 0); control in a writable tab: announcement nodes $WC (expect 0) with the typed text on screen ($WL, expect 1+)" $([ "$RO1" -ge 1 ] && [ "$CLR" = 1 ] && [ "$RO2" = 0 ] && [ "$WC" = 0 ] && [ "$WL" -ge 1 ] && echo 1 || echo 0) "s92e.xml s92f.xml s92g.xml s92h.xml 92e-big12-readonly.png"
+SAF12=""   # the block is over: the next open sets its own reason and no row after this one inherits this one
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/p5.py /sdcard/Documents/kpproj/p5.py >/dev/null; adb push /tmp/f.py /sdcard/Documents/kpproj/f.py >/dev/null
