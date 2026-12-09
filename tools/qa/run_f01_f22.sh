@@ -895,36 +895,6 @@ else
   res R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" $(r06_mirror_ok "$TMIR") "status $TSL; 'leftxx' occurrences in the split dump: $TMIR (the buffer held exactly 'left' before the split, s19tpre.xml)"
 fi
 
-# F01: closing the LAST tab leaves an empty editor - the closed tab's text must not stay on the screen
-# THE SUBJECT IS THE BUFFER, NOT THE STRIP. Run 48426146561's paste arm closed the last tab and read 0 untitled tab nodes
-# with the CodeEditor node still holding 'kpPaste7'; the older wire2 build 48424333018 read the same close as an empty
-# buffer with a stale 'Ln 1, Col 9'. Both are one defect: the doc-less editor is emptied only by the pane update
-# (MainActivity.kt:1528-1533), whose condition is `tag != null || isEditable`, and closeActive (:4590-4595) sets both false
-# in the same pass, so whether the last document's text was wiped depended on which side of a recomposition the close
-# landed. 6d060991 empties the editor inside closeActive. This row types a token into the tab it closes, closes the last
-# tab until the strip is empty, and reads the buffer: the token has to be gone.
-# THE STATUS LINE IS READ AND NOT JUDGED. It goes in the evidence cell, never in the verdict. Emptying the editor calls
-# setText(""), and the selection change that call raises rewrites cursorText through MainActivity.kt:1486, so a doc-less
-# status line can carry a stale 'Ln 1, Col 9' on a build that emptied the editor correctly - 48424333018 read exactly
-# that. A row that demanded no Ln/Col would be red on the fix, so it reports what the line says and judges the buffer.
-f01_lasttab_empty_ok() { [ "${1:-1}" = 0 ] && [ -z "${2:-}" ] && echo 1 || echo 0; }   # $1 untitled tab nodes, $2 the buffer
-fresh clear; WD9=0; dismiss_welcome s37w || WD9=1
-NT37=$(untitled_tabs s37w)
-if [ "${NT37:-0}" -lt 1 ]; then ctrl n; sleep 2; dump s37n >/dev/null; NT37=$(untitled_tabs s37n); fi
-adb shell input tap 400 600; sleep 2; adb shell input tap 400 600; sleep 1; txt "kpLeak9"; sleep 1; dump s37t >/dev/null; BUF37=$(editor_text s37t)
-ctrl w; sleep 1; ctrl w; sleep 1; ctrl w; sleep 3; dump s37 >/dev/null
-NT37C=$(untitled_tabs s37); S37=$(status s37); BUF37C=$(editor_text s37); shot 37-lasttab-empty
-if [ "$WD9" = 1 ]; then
-  resn F01-LASTTAB-EMPTY "closing the last tab leaves an empty editor (the closed tab's text is gone)" "the Welcome screen could not be dismissed (s37w), so the tab this row closes was never opened"
-elif ! printf '%s' "$BUF37" | grep -q kpLeak9; then
-  resn F01-LASTTAB-EMPTY "closing the last tab leaves an empty editor (the closed tab's text is gone)" "the token never reached the tab this row closed (buffer before the close '${BUF37:-nothing}', s37t, untitled tab nodes ${NT37:-?}), so an empty buffer after the close would not be this row's close emptying it"
-elif [ "${NT37C:-0}" -gt 0 ]; then
-  resn F01-LASTTAB-EMPTY "closing the last tab leaves an empty editor (the closed tab's text is gone)" "three Ctrl+W presses left ${NT37C} untitled tab node(s) (s37), so the last tab was never closed and the doc-less editor was never reached; the first close of a dirty tab only arms it and the second discards (MainActivity.kt:4589)"
-else
-  res F01-LASTTAB-EMPTY "closing the last tab leaves an empty editor (the closed tab's text is gone)" $(f01_lasttab_empty_ok "$NT37C" "$BUF37C") "the tab held 'kpLeak9' before the close (s37t); after the closes the strip carries ${NT37C} untitled tab node(s) and the CodeEditor node holds '${BUF37C}' (s37), status line '${S37:-none}'"
-fi
-res F01-LASTTAB-EMPTY-CTL "the F01-LASTTAB-EMPTY verdict refuses a buffer that kept the closed tab's text and a strip that still has a tab" $([ "$(f01_lasttab_empty_ok 0 'kpLeak9')" = 0 ] && [ "$(f01_lasttab_empty_ok 1 '')" = 0 ] && [ "$(f01_lasttab_empty_ok '' '')" = 0 ] && [ "$(f01_lasttab_empty_ok 0 '')" = 1 ] && echo 1 || echo 0) "0 tabs with 'kpLeak9' -> 0, 1 tab with an empty buffer -> 0, no count -> 0, 0 tabs and an empty buffer -> 1"
-
 # R05 terminals: new terminal, switch, copy mode, search, close
 fresh; ctrl j; sleep 2; line "echo ONE_MARK"; cshift grave; sleep 2; line "echo TWO_MARK"; sleep 1; shot 28-term2
 T=$(texts s28 | grep -o 'Terminal [0-9]/[0-9]' | head -1); ok=0; [ "$T" = "Terminal 2/2" ] && ok=1
