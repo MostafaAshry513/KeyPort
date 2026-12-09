@@ -459,7 +459,8 @@ jobs:
           # 501 = 500 + PureLogicTest.refusalLineIsWrittenOncePerVisitAndStaysOneLine (commit 492f053). Measured, not derived:
           # build 48272827438 on 9551026 reported tests_reported=501 in 81 classes with 0 failing, and its CENSUS.txt carries
           # tests_expected=500 with verdict=incomplete, this constant going stale on the first tree with the new method.
-          EXPECTED_TESTS = 501   # +4 the find cap's floor, its exact-at-cap case, the caret inside a capped result, the 1 MB budget; +1 the refuse log line
+          # 502 = 501 + PureLogicTest.ctrlFOnAnOpenBarSelectsTheQuerySoTheNextTypingReplacesIt (the Ctrl+F re-select commit).
+          EXPECTED_TESTS = 502   # +4 the find cap's floor, its exact-at-cap case, the caret inside a capped result, the 1 MB budget; +1 the refuse log line; +1 Ctrl+F re-select
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose

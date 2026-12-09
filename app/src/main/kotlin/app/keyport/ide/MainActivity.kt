@@ -2995,7 +2995,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 }
                 true
             }
-            KeyEvent.KEYCODE_F -> { replMode = false; inReplField = false; true }
+            // Ctrl+F on a bar that is already open selects the query again, as it does from the editor (and in VS Code):
+            // without it the next typing is appended to the old query ('l' + 'line of text 9000' read 'lline of text 9000').
+            KeyEvent.KEYCODE_F -> { replMode = false; inReplField = false; findApply(findField().also { it.selectAll() }); true }
             KeyEvent.KEYCODE_H -> { replMode = true; true }
             else -> false // other shortcuts (save, tabs, ...) keep working
         }
