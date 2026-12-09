@@ -122,7 +122,7 @@ _dump_log() { # name outcome attempts
 }
 
 dump() { # NAME [DEVICE_PATH]
-  local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg
+  local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg rc=0 COMP="" t0s=$SECONDS
   local A=${DUMP_ADB:-${ADB:-adb}}
   DUMP_REASON=
   if [ -z "${OUT:-}" ]; then
@@ -139,9 +139,23 @@ dump() { # NAME [DEVICE_PATH]
     # existence check below is a freshness proof rather than a guess.
     $A shell rm -f "$dev" >/dev/null 2>&1
     t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
-    if ! msg=$($A shell uiautomator dump "$dev" 2>&1); then
-      DUMP_REASON="the dump command failed: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+    t0s=$SECONDS
+    msg=$($A shell uiautomator dump $COMP "$dev" 2>&1); rc=$?
+    if [ "$rc" -ne 0 ]; then
+      local out; out=$(printf '%s' "$msg" | tr -d '\r' | head -1)
+      # THE REASON NAMES ITSELF. Run 48237489497 wrote "the dump command failed: " fourteen times with nothing after the
+      # colon - no exit status, no output, no attempt count - and it cost the whole R01B block: every row after it was
+      # NO-SIGNAL and the 12 MB tab never opened. The exit status and whether uiautomator said anything at all are the two
+      # facts that separate a timeout (it prints "could not get idle state") from a kill (it prints nothing).
+      DUMP_REASON="the dump command failed (exit $rc after $((SECONDS-t0s))s, attempt $attempt of $DUMP_ATTEMPTS${COMP:+, compressed}): ${out:-no output at all from uiautomator}"
       DUMP_LASTFAIL=$DUMP_REASON
+      # ASK FOR A SMALLER TREE ONCE. Empty output with a non-zero exit is what a killed uiautomator looks like, and
+      # --compressed is the same screen with the per-node attributes dropped: on the 12 MB screen that is the difference
+      # between a dump and no dump. One named attempt, not a silent retry loop.
+      if [ -z "$out" ] && [ -z "$COMP" ]; then
+        COMP="--compressed"; DUMP_REASON="$DUMP_REASON; asking again with --compressed"
+        DUMP_LASTFAIL=$DUMP_REASON; continue
+      fi
       sleep "$DUMP_SETTLE"; continue
     fi
     if ! $A shell test -s "$dev" >/dev/null 2>&1; then
