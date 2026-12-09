@@ -44,11 +44,25 @@ texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v
 
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
-crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
-  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+crashed(){ # v4.7: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG), and only inside THIS ROW'S WINDOW of the log
+  # THE LOG IS THE RUN'S; A ROW'S IS A WINDOW. This grepped the whole accumulated logcat, so the ANR at 04:59:53 in run
+  # 48225957126 marked every row after it FAIL: ALL was failed for a crash while its own evidence reads "no crash, no new
+  # ANR", ANR-REPLAY was failed while its evidence reads "no ANR of this app across 1000 of 1000 events", and four more
+  # rows that measured and passed were failed by a crash that happened before they ran. Six good readings became FAILs and
+  # the count stopped being readable. ROWLOG is the log's length when the previous row ended, so the window holds exactly
+  # what happened while this row was running; a row that needs a longer window marks it itself (markl).
+  local from=$(( ${ROWLOG:-0} + 1 )) w
+  w=$(tail -n +"$from" "$OUT/logcat-full.txt" 2>/dev/null)
+  if printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" \
+     || printf '%s\n' "$w" | grep -q "ANR in $PKG" \
+     || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then
+    CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|ANR in $PKG|Cmdline: $PKG\$" | awk '{print $1" "$2}')
+    WIN_AT=$(printf '%s\n' "$w" | head -1 | awk '{print $1" "$2}')
+    anr_capture_once "$from"
+    return 0
+  fi
   return 1; }
+ROWLOG=0    # the log's length at the end of the previous row: the start of this row's own window
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
@@ -75,13 +89,19 @@ res() { # id feature ok evidence
   # recovered rather than found in a readable state, because the second attempt is a different observation.
   if [ -n "${SAF_RESET:-}" ]; then set -- "$1" "$2" "$3" "$4 (picker reset: DocumentsUI data was cleared and the open retried, so this screen was recovered, not found readable first time)"; fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  # A ROW THAT JUDGES THE CAPTURE IS NOT FAILED BY WHAT IT CAPTURED. ANR-TRACE exists because the app crashed; the crash
+  # is its subject, not its verdict, so it is the one row that skips the two guards below.
+  if [ "${ANRROW:-0}" != 1 ]; then
+    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+    # THE CRASH HAS TO BE IN THIS ROW'S WINDOW, AND THE EVIDENCE HAS TO SAY WHEN. A bare "crash in logcat" cannot be told
+    # from a crash three rows earlier; the time and the window's start make the claim checkable against the log.
+    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
+  fi
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
 setting_value() { # $1 = dump name, $2 = the label : the value the Settings overlay renders after that label
   # Settings renders a label node and a value node ("Word wrap" then ON/OFF, "Font size" then 14), so the value is the
@@ -127,8 +147,52 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   # But a failed pidof is only a death certificate when the screen was readable. In 48167159951 both failed together - the
   # dumper crashed and adb dropped calls under the load - and "app not running" was written about a live process. So when
   # the row's own dump also failed, the app's state is unknown here, not dead.
-  local r=MANUAL a=yes; if ! alive; then a=no; if dump_last_ok; then r=FAIL; else a="unknown (pidof failed while the dump was failing)"; fi; fi; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+  # A ROW THAT COULD NOT REACH ITS SUBJECT WRITES NO-SIGNAL AND NOTHING ELSE. This wrote FAIL when the app was dead and the
+  # screen was readable, and forced FAIL on any crash anywhere in the run's log - which in run 48225957126 turned five
+  # NO-SIGNAL rows into product FAILs about a drawer that never opened: F03, F09-FIND-FILES, R09-REPLACE, TABS-NINTH and
+  # TREE. The app's state stays in the evidence; it no longer decides the verdict, and the crash test is not run at all,
+  # because a row that measured nothing has no reading of the feature to be red about.
+  # THE CAPTURE MUST FIRE EVEN WHEN THIS ROW WRITES NO-SIGNAL. This row does not judge the app, but its window is the last
+  # place a crash can be seen before ROWLOG moves past it: without this call a NO-SIGNAL row swallows the first ANR of the
+  # run, the next row's window starts after it, and ANR-TRACE then reports "no crash or ANR was seen" in a run whose log
+  # carries one - the same defect shape as the ALL baseline, one row smaller.
+  crashed >/dev/null 2>&1 || true
+  local r=MANUAL a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+}
+anr_capture_once() { # $1 = the log line this row's window starts at
+  # THE TRACE WAS NEVER PULLED IN THE RUN THAT ANRED. /data/anr is read only by ALL and ANR-REPLAY, and only when they see
+  # an ANR newer than their own baseline - and both run at the end, after the monkey stream. Run 48225957126 ANRed at
+  # 04:59:53, both baselines already contained it by the time they ran, their count came back zero, and ALL printed "no
+  # crash, no new ANR" in the same run whose log carries the ANR. The pull never happened and the stack is gone.
+  # This captures it the first time any row sees a crash, at that moment, and records which dump the run was reading.
+  [ -e "$OUT/anr-capture/.done" ] && return 0
+  mkdir -p "$OUT/anr-capture" 2>/dev/null || true
+  : > "$OUT/anr-capture/.done"
+  ANR_TRACE_FROM="$1"; ANR_TRACE_WHY=$(dump_last_name 2>/dev/null || true)
+  # Only an emulator this run booted: adb root is not something to do to somebody's own device.
+  if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then adb root >/dev/null 2>&1; sleep 2; fi
+  adb pull /data/anr/. "$OUT/anr-capture" >/dev/null 2>&1 || true
+  ANR_TRACE_N=$(ls "$OUT/anr-capture" 2>/dev/null | grep -v '^\.done$' | wc -l | tr -d ' ')
+  printf 'captured at log line %s (dump on screen: %s), crash at %s\n' "$ANR_TRACE_FROM" "${ANR_TRACE_WHY:-unknown}" "${CRASH_AT:-unknown}" > "$OUT/anr-capture/INDEX.txt" 2>/dev/null || true
+  return 0
+}
+anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash it saw, or it says why it holds none
+  # It must not depend on the ALL or ANR-REPLAY baselines: those two read an ANR count that has already moved past the
+  # crash by the time they run, which is the defect this row exists to remove.
+  dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
+  if [ ! -e "$OUT/anr-capture/.done" ]; then
+    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "no crash or ANR of $PKG was seen in this run, so there was nothing to capture"
+    return
+  fi
+  local n=${ANR_TRACE_N:-0}
+  ANRROW=1
+  if [ "$n" -gt 0 ]; then
+    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "captured $n file(s) from /data/anr into anr-capture/ at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}, that row's window began at ${WIN_AT:-unknown}): $(ls "$OUT/anr-capture" | grep -v '^\.done$' | tr '\n' ' ')"
+  else
+    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 0 "the pull of /data/anr came back empty at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}), so this run has no trace for the ANR it recorded - the pull needs root, and this row does not read the ALL or ANR-REPLAY baseline"
+  fi
+  ANRROW=0
 }
 # The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
 # so line 98 called tapt and line 107 called welcome_probe before either existed ("command not found"), the v4.6 ANR
@@ -488,6 +552,7 @@ chooser_answer() { # $1 = a dump already on disk : answer the system "Open with"
 saf_open() { # name [settle]  (file must already be in /sdcard/Download). Returns 1 when the file was never opened.
   local f=$1 sl=${2:-4} i=0 TAP1=0 TAP2=0 WHICH="" VD_WHY="" DF_ANY=0
   SAF_REASON=""; SAF_RESET=""; SAF_REVEAL_WHY=""; SAF_TAPPED=0; SAF_DUMPFAIL=0; SAF_OPEN_FAIL=0; CH_SEEN=0; CH_WHY=""
+  SAF_NAMED=0; SAF_NAME_WHY=""
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; sleep 2
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
   saf_reach "$f" "saf_${f}_1" || true
@@ -497,7 +562,15 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
   # that landed on the grid's background leaves the picker up and the next dump measures it.
   while [ "$i" -lt 6 ]; do
     if dump_to "safv_${f}"; then
-      grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv_${f}.xml" && { saf_opened "$f"; sleep "$sl"; return 0; }
+      if grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv_${f}.xml"; then
+        # THE STATUS LINE PROVES AN EDITOR OPENED, NOT WHICH FILE IS IN IT. Run 48225957126's F14 rows could not tell "the
+        # wrong file is on screen" from "go to definition is off by one", so the finding was undecidable. The verify dump
+        # is asked for the name; where it does not carry one the fact is recorded here and the rows that depend on the
+        # file's identity report it, instead of passing silently on an open nothing ties to the file that was asked for.
+        if grep -qF "$f" "$OUT/safv_${f}.xml"; then SAF_NAMED=1; SAF_NAME_WHY=""
+        else SAF_NAMED=0; SAF_NAME_WHY="the verify dump safv_${f}.xml carries the editor's status line but not the file's name '$f'"; fi
+        saf_opened "$f"; sleep "$sl"; return 0
+      fi
       chooser_answer "safv_${f}" || true
     else
       VD_WHY=$(dump_reason)
@@ -525,7 +598,15 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
   [ "${SAF_DUMPFAIL:-0}" = 1 ] && DF_ANY=1
   i=0; while [ "$i" -lt 6 ]; do
     if dump_to "safv2_${f}"; then
-      grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv2_${f}.xml" && { saf_opened "$f"; sleep "$sl"; return 0; }
+      if grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv2_${f}.xml"; then
+        # THE STATUS LINE PROVES AN EDITOR OPENED, NOT WHICH FILE IS IN IT. Run 48225957126's F14 rows could not tell "the
+        # wrong file is on screen" from "go to definition is off by one", so the finding was undecidable. The verify dump
+        # is asked for the name; where it does not carry one the fact is recorded here and the rows that depend on the
+        # file's identity report it, instead of passing silently on an open nothing ties to the file that was asked for.
+        if grep -qF "$f" "$OUT/safv2_${f}.xml"; then SAF_NAMED=1; SAF_NAME_WHY=""
+        else SAF_NAMED=0; SAF_NAME_WHY="the verify dump safv2_${f}.xml carries the editor's status line but not the file's name '$f'"; fi
+        saf_opened "$f"; sleep "$sl"; return 0
+      fi
       chooser_answer "safv2_${f}" || true
     else
       VD_WHY=$(dump_reason)
@@ -832,11 +913,34 @@ NG=$(grep -c "no grammar for .rb" "$OUT/s98.xml")
 res F13-NOGRAMMAR "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$PRE3" = 0 ] && [ "$NG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE3" = 0 ] || echo "$OVERLAY_UP; ")nodes: $NG"
 # F14 hover / definition / rename on f.py (caret on hello at line 3)
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
-H=$(texts s82 | grep -c 'Esc closes'); res F14-HOVER "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H"
+H=$(texts s82 | grep -c 'Esc closes')
+# THE HOVER ROW IS ON THE SAME OPEN AS THE OTHER TWO, and it was the one that passed. Run 48225957126's s83 shows the editor
+# holding notes.rb while these three rows believed it held f.py, so a green hover here was green about a file the row never
+# named. Same guard, same reason: the row says which file it measured or it does not judge.
+if [ "${SAF_NAMED:-0}" != 1 ]; then
+  resn F14-HOVER "Alt+H hover shows documentation bar" "the open is not tied to f.py: ${SAF_NAME_WHY:-the verify dump was never asked for the filename}; hover nodes: $H, measured on a file this row cannot name (s82.xml)"
+else
+  res F14-HOVER "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H (f.py was named in the verify dump; s82.xml)"
+fi
 key esc; adb shell input keyevent 142; sleep 6; S=$(status s83); shot 83-def; ok=0; echo "$S" | grep -q "Ln 1," && ok=1
-res F14-DEFINITION "F12 go to definition jumps from call (line 3) to def (line 1)" $ok "$S"
-adb shell input keyevent 132; sleep 2; txt "greet"; key enter; sleep 8; shot 84-rename; R=$(texts s84 | grep -c 'greet')
-res F14-RENAME "F2 rename symbol renames def and call (greet appears)" $([ "$R" -gt 0 ] && echo 1 || echo 0) "greet nodes: $R"
+# WHICH FILE IS ON SCREEN IS PART OF THE SETUP, NOT A DETAIL. Without it a wrong open and an off-by-one in the jump are
+# the same evidence, and run 48225957126's "Ln 2, Col 1" could not be read either way.
+if [ "${SAF_NAMED:-0}" != 1 ]; then
+  resn F14-DEFINITION "F12 go to definition jumps from call (line 3) to def (line 1)" "the open is not tied to f.py: ${SAF_NAME_WHY:-the verify dump was never asked for the filename}; the status line after F12 reads '${S:-none}' and belongs to a file this row cannot name (s83.xml)"
+else
+  res F14-DEFINITION "F12 go to definition jumps from call (line 3) to def (line 1)" $ok "from Ln 3, F12 left the status line at '${S:-none}'; f.py was named in the verify dump and the screen is s83.xml"
+fi
+adb shell input keyevent 132; sleep 2; texts s84pre >/dev/null; RDLG=$(grep -cE 'Rename|rename' "$OUT/s84pre.xml")
+if [ "${SAF_NAMED:-0}" != 1 ]; then
+  resn F14-RENAME "F2 rename symbol renames def and call (greet appears)" "the open is not tied to f.py: ${SAF_NAME_WHY:-the verify dump was never asked for the filename}"
+elif [ "${RDLG:-0}" -eq 0 ]; then
+  # A RENAME THAT NEVER OPENED ITS DIALOG IS NOT A RENAME THAT DID NOTHING. The row counted 'greet' nodes after typing
+  # into whatever was on screen, so "the dialog never appeared" and "the symbol was not renamed" were one FAIL.
+  resn F14-RENAME "F2 rename symbol renames def and call (greet appears)" "F2 opened no rename dialog: no node matching Rename is in s84pre.xml, so the text typed after it went into whatever had focus"
+else
+  txt "greet"; key enter; sleep 8; shot 84-rename; R=$(texts s84 | grep -c 'greet')
+  res F14-RENAME "F2 rename symbol renames def and call (greet appears)" $([ "$R" -gt 0 ] && echo 1 || echo 0) "greet nodes: $R (the dialog was up first: $RDLG nodes in s84pre.xml; f.py named in the verify dump)"
+fi
 # F15 snippet tab stops: for<Tab> n<Tab> xs
 snp() { shot "$1"; texts "d$1" >/dev/null; echo "$1: $(grep -o 'Ln [0-9]*, Col [0-9]*' $OUT/d$1.xml | head -1) size $(wc -c < $OUT/d$1.xml)" >> "$OUT/f15-diag.txt"; }; : > "$OUT/f15-diag.txt"
 saf_open snp.py 4; adb shell input tap 400 700; sleep 1; CE; txt "for"; key tab; sleep 1; snp 85a-expanded; txt "n"; sleep 1; snp 85b-typed-n; key tab; sleep 1; snp 85c-second-tab; txt "xs"; sleep 1; snp 85d-typed-xs; shot 85-snippet
@@ -932,7 +1036,15 @@ saf_open cp.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "x"; ctrl s; sl
 res F19-WIN1252 "windows-1252 file (caf+0xE9) saved back with the single byte e9, not UTF-8 c3 a9: $CP" $(echo "$CP" | grep -q 'e9' && ! echo "$CP" | grep -q 'c3 a9' && echo 1 || echo 0) "hex: $CP"
 # R01b viewer go-to-line
 saf_open big12.txt 10; SAF12="$SAF_REASON"; PRE92=0; dismiss_welcome s92pre || PRE92=1; ctrl g; txt "5000"; key enter; sleep 3; shot 92-big12-goto; texts s92 >/dev/null; BG=$(grep -c 'line of text 49[0-9][0-9]\|line of text 50[0-9][0-9]' $OUT/s92.xml)
-res R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" $([ "$PRE92" = 0 ] && [ "$BG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE92" = 0 ] || echo "$OVERLAY_UP; ")nodes: $BG"
+# THE ROW ASSERTED TEXT ITS OWN DUMP CANNOT CARRY. This counted 'line of text 49xx|50xx' nodes in s92.xml, and the 12 MB
+# viewer's dump holds one text node and none of them is the document's own text - the same fact R01-SAF-12MB-TEXT is
+# MANUAL for, and says so. So the row could never pass however the app behaved, and its FAIL said "nodes: 0" about the
+# dump rather than about the jump. It is a screenshot judgement now, the way the drawn first lines already are.
+if [ "$PRE92" != 0 ]; then
+  resn R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" "$OVERLAY_UP was up, so the chord was typed into it; counted in s92.xml: $BG 'line of text 49xx/50xx' nodes"
+else
+  resm R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000 (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" "s92.xml carries $BG 'line of text 49xx/50xx' nodes and the file's own text is not in this dump at all (see R01-SAF-12MB-TEXT), so the jump is judged from 92-big12-goto.png"
+fi
 # Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first VIEW_BYTES, read-only, and the
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
 MO=$(grep -c 'read-only' "$OUT/s92.xml")
@@ -956,7 +1068,11 @@ shot 92b-big12-scroll; texts s92b >/dev/null; VA=$(LASTV s92b); H1=$(sha)
 if [ "$H0" = "$H1" ]; then
   resn R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" "the screen is byte-identical after two swipes ($H0), so the gesture never reached the surface; before ${VB:-none}, after ${VA:-none}"
 else
-  res R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (before ${VB:-none}, after ${VA:-none})" $([ -n "$VB" ] && [ -n "$VA" ] && [ "$VA" -gt "$VB" ] && echo 1 || echo 0) "see 92b-big12-scroll.png"
+  # THE EVIDENCE CELL HAS TO CARRY THE NUMBERS THE VERDICT RESTS ON. It said only "see 92b-big12-scroll.png" while the
+  # decision was VB against VA - the same defect F18-BRACKET's comment describes fixing one block above. And the numbers
+  # themselves are not in the dump: a 12 MB viewer's dump carries no 'line of text N' nodes, so the rise is a screenshot
+  # judgement, the same one R01-SAF-12MB-TEXT already is.
+  resm R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" "the screen changed after two swipes (before $H0, after $H1), so the gesture reached the surface; 'line of text N' nodes before ${VB:-none}, after ${VA:-none} - the dump does not carry them, so the rise is judged from 92b-big12-scroll.png"
 fi
 # THE FIND BAR ON A TRUNCATED TAB HAS TO ANSWER. Run 48225957126 recorded "ANR in app.keyport.ide ... Waited 5000ms for
 # KeyEvent(SPACE)" between R01B-SCROLL and R01B-FIND, while this tab's find bar was being typed into: one keystroke ran a
@@ -1052,9 +1168,15 @@ ck_drawer() { # $1 = dump: the roots drawer is open when its own root list is on
 edge_drawer() { # $1 = dump prefix, $2 = the step, $3 = its checker : the third try, for a picker whose drawer button the
   # dump does not carry. A navigation drawer opens from a swipe that starts at the screen edge.
   adb shell input swipe 0 1400 900 1400 300; sleep 1
-  if ! dump_to "${1}_edge"; then FOLDER_STOP="$2"; FOLDER_STOP_WHY="the left-edge swipe was made and the screen after it could not be read ($(dump_reason))"; return 1; fi
+  if ! dump_to "${1}_edge"; then
+    FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }$2, left-edge swipe: the screen after it could not be read ($(dump_reason))"
+    FOLDER_STOP="$2"; FOLDER_STOP_WHY="$FOLDER_TRIES"; return 1
+  fi
   $3 "$OUT/${1}_edge.xml" && return 0
-  FOLDER_STOP="$2"; FOLDER_STOP_WHY="the left-edge swipe was made and the drawer's own root list was not on the next screen (${1}_edge.xml)"
+  # THE SWIPE IS ITS OWN ATTEMPT, NOT A REPLACEMENT FOR THE DRAWER TAP'S. It used to overwrite FOLDER_STOP_WHY, so the
+  # run could not say whether "Show roots" had even been on screen before the swipe was tried.
+  FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }$2, left-edge swipe: the drawer's own root list was not on the next screen (${1}_edge.xml)"
+  FOLDER_STOP="$2"; FOLDER_STOP_WHY="$FOLDER_TRIES"
   return 1
 }
 ck_crumb() { # $1 = dump: the picker's toolbar (top 300px) carries CK_PAT, so that folder is the one actually open
@@ -1081,24 +1203,61 @@ walk_tap() { # $1 = dump prefix, $2 = tap ERE, $3 = the screen this step must re
       else kind="the tap landed and $3 was not on the next screen (ck_${1}_$i.xml)"; fi
     elif [ "$rc" = 2 ]; then kind="the screen before the tap could not be read ($(dump_reason))"
     else kind="no node matching '$2' was on screen to tap (${1}_$i.xml)"; fi
+    # EVERY ATTEMPT IS KEPT. This recorded only the last one, so a first attempt that found no drawer button and a second
+    # that landed on the wrong screen reported the second alone, and the reader could not see that the button was missing.
+    FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }$3, attempt $((i+1)): $kind"
     i=$((i+1))
   done
-  FOLDER_STOP="$3"; FOLDER_STOP_WHY="$kind"
+  FOLDER_STOP="$3"; FOLDER_STOP_WHY="$FOLDER_TRIES"
   return 1
 }
+folder_use() { tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5; }
+folder_search() { # the picker's own search, for a folder: the fallback the file rows already have
+  # THE DRAWER IS THE SYSTEM PICKER'S, NOT KEYPORT'S. A drawer that will not open is not a product defect, and run
+  # 48225957126 stopped the whole folder walk on it: five rows reported NO-SIGNAL about a drawer instead of about the
+  # tree. The file rows never had that problem because saf_reach falls back to the picker's search, so the folder walk
+  # does the same before it reports a stop. The breadcrumb is still the checkpoint: a search that shows the folder is not
+  # an open folder until the toolbar says kpproj.
+  local p=fo_s
+  tapt "${p}_s" '^Search$|Search' || { FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the picker offered no search to fall back on"; return 1; }
+  if ! dump_to "${p}_s1"; then FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the screen after the search tap could not be read ($(dump_reason))"; return 1; fi
+  grep -qE 'android\.widget\.EditText' "$OUT/${p}_s1.xml" || { FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the search opened no field to type into (${p}_s1.xml)"; return 1; }
+  txt "kpproj"; sleep 3; key enter; sleep 4
+  if ! dump_to "${p}_s2"; then FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the screen after the query could not be read ($(dump_reason))"; return 1; fi
+  grep -q 'kpproj' "$OUT/${p}_s2.xml" || { FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the query 'kpproj' appears nowhere on the result screen (${p}_s2.xml)"; return 1; }
+  tapt "${p}_st" '^kpproj$' || { FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the result screen carried no kpproj row to tap (${p}_s2.xml)"; return 1; }
+  sleep 2
+  if ! dump_to "${p}_ck"; then FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the screen after the kpproj tap could not be read ($(dump_reason))"; return 1; fi
+  # CK_PAT IS WALK_TAP'S OWN SCOPE: ck_crumb reads it, and bash hands a caller's local to the functions it calls. Called
+  # from here it is unbound, and `set -u` stops the run at the one place that was supposed to catch a search that only
+  # looked like it opened the folder.
+  local CK_PAT='^kpproj$'
+  ck_crumb "$OUT/${p}_ck.xml" || { FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the kpproj tap did not open the folder, the breadcrumb does not show it (${p}_ck.xml)"; return 1; }
+  FOLDER_TRIES="${FOLDER_TRIES}${FOLDER_TRIES:+; }search: the picker's search found kpproj and the breadcrumb shows it open"
+  return 0
+}
 folder_walk() { # the picker walk from Recents to kpproj; 0 when USE THIS FOLDER was tapped, 1 with FOLDER_STOP set
-  FOLDER_STOP=""; FOLDER_STOP_WHY=""
+  FOLDER_STOP=""; FOLDER_STOP_WHY=""; FOLDER_TRIES=""
   # THE DRAWER STEP IS TWO FACTS, NOT ONE. 'Navigate up' used to sit in the same alternation as 'Show roots|Open drawer',
   # and tap_text taps the first node in dump order that matches any alternative - so the walk could tap "up" out of the
   # picker and then report a drawer tap that never landed. The drawer button is its own pattern now, the drawer being open
   # is its own checkpoint (its root list), the device entry is the next step's requirement, and a left-edge swipe is the
   # third try for a picker whose drawer button the dump does not carry.
-  { walk_tap fo_0 'Show roots|Open drawer' 'the roots drawer' ck_drawer \
-    || edge_drawer fo_0 'the roots drawer' ck_drawer; } \
-  && walk_tap fo_r '^sdk_gphone64_x86_64$|_x86_64$' 'the device entry' ck_text '^Documents$' \
-  && walk_tap fo_a '^Documents$' 'Documents' ck_text '^kpproj$' \
-  && walk_tap fo_b '^kpproj$' 'kpproj' ck_crumb '^kpproj$' \
-  && { tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5; return 0; }
+  if { walk_tap fo_0 'Show roots|Open drawer' 'the roots drawer' ck_drawer \
+       || edge_drawer fo_0 'the roots drawer' ck_drawer; } \
+     && walk_tap fo_r '^sdk_gphone64_x86_64$|_x86_64$' 'the device entry' ck_text '^Documents$' \
+     && walk_tap fo_a '^Documents$' 'Documents' ck_text '^kpproj$' \
+     && walk_tap fo_b '^kpproj$' 'kpproj' ck_crumb '^kpproj$'; then
+    folder_use; return 0
+  fi
+  # THE DRAWER CHAIN IS NOT THE ONLY WAY IN, and it is not KeyPort's UI: a drawer that will not open must not decide
+  # whether the tree is measured at all.
+  local drawer_stop="$FOLDER_STOP"
+  if folder_search; then FOLDER_STOP=""; FOLDER_STOP_WHY=""; folder_use; return 0; fi
+  # FOLDER_STOP stays the NAME OF THE STEP, because that is what a reader looks for and what the cases assert; the
+  # fallback and every attempt live in FOLDER_STOP_WHY, which now carries the drawer attempts and the search together.
+  FOLDER_STOP="${drawer_stop:-the search fallback}"
+  FOLDER_STOP_WHY="$FOLDER_TRIES"
   return 1
 }
 folder_walk || true
@@ -1240,6 +1399,7 @@ adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a
 # dump never succeeded, says so here rather than in a log nobody reads.
 saf_open_row
+anr_trace_row
 printf '\nDump helper: %s\n' "$(dump_stats)" >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"
