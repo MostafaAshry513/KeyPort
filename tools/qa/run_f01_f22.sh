@@ -63,6 +63,15 @@ sys.exit(1)
 PYT
 }
 
+pane_count() { # $1 = dump name : how many editor panes the screen carries (a split is two)
+  grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' '
+}
+term_out_line() { # $1 = terminal text, $2 = a word : 1 when a row is exactly that word, i.e. the shell's own output
+  # THE ECHOED COMMAND IS NOT THE OUTPUT. A tty echoes what is typed, so a grep for the word is satisfied by the line
+  # "echo SPLIT_TERM" even when the shell never ran it - which is what a terminal that drew nothing, or an interrupt that
+  # never landed, both look like. Only a row whose whole content is the word says the shell printed it.
+  printf '%s\n' "${1:-}" | sed 's/[[:space:]]*$//' | grep -qx "$2" && echo 1 || echo 0
+}
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
   # THE BUFFER ITSELF, NOT A SUBSTRING OF THE SCREEN. A precondition written as `texts | grep -c word` is satisfied by the
@@ -577,7 +586,20 @@ res F20-SETTINGS-RESTORE "settings.json tab restored after kill (v4.4: asserted)
 # F17: theme cycle, wrap, zoom
 fresh; B=$(sha); calt t; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1; shot 10-theme
 res F17-THEME "Ctrl+Alt+T cycles theme" $ok "screen changed"
-alt z; ctrl equals; ctrl minus; shot 11-zoom; resm F17-WRAP-ZOOM "wrap and zoom shortcuts" 1 "no crash; see 11-zoom.png"
+adb shell input tap 400 600; sleep 1; dump 11pre >/dev/null; WZ0=$(editor_text 11pre); SZ0=$(status 11pre)
+alt z; ctrl equals; ctrl minus; sleep 1; shot 11-zoom; dump 11post >/dev/null; WZ1=$(editor_text 11post); SZ1=$(status 11post)
+# "no crash" WAS THE WHOLE ROW, AND IT WAS HARDCODED. The shortcuts are chords, so the defect they can have is a chord
+# that leaks a character into the document (Alt+Z arriving as 'z'), and the empty buffer before them is what makes that
+# visible: the buffer must still be empty afterwards, and the status line must still be there.
+if [ -z "$SZ0" ]; then
+  resn F17-WRAP-ZOOM "wrap and zoom shortcuts" "no editor status line before the shortcuts ('$SZ0'), so this row cannot say what they did to the document"
+elif [ "$WZ1" != "$WZ0" ]; then
+  res F17-WRAP-ZOOM "wrap and zoom shortcuts" 0 "the buffer changed from '$WZ0' to '$WZ1' across Alt+Z, Ctrl+= and Ctrl+-, so a chord typed into the document"
+elif [ -z "$SZ1" ]; then
+  res F17-WRAP-ZOOM "wrap and zoom shortcuts" 0 "no editor status line after the shortcuts, so the editor did not survive them"
+else
+  res F17-WRAP-ZOOM "wrap and zoom shortcuts" 1 "buffer '$WZ1' unchanged (it was '$WZ0'), status $SZ1 after Alt+Z, Ctrl+= and Ctrl+-, no crash in logcat"
+fi
 
 # F06: terminal focus moves; typing goes to terminal, not editor
 fresh; adb shell input tap 400 600; txt "ab"; S0=$(status s12a); ctrl j; sleep 2; line "help"; sleep 1; shot 12-terminal
@@ -732,14 +754,51 @@ else
 fi
 res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1; txt "y"; sleep 1; S2=$(status s21); shot 20-right
-resm R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 1 "after Ctrl+2: $SR; after typing: $S2 (compare with left $SL; if equal numbers the cursor may be SHARED, check 20-right.png)"
+ctrl 1; sleep 1; dump s22l >/dev/null; S3=$(status s22l); shot 22-left-back
+# THE COMPARISON IS THE ROW'S OWN WORK. It used to hand the three status strings to a reader with "if equal numbers the
+# cursor may be SHARED", and a row that asks a human to do the comparison cannot go red. The panes are two editor views
+# (MainActivity.kt:189 picks the focused one, 1482-1483 keep the status of the focused view), so the left pane's cursor is
+# where it was before the split, and a shared cursor would leave it reading the right pane's moved column.
+if [ -z "$SL" ] || [ -z "$SR" ] || [ -z "$S2" ] || [ -z "$S3" ]; then
+  resn R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" "a status reading was empty (left before the split '$SL', right after Ctrl+2 '$SR', right after typing '$S2', left after Ctrl+1 '$S3'), so the four cannot be compared"
+elif [ "$S2" = "$SR" ]; then
+  res R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 0 "the right pane's status did not move ($SR -> $S2), so Ctrl+2 never put the cursor where the typing landed"
+elif [ "$S3" = "$S2" ]; then
+  res R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 0 "the left pane reads '$S3' after Ctrl+1, the same as the right pane after typing ($S2), so the cursor is SHARED"
+elif [ "$S3" = "$SL" ]; then
+  res R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 1 "left $SL -> $S3 (unmoved), right $SR -> $S2 (moved by the typing)"
+else
+  resn R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" "the left status after Ctrl+1 read '$S3', neither where the left cursor was ('$SL') nor where the right pane moved to ('$S2'), so the status line is not reading a pane this row can name"
+fi
 ctrl z; sleep 1; shot 22-undo-right; ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; resm R06-UNDO "undo in either pane (no crash)" 1 "see 22/23 png"
 ctrl n; sleep 1; ctrl 2; ctrl n; sleep 1; ctrl w; sleep 1; shot 24-closetab; resm R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 1 "see 24-closetab.png"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 25-split-land
 adb shell settings put system user_rotation 0; sleep 3; resm R06-ROTATE "rotate with split on" 1 "see 25-split-land.png"
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keycombination $CTRL ${K[bsl]}; sleep 0.2; done; sleep 2; shot 26-split10
-resm R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "alive check applied; see 26-split10.png"
-ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 1; shot 27-split-term; resm R06-TERMINAL "terminal works with split on" 1 "see 27-split-term.png"
+dump s26 >/dev/null; PN=$(pane_count s26); S26=$(status s26)
+# TEN TOGGLES MUST LAND ON A SPLIT THAT STILL MAKES SENSE. "alive check applied" passed a build where the key toggled
+# nothing: the process was alive either way. A split is one or two editor panes, so a count of zero (the editor is gone)
+# or three or more (panes multiplied) is the defect this row exists to catch, and the status line says an editor is still
+# focused after them.
+if [ -z "$PN" ]; then
+  resn R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" "the dump after the ten presses carries no editor pane count (s26.xml)"
+elif [ "$PN" -lt 1 ] || [ "$PN" -gt 2 ]; then
+  res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles; a split is one or two"
+elif [ -z "$S26" ]; then
+  res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles but no status line, so no pane holds focus"
+else
+  res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "$PN editor pane(s) after ten toggles, status $S26, no crash in logcat"
+fi
+ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 2; shot 27-split-term; dump 27t >/dev/null
+# THE TERMINAL HAS TO ANSWER, NOT JUST EXIST. "see 27-split-term.png" was a hardcoded 1: green on a build whose terminal
+# drew nothing, because a pane on screen with no text is not an answer. The pane's accessibility node holds the visible
+# rows, and the shell's own output is a row that is exactly SPLIT_TERM - term_out_line refuses the echoed command line,
+# which is what a terminal that never ran anything shows.
+if ! TT=$(term_text 27t); then
+  resn R06-TERMINAL "terminal works with split on" "the dump after 'echo SPLIT_TERM' carries no TerminalPane node, so this row cannot read what the terminal drew (27t.xml)"
+else
+  res R06-TERMINAL "terminal works with split on" $(term_out_line "$TT" SPLIT_TERM) "terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'"
+fi
 
 # THE WITH-TAB TWIN, so the split keeps being measured while the no-tab typing above is broken. On the fixed build the
 # adoption path loses characters (F20DIAG 48340840561: one of four characters reached the editor before it fired), which
@@ -764,7 +823,21 @@ adb shell input keycombination $CTRL $SHIFT 62; sleep 1; key enter; sleep 1; sho
 logwait "KeyPort : term: copied" 10; ok=$?; ok=$((1-ok)); res R05-COPYMODE "copy mode Enter copies line (logcat confirmation)" $ok "term: copied line in logcat"
 adb shell input keycombination $CTRL $SHIFT 51; sleep 1; T=$(texts s31 | grep -o 'Terminal [0-9]/[0-9]' | head -1); ok=0; [ "$T" = "Terminal 1/1" ] && ok=1
 res R05-CLOSE "Ctrl+Shift+W closes terminal" $ok "header: ${T:-none}"
-adb shell input keycombination $CTRL 31; sleep 1; resm R05-CTRLC "Ctrl+C in shell (no crash)" 1 "alive check applied"
+# THE SUBJECT IS THE INTERRUPT, NOT JUST THE PROCESS. The old row pressed Ctrl+C and hardcoded 1 with "alive check
+# applied", so it was green on a build where the key reached nothing. This one proves the shell answers before the key,
+# starts a command that is still running when the key arrives, presses Ctrl+C, and then asks the shell to print a second
+# marker. The marker appearing is what says the interrupt returned control: with the sleep still running, the typed line
+# would only sit in the tty echo and never be printed.
+line "echo CTRLC_READY"; sleep 1; dump 31c0 >/dev/null; TA=$(term_text 31c0 || true)
+line "sleep 20"; sleep 1; adb shell input keycombination $CTRL 31; sleep 1
+line "echo CTRLC_AFTER"; sleep 3; dump 31c1 >/dev/null; TB=$(term_text 31c1 || true)
+if [ "$(term_out_line "$TA" CTRLC_READY)" != 1 ]; then
+  resn R05-CTRLC "Ctrl+C in shell (no crash)" "the shell never printed CTRLC_READY before the key (terminal text '$(printf '%s' "$TA" | tail -n 3 | tr '\n' '|')'), so this row cannot say the key reached a live shell"
+elif [ -z "$TB" ]; then
+  resn R05-CTRLC "Ctrl+C in shell (no crash)" "the dump after the key carries no terminal text (31c1.xml), so the shell's answer cannot be read"
+else
+  res R05-CTRLC "Ctrl+C in shell (no crash)" $(term_out_line "$TB" CTRLC_AFTER) "shell printed CTRLC_READY before the key; after Ctrl+C over a running 'sleep 20' its own output carried CTRLC_AFTER: $(term_out_line "$TB" CTRLC_AFTER) (terminal text ends: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')')"
+fi
 
 # ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
