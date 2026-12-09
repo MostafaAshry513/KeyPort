@@ -18,7 +18,7 @@ on:
         description: "Named script group (see the prep step) or none to use the scripts input"
         default: 'none'
         type: choice
-        options: ['none', 'sftp', 'lsp', 'ime', 'git']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -89,6 +89,9 @@ jobs:
               'lsp': ['ts_rows.sh', 'r12_kotlin_rows.sh'],
               'ime': ['stack_restore_rows.sh', 'term_chords_rows.sh', 'ux1_rows.sh', 'pty_resize_rows.sh'],
               'git': ['r11a_hunk_rows.sh', 'f13_grammar_rows.sh', 'fold_mc_rows.sh'],
+              # The paste row is minutes of work, and it lived in run_f01_f22.sh, which has no row filter: every arm of
+              # its red/green control paid a full ~59 minute run there.
+              'paste': ['paste_rows.sh'],
           }
           g=os.environ.get('GROUP','none')
           if g != 'none':

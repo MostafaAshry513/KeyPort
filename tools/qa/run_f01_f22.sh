@@ -446,54 +446,9 @@ else
 fi
 res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note and a note carrying other words" $([ "$(f01_note_ok 0 '')" = 0 ] && [ "$(f01_note_ok 0 'No tab is open. Press Ctrl+N for a new one.')" = 0 ] && [ "$(f01_note_ok 1 'No tab')" = 0 ] && [ "$(f01_note_ok 1 'No tab is open. Press Ctrl+N for a new one.')" = 1 ] && echo 1 || echo 0) "no note -> 0, text but no node -> 0, another toast -> 0, the note -> 1"
 
-# F01: paste with the last tab closed - the clipboard lands in an untitled tab, it is not dropped in silence
-# THE FIX (kp-f20-paste 05a37b1, MainActivity.pasteIntoEditor): with no docs open the editor refuses input at the door
-# (isEditable=false, no InputConnection), so Ctrl+V, the palette's Edit: Paste and edit.paste all went nowhere and said
-# nothing. With the fix each of them opens an untitled tab holding the clipboard, caret at the end of it.
-# THE ROW MAKES ITS OWN TAB. Its first version required the build to start with one untitled tab, which is the behaviour
-# the fix itself adds: on the pre-fix branch closeWelcomeTabs leaves a doc-less editor, so run 48393124246 read 0 tab nodes
-# and reported NO-SIGNAL - the row could not go red on the very bug it exists to catch. Ctrl+W closes whatever the build
-# left behind and Ctrl+N opens the tab the row types into, which is what F04-GOTO-TAB does on every build too.
-# THE CLIPBOARD IS PROVED WITH A DELETION, NOT WITH AN APPEND. Type the token, Ctrl+A, Ctrl+C, Backspace: an empty buffer
-# proves the selection was deleted, and the paste that follows must put the token back exactly. An append needed a caret
-# move to work, and a selection left in place pastes over itself, so both routes could leave the buffer reading the token
-# while the paste did nothing - the reading a dead clipboard gives.
-f01_paste_ok() { [ "${1:-0}" -eq 1 ] && printf '%s' "${2:-}" | grep -qF "${3:-}" && echo 1 || echo 0; }   # $1 untitled tab nodes, $2 the buffer, $3 the token
-FTOK="kpPaste7"
-fresh clear; WD9=0; dismiss_welcome s37w || WD9=1
-for i in 1 2 3; do ctrl w; done; sleep 1
-ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; dump s37n >/dev/null
-NT9=$(texts s37n | grep -ci untitled); BUF9=$(editor_text s37n)
-if [ "$WD9" = 1 ] || [ "${NT9:-0}" -ne 1 ]; then
-  resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "Ctrl+N did not leave one untitled tab to type into (Welcome dismissed: $([ "$WD9" = 1 ] && echo no || echo yes), untitled tab nodes ${NT9:-?} in s37n, buffer '$BUF9'), so the row never had a document and the clipboard was never set"
-else
-  txt "$FTOK"; sleep 1; dump s37t >/dev/null; BUFT=$(editor_text s37t)
-  ctrl a; ctrl c; adb shell input keyevent 67; sleep 1; dump s37d >/dev/null; BUFD=$(editor_text s37d)
-  ctrl v; sleep 1; dump s37clip >/dev/null; BUFCLIP=$(editor_text s37clip)
-  if ! printf '%s' "$BUFT" | grep -qF "$FTOK"; then
-    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "the token never reached the buffer ('$BUFT' in s37t), so the keystrokes did not land in the tab the row opened and this row cannot say what a paste would carry"
-  elif [ -n "$BUFD" ]; then
-    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "Ctrl+A and Backspace did not clear the buffer ('$BUFD' in s37d), so the selection the copy took is unproven and the paste that follows would not say what the clipboard held"
-  elif [ "$BUFCLIP" != "$FTOK" ]; then
-    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "after Ctrl+A, Ctrl+C and Backspace emptied the buffer ('$BUFT' -> ''), Ctrl+V left '$BUFCLIP' (s37clip) instead of '$FTOK', so the clipboard was never proved to hold the token"
-  else
-    ctrl w; sleep 2; texts s37pre >/dev/null; NTP=$(texts s37pre | grep -ci untitled); BUFP=$(editor_text s37pre)
-    if [ "${NTP:-0}" -ne 0 ] || [ -n "$BUFP" ]; then
-      resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "Ctrl+W left ${NTP:-?} untitled tab node(s) and the buffer '$BUFP' (s37pre), so the doc-less state was never reached and no paste was attempted"
-    else
-      # The fix takes its doc-less branch only while the editor holds focus, so the row puts focus there the way F04 does
-      # and then re-reads the tab strip: a tap that opened a tab would make the paste an ordinary one.
-      adb shell input tap 400 600; sleep 1; dump s37f >/dev/null; NTF=$(texts s37f | grep -ci untitled)
-      if [ "${NTF:-0}" -ne 0 ]; then
-        resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "the focus tap opened ${NTF:-?} untitled tab node(s) (s37f), so the paste would not have been made in a doc-less editor"
-      else
-        ctrl v; sleep 2; dump s37 >/dev/null; NT9C=$(texts s37 | grep -ci untitled); BUF9C=$(editor_text s37)
-        res F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by a delete-then-paste in the tab (Ctrl+A, Ctrl+C, Backspace left the buffer empty and Ctrl+V put '$BUFCLIP' back, s37clip); Ctrl+W then left 0 untitled tabs and an empty buffer (s37pre); the focus tap left 0 (s37f); Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s37, token '$FTOK')"
-      fi
-    fi
-  fi
-fi
-res F01-LASTTAB-PASTE-CTL "the F01-LASTTAB-PASTE verdict accepts one tab holding the token and refuses no tab, an empty buffer and two tabs" $([ "$(f01_paste_ok 1 "$FTOK" "$FTOK")" = 1 ] && [ "$(f01_paste_ok 0 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 1 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 2 "$FTOK" "$FTOK")" = 0 ] && echo 1 || echo 0) "the verdict function on (1 tab, buffer holding the token) -> 1, (0 tabs, empty) -> 0, (1 tab, empty) -> 0, (2 tabs, token) -> 0"
+# F01-LASTTAB-PASTE and its CTL MOVED OUT. They cost four keystrokes and a dump, and this script has no row filter, so
+# every arm of their red/green control paid a full run here. They live in tools/qa/paste_rows.sh now, dispatched by the
+# named group 'paste' in qa-multi.yml, with the row id and the verdict function unchanged.
 
 # F08: palette opens and runs a command
 fresh; B=$(sha); cshift p; shot 04-palette; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1
