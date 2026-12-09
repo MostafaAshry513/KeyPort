@@ -29,6 +29,17 @@ sudo -u qa touch /home/qa/kotlin-launches.log /home/qa/kotlin-stderr.log
 sudo -u qa sh -c 'printf "rootProject.name = \"r12-kotlin\"\n" > /home/qa/settings.gradle.kts'
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$ROOT/results.md"
 ALL_OK=1
+# How many times the server wrapper has run: the one fact that says whether a missing definition or diagnostic had a
+# server behind it at all. The app maps source.kotlin to kotlin-language-server (RemoteLsp.kt:21), so in the live arm a
+# counter that does not move means the app never started the server and the rows below never reached their subject.
+launches() { wc -l < /home/qa/kotlin-launches.log 2>/dev/null || echo 0; }
+# resn is resm under a second name (fling_probe.sh:43): same MANUAL column, evidence prefixed NO-SIGNAL. r12_rows.sh's
+# helper set stops at res/resm, so this driver carries its own copy rather than borrowing a name that is not there.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+# A server that ran and died writes launches and leaves its reason on stderr (no JVM, wrong class file), which looks
+# exactly like a product red from the row's side. Carry the last line with the verdict so the next run says which.
+stderr_tail() { sudo -u qa sh -c 'tail -n 1 /home/qa/kotlin-stderr.log 2>/dev/null' | tr '\n' ' ' | tr -s ' ' | cut -c1-140; }
 for mode in absent-before live absent-after; do
   kill "$LCPID" 2>/dev/null || true
   OUT="$ROOT/$mode"; mkdir -p "$OUT"
@@ -80,7 +91,12 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     sleep 2
   done
   shot definition
-  res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' "$DEF" "target-tabs=$DH line=${DL:-none}; $([ "$DEF" = 1 ] && echo 'definition returned' || echo 'No definition returned: target tab absent or wrong line')"
+  LNOW=$(launches)
+  if [ "$mode" = live ] && [ "$LNOW" -le "$LAUNCH0" ]; then
+    resn R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "the app never started a Kotlin server during this leg (launches $LAUNCH0->$LNOW, kotlin-stderr.log), so F12 had no server to ask"
+  else
+    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' "$DEF" "target-tabs=$DH line=${DL:-none}; launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DEF" = 1 ] && echo 'definition returned' || echo 'No definition returned: target tab absent or wrong line')"
+  fi
   # Return to source if F12 succeeded so diagnostics are tested on the broken file, not target.
   if [ "$DEF" = 1 ]; then ctrl w; sleep 2; fi
   DIAG=0
@@ -90,7 +106,12 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     key esc; sleep 2
   done
   shot problems
-  res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' "$DIAG" "$([ "$DIAG" = 1 ] && echo 'diagnostic returned: Type mismatch at line 2' || echo 'No Kotlin diagnostic returned: line-2 type mismatch absent')"
+  LNOW=$(launches)
+  if [ "$mode" = live ] && [ "$LNOW" -le "$LAUNCH0" ]; then
+    resn R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "the app never started a Kotlin server during this leg (launches $LAUNCH0->$LNOW, kotlin-stderr.log), so Problems had no server to report from"
+  else
+    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' "$DIAG" "launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DIAG" = 1 ] && echo 'diagnostic returned: Type mismatch at line 2' || echo 'No Kotlin diagnostic returned: line-2 type mismatch absent')"
+  fi
   LAUNCH1=$(wc -l < /home/qa/kotlin-launches.log)
   cp /home/qa/kotlin-launches.log /home/qa/kotlin-stderr.log "$OUT/"
   printf 'launches-before=%s launches-after=%s\n' "$LAUNCH0" "$LAUNCH1" >> "$OUT/server-state.txt"
