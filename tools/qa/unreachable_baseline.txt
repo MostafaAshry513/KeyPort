@@ -5,7 +5,6 @@
 # name here is a script that emits rows nothing runs; removing a line is the
 # commit that wires it up or deletes it.
 arabic_ime_probe.sh
-debug_rows.sh
 diff_frames.sh
 fling_probe.sh
 fold_mc_rows.sh
@@ -15,14 +14,12 @@ preview_scale.sh
 pty_resize_rows.sh
 qa_touch_land.sh
 qa_touch_port.sh
-r04_rows.sh
 r11a_hunk_control_rows.sh
 r11a_hunk_rows.sh
 r12_kotlin_rows.sh
 stack_restore_rows.sh
 term_chords_rows.sh
 term_probe_rows.sh
-tree_rows.sh
 ts_rows.sh
 viewer_fit.sh
 # Found the moment the reachability check stopped counting comments as invocations. Each of these
