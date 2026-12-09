@@ -155,9 +155,13 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # TS-COMPLETE: same position after the lint tick, explicit Ctrl+Space
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 2
   adb shell input keycombination $CTRL 62; sleep 3; shot ts-completion
-  # The Enter probe only means something when the popup was up when it fired: a newline from an empty screen is not a
-  # dropped commit. Run 48372199307 read Col 1 and this row never recorded the popup state, so its FAIL could not say
-  # whether the product dropped the commit or the Ctrl+Space retrigger produced nothing.
+  # THE COMMIT IS THE SUBJECT, AND THE APP'S OWN LINE IS THE ITEM COUNT. A uiautomator dump costs 1-2 s and the same
+  # accessibility traffic that answers it is what takes the popup down, so gating the verdict on it reported NO-SIGNAL for
+  # a behaviour the row had already proven: run 48389034961's dump tcpop.xml held no list while Enter still landed at Col
+  # 10, with the app logging raw=2 prefixHits=2 for that position. The status after Enter is the discriminator a plain
+  # newline cannot fake (Col 1), and RemoteCompletion.kt:61 logs the item count before it publishes, so raw>0 with
+  # prefixHits>0 is what the popup held there. TS-COMPLETE-FAST (above) and TS-RESTART-COMPLETE already judge the same
+  # behaviour this way. The dump and the frame stay as evidence of the route, not as the gate.
   PU=0; popup_up tcpop && PU=1
   adb shell input keyevent 66; sleep 1.2; shot ts-completion-after; LB=$(status tcpa)
   BLOG=$(grep -o 'completion: [^|]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -c1-130)
@@ -176,10 +180,15 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
     if grep -q 'Esc closes' "$OUT/tcsync.xml" && ! grep -q 'Loading' "$OUT/tcsync.xml"; then SY=1; break; fi
     sleep 3; done
   adb shell input keyevent 111; sleep 1
-  if [ "$PU" = 0 ]; then
-    resn TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" "no member list was on screen before Enter (dump tcpop.xml, status after Enter '${LB:-none}'), so this row cannot say whether Enter dropped a commit; a symbol typed in this session answers hover: $([ "$SY" = 1 ] && echo yes || echo no); app log: ${BLOG:-no completion line in logcat}"
+  RRAW=$(printf '%s' "$BLOG" | grep -o 'raw=[0-9]*' | cut -d= -f2)
+  RHIT=$(printf '%s' "$BLOG" | grep -o 'prefixHits=[0-9]*' | cut -d= -f2)
+  POPR="popup dump $([ "$PU" = 1 ] && echo 'saw the list' || echo 'missed it, so ts-completion.png is the frame at that moment')"
+  if [ -z "$BLOG" ]; then
+    resn TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space offers the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" "the app logged no completion line for this position (KeyPortLsp, RemoteCompletion.kt:61), so this row cannot say what Ctrl+Space offered; status after Enter '${LB:-none}'; $POPR; a symbol typed in this session answers hover: $([ "$SY" = 1 ] && echo yes || echo no)"
+  elif [ "${RRAW:-0}" -eq 0 ] || [ "${RHIT:-0}" -eq 0 ]; then
+    res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space offers the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" 0 "the app's own line says the server offered ${RRAW:-?} item(s) and ${RHIT:-?} matched the typed 'foo.', so there was no member list for Enter to commit (status '$LB'); $POPR; app log: $BLOG"
   else
-    res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (status '$LB', expect Col 10; a plain newline would read Col 1)" $(echo "$LB" | grep -q 'Col 10' && echo 1 || echo 0) "the popup listed alpha before Enter; a symbol typed in this session answers hover: $([ "$SY" = 1 ] && echo yes || echo no); app log: ${BLOG:-no completion line in logcat}; see ts-completion.png ts-completion-after.png"
+    res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space offers the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" $(echo "$LB" | grep -q 'Col 10' && echo 1 || echo 0) "app: $BLOG; Enter then left '$LB' (a plain newline reads Col 1); $POPR; a symbol typed in this session answers hover: $([ "$SY" = 1 ] && echo yes || echo no); see ts-completion.png ts-completion-after.png"
   fi
   # TS-RESTART: pkill the server; the next hover restarts it (or errors cleanly), no hang or crash
   PIDB=$(pgrep -f typescript-language-server | sort -n | tr '\n' ','); sudo pkill -f typescript-language-server; sleep 3; PIDK=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')

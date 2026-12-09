@@ -114,6 +114,12 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "editor focus unproven before Ctrl+Shift+R (focus=${FOCUS_SEEN:-none}); source-tabs=0; the chord cannot route without focus == EDITOR"
     exit 2
   fi
+  # FOCUS BEFORE THE CHORD. A chord that the focused surface swallowed is not a product red, and the dump cannot show
+  # focus (editorFocus/terminalFocus are keybinding when-contexts, MainActivity.kt:494): the app logs every dpad key with
+  # focus=$focus (MainActivity.kt:1812), so one dpad read answers it. That read moves the caret one line, so the caret is
+  # put back on the call site before F12 fires.
+  FCHORD=$(dpadfocus)
+  if [ "$FCHORD" != EDITOR ]; then tapup; FCHORD=$(dpadfocus); fi
   tapup; goto 3; rights 18
   texts source-before > "$OUT/source-text.txt"
   SRC=$(grep -cE 'text="(● )?KpR12Main\.kt"' "$OUT/source-before.xml" || true)
@@ -132,13 +138,36 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     sleep 2
   done
   shot definition
+  # THE APP'S OWN OUTCOME LINE NAMES THE CAUSE, so this row stops inferring one. lspPython logs a line per feature attempt
+  # (MainActivity.lspSay:3593 -> LspOutcome.line, TAG KeyPortLsp, debug builds): result=unsupported when the document is not
+  # offered a language server (lspPython:3573), result=nostart when no client could be made (3577), result=empty when the
+  # server answered with no location (lspDefinition:3616), result=error on an exception (3580). An unchanged launch counter
+  # alone said only that startCommand never ran, which is equally true of a refusal three functions earlier and of a chord
+  # that never arrived: run 48389034961 left the fix owner guessing which of those it was, and the KP_OK gate at
+  # ensureRemoteLsp:3379 toasts when explicit, so it is not the silent path it was named as.
+  AOUT=$(grep -o 'op=def result=[^|]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -c1-200)
+  AOUTS="app: ${AOUT:-no op=def line in logcat}"
   LNOW=$(launches); WHY=$(no_server_why 'F12 had no server to ask')
   if [ -n "$WHY" ]; then
     resn R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "$WHY"
-  elif [ "$DEF" = 0 ] && [ "${CTL:-0}" = 1 ] && [ "${APPCHECK:-unknown}" = KP_OK ] && [ "$LNOW" -le "$LAUNCH0" ]; then
-    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "the app never asked the server to start: the counter is proven to move ($PBEFORE->$PAFTER, probe.txt) and the app's own check prints KP_OK, yet no line was added (launches $LAUNCH0->$LNOW); target-tabs=$DH line=${DL:-none}"
+  elif [ "$DEF" = 1 ]; then
+    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 1 "target-tabs=$DH line=$DL; launches $LAUNCH0->$LNOW; $AOUTS; definition returned"
+  elif [ -z "$AOUT" ] && [ "$FCHORD" != EDITOR ]; then
+    # The chord may never have reached the feature: no outcome line plus no editor focus is the row's own gap.
+    resn R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "the app logged no op=def outcome and the editor did not hold focus before the chord (focus=$FCHORD), so the chord may never have reached the feature and this row cannot say what the product does with it; target-tabs=$DH line=${DL:-none}; launches $LAUNCH0->$LNOW (counter $PBEFORE->$PAFTER, app-check ${APPCHECK:-unknown})"
+  elif [ -z "$AOUT" ]; then
+    # Focus was proven EDITOR, so the chord reached the app and the feature answered with nothing at all: F12's handler
+    # returns silently when there is no active doc or no editor (MainActivity.lspPython:3567-3568), with no log line and
+    # no note. Run 48389034961's live-arm logcat holds one KeyPortLsp line, "channel=ready", and no op= line at all.
+    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned: the editor held focus before the chord (focus=EDITOR) and the app logged no op=def outcome at all, so the feature was reached and answered with nothing - lspPython returns silently when there is no active doc or no editor (MainActivity.kt:3567-3568), no log and no note; launches $LAUNCH0->$LNOW; target-tabs=$DH line=${DL:-none}"
   else
-    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' "$DEF" "target-tabs=$DH line=${DL:-none}; launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DEF" = 1 ] && echo 'definition returned' || echo 'No definition returned: target tab absent or wrong line')"
+    case "$AOUT" in
+      *result=unsupported*) res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned: the app refused the feature for this document ($AOUT), so F12 never asked a server for a location (MainActivity.lspPython:3573); launches $LAUNCH0->$LNOW; target-tabs=$DH" ;;
+      *result=nostart*)     res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned: the app asked for a client and got none ($AOUT; the toast names the reason, MainActivity.lspPython:3577); launches $LAUNCH0->$LNOW; target-tabs=$DH" ;;
+      *result=empty*)       res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned: the server answered with no location ($AOUT); launches $LAUNCH0->$LNOW; target-tabs=$DH" ;;
+      *result=error*)       res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned: the feature threw ($AOUT); launches $LAUNCH0->$LNOW; target-tabs=$DH" ;;
+      *)                    resn R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "the app reports '$AOUT' yet no target tab is on screen, so this row's own reading is wrong and it cannot judge the feature; target-tabs=$DH line=${DL:-none}" ;;
+    esac
   fi
   # Return to source if F12 succeeded so diagnostics are tested on the broken file, not target.
   if [ "$DEF" = 1 ]; then ctrl w; sleep 2; fi
@@ -149,13 +178,19 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     key esc; sleep 2
   done
   shot problems
+  # Diagnostics are pushed by the server and log nothing of their own, so this row's cause is the same leg's op=def line:
+  # when the app refused the feature there, no server existed to publish a diagnostic into Problems.
   LNOW=$(launches); WHY=$(no_server_why 'Problems had no server to report from')
   if [ -n "$WHY" ]; then
     resn R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "$WHY"
-  elif [ "$DIAG" = 0 ] && [ "${CTL:-0}" = 1 ] && [ "${APPCHECK:-unknown}" = KP_OK ] && [ "$LNOW" -le "$LAUNCH0" ]; then
-    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "the app never asked the server to start: the counter is proven to move ($PBEFORE->$PAFTER, probe.txt) and the app's own check prints KP_OK, yet no line was added (launches $LAUNCH0->$LNOW), so Problems had no server to report from"
+  elif [ "$DIAG" = 1 ]; then
+    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 1 "launches $LAUNCH0->$LNOW; $AOUTS; diagnostic returned: Type mismatch at line 2"
+  elif [ -z "$AOUT" ] && [ "$FCHORD" != EDITOR ]; then
+    resn R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "the app logged no op=def outcome and the editor did not hold focus before the chord (focus=$FCHORD), so the feature may never have been reached and this row cannot say what Problems would hold; launches $LAUNCH0->$LNOW (counter $PBEFORE->$PAFTER, app-check ${APPCHECK:-unknown})"
+  elif [ -z "$AOUT" ]; then
+    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "No Kotlin diagnostic returned: line-2 type mismatch absent, and the same leg logged no op=def outcome although the editor held focus before the chord (focus=EDITOR), so no server was ever asked and Problems had nothing to show; launches $LAUNCH0->$LNOW"
   else
-    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' "$DIAG" "launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DIAG" = 1 ] && echo 'diagnostic returned: Type mismatch at line 2' || echo 'No Kotlin diagnostic returned: line-2 type mismatch absent')"
+    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "No Kotlin diagnostic returned: line-2 type mismatch absent, and the same leg's own line says why there was no server to publish it ($AOUT); launches $LAUNCH0->$LNOW"
   fi
   LAUNCH1=$(wc -l < /home/qa/kotlin-launches.log)
   cp /home/qa/kotlin-launches.log /home/qa/kotlin-stderr.log "$OUT/"
