@@ -19,7 +19,10 @@ sudo unzip -oq "$ROOT/server.zip" -d /home/qa/kls
 sudo chown -R qa:qa /home/qa/kls /home/qa/.local
 sudo -u qa tee /home/qa/.local/bin/kotlin-language-server > /dev/null <<'WRAPPER'
 #!/usr/bin/env bash
-printf '%s pid=%s\n' "$(date -u +%FT%TZ)" "$$" >> /home/qa/kotlin-launches.log
+printf '%s pid=%s args=%s\n' "$(date -u +%FT%TZ)" "$$" "$*" >> /home/qa/kotlin-launches.log
+# --kp-probe appends its line and stops. The counter's own control runs this, so an empty log can be read as "nothing
+# ran" instead of "nobody ever wrote here". Every other argument set is the app's and starts the server as before.
+[ "$1" = --kp-probe ] && exit 0
 exec /home/qa/kls/server/bin/kotlin-language-server 2>>/home/qa/kotlin-stderr.log
 WRAPPER
 sudo chmod +x /home/qa/.local/bin/kotlin-language-server
@@ -40,6 +43,16 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
 # A server that ran and died writes launches and leaves its reason on stderr (no JVM, wrong class file), which looks
 # exactly like a product red from the row's side. Carry the last line with the verdict so the next run says which.
 stderr_tail() { sudo -u qa sh -c 'tail -n 1 /home/qa/kotlin-stderr.log 2>/dev/null' | tr '\n' ' ' | tr -s ' ' | cut -c1-140; }
+# Why a live leg's rows cannot reach their subject, or nothing when they can. Two ways: the counter itself is unproven,
+# so an empty log says nothing either way, or the counter is proven and did not move, so the app never started a
+# server. The absent arms get no reason here: there the missing server is the subject and a red stays a red.
+no_server_why() { # $1 = what the row's subject needed from the server
+  if [ "$mode" = live ] && [ "${CTL:-0}" != 1 ]; then
+    echo "the launch counter is unproven in this leg (probe.txt: the wrapper's own line did not appear), so an empty launches log does not say the app skipped the server"
+  elif [ "$mode" = live ] && [ "$LNOW" -le "$LAUNCH0" ]; then
+    echo "the app never started a Kotlin server during this leg (launches $LAUNCH0->$LNOW, kotlin-stderr.log), so $1"
+  fi
+}
 for mode in absent-before live absent-after; do
   kill "$LCPID" 2>/dev/null || true
   OUT="$ROOT/$mode"; mkdir -p "$OUT"
@@ -57,6 +70,24 @@ for mode in absent-before live absent-after; do
   sudo -u qa sh -c 'printf "fun kpR12Add(a: Int, b: Int): Int = a + b\n" > /home/qa/KpR12Target.kt
 printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total = kpR12Add(1, 2)\n    println(total)\n}\n" > /home/qa/KpR12Main.kt'
   cp /home/qa/KpR12{Main,Target}.kt "$OUT/"
+  # The counter's control. Run 48363730508 returned a 0-byte launches log from all three arms, and nothing in the tree
+  # could say whether that meant the app never started a server or that nothing was ever written to the file, so the
+  # log is not evidence until it is proved to move. This runs the wrapper by hand in the same login shell and with the
+  # same PATH entry the app's own check uses (RemoteLsp.kt:34 puts $HOME/.local/bin on the PATH of its bash -lc) and
+  # expects exactly one line. A counter that cannot move makes the two feature rows NO-SIGNAL, never FAIL.
+  CTL=0
+  if [ "$mode" = live ]; then
+    PBEFORE=$(launches)
+    sudo -u qa bash -lc 'export PATH="$PATH:$HOME/.local/bin"; kotlin-language-server --kp-probe' > "$OUT/probe.txt" 2>&1
+    PAFTER=$(launches)
+    printf 'probe launches-before=%s launches-after=%s\n' "$PBEFORE" "$PAFTER" >> "$OUT/probe.txt"
+    if [ "$PAFTER" -eq $((PBEFORE + 1)) ]; then
+      CTL=1
+      res R12-KT-CTL 'the launch counter moves when the wrapper is run' 1 "wrapper --kp-probe appended exactly one line ($PBEFORE->$PAFTER); see probe.txt"
+    else
+      res R12-KT-CTL 'the launch counter moves when the wrapper is run' 0 "wrapper --kp-probe did not append exactly one line ($PBEFORE->$PAFTER; probe.txt: $(head -c 120 "$OUT/probe.txt" | tr '\n' ' ')): the counter cannot tell an app that never launched from a log nothing writes to"
+    fi
+  fi
   LAUNCH0=$(wc -l < /home/qa/kotlin-launches.log)
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
   fresh; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
@@ -91,9 +122,9 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     sleep 2
   done
   shot definition
-  LNOW=$(launches)
-  if [ "$mode" = live ] && [ "$LNOW" -le "$LAUNCH0" ]; then
-    resn R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "the app never started a Kotlin server during this leg (launches $LAUNCH0->$LNOW, kotlin-stderr.log), so F12 had no server to ask"
+  LNOW=$(launches); WHY=$(no_server_why 'F12 had no server to ask')
+  if [ -n "$WHY" ]; then
+    resn R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "$WHY"
   else
     res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' "$DEF" "target-tabs=$DH line=${DL:-none}; launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DEF" = 1 ] && echo 'definition returned' || echo 'No definition returned: target tab absent or wrong line')"
   fi
@@ -106,9 +137,9 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     key esc; sleep 2
   done
   shot problems
-  LNOW=$(launches)
-  if [ "$mode" = live ] && [ "$LNOW" -le "$LAUNCH0" ]; then
-    resn R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "the app never started a Kotlin server during this leg (launches $LAUNCH0->$LNOW, kotlin-stderr.log), so Problems had no server to report from"
+  LNOW=$(launches); WHY=$(no_server_why 'Problems had no server to report from')
+  if [ -n "$WHY" ]; then
+    resn R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "$WHY"
   else
     res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' "$DIAG" "launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DIAG" = 1 ] && echo 'diagnostic returned: Type mismatch at line 2' || echo 'No Kotlin diagnostic returned: line-2 type mismatch absent')"
   fi
