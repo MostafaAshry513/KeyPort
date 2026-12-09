@@ -449,20 +449,33 @@ res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note an
 # F01: paste with the last tab closed - the clipboard lands in an untitled tab, it is not dropped in silence
 # THE FIX (kp-f20-paste 05a37b1, MainActivity.pasteIntoEditor): with no docs open the editor refuses input at the door
 # (isEditable=false, no InputConnection), so Ctrl+V, the palette's Edit: Paste and edit.paste all went nowhere and said
-# nothing. With the fix each of them opens an untitled tab holding the clipboard, caret at the end of it. The row sets the
-# clipboard through the app itself (type the token, Ctrl+A, Ctrl+C) and proves it with an ordinary paste in that same tab,
-# so a later empty buffer is about the doc-less paste and not about a clipboard that was never set.
+# nothing. With the fix each of them opens an untitled tab holding the clipboard, caret at the end of it.
+# THE ROW MAKES ITS OWN TAB. Its first version required the build to start with one untitled tab, which is the behaviour
+# the fix itself adds: on the pre-fix branch closeWelcomeTabs leaves a doc-less editor, so run 48393124246 read 0 tab nodes
+# and reported NO-SIGNAL - the row could not go red on the very bug it exists to catch. Ctrl+W closes whatever the build
+# left behind and Ctrl+N opens the tab the row types into, which is what F04-GOTO-TAB does on every build too.
+# THE CLIPBOARD IS PROVED WITH A DELETION, NOT WITH AN APPEND. Type the token, Ctrl+A, Ctrl+C, Backspace: an empty buffer
+# proves the selection was deleted, and the paste that follows must put the token back exactly. An append needed a caret
+# move to work, and a selection left in place pastes over itself, so both routes could leave the buffer reading the token
+# while the paste did nothing - the reading a dead clipboard gives.
 f01_paste_ok() { [ "${1:-0}" -eq 1 ] && printf '%s' "${2:-}" | grep -qF "${3:-}" && echo 1 || echo 0; }   # $1 untitled tab nodes, $2 the buffer, $3 the token
 FTOK="kpPaste7"
 fresh clear; WD9=0; dismiss_welcome s37w || WD9=1
-NT9=$(texts s37w | grep -ci untitled); BUF9=$(editor_text s37w)
+for i in 1 2 3; do ctrl w; done; sleep 1
+ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; dump s37n >/dev/null
+NT9=$(texts s37n | grep -ci untitled); BUF9=$(editor_text s37n)
 if [ "$WD9" = 1 ] || [ "${NT9:-0}" -ne 1 ]; then
-  resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "this build did not start with one untitled tab (Welcome dismissed: $([ "$WD9" = 1 ] && echo no || echo yes), untitled tab nodes ${NT9:-?} in s37w, buffer '$BUF9'), so the last tab was never reached and the clipboard was never set"
+  resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "Ctrl+N did not leave one untitled tab to type into (Welcome dismissed: $([ "$WD9" = 1 ] && echo no || echo yes), untitled tab nodes ${NT9:-?} in s37n, buffer '$BUF9'), so the row never had a document and the clipboard was never set"
 else
-  txt "$FTOK"; sleep 1; ctrl a; ctrl c; adb shell input keyevent 123; sleep 1; ctrl v; sleep 1
-  dump s37clip >/dev/null; BUFCLIP=$(editor_text s37clip)
-  if ! printf '%s' "$BUFCLIP" | grep -qF "$FTOK$FTOK"; then
-    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "the clipboard was never proved to hold the token: after typing '$FTOK', Ctrl+A, Ctrl+C, End and Ctrl+V the buffer reads '$BUFCLIP' (s37clip) instead of the token twice, so this row cannot say what a doc-less paste would carry"
+  txt "$FTOK"; sleep 1; dump s37t >/dev/null; BUFT=$(editor_text s37t)
+  ctrl a; ctrl c; adb shell input keyevent 67; sleep 1; dump s37d >/dev/null; BUFD=$(editor_text s37d)
+  ctrl v; sleep 1; dump s37clip >/dev/null; BUFCLIP=$(editor_text s37clip)
+  if ! printf '%s' "$BUFT" | grep -qF "$FTOK"; then
+    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "the token never reached the buffer ('$BUFT' in s37t), so the keystrokes did not land in the tab the row opened and this row cannot say what a paste would carry"
+  elif [ -n "$BUFD" ]; then
+    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "Ctrl+A and Backspace did not clear the buffer ('$BUFD' in s37d), so the selection the copy took is unproven and the paste that follows would not say what the clipboard held"
+  elif [ "$BUFCLIP" != "$FTOK" ]; then
+    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "after Ctrl+A, Ctrl+C and Backspace emptied the buffer ('$BUFT' -> ''), Ctrl+V left '$BUFCLIP' (s37clip) instead of '$FTOK', so the clipboard was never proved to hold the token"
   else
     ctrl w; sleep 2; texts s37pre >/dev/null; NTP=$(texts s37pre | grep -ci untitled); BUFP=$(editor_text s37pre)
     if [ "${NTP:-0}" -ne 0 ] || [ -n "$BUFP" ]; then
@@ -475,7 +488,7 @@ else
         resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "the focus tap opened ${NTF:-?} untitled tab node(s) (s37f), so the paste would not have been made in a doc-less editor"
       else
         ctrl v; sleep 2; dump s37 >/dev/null; NT9C=$(texts s37 | grep -ci untitled); BUF9C=$(editor_text s37)
-        res F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by an ordinary paste in the tab ('$BUFCLIP' in s37clip); Ctrl+W then left 0 untitled tabs and an empty buffer (s37pre); the focus tap left 0 (s37f); Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s37, token '$FTOK')"
+        res F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by a delete-then-paste in the tab (Ctrl+A, Ctrl+C, Backspace left the buffer empty and Ctrl+V put '$BUFCLIP' back, s37clip); Ctrl+W then left 0 untitled tabs and an empty buffer (s37pre); the focus tap left 0 (s37f); Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s37, token '$FTOK')"
       fi
     fi
   fi
@@ -531,7 +544,15 @@ PYX
   F4TABS() { printf '%s' "$1" | sed -n 's/^\(tabs=\[[^]]*\]\).*/\1/p'; }
   F4DIFF=""; for sn in "$F4A" "$F4B" "$F4C"; do [ "$(F4TABS "$sn")" != "$(F4TABS "$F4P")" ] && F4DIFF=1; done
   F4EV="$S (buffer words $TY); before: $F4P; after Ctrl+F: $F4A; after the query: $F4B; after Esc: $F4C (s06pre.xml s06a.xml s06b.xml s06c.xml 06a-after-ctrlf.png 06-find.png 06c-after-esc.png)"
-  if [ -n "$F4DIFF" ]; then
+  F4PTABS=$(F4TABS "$F4P")
+  # NO TAB, NO DOCUMENT, NO VERDICT. On the pre-fix branch the cleared start leaves a doc-less editor that still draws the
+  # previous text, so the words the precondition looks for were in the dump while no document existed: run 48393124246
+  # read tabs=[] editor_lines=3 alpha=2 before the jump and then judged Ctrl+G on it, reporting FAIL for a state in which
+  # there was nothing to jump inside. The with-tab twin (F04-GOTO-TAB, same run) opened a tab with Ctrl+N and passed, which
+  # is the evidence that the feature works and the state was the problem.
+  if [ "$F4PTABS" = "tabs=[]" ]; then
+    resn F04-GOTO "Ctrl+G jumps to line 2" "the tab strip was empty before the jump ($F4P), so the editor held no document: the words in the dump are a doc-less view's leftovers and Ctrl+G had nothing to jump inside; F04-GOTO-TAB opens a tab with Ctrl+N and judged the same question in this run: $F4EV"
+  elif [ -n "$F4DIFF" ]; then
     resn F04-GOTO "Ctrl+G jumps to line 2" "a different tab was in front after Ctrl+F, the query or Esc than in s06pre (tab strips differ), so the jump was not tried on the buffer the row typed into: $F4EV"
   else
     ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$F4EV"
@@ -653,10 +674,21 @@ else
   else
     TERMWHY="the terminal exposed no text node, so the remote shell's answer cannot be read"
   fi
+  # A PANE THAT EXPOSES NOTHING IS NOT AN ANSWER. term_text succeeds whenever the node is on screen, so a present node with
+  # no text read the same as a shell that printed nothing: run 48393124246's FAIL rested on that, with the fixture's own
+  # sshd log empty as well, which left nothing at all saying what the shell did.
+  [ -z "$TERMWHY" ] && [ -z "$(printf '%s' "$REMOTE" | tr -d '[:space:]')" ] && TERMWHY="the terminal pane exposed no text at all, so the remote shell's answer cannot be read"
+  TERMSHOW=$(printf '%s' "$REMOTE" | tr '\n' '|' | cut -c1-160)
+  # THE ENDPOINT HAS TO BE THE FIXTURE'S. An empty sshd log cannot confirm that the shell the app opened was the runner's,
+  # and without that this row would be blaming the product for a session it cannot see the far end of. A log that names
+  # the session lets a missing answer be a product red; no log and no answer is NO-SIGNAL, with both facts named.
+  SSHREC=$(grep -icE 'publickey for qa|session opened for user qa|Accepted publickey' "$OUT/sshd-auth.txt" 2>/dev/null); SSHREC=${SSHREC:-0}
   if [ -n "$TERMWHY" ]; then
-    resn F06-SSH "$SSHF" "$TERMWHY (shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no))"
+    resn F06-SSH "$SSHF" "$TERMWHY (shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}')"
+  elif [ "$REMOTEQ" = 0 ] && [ "${SSHREC:-0}" -eq 0 ]; then
+    resn F06-SSH "$SSHF" "the app's log says a shell opened but the fixture's own sshd log names no session for qa (sshd-auth.txt), so this row cannot say the shell it opened was the fixture's; 'id -un' answered 'qa': no; terminal text: '${TERMSHOW:-empty}'"
   else
-    res F06-SSH "$SSHF" $([ "$SSHOK" = 0 ] && [ "$REMOTEQ" = 1 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); 'id -un' answered 'qa': $([ "$REMOTEQ" = 1 ] && echo yes || echo no); sshd: $(grep -E 'Accepted publickey|Failed|no matching|error' /tmp/sshd.log | tail -2 | tr '\n' ' ' | cut -c1-160)"
+    res F06-SSH "$SSHF" $([ "$SSHOK" = 0 ] && [ "$REMOTEQ" = 1 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); 'id -un' answered 'qa': $([ "$REMOTEQ" = 1 ] && echo yes || echo no); sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}'; sshd auth line: ${SSHKEY_AUTHLINE:-none}"
   fi
   line "exit"; sleep 2
 fi
