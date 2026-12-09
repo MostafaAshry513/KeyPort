@@ -333,15 +333,42 @@ TYTXT=$(texts s06pre); TY=0; for w in alpha beta; do printf '%s\n' "$TYTXT" | gr
 if [ "${TY:-0}" -lt 2 ]; then
   resn F04-GOTO "Ctrl+G jumps to line 2" "the typed lines are not in the buffer ($TY of 2 words in s06pre), so there was nothing to jump to; the keystrokes did not reach the editor"
 else
-  # NOT A RULING: 06-find.png of run 48276783549 shows the find bar reading "lpha" with "no matches" over an editor that
-  # draws nothing, while s06pre held alpha/beta/alpha at Ln 3, Col 6 and the status after Ctrl+G read Ln 1, Col 1. Three
-  # things fit that picture (the buffer was lost, the editor stopped drawing, the first character was eaten), and one dump
-  # and one picture per step tell them apart: the buffer text and status right after Ctrl+F, and again after the query.
-  ctrl f; sleep 1; shot 06-find-open; texts s06f0 >/dev/null; txt "alpha"; sleep 1; shot 06-find; texts s06f1 >/dev/null
-  key esc; ctrl g; txt "2"; key enter; S=$(status s07)
-  F4B0=$(grep -o alpha "$OUT/s06f0.xml" | wc -l); F4S0=$(status s06f0); F4B1=$(grep -o alpha "$OUT/s06f1.xml" | wc -l); F4S1=$(status s06f1)
-  F4BAR=$(grep -o 'text="[^"]*no matches[^"]*"\|text="Find:[^"]*"' "$OUT/s06f1.xml" | head -2 | sed 's/^text="//;s/"$//' | tr '\n' '|')
-  ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$S (buffer words $TY); after Ctrl+F: buffer nodes naming alpha $F4B0, status '${F4S0:-none}'; after the query: buffer nodes naming alpha $F4B1, status '${F4S1:-none}', bar '${F4BAR:-none}' (s06f0.xml s06f1.xml 06-find-open.png 06-find.png)"
+  # NOT A RULING ON WHY. 06-find.png of run 48276783549 shows the find bar reading "lpha" with "no matches" over an editor
+  # whose gutter is "1" only, while s06pre held alpha/beta/alpha at Ln 3, Col 6 and the status after Ctrl+G read Ln 1,
+  # Col 1. Four things fit (the text vanished, the editor stopped drawing, the first character was eaten, a different
+  # empty tab is in front), so each step is dumped AND photographed - after Ctrl+F (before typing), after the query, after
+  # Esc - and every dump states the tab strip, the editor's line count (the gutter's count, from the line breaks in the
+  # editor node) and the status line. A snapshot whose tab strip differs from s06pre's is a different tab and the row
+  # is NO-SIGNAL; the same strip with fewer lines is the text vanishing; neither is a verdict about Ctrl+G.
+  f4snap() { python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys,html
+x=open(sys.argv[1],errors='ignore').read(); tabs=[]; lines=0; alpha=x.count('alpha'); st=''
+for m in re.finditer(r'<node\b[^>]*>',x):
+    t=m.group(0); tx=re.search(r'\btext="([^"]*)"',t); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(2))<250 and re.search(r'\.[A-Za-z0-9]+$|untitled|Untitled',v): tabs.append(v)
+    lines=max(lines,tx.group(1).count('&#10;')+(1 if v.strip() else 0)) if ('&#10;' in tx.group(1) or 'alpha' in v or 'beta' in v) else lines
+    mm=re.search(r'Ln \d+, Col \d+',v)
+    if mm and not st: st=mm.group(0)
+print('tabs=['+'|'.join(tabs)+'] editor_lines=%d alpha=%d status=%s'%(lines,alpha,st or 'none'))
+PYX
+  }
+  F4P=$(f4snap s06pre)
+  ctrl f; sleep 1; shot 06a-after-ctrlf; texts s06a >/dev/null; F4A=$(f4snap s06a)
+  txt "alpha"; sleep 1; shot 06-find; texts s06b >/dev/null; F4B=$(f4snap s06b)
+  key esc; sleep 1; shot 06c-after-esc; texts s06c >/dev/null; F4C=$(f4snap s06c)
+  # THE STATUS IS READ AFTER THE JUMP HAD TIME TO HAPPEN. It was read straight after Enter, so "Ln 1, Col 1" could be a
+  # read taken before the jump; the second here is the same settle every other row gives its keystroke.
+  ctrl g; txt "2"; key enter; sleep 2; S=$(status s07)
+  F4TABS() { printf '%s' "$1" | sed -n 's/^\(tabs=\[[^]]*\]\).*/\1/p'; }
+  F4DIFF=""; for sn in "$F4A" "$F4B" "$F4C"; do [ "$(F4TABS "$sn")" != "$(F4TABS "$F4P")" ] && F4DIFF=1; done
+  F4EV="$S (buffer words $TY); before: $F4P; after Ctrl+F: $F4A; after the query: $F4B; after Esc: $F4C (s06pre.xml s06a.xml s06b.xml s06c.xml 06a-after-ctrlf.png 06-find.png 06c-after-esc.png)"
+  if [ -n "$F4DIFF" ]; then
+    resn F04-GOTO "Ctrl+G jumps to line 2" "a different tab was in front after Ctrl+F, the query or Esc than in s06pre (tab strips differ), so the jump was not tried on the buffer the row typed into: $F4EV"
+  else
+    ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$F4EV"
+  fi
 fi
 
 # F17: settings.json tab (editor focus), then it survives a restart (F20)
