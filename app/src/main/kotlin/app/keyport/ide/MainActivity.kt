@@ -1487,7 +1487,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (ed.tag == null && docs.isEmpty() && ed.text.isNotEmpty()) {
                     val t = ed.text.toString()
                     android.util.Log.i("KeyPortLsp", "orphan: adopting ${t.length} chars typed with no tab open")
-                    docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true })
+                    val cl = ed.cursor.leftLine; val cc = ed.cursor.leftColumn
+                    docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true; it.caretLine = cl; it.caretCol = cc })
                     active = docs.size - 1
                     editor?.tag = null
                 }
@@ -1520,14 +1521,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             },
             update = { ed ->
             if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
-            if (doc == null && OrphanText.decide(false, ed.text) == OrphanText.Act.ADOPT && ed === editor) {
-                // Text typed with no tab open: it becomes an untitled tab instead of being wiped by the next recomposition.
-                val t = ed.text.toString()
-                android.util.Log.i("KeyPortLsp", "orphan: adopting ${t.length} chars typed with no tab open")
-                docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true })
-                active = docs.size - 1
-                ed.tag = null
-            } else
+            // A doc-less editor is emptied here, so text typed into it is adopted as a tab on its ContentChange event first (see there).
             if (doc == null && (ed.tag != null || ed.isEditable)) {
                 // No file open: an empty, read-only editor (Ctrl+N or opening a file starts a tab).
                 ed.tag = null
