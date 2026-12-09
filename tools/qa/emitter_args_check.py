@@ -54,6 +54,20 @@ def arity_of(src, name):
     return max(refs) if refs else None
 
 
+def _brace(text, i):
+    """End index of the ${...} that starts at i, honouring nesting; len(text) when it never closes."""
+    depth, j, n = 0, i + 1, len(text)
+    while j < n:
+        if text[j] == "{":
+            depth += 1
+        elif text[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        j += 1
+    return n
+
+
 def split_args(text):
     """Split a shell command line into words.
 
@@ -117,6 +131,8 @@ def split_args(text):
             stack.append("sq"); push(c); i += 1; continue
         if c == '"':
             stack.append("dq"); push(c); i += 1; continue
+        if c == "$" and i + 1 < n and text[i + 1] == "{":
+            j = _brace(text, i); push(text[i:j]); i = j; continue
         if c == "$" and i + 1 < n and text[i + 1] == "(":
             stack.append(("paren", 1)); push("$("); i += 2; continue
         if c == "`":
