@@ -70,9 +70,12 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 # results said nothing about it. It returns 1 and records a BOOT FAIL now - the preview_scale.sh prerequisite rule.
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
-  local ok=1
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
+  local ok=1 secs=0
+  for i in $(seq 1 30); do secs=$i; sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && { ok=0; break; }; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done
   sleep 1
+  # THE LINE THE BOOT VERDICT RESTS ON IS READ FROM THE ARTIFACT, not from the loop variable: a wait that broke on a
+  # dump it then overwrote would be certifying a screen it no longer holds.
+  BOOT_LINE=$(grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/boot.xml" 2>/dev/null | head -1); BOOT_SECS=$secs
   # The app's first tab after a clean start is Welcome, not a file, and its own status line reads "Plain text
   # Ln 1, Col 1" - a true statement about that document, so the boot wait above cannot tell an editor from it.
   # Close it with the shared guard (tools/qa/lib/welcome.sh), which asserts exactly one thing: no Welcome tab.
@@ -86,6 +89,19 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   if [ "$ok" != 0 ]; then res BOOT 'app reached an editor status line within 30 s of start' 0 "no 'Ln N, Col' in $OUT/boot.xml; every row after this one ran against a boot that never completed"
     echo "r12: the app never reached an editor status line - stopping the leg instead of blaming the feature" >&2
     exit 2; fi
+  # BOTH PRECONDITION ROWS ARE WRITTEN ONCE, ON THE FIRST LEG THAT CLEARS THEM. Until this block existed the two ids were
+  # emitted from the failure branches alone - a FAIL and exit 2 each - so a run in which every leg booted and every Welcome
+  # tab closed wrote neither, while ROW_INDEX declares both: the population gate then reds a job whose rows are all green
+  # and blames a run that "stopped before them" when it never stopped (run 48359423868 is the same shape in tree_rows.sh).
+  # Writing them on every call would put nine copies of each in results.md, so the flag keeps one row per id per run: the
+  # first leg's reading is the one recorded, and a later leg that fails still writes its own FAIL from the branch above.
+  if [ "${BOOT_ROWS:-0}" = 0 ]; then
+    BOOT_ROWS=1
+    local postmark; postmark=$(welcome_marker post1) && PREW=1 || PREW=0
+    PREL=$(grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/post1.xml" 2>/dev/null | head -1)
+    res WELCOME-TAB 'the app start document (the Welcome tab) closes, so the editor area holds a real document' $([ "$PREW" = 0 ] && [ -n "$PREL" ] && echo 1 || echo 0) "close_welcome_tab closed it with Ctrl+W; a fresh dump after it (post1.xml) carries no start-document marker (marker now: ${postmark:-none}) and its status line reads '${PREL:-none}'"
+    res BOOT 'app reached an editor status line within 30 s of start' $([ -n "$BOOT_LINE" ] && echo 1 || echo 0) "the status line '${BOOT_LINE:-none}' was in boot.xml after ${BOOT_SECS:-?} s of the 30 s budget; this is the first leg of the run, later legs repeat the wait without writing another row"
+  fi
   return $ok; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
