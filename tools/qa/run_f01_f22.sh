@@ -43,6 +43,26 @@ texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v
 # just took; when a row's evidence names a dump, this is the dump whose outcome is being read.
 
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
+  # THE BUFFER ITSELF, NOT A SUBSTRING OF THE SCREEN. A precondition written as `texts | grep -c word` is satisfied by the
+  # word inside any longer buffer (48340840561: R06 read 'left' inside a buffer that also held another row's text), so the
+  # rows that assert on what they typed read the editor node's own text attribute here.
+  python3 - "$OUT/$1.xml" <<'PYX'
+import html, re, sys
+try:
+    x = open(sys.argv[1], errors="ignore").read()
+except OSError:
+    print(""); raise SystemExit(0)
+t = []
+for m in re.finditer(r'<node\b[^>]*>', x):
+    n = m.group(0)
+    if 'CodeEditor' not in n:
+        continue
+    mt = re.search(r' text="([^"]*)"', n)
+    t.append(html.unescape(mt.group(1)) if mt else '')
+print(' ||| '.join(v.replace('\n', '\u23ce') for v in t))
+PYX
+}
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 crashed(){ # v4.7: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG), and only inside THIS ROW'S WINDOW of the log
   # THE LOG IS THE RUN'S; A ROW'S IS A WINDOW. This grepped the whole accumulated logcat, so the ANR at 04:59:53 in run
@@ -102,6 +122,16 @@ res() { # id feature ok evidence
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+}
+resrem() { # id feature evidence : THE APP'S TASK WAS TAKEN AWAY, WHICH IS NOT THE APP DYING.
+  # Run 48340840561's ALL row injected 1000 of 1000 events, monkey reported no crash and the log names the task being
+  # removed, and the row still read "app not running" because the emitter's liveness gate can only see a process or no
+  # process. A removal is its own state: this emitter reports it as MANUAL, never PASS (nothing here proved the app would
+  # have survived), and a crash or an ANR in this row's window is still a FAIL, because a removal explains a missing
+  # process and never a crash.
+  local r=MANUAL ev="$3"
+  if crashed; then r=FAIL; ev="$ev; a crash or ANR of the app is in this row's window at ${CRASH_AT:-unknown} (the window began at ${WIN_AT:-unknown})"; fi
+  echo "| $1 | $2 | $r | $ev |" >> "$OUT/results.md"; echo "$1 $r $ev"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
 }
 setting_value() { # $1 = dump name, $2 = the label : the value the Settings overlay renders after that label
   # Settings renders a label node and a value node ("Word wrap" then ON/OFF, "Font size" then 14), so the value is the
@@ -530,16 +560,24 @@ fi
 res F20-HOTEXIT-TAB-CTL "the F20-HOTEXIT-TAB verdict refuses a restart with no text and passes one with it" $([ "$(f20tab_hotexit_ok 0)" = 0 ] && [ "$(f20tab_hotexit_ok '')" = 0 ] && [ "$(f20tab_hotexit_ok 1)" = 1 ] && echo 1 || echo 0) "0 nodes -> 0, none -> 0, 1 node -> 1"
 
 # R06 split panes (Ctrl+\ toggle, Ctrl+1/Ctrl+2 focus)
-fresh; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
-# 'leftxx' can only appear if 'left' was in the buffer to begin with: the row reads the buffer first and says so.
-SP=$(texts s19pre | grep -c left)
-ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; D=$(dump s19 | grep -c 'class="android.view.View"\|text="leftxx"\|leftxx')
-SL=$(status s19)
-if [ "${SP:-0}" -eq 0 ]; then
-  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the typed word 'left' is not in the buffer before the split (s19pre), so 'leftxx' could not appear; status $SL"
+# THE ROW STARTS FROM A CLEARED APP AND READS THE BUFFER WHOLE. In run 48340840561 R06-SPLIT-MIRROR redded on a buffer it
+# had not read: the F20-HOTEXIT-TAB row above leaves an untitled tab holding 'unsaved_text' (F20DIAG: docLen=12 restored
+# after that row's restart), `fresh` force-stops and restarts without clearing app data so the hot-exit restore hands that
+# tab to this row, and the old precondition was `texts | grep -c left`, a substring test the word 'left' inside a longer
+# buffer satisfies. Its FAIL (status Ln 1, Col 12) was about inheriting another row's text, not about the split. So the
+# row now starts from `fresh clear` - a state it owns - and compares the buffer itself: anything but exactly 'left' and it
+# reports NO-SIGNAL, because a missing 'leftxx' would then be about the typing before the split, not about the split.
+r06_mirror_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }   # $1 = occurrences of 'leftxx' in the split dump
+fresh clear; WD6=0; dismiss_welcome s19w || WD6=1; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
+texts s19pre >/dev/null; BUF=$(editor_text s19pre); [ "$WD6" = 1 ] && BUF="the Welcome screen could not be dismissed"
+ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
+MIR=$(grep -o 'leftxx' $OUT/s19.xml | wc -l); SL=$(status s19)
+if [ "$BUF" != "left" ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the buffer held '${BUF:-nothing}' before the split, not 'left', so a missing 'leftxx' would be about the typing that came before the split and not about the split (s19pre.xml, cleared start); status $SL"
 else
-  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $([ "$(grep -o 'leftxx' $OUT/s19.xml | wc -l)" -ge 1 ] && echo 1 || echo 0) "status $SL"
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml)"
 fi
+res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1; txt "y"; sleep 1; S2=$(status s21); shot 20-right
 resm R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 1 "after Ctrl+2: $SR; after typing: $S2 (compare with left $SL; if equal numbers the cursor may be SHARED, check 20-right.png)"
 ctrl z; sleep 1; shot 22-undo-right; ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; resm R06-UNDO "undo in either pane (no crash)" 1 "see 22/23 png"
@@ -549,6 +587,19 @@ adb shell settings put system user_rotation 0; sleep 3; resm R06-ROTATE "rotate 
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keycombination $CTRL ${K[bsl]}; sleep 0.2; done; sleep 2; shot 26-split10
 resm R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "alive check applied; see 26-split10.png"
 ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 1; shot 27-split-term; resm R06-TERMINAL "terminal works with split on" 1 "see 27-split-term.png"
+
+# THE WITH-TAB TWIN, so the split keeps being measured while the no-tab typing above is broken. On the fixed build the
+# adoption path loses characters (F20DIAG 48340840561: one of four characters reached the editor before it fired), which
+# leaves the original NO-SIGNAL by design; this twin opens the tab first and reads its buffer the same whole-buffer way.
+fresh clear; WD7=0; dismiss_welcome s19tw || WD7=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
+texts s19tpre >/dev/null; TBUF=$(editor_text s19tpre); [ "$WD7" = 1 ] && TBUF="the Welcome screen could not be dismissed"
+ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19t-split; txt "x"; sleep 1; dump s19t >/dev/null
+TMIR=$(grep -o 'leftxx' $OUT/s19t.xml | wc -l); TSL=$(status s19t)
+if [ "$TBUF" != "left" ]; then
+  resn R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" "the buffer held '${TBUF:-nothing}' before the split, not 'left' (s19tpre.xml, cleared start); status $TSL"
+else
+  res R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" $(r06_mirror_ok "$TMIR") "status $TSL; 'leftxx' occurrences in the split dump: $TMIR (the buffer held exactly 'left' before the split, s19tpre.xml)"
+fi
 
 # R05 terminals: new terminal, switch, copy mode, search, close
 fresh; ctrl j; sleep 2; line "echo ONE_MARK"; cshift grave; sleep 2; line "echo TWO_MARK"; sleep 1; shot 28-term2
@@ -1656,10 +1707,29 @@ if [ "$ANRN" -gt 0 ]; then
   fi
 fi
 INJ=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey.txt" | grep -o '[0-9]*$' | head -1)
+# THE END OF THE STREAM HAS THREE STATES, NOT TWO, AND THE ROW NAMES THE ONE IT FOUND. Run 48340840561's ALL row injected
+# 1000 of 1000 events, monkey reported no crash, no ANR of this app was in the log, and the row still read "app not
+# running" - the emitter's liveness gate can see a process or no process and nothing else, and it redded a feature nothing
+# showed a fault in. A task the system removed is its own state (reported MANUAL, never PASS); a FATAL or an ANR stays a
+# FAIL; and a process that is gone with nothing in the log to explain it stays a FAIL, because that is a death with no
+# cause and this row will not invent one for it.
+MCR=$(grep -m1 -E "CRASH:|System appears to have crashed|Monkey aborted" "$OUT/monkey.txt" 2>/dev/null | cut -c1-220)
+MRM=""; MFAT=""; MONKEY_END=alive
+if ! alive; then
+  MRM=$(grep -m1 -E "(Removing task|remove task|Force removing|Force stopping|Killing).*$PKG|$PKG.*(Removing task|remove task|Force removing|Force stopping|Killing)" "$OUT/logcat-monkey.txt" 2>/dev/null | cut -c1-220)
+  MFAT=$(grep -m1 -E "FATAL EXCEPTION|Fatal signal|Cmdline: $PKG" "$OUT/logcat-monkey.txt" 2>/dev/null | cut -c1-220)
+  if [ -n "$MRM" ] && [ -z "$MFAT" ] && [ "${ANRN:-0}" -eq 0 ]; then MONKEY_END=removed; else MONKEY_END=gone; fi
+fi
 if [ "$ANRN" -gt 0 ]; then
   res ALL "monkey $MONKEY_EVENTS random events" 0 "ANR x$ANRN: $ANRW; trace: ${TRACES:-not pulled}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-unknown}${AT:+ at event $AT} - reproduce with -s ${SEED:-?}"
+elif [ "$ok" = 0 ]; then
+  res ALL "monkey $MONKEY_EVENTS random events" 0 "monkey reported: ${MCR:-a crash line that this row did not quote}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}${AT:+ at event $AT}"
+elif [ "$MONKEY_END" = removed ]; then
+  resrem ALL "monkey $MONKEY_EVENTS random events" "the app's task was removed by the system after $INJ of $MONKEY_EVENTS events, with no FATAL and no new ANR, so the stream did not end the app itself: $MRM; seed ${SEED:-not printed}${AT:+ at event $AT}"
+elif [ "$MONKEY_END" = gone ]; then
+  res ALL "monkey $MONKEY_EVENTS random events" 0 "the app's process was gone at the end of the stream with no removal line and no new ANR of this app to explain it, so this row has a death with no cause${MFAT:+ (a fatal-looking line is in the log: $MFAT)}${MRM:+ (nearest removal-shaped line: $MRM)}; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 else
-  res ALL "monkey $MONKEY_EVENTS random events" $ok "no crash, no new ANR; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
+  res ALL "monkey $MONKEY_EVENTS random events" 1 "no crash, no new ANR, and the app was still running at the end of the stream; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 fi; shot 18-after-monkey
 # ANR-REPLAY: the seed the defect was seen on, replayed on purpose. Run 48192680555 ANR'd at event 618 of 1000 on seed
 # 1796819447468 with a 12 MB read-only tab open, and monkey prints its seed, so the same stream replays with -s. THE
