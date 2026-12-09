@@ -10,8 +10,17 @@ on:
       api_level:
         description: Android API level of the emulator image
         default: '34'
+      # A NAMED GROUP OF SCRIPTS. The QA scripts nothing dispatched by name (tools/qa/unreachable_baseline.txt) are
+      # selected here, so a dispatch with group=sftp runs exactly the scripts the group table in the prep step names.
+      # 'none' (the default) keeps the free-form scripts input below, unchanged. A group other than 'none' wins over
+      # scripts, and the prep step prints which scripts it chose, so a run never silently runs the other list.
+      group:
+        description: "Named script group (see the prep step) or none to use the scripts input"
+        default: 'none'
+        type: choice
+        options: ['none', 'sftp']
       scripts:
-        description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4)
+        description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
         default: 'accept_rows.sh completion_ime_rows.sh merged_flip_rows.sh'
       # A harness branch can test a build of another commit (that is how every fix is verified), but it has to say
@@ -68,18 +77,32 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.m.outputs.matrix }}
+      scripts: ${{ steps.m.outputs.scripts }}
     steps:
       - id: m
         run: |
           python3 - <<'PYM' >> "$GITHUB_OUTPUT"
           import json,os,sys
-          s=[x for x in os.environ.get('SCRIPTS','').split() if x]
+          # One line per group. A script named here is dispatched by this workflow, which is what makes it reachable.
+          GROUPS = {
+              'sftp': ['r04_rows.sh', 'tree_rows.sh', 'debug_rows.sh'],
+          }
+          g=os.environ.get('GROUP','none')
+          if g != 'none':
+              if g not in GROUPS:
+                  sys.exit('unknown group %r, known: %s' % (g, ' '.join(sorted(GROUPS))))
+              s=GROUPS[g]
+          else:
+              s=[x for x in os.environ.get('SCRIPTS','').split() if x]
           if not s or len(s)>4 or any('/' in x or not x.endswith('.sh') for x in s):
               sys.exit('scripts must be 1-4 plain *.sh names')
           print('matrix='+json.dumps(s))
+          print('scripts='+' '.join(s))
+          sys.stderr.write('GROUP=%s -> %s\n' % (g, ' '.join(s)))
           PYM
         env:
           SCRIPTS: ${{ inputs.scripts }}
+          GROUP: ${{ inputs.group }}
 
   rows:
     needs: prep
@@ -138,7 +161,7 @@ jobs:
       # Only scripts with remote rows need this sshd (run_f01_f22.sh, split_rows.sh); local-only scripts skip the install.
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
         if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh"]'), matrix.script)
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh"]'), matrix.script)
         run: |
           sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
           sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
@@ -244,7 +267,7 @@ jobs:
           python3 tools/qa/row_population_check.py --index --script tools/qa/${{ matrix.script }} --results split-out/results.md
 
   merge:
-    needs: rows
+    needs: [prep, rows]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -276,7 +299,7 @@ jobs:
           sys.exit(1 if bad else 0)
           PYU
         env:
-          SCRIPTS: ${{ inputs.scripts }}
+          SCRIPTS: ${{ needs.prep.outputs.scripts }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
