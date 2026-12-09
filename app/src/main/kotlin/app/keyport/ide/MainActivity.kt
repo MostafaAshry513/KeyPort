@@ -3579,8 +3579,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun lspPython(op: String, f: (LspClient, LspFeatures, String, Int, Int, String, Doc) -> Unit) {
-        val doc = docs.getOrNull(active) ?: return
-        val ed = editor ?: return
+        // The two ways out of here that used to say nothing at all: no document behind the active tab, or no editor
+        // view to read a caret from. A run's log then carried no line for the key, which reads exactly like a key that
+        // never arrived - the state r12_kotlin_rows.sh could not tell from a server that was never started. Name them;
+        // there is no caret to report yet, so the line carries -1:-1.
+        val doc = docs.getOrNull(active) ?: run { lspSay(op, "nodoc", -1, -1, ""); return }
+        val ed = editor ?: run { lspSay(op, "noeditor", -1, -1, lspUri(doc)); return }
         val line = ed.cursor.leftLine
         val col = ed.cursor.leftColumn
         val text = doc.content.toString()
