@@ -317,7 +317,7 @@ class LspClient(
     /** Blocking variant of [completion] for non-coroutine callers (do not call on the main thread). */
     fun completionBlocking(uri: String, line: Int, col: Int): List<CompletionItem> {
         if (!isRunning) return emptyList()
-        return try { parseCompletion(requestBlocking("textDocument/completion", positionParams(uri, line, col), requestTimeoutMs)) } catch (_: Throwable) { emptyList() }
+        return try { parseCompletion(requestBlocking("textDocument/completion", positionParams(uri, line, col), requestTimeoutMs)) } catch (e: Throwable) { android.util.Log.w("KeyPortLsp", "completion failed at $line:$col: ${e.javaClass.simpleName} ${e.message?.take(120)}"); emptyList() }
     }
 
     // ------------------------------------------------------------ internals
