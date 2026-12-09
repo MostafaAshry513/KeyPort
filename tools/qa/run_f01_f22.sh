@@ -70,6 +70,10 @@ res() { # id feature ok evidence
     resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
     dump_last_consume; return
   fi
+  # A RESET PICKER IS NOT A CLEAN ONE. When saf_open had to clear DocumentsUI's data to get the picker out of a state it
+  # could not be read in, the row's evidence says so: a later reader who sees this row green should know the screen was
+  # recovered rather than found in a readable state, because the second attempt is a different observation.
+  if [ -n "${SAF_RESET:-}" ]; then set -- "$1" "$2" "$3" "$4 (picker reset: DocumentsUI data cleared and the open retried)"; fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -357,7 +361,7 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
   # last is assigned on its own line: in one `local a=$1 b="x_${a}"` the expansion happens before a exists, and under
   # set -u that is an unbound-variable error rather than a name.
   last="saf_${f}_0"
-  pat=$(saf_name_re "$f"); SAF_REASON=""
+  pat=$(saf_name_re "$f"); SAF_REASON=""; SAF_RESET=""
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; sleep 2
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
   while [ $n -lt 12 ]; do last="saf_${f}_$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
@@ -376,7 +380,12 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
   # hands back tiles with neither text nor content-desc - the verify dump had zero of both - so no swipe and no tap could
   # find the file and seven rows measured the picker. Clearing DocumentsUI's own data resets that view; the app's
   # persisted URI grants are held by the system grant table and by KeyPort, not in DocumentsUI's data, so they survive.
-  adb shell pm clear com.google.android.documentsui >/dev/null 2>&1; sleep 2
+  # ONLY ON A DEVICE THIS RUN OWNS. These rows drive an emulator they boot themselves; on a physical device the picker is
+  # the user's own app with their own state, and clearing it would be someone else's data. ro.kernel.qemu is 1 on the
+  # emulator and unset on hardware, so the clear is skipped there and the failure is reported instead of papered over.
+  if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then
+    adb shell pm clear com.google.android.documentsui >/dev/null 2>&1; SAF_RESET=1; sleep 2
+  fi
   fresh; ctrl o; sleep 4
   n=0; while [ $n -lt 8 ]; do last="saf_${f}_r$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
   i=0; while [ $i -lt 6 ]; do
