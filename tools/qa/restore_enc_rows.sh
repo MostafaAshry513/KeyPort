@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -187,10 +188,10 @@ setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, 
     SSH_PRE="no terminal: Ctrl+J never started a shell within 20s (no 'term: shell started' line), so the ssh command had nowhere to go"
     return 1
   fi
-  line "key"; sleep 5
-  PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//')
-  [ -n "$PUB" ] || { SSH_PRE="no key: the terminal never produced the app's ssh key"; return 1; }
-  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+  sshkey_authorize; PUB="$SSHKEY_PUB"
+  if [ -z "$PUB" ]; then
+    SSH_PRE="$SSHKEY_WHY"; [ -n "$SSH_PRE" ] || SSH_PRE="no key: the terminal never produced the app's ssh key"; return 1
+  fi
   markl; line "ssh qa@10.0.2.2"
   if ! logwait_new "KeyPort : ssh: shell open" 30; then
     if tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q 'ssh: connecting'; then
