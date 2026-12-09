@@ -48,12 +48,8 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   cp /home/qa/KpR12{Main,Target}.kt "$OUT/"
   LAUNCH0=$(wc -l < /home/qa/kotlin-launches.log)
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
-  fresh; palcmd "Terminal: Show SSH Public Key"; sleep 6; ctrl grave
-  PUB=""
-  for i in $(seq 1 30); do PUB=$(adb shell run-as "$PKG" cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -z "$PUB" ] || break; sleep 1; done
-  if [ -z "$PUB" ]; then res R12-KT-PRE 'SSH key generated' 0 'missing app key'; exit 2; fi
-  printf '%s\n' "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys > /dev/null
-  sudo chmod 600 /home/qa/.ssh/authorized_keys
+  fresh; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
+  if [ -z "$PUB" ]; then res R12-KT-PRE 'SSH key generated' 0 "${SSHKEY_WHY:-missing app key}"; exit 2; fi
   palcmd "Terminal: SSH connect"; txt 'qa@10.0.2.2'; key enter
   if ! logwait 'ssh: shell open' 40; then res R12-KT-PRE 'SSH shell open' 0 'SSH setup failed, not a negative control'; exit 2; fi
   line exit; sleep 2

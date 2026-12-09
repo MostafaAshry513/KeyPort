@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -73,10 +74,9 @@ D=/home/qa/.aaa
 R() { sudo test "$1" "$2" && echo 1 || echo 0; }     # R -e / -d path on the runner
 
 # ssh key + target, same as ssh_rows
-fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; adb shell input keycombination $CTRL 68; sleep 1
-PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done
-if [ -z "$PUB" ]; then echo '| T04-KEY | ssh key available | FAIL | no pub key |' >> "$OUT/results.md"; kill $LCPID; exit 1; fi
-echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
+if [ -z "$PUB" ]; then echo "| T04-KEY | ssh key available | MANUAL | NO-SIGNAL: ${SSHKEY_WHY:-no pub key} |" >> "$OUT/results.md"; kill $LCPID; exit 2; fi
+: # authorized_keys written and read back by sshkey_authorize
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 line exit; sleep 2
