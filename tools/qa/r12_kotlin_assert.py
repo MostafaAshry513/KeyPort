@@ -48,7 +48,12 @@ def arm(mode, results, before, after):
     diag_verdict, _diag_cls, diag_ev = one(rows, 'R12-KT-DIAG')
     assert pre_verdict == 'PASS', 'prerequisite failure is not control evidence'
     if mode == 'live':
-        # FIRST, because it decides what the two rows even mean: with no launch there was no server for F12 or Problems
+        # The counter's control comes first: until it is proved to move, an empty launches log cannot say whether the
+        # app skipped the server or the file was never written, so nothing downstream can be read as a product red.
+        ctl_verdict, _ctl_cls, ctl_ev = one(rows, 'R12-KT-CTL')
+        assert ctl_verdict == 'PASS', ('the launch counter is unproven (%s): an empty launches log cannot say the app '
+                                       'skipped the server, so the feature rows are NO-SIGNAL' % ctl_ev.strip()[:200])
+        # Then the launch count, because it decides what the two rows even mean: with no launch there was no server for F12 or Problems
         # to ask, and the rows are NO-SIGNAL in the results file. Blaming "both feature assertions" here would report a
         # product red for a leg that never reached the product (run 48363730508).
         assert after > before, ('live arm never launched a Kotlin server (launches %d->%d): the definition and '
