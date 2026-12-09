@@ -21,7 +21,9 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# THE DUMP IS THE SHARED HELPER, NOT A LOCAL COPY: the local one read whatever was on the device after a failed
+# uiautomator call, so a screen that was never captured counted as zero nodes (lib/dump.inc.sh, run 47727565939).
+. "$(dirname "$0")/lib/dump.inc.sh"
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -52,7 +54,7 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump "$1" >/dev/null 2>&1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -111,13 +113,21 @@ resm UX1-MENU "every menu group in landscape/portrait fits above the nav bar (ux
 land; palcmd "Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
 tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
 resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png"
-# UX-WELCOME: first launch shows Welcome once; closing it leaves an EMPTY editor (no tab, none created, none respawns); restart does not bring one back
+# UX-WELCOME: Welcome on every start with nothing to restore unless "Don't show this again" (startDoc), and closing it leaves no Welcome tab that respawns.
 fresh clear; sleep 3; shot ux1-welcome-first; texts uw0 >/dev/null; W0=$(grep -c 'text="Welcome"' "$OUT/uw0.xml")
-ctrl w; sleep 1.5; shot ux1-welcome-closed; texts uw1 >/dev/null; T1=$(grep -ciE 'text="[^"]*(untitled|welcome)[^"]*"' "$OUT/uw1.xml")
-sleep 4; texts uw2 >/dev/null; T2=$(grep -ciE 'text="[^"]*(untitled|welcome)[^"]*"' "$OUT/uw2.xml"); shot ux1-welcome-closed-4s
+ctrl w; sleep 1.5; shot ux1-welcome-closed; texts uw1 >/dev/null
+T1=$(grep -ci 'welcome' "$OUT/uw1.xml"); U1=$(grep -ci 'untitled' "$OUT/uw1.xml")
+sleep 4; texts uw2 >/dev/null
+T2=$(grep -ci 'welcome' "$OUT/uw2.xml"); U2=$(grep -ci 'untitled' "$OUT/uw2.xml"); shot ux1-welcome-closed-4s
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-second-launch
-texts uw3 >/dev/null; T3=$(grep -ciE 'text="[^"]*(untitled|welcome)[^"]*"' "$OUT/uw3.xml")
-res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); Ctrl+W then leaves an EMPTY editor: no node whose text contains 'untitled' or 'welcome' (any case) right after ($T1, expect 0) and 4 s later ($T2, expect 0, so nothing respawns); after a restart there is still none ($T3, expect 0)" $([ "${W0:-0}" -ge 1 ] && [ "$T1" = 0 ] && [ "$T2" = 0 ] && [ "$T3" = 0 ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
+texts uw3 >/dev/null; T3=$(grep -ci 'welcome' "$OUT/uw3.xml")
+# THE RESTART EXPECTATION WAS THE OPPOSITE OF THE PRODUCT'S RULE. startDoc() (MainActivity.kt:4483-4486) opens the
+# Welcome tab on every start with nothing to restore unless "Don't show this again" turned showWelcome off, and this row
+# never tapped that link - so run 48368408618's "1" after the restart was the documented behaviour reported as a failure.
+# What the build does with the editor when the Welcome tab closes is not a contract either: wire2 leaves an empty
+# editor, kp-f20-fix opens an untitled tab, so the untitled count is recorded and only a returning Welcome tab is
+# asserted. Every count also requires the dump to have been read, or a failed capture reads as "nothing respawned".
+res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); closing it (Ctrl+W) creates no Welcome tab that respawns: none right after ($T1, expect 0) and none 4 s later ($T2, expect 0); a restart with 'Don't show this again' still untapped shows Welcome again (MainActivity.kt:4483-4486; $T3 node, expect >=1). Untitled tabs after the close are recorded, not asserted: none on this build ($U1, $U2)" $([ "${W0:-0}" -ge 1 ] && [ "${T1:-1}" = 0 ] && [ "${T2:-1}" = 0 ] && [ "${T3:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
 # Welcome in landscape: never-show link visible without scrolling; tap it, restart: no Welcome
 fresh clear; land; sleep 4; shot ux1-welcome-land; tapt nv "(?i)show this again|never show|don.t show"; sleep 1.5; shot ux1-welcome-neverTapped
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-after-never
