@@ -91,6 +91,31 @@ class KotlinControlTest(unittest.TestCase):
         self.assertIn('NO-SIGNAL', str(caught.exception))
         self.assertNotIn('both feature assertions', str(caught.exception))
 
+    def test_live_no_launch_with_the_app_check_passing_is_a_product_red(self):
+        # The counter is proved to move and the app's own check (RemoteLsp.kt:40) prints KP_OK, so the app had a server
+        # to start and never asked for one. That is a finding about the app, not an unreachable subject.
+        rows = ('| R12-KT-PRE | fixture | PASS | ok |\n'
+                '| R12-KT-CTL | counter | PASS | probe launches-before=1 launches-after=2 app-check=KP_OK |\n'
+                '| R12-KT-DEF | F12 | FAIL | the app never asked the server to start |\n'
+                '| R12-KT-DIAG | errors | FAIL | the app never asked the server to start |\n')
+        with self.assertRaises(AssertionError) as caught:
+            arm('live', rows, 1, 1, 'KP_OK')
+        self.assertIn('never asked the Kotlin server to start', str(caught.exception))
+        self.assertIn('product reds', str(caught.exception))
+
+    def test_live_no_launch_with_the_app_check_refusing_is_not_a_product_red(self):
+        # The app would have refused to start a server at all (its check prints KP_MISSING), so this leg never offered
+        # it one: the rows are NO-SIGNAL and the fix is the fixture, not the product.
+        rows = ('| R12-KT-PRE | fixture | PASS | ok |\n'
+                '| R12-KT-CTL | counter | PASS | probe launches-before=1 launches-after=2 app-check=KP_MISSING |\n'
+                '| R12-KT-DEF | F12 | MANUAL | NO-SIGNAL: the server check would refuse to start it |\n'
+                '| R12-KT-DIAG | errors | MANUAL | NO-SIGNAL: the server check would refuse to start it |\n')
+        with self.assertRaises(AssertionError) as caught:
+            arm('live', rows, 1, 1, 'KP_MISSING')
+        self.assertIn('KP_MISSING', str(caught.exception))
+        self.assertIn('NO-SIGNAL', str(caught.exception))
+        self.assertNotIn('product reds', str(caught.exception))
+
     def test_live_launched_with_no_answer_is_a_product_red(self):
         with self.assertRaises(AssertionError) as caught:
             arm('live', results(definition='FAIL', diag='FAIL', ctl='PASS'), 0, 1)

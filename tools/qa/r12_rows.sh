@@ -46,10 +46,21 @@ crashed(){ # only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, n
   return 1; }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  # A row whose subject does not need the app says so with APP_DOWN_OK=1. R12-KT-CTL runs the wrapper by hand in the arm
+  # that has just force-stopped and cleared the app, so the app being down is that control's own setup. The liveness
+  # guard turned the one run that proved the counter moves into "app not running" FAIL (48372199307), and the verdict
+  # reading that row then called the counter unproven and downgraded the whole live arm.
+  if [ "${APP_DOWN_OK:-0}" != 1 ]; then
+    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  fi
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+# resn: a row whose subject was not in this run. MANUAL unless the app died, evidence prefixed NO-SIGNAL, so it is
+# never a PASS and never a verdict on the feature. Four arguments like the r12 driver's own copy, since the caller
+# passes the ok slot the way res does.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
@@ -82,7 +93,7 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   # Close it with the shared guard (tools/qa/lib/welcome.sh), which asserts exactly one thing: no Welcome tab.
   local wm
   if ! wm=$(close_welcome_tab 3); then
-    res WELCOME-TAB 'the app start document (the Welcome tab) closes, so the editor area holds a real document' 0 "the Welcome tab is still present after Ctrl+W three times; matched: ${wm:-no marker, the dump did not load}"
+    res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "the Welcome tab is still present after Ctrl+W three times; matched: ${wm:-no marker, the dump did not load}"
     echo "r12: the Welcome tab would not close - stopping the leg instead of blaming the next property" >&2
     exit 2
   fi
@@ -100,7 +111,18 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
     BOOT_ROWS=1
     local postmark; postmark=$(welcome_marker post1) && PREW=1 || PREW=0
     PREL=$(grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/post1.xml" 2>/dev/null | head -1)
-    res WELCOME-TAB 'the app start document (the Welcome tab) closes, so the editor area holds a real document' $([ "$PREW" = 0 ] && [ -n "$PREL" ] && echo 1 || echo 0) "close_welcome_tab closed it with Ctrl+W; a fresh dump after it (post1.xml) carries no start-document marker (marker now: ${postmark:-none}) and its status line reads '${PREL:-none}'"
+    # What this row can prove is that the start document is gone. Whether the editor then holds a real document is a
+    # different claim, and this row never opens one: after a cleared start on a build without the untitled tab there is
+    # nothing to find, which is why the same row read PASS on one run and FAIL on the next with the app unchanged
+    # (48363730508 'Ln 1, Col 1' vs 48372199307 'none'). That claim is UX1-WELCOME-UNTITLED's, judged on the product
+    # branch where the contract lives; here an empty editor is NO-SIGNAL and its state goes in the evidence.
+    if [ "$PREW" != 0 ]; then
+      res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "close_welcome_tab closed it with Ctrl+W, but a fresh dump after it (post1.xml) still carries a start-document marker (marker now: ${postmark:-none})"
+    elif [ -n "$PREL" ]; then
+      res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 1 "close_welcome_tab closed it with Ctrl+W; a fresh dump after it (post1.xml) carries no start-document marker (marker now: ${postmark:-none}) and its status line reads '$PREL'"
+    else
+      resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "close_welcome_tab closed it with Ctrl+W and no start-document marker remains, but the editor holds no document at all (no status line in post1.xml), so this build leaves a tab-less editor: the document claim is judged by UX1-WELCOME-UNTITLED on the product branch"
+    fi
     res BOOT 'app reached an editor status line within 30 s of start' $([ -n "$BOOT_LINE" ] && echo 1 || echo 0) "the status line '${BOOT_LINE:-none}' was in boot.xml after ${BOOT_SECS:-?} s of the 30 s budget; this is the first leg of the run, later legs repeat the wait without writing another row"
   fi
   return $ok; }
