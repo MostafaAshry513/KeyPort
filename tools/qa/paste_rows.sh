@@ -161,4 +161,47 @@ else
   fi
 fi
 res F01-LASTTAB-PASTE-CTL "the F01-LASTTAB-PASTE verdict accepts one tab holding the token and refuses no tab, an empty buffer and two tabs" $([ "$(f01_paste_ok 1 "$FTOK" "$FTOK")" = 1 ] && [ "$(f01_paste_ok 0 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 1 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 2 "$FTOK" "$FTOK")" = 0 ] && echo 1 || echo 0) "the verdict function on (1 tab, buffer holding the token) -> 1, (0 tabs, empty) -> 0, (1 tab, empty) -> 0, (2 tabs, token) -> 0"
+# F01: closing the LAST tab leaves an empty editor - the closed tab's text must not stay on the screen
+# THE SUBJECT IS THE BUFFER, NOT THE STRIP. Run 48426146561's paste arm closed the last tab and read 0 untitled tab nodes
+# with the CodeEditor node still holding 'kpPaste7'; the older wire2 build 48424333018 read the same close as an empty
+# buffer with a stale 'Ln 1, Col 9'. Both are one defect: the doc-less editor is emptied only by the pane update
+# (MainActivity.kt:1528-1533), whose condition is tag != null || isEditable, and closeActive (:4590-4595) clears both in
+# the same pass, so whether the last document's text was wiped depended on which side of a recomposition the close
+# landed. 6d060991 empties the editor inside closeActive. This row types a token into the tab it closes, closes the last
+# tab, and reads the buffer: the token has to be gone.
+# IT LIVES HERE, NOT IN run_f01_f22.sh, for the reason the paste row above does: this group arm costs minutes, so the
+# close fix's red and green are two short arms instead of two 59-minute solos of the full driver.
+# THE STATUS LINE IS READ AND NOT JUDGED. It goes in the evidence cell, never in the verdict. Emptying the editor calls
+# setText(""), and the selection change that call raises rewrites cursorText through MainActivity.kt:1486, so a doc-less
+# status line can carry a stale 'Ln 1, Col 9' on a build that emptied the editor correctly - 48424333018 read exactly
+# that. A row that demanded no Ln/Col would be red on the fix.
+F01E="closing the last tab leaves an empty editor (the closed tab's text is gone)"
+f01_lasttab_empty_ok() { [ "${1:-1}" = 0 ] && [ -z "${2:-}" ] && echo 1 || echo 0; }   # $1 untitled tab nodes, $2 the buffer
+ETOK="kpLeak9"
+if [ "$INSTALLED" != 1 ]; then
+  resn F01-LASTTAB-EMPTY "$F01E" "adb install of '$APK' failed, so the package was never on the device and no tab was opened to close"
+elif ! fresh clear; then
+  resn F01-LASTTAB-EMPTY "$F01E" "the app never reached an editor status line within 30 s of a cleared start (boot.xml), so no tab was opened to close"
+else
+  S02=$(close_all_tabs s02pre0)
+  ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; dump s02n >/dev/null
+  NE=$(tabs_in s02n); BUFN=$(editor_text s02n)
+  if [ "${NE:-0}" -ne 1 ]; then
+    resn F01-LASTTAB-EMPTY "$F01E" "Ctrl+N did not leave one untitled tab to type into (untitled tab nodes ${NE:-?} in s02n, buffer '$BUFN', and $S02 tab(s) were left after closing the start document), so the close this row reads was never set up"
+  else
+    txt "$ETOK"; sleep 1; dump s02t >/dev/null; BUFT2=$(editor_text s02t)
+    if ! printf '%s' "$BUFT2" | grep -qF "$ETOK"; then
+      resn F01-LASTTAB-EMPTY "$F01E" "the token never reached the tab this row closes (buffer '$BUFT2' in s02t), so an empty buffer after the close would not be this row's close emptying it"
+    else
+      NEC=$(close_all_tabs s02); BUFC=$(editor_text s02); SE=$(status s02); shot 02-lasttab-empty
+      if [ "${NEC:-0}" -ne 0 ]; then
+        resn F01-LASTTAB-EMPTY "$F01E" "Ctrl+W pressed up to three times left ${NEC:-?} untitled tab node(s) (s02), so the last tab was never closed and the doc-less editor was never reached; the app arms the first close of a dirty tab (MainActivity.kt:4529) and discards on the second, so a tab still standing here is a close that never ran"
+      else
+        res F01-LASTTAB-EMPTY "$F01E" $(f01_lasttab_empty_ok "$NEC" "$BUFC") "the tab held '$ETOK' before the close (s02t); after the closes the strip carries ${NEC:-?} untitled tab node(s) and the CodeEditor node holds '${BUFC}' (s02), status line '${SE:-none}'"
+      fi
+    fi
+  fi
+fi
+res F01-LASTTAB-EMPTY-CTL "the F01-LASTTAB-EMPTY verdict refuses a buffer that kept the closed tab's text and a strip that still has a tab" $([ "$(f01_lasttab_empty_ok 0 'kpLeak9')" = 0 ] && [ "$(f01_lasttab_empty_ok 1 '')" = 0 ] && [ "$(f01_lasttab_empty_ok '' '')" = 0 ] && [ "$(f01_lasttab_empty_ok 0 '')" = 1 ] && echo 1 || echo 0) "0 tabs with 'kpLeak9' -> 0, 1 tab with an empty buffer -> 0, no count -> 0, 0 tabs and an empty buffer -> 1"
+
 . "$(dirname "$0")/lib/exit_tail.inc.sh"
