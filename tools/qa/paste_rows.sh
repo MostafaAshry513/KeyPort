@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# KeyPort F01 paste row: the clipboard with the last tab closed. Usage: paste_rows.sh app-debug.apk outdir
+#
+# WHY THIS IS ITS OWN SCRIPT. The row lived in run_f01_f22.sh, which has no row filter, so every arm of its red/green
+# control cost a full ~59 minute run to ask four keystrokes' worth of question. Here both arms cost minutes, and the
+# dispatch is the named group 'paste' in qa-multi.yml.
+#
+# THE PRODUCT CLAIM. With no tab open the editor refuses input at the door (isEditable=false, no InputConnection), so a
+# paste used to go nowhere and say nothing. kp-f20-paste 05a37b1 (MainActivity.pasteIntoEditor) makes Ctrl+V, the
+# palette's Edit: Paste and edit.paste each open an untitled tab holding the clipboard, caret at the end of it.
+#
+# THE ROW MAKES ITS OWN TAB, because the build's start-tab behaviour is exactly what differs between the arms: on a
+# build without the fix closeWelcomeTabs leaves a doc-less editor, so a row that required one untitled tab at start
+# could not go red on the bug it exists to catch (run 48393124246). Ctrl+W closes the start document and Ctrl+N opens
+# the tab the row types into, on either build.
+#
+# THE CLIPBOARD IS PROVED WITH A DELETION, NOT WITH AN APPEND. Type the token, Ctrl+A, Ctrl+C, Backspace: an empty buffer
+# proves the selection was deleted, and the paste that follows must put the token back exactly. An append needed a caret
+# move to work, and a selection left in place pastes over itself, so both routes could leave the buffer reading the token
+# while the paste did nothing - the same reading a dead clipboard gives.
+APK=$1; OUT=${2:-paste-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"
+anr_suppress "$OUT" setup || true
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
+trap 'kill $LCPID 2>/dev/null || true' EXIT
+. "$(dirname "$0")/lib/env_precondition.inc.sh"
+env_precondition kvm adb || exit 2
+. "$(dirname "$0")/lib/dump.inc.sh"
+CTRL=113; SHIFT=59; ALT=57
+declare -A K=([a]=29 [b]=30 [c]=31 [d]=32 [e]=33 [f]=34 [g]=35 [h]=36 [i]=37 [j]=38 [k]=39 [l]=40 [m]=41 [n]=42 [o]=43 [p]=44 [q]=45 [r]=46 [s]=47 [t]=48 [u]=49 [v]=50 [w]=51 [x]=52 [y]=53 [z]=54 [enter]=66)
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
+  # THE BUFFER ITSELF, NOT A SUBSTRING OF THE SCREEN: a precondition written as `texts | grep -c word` is satisfied by
+  # the word inside any longer buffer, and the row below reads what it typed out of the editor node's own attribute.
+  python3 - "$OUT/$1.xml" <<'PYX'
+import html, re, sys
+try:
+    x = open(sys.argv[1], errors="ignore").read()
+except OSError:
+    print(""); raise SystemExit(0)
+t = []
+for m in re.finditer(r'<node\b[^>]*>', x):
+    n = m.group(0)
+    if 'CodeEditor' not in n:
+        continue
+    mt = re.search(r' text="([^"]*)"', n)
+    t.append(html.unescape(mt.group(1)) if mt else '')
+print(' ||| '.join(v.replace('\n', '\u23ce') for v in t))
+PYX
+}
+alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }
+crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
+  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  return 1; }
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+resn() { # id feature evidence : the row could not reach its subject; never a PASS, never a FAIL on the feature
+  local r=MANUAL a=yes; alive || a=no
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  local i; for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && return 0; done
+  return 1; }
+
+F01P="a paste with the last tab closed opens an untitled tab holding the clipboard"
+f01_paste_ok() { [ "${1:-0}" -eq 1 ] && printf '%s' "${2:-}" | grep -qF "${3:-}" && echo 1 || echo 0; }   # $1 untitled tab nodes, $2 the buffer, $3 the token
+FTOK="kpPaste7"
+if ! fresh clear; then
+  resn F01-LASTTAB-PASTE "$F01P" "the app never reached an editor status line within 30 s of a cleared start (boot.xml), so no tab was ever opened"
+else
+  ctrl w; sleep 2                     # the start document is a tab; closing it is what leaves the editor doc-less
+  ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; dump s01n >/dev/null
+  NT9=$(texts s01n | grep -ci untitled); BUF9=$(editor_text s01n)
+  if [ "${NT9:-0}" -ne 1 ]; then
+    resn F01-LASTTAB-PASTE "$F01P" "Ctrl+N did not leave one untitled tab to type into (untitled tab nodes ${NT9:-?} in s01n, buffer '$BUF9'), so the row never had a document and the clipboard was never set"
+  else
+    txt "$FTOK"; sleep 1; dump s01t >/dev/null; BUFT=$(editor_text s01t)
+    ctrl a; ctrl c; adb shell input keyevent 67; sleep 1; dump s01d >/dev/null; BUFD=$(editor_text s01d)
+    ctrl v; sleep 1; dump s01c >/dev/null; BUFCLIP=$(editor_text s01c); shot 01-paste-clipboard
+    if ! printf '%s' "$BUFT" | grep -qF "$FTOK"; then
+      resn F01-LASTTAB-PASTE "$F01P" "the token never reached the buffer ('$BUFT' in s01t), so the keystrokes did not land in the tab the row opened and this row cannot say what a paste would carry"
+    elif [ -n "$BUFD" ]; then
+      resn F01-LASTTAB-PASTE "$F01P" "Ctrl+A and Backspace did not clear the buffer ('$BUFD' in s01d), so the selection the copy took is unproven and the paste that follows would not say what the clipboard held"
+    elif [ "$BUFCLIP" != "$FTOK" ]; then
+      resn F01-LASTTAB-PASTE "$F01P" "after Ctrl+A, Ctrl+C and Backspace emptied the buffer ('$BUFT' -> ''), Ctrl+V left '$BUFCLIP' (s01c) instead of '$FTOK', so the clipboard was never proved to hold the token"
+    else
+      ctrl w; sleep 2; texts s01pre >/dev/null; NTP=$(texts s01pre | grep -ci untitled); BUFP=$(editor_text s01pre); shot 01-docless
+      if [ "${NTP:-0}" -ne 0 ] || [ -n "$BUFP" ]; then
+        resn F01-LASTTAB-PASTE "$F01P" "Ctrl+W left ${NTP:-?} untitled tab node(s) and the buffer '$BUFP' (s01pre), so the doc-less state was never reached and no paste was attempted"
+      else
+        # The fix takes its doc-less branch only while the editor holds focus, so the row puts focus there and then
+        # re-reads the tab strip: a tap that opened a tab would make the paste an ordinary one.
+        adb shell input tap 400 600; sleep 1; dump s01f >/dev/null; NTF=$(texts s01f | grep -ci untitled)
+        if [ "${NTF:-0}" -ne 0 ]; then
+          resn F01-LASTTAB-PASTE "$F01P" "the focus tap opened ${NTF:-?} untitled tab node(s) (s01f), so the paste would not have been made in a doc-less editor"
+        else
+          ctrl v; sleep 2; dump s01 >/dev/null; NT9C=$(texts s01 | grep -ci untitled); BUF9C=$(editor_text s01); shot 01-paste-after
+          res F01-LASTTAB-PASTE "$F01P" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by a delete-then-paste in the tab (Ctrl+A, Ctrl+C, Backspace left the buffer empty and Ctrl+V put '$BUFCLIP' back, s01c); Ctrl+W then left 0 untitled tabs and an empty buffer (s01pre); the focus tap left 0 (s01f); Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s01, token '$FTOK'); status '$(status s01)'"
+        fi
+      fi
+    fi
+  fi
+fi
+res F01-LASTTAB-PASTE-CTL "the F01-LASTTAB-PASTE verdict accepts one tab holding the token and refuses no tab, an empty buffer and two tabs" $([ "$(f01_paste_ok 1 "$FTOK" "$FTOK")" = 1 ] && [ "$(f01_paste_ok 0 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 1 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 2 "$FTOK" "$FTOK")" = 0 ] && echo 1 || echo 0) "the verdict function on (1 tab, buffer holding the token) -> 1, (0 tabs, empty) -> 0, (1 tab, empty) -> 0, (2 tabs, token) -> 0"
+. "$(dirname "$0")/lib/exit_tail.inc.sh"
