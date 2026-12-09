@@ -181,6 +181,14 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
   # It must not depend on the ALL or ANR-REPLAY baselines: those two read an ANR count that has already moved past the
   # crash by the time they run, which is the defect this row exists to remove.
   dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
+  # THE COUNT IS COMPUTED BEFORE THE BRANCH, NOT AFTER IT. It was computed below the early return, so the clean-trace
+  # row - the one this text exists for - read an empty value and its cell ended in a bare "; " (run 48261630647's
+  # ANR-TRACE row, which says "nothing to capture;" and then nothing). A cell that names a count it never computed is
+  # the same shape as the rows this patch is about.
+  local ns nsids nstext
+  ns=$(grep -c "NO-SIGNAL:" "$OUT/results.md" 2>/dev/null || true); ns=${ns:-0}
+  nsids=$(grep -oE '^\| [A-Za-z0-9_.-]+ \|[^|]*\| [A-Z]+ \| NO-SIGNAL:' "$OUT/results.md" 2>/dev/null | awk '{print $2}' | tr '\n' ' ' | sed 's/ *$//')
+  nstext="this run reports $ns NO-SIGNAL row(s)${nsids:+ ($nsids)}, so a clean trace is only as good as the rows that reached the trigger"
   if [ ! -e "$OUT/anr-capture/.done" ]; then
     res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "no crash or ANR of $PKG was seen in this run, so there was nothing to capture; $nstext"
     return
@@ -190,10 +198,6 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
   # passed with "no crash or ANR was seen" while every R01B row was NO-SIGNAL because the 12 MB tab never opened - the run
   # that would have produced the ANR never got there. The run's NO-SIGNAL count and ids go in the cell, so a clean trace
   # cannot be quoted without what did not run standing next to it.
-  local ns nsids nstext
-  ns=$(grep -c "NO-SIGNAL:" "$OUT/results.md" 2>/dev/null || true); ns=${ns:-0}
-  nsids=$(grep -oE '^\| [A-Za-z0-9_.-]+ \|[^|]*\| [A-Z]+ \| NO-SIGNAL:' "$OUT/results.md" 2>/dev/null | awk '{print $2}' | tr '\n' ' ' | sed 's/ *$//')
-  nstext="this run reports $ns NO-SIGNAL row(s)${nsids:+ ($nsids)}, so a clean trace is only as good as the rows that reached the trigger"
   ANRROW=1
   if [ "$n" -gt 0 ]; then
     res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "captured $n file(s) from /data/anr into anr-capture/ at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}, that row's window began at ${WIN_AT:-unknown}): $(ls "$OUT/anr-capture" | grep -v '^\.done$' | tr '\n' ' '); $nstext"
@@ -1136,15 +1140,25 @@ else
 fi
 fi
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
-ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null; VF=$(grep -c 'line of text 9000' $OUT/s92c.xml)
-res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded window): Ctrl+F 'line of text 9000' brings line 9000 into view" $([ "$VF" -gt 0 ] && echo 1 || echo 0) "nodes: $VF; see 92c-big12-find.png"
+ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null
+# THE NODE COUNT OF THE QUERY IS NOT A MEASUREMENT OF THE FIND. The find bar's own text field holds 'line of text 9000',
+# so grepping the dump for it counted the row's own keystrokes: run 48261630647 PASSed this row with "nodes: 1" on a
+# screen where nothing said the view had moved. The caret line is the app's own report of where the match landed and it
+# is the only thing on this screen that separates "the find worked" from "the query is in the field", so that is what the
+# row asserts now.
+VFST=$(status s92c); VFLN=$(printf '%s' "$VFST" | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1)
+res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded window): Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" $([ "${VFLN:-0}" = 9000 ] && echo 1 || echo 0) "status after the find: '${VFST:-none}' (want Ln 9000); the find bar holds the query too, which is why a node count of it proved nothing; see 92c-big12-find.png"
 # R01b tail: Ctrl+End must reach the last line of the file (399999)
 adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null
-VTL=$(LASTV s92d); VTL9=$(grep -c 'line of text 399999' "$OUT/s92d.xml")
+# THE TAIL IS THE CARET LINE, NOT THE LARGEST 'line of text N' NODE ON THE SCREEN. The node reading was the previous
+# row's find bar: R01B-FIND leaves it open holding 'line of text 9000', so run 48261630647 measured 9000 and Ctrl+End's
+# own effect was never read. The status line is the app's report of where the caret went, and the 399999 count is the
+# proof the document is cut at the window; the two together are the row.
+VTLST=$(status s92d); VTLLN=$(printf '%s' "$VTLST" | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1); VTL9=$(grep -c 'line of text 399999' "$OUT/s92d.xml")
 if [ -z "$WMB" ] || [ -z "$WLINES" ]; then
-  resn R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window" "the window's line count could not be derived (NORMAL_MAX_BYTES '${WMB:-unread}', /tmp/big12.txt '${WLINES:-no line count}'), so there is nothing to hold the last visible line to (it read ${VTL:-none})"
+  resn R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window" "the window's line count could not be derived (NORMAL_MAX_BYTES '${WMB:-unread}', /tmp/big12.txt '${WLINES:-no line count}'), so there is nothing to hold the caret line to (the status read '${VTLST:-none}')"
 else
-  res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line ${VTL:-none}; the window is ${WMB} MB = ${WLINES} lines of this file) and 399999 is not in the document" $([ -n "$VTL" ] && [ "$VTL" -ge $((WLINES - 200)) ] && [ "$VTL" -le $((WLINES + 200)) ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "see 92d-big12-end.png"
+  res R01B-TAIL "12 MB viewer tail: Ctrl+End reaches the end of the loaded window (line $WLINES of a document that is cut there) and 399999 is not in the document" $([ -n "$VTLLN" ] && [ "$VTLLN" -ge $((WLINES - 200)) ] && [ "$VTLLN" -le $((WLINES + 200)) ] && [ "$VTL9" = 0 ] && echo 1 || echo 0) "status after Ctrl+End: '${VTLST:-none}' (want Ln within 200 of $WLINES); the window is ${WMB} MB = $WLINES lines; 'line of text 399999' nodes $VTL9 (expect 0, the document is cut at the window); see 92d-big12-end.png"
 fi
 # The truncation is announced at open (the policy toast) and in the status line, and the swallowed keystroke is the
 # third announcement - ONCE PER VISIT. An editor that swallows keys in silence reads as a dead keyboard; one that
@@ -1343,12 +1357,30 @@ KBN=$(adb shell run-as $PKG cat files/keybindings.json 2>/dev/null | grep -c 'ct
 fresh; adb shell input tap 400 600; sleep 1; txt "OLDX"; sleep 1; B=$(texts k0 | grep -c "OLDX"); adb shell input keycombination $CTRL $ALT ${K[x]}; sleep 2; shot 98-userbind; A=$(texts k1 | grep -c "OLDX"); NC=$(grep -c "Ln 1, Col 1" $OUT/k1.xml)
 res R08-USER-BINDING "user binding ctrl+alt+x -> file.new: a new empty tab becomes active (OLDX editor text nodes $B -> $A; tab strip is clipped so tab count is not asserted)" $([ "$B" -gt 0 ] && [ "$A" = 0 ] && echo 1 || echo 0) "see 98-userbind.png"
 res F01-NEWTAB-STATUS "new tab status line resets to Ln 1, Col 1 (was stale Col 5 from the previous tab in v0.28.1): $(grep -o 'Ln [0-9]*, Col [0-9]*' $OUT/k1.xml)" $([ "$NC" -gt 0 ] && echo 1 || echo 0) "see 98-userbind.png"
-txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 99-removed-save; FOC=$(fg_wait "$PKG"); FOCRC=$?
-res R08-REMOVE-DEFAULT "'-file.save' removes the default: Ctrl+S does nothing (no save picker; app keeps focus): $FOC" $([ "$FOCRC" = 0 ] && ! echo "$FOC" | grep -q documentsui && echo 1 || echo 0) "$FOC"
+# BOTH ROWS NOW JUDGE THE BYTES ON DISK, BECAUSE THE FOCUS READING CANNOT TELL THE TWO STATES APART. R08-RESTORED
+# asserted that the save picker takes focus; run 48261630647 redded it with the app still in front, because the tab it
+# typed into had a path and Ctrl+S correctly saved in place - a correct app, a wrong expectation. And the mirror row
+# cannot be trusted either: "no picker and the app keeps focus" is what a save that happened in place looks like too.
+# So each row opens a known file, types a token of its own, presses Ctrl+S, and reads that file off the device.
+dl w1.txt 'alpha beta\n'; if saf_open w1.txt 4; then
+  adb shell input tap 400 700; sleep 1
+  R8N="zp$U"; txt "$R8N"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 99-removed-save; FOC=$(fg_wait "$PKG"); FOCRC=$?
+  R8NB=$(adb shell cat /sdcard/Download/w1.txt 2>/dev/null | grep -c "$R8N")
+  res R08-REMOVE-DEFAULT "'-file.save' removes the default: Ctrl+S does nothing - the typed text never reaches the file on disk (device copy of w1.txt holds it ${R8NB:-0} time(s), expect 0) and no save picker takes focus" $([ "${R8NB:-0}" = 0 ] && [ "$FOCRC" = 0 ] && ! echo "$FOC" | grep -q documentsui && echo 1 || echo 0) "device file /sdcard/Download/w1.txt: typed token '$R8N' present ${R8NB:-0} time(s), expect 0; foreground after Ctrl+S: ${FOC:-none}"
+else
+  resn R08-REMOVE-DEFAULT "'-file.save' removes the default: Ctrl+S does nothing" "the picker never opened w1.txt, so no save could be judged - a token typed into whatever tab was in front would prove nothing either way"
+fi
 adb shell am force-stop com.google.android.documentsui
 adb shell run-as $PKG rm -f files/keybindings.json; adb shell rm -f /data/local/tmp/kb.json
-fresh; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 100-default-save; FOC2=$(fg_wait documentsui); FOC2RC=$?
-res R08-RESTORED "after removing keybindings.json Ctrl+S works again (save picker takes focus: $FOC2)" $([ "$FOC2RC" = 0 ] && echo 1 || echo 0) "$FOC2"
+fresh; adb shell input tap 400 600; sleep 1
+dl w1.txt 'alpha beta\n'; if saf_open w1.txt 4; then
+  adb shell input tap 400 700; sleep 1
+  R8R="zr$U"; txt "$R8R"; sleep 1; adb shell input keycombination $CTRL ${K[s]}; sleep 3; shot 100-default-save; FOC2=$(fg_wait "$PKG"); FOC2RC=$?
+  R8RB=$(adb shell cat /sdcard/Download/w1.txt 2>/dev/null | grep -c "$R8R")
+  res R08-RESTORED "after removing keybindings.json Ctrl+S saves again: the typed text reaches the file on disk (device copy of w1.txt holds it ${R8RB:-0} time(s), expect 1)" $([ "${R8RB:-0}" -ge 1 ] && echo 1 || echo 0) "device file /sdcard/Download/w1.txt: typed token '$R8R' present ${R8RB:-0} time(s), expect 1; foreground after Ctrl+S: ${FOC2:-none} - a picker is not required here, w1.txt has a path, so Ctrl+S saving in place is the app working"
+else
+  resn R08-RESTORED "after removing keybindings.json Ctrl+S saves again" "the picker never opened w1.txt, so no save could be judged; the old row asserted the save picker took focus and redded a correct app that saved in place"
+fi
 adb shell am force-stop com.google.android.documentsui; fresh
 
 # ===== v4.9: tab strip scrolls to the active tab (phase28d fix). Tree p5.py is 1 node; once its tab is visible it is 2. =====
