@@ -217,14 +217,17 @@ res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1
 # PRECONDITION first: a build with no op= line at all would make all four cases fail for one reason that is not
 # the feature, so say which of the two it is before judging any of them.
 CH=$(grep -c 'channel=ready' "$OUT/logcat-full.txt" 2>/dev/null || true)
-# resn IGNORES the ok flag it was handed here, so this row wrote "NO-SIGNAL:" on every run - including the runs where
-# the precondition held and the four cases below were judged on a build that was logging. A marker that is always on
-# says nothing, and the aggregate counted it as a NO-CONTROL row because the column was derived from the word. Two
-# branches now: met is a MANUAL row that records the count, unmet is the NO-SIGNAL it was meant to be.
+# This row wrote a bare "NO-SIGNAL:" on every run - including the runs where the precondition held and the four cases
+# below were judged on a build that was logging. Not because of the flag: both calls below were one argument short, so
+# the evidence landed in the ok slot and the slot the emitters print was empty. A marker that is always on says
+# nothing, and the aggregate counted it as a NO-CONTROL row because the column was derived from the word.
+# THE OK FLAG GOES IN THE THIRD SLOT, NOT THE SECOND: resm and resn print the feature from $2 and the evidence from $4,
+# so (id, feature, 1, evidence) is the shape here. Patch 23 as first delivered put the 1 second, which passed the arity
+# check - it counts arguments, not positions - and printed "1" in the feature column.
 if [ "${CH:-0}" -ge 1 ]; then
-  resm BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1)" "channel=ready count $CH in logcat-full.txt - the precondition HELD, so the four cases below are judged on this build"
+  resm BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1)" 1 "channel=ready count $CH in logcat-full.txt - the precondition HELD, so the four cases below are judged on this build"
 else
-  resn BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat, expect at least 1). At 0 the app is not logging, so a red case below is a stale or release APK rather than a bracket-jump finding" "channel=ready count ${CH:-0} in logcat-full.txt - the app is not writing the line the four cases judge with"
+  resn BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat, expect at least 1). At 0 the app is not logging, so a red case below is a stale or release APK rather than a bracket-jump finding" 1 "channel=ready count ${CH:-0} in logcat-full.txt - the app is not writing the line the four cases judge with"
 fi
 # Every case asserts the app's own op=bracket line, and case 1 must jump while 2, 3 and 4 must not: the positive
 # and the negative in one run, so the four rows cannot all pass on a build where the chord does nothing.
