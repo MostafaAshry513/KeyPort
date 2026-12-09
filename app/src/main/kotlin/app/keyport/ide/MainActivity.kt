@@ -797,6 +797,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var caseSens by mutableStateOf(false)
     private var useRegex by mutableStateOf(false)
     private var findInfo by mutableStateOf("")
+    /**
+     * A search over a document this large costs the whole buffer per keystroke: the searcher copies it, enumerates
+     * every match, and openJump copies it again for a regex pass, all on the main thread. On the 12 MB viewer (a
+     * 1 MB read-only window of 400,000 lines) one keystroke in the find bar produced an ANR - input dispatching
+     * timed out after 5000 ms on KeyEvent SPACE (run 48225957126). Above this size a search stops at [findMatchCap]
+     * matches and the bar prints the count as a floor, "1/2000+".
+     */
+    private val largeFindChars = 262_144
+    private val findMatchCap = 2_000
     private var gotoText by mutableStateOf("")
     /** The whole go-to-line field is selected (Ctrl+A). */
     private var gotoSelected by mutableStateOf(false)
@@ -2864,6 +2873,21 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         goFocus(Focus.EDITOR)
     }
 
+    /** The cap for one search: unbounded on a normal document, bounded on a large one. */
+    private fun findLimit(ed: CodeEditor): Int = if (ed.text.length > largeFindChars) findMatchCap else Int.MAX_VALUE
+
+    /**
+     * The typing path. One search after the keystrokes settle, instead of one search, one buffer copy and one match
+     * index per keystroke: every keystroke used to cancel the previous search thread and start a new one over the
+     * whole document.
+     */
+    private fun searchSoon() {
+        handler.removeCallbacks(findSearchSoon)
+        handler.postDelayed(findSearchSoon, 120)
+    }
+
+    private val findSearchSoon = Runnable { runSearch(true) }
+
     private fun runSearch(jump: Boolean) {
         val ed = editor ?: return
         if (findText.isEmpty()) {
@@ -2874,7 +2898,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         try {
             val type = if (useRegex) EditorSearcher.SearchOptions.TYPE_REGULAR_EXPRESSION
             else EditorSearcher.SearchOptions.TYPE_NORMAL
-            ed.searcher.search(findText, EditorSearcher.SearchOptions(type, !caseSens))
+            val opts = EditorSearcher.SearchOptions(type, !caseSens)
+            opts.maxResults = findLimit(ed)
+            ed.searcher.search(findText, opts)
         } catch (e: Exception) {
             findInfo = "bad pattern"
             return
@@ -2889,6 +2915,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     /** Select the first match at or after the caret, so a fresh search reads 1/n. False when it could not (Sora's own jump is used). */
     private fun openJump(ed: CodeEditor): Boolean = runCatching {
+        // On a large document this path costs a full copy of the buffer plus a regex pass over it, on the main thread,
+        // on every keystroke. The searcher has already found the matches off the main thread, so gotoNext places the
+        // caret from those instead and the copy never happens.
+        if (ed.text.length > largeFindChars || ed.searcher.isResultTruncated) return false
         val r = FindIndex.firstAtOrAfter(ed.text.toString(), findText, useRegex, !caseSens, ed.cursor.left) ?: return false
         if (ed.searcher.matchedPositionCount != r.count) return false
         val p1 = ed.text.indexer.getCharPosition(r.start); val p2 = ed.text.indexer.getCharPosition(r.end)
@@ -2901,7 +2931,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val ed = editor ?: return
         findInfo = runCatching {
             val n = ed.searcher.matchedPositionCount
-            if (n == 0) "no matches" else "${ed.searcher.currentMatchedPositionIndex + 1}/$n"
+            // A count the finder stopped counting is a floor: "1/2000+" never reads as a total it did not compute.
+            val more = if (ed.searcher.isResultTruncated) "+" else ""
+            if (n == 0) "no matches" else "${ed.searcher.currentMatchedPositionIndex + 1}/$n$more"
         }.getOrDefault("")
     }
 
@@ -2952,14 +2984,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             KeyEvent.KEYCODE_C -> { setClipboard(if (inReplField) replText else findText); true }
             KeyEvent.KEYCODE_X -> {
                 setClipboard(if (inReplField) replText else findText)
-                if (inReplField) { replText = ""; replSel = false } else { findApply(findField().also { it.cut() }); runSearch(true) }
+                if (inReplField) { replText = ""; replSel = false } else { findApply(findField().also { it.cut() }); searchSoon() }
                 true
             }
             KeyEvent.KEYCODE_V -> {
                 val t = clipboardText().replace("\n", " ")
                 if (t.isNotEmpty()) {
                     if (inReplField) { replText = (if (replSel) "" else replText) + t; replSel = false }
-                    else { findApply(findField().also { it.paste(t) }); runSearch(true) }
+                    else { findApply(findField().also { it.paste(t) }); searchSoon() }
                 }
                 true
             }
@@ -2979,12 +3011,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 handler.postDelayed({ refreshInfo() }, 100)
             }
             KeyEvent.KEYCODE_DEL -> {
-                if (inReplField) { replText = if (replSel) "" else TextOps.dropLastCodePoint(replText); replSel = false } else { findApply(findField().also { it.backspace() }); runSearch(true) }
+                if (inReplField) { replText = if (replSel) "" else TextOps.dropLastCodePoint(replText); replSel = false } else { findApply(findField().also { it.backspace() }); searchSoon() }
             }
             else -> if (!alt) {
                 val c = event.unicodeChar
                 if (c > 31 && c != 127) {
-                    if (inReplField) { replText = (if (replSel) "" else replText) + c.toChar(); replSel = false } else { findApply(findField().also { it.type(c.toChar()) }); runSearch(true) }
+                    if (inReplField) { replText = (if (replSel) "" else replText) + c.toChar(); replSel = false } else { findApply(findField().also { it.type(c.toChar()) }); searchSoon() }
                 }
             }
         }
