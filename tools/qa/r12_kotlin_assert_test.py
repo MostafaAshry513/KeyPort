@@ -3,10 +3,13 @@ import unittest
 from r12_kotlin_assert import diagnostic, arm
 
 
-def results(pre='PASS', definition='FAIL', diag='FAIL', extra=''):
-    return ('| R12-KT-PRE | fixture | ' + pre + ' | ok |\n'
-            '| R12-KT-DEF | F12 | ' + definition + ' | No definition returned: ' + extra + ' |\n'
-            '| R12-KT-DIAG | errors | ' + diag + ' | No Kotlin diagnostic returned: missing |\n')
+def results(pre='PASS', definition='FAIL', diag='FAIL', extra='', ctl=None):
+    rows = ('| R12-KT-PRE | fixture | ' + pre + ' | ok |\n')
+    if ctl is not None:
+        rows += '| R12-KT-CTL | counter | ' + ctl + ' | probe launches-before=1 launches-after=2 |\n'
+    return (rows
+            + '| R12-KT-DEF | F12 | ' + definition + ' | No definition returned: ' + extra + ' |\n'
+            + '| R12-KT-DIAG | errors | ' + diag + ' | No Kotlin diagnostic returned: missing |\n')
 
 
 class KotlinControlTest(unittest.TestCase):
@@ -56,17 +59,30 @@ class KotlinControlTest(unittest.TestCase):
         self.assertIn('EXPECTED RED', arm('absent-after', piped, 1, 1))
 
     def test_live(self):
-        self.assertIn('GREEN', arm('live', results(definition='PASS', diag='PASS'), 0, 1))
+        self.assertIn('GREEN', arm('live', results(definition='PASS', diag='PASS', ctl='PASS'), 0, 1))
+
+    def test_live_unproven_counter_is_not_a_product_red(self):
+        # Run 48363730508: a 0-byte launches log in every arm. Until the counter is proved to move, that log is not
+        # evidence that the app skipped the server, so the rows must not be judged as a feature failure.
+        with self.assertRaises(AssertionError) as caught:
+            arm('live', results(definition='FAIL', diag='FAIL', ctl='FAIL'), 0, 0)
+        self.assertIn('counter is unproven', str(caught.exception))
+        self.assertNotIn('both feature assertions', str(caught.exception))
+
+    def test_live_without_a_control_row_is_refused(self):
+        with self.assertRaises(AssertionError):
+            arm('live', results(definition='PASS', diag='PASS'), 0, 1)
 
     def test_live_no_launch_rejected(self):
         with self.assertRaises(AssertionError):
-            arm('live', results(definition='PASS', diag='PASS'), 0, 0)
+            arm('live', results(definition='PASS', diag='PASS', ctl='PASS'), 0, 0)
 
     def test_live_no_launch_blames_the_launch_not_the_verdicts(self):
         # Run 48363730508 wrote both rows as FAIL for a leg whose launch counter is the only thing that says whether a
         # server existed. With no launch the rows are NO-SIGNAL, so the control must say that and not "both feature
         # assertions" - which reads as a product red for a leg that never reached the product.
         rows = ('| R12-KT-PRE | fixture | PASS | ok |\n'
+                '| R12-KT-CTL | counter | PASS | probe launches-before=1 launches-after=2 |\n'
                 '| R12-KT-DEF | F12 | MANUAL | NO-SIGNAL: the app never started a Kotlin server during this leg |\n'
                 '| R12-KT-DIAG | errors | MANUAL | NO-SIGNAL: the app never started a Kotlin server during this leg |\n')
         with self.assertRaises(AssertionError) as caught:
@@ -77,7 +93,7 @@ class KotlinControlTest(unittest.TestCase):
 
     def test_live_launched_with_no_answer_is_a_product_red(self):
         with self.assertRaises(AssertionError) as caught:
-            arm('live', results(definition='FAIL', diag='FAIL'), 0, 1)
+            arm('live', results(definition='FAIL', diag='FAIL', ctl='PASS'), 0, 1)
         self.assertIn('both feature assertions', str(caught.exception))
         self.assertIn('launches 0->1', str(caught.exception))
 
