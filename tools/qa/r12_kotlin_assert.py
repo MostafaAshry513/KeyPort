@@ -48,8 +48,14 @@ def arm(mode, results, before, after):
     diag_verdict, _diag_cls, diag_ev = one(rows, 'R12-KT-DIAG')
     assert pre_verdict == 'PASS', 'prerequisite failure is not control evidence'
     if mode == 'live':
-        assert def_verdict == diag_verdict == 'PASS', 'live server must pass both feature assertions'
-        assert after > before, 'live arm never launched a Kotlin server'
+        # FIRST, because it decides what the two rows even mean: with no launch there was no server for F12 or Problems
+        # to ask, and the rows are NO-SIGNAL in the results file. Blaming "both feature assertions" here would report a
+        # product red for a leg that never reached the product (run 48363730508).
+        assert after > before, ('live arm never launched a Kotlin server (launches %d->%d): the definition and '
+                                'diagnostic rows are NO-SIGNAL, not a product red' % (before, after))
+        assert def_verdict == diag_verdict == 'PASS', ('live server must pass both feature assertions '
+                                                       '(DEF=%s DIAG=%s, launches %d->%d)'
+                                                       % (def_verdict, diag_verdict, before, after))
         return 'GREEN: live definition and diagnostic returned'
     assert mode in ('absent-before', 'absent-after'), 'unknown arm'
     assert before == after, 'absent arm unexpectedly launched a Kotlin server'
