@@ -34,8 +34,13 @@ case "${1:-}" in
       test)    [ -s "$(map "${!#}")" ] && exit 0 || exit 1 ;;
       stat)    [ "$FAKE_MODE" = statempty ] && exit 0; [ -e "$(map "${!#}")" ] || exit 1; stat -c %Y "$(map "${!#}")"; exit 0 ;;
       uiautomator)
-        out=$(map "${3:-/sdcard/u.xml}")
+        # THE LAST ARGUMENT IS THE PATH, because a compressed dump puts --compressed in front of it.
+        out=$(map "${!#}")
         case "$FAKE_MODE" in
+          # A KILLED uiautomator: non-zero exit and not one byte of output. That is what run 48237489497's fourteen
+          # "the dump command failed: " lines were, and silentfail keeps it failing however hard the helper asks.
+          silent)  [ "${3:-}" = "--compressed" ] && { printf '<hierarchy rotation="0"><node text="fresh"/></hierarchy>' > "$out"; exit 0; }; exit 1 ;;
+          silentfail) exit 1 ;;
           failcmd) printf 'ERROR: could not get idle state.\n' >&2; exit 1 ;;
           nowrite) printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0 ;;
           stale)   printf 'UI hierchary dumped to: /sdcard/u.xml\n'; exit 0 ;;
@@ -89,6 +94,16 @@ check 'the stats line names the row, so a failure is attributable' \
 prep failcmd; run failcmd failcmd
 check 'a dump command that fails is a failure, prints nothing, leaves an empty file' \
   '[ "$rc" = 1 ] && grep -q "dump command failed" <<< "$REASON" && [ -z "$PRINTED" ] && [ -f "$OUTDIR/probe.xml" ] && [ ! -s "$OUTDIR/probe.xml" ] && grep -q "failures=1" <<< "$STATS"'
+
+prep silent; run silent silent
+check 'a dump command that dies silently is retried compressed and the dump lands' \
+  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml"'
+check 'the failure it recovered from names the exit status, the silence and the compressed retry' \
+  'grep -q "ok_recovered" "$OUTDIR/dump-stats.txt" && grep -q "no_output_at_all_from_uiautomator" "$OUTDIR/dump-stats.txt" && grep -q "exit_1" "$OUTDIR/dump-stats.txt" && grep -q "compressed" "$OUTDIR/dump-stats.txt"'
+
+prep silentfail; run silentfail silentfail
+check 'a silent failure that survives the compressed retry names its exit status instead of an empty reason' \
+  '[ "$rc" = 1 ] && grep -q "exit 1" <<< "$REASON" && grep -q "no output at all from uiautomator" <<< "$REASON" && grep -q "compressed" <<< "$REASON" && [ ! -s "$OUTDIR/probe.xml" ]'
 
 prep nowrite; run nowrite nowrite
 check 'a dump that exits 0 and writes nothing is a failure' \
