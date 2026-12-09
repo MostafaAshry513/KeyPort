@@ -95,6 +95,10 @@ bracketlast() { grep 'op=bracket' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 |
 f18_verdict() {
   local before=$1 after=$2 line=$3 want=$4 wantd=$5 wantc=${6:-} fx=${7:-} gotc fxtxt
   gotc=$(printf '%s' "$line" | grep -o 'caret0=[0-9]*:[0-9]*' | head -1 | cut -d= -f2)
+  # The evidence cell of each case row quotes this: the detail the app printed, or the fact that it printed none.
+  # A row that reds has to say what it saw, not only where to look - the caret and the landing column are the
+  # two numbers that decide these cases, so both live in the cell rather than in the feature text.
+  F18_GOTD=$(printf '%s' "$line" | grep -o 'detail=at=[0-9]*:[0-9]*' | head -1)
   fxtxt=
   if [ -n "$gotc" ] && [ -n "$fx" ] && [ -f "$fx" ]; then
     fxtxt=$(awk -v n=$(( ${gotc%%:*} + 1 )) 'NR==n { printf " (the line pressed is %d <%s>)", n, $0 }' "$fx")
@@ -234,9 +238,9 @@ fi
 # The cases locate their own lines by content, so the fixture can gain or lose a line without any of them
 # quietly measuring the wrong one; each case also asserts the caret the app reports, which is what a press that
 # landed elsewhere reds on.
-f18_case "^s$U(p\[q\]r)\$" $(( ${#U} + 3 )) jumped $(( ${#U} + 7 )); L1=$FC_L; V1=$FC_V; K1=$FC_OK
+f18_case "^s$U(p\[q\]r)\$" $(( ${#U} + 3 )) jumped $(( ${#U} + 6 )); L1=$FC_L; V1=$FC_V; K1=$FC_OK
 IME7=$(imeup && echo up || echo down); dump f18a >/dev/null 2>&1; ST1=$(status f18a); shot br-f18-same
-res BRACKET-JUMP-SAME "F18 case 1 of 4, a pair on the same line: landscape, keyboard $IME7 (must be up). Pressed line ${L1:-none} of the fixture, 's$U(p[q]r)', with the caret on the '['; Ctrl+Shift+\\ jumps to just after the ']' - the app writes 'op=bracket result=jumped caret0=$(( ${L1:-1} - 1 )):$(( ${#U} + 3 )) ... detail=at=$L1:$(( ${#U} + 7 ))' ($V1; status after '$ST1')" $([ "$K1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord, with the caret it reports checked against the line the row pressed; br-f18-same.png"
+res BRACKET-JUMP-SAME "F18 case 1 of 4, a pair on the same line: landscape, keyboard $IME7 (must be up). Pressed line ${L1:-none} of the fixture, 's$U(p[q]r)', with the caret on the '['; Ctrl+Shift+\\ jumps to just before the ']' - the caret lands between 'q' and ']', the side rule keeping it inside the pair - and the app writes 'op=bracket result=jumped caret0=$(( ${L1:-1} - 1 )):$(( ${#U} + 3 )) ... detail=at=$L1:$(( ${#U} + 6 ))' ($V1; status after '$ST1')" $([ "$K1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt: pressed caret0=$(( ${L1:-1} - 1 )):$(( ${#U} + 3 )), want detail=at=${L1:-none}:$(( ${#U} + 6 )), got ${F18_GOTD:-no detail= field}; br-f18-same.png"
 
 f18_case "^t$U = \"a(b\"\$" $(( ${#U} + 6 )) none -; L2=$FC_L; V2=$FC_V; K2=$FC_OK
 IME8=$(imeup && echo up || echo down); dump f18b >/dev/null 2>&1; ST2=$(status f18b); shot br-f18-string
