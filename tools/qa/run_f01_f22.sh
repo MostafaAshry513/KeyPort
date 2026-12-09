@@ -446,6 +446,42 @@ else
 fi
 res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note and a note carrying other words" $([ "$(f01_note_ok 0 '')" = 0 ] && [ "$(f01_note_ok 0 'No tab is open. Press Ctrl+N for a new one.')" = 0 ] && [ "$(f01_note_ok 1 'No tab')" = 0 ] && [ "$(f01_note_ok 1 'No tab is open. Press Ctrl+N for a new one.')" = 1 ] && echo 1 || echo 0) "no note -> 0, text but no node -> 0, another toast -> 0, the note -> 1"
 
+# F01: paste with the last tab closed - the clipboard lands in an untitled tab, it is not dropped in silence
+# THE FIX (kp-f20-paste 05a37b1, MainActivity.pasteIntoEditor): with no docs open the editor refuses input at the door
+# (isEditable=false, no InputConnection), so Ctrl+V, the palette's Edit: Paste and edit.paste all went nowhere and said
+# nothing. With the fix each of them opens an untitled tab holding the clipboard, caret at the end of it. The row sets the
+# clipboard through the app itself (type the token, Ctrl+A, Ctrl+C) and proves it with an ordinary paste in that same tab,
+# so a later empty buffer is about the doc-less paste and not about a clipboard that was never set.
+f01_paste_ok() { [ "${1:-0}" -eq 1 ] && printf '%s' "${2:-}" | grep -qF "${3:-}" && echo 1 || echo 0; }   # $1 untitled tab nodes, $2 the buffer, $3 the token
+FTOK="kpPaste7"
+fresh clear; WD9=0; dismiss_welcome s37w || WD9=1
+NT9=$(texts s37w | grep -ci untitled); BUF9=$(editor_text s37w)
+if [ "$WD9" = 1 ] || [ "${NT9:-0}" -ne 1 ]; then
+  resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "this build did not start with one untitled tab (Welcome dismissed: $([ "$WD9" = 1 ] && echo no || echo yes), untitled tab nodes ${NT9:-?} in s37w, buffer '$BUF9'), so the last tab was never reached and the clipboard was never set"
+else
+  txt "$FTOK"; sleep 1; ctrl a; ctrl c; adb shell input keyevent 123; sleep 1; ctrl v; sleep 1
+  dump s37clip >/dev/null; BUFCLIP=$(editor_text s37clip)
+  if ! printf '%s' "$BUFCLIP" | grep -qF "$FTOK$FTOK"; then
+    resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "the clipboard was never proved to hold the token: after typing '$FTOK', Ctrl+A, Ctrl+C, End and Ctrl+V the buffer reads '$BUFCLIP' (s37clip) instead of the token twice, so this row cannot say what a doc-less paste would carry"
+  else
+    ctrl w; sleep 2; texts s37pre >/dev/null; NTP=$(texts s37pre | grep -ci untitled); BUFP=$(editor_text s37pre)
+    if [ "${NTP:-0}" -ne 0 ] || [ -n "$BUFP" ]; then
+      resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "Ctrl+W left ${NTP:-?} untitled tab node(s) and the buffer '$BUFP' (s37pre), so the doc-less state was never reached and no paste was attempted"
+    else
+      # The fix takes its doc-less branch only while the editor holds focus, so the row puts focus there the way F04 does
+      # and then re-reads the tab strip: a tap that opened a tab would make the paste an ordinary one.
+      adb shell input tap 400 600; sleep 1; dump s37f >/dev/null; NTF=$(texts s37f | grep -ci untitled)
+      if [ "${NTF:-0}" -ne 0 ]; then
+        resn F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" "the focus tap opened ${NTF:-?} untitled tab node(s) (s37f), so the paste would not have been made in a doc-less editor"
+      else
+        ctrl v; sleep 2; dump s37 >/dev/null; NT9C=$(texts s37 | grep -ci untitled); BUF9C=$(editor_text s37)
+        res F01-LASTTAB-PASTE "a paste with the last tab closed opens an untitled tab holding the clipboard" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by an ordinary paste in the tab ('$BUFCLIP' in s37clip); Ctrl+W then left 0 untitled tabs and an empty buffer (s37pre); the focus tap left 0 (s37f); Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s37, token '$FTOK')"
+      fi
+    fi
+  fi
+fi
+res F01-LASTTAB-PASTE-CTL "the F01-LASTTAB-PASTE verdict accepts one tab holding the token and refuses no tab, an empty buffer and two tabs" $([ "$(f01_paste_ok 1 "$FTOK" "$FTOK")" = 1 ] && [ "$(f01_paste_ok 0 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 1 '' "$FTOK")" = 0 ] && [ "$(f01_paste_ok 2 "$FTOK" "$FTOK")" = 0 ] && echo 1 || echo 0) "the verdict function on (1 tab, buffer holding the token) -> 1, (0 tabs, empty) -> 0, (1 tab, empty) -> 0, (2 tabs, token) -> 0"
+
 # F08: palette opens and runs a command
 fresh; B=$(sha); cshift p; shot 04-palette; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1
 res F08-PALETTE "Ctrl+Shift+P opens palette" $ok "screen changed"
