@@ -333,8 +333,15 @@ TYTXT=$(texts s06pre); TY=0; for w in alpha beta; do printf '%s\n' "$TYTXT" | gr
 if [ "${TY:-0}" -lt 2 ]; then
   resn F04-GOTO "Ctrl+G jumps to line 2" "the typed lines are not in the buffer ($TY of 2 words in s06pre), so there was nothing to jump to; the keystrokes did not reach the editor"
 else
-  ctrl f; txt "alpha"; shot 06-find; key esc; ctrl g; txt "2"; key enter; S=$(status s07)
-  ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$S (buffer words $TY)"
+  # NOT A RULING: 06-find.png of run 48276783549 shows the find bar reading "lpha" with "no matches" over an editor that
+  # draws nothing, while s06pre held alpha/beta/alpha at Ln 3, Col 6 and the status after Ctrl+G read Ln 1, Col 1. Three
+  # things fit that picture (the buffer was lost, the editor stopped drawing, the first character was eaten), and one dump
+  # and one picture per step tell them apart: the buffer text and status right after Ctrl+F, and again after the query.
+  ctrl f; sleep 1; shot 06-find-open; texts s06f0 >/dev/null; txt "alpha"; sleep 1; shot 06-find; texts s06f1 >/dev/null
+  key esc; ctrl g; txt "2"; key enter; S=$(status s07)
+  F4B0=$(grep -o alpha "$OUT/s06f0.xml" | wc -l); F4S0=$(status s06f0); F4B1=$(grep -o alpha "$OUT/s06f1.xml" | wc -l); F4S1=$(status s06f1)
+  F4BAR=$(grep -o 'text="[^"]*no matches[^"]*"\|text="Find:[^"]*"' "$OUT/s06f1.xml" | head -2 | sed 's/^text="//;s/"$//' | tr '\n' '|')
+  ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$S (buffer words $TY); after Ctrl+F: buffer nodes naming alpha $F4B0, status '${F4S0:-none}'; after the query: buffer nodes naming alpha $F4B1, status '${F4S1:-none}', bar '${F4BAR:-none}' (s06f0.xml s06f1.xml 06-find-open.png 06-find.png)"
 fi
 
 # F17: settings.json tab (editor focus), then it survives a restart (F20)
@@ -1152,14 +1159,23 @@ else
 fi
 fi
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
-ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null
+# THE FIND BAR IS CLOSED BEFORE IT IS OPENED AGAIN. R01B-FIND-ANSWER leaves its one typed 'l' in the bar and Ctrl+F does not
+# clear it, so run 48276783549's 92c-find.png reads "lline of text 9000, no matches" and the caret stayed on Ln 1. The
+# row typed into a bar that was not empty. Esc closes it, Ctrl+F opens a fresh one, and a bar that still holds the old
+# character is reported as a setup fact (NO-SIGNAL), not as a find that failed.
+key esc; sleep 1; ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null
+VFBAR=$(grep -o 'text="[^"]*line of text 9000[^"]*"' "$OUT/s92c.xml" | head -1 | sed 's/^text="//;s/"$//')
 # THE NODE COUNT OF THE QUERY IS NOT A MEASUREMENT OF THE FIND. The find bar's own text field holds 'line of text 9000',
 # so grepping the dump for it counted the row's own keystrokes: run 48261630647 PASSed this row with "nodes: 1" on a
 # screen where nothing said the view had moved. The caret line is the app's own report of where the match landed and it
 # is the only thing on this screen that separates "the find worked" from "the query is in the field", so that is what the
 # row asserts now.
 VFST=$(status s92c); VFLN=$(printf '%s' "$VFST" | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1)
+if printf '%s' "$VFBAR" | grep -q 'lline of text'; then
+  resn R01B-FIND "12 MB viewer find: Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" "the find bar still held an earlier character when the query was typed (bar reads '$VFBAR', 92c-big12-find.png), so the query searched was not the one the row names"
+else
 res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded window): Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" $([ "${VFLN:-0}" = 9000 ] && echo 1 || echo 0) "status after the find: '${VFST:-none}' (want Ln 9000); the find bar holds the query too, which is why a node count of it proved nothing; see 92c-big12-find.png"
+fi
 # R01b tail: Ctrl+End must reach the last line of the file (399999)
 adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null
 # THE TAIL IS THE CARET LINE, NOT THE LARGEST 'line of text N' NODE ON THE SCREEN. The node reading was the previous
@@ -1184,6 +1200,12 @@ fi
 # pure function that returns null the second time. The row counts that line in its own window of the log, so each
 # reading has a baseline: the log length before the keystroke. The status line stays as the proof the tab is truncated.
 RFN() { sleep 2; tail -n +"$((RFB + 1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'KeyPortLsp.*op=refuse result=announced'; }
+# THE LINE IS WRITTEN ONCE PER OPENED DOCUMENT, SO THE ROW HAS TO OPEN ONE. Run 48276783549 logged the line once, at 10:16:04,
+# for an earlier row's keystroke into this same tab, and this row's window (opened after it) counted 0/0/0 on a build
+# whose first-keystroke line was already spent. The tab is closed and the file reopened before the baseline is taken, so
+# the first keystroke below is the first of a new visit. A reopen that does not land is NO-SIGNAL, not a refusal reading.
+key esc; sleep 1; ctrl w; sleep 2
+RFOPEN=0; saf_open big12.txt 10 && RFOPEN=1
 RFCH=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null || true)
 RFB=$(wc -l < "$OUT/logcat-full.txt" | tr -d ' ')
 adb shell input tap 400 700; sleep 1; txt "zz"; sleep 2; shot 92e-big12-readonly; texts s92e >/dev/null
@@ -1193,10 +1215,12 @@ RO2=$(RFN)
 RFB=$(wc -l < "$OUT/logcat-full.txt" | tr -d ' ')
 dl w1.txt 'alpha beta\n'; saf_open w1.txt 4; adb shell input tap 400 700; sleep 1; txt "qq"; sleep 2; texts s92h >/dev/null
 WC=$(RFN); WL=$(grep -c 'qq' "$OUT/s92h.xml")
-if [ "${RFCH:-0}" -eq 0 ] && [ "${RO1:-0}" -eq 0 ]; then
+if [ "$RFOPEN" != 1 ]; then
+  resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit" "the 12 MB file did not reopen after its tab was closed ($SAF_REASON), so there was no new visit for the first keystroke to be the first of"
+elif [ "${RFCH:-0}" -eq 0 ] && [ "${RO1:-0}" -eq 0 ]; then
   resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit" "no KeyPortLsp line is in this run's log at all (before $RFCH, after the first keystroke $RO1), so the log channel is off (a release build, or the line is not written): the log has no baseline to count against"
 else
-  res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit: after the first keystroke $RO1 refuse line(s) (expect 1), after the second $RO2 in total (expect 1, a second line means it speaks on every key); control in a writable tab: $WC new refuse line(s) (expect 0) with the typed text on screen ($WL, expect 1+)" $([ "${RO1:-0}" = 1 ] && [ "${RO2:-0}" = 1 ] && [ "${WC:-0}" = 0 ] && [ "${WL:-0}" -ge 1 ] && [ -n "$RFST" ] && echo 1 || echo 0) "logcat window counts: first ${RO1:-0}, second ${RO2:-0}, writable ${WC:-0}; tab truncated per the status line: '${RFST:-not shown}'; KeyPortLsp lines before the block: ${RFCH:-0}; s92e.xml s92g.xml s92h.xml 92e-big12-readonly.png"
+  res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit: after the first keystroke $RO1 refuse line(s) (expect 1), after the second $RO2 in total (expect 1, a second line means it speaks on every key); control in a writable tab: $WC new refuse line(s) (expect 0) with the typed text on screen ($WL, expect 1+)" $([ "${RO1:-0}" = 1 ] && [ "${RO2:-0}" = 1 ] && [ "${WC:-0}" = 0 ] && [ "${WL:-0}" -ge 1 ] && [ -n "$RFST" ] && echo 1 || echo 0) "logcat window counts: first ${RO1:-0}, second ${RO2:-0}, writable ${WC:-0}; tab truncated per the status line: '${RFST:-not shown}'; the file was closed and reopened first (new visit); KeyPortLsp lines before the block: ${RFCH:-0}; s92e.xml s92g.xml s92h.xml 92e-big12-readonly.png"
 fi
 SAF12=""   # the block is over: the next open sets its own reason and no row after this one inherits this one
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
@@ -1369,7 +1393,9 @@ PROJ=$(grep -cE 'p5\.py|f\.py' "$OUT/s93.xml")
 FOLDER_OK=0; [ "$PROJ" -gt 0 ] && FOLDER_OK=1
 ctrl p; sleep 3; txt "p5"; sleep 2; shot 94-quickopen; texts s94 >/dev/null; QO=$(grep -c 'p5.py' $OUT/s94.xml)
 folder_gate F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" && res F03 "folder opened via picker; Ctrl+P fuzzy 'p5' lists p5.py" $([ "$QO" -gt 0 ] && echo 1 || echo 0) "p5.py nodes: $QO (0 may mean the picker automation failed: see 93-folder.png)"
-key esc; cshift f; sleep 2; txt "hello"; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
+# THE SEARCH RUNS ON ENTER. 95-findfiles.png of run 48276783549 shows "/ hello" and the hint "Enter to search all files": the
+# row typed the query and read the screen, so it counted f.py nodes on a panel that had not searched. Enter, then wait.
+key esc; cshift f; sleep 2; txt "hello"; sleep 1; key enter; sleep 4; shot 95-findfiles; texts s95 >/dev/null; FF=$(grep -c 'f.py' $OUT/s95.xml)
 folder_gate F09-FIND-FILES "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" && res F09-FIND-FILES "Ctrl+Shift+F 'hello' finds it in f.py (local find in files)" $([ "$FF" -gt 0 ] && echo 1 || echo 0) "f.py nodes: $FF"
 # ===== v4.8: R09 replace in files (local folder from F03). Checks the file on disk via adb. =====
 F=/sdcard/Documents/kpproj/f.py; adb shell cat $F > "$OUT/f-before.txt"; HB=$(grep -c hello "$OUT/f-before.txt")
@@ -1440,7 +1466,22 @@ if [ ! -s "$OUT/tp_a.xml" ] || [ "${TREE_ROW:-0}" -lt 1 ]; then
   resn TREE "touch on a tree file row opens it" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap$([ -n "$FW" ] && printf '; the project never opened either - %s' "$FW"); see 105-many-tabs.png"
 else
 tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml || true); PY=$(grep -c "Python" $OUT/s106.xml || true)
-folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes ${P5:-0}, expect 2 = tree + tab; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5:-0}" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
+# THE TAB IS A NODE IN THE STRIP, AND THE TREE IS GONE BY THEN. Tapping a tree row closes the drawer, so the dump after the
+# tap holds one p5.py node - the tab (106-p5-tab.png of run 48276783549: p5.py active at the right end, drawer closed) -
+# and "expect 2 = tree + tab" could never hold. The strip is the band above the editor (top edge under 250 px); a p5.py
+# node there is the tab, one lower down would be a tree row.
+P5T=$(python3 - "$OUT/s106.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); n=0
+for m in re.finditer(r'<node\b[^>]*>',x):
+    t=m.group(0)
+    if re.search(r'\b(text|content-desc)="p5\.py"',t):
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+        if b and int(b.group(2))<250: n+=1
+print(n)
+PYX
+)
+folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py tab nodes in the strip ${P5T:-0}, expect 1; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5T:-0}" -ge 1 ] && echo 1 || echo 0) "p5.py nodes with their top edge under 250 px (the tab strip): ${P5T:-0}; all p5.py nodes: ${P5:-0}; see 106-p5-tab.png"
 folder_gate TREE "touch on a tree file row opens it" && res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "${PY:-0}" -ge 1 ] || [ "${P5:-0}" -ge 2 ] && echo 1 || echo 0) "Python nodes ${PY:-0}, p5.py nodes ${P5:-0}; see 106-p5-tab.png (required)"
 fi
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
