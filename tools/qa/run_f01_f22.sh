@@ -111,7 +111,7 @@ folder_why() { # the reason the project is not open, WITHOUT emitting a row; pri
   # The two ways a row can measure nothing are different findings: the OS refused the folder, or the picker never got
   # there. A single "not open" would send the next reader to the app for a tap that missed. The third way - a walk that
   # stopped at a named step - is the one run 48203995910 could not tell apart from a refusal, so it is named first.
-  if [ -n "${FOLDER_STOP:-}" ]; then printf 'the folder walk stopped at %s (that tap did not land, so the next screen never appeared; the walk is checkpointed and USE THIS FOLDER is never tapped unless the breadcrumb shows kpproj)' "$FOLDER_STOP"
+  if [ -n "${FOLDER_STOP:-}" ]; then printf 'the folder walk stopped at %s: %s (the walk is checkpointed and USE THIS FOLDER is never tapped unless the breadcrumb shows kpproj)' "$FOLDER_STOP" "${FOLDER_STOP_WHY:-no reason was recorded}"
   elif [ "${REF:-0}" -gt 0 ]; then printf 'the picker refused the folder (Can'"'"'t use this folder)'
   else printf 'the picker never reached the project and no refusal appeared either, so the taps missed'; fi
 }
@@ -372,17 +372,43 @@ saf_name_re() { # the file name as an ERE that cannot match inside a longer name
 # saf_listed() went with them: it answered "is the name in this dump" for a loop that then tapped blind, and the scroll
 # that replaced it answers the same question about a screen it just proved moved.
 SAF_REVEAL_WHY=""
+SAF_SWIPES=0
+SAF_TAPPED=0
+SAF_DUMPFAIL=0
+SAF_OPEN_FAIL=0
+CH_SEEN=0
+CH_WHY=""
+# A SCREEN THAT COULD NOT BE READ IS NOT A SCREEN WITHOUT THE NAME. Every dump in the picker code used to be read whether or
+# not it succeeded, and a failed dump leaves an empty file: run 48214667094 has 17 zero-byte dumps and 15 of them sit in
+# this code, on the first dump after an action. Each was counted as "the name is not on this screen", which is the one moment
+# this code decides whether its subject is present. The helper already retries (DUMP_ATTEMPTS 5) and refuses what comes back
+# empty; what was missing was the caller refusing the reading. Every dump below is now checked, and a failure is named.
 saf_scroll_tap() { # $1 = file name, $2 = dump prefix, $3 = max swipes -> 0 when the name was on screen and its tap landed
-  local f=$1 p=$2 max=${3:-12} i=0 pat prev cur
+  local f=$1 p=$2 max=${3:-12} i=0 pat prev cur rc
+  SAF_SWIPES=0
   pat=$(saf_name_re "$f")
   if dump_to "${p}_0"; then
-    grep -qE "$pat" "$OUT/${p}_0.xml" && { tapt "${p}_t0" "$pat" && return 0; }
+    if grep -qE "$pat" "$OUT/${p}_0.xml"; then
+      tapt "${p}_t0" "$pat"; rc=$?
+      [ "$rc" = 0 ] && return 0
+      if [ "$rc" = 2 ]; then SAF_REVEAL_WHY="the name was on screen and the screen before its tap could not be read (${p}_t0: $(dump_reason))"; SAF_DUMPFAIL=1; return 1; fi
+    fi
     prev=$(md5sum < "$OUT/${p}_0.xml" | cut -d' ' -f1)
+  else
+    SAF_REVEAL_WHY="the first screen of the picker could not be read (${p}_0: $(dump_reason))"; SAF_DUMPFAIL=1; return 1
   fi
   while [ "$i" -lt "$max" ]; do
     adb shell input swipe 540 1600 540 600 250; sleep 1; i=$((i+1))
-    dump_to "${p}_$i" || continue
-    grep -qE "$pat" "$OUT/${p}_$i.xml" && { tapt "${p}_t$i" "$pat" && return 0; continue; }
+    if ! dump_to "${p}_$i"; then
+      SAF_REVEAL_WHY="the screen after swipe $i could not be read (${p}_$i: $(dump_reason))"; SAF_DUMPFAIL=1; return 1
+    fi
+    if grep -qE "$pat" "$OUT/${p}_$i.xml"; then
+      SAF_SWIPES=$i
+      tapt "${p}_t$i" "$pat"; rc=$?
+      [ "$rc" = 0 ] && return 0
+      if [ "$rc" = 2 ]; then SAF_REVEAL_WHY="the name was on screen after $i swipe(s) and the screen before its tap could not be read (${p}_t$i: $(dump_reason))"; SAF_DUMPFAIL=1; return 1; fi
+      continue
+    fi
     cur=$(md5sum < "$OUT/${p}_$i.xml" | cut -d' ' -f1)
     if [ "$cur" = "$prev" ]; then
       SAF_REVEAL_WHY="the picker's list did not scroll (swipe $i left the screen byte-identical, so the surface under the swipe was not the list)"
@@ -394,41 +420,88 @@ saf_scroll_tap() { # $1 = file name, $2 = dump prefix, $3 = max swipes -> 0 when
   return 1
 }
 saf_search_tap() { # $1 = file name, $2 = dump prefix -> 0 when the picker's search filtered the list to the name and its tap landed
-  local f=$1 p=$2 pat
+  local f=$1 p=$2 pat rc
   pat=$(saf_name_re "$f")
-  tapt "${p}_s" '^Search$|Search' || { SAF_REVEAL_WHY="the picker offered no search to fall back on"; return 1; }
-  dump_to "${p}_s1" && grep -qE 'android\.widget\.EditText' "$OUT/${p}_s1.xml" \
+  tapt "${p}_s" '^Search$|Search'; rc=$?
+  if [ "$rc" = 2 ]; then SAF_REVEAL_WHY="the screen before the search tap could not be read (${p}_s: $(dump_reason))"; SAF_DUMPFAIL=1; return 1; fi
+  [ "$rc" = 0 ] || { SAF_REVEAL_WHY="the picker offered no search to fall back on"; return 1; }
+  if ! dump_to "${p}_s1"; then SAF_REVEAL_WHY="the screen after the search tap could not be read (${p}_s1: $(dump_reason))"; SAF_DUMPFAIL=1; return 1; fi
+  grep -qE 'android\.widget\.EditText' "$OUT/${p}_s1.xml" \
     || { SAF_REVEAL_WHY="the picker's search opened no field to type into"; return 1; }
   txt "$f"; sleep 3; key enter; sleep 3
-  dump_to "${p}_s2" && grep -qE "$pat" "$OUT/${p}_s2.xml" \
+  if ! dump_to "${p}_s2"; then SAF_REVEAL_WHY="the screen after the search query could not be read (${p}_s2: $(dump_reason))"; SAF_DUMPFAIL=1; return 1; fi
+  grep -qE "$pat" "$OUT/${p}_s2.xml" \
     || { SAF_REVEAL_WHY="the picker's own search for the name found nothing"; return 1; }
-  tapt "${p}_st" "$pat"
-}
-saf_reach() { # $1 = file name, $2 = dump prefix -> 0 when a tap meant to open the file was made; fills SAF_REVEAL_WHY
-  # EVERY STEP'S REASON IS KEPT. The last thing tried is not the most informative thing that happened: a list that never
-  # scrolled and a search that found nothing are different harness facts, and the row has to be able to say both.
-  local f=$1 p=$2 acc=""
-  saf_scroll_tap "$f" "${p}_a" 12 && return 0
-  acc=$SAF_REVEAL_WHY
-  # Recents is not Downloads: the drawer walk stays, and it now ends in the same evidenced scroll instead of five blind
-  # swipes at whatever screen it landed on.
-  tapt "${p}_b" 'Show roots|Open drawer|Navigate up' || true; tapt "${p}_c" '^Downloads$' || true; sleep 1
-  saf_scroll_tap "$f" "${p}_d" 12 && return 0
-  acc="$acc; in Downloads: $SAF_REVEAL_WHY"
-  saf_search_tap "$f" "$p" && return 0
-  SAF_REVEAL_WHY="$acc; search: $SAF_REVEAL_WHY"
+  tapt "${p}_st" "$pat"; rc=$?
+  [ "$rc" = 0 ] && return 0
+  if [ "$rc" = 2 ]; then SAF_REVEAL_WHY="the search found it and the screen before its tap could not be read (${p}_st: $(dump_reason))"; SAF_DUMPFAIL=1; return 1; fi
   return 1
 }
+saf_reach() { # $1 = file name, $2 = dump prefix -> 0 when a tap meant to open the file was made; sets SAF_REVEAL_WHY
+  # THE REASON MUST BELONG TO THE ATTEMPT THE ROW IS DESCRIBING. This returned 0 without touching SAF_REVEAL_WHY, so a
+  # second scroll that found the name and tapped it left the FIRST scroll's failure in place, and saf_open printed that as
+  # the reason the file never opened: run 48214667094's R01B rows said "the list scrolled through 12 swipe(s) without the
+  # name appearing" about an attempt whose tap had been made. SAF_TAPPED is the fact those rows could not state.
+  local f=$1 p=$2 acc=""
+  SAF_TAPPED=0; SAF_DUMPFAIL=0
+  if saf_scroll_tap "$f" "${p}_a" 12; then
+    SAF_REVEAL_WHY="the list showed it after ${SAF_SWIPES:-0} swipe(s) and its tap was made"; SAF_TAPPED=1; return 0
+  fi
+  [ "${SAF_DUMPFAIL:-0}" = 1 ] && return 1     # an unread screen is not a fact about the list
+  acc=$SAF_REVEAL_WHY
+  # Recents is not Downloads: the drawer walk stays, and it now ends in the same evidenced scroll instead of five blind
+  # swipes at whatever screen it landed on. THE DRAWER BUTTON IS ITS OWN PATTERN: 'Show roots|Open drawer|Navigate up' in
+  # one alternation let dump order pick between three different actions, so the reach could tap "up" out of the picker.
+  tapt "${p}_b" 'Show roots|Open drawer' || tapt "${p}_b2" 'Navigate up' || true
+  tapt "${p}_c" '^Downloads$' || true; sleep 1
+  if saf_scroll_tap "$f" "${p}_d" 12; then
+    SAF_REVEAL_WHY="$acc; in Downloads: the list showed it after ${SAF_SWIPES:-0} swipe(s) and its tap was made"; SAF_TAPPED=1; return 0
+  fi
+  if [ "${SAF_DUMPFAIL:-0}" = 1 ]; then SAF_REVEAL_WHY="$acc; in Downloads: $SAF_REVEAL_WHY"; return 1; fi
+  acc="$acc; in Downloads: $SAF_REVEAL_WHY"
+  if saf_search_tap "$f" "$p"; then
+    SAF_REVEAL_WHY="$acc; the search found it and its tap was made"; SAF_TAPPED=1; return 0
+  fi
+  if [ "${SAF_DUMPFAIL:-0}" = 1 ]; then SAF_REVEAL_WHY="$acc; $SAF_REVEAL_WHY"; return 1; fi
+  SAF_REVEAL_WHY="$acc; search: $SAF_REVEAL_WHY"; SAF_TAPPED=0
+  return 1
+}
+chooser_answer() { # $1 = a dump already on disk : answer the system "Open with" chooser when that is the screen on show.
+  # ANDROID ASKED WHICH APP SHOULD OPEN THE FILE AND THE SCRIPT NEVER ANSWERED. In run 48214667094 the tap on big12.txt
+  # landed and the next screen was the chooser (safv2_big12.txt.xml: package="android", "Open with", Chrome, HTML Viewer,
+  # KeyPort, "Just once", "Always"), so the app was never handed the file and six rows reported NO-SIGNAL about a picker.
+  # Answering the chooser is part of opening a file: KeyPort is picked, then "Always" so the next open of the same type
+  # cannot come back here, and "Just once" when the chooser does not offer "Always".
+  local d=$1 rc
+  grep -q 'package="android"' "$OUT/$d.xml" 2>/dev/null || return 1
+  grep -qE 'Open with|Just once|Always' "$OUT/$d.xml" 2>/dev/null || return 1
+  CH_SEEN=1
+  tapt "${d}_kp" 'KeyPort'; rc=$?
+  if [ "$rc" = 2 ]; then CH_WHY="the Open-with chooser was up and the screen before the KeyPort tap could not be read ($(dump_reason))"; return 2; fi
+  if [ "$rc" != 0 ]; then CH_WHY="the system Open-with chooser was up and KeyPort was not one of its handlers ($d.xml)"; return 2; fi
+  sleep 2
+  tapt "${d}_always" '^Always$' || tapt "${d}_once" '^Just once$' || true
+  sleep 2
+  CH_WHY="the system Open-with chooser was up and KeyPort was chosen from it"
+  return 0
+}
 saf_open() { # name [settle]  (file must already be in /sdcard/Download). Returns 1 when the file was never opened.
-  local f=$1 sl=${2:-4} i=0
-  SAF_REASON=""; SAF_RESET=""; SAF_REVEAL_WHY=""
+  local f=$1 sl=${2:-4} i=0 TAP1=0 TAP2=0 WHICH="" VD_WHY="" DF_ANY=0
+  SAF_REASON=""; SAF_RESET=""; SAF_REVEAL_WHY=""; SAF_TAPPED=0; SAF_DUMPFAIL=0; SAF_OPEN_FAIL=0; CH_SEEN=0; CH_WHY=""
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; sleep 2
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
   saf_reach "$f" "saf_${f}_1" || true
+  [ "${SAF_TAPPED:-0}" = 1 ] && TAP1=1
+  [ "${SAF_DUMPFAIL:-0}" = 1 ] && DF_ANY=1
   # DID IT OPEN? The editor's own status line is the answer, and the picker never renders one. Without this check a tap
   # that landed on the grid's background leaves the picker up and the next dump measures it.
   while [ "$i" -lt 6 ]; do
-    dump_to "safv_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv_${f}.xml" && { sleep "$sl"; return 0; }
+    if dump_to "safv_${f}"; then
+      grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv_${f}.xml" && { saf_opened "$f"; sleep "$sl"; return 0; }
+      chooser_answer "safv_${f}" || true
+    else
+      VD_WHY=$(dump_reason)
+    fi
     sleep 1; i=$((i+1))
   done
   # THE PICKER'S OWN VIEW STATE SURVIVES A FORCE-STOP. Run 48192680555 left DocumentsUI in grid view, where uiautomator
@@ -446,13 +519,55 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
   # evidenced scroll, then the picker's search. Without it a picker the reset made perfectly readable but that is showing
   # Recents reports NO-SIGNAL, which is the failure the reset exists to remove. Its own dumps name, so the first attempt's
   # dumps stay on disk as the evidence for what the reset recovered from.
-  SAF_REVEAL_WHY=""   # the second attempt's own reason is the one the row reports
+  SAF_REVEAL_WHY=""; SAF_TAPPED=0; SAF_DUMPFAIL=0   # the second attempt's own reason is the one the row reports
   saf_reach "$f" "saf_${f}_2" || true
+  [ "${SAF_TAPPED:-0}" = 1 ] && TAP2=1
+  [ "${SAF_DUMPFAIL:-0}" = 1 ] && DF_ANY=1
   i=0; while [ "$i" -lt 6 ]; do
-    dump_to "safv2_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv2_${f}.xml" && { sleep "$sl"; return 0; }
+    if dump_to "safv2_${f}"; then
+      grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv2_${f}.xml" && { saf_opened "$f"; sleep "$sl"; return 0; }
+      chooser_answer "safv2_${f}" || true
+    else
+      VD_WHY=$(dump_reason)
+    fi
     sleep 1; i=$((i+1)); done
-  SAF_REASON="the picker never opened $f: no dump showed the file's name being tapped into the editor, and the editor's status line never appeared, so what this row measured after it was the picker and not the app${SAF_REVEAL_WHY:+ ($SAF_REVEAL_WHY)}"
+  # THE FILE WAS ASKED FOR AND DID NOT OPEN is a reading of the app. THE NAME WAS NEVER ON SCREEN is a reading of the
+  # harness. They were one NO-SIGNAL, and that is why six rows could report "the picker never opened big12.txt" about a
+  # tap that had landed on a system chooser nobody answered.
+  if [ "$TAP1$TAP2" = "00" ] && { [ "$DF_ANY" = 1 ] || [ -n "$VD_WHY" ]; }; then
+    # A SCREEN THAT COULD NOT BE READ IS NOT AN ABSENT FILE. This is the one place the old code turned an instrument
+    # failure into "the name was never on screen", and 15 of the run's 17 zero-byte dumps land in this path.
+    SAF_OPEN_FAIL=0
+    SAF_REASON="the picker was never made to tap $f, and a screen it needed could not be read, so whether the name was ever on it is not known${SAF_REVEAL_WHY:+ ($SAF_REVEAL_WHY)}${VD_WHY:+ (the verify screen could not be read either: $VD_WHY)}"
+  elif [ "$TAP1$TAP2" = "00" ]; then
+    SAF_OPEN_FAIL=0
+    SAF_REASON="the picker never opened $f: the name was never on screen to tap, and the editor's status line never appeared, so what this row measured after it was the picker and not the app${SAF_REVEAL_WHY:+ ($SAF_REVEAL_WHY)}"
+  else
+    SAF_OPEN_FAIL=1; SAF_OPEN_FAIL_ANY=1
+    if [ "$TAP1" = 1 ] && [ "$TAP2" = 1 ]; then WHICH="both attempts"; elif [ "$TAP1" = 1 ]; then WHICH="the first attempt"; else WHICH="the second attempt"; fi
+    printf '%s\n' "$f" >> "$OUT/saf-open-failed.txt"
+    SAF_REASON="the picker tapped $f in $WHICH and the editor never showed a status line in six dumps after it${CH_WHY:+ ($CH_WHY)}${SAF_REVEAL_WHY:+ (the reach: $SAF_REVEAL_WHY)}; R01-SAF-OPEN carries this as a FAIL"
+  fi
   return 1
+}
+saf_opened() { printf '%s\n' "$1" >> "$OUT/saf-open-opened.txt"; }
+saf_open_row() { # THE PICKER'S TAP ON A FILE'S NAME IS A SUBJECT OF ITS OWN. A tap that was made and opened nothing is a
+  # reading of the app, so it cannot hide inside the NO-SIGNAL the dependent rows report: it gets a row of its own, always
+  # emitted, so the run says which of the two happened without a reader reconstructing it from a reason string.
+  local failed opened
+  failed=$(sort -u "$OUT/saf-open-failed.txt" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+  opened=$(sort -u "$OUT/saf-open-opened.txt" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')
+  # THIS ROW'S EVIDENCE IS THE OPEN LOG, NOT A PICKER REASON. res() turns a leftover SAF_REASON into NO-SIGNAL, so a
+  # reason the last open left behind would relabel the FAIL this row exists to write.
+  SAF_REASON=""; SAF12=""
+  dump_last_consume   # this row judges from the open log, not from a screen: a stale failed dump must not relabel it
+  if [ -n "$failed" ]; then
+    res R01-SAF-OPEN "the picker's tap on a file's name opens that file in the editor" 0 "asked for and never opened: $failed (the name was on screen and its tap was made, and the editor showed no status line in six dumps after it; the rows that needed the file report NO-SIGNAL naming this one). Opened in the same run: ${opened:-none}"
+  elif [ -n "$opened" ]; then
+    res R01-SAF-OPEN "the picker's tap on a file's name opens that file in the editor" 1 "every file the picker was made to tap opened: $opened"
+  else
+    resn R01-SAF-OPEN "the picker's tap on a file's name opens that file in the editor" "no file was opened through the picker in this run, so this row has no reading of the tap"
+  fi
 }
 setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, open a first ssh session so the app saves the target
   fresh; ctrl j; sleep 2; line "key"; sleep 5
@@ -900,6 +1015,17 @@ for m in re.finditer(r'<node [^>]*>',x):
 sys.exit(1)
 PYX
 }
+ck_drawer() { # $1 = dump: the roots drawer is open when its own root list is on screen. The picker's file list never
+  # carries these, which is what makes this a check on the drawer rather than on whatever screen the tap landed on.
+  local CK_PAT='^Images$|^Audio$|^Videos$|^Internal storage$|_x86_64$'; ck_text "$1"; }
+edge_drawer() { # $1 = dump prefix, $2 = the step, $3 = its checker : the third try, for a picker whose drawer button the
+  # dump does not carry. A navigation drawer opens from a swipe that starts at the screen edge.
+  adb shell input swipe 0 1400 900 1400 300; sleep 1
+  if ! dump_to "${1}_edge"; then FOLDER_STOP="$2"; FOLDER_STOP_WHY="the left-edge swipe was made and the screen after it could not be read ($(dump_reason))"; return 1; fi
+  $3 "$OUT/${1}_edge.xml" && return 0
+  FOLDER_STOP="$2"; FOLDER_STOP_WHY="the left-edge swipe was made and the drawer's own root list was not on the next screen (${1}_edge.xml)"
+  return 1
+}
 ck_crumb() { # $1 = dump: the picker's toolbar (top 300px) carries CK_PAT, so that folder is the one actually open
   python3 - "$1" "$CK_PAT" <<'PYX'
 import re,sys
@@ -911,17 +1037,33 @@ sys.exit(1)
 PYX
 }
 walk_tap() { # $1 = dump prefix, $2 = tap ERE, $3 = the screen this step must reach, $4 = checker, $5 = its pattern
-  local i=0 CK_PAT=$5
+  # ONE MESSAGE FOR THREE FAILURES IS HOW "THE DRAWER TAP IS A FIXED COORDINATE" REACHED A RUN REPORT. A step can fail
+  # because no node matched the ERE (nothing was tapped), because the screen before the tap could not be read, or because
+  # the tap landed and the next screen did not carry what the step needs. The three send a reader to three different
+  # places, so the walk records which one happened and folder_why prints it.
+  local i=0 rc CK_PAT=${5:-} kind
   while [ "$i" -lt 2 ]; do
-    if tapt "${1}_$i" "$2" && dump_to "ck_${1}_$i" && $4 "$OUT/ck_${1}_$i.xml"; then return 0; fi
+    tapt "${1}_$i" "$2"; rc=$?
+    if [ "$rc" = 0 ]; then
+      if ! dump_to "ck_${1}_$i"; then kind="the tap landed and the screen after it could not be read ($(dump_reason))"
+      elif $4 "$OUT/ck_${1}_$i.xml"; then return 0
+      else kind="the tap landed and $3 was not on the next screen (ck_${1}_$i.xml)"; fi
+    elif [ "$rc" = 2 ]; then kind="the screen before the tap could not be read ($(dump_reason))"
+    else kind="no node matching '$2' was on screen to tap (${1}_$i.xml)"; fi
     i=$((i+1))
   done
-  FOLDER_STOP="$3"
+  FOLDER_STOP="$3"; FOLDER_STOP_WHY="$kind"
   return 1
 }
 folder_walk() { # the picker walk from Recents to kpproj; 0 when USE THIS FOLDER was tapped, 1 with FOLDER_STOP set
-  FOLDER_STOP=""
-  walk_tap fo_0 'Show roots|Open drawer' 'the roots drawer' ck_text '^sdk_gphone64_x86_64$|_x86_64$' \
+  FOLDER_STOP=""; FOLDER_STOP_WHY=""
+  # THE DRAWER STEP IS TWO FACTS, NOT ONE. 'Navigate up' used to sit in the same alternation as 'Show roots|Open drawer',
+  # and tap_text taps the first node in dump order that matches any alternative - so the walk could tap "up" out of the
+  # picker and then report a drawer tap that never landed. The drawer button is its own pattern now, the drawer being open
+  # is its own checkpoint (its root list), the device entry is the next step's requirement, and a left-edge swipe is the
+  # third try for a picker whose drawer button the dump does not carry.
+  { walk_tap fo_0 'Show roots|Open drawer' 'the roots drawer' ck_drawer \
+    || edge_drawer fo_0 'the roots drawer' ck_drawer; } \
   && walk_tap fo_r '^sdk_gphone64_x86_64$|_x86_64$' 'the device entry' ck_text '^Documents$' \
   && walk_tap fo_a '^Documents$' 'Documents' ck_text '^kpproj$' \
   && walk_tap fo_b '^kpproj$' 'kpproj' ck_crumb '^kpproj$' \
@@ -1066,6 +1208,7 @@ fi
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a
 # dump never succeeded, says so here rather than in a log nobody reads.
+saf_open_row
 printf '\nDump helper: %s\n' "$(dump_stats)" >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
 cat "$OUT/results.md"

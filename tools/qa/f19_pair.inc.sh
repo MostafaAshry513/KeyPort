@@ -97,7 +97,7 @@ openfix() { # file  expected-state  dump-suffix
     if ! dump "e19f$3" >/dev/null; then echo "DUMPFAIL $(dump_reason)"; return; fi
     st=$(EOLSTATE "$OUT/e19f$3.xml")
   fi
-  echo "$st $r"
+  echo "$st $r ${SAF_OPEN_FAIL_ANY:-0}"
 }
 EOLBYTES() { adb exec-out cat "/sdcard/Download/$1" | python3 -c "import sys;d=sys.stdin.buffer.read();print(d.count(b'\n')-d.count(b'\r\n'), d.count(b'\r\n'), d.count(b'\r'))"; }
 # Write proof for the local path, the way the CRLF row above proves its save with 'zz'. write() arms the same
@@ -110,7 +110,8 @@ LFPRE=$(EOLBYTES lfonly.txt)
 # reported "the command did not take", which points at the command. Run 47721453042's force-crlf leg is the case: its
 # palette dump held one position and no encoding field, the empty start screen, and e19t.xml was never written because
 # the tap never landed. openfix opens, checks, and retries once past a hung picker.
-FS=$(openfix lfonly.txt LF ""); FSTATE=${FS% *}; FRETRY=${FS#* }
+FS=$(openfix lfonly.txt LF ""); FSTATE=${FS%% *}; FS=${FS#* }; FRETRY=${FS%% *}; FOPEN=${FS#* }
+[ "$FOPEN" = 1 ] || FOPEN=""   # the note is appended only when the picker really did tap the fixture and nothing opened
 # openfix runs in a command substitution, so a variable it sets is gone by the time we read it: the reason comes back in its
 # OUTPUT. A DUMPFAIL line carries "DUMPFAIL <reason>" and nothing else, which is what keeps this parenthetical from printing
 # empty exactly when it matters.
@@ -129,7 +130,7 @@ CE; txt "zz"; ctrl s; sleep 4; LFA=$(EOLBYTES lfonly.txt); LFZ=$(ZZMARK lfonly.t
 if [ "$LFPRE" != "3 0 0" ]; then
   resn F19-LF "not reached: the LF fixture was not 3 bare LF / 0 CRLF / 0 CR before the edit (was '$LFPRE')" "pushed lf1/lf2/lf3 with LF endings"
 elif [ "$FSTATE" != "LF" ]; then
-  resn F19-LF "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY)" "e19f.xml e19p.xml"
+  resn F19-LF "not reached: the LF fixture was not open in the editor before the palette opened (status line state '$FSTATE'; expect 'LF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY${FOPEN:+; the picker tapped lfonly.txt and the editor showed no status line after it, so the app was asked for the file and did not open it - R01-SAF-OPEN carries that as a FAIL})" "e19f.xml e19p.xml"
 elif [ "$TAPOK" = 2 ]; then
   resn F19-LF "not reached: the palette dump could not be certified, so the tap was never attempted ($(dump_reason))" "e19p.xml"
 elif [ "$DUMPT" = 1 ]; then
@@ -143,7 +144,8 @@ else
 fi
 printf 'cr1\r\ncr2\r\n' > /tmp/crlfr.txt; adb push /tmp/crlfr.txt /sdcard/Download/crlfr.txt >/dev/null
 CRPRE=$(EOLBYTES crlfr.txt)
-FS2=$(openfix crlfr.txt CRLF 2); FSTATE2=${FS2% *}; FRETRY2=${FS2#* }
+FS2=$(openfix crlfr.txt CRLF 2); FSTATE2=${FS2%% *}; FS2=${FS2#* }; FRETRY2=${FS2%% *}; FOPEN2=${FS2#* }
+[ "$FOPEN2" = 1 ] || FOPEN2=""
 case "$FS2" in DUMPFAIL\ *) FSTATE2=DUMPFAIL; FRETRY2=0; DUMPWHY=${FS2#DUMPFAIL } ;; esac
 cshift p; sleep 2; txt "line endings"; sleep 2
 tapt e19p2 'Edit: Line Endings -> LF'; TAPOK2=$?
@@ -153,7 +155,7 @@ CE; txt "zz"; ctrl s; sleep 4; CRA=$(EOLBYTES crlfr.txt); CRZ=$(ZZMARK crlfr.txt
 if [ "$CRPRE" != "0 2 2" ]; then
   resn F19-CRLF "not reached: the CRLF fixture was not 0 bare LF / 2 CRLF / 2 CR before the edit (was '$CRPRE')" "pushed cr1/cr2 with CRLF endings"
 elif [ "$FSTATE2" != "CRLF" ]; then
-  resn F19-CRLF "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY2)" "e19f2.xml e19p2.xml"
+  resn F19-CRLF "not reached: the CRLF fixture was not open in the editor before the palette opened (status line state '$FSTATE2'; expect 'CRLF', got NOFILE if a position but no encoding, which is the empty start screen, NOSTATUS if the editor was not showing, or DUMPFAIL if the dump itself could not be certified ($DUMPWHY); open retries: $FRETRY2${FOPEN2:+; the picker tapped crlfr.txt and the editor showed no status line after it, so the app was asked for the file and did not open it - R01-SAF-OPEN carries that as a FAIL})" "e19f2.xml e19p2.xml"
 elif [ "$TAPOK2" = 2 ]; then
   resn F19-CRLF "not reached: the palette dump could not be certified, so the tap was never attempted ($(dump_reason))" "e19p2.xml"
 elif [ "$DUMPT2" = 1 ]; then
