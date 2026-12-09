@@ -4944,7 +4944,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (!doc.readOnly) return false
         val note = doc.statusNote ?: return false
         if (ev.isCtrlPressed || ev.isAltPressed || ev.unicodeChar == 0) return false
-        if (!doc.refusalAnnounced) { doc.refusalAnnounced = true; toast(note) }
+        // The toast is for the person at the screen; the log line is for the row that has to count the announcement,
+        // because a toast never reaches a uiautomator dump. Both are spent on the same first keystroke and on no other.
+        val refusal = LspOutcome.refuse(doc.refusalAnnounced, doc.name, doc.caretLine, doc.caretCol, note)
+        if (!doc.refusalAnnounced) {
+            doc.refusalAnnounced = true
+            toast(note)
+            if (lspLogEnabled && refusal != null) android.util.Log.i(LspOutcome.TAG, refusal)
+        }
         return true
     }
     /**
