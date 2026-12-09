@@ -19,7 +19,7 @@
 # EXPECT=fix (default): every row must pass.
 # EXPECT=notext: the same steps against a build without the node (tools/qa/mutations/terminal-text-off.patch). The six
 # text rows must come back RED and the two route rows must stay GREEN, so a red row is attributable to the missing node
-# and not to a route that never reached the terminal. Dispatch it with tools/qa/term_text_control_rows.sh.
+# and not to a route that never reached the terminal. qa-control-builds.yml runs it as the second term_text_rows.sh entry in tools/qa/control_matrix.py.
 #
 # VERDICTS. PASS, FAIL, MANUAL, SKIP. A row that MEASURED NOTHING is MANUAL with 'NO-SIGNAL: <reason>' at the front of
 # its evidence cell - the shape tools/qa's resn() already writes, so one verdict keeps one name and ledger_collect,

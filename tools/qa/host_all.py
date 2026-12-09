@@ -59,6 +59,12 @@ CHECKS = [
     ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
     ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
     ('picker walk self-test', [PY, 'tools/qa/picker_selftest.py'], {}),
+    # Two scripts the unreachable baseline listed: term_text_selftest.sh is hermetic (no emulator, no APK), and cell() in
+    # lib_cell.sh is the one table-cell sanitiser diff_frames.sh and preview_scale.sh source. A pipe in evidence must
+    # come out as a slash, or a strict reader sees a short row; the second assertion goes red on a cell() that stops
+    # replacing it.
+    ('terminal-text verdict self-test', bash('bash tools/qa/term_text_selftest.sh'), {}),
+    ('table cell sanitiser', bash('. tools/qa/lib_cell.sh; [ "$(cell "a|b|c")" = "a/b/c" ] && [ "$(cell "no pipe")" = "no pipe" ]'), {}),
     ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),
     ('precommit and push helpers refuse what they should', bash(
         'bash -n tools/qa/precommit_branch.sh\n'
