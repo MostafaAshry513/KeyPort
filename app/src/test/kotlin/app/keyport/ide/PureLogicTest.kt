@@ -214,6 +214,16 @@ class PureLogicTest {
         assertTrue(LspOutcome.line("hover", "ok", 0, 0, "file:///b.py", "x").startsWith("op=hover result=ok caret0=0:0 word=x uri=file:///b.py"))
     }
 
+    @Test fun ctrlFOnAnOpenBarSelectsTheQuerySoTheNextTypingReplacesIt() {
+        val f = FindField(); f.open(); f.type('l')
+        assertFalse(f.fresh)
+        f.selectAll()
+        assertTrue(f.fresh)
+        "line".forEach { f.type(it) }
+        assertEquals("line", f.text)
+        val e = FindField(); e.selectAll(); assertFalse(e.fresh)   // an empty query has nothing to select
+    }
+
     @Test fun refusalLineIsWrittenOncePerVisitAndStaysOneLine() {
         // R01B-REFUSED asserts the truncation is announced once per visit, and the announcement is a toast, which no
         // uiautomator dump carries: on run 48261630647 that row counted zero announcement nodes in all four dumps. The
