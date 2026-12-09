@@ -10,13 +10,19 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 
 ## Counting rows
 
-Two denominators, and a number is ambiguous until it says which one it uses:
+Three denominators, and a number is ambiguous until it says which one it uses:
 
 - **per id** - coverage: how many distinct checks a document names. `ROW_INDEX.md` lists every id once, by
   design, and `doc_rows_check.py` counts this way.
 - **per emission** - how many rows actually ran. A row script can emit one id more than once, and
   `run_f01_f22.sh` did it heavily before the rename: 105 emissions over 33 ids at cde670a (2026-12), with F10
   nine times under the single id the table below named.
+- **per tree** - what the scripts emit at all, whether or not a feature row names it. This one was missing, and
+  its absence made the generated total a count of what somebody remembered to list: run 48192680555 added
+  ANR-REPLAY and the three-emission ALL row and the printed number did not move. The generated section below now
+  reads the tree total from the scripts, prints the feature table's share as a share, and lists, per script, the
+  ids no feature row names. A new row therefore changes that section, and `matrix_counts.py --check` reds and
+  names the id - an omission shows up in a diff instead of moving a total that never counted it.
 
 The gate's verdict does not depend on this: `GATE_STRICT` greps `| FAIL |` lines, so a failing emission reds
 the leg whatever id it carries. What a per-id tally cannot do is tell a passing assertion from a failing one
@@ -149,5 +155,28 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
-Counted at this tree: 43 feature rows, 289 ids named, 361 emissions. Per-id is coverage; per-emission is how many rows ran.
+- bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
+- f13_grammar_rows.sh: 2 of 4 ids named; unlisted: F13BROKEN, F13CTL
+- f19_pair.inc.sh: 2 of 2 ids named
+- fold_rows.sh: 20 of 20 ids named
+- gap_rows.sh: 4 of 30 ids named; unlisted: GAP-APK-ABI, GAP-FS-BANNER-GRANTED, GAP-FS-DENIED, GAP-FS-DENIED-PORT, GAP-FS-LAND-PANES, GAP-FS-MANIFEST, GAP-FS-PALETTE, GAP-FS-PORT-BANNER-WRAP, GAP-FS-PORT-F13, GAP-FS-PORT-NOTERM, GAP-FS-PORT-OVERLAP, GAP-FS-PROMPT, GAP-FS-PROMPT-ONCE, GAP-FS-PROMPT-PORT, GAP-FS-READ, GAP-FS-REVOKE, GAP-LINE-JOIN, GAP-PTY-IME, GAP-SETTINGS-FULLSCREEN, GAP-SPLIT-NONTEXT, GAP-TERM-BASIC, GAP-THEME-APPWIDE, GAP-WELCOME-CLOSE, GAP-WELCOME-RELAUNCH-CLOSED, GAP-WELCOME-RELAUNCH-NEVER, GAP-WELCOME-RELAUNCH-REENABLE
+- landscape_rows.sh: 9 of 10 ids named; unlisted: L3b
+- maestro/run_maestro.sh: 12 of 16 ids named; unlisted: GT5b, MA04b, MA05, MA06b
+- pty_rows.sh: 2 of 21 ids named; unlisted: PTY0, PTY0a, PTY0a-hw, PTY0b, PTY0f, PTY1, PTY10, PTY11-CLOSE, PTY11-REOPEN, PTY12-EXPLORER, PTY12-GIT, PTY12-KEEP, PTY12-PALETTE, PTY12-SETTINGS, PTY2, PTY5, PTY6, PTY8, PTY9
+- qa_features.sh: 15 of 32 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF24, EF25, EF26, RT5, RT6
+- qa_touch.sh: 19 of 75 ids named; unlisted: AB1, AB2, AB3, AB4, AB5, CLOSE1, DIRTY1, GT1, GT2, GT4, GT5c, GT5d, GUEST0, GUEST1, HF0, HF1, HF5, HF6, LINK0, LINK0b, LINK0c, LINK1, LINK10, LINK2, LINK3, LINK4, LINK5, LINK6, LINK7, LINK8, LINK9, MB2, MB3-CLOSE, MB3-OPEN, NAV1, NAV2, NAV3, QP1, SB1, SB2, SET1, SET2, SET3, TA1, TA2, TABX1, TERMRESIZE1, TT1b, TV0, TV1d, TV3d, TV4, TV5, TV5d, WEL1, WELROW1
+- r04_rows.sh: 12 of 12 ids named
+- r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
+- r15a_rows.sh: 11 of 11 ids named
+- r16_rows.sh: 9 of 9 ids named
+- run_f01_f22.sh: 97 of 109 ids named; unlisted: ALL, ANR-REPLAY, F01-WELCOME-CLOSE, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01a, R04
+- split_rows.sh: 2 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP14, SP15, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
+- term_text_rows.sh: 8 of 8 ids named
+- term_text_selftest.sh: 5 of 5 ids named
+- tree_rows.sh: 11 of 11 ids named
+- ux1_rows.sh: 7 of 7 ids named
+- ux2_rows.sh: 7 of 7 ids named
+- 32 scripts emit ids no feature row touches at all (260 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r12_kotlin_rows.sh, restore_enc_rows.sh, stack_restore_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
+
+Counted at this tree: 43 feature rows naming 260 ids in 361 emissions; the scripts emit 691 ids in 867 emissions, so 431 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
