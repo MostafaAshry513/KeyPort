@@ -197,6 +197,19 @@ object LspOutcome {
     fun save(stage: String, name: String, uri: String, bytes: Int, hash: Int): String =
         "op=save result=" + stage + " file=" + name + " bytes=" + bytes + " hash=" + hash + " uri=" + uri
 
+    /**
+     * The line a truncated tab writes the first time it swallows a keystroke - and only that once.
+     *
+     * The announcement itself is a toast, and a toast is invisible to a uiautomator dump: on run 48261630647 the row
+     * that asserts it counted zero announcement nodes in all four dumps while the status line in the same dumps read
+     * "read-only, first 1 of 14 MB", so the row could not tell "announced once" from "never announced". One line per
+     * visit gives that assertion a channel. [alreadyAnnounced] is the whole subject of it: the second keystroke in the
+     * same visit must return null, or a tab that speaks on every swallowed key would pass the row it should fail.
+     */
+    fun refuse(alreadyAnnounced: Boolean, name: String, line: Int, col: Int, note: String): String? =
+        if (alreadyAnnounced) null else "op=refuse result=announced file=" + name + " caret0=" + line + ':' + col +
+            " detail=" + note.replace('\n', ' ').replace('\r', ' ')
+
     private fun ident(c: Char) = c.isLetterOrDigit() || c == '_'
 
     /** Identifier at [col] on [line] (0-based, as sent to the server), or "" when the caret is on anything else. */
