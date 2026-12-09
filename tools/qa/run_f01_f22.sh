@@ -1042,13 +1042,22 @@ dl f.py 'def hello(a):\n    return a\nhello(1)\n'   # F14-RENAME renamed hello t
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; texts s91cpre >/dev/null
 # The outline can only list f.py's symbol if f.py is the file on screen: the row reads that first, so an open that
 # did not land is a NO-SIGNAL about the row's setup rather than a FAIL about the outline.
-OLP=$(grep -c 'hello' "$OUT/s91cpre.xml" 2>/dev/null || true)
+# THE SYMBOL IS READ FROM THE BUFFER THE CHORD WILL RUN ON, NOT REMEMBERED. The row asked for 'hello', the name dl writes
+# to the device file, but saf_open on a file that is already open as a modified tab ("● f.py") shows the tab's own
+# buffer, not the disk: run 48261630647's s91cpre holds "def greet(a): ..." (F14-RENAME's unsaved edit) and its
+# 91c-outline.png lists "Function greet :1" - the outline worked and the row reported NO-SIGNAL on a name it never read
+# off the screen. The expected symbol is the first def in the dump before the chord; the outline must list that name in
+# an outline entry ("Function <name>"), not merely contain the word, because the buffer node behind the palette holds
+# it too and a plain count passes with the outline closed.
+OSYM=$(grep -oE 'def [A-Za-z_][A-Za-z0-9_]*' "$OUT/s91cpre.xml" 2>/dev/null | head -1 | awk '{print $2}')
+OFP=$(grep -c 'f\.py' "$OUT/s91cpre.xml" 2>/dev/null || true)
 adb shell input keycombination $ALT 43; sleep 3; shot 91c-outline; texts s91d >/dev/null
-OL=$(grep -c 'hello' $OUT/s91d.xml)
-if [ "${OLP:-0}" -eq 0 ]; then
-  resn F18-OUTLINE "Alt+O lists the outline: f.py's symbol 'hello' appears" "f.py's 'hello' is not on screen before the chord (s91cpre), so the outline had no symbol of its to list; hello nodes in the outline: $OL"
+if [ -z "${OSYM:-}" ] || [ "${OFP:-0}" -eq 0 ]; then
+  resn F18-OUTLINE "Alt+O lists the outline: a symbol of f.py's buffer appears as an outline entry" "no f.py tab or no 'def' in the buffer before the chord (s91cpre: f.py nodes ${OFP:-0}, symbol '${OSYM:-none}'), so the outline had no symbol of its to list"
 else
-  res F18-OUTLINE "Alt+O lists the outline: f.py's symbol 'hello' appears" $([ "$OL" -gt 0 ] && echo 1 || echo 0) "hello nodes: $OL (the file was on screen: $OLP)"
+  OL=$(texts s91d | grep -c -E "Function.*\b$OSYM\b")
+  OLBUF=$(texts s91d | grep -c -E "\b$OSYM\b")
+  res F18-OUTLINE "Alt+O lists the outline: f.py's symbol '$OSYM' (read from the buffer before the chord) appears as an outline entry" $([ "$OL" -gt 0 ] && echo 1 || echo 0) "outline entries 'Function ... $OSYM': $OL (any node naming it, buffer included: $OLBUF); symbol read from s91cpre, f.py nodes $OFP; see 91c-outline.png"
 fi
 # F19 local CRLF and windows-1252 byte-exact save via SAF
 saf_open crlfl.txt 4; adb shell input tap 400 700; sleep 1; CE; txt "zz"; ctrl s; sleep 4; adb exec-out cat /sdcard/Download/crlfl.txt | od -An -c | tr -s ' ' | tr '\n' ' ' > "$OUT/crlf-local-bytes.txt"
