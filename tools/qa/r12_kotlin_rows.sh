@@ -42,6 +42,19 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 # A server that ran and died writes launches and leaves its reason on stderr (no JVM, wrong class file), which looks
 # exactly like a product red from the row's side. Carry the last line with the verdict so the next run says which.
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
+logsince() { tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -o "$1" | tail -1; }
+status_line_text() { # $1 = dump name : the app's own status-line node, whole
+  grep -o 'text="[^"]*Ln [0-9][0-9]*, Col [0-9][0-9]*[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//;s/"$//'
+}
+status_remote() { # $1 = dump name : 1 when the status line carries the app's remote marker, 0 when it does not, empty with no status line
+  # THE APP MARKS A REMOTE TAB IN ITS OWN STATUS LINE. StatusLine.text appends "remote" when doc.remote != null
+  # (PureLogic.kt:149; the compact form at :133), so the marker is the app's own statement that this tab is a server file,
+  # and it is not the tab's name. A leg whose tab carries no marker never had a remote language server in scope, whatever
+  # the tab is called.
+  local t; t=$(status_line_text "$1"); [ -z "$t" ] && return 0
+  printf '%s' "$t" | grep -q 'remote' && printf 1 || printf 0
+}
 stderr_tail() { sudo -u qa sh -c 'tail -n 1 /home/qa/kotlin-stderr.log 2>/dev/null' | tr '\n' ' ' | tr -s ' ' | cut -c1-140; }
 # Why a live leg's rows cannot reach their subject, or nothing when they can. Two ways: the counter itself is unproven,
 # so an empty log says nothing either way, or the counter is proven and did not move, so the app never started a
@@ -100,7 +113,23 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   fi
   LAUNCH0=$(wc -l < /home/qa/kotlin-launches.log)
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
-  fresh; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
+  fresh
+  # THE CHORD HAS TO BE SHOWN TO ARRIVE BEFORE ITS ARRIVAL IS JUDGED. F12 is handled in dispatchKeyEvent only while
+  # focus == EDITOR (MainActivity.kt:1922-1924), and this row proved focus with a DPAD press - a different key. The app
+  # logs dpad keys, so that read says keys reach the activity; it does not say F12 does. A local untitled tab answers the
+  # F12 question with the same key: hasLspFor is false for it, so a delivered F12 logs op=def result=unsupported
+  # (lspPython:3573) whether or not a server exists anywhere. Run 48420762950 logged no op= line at all in any arm, and
+  # this press is what separates "the chord never arrived" from "the app had no document in hand".
+  markl
+  ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; PFOC=$(dpadfocus)
+  adb shell input keyevent 142; sleep 4
+  PROBE=$(logsince 'op=def result=[^|]*' | cut -c1-160)
+  ctrl w; sleep 1
+  if [ -z "$PROBE" ]; then
+    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the F12 chord never reached the app's F12 branch on a local tab (focus=$PFOC from the app's dpad-key line, no op=def line within 4 s of the key), so this arm cannot say what the feature does with a remote document and stops here"
+    exit 2
+  fi
+  sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
   if [ -z "$PUB" ]; then res R12-KT-PRE 'SSH key generated' 0 "${SSHKEY_WHY:-missing app key}"; exit 2; fi
   palcmd "Terminal: SSH connect"; txt 'qa@10.0.2.2'; key enter
   if ! logwait 'ssh: shell open' 40; then res R12-KT-PRE 'SSH shell open' 0 'SSH setup failed, not a negative control'; exit 2; fi
@@ -124,7 +153,15 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   texts source-before > "$OUT/source-text.txt"
   SRC=$(grep -cE 'text="(● )?KpR12Main\.kt"' "$OUT/source-before.xml" || true)
   TARGET0=$(grep -cE 'text="(● )?KpR12Target\.kt"' "$OUT/source-before.xml" || true)
-  res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' "$([ "$SRC" -ge 1 ] && [ "$TARGET0" = 0 ] && echo 1 || echo 0)" "source-tabs=$SRC target-tabs=$TARGET0; pm-clear.txt; server-state.txt"
+  REMOTE=$(status_remote source-before); STAT=$(status_line_text source-before)
+  if [ "$REMOTE" != 1 ]; then
+    # THE TAB HAS TO BE A REMOTE DOCUMENT, AND THE APP SAYS SO ITSELF. hasLspFor (MainActivity.kt) needs doc.remote != null
+    # for anything but Python, so a tab the app did not open as a server file cannot reach a remote server however the
+    # F12 rows are read - and the status line's own "remote" marker is the app's statement of it.
+    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the tab the leg opened is not a remote document: the app's own status line reads '${STAT:-no status line}' and carries no remote marker, so no remote language server was ever in scope and the F12 rows below would be judging a local tab; source-tabs=$SRC target-tabs=$TARGET0; the F12 probe on a local tab logged '$PROBE'"
+    exit 2
+  fi
+  res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' "$([ "$SRC" -ge 1 ] && [ "$TARGET0" = 0 ] && echo 1 || echo 0)" "source-tabs=$SRC target-tabs=$TARGET0; status line '${STAT}' carries the remote marker ($REMOTE); the F12 probe on a local tab logged '$PROBE'; pm-clear.txt; server-state.txt"
   [ "$SRC" -ge 1 ] && [ "$TARGET0" = 0 ] || exit 2
   # Same F12 assertion as TS: another remote file must open at its exact definition line.
   adb shell input keyevent 142
@@ -159,7 +196,7 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     # Focus was proven EDITOR, so the chord reached the app and the feature answered with nothing at all: F12's handler
     # returns silently when there is no active doc or no editor (MainActivity.lspPython:3567-3568), with no log line and
     # no note. Run 48389034961's live-arm logcat holds one KeyPortLsp line, "channel=ready", and no op= line at all.
-    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned: the editor held focus before the chord (focus=EDITOR) and the app logged no op=def outcome at all, so the feature was reached and answered with nothing - lspPython returns silently when there is no active doc or no editor (MainActivity.kt:3567-3568), no log and no note; launches $LAUNCH0->$LNOW; target-tabs=$DH line=${DL:-none}"
+    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned, and no op=def line followed the chord: a document the app does not offer a server logs result=unsupported (lspPython:3573), so an empty log means the chord did not reach the F12 branch in this state rather than the feature answering with nothing - the same key on a local tab logged '$PROBE', and the tab's own status line carries the remote marker ($REMOTE, '${STAT}'); launches $LAUNCH0->$LNOW; target-tabs=$DH line=${DL:-none}"
   else
     case "$AOUT" in
       *result=unsupported*) res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "No definition returned: the app refused the feature for this document ($AOUT), so F12 never asked a server for a location (MainActivity.lspPython:3573); launches $LAUNCH0->$LNOW; target-tabs=$DH" ;;
@@ -188,7 +225,7 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   elif [ -z "$AOUT" ] && [ "$FCHORD" != EDITOR ]; then
     resn R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "the app logged no op=def outcome and the editor did not hold focus before the chord (focus=$FCHORD), so the feature may never have been reached and this row cannot say what Problems would hold; launches $LAUNCH0->$LNOW (counter $PBEFORE->$PAFTER, app-check ${APPCHECK:-unknown})"
   elif [ -z "$AOUT" ]; then
-    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "No Kotlin diagnostic returned: line-2 type mismatch absent, and the same leg logged no op=def outcome although the editor held focus before the chord (focus=EDITOR), so no server was ever asked and Problems had nothing to show; launches $LAUNCH0->$LNOW"
+    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "No Kotlin diagnostic returned: line-2 type mismatch absent, and no op=def line followed the chord although the editor held focus - a document without a server logs result=unsupported, so an empty log means the chord did not reach the F12 branch in this state (the same key on a local tab logged '$PROBE'); the tab's status line carries the remote marker ($REMOTE); launches $LAUNCH0->$LNOW"
   else
     res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "No Kotlin diagnostic returned: line-2 type mismatch absent, and the same leg's own line says why there was no server to publish it ($AOUT); launches $LAUNCH0->$LNOW"
   fi
