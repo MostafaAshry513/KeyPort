@@ -1177,16 +1177,27 @@ fi
 # toasts on every swallowed key is worse. So: first keystroke announces once, the next one announces nothing, and the
 # control in the same row is a WRITABLE tab, where the same keystroke announces nothing and the text lands - without
 # that control a row that only ever sees silence passes for the wrong reason.
+# THE ANNOUNCEMENT IS COUNTED WHERE IT IS WRITTEN. It is a toast, and no toast reaches a uiautomator dump: run
+# 48261630647 found zero "showing the first" nodes in all four dumps while the status line read "read-only, first 1 of
+# 14 MB", so the old row could not tell "announced once" from "never announced" and no build could pass it. 492f053 adds
+# one logcat line on the first swallowed keystroke per visit (op=refuse result=announced, tag KeyPortLsp), written by a
+# pure function that returns null the second time. The row counts that line in its own window of the log, so each
+# reading has a baseline: the log length before the keystroke. The status line stays as the proof the tab is truncated.
+RFN() { sleep 2; tail -n +"$((RFB + 1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'KeyPortLsp.*op=refuse result=announced'; }
+RFCH=$(grep -c 'KeyPortLsp' "$OUT/logcat-full.txt" 2>/dev/null || true)
+RFB=$(wc -l < "$OUT/logcat-full.txt" | tr -d ' ')
 adb shell input tap 400 700; sleep 1; txt "zz"; sleep 2; shot 92e-big12-readonly; texts s92e >/dev/null
-RO1=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92e.xml")
-# Wait for the first announcement to clear, so "the second keystroke announces nothing" is a reading rather than a
-# guess about how long a toast lives. The loop gives up rather than hanging, and CLR records which way it went.
-CLR=0; for i in 1 2 3 4 5 6 7 8; do sleep 1; texts s92f >/dev/null; [ "$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92f.xml")" = 0 ] && { CLR=1; break; }; done
+RO1=$(RFN); RFST=$(grep -o 'read-only, first [0-9]* of [0-9]* MB' "$OUT/s92e.xml" | head -1)
 txt "zz"; sleep 2; texts s92g >/dev/null
-RO2=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92g.xml")
+RO2=$(RFN)
+RFB=$(wc -l < "$OUT/logcat-full.txt" | tr -d ' ')
 dl w1.txt 'alpha beta\n'; saf_open w1.txt 4; adb shell input tap 400 700; sleep 1; txt "qq"; sleep 2; texts s92h >/dev/null
-WC=$(grep -c "showing the first ${WMB} MB read-only" "$OUT/s92h.xml"); WL=$(grep -c 'qq' "$OUT/s92h.xml")
-res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal names the truncation once per visit: first keystroke (announcement nodes $RO1, expect 1+), the announcement cleared ($CLR), second keystroke (announcement nodes $RO2, expect 0); control in a writable tab: announcement nodes $WC (expect 0) with the typed text on screen ($WL, expect 1+)" $([ "$RO1" -ge 1 ] && [ "$CLR" = 1 ] && [ "$RO2" = 0 ] && [ "$WC" = 0 ] && [ "$WL" -ge 1 ] && echo 1 || echo 0) "s92e.xml s92f.xml s92g.xml s92h.xml 92e-big12-readonly.png"
+WC=$(RFN); WL=$(grep -c 'qq' "$OUT/s92h.xml")
+if [ "${RFCH:-0}" -eq 0 ] && [ "${RO1:-0}" -eq 0 ]; then
+  resn R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit" "no KeyPortLsp line is in this run's log at all (before $RFCH, after the first keystroke $RO1), so the log channel is off (a release build, or the line is not written): the log has no baseline to count against"
+else
+  res R01B-REFUSED "typing in the 12 MB tab is refused and the refusal is logged once per visit: after the first keystroke $RO1 refuse line(s) (expect 1), after the second $RO2 in total (expect 1, a second line means it speaks on every key); control in a writable tab: $WC new refuse line(s) (expect 0) with the typed text on screen ($WL, expect 1+)" $([ "${RO1:-0}" = 1 ] && [ "${RO2:-0}" = 1 ] && [ "${WC:-0}" = 0 ] && [ "${WL:-0}" -ge 1 ] && [ -n "$RFST" ] && echo 1 || echo 0) "logcat window counts: first ${RO1:-0}, second ${RO2:-0}, writable ${WC:-0}; tab truncated per the status line: '${RFST:-not shown}'; KeyPortLsp lines before the block: ${RFCH:-0}; s92e.xml s92g.xml s92h.xml 92e-big12-readonly.png"
+fi
 SAF12=""   # the block is over: the next open sets its own reason and no row after this one inherits this one
 # F03 + F09: open the Downloads folder via the SAF folder picker, then Ctrl+P and Ctrl+Shift+F (picker automation is best effort)
 # v4.6c: Android 14 refuses the Download root ("Can't use this folder"), so use /sdcard/Documents/kpproj
