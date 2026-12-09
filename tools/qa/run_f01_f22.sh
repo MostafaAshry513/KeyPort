@@ -272,6 +272,22 @@ dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is
   return 0
 }
 
+# THE WORD IS "IN THE BUFFER" ONLY WHEN THE EDITOR HAS IT. A grep for the typed word in a dump also matches a palette's or a
+# find bar's query field: run 48288411478's F20-ROTATE-RESUME typed "keep" into the Files palette (the first-run Welcome
+# screen had swallowed the tap on the editor, so the keystrokes opened the palette; 16-resumed.png shows "No folder open"
+# with "keep" in the field) and the precondition counted that node. So the editor is proved three ways: no Welcome screen,
+# no palette or bar hint on screen, and the status line's caret column is the one the typed word leaves ($3). Prints
+# nothing when the editor was reached, otherwise the screen that was in front, for the NO-SIGNAL cell.
+edit_reached() { # $1 = dump name, $2 = the typed word, $3 = the caret column it leaves
+  local f="$OUT/$1.xml" st; st=$(status "$1")
+  if [ ! -s "$f" ]; then echo "the screen could not be read ($(dump_reason))"
+  elif grep -q "Don.t show this again" "$f"; then echo "the Welcome screen is still up"
+  elif grep -qE 'No folder open|Enter next|Type text, Enter to search|Alt\+C case' "$f"; then echo "a palette or find bar is open over the editor (a node holding '$2' there is its query field, not the buffer)"
+  elif ! grep -q "$2" "$f"; then echo "'$2' is on no node of the screen"
+  elif [ "$st" != "Ln 1, Col $3" ]; then echo "the status reads '${st:-none}', not Ln 1, Col $3, so the caret is not after the typed word in an editor"
+  fi
+}
+
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
@@ -424,26 +440,26 @@ else
 fi
 
 # F20: rotate, background, resume
-fresh clear; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
+fresh clear; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
 # THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
 # so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
-KP=$(texts s15pre | grep -c keep)
+texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"; [ -n "$KPW" ] && KP=0
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape; adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; S=$(status s16); shot 16-resumed
 if [ "${KP:-0}" -eq 0 ]; then
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the typed word 'keep' is not in the buffer before the rotation (s15pre), so the resume had nothing to keep; status after resume $S"
+  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S"
 else
   ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S (the word was in the buffer before rotating)"
 fi
 
 # F20: hot exit, unsaved text survives a kill
-fresh clear; adb shell input tap 400 600; txt "unsaved_text"; sleep 7
+fresh clear; WD2=0; dismiss_welcome s17w || WD2=1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
 # The text has to be in the buffer BEFORE the kill, or "restored after kill" is a claim about text that never existed.
-HT=$(texts s17pre | grep -c unsaved_text)
+texts s17pre >/dev/null; HTW=$(edit_reached s17pre unsaved_text 13); HT=1; [ "$WD2" = 1 ] && HTW="the Welcome screen could not be dismissed"; [ -n "$HTW" ] && HT=0
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; S=$(status s17); shot 17-hotexit
 if [ "${HT:-0}" -eq 0 ]; then
-  resn F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" "the text is not in the buffer before the kill (s17pre), so there was nothing to restore; status after restart $S"
+  resn F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" "the editor was not reached before the kill (s17pre): $HTW; so there was nothing to restore; status after restart $S"
 else
   ok=0; texts s17t | grep -q "unsaved_text" && ok=1; res F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" $ok "$S text nodes: $(texts s17t | grep -c unsaved_text)"
 fi
