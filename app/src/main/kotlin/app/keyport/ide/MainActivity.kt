@@ -4590,7 +4590,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (docs.isEmpty()) {
             cursorText = ""; crumbs = ""
             // Refuse typing now, not at the next recomposition: until then the editor kept accepting characters with no tab behind them.
-            editor?.let { it.isEditable = false; it.setOnKeyListener { _, _, ev -> refuseDoclessTyping(ev) } }
+            editor?.let {
+                it.isEditable = false
+                it.setOnKeyListener { _, _, ev -> refuseDoclessTyping(ev) }
+                // AND EMPTY IT HERE, NOT IN THE PANE UPDATE. That block empties a doc-less editor only while tag != null or
+                // isEditable is still true (:1528), and the two lines above close the very door it waits on, so whether the
+                // last document's text was wiped depended on which side of a recomposition the close landed. Run 48426146561
+                // landed the other way: strip empty, no tab behind it, and the editor still drawing 'kpPaste7'.
+                if (it.tag != null || it.text.isNotEmpty()) { it.tag = null; it.setText("") }
+            }
         }
         editor?.tag = null // force reload of the new active doc
     }
