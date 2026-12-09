@@ -8,7 +8,7 @@ PKG=app.keyport.ide
 adb wait-for-device; adb root; adb wait-for-device
 # The source starts logcat and defines helpers, then returns before its TS/Go setup.
 R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"
-trap 'kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
+trap 'flush_rows; kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
 adb install -r -t "$APK" > "$ROOT/install.log" 2>&1 || exit 2
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$setting" 0; done
 # Pinned release and checksum: fwcd/kotlin-language-server 1.3.13/server.zip.
@@ -44,6 +44,16 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
 # exactly like a product red from the row's side. Carry the last line with the verdict so the next run says which.
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0); }
 logsince() { tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -o "$1" | tail -1; }
+# AN ARM THAT STOPS EARLY STILL WROTE WHAT IT MEASURED. Every row goes to "$OUT/results.md" and only the end of the arm
+# copied that file into the root ledger, so the stop paths (the F12 probe, the ssh key, the editor focus) left the root
+# ledger holding its header and nothing else: run 48427528884 merged as "wrote no rows" while this arm had already written
+# WELCOME-TAB, BOOT, RFILE-FOCUS and R12-KT-PRE into its own file. The EXIT trap flushes, so a stop path nobody remembered
+# to patch still writes its rows, and FLUSHED keeps the normal end-of-arm copy from writing the same rows twice.
+flush_rows() { # append this arm's rows to the root ledger, once
+  [ "${FLUSHED:-0}" = 1 ] && return 0
+  [ -n "${OUT:-}" ] && [ -s "$OUT/results.md" ] || return 0
+  cat "$OUT/results.md" >> "$ROOT/results.md"; FLUSHED=1
+}
 status_line_text() { # $1 = dump name : the app's own status-line node, whole
   grep -o 'text="[^"]*Ln [0-9][0-9]*, Col [0-9][0-9]*[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="//;s/"$//'
 }
@@ -70,7 +80,7 @@ no_server_why() { # $1 = what the row's subject needed from the server
 }
 for mode in absent-before live absent-after; do
   kill "$LCPID" 2>/dev/null || true
-  OUT="$ROOT/$mode"; mkdir -p "$OUT"
+  OUT="$ROOT/$mode"; mkdir -p "$OUT"; FLUSHED=0
   printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "$OUT/results.md"
   adb shell am force-stop "$PKG"
   # Clear process-owned diagnostics, document tabs, editor state and persisted sessions on every arm.
@@ -124,9 +134,21 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; PFOC=$(dpadfocus)
   adb shell input keyevent 142; sleep 4
   PROBE=$(logsince 'op=def result=[^|]*' | cut -c1-160)
+  # WHAT THE WINDOW HELD, NOT ONLY WHAT IT LACKED. The stop path used to keep none of its readings: the merged ledger
+  # dropped the arm's rows (flush_rows) and the console line named the focus and nothing about the log, so "the chord
+  # never arrived" and "the chord arrived and the branch stayed silent" could not be told apart from what survived. The
+  # window since markl holds the dpad line (keys reach the activity), whatever the app logged for the key, and the screen
+  # after it; all of it goes into the console line and into files under this arm's directory.
+  PROBWIN=$(tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c . || true)
+  PROBLSP=$(tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep -c 'KeyPortLsp' || true)
+  PROBETAIL=$(tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" 2>/dev/null | grep . | tail -2 | tr '\n' '|' | cut -c1-220)
+  tail -n +$((LOGMARK + 1)) "$OUT/logcat-full.txt" > "$OUT/f12-probe-window.txt" 2>/dev/null || true
+  shot f12-probe; texts f12-probe > /dev/null
+  PROBESCR=$(grep -oE 'text="[^"]*"' "$OUT/f12-probe.xml" 2>/dev/null | wc -l | tr -d ' ')
   ctrl w; sleep 1
   if [ -z "$PROBE" ]; then
-    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the F12 chord never reached the app's F12 branch on a local tab (focus=$PFOC from the app's dpad-key line, no op=def line within 4 s of the key), so this arm cannot say what the feature does with a remote document and stops here"
+    printf 'R12-KT-PRE window: focus=%s from the dpad line, %s logcat line(s) since the mark of which %s carry KeyPortLsp, last: %s; f12-probe.png carries %s text node(s); op=def line: none\n' "${PFOC:-none}" "${PROBWIN:-?}" "${PROBLSP:-?}" "${PROBETAIL:-none}" "${PROBESCR:-?}"
+    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the F12 chord never reached the app's F12 branch on a local tab (focus=${PFOC:-none} from the app's dpad-key line, no op=def line within 4 s of the key); the window since the mark held ${PROBWIN:-?} logcat line(s), ${PROBLSP:-?} of them KeyPortLsp, last '${PROBETAIL:-none}'; the screen after the key is f12-probe.png (${PROBESCR:-?} text nodes) and the window is f12-probe-window.txt, both under this arm's directory, so this arm cannot say what the feature does with a remote document and stops here"
     exit 2
   fi
   sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
@@ -236,6 +258,6 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   grep -iE 'not installed on the server|Language server failed to start|kotlin-language-server|No definition found' "$OUT/logcat-full.txt" > "$OUT/missing-server-observation.txt" || true
   python3 "$(dirname "$0")/r12_kotlin_assert.py" arm "$mode" "$OUT/results.md" "$LAUNCH0" "$LAUNCH1" "${APPCHECK:-unknown}" > "$OUT/control-verdict.txt" || ALL_OK=0
   kill "$LCPID" 2>/dev/null || true
-  cat "$OUT/results.md" >> "$ROOT/results.md"
+  flush_rows
 done
 [ "$ALL_OK" = 1 ]
