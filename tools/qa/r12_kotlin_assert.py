@@ -39,7 +39,7 @@ def one(rows, rid):
     return got[0]
 
 
-def arm(mode, results, before, after):
+def arm(mode, results, before, after, appcheck='unknown'):
     rows = rows_of(results)
     # Named, not indexed: (verdict, cls, evidence) is a triple, and reading the evidence out of [1] is how this
     # function first read the class instead and called a correct FAIL a wrong failure.
@@ -56,8 +56,18 @@ def arm(mode, results, before, after):
         # Then the launch count, because it decides what the two rows even mean: with no launch there was no server for F12 or Problems
         # to ask, and the rows are NO-SIGNAL in the results file. Blaming "both feature assertions" here would report a
         # product red for a leg that never reached the product (run 48363730508).
-        assert after > before, ('live arm never launched a Kotlin server (launches %d->%d): the definition and '
-                                'diagnostic rows are NO-SIGNAL, not a product red' % (before, after))
+        # The counter is proved to move, so a log that did not grow is a statement about the app rather than the fixture.
+        # Which statement turns on the app's own check (RemoteLsp.kt:40): when that prints KP_OK the app had everything
+        # it needed and never asked, so the two rows are product reds. Run 48372199307 wrote its counter as FAIL ("app
+        # not running") and this verdict then called a proven counter unproven, while its rows already said NO-SIGNAL.
+        if after <= before:
+            if appcheck == 'KP_OK':
+                raise AssertionError('the app never asked the Kotlin server to start (launches %d->%d): the counter is '
+                                     'proven to move and the app\'s own check prints KP_OK, so the definition and '
+                                     'diagnostic rows are product reds, not NO-SIGNAL' % (before, after))
+            raise AssertionError('live arm never launched a Kotlin server (launches %d->%d) and its own check prints %s, '
+                                 'so the leg never offered it one: the rows are NO-SIGNAL'
+                                 % (before, after, appcheck or 'nothing'))
         assert def_verdict == diag_verdict == 'PASS', ('live server must pass both feature assertions '
                                                        '(DEF=%s DIAG=%s, launches %d->%d)'
                                                        % (def_verdict, diag_verdict, before, after))
@@ -75,7 +85,8 @@ if __name__ == '__main__':
     if sys.argv[1] == 'diagnostic':
         sys.exit(0 if diagnostic(Path(sys.argv[2]).read_text()) else 1)
     try:
-        print(arm(sys.argv[2], Path(sys.argv[3]).read_text(), int(sys.argv[4]), int(sys.argv[5])))
+        print(arm(sys.argv[2], Path(sys.argv[3]).read_text(), int(sys.argv[4]), int(sys.argv[5]),
+                  sys.argv[6] if len(sys.argv) > 6 else 'unknown'))
     except AssertionError as exc:
         print('CONTROL FAILURE:', exc)
         sys.exit(1)
