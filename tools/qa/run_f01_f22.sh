@@ -352,14 +352,64 @@ ABI=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
 res F21-ABI "the emulator runs an x86_64 APK (ro.product.cpu.abi = '$ABI')" $([ "$ABI" = "x86_64" ] && echo 1 || echo 0) "abi: $ABI"
 
 # F01: type in editor, status bar column moves
-fresh; adb shell input tap 400 600; sleep 3; adb shell input tap 400 600; sleep 2; txt "abcde"; S=$(status s02); ok=0; echo "$S" | grep -q "Col 6" && ok=1
-shot 02-typing; res F01-TYPING "typing reaches editor (Ln/Col updates)" $ok "$S"
+# THE BUFFER IS READ BEFORE THE FIVE CHARACTERS, because a start no longer necessarily begins empty: a build that opens an
+# untitled tab on start (kp-f20-fix) hands this row whatever the hot-exit restore left in it, and "Col 6" would then be
+# somebody else's text plus five characters. A buffer that already holds something is NO-SIGNAL, not a verdict.
+fresh; adb shell input tap 400 600; sleep 3; adb shell input tap 400 600; sleep 2; texts s02pre >/dev/null; BUF2=$(editor_text s02pre)
+txt "abcde"; S=$(status s02); shot 02-typing
+if [ -n "$BUF2" ]; then
+  resn F01-TYPING "typing reaches editor (Ln/Col updates)" "the editor already held '${BUF2}' before the typing (s02pre), so a column of Col 6 would not be this row's five characters"
+else
+  ok=0; echo "$S" | grep -q "Col 6" && ok=1; res F01-TYPING "typing reaches editor (Ln/Col updates)" $ok "$S (the buffer was empty before the five characters, s02pre.xml)"
+fi
 
 # F01 tabs: Ctrl+N adds a tab, Ctrl+W closes it
 fresh; B=$(texts t0 | grep -c -i 'untitled'); ctrl n; A=$(texts t1 | grep -c -i 'untitled')
 shot 03-newtab; ok=0; [ "$A" -gt "$B" ] && ok=1; res F01-NEWTAB "Ctrl+N opens a new tab" $ok "untitled tabs $B -> $A"
 ctrl w; ctrl w; A2=$(texts t2 | grep -c -i 'untitled'); ok=0; [ "$A2" -le "$A" ] && ok=1
 res F01-CLOSETAB "Ctrl+W closes a tab" $ok "untitled tabs $A -> $A2"
+
+# F01: the LAST tab closed, then typing - a doc-less editor must refuse the characters, not take them
+# ON A BUILD WHERE A START OPENS AN UNTITLED TAB (kp-f20-fix: startDoc() calls newDoc(showWelcomeOn), and "Don't show this
+# again" closes Welcome and opens one) the doc-less state is reached by closing that last tab with Ctrl+W. Before that
+# change the editor stayed editable with no tab behind it: it took the first characters of a burst and lost them at
+# adoption (F20DIAG, run 48340840561 - one of four characters adopted, buffer empty, no tab strip), so on that build this
+# row reds with the buffer holding the typed text. The refusal's note is a Toast and is F01-LASTTAB-NOTE's subject.
+f01_docless_ok() { [ -z "${1:-}" ] && echo 1 || echo 0; }   # $1 = the buffer after typing into a doc-less editor
+fresh clear; WD8=0; dismiss_welcome s35w || WD8=1
+NT0=$(texts s35w | grep -ci untitled)
+ctrl w; sleep 2; texts s35pre >/dev/null; NT1=$(texts s35pre | grep -ci untitled); BUF0=$(editor_text s35pre)
+txt "abc"; sleep 1; dump s35 >/dev/null; BUF1=$(editor_text s35); NOTE35=$(grep -c 'No tab is open' "$OUT/s35.xml"); S35=$(status s35)
+if [ "$WD8" = 1 ]; then
+  resn F01-LASTTAB-REFUSE "typing with the last tab closed is refused (no characters taken)" "the Welcome screen could not be dismissed (s35w), so the last tab was never closed and the doc-less state was never reached"
+elif [ "${NT1:-0}" -gt 0 ] || [ -n "$BUF0" ]; then
+  resn F01-LASTTAB-REFUSE "typing with the last tab closed is refused (no characters taken)" "Ctrl+W left ${NT1:-?} untitled tab node(s) and the buffer held '${BUF0}' (s35pre), so the editor was not doc-less and no refusal was due"
+else
+  res F01-LASTTAB-REFUSE "typing with the last tab closed is refused (no characters taken)" $(f01_docless_ok "$BUF1") "the buffer after typing 'abc' into the doc-less editor held '${BUF1}'; status ${S35:-none}; untitled tab nodes before the close ${NT0:-?}, after ${NT1:-?}; note nodes in the same dump: $NOTE35 (F01-LASTTAB-NOTE reads the note itself)"
+fi
+res F01-LASTTAB-REFUSE-CTL "the F01-LASTTAB-REFUSE verdict refuses a buffer that took the text and passes an empty one" $([ "$(f01_docless_ok 'abc')" = 0 ] && [ "$(f01_docless_ok 'a')" = 0 ] && [ "$(f01_docless_ok '')" = 1 ] && echo 1 || echo 0) "'abc' -> 0, 'a' -> 0, '' -> 1"
+
+# F01: the note that comes with the refusal
+# THE NOTE IS A Toast (LENGTH_SHORT), AND A TOAST CAN BE GONE BEFORE A DUMP LANDS - this tree already says so in
+# GAP-WELCOME-RELAUNCH-REENABLE, where the toast count is informational for exactly that reason. So the row types, dumps at
+# once, and tries three times five seconds apart (the app rate-limits the note to one every four seconds), and when no dump
+# caught it the row reports NO-SIGNAL rather than a verdict on a toast it never saw. It fails only when a note was caught
+# carrying other words.
+f01_note_ok() { [ "${1:-0}" -ge 1 ] && printf '%s' "${2:-}" | grep -q 'No tab is open' && echo 1 || echo 0; }   # $1 note nodes, $2 the note's text
+FNT=""; FNODE=0; FNTRY=0
+for i in 1 2 3; do
+  FNTRY=$i; txt "a"; dump s36 >/dev/null; FNODE=$(grep -c 'No tab is open' "$OUT/s36.xml"); FNT=$(grep -o 'No tab is open[^"]*' "$OUT/s36.xml" | head -1)
+  [ "$FNODE" -ge 1 ] && break
+  sleep 5
+done
+if [ "${NT1:-0}" -gt 0 ]; then
+  resn F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" "Ctrl+W left ${NT1:-?} untitled tab node(s) (s35pre), so there was no doc-less editor to refuse the typing and no note was due"
+elif [ "$FNODE" -ge 1 ]; then
+  res F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" $(f01_note_ok "$FNODE" "$FNT") "caught on attempt $FNTRY of 3: '$FNT' ($FNODE node(s), s36.xml)"
+else
+  resn F01-LASTTAB-NOTE "typing with the last tab closed shows the note 'No tab is open. Press Ctrl+N for a new one.'" "no dump in three attempts, five seconds apart, caught the note; the typing itself was still refused (F01-LASTTAB-REFUSE read the buffer after it), and a Toast can be gone before a dump lands, so its absence here is not a reading of it (s36.xml)"
+fi
+res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note and a note carrying other words" $([ "$(f01_note_ok 0 '')" = 0 ] && [ "$(f01_note_ok 0 'No tab is open. Press Ctrl+N for a new one.')" = 0 ] && [ "$(f01_note_ok 1 'No tab')" = 0 ] && [ "$(f01_note_ok 1 'No tab is open. Press Ctrl+N for a new one.')" = 1 ] && echo 1 || echo 0) "no note -> 0, text but no node -> 0, another toast -> 0, the note -> 1"
 
 # F08: palette opens and runs a command
 fresh; B=$(sha); cshift p; shot 04-palette; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1
@@ -504,28 +554,36 @@ else
 fi
 
 # F20: rotate, background, resume
+# WHICH TAB THE WORD LANDS IN DEPENDS ON THE BUILD, AND THE ROW NOW SAYS WHICH IT SAW. On kp-f20-fix a start with "Don't
+# show this again" opens an empty untitled tab, so the tap and the four characters go into that tab. On the builds before it
+# the cleared start left a doc-less editor, the typing was adopted or lost (F20DIAG, run 48340840561: one of four characters
+# adopted, buffer empty) and this row could only report NO-SIGNAL. Either way the verdict below is about rotate + resume.
 fresh clear; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
 # THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
 # so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
 texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"; [ -n "$KPW" ] && KP=0
+T15=$(texts s15pre | grep -ci untitled)
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape; adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; S=$(status s16); shot 16-resumed
 if [ "${KP:-0}" -eq 0 ]; then
-  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S"
+  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}"
 else
-  ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S (the word was in the buffer before rotating)"
+  ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S (the word was in the buffer before rotating; untitled tab nodes on screen then: ${T15:-?})"
 fi
 
 # F20: hot exit, unsaved text survives a kill
+# Same build difference as the rotation row above: on kp-f20-fix the typing goes into the untitled tab the start opened,
+# and on the earlier builds it went into a doc-less editor that lost it.
 fresh clear; WD2=0; dismiss_welcome s17w || WD2=1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
 # The text has to be in the buffer BEFORE the kill, or "restored after kill" is a claim about text that never existed.
 texts s17pre >/dev/null; HTW=$(edit_reached s17pre unsaved_text 13); HT=1; [ "$WD2" = 1 ] && HTW="the Welcome screen could not be dismissed"; [ -n "$HTW" ] && HT=0
+T17=$(texts s17pre | grep -ci untitled)
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; S=$(status s17); shot 17-hotexit
 if [ "${HT:-0}" -eq 0 ]; then
-  resn F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" "the editor was not reached before the kill (s17pre): $HTW; so there was nothing to restore; status after restart $S"
+  resn F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" "the editor was not reached before the kill (s17pre): $HTW; so there was nothing to restore; status after restart $S; untitled tab nodes before the kill: ${T17:-?}"
 else
-  ok=0; texts s17t | grep -q "unsaved_text" && ok=1; res F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" $ok "$S text nodes: $(texts s17t | grep -c unsaved_text)"
+  ok=0; texts s17t | grep -q "unsaved_text" && ok=1; res F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" $ok "$S text nodes: $(texts s17t | grep -c unsaved_text); untitled tab nodes before the kill: ${T17:-?}"
 fi
 
 
