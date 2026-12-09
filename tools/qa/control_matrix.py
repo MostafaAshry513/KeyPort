@@ -154,8 +154,8 @@ ENTRIES = [
     # The terminal's visible text, read off the pane's own accessibility node. The twin must be all
     # green; the mutated build must come back with TXT0-TXT5 RED and TXT-OPEN/TXT-ROUTE still green,
     # and the script's own accounting (tt_bad, EXPECT=notext) decides that, so a green here is not a
-    # misread. tools/qa/term_text_control_rows.sh is the same control for qa-multi, which cannot
-    # carry an environment; this job does not need it.
+    # misread. (A qa-multi wrapper for this control, which cannot carry an environment, was retired:
+    # these two entries are the control.)
     # green:8 AND red:2, NOT THE DEFAULTS. These two entries carried no expectation column until run 47731524776, and
     # the default green:1 read the mutated leg as "a build expected to pass" - six FAIL rows, step 18 red, on a leg
     # whose rows were exactly right. green:8 says every one of the eight rows measured; red:2 says the mutation reds the
