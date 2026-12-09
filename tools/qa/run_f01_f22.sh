@@ -219,7 +219,7 @@ res F01-CLEAN-START "clean start shows editor with status bar" $ok "status bar: 
 # report NO-SIGNAL naming the overlay instead of a verdict on their own feature.
 welcome_probe s01 && WOK=1 || WOK=0
 if [ "$WELCOME_SEEN" = 0 ]; then
-  resn F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (branch NO OVERLAY: the cleared start showed none, so the close path was never exercised - this row is not coverage for the precondition)"
+  resn F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (branch NO OVERLAY: the cleared start showed none, so the close path was never exercised - this row is not coverage for the precondition)" "s01.xml"
 else
   res F01-WELCOME-CLOSE "the welcome overlay closes within 3 taps on a cleared start (branch OVERLAY SEEN, taps used: $WELCOME_TAPS)" $WOK "branch: overlay seen; taps used: $WELCOME_TAPS; overlay nodes left: $(grep -c 'Don.t show this again' "$OUT/s01.xml")"
 fi

@@ -277,7 +277,7 @@ adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # so a restart that never happened is a precondition here, not a failed assertion.
 ENCR=$(ENCSTATUS "$OUT/r2.xml"); ENCR_L=${ENCR%%|*}; ENCR_E=${ENCR##*|}
 if [ "${RS:-0}" != 1 ]; then
-  resn R-ENC-STATUS "not reached: the app did not come back to an editor after the restart (see R-ENC), so no status line was read"
+  resn R-ENC-STATUS "not reached: the app did not come back to an editor after the restart (see R-ENC), so no status line was read" "r2-after-restart.png"
 elif [ "$ENCR_L" = NONE ]; then
   resn R-ENC-STATUS "the restart dump carries no status line, so the charset on screen was not read" "r2-after-restart.png"
 else
@@ -377,7 +377,7 @@ if [ "$R16" = 1 ]; then
     R16R=1
   fi
 else
-  resn R-ENC-16LE-FILE-GONE "precondition: the UTF-16LE tab never opened (see R-ENC-16LE-OPEN)"
+  resn R-ENC-16LE-FILE-GONE "precondition: the UTF-16LE tab never opened (see R-ENC-16LE-OPEN)" "r16pre.xml"
   R16R=0
 fi
 
@@ -399,7 +399,7 @@ if [ "$R16R" = 1 ]; then
     res R-ENC-16LE-STATUS "the status line of the restored tab reads exactly 'UTF-16LE BOM  CRLF' - the label's claim, not a statement about the bytes (read '$S16L' with '$S16E'; the same run read '${ENC16O:-not read}' before the restart; the bytes are R-ENC-16LE-BOM-AFTER-RESTORE's verdict)" "$S16OK" "status line after the restart: $ENC16S; before the restart: ${ENC16O:-not read}; ${BR16E:-anchor not recorded}; r16-after-restart.png"
   fi
 else
-  resn R-ENC-16LE-STATUS "not reached: no restored UTF-16LE tab to read the label off (see R-ENC-16LE-FILE-GONE)"
+  resn R-ENC-16LE-STATUS "not reached: no restored UTF-16LE tab to read the label off (see R-ENC-16LE-FILE-GONE)" "r16-after-restart.png"
 fi
 
 # ===== R-ENC-16LE-BOM-AFTER-RESTORE: the bytes a restored tab writes carry the BOM =====

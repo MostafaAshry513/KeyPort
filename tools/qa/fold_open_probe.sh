@@ -75,7 +75,7 @@ ctrl p; sleep 1
 texts pal0 >/dev/null 2>&1
 PAL=0; grep -q 'text="&gt; ' "$OUT/pal0.xml" 2>/dev/null && PAL=1
 if [ "$PAL" = 0 ]; then
-  resn FOLD-OPEN-PROBE "Ctrl+P did not open the palette, so the fixture could not be reached this way (foreground before: $(grep -o 'package="[^"]*"' "$OUT/pal0.xml" 2>/dev/null | sort -u | tr '\n' ' '); status before: '${ST0}'; all-files grant reads ${AFG:-0}, expect 1)"
+  resn FOLD-OPEN-PROBE "Ctrl+P did not open the palette, so the fixture could not be reached this way (foreground before: $(grep -o 'package="[^"]*"' "$OUT/pal0.xml" 2>/dev/null | sort -u | tr '\n' ' '); status before: '${ST0}'; all-files grant reads ${AFG:-0}, expect 1)" "pal0.xml"
 else
   txt "fold.py"; sleep 1; shot 300-open-probe-palette; key enter; sleep 3
   shot 300-open-probe
