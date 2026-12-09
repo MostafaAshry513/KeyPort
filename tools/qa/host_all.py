@@ -45,6 +45,17 @@ CHECKS = [
     ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
     ('doc citations', bash('python3 tools/qa/doc_citations.py --self-test && python3 tools/qa/doc_citations.py'), {}),
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),
+    # SIX SELF-TESTS OF CODE THAT DOES RUN, AND NOTHING RAN THEM. Each subject is live - doc_rows_check.py is checked in
+    # this table, menubar_seen.py runs inside qa_touch.sh, sel_band.py inside rt_mc_decide.sh, f19_pair.inc.sh inside
+    # run_f01_f22.sh - and each of these tests was in no CHECKS list and no workflow, so a change to the subject could
+    # break its test and nobody would hear it. All six pass on 1a7dfb4 as they stand (36, 10, 10, 4, 25 checks and 13
+    # tests, 0 failed), so wiring them adds six green rows and no known red.
+    ('doc rows check self-test', bash('bash tools/qa/doc_rows_check_selftest.sh'), {}),
+    ('menu bar geometry self-test', bash('bash tools/qa/menubar_seen_selftest.sh'), {}),
+    ('status band colour self-test', bash('bash tools/qa/sel_band_selftest.sh'), {}),
+    ('F19 dump-failure row self-test', bash('bash tools/qa/f19_dumpfail_selftest.sh'), {}),
+    ('environment precondition self-test', bash('bash tools/qa/env_precondition_selftest.sh'), {}),
+    ('R03 tab assertion self-test', [PY, 'tools/qa/r03_tab_assert_test.py'], {}),
     ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
     ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
     ('picker walk self-test', [PY, 'tools/qa/picker_selftest.py'], {}),
