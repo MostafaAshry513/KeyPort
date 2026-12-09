@@ -1461,6 +1461,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
             (ed.layout as? FoldingLayout)?.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }
         ed.isFocusableInTouchMode = true
+        // No tab, no typing: a doc-less editor refuses input at the door and says so. It used to stay editable until the next
+        // recomposition, took the first characters of a burst, and lost them at adoption (F20DIAG, run 48340840561).
+        if (docs.isEmpty()) { ed.isEditable = false; ed.setOnKeyListener { _, _, ev -> refuseDoclessTyping(ev) } }
         ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
                 v.post { if (focus == Focus.EDITOR && v === editor && !v.hasFocus()) v.requestFocus() }
@@ -4498,6 +4501,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // Otherwise nothing opens: an empty editor, like any editor with no files.
     }
 
+    private var doclessNoteAt = 0L
+    /** A printable key with no tab open is refused with one visible note (at most every 4 s); everything else (shortcuts, Ctrl+N) passes. */
+    private fun refuseDoclessTyping(ev: KeyEvent): Boolean {
+        if (docs.isNotEmpty() || ev.action != KeyEvent.ACTION_DOWN || ev.isCtrlPressed || ev.isAltPressed || ev.isMetaPressed) return false
+        if (ev.unicodeChar == 0 && ev.keyCode != KeyEvent.KEYCODE_ENTER && ev.keyCode != KeyEvent.KEYCODE_DEL) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - doclessNoteAt > 4000) { doclessNoteAt = now; toast("No tab is open. Press Ctrl+N for a new one.") }
+        return true
+    }
+
     private fun closeWelcomeTabs() {
         var i = docs.indexOfFirst { it.isWelcome && !it.dirty }
         while (i >= 0) { if (i != active) active = i; closeActive(); i = docs.indexOfFirst { it.isWelcome && !it.dirty } }
@@ -4550,7 +4563,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         docs.removeAt(active)
         // Closing Welcome (or the last tab) leaves an empty editor: no tab is created and none comes back.
         active = active.coerceAtMost(docs.size - 1).coerceAtLeast(0)
-        if (docs.isEmpty()) { cursorText = ""; crumbs = "" }
+        if (docs.isEmpty()) {
+            cursorText = ""; crumbs = ""
+            // Refuse typing now, not at the next recomposition: until then the editor kept accepting characters with no tab behind them.
+            editor?.let { it.isEditable = false; it.setOnKeyListener { _, _, ev -> refuseDoclessTyping(ev) } }
+        }
         editor?.tag = null // force reload of the new active doc
     }
 
