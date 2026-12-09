@@ -1255,7 +1255,24 @@ walk_tap() { # $1 = dump prefix, $2 = tap ERE, $3 = the screen this step must re
   FOLDER_STOP="$3"; FOLDER_STOP_WHY="$FOLDER_TRIES"
   return 1
 }
-folder_use() { tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5; }
+folder_use() {
+  tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5
+  # THE APP'S OWN PROMPT COVERS THE PROJECT AFTER THE GRANT. KeyPort raises "Allow all files access?" over the opened
+  # folder, so run 48261630647's tree count read 0 on a walk that had succeeded (93-folder.png, s93.xml: f.py and p5.py
+  # behind the modal) and five rows reported the taps as missed. Answer it with NOT NOW (never ALLOW, the same rule
+  # bracket_rows.sh's skipaf keeps), then re-dump. A modal still up after that is a stop of its own, named as such, so
+  # the rows say NO-SIGNAL for the right reason instead of counting a tree nobody can see.
+  local m=0
+  if dump_to fo_m0; then
+    if grep -q 'Allow all files access?' "$OUT/fo_m0.xml"; then
+      m=1; tapt fo_n '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' || true; sleep 2
+      if dump_to fo_m1; then
+        grep -q 'Allow all files access?' "$OUT/fo_m1.xml" && { FOLDER_STOP="the app's all-files prompt"; FOLDER_STOP_WHY="KeyPort's 'Allow all files access?' prompt was still on screen after NOT NOW (fo_m1.xml), so the project tree behind it was not measured"; }
+      else FOLDER_STOP="the app's all-files prompt"; FOLDER_STOP_WHY="the screen after NOT NOW could not be read ($(dump_reason))"; fi
+    fi
+  else FOLDER_STOP="the app's all-files prompt"; FOLDER_STOP_WHY="the screen after the folder grant could not be read ($(dump_reason)), so whether the app's prompt covers the tree is unknown"; fi
+  FOLDER_MODAL=$m
+}
 folder_search() { # the picker's own search, for a folder: the fallback the file rows already have
   # THE DRAWER IS THE SYSTEM PICKER'S, NOT KEYPORT'S. A drawer that will not open is not a product defect, and run
   # 48225957126 stopped the whole folder walk on it: five rows reported NO-SIGNAL about a drawer instead of about the
