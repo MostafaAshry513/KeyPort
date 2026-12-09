@@ -48,6 +48,12 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature
+# THE TERMINAL PANEL COVERS THE EDITOR, so it is closed by the node the app labels "Close terminal" (found in the dump), not by a
+# pixel: the old tap at 1006,340 was written for another layout, and on the 1080 x 2400 run it landed in the tab strip, 25 px
+# above the header (run 48313065421: T04-OPEN's try4 picture shows op.txt open as a tab behind the panel). Each tap is followed
+# by a dump, and the loop stops when no 'Terminal N/M' header is left; TPANEL says whether one still is.
+closeterm() { local i; TPANEL=1; for i in 1 2 3; do texts ctm >/dev/null 2>&1; grep -qE 'Terminal [0-9]+/[0-9]+' "$OUT/ctm.xml" || { TPANEL=0; return 0; }; tapt ctx '^Close terminal$' || true; sleep 2; done; texts ctm >/dev/null 2>&1; grep -qE 'Terminal [0-9]+/[0-9]+' "$OUT/ctm.xml" && TPANEL=1 || TPANEL=0; return $TPANEL; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
@@ -74,7 +80,7 @@ echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmo
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 logwait_new "KeyPort : ssh: shell open" 30 || { echo '| T04-SSH | ssh connect (prereq) | FAIL | shell never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 line exit; sleep 2
-adb shell input tap 1006 340; sleep 2   # terminal panel X button (header, right end): closes the panel that hides the sidebar overlay
+closeterm   # closes the terminal panel that hides the editor and the sidebar overlay (TPANEL=0 when it is gone)
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2   # return focus to the editor: the terminal swallows every key, including Ctrl+Shift+P
 
 clearq() { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }
@@ -97,8 +103,16 @@ for att in 1 2 3 4; do
 done
 SFTL=$(adb logcat -d 2>/dev/null | grep 'KeyPort : sftp' | tail -3 | tr '\n' ';')
 shot r04-open
+# A CONTENT CHECK ON A SCREEN THE CONTENT CANNOT BE ON. With the terminal panel still up the editor is covered, so 'open-marker-r04'
+# cannot be on a node whatever the product did: that is the row not reaching its subject, which is NO-SIGNAL, not a FAIL.
+texts r04ot >/dev/null 2>&1; grep -qE 'Terminal [0-9]+/[0-9]+' "$OUT/r04ot.xml" && TPANEL=1 || TPANEL=0
+OPTAB=$(grep -c 'text="op.txt"' "$OUT/r04ot.xml")
+if [ $PL != 0 ] && [ "$TPANEL" = 1 ]; then
+  resn T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" "the terminal panel was still on screen at the end (r04ot.xml, op.txt tab nodes $OPTAB), so the editor content could not be read; sftp log: $SFTL"
+else
 OK=0; [ $PL = 0 ] && OK=1
 res T04-OPEN "Enter on a remote file row opens it as a tab with the server content (attempt $att)" $OK "content 'open-marker-r04' in editor: $([ $PL = 0 ] && echo yes || echo no); sftp log: $SFTL"
+fi
 sudo rm -f $D/op.txt
 cshift e; sleep 2; top; key left; sleep 1      # collapse .aaa; the rows below assume it starts collapsed and re-lists on expand
 
