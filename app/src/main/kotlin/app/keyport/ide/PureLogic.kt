@@ -83,21 +83,44 @@ class DeadlineSeq(private val s: CharSequence, private val deadlineNanos: Long) 
 }
 
 object FindIndex {
-    class R(val start: Int, val end: Int, val index: Int, val count: Int)
+    /**
+     * [count] is how many matches the scan enumerated. [truncated] says it stopped at a cap, so [count] is a floor and
+     * not a total: a one-character needle in a large document has hundreds of thousands of matches, and materialising
+     * them all on the UI thread is what the find bar must never do again (12 MB viewer, run 48225957126).
+     */
+    class R(val start: Int, val end: Int, val index: Int, val count: Int, val truncated: Boolean = false)
 
     /** Null when there is no match, the pattern is invalid, or the search takes longer than [budgetMs] (a runaway regex on the UI thread). */
-    fun firstAtOrAfter(text: String, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int, budgetMs: Long = 150): R? = try {
-        scan(DeadlineSeq(text, System.nanoTime() + budgetMs * 1_000_000L), query, regex, ignoreCase, caret)
+    fun firstAtOrAfter(
+        text: String, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int,
+        budgetMs: Long = 150, maxMatches: Int = Int.MAX_VALUE,
+    ): R? = try {
+        scan(DeadlineSeq(text, System.nanoTime() + budgetMs * 1_000_000L), query, regex, ignoreCase, caret, maxMatches)
     } catch (_: DeadlineSeq.Expired) { null }
 
-    private fun scan(text: CharSequence, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int): R? {
+    private fun scan(text: CharSequence, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int, maxMatches: Int): R? {
         if (query.isEmpty()) return null
         val opts = if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet()
         val re = try { if (regex) Regex(query, opts) else Regex(Regex.escape(query), opts) } catch (_: Exception) { return null }
-        val all = re.findAll(text).filter { it.range.last >= it.range.first }.toList()
-        if (all.isEmpty()) return null
-        val i = all.indexOfFirst { it.range.first >= caret }.let { if (it < 0) 0 else it }
-        return R(all[i].range.first, all[i].range.last + 1, i, all.size)
+        // Walked one match at a time, not collected into a list: the list was the cost.
+        var count = 0
+        var hit = -1
+        var hitStart = -1
+        var hitEnd = -1
+        var firstStart = -1
+        var firstEnd = -1
+        var truncated = false
+        for (m in re.findAll(text)) {
+            if (m.range.last < m.range.first) continue
+            // Only a match beyond the cap makes the count a floor: a document with exactly maxMatches is a total.
+            if (count == maxMatches) { truncated = true; break }
+            if (count == 0) { firstStart = m.range.first; firstEnd = m.range.last + 1 }
+            if (hit < 0 && m.range.first >= caret) { hit = count; hitStart = m.range.first; hitEnd = m.range.last + 1 }
+            count++
+        }
+        if (count == 0) return null
+        return if (hit < 0) R(firstStart, firstEnd, 0, count, truncated)
+        else R(hitStart, hitEnd, hit, count, truncated)
     }
 }
 
