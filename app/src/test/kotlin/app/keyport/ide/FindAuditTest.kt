@@ -36,6 +36,35 @@ class FindAuditTest {
         val r = FindIndex.firstAtOrAfter("one two one", "one", false, false, 1)!!
         assertEquals(8, r.start); assertEquals(2, r.count)
     }
+
+    @Test fun aCappedSearchReportsAFloorRatherThanATotal() {
+        val text = "ab ".repeat(1000)                                   // 1000 matches for "ab"
+        val all = FindIndex.firstAtOrAfter(text, "ab", false, false, 0)!!
+        assertEquals(1000, all.count); assertFalse(all.truncated)
+        val capped = FindIndex.firstAtOrAfter(text, "ab", false, false, 0, 150, 10)!!
+        assertEquals(10, capped.count); assertTrue(capped.truncated); assertEquals(0, capped.start)
+    }
+
+    @Test fun exactlyTheCapIsATotalNotAFloor() {
+        val text = "ab ".repeat(10)                                    // exactly 10 matches, cap 10
+        val r = FindIndex.firstAtOrAfter(text, "ab", false, false, 0, 150, 10)!!
+        assertEquals(10, r.count); assertFalse(r.truncated)
+    }
+
+    @Test fun aCappedSearchStillLandsOnTheFirstMatchAtOrAfterTheCaret() {
+        val text = "ab ".repeat(1000)                                  // match k starts at 3k
+        val r = FindIndex.firstAtOrAfter(text, "ab", false, false, 100, 150, 40)!!
+        assertEquals(102, r.start); assertEquals(34, r.index); assertEquals(40, r.count); assertTrue(r.truncated)
+    }
+
+    @Test fun aCappedSearchOverAMegabyteFinishesInTheUiThreadBudget() {
+        val text = "line of text 1 abcdefghijklmnop\n".repeat(32_000)   // ~1 MB, ~1,000,000 matches for "l"
+        val t0 = System.nanoTime()
+        val r = FindIndex.firstAtOrAfter(text, "l", false, false, 0, 150, 2_000)!!
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertEquals(2_000, r.count); assertTrue(r.truncated)
+        assertTrue("took $ms ms", ms < 2_000)
+    }
 }
 
 class MultiAuditTest {
