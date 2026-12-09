@@ -371,6 +371,24 @@ PYX
   fi
 fi
 
+# F04-FIND-REQUERY: Ctrl+F on a find bar that is already open and holding a query selects that query again, so the next
+# thing typed REPLACES it. Before a1728db it left the caret after the query and the new text was appended
+# ("lline of text 9000" in run 48276783549's 92c-find.png is that append, from a one-character query). The row opens the bar,
+# types a first query, presses Ctrl+F again, types a second one, and reads the bar. Two tokens that are not words in any
+# fixture, so the editor can never hold them; "Enter next" is the bar's own hint line and says the bar is on screen, because a
+# Ctrl+F that CLOSED the bar would leave the second token in the editor behind it and look like a replace.
+fresh; adb shell input tap 400 600; sleep 2; txt "alpha"; sleep 1
+ctrl f; sleep 1; txt "kqone"; sleep 1; texts s04rq1 >/dev/null
+RQ1=$(grep -c 'kqone' "$OUT/s04rq1.xml"); RQB1=$(grep -c 'Enter next' "$OUT/s04rq1.xml")
+ctrl f; sleep 1; txt "kqtwo"; sleep 1; shot 06d-requery; texts s04rq2 >/dev/null
+RQ2=$(grep -c 'kqtwo' "$OUT/s04rq2.xml"); RQA=$(grep -c 'kqone' "$OUT/s04rq2.xml"); RQB2=$(grep -c 'Enter next' "$OUT/s04rq2.xml")
+RQT=$(grep -o 'text="[^"]*kq[^"]*"' "$OUT/s04rq2.xml" | head -2 | sed 's/^text="//;s/"$//' | tr '\n' '|')
+if [ "${RQ1:-0}" -eq 0 ] || [ "${RQB1:-0}" -eq 0 ]; then
+  resn F04-FIND-REQUERY "Ctrl+F on an open find bar selects its query: the next typing replaces it" "the first query did not reach the bar (bar visible $RQB1, nodes holding 'kqone' $RQ1, s04rq1.xml), so there was no query to replace"
+else
+  res F04-FIND-REQUERY "Ctrl+F on an open find bar selects its query: the next typing replaces it (second query 'kqtwo' in the bar $RQ2, first query 'kqone' still in it $RQA, expect 1 and 0; bar on screen $RQB2)" $([ "${RQ2:-0}" -ge 1 ] && [ "${RQA:-0}" = 0 ] && [ "${RQB2:-0}" -ge 1 ] && echo 1 || echo 0) "bar nodes after the second query: '${RQT:-none}'; first query present before the second chord: $RQ1; s04rq1.xml s04rq2.xml 06d-requery.png"
+fi
+
 # F17: settings.json tab (editor focus), then it survives a restart (F20)
 fresh; adb shell input tap 400 600; ctrl comma; sleep 2; shot 08-settings
 T=$(texts s08 | grep -c 'settings.json'); ok=0; [ "$T" -gt 0 ] && ok=1
