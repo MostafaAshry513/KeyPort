@@ -136,7 +136,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R01a large file policy: 4 ids, 7 emissions
 - R01b windowed viewer: 7 ids, 14 emissions
 - R02 completion popup, signature: 1 id, 1 emission
-- R03 tree file operations: 13 ids, 14 emissions
+- R03 tree file operations: 13 ids, 15 emissions
 - R04 remote tree in sidebar: 15 ids, 19 emissions
 - R05 multiple terminals, copy mode: 5 ids, 5 emissions
 - R06 split editor: 14 ids, 16 emissions
@@ -179,5 +179,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 32 scripts emit ids no feature row touches at all (260 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r12_kotlin_rows.sh, restore_enc_rows.sh, stack_restore_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 43 feature rows naming 278 ids in 409 emissions; the scripts emit 711 ids in 927 emissions, so 433 ids are named by no feature row and are listed by script above.
+Counted at this tree: 43 feature rows naming 278 ids in 410 emissions; the scripts emit 711 ids in 928 emissions, so 433 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
