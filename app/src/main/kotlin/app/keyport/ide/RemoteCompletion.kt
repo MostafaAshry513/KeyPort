@@ -54,9 +54,11 @@ class RemoteCompletionLanguage(
             // hold unrelated items for Enter to commit over the typed char. An empty result publishes
             // nothing (the popup closes) rather than the unfiltered list.
             val p = prefix.toString()
+            val t0 = android.os.SystemClock.uptimeMillis()
             val items = c.completionBlocking(uri, position.line, position.column)
             val pref = items.filter { matchesPrefix(it, p) }
             val sub = if (p.length >= 2) items.filter { !matchesPrefix(it, p) && matchesSubsequence(it, p) } else emptyList()
+            android.util.Log.i("KeyPortLsp", "completion: ${position.line}:${position.column} prefix='$p' raw=${items.size} prefixHits=${pref.size} subseqHits=${sub.size} textLen=${txt.length} ms=${android.os.SystemClock.uptimeMillis() - t0}")
             for (i in (pref + sub).take(50)) {
                 // LSP: a textEdit is the authoritative commit - it names the range to replace. typescript-
                 // language-server covers the trigger dot itself (range "." -> newText ".alpha"), so using
