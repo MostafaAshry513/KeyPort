@@ -1081,6 +1081,16 @@ fi
 # which is exactly what run 48225957126's ALL row did (its evidence said "no crash, no new ANR" in the run whose log
 # carries the ANR, because its baseline was read after 04:59:53). QA's ANR-TRACE row captures the trace when one appears;
 # this row is the verdict on the app answering.
+# THE GATE, AND IT IS R01B-MODE RATHER THAN THE FIND BAR. R01B-MODE is the row that says a 12 MB tab is on screen at all:
+# without it there is no document for the find bar to search, no keystroke lands in one, and an ANR that never fired
+# because nothing was typed is not evidence about the fix. Run 48237489497 had every R01B row NO-SIGNAL - that block's own
+# open failed on 14 dumps whose reason was empty - and ANR-TRACE's green there read as if the fix had landed. The bar being
+# absent is the symptom; R01B-MODE is the cause, so this asks R01B-MODE first and gives no verdict about the ANR without it.
+MODE_PASS=0; grep -q '^| R01B-MODE |.*| PASS |' "$OUT/results.md" 2>/dev/null && MODE_PASS=1
+if [ "$MODE_PASS" -eq 0 ]; then
+  resn R01B-FIND-ANSWER "12 MB viewer: one character typed into the find bar over the loaded window is answered" "R01B-MODE did not pass in this run, so no 12 MB tab was on screen: the find bar had no document to search and this row typed into none, which is why no ANR can be read from it either way. R01B-MODE's own line: $(grep -m1 '^| R01B-MODE |' "$OUT/results.md" 2>/dev/null | cut -c1-200)"
+  resn R01B-FIND-FLOOR "12 MB viewer: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" "R01B-MODE did not pass in this run, so there was no 12 MB tab and no find count to read; R01B-MODE's own line is in results.md"
+else
 ctrl f; sleep 1
 ANRC0=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
 TF0=$(date +%s)
@@ -1104,6 +1114,7 @@ else
   # compute. The form is asserted, not the cap's value, so a different cap does not make this row red.
   FBF=$(printf '%s' "$FBC" | grep -cE '^[0-9]+/[0-9]+\+$' || true)
   res R01B-FIND-FLOOR "12 MB viewer: a find count the finder stopped counting is shown as a floor ('n/N+'), not as a total it did not compute" $([ "${FBF:-0}" -eq 1 ] && echo 1 || echo 0) "count cell '${FBC:-none}' from the find bar in s92e (floor form: ${FBF:-0})"
+fi
 fi
 # R01b find inside the 12 MB file: Ctrl+F 'line of text 9000' must bring that line into view
 ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null; VF=$(grep -c 'line of text 9000' $OUT/s92c.xml)
