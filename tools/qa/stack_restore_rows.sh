@@ -90,7 +90,25 @@ python3 -c "print('# long line ' + 'word%03d ' % 0 + ' '.join('word%03d' % i for
 python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \u0641\u064a \u0643\u064a\u0628\u0648\u0631\u062a']*14))" >> /tmp/sp.py
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
+# THE WELCOME TAB HAS TO GO BEFORE ANYTHING ELSE: it draws over the editor and swallows taps meant for it (the trap
+# run 48288411478 hit in F20). Up to three taps of "Don't show this again"; nonzero when it will not close, and the doc
+# gate below then reports it as the screen in front.
+dismiss_welcome() { # $1 = dump name
+  local n=0
+  texts "$1" >/dev/null
+  while grep -q "Don.t show this again" "$OUT/$1.xml"; do
+    [ $n -ge 3 ] && return 1
+    tapt "${1}_w$n" "Don.t show this again" || return 1
+    sleep 2; n=$((n+1)); texts "$1" >/dev/null
+  done
+  return 0
+}
 adb shell am force-stop com.google.android.documentsui; fresh clear
+# THE WELCOME TAB IS DISMISSED BEFORE THE FOLDER IS PICKED. Run 48368408618 never did: the overlay swallowed the
+# folder-picker taps so sp.py never opened, and the first row's Ctrl+S went to the still-active Welcome tab and opened
+# the system Save dialog - kis.xml, kisp.xml and tis.xml are all com.google.android.documentsui with "Welcome" in the
+# filename field - which then stayed in front for the rest of the run. Nine rows measured that dialog.
+dismiss_welcome s0w || true
 for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
@@ -129,8 +147,10 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
 # to land where only the 30-line sp.py can put it, with a node naming sp.py on screen and no picker, palette or Welcome
 # overlay in front, and the dump has to have been read at all.
 doc_gate() { # prints nothing when sp.py is the focused document, else the screen that was in front
-  local f="$OUT/docchk.xml" st; st=$(status docchk)
+  local f="$OUT/docchk.xml" st pkg; st=$(status docchk)
+  pkg=$(grep -o 'package="[^"]*"' "$f" 2>/dev/null | head -1 | sed 's/package="//;s/"//')
   if [ ! -s "$f" ]; then echo "the screen could not be read ($(dump_reason))"
+  elif [ "$pkg" != "$PKG" ]; then echo "the screen in front is $pkg, not $PKG: a system dialog or another app covers the editor"
   elif grep -q "Don.t show this again" "$f"; then echo "the Welcome screen is still up"
   elif grep -qE 'USE THIS FOLDER|Use this folder|No folder open|Enter next|Type text' "$f"; then echo "a folder picker or the palette is in front of the editor"
   elif ! grep -q 'sp\.py' "$f"; then echo "no tab or tree node on screen names sp.py"
@@ -284,6 +304,50 @@ if [ -n "$DOCW" ]; then
   resn SETTINGS-IME-TERM-VIS "frame term-ime-after.png: the typed zqx is echoed in the TERMINAL and the terminal is the focused pane, the editor is unchanged (judged)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; the frames show that screen, not this row's subject"
 else
   resm SETTINGS-IME-TERM-VIS "frame term-ime-after.png: the typed zqx is echoed in the TERMINAL and the terminal is the focused pane, the editor is unchanged (judged)" 1 "term-ime-after.png"
+fi
+
+# SETTINGS-PANEL-OPEN: the panel itself, from both entry paths. Every restore row above is NO-SIGNAL when the panel is
+# not in the dump, and nothing said whether the panel opens at all: run 48368408618 found 0 'Close settings' nodes from
+# the palette and 0 from the rail, and no row could report that. The close control carries contentDescription "Close
+# settings" (Icons.kt:54, desc set at MainActivity.kt:1067), so a readable KeyPort dump carries it whenever the panel is
+# open. A dump that could not be read, or that is another app's window, is NO-SIGNAL: this row judges a screen it has to
+# be able to see.
+ppal() { # $1 = dump name -> "noread", or the number of Close settings nodes in a KeyPort window
+  texts "$1" >/dev/null
+  [ -s "$OUT/$1.xml" ] || { echo noread; return; }
+  grep -q 'package="app.keyport.ide"' "$OUT/$1.xml" || { echo "notkeyport:$(grep -o 'package="[^"]*"' "$OUT/$1.xml" | head -1)"; return; }
+  grep -c 'Close settings' "$OUT/$1.xml"
+}
+palcmd "Settings: Open Settings"; sleep 3; PP=$(ppal setpal); shot settings-panel-palette
+adb shell input keyevent 111; sleep 2
+PR=noread
+case "$PP" in
+  0) # the palette path did not put the panel on screen, so try the rail before calling it: the icon is located in the
+     # dump, never tapped at a pixel.
+     tapt sr '(?i)settings' || true; sleep 3; PR=$(ppal setrail); shot settings-panel-rail
+     adb shell input keyevent 111; sleep 2 ;;
+esac
+# The palette path decides it when it worked; the rail is only read when the palette left the panel off screen, so a
+# success there must never be turned into NO-SIGNAL by a rail count that was never taken.
+PANEL_OK=''
+case "$PP" in
+  noread|notkeyport*)
+    PANEL_WHY="the screen could not be read as KeyPort after opening Settings (palette: $PP, rail: $PR; $(dump_reason)), so this row cannot see the panel it judges" ;;
+  *)
+    if [ "${PP:-0}" -ge 1 ]; then
+      PANEL_OK=1; PANEL_EV="Close settings nodes after 'Settings: Open Settings': $PP (expect 1+)"
+    elif [ "${PR:-0}" -ge 1 ] 2>/dev/null; then
+      PANEL_OK=1; PANEL_EV="the palette path left 0 nodes; the rail icon opened it: $PR (expect 1+)"
+    elif [ "$PR" = 0 ]; then
+      PANEL_OK=0; PANEL_EV="no Close settings node from either path (palette: 0, rail: 0), so the panel did not open"
+    else
+      PANEL_WHY="the screen could not be read as KeyPort after opening Settings from the rail (palette: $PP, rail: $PR; $(dump_reason)), so this row cannot see the panel it judges"
+    fi ;;
+esac
+if [ -z "$PANEL_OK" ]; then
+  resn SETTINGS-PANEL-OPEN "the Settings panel opens from the palette or the rail and the dump carries its close control" 0 "$PANEL_WHY"
+else
+  res SETTINGS-PANEL-OPEN "the Settings panel opens from the palette or the rail and the dump carries its close control" "$PANEL_OK" "$PANEL_EV"
 fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
