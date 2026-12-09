@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/precondition.inc.sh"   # one predicate for "this row could not see its subject"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -41,6 +42,26 @@ texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v
 # frames of it after the 12 MB open), every dump came back empty, and rows reported "app not running" and "first-line nodes
 # 0" about an app that was alive the whole run. It is the last dump of the run, which in every row here is the one the row
 # just took; when a row's evidence names a dump, this is the dump whose outcome is being read.
+
+term_text() { # $1 = dump name : the terminal pane's own visible text
+  # The pane draws on a canvas, so the only reading of what the remote shell printed is the accessibility node it
+  # exposes (TerminalPane.onInitializeAccessibilityNodeInfo): class app.keyport.ide.TerminalPane, one text attribute
+  # holding the visible rows. Returns 1 when that node is not on the screen (a build without it, or a panel that is
+  # not open), so the caller can say NO-SIGNAL instead of claiming the shell printed nothing.
+  python3 - "$OUT/$1.xml" <<'PYT'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(1)
+for n in root.iter('node'):
+    if n.get('class') == 'app.keyport.ide.TerminalPane':
+        print(n.get('text') or '')
+        sys.exit(0)
+sys.exit(1)
+PYT
+}
 
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
@@ -539,18 +560,50 @@ fresh; adb shell input tap 400 600; txt "ab"; S0=$(status s12a); ctrl j; sleep 2
 ctrl j; sleep 2; S1=$(status s12b)
 res F06-FOCUS "Ctrl+J focuses terminal: typing there leaves the editor alone (caret before $S0, after the terminal session $S1)" $([ -n "$S1" ] && [ "$S0" = "$S1" ] && echo 1 || echo 0) "before: ${S0:-none} after: ${S1:-none}"
 
-# F06: key + ssh to local sshd with the app's own public key
+# F06: key + ssh to local sshd with the app's own public key. TWO LEGS, and the row keeps them apart:
+#   setup   - the app has a key, the runner authorized it, and sshd says it accepted it. If any of that is missing the
+#             row is NO-SIGNAL: the ssh was never given a chance to fail. Run 48359423868's DBG0 is the shape of the
+#             mistake this replaces - a FAIL for a server that never had the key.
+#   product - the shell opens AND the remote shell answers. 'id -un' typed in the terminal must come back as the line
+#             'qa' in the pane's own text node: the local BusyBox shell cannot produce that, so the row cannot pass on
+#             a session that never left the device. F06-KEYGEN above covers the 'key' command itself.
 fresh; ctrl j; sleep 2; line "key"; sleep 5; shot 13-key
 PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//')
 ok=0; [ -n "$PUB" ] && ok=1
 res F06-KEYGEN "terminal 'key' generates a public key" $ok "${PUB:0:30}"
-if [ -n "$PUB" ]; then
-  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
-  line "ssh qa@10.0.2.2"; logwait "KeyPort : ssh: shell open" 30; ok=$?; ok=$((1-ok)); shot 14-ssh
-  res F06-SSH "ssh to local sshd with the app key (shell opens)" $ok "sshd: $(grep -E 'Accepted publickey|Failed|no matching|error' /tmp/sshd.log | tail -2 | tr '\n' ' ' | cut -c1-200)"
-  line "echo SSH_MARK_$((RANDOM))"; sleep 2; line "exit"; sleep 2
+SSHF="ssh to local sshd with the app key (a shell opens and the remote shell answers)"
+SSH_SETUP=""
+if [ -z "$PUB" ]; then SSH_SETUP="no public key in shared_prefs/keyport_ssh.xml after 'key' in the terminal"
+elif ! sshkey_authorize; then SSH_SETUP="$SSHKEY_WHY"
+fi
+if [ -z "$SSH_SETUP" ]; then
+  sshkey_sshd_authline
+  case "$SSHKEY_AUTHLINE" in
+    *"Accepted publickey for qa"*) : ;;
+    *) SSH_SETUP="the runner sshd never accepted the app's key${SSHKEY_AUTHLINE:+: $SSHKEY_AUTHLINE}" ;;
+  esac
+fi
+if [ -n "$SSH_SETUP" ]; then
+  resn F06-SSH "$SSHF" "setup: $SSH_SETUP"
 else
-  res F06-SSH "ssh to local sshd with the app key (shell opens)" 0 "no public key, skipped"
+  line "ssh qa@10.0.2.2"; logwait "KeyPort : ssh: shell open" 30; SSHOK=$?; shot 14-ssh
+  REMOTEQ=0; REMOTE=""; TERMWHY=""
+  if [ "$SSHOK" = 0 ]; then
+    line "id -un"; sleep 3; shot 14-ssh-id
+    dump 14ssh >/dev/null 2>&1
+    if REMOTE=$(term_text 14ssh); then
+      printf '%s\n' "$REMOTE" > "$OUT/f06ssh-term.txt"
+      printf '%s\n' "$REMOTE" | grep -qx 'qa' && REMOTEQ=1
+    else
+      TERMWHY="the terminal exposed no text node, so the remote shell's answer cannot be read"
+    fi
+  fi
+  if [ -n "$TERMWHY" ]; then
+    resn F06-SSH "$SSHF" "$TERMWHY (shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no))"
+  else
+    res F06-SSH "$SSHF" $([ "$SSHOK" = 0 ] && [ "$REMOTEQ" = 1 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); 'id -un' answered 'qa': $([ "$REMOTEQ" = 1 ] && echo yes || echo no); sshd: $(grep -E 'Accepted publickey|Failed|no matching|error' /tmp/sshd.log | tail -2 | tr '\n' ' ' | cut -c1-160)"
+  fi
+  line "exit"; sleep 2
 fi
 
 # F20: rotate, background, resume
