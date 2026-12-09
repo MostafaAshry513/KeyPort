@@ -5,6 +5,11 @@
 # control cost a full ~59 minute run to ask four keystrokes' worth of question. Here both arms cost minutes, and the
 # dispatch is the named group 'paste' in qa-multi.yml.
 #
+# IT INSTALLS THE APK IT IS GIVEN. The first version of this script kept the rows and lost the install run_f01_f22.sh
+# does before its first row, so group=paste run 48418797230 opened a package that was not on the device: logcat
+# "Invalid packageName: app.keyport.ide", am start result code=-92, and the row reported NO-SIGNAL for a device that had
+# nothing to run. The install row below is the one every other driver writes, with the same id and the same evidence.
+#
 # THE PRODUCT CLAIM. With no tab open the editor refuses input at the door (isEditable=false, no InputConnection), so a
 # paste used to go nowhere and say nothing. kp-f20-paste 05a37b1 (MainActivity.pasteIntoEditor) makes Ctrl+V, the
 # palette's Edit: Paste and edit.paste each open an untitled tab holding the clipboard, caret at the end of it.
@@ -96,11 +101,29 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   local i; for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && return 0; done
   return 1; }
 
+# THE APK HAS TO BE ON THE DEVICE BEFORE THE ROW OPENS IT. A leg whose APK did not install has measured nothing, and the
+# row below would be reading the previous build's screen or no screen at all, so the failure is a row of its own here and
+# the row reports NO-SIGNAL rather than a verdict. The exit stays with lib/exit_tail.inc.sh: a FAIL row is a result, not
+# an exit code, and that tail exits 2 on the NO-SIGNAL this leaves.
+INSTALLED=1
+adb install -r -t "$APK" >/dev/null || { INSTALLED=0; echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; }
+PKGPATH=$(adb shell pm path $PKG 2>&1 | tr -d '\r' | head -1)
+
 F01P="a paste with the last tab closed opens an untitled tab holding the clipboard"
 f01_paste_ok() { [ "${1:-0}" -eq 1 ] && printf '%s' "${2:-}" | grep -qF "${3:-}" && echo 1 || echo 0; }   # $1 untitled tab nodes, $2 the buffer, $3 the token
 FTOK="kpPaste7"
-if ! fresh clear; then
-  resn F01-LASTTAB-PASTE "$F01P" "the app never reached an editor status line within 30 s of a cleared start (boot.xml), so no tab was ever opened"
+# ONE EMISSION PATH, AND THE INSTALL IS PART OF IT. The row has a single resn call site: the reasons below are the
+# states in which it has no app to judge, and each one names what the device said rather than reporting a verdict.
+ROWWHY=""
+if [ "$INSTALLED" != 1 ]; then
+  ROWWHY="adb install of '$APK' failed, so the package was never on the device and this row had no app to open"
+elif ! printf '%s' "$PKGPATH" | grep -q '^package:'; then
+  ROWWHY="adb install returned success but the device does not carry $PKG (pm path answered '${PKGPATH:-nothing}'), so there was no app to open"
+elif ! fresh clear; then
+  ROWWHY="the app never reached an editor status line within 30 s of a cleared start (boot.xml), so no tab was ever opened"
+fi
+if [ -n "$ROWWHY" ]; then
+  resn F01-LASTTAB-PASTE "$F01P" "$ROWWHY"
 else
   # the start document is a tab; closing it is what leaves the editor doc-less. It may be clean or dirty depending on what
   # ran before this row, so the close presses until the strip is empty and says how many tabs it last saw.
