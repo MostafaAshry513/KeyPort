@@ -142,11 +142,15 @@ f18_detail() { if [ -z "${2:-}" ] || [ "$2" = - ]; then echo -; else echo "at=$1
 # its own message: a missing line is a failure of the row, never a skip and never a pass.
 f18_case() {
   local b0 b1 ln wd
-  FC_L=$(lineof "$1"); FC_V=; FC_OK=0
+  FC_L=$(lineof "$1"); FC_V=; FC_OK=0; FC_GOTD=
   if [ -z "$FC_L" ]; then FC_V="fixture-line-not-found: no line of $OUT/dev-br.js matches <$1>"; return 0; fi
   wd=$(f18_detail "$FC_L" "${4:--}")
   b0=$(bcount); at "$FC_L" "$2"; adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5
   b1=$(bcount); ln=$(bracketlast)
+  # THE GOT VALUE IS CAPTURED HERE, NOT INSIDE f18_verdict. f18_verdict runs as $(f18_verdict ...), and a global set
+  # inside a command substitution never reaches the caller: a row that read it would print its fallback on every run,
+  # including the red the cell exists to describe. This function runs in the current shell, so FC_GOTD survives.
+  FC_GOTD=$(printf '%s' "$ln" | grep -o 'detail=at=[0-9]*:[0-9]*' | head -1)
   FC_V=$(f18_verdict "$b0" "$b1" "$ln" "$3" "$wd" "$(( FC_L - 1 )):$2" "$OUT/dev-br.js")
   [ "$FC_V" = ok ] && FC_OK=1
   return 0
@@ -234,21 +238,21 @@ fi
 # The cases locate their own lines by content, so the fixture can gain or lose a line without any of them
 # quietly measuring the wrong one; each case also asserts the caret the app reports, which is what a press that
 # landed elsewhere reds on.
-f18_case "^s$U(p\[q\]r)\$" $(( ${#U} + 3 )) jumped $(( ${#U} + 7 )); L1=$FC_L; V1=$FC_V; K1=$FC_OK
+f18_case "^s$U(p\[q\]r)\$" $(( ${#U} + 4 )) jumped $(( ${#U} + 7 )); L1=$FC_L; V1=$FC_V; K1=$FC_OK; G1=$FC_GOTD
 IME7=$(imeup && echo up || echo down); dump f18a >/dev/null 2>&1; ST1=$(status f18a); shot br-f18-same
-res BRACKET-JUMP-SAME "F18 case 1 of 4, a pair on the same line: landscape, keyboard $IME7 (must be up). Pressed line ${L1:-none} of the fixture, 's$U(p[q]r)', with the caret on the '['; Ctrl+Shift+\\ jumps to just after the ']' - the app writes 'op=bracket result=jumped caret0=$(( ${L1:-1} - 1 )):$(( ${#U} + 3 )) ... detail=at=$L1:$(( ${#U} + 7 ))' ($V1; status after '$ST1')" $([ "$K1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord, with the caret it reports checked against the line the row pressed; br-f18-same.png"
+res BRACKET-JUMP-SAME "F18 case 1 of 4, a pair on the same line: landscape, keyboard $IME7 (must be up). Pressed line ${L1:-none} of the fixture, 's$U(p[q]r)', with the caret just after the '[' - inside the pair, on the side the press came from - so Ctrl+Shift+\\ jumps to just past the ']'" $([ "$K1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L1:-1} - 1 )):$(( ${#U} + 4 )), want result=jumped with detail=at=${L1:-none}:$(( ${#U} + 7 )), got ${G1:-no detail= field}${V1:+ (verdict: $V1)}; status after '$ST1'; br-f18-same.png"
 
-f18_case "^t$U = \"a(b\"\$" $(( ${#U} + 6 )) none -; L2=$FC_L; V2=$FC_V; K2=$FC_OK
+f18_case "^t$U = \"a(b\"\$" $(( ${#U} + 6 )) none -; L2=$FC_L; V2=$FC_V; K2=$FC_OK; G2=$FC_GOTD
 IME8=$(imeup && echo up || echo down); dump f18b >/dev/null 2>&1; ST2=$(status f18b); shot br-f18-string
-res BRACKET-JUMP-STRING "F18 case 2 of 4, a bracket inside a string: landscape, keyboard $IME8 (must be up). Pressed line ${L2:-none} of the fixture, 't$U = \"a(b\"', with the caret on the '('; Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none caret0=$(( ${L2:-1} - 1 )):$(( ${#U} + 6 ))' ($V2; status after '$ST2', which must still read Ln $L2). A build that jumps here writes result=jumped and fails this row while passing case 1" $([ "$K2" = 1 ] && [ "$IME8" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, with the caret it reports checked against the line the row pressed; br-f18-string.png"
+res BRACKET-JUMP-STRING "F18 case 2 of 4, a bracket inside a string: landscape, keyboard $IME8 (must be up). Pressed line ${L2:-none} of the fixture, 't$U = \"a(b\"', with the caret on the '(' inside the string; Ctrl+Shift+\\ does not jump, and the status must still read Ln $L2. A build that jumps here writes result=jumped and fails this row while passing case 1" $([ "$K2" = 1 ] && [ "$IME8" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L2:-1} - 1 )):$(( ${#U} + 6 )), want result=none and no detail= field, got ${G2:-no detail= field}${V2:+ (verdict: $V2)}; status after '$ST2', which must still read Ln $L2; br-f18-string.png"
 
-f18_case "^// u$U (v\$" $(( ${#U} + 5 )) none -; L3=$FC_L; V3=$FC_V; K3=$FC_OK
+f18_case "^// u$U (v\$" $(( ${#U} + 5 )) none -; L3=$FC_L; V3=$FC_V; K3=$FC_OK; G3=$FC_GOTD
 IME9=$(imeup && echo up || echo down); dump f18c >/dev/null 2>&1; ST3=$(status f18c); shot br-f18-comment
-res BRACKET-JUMP-COMMENT "F18 case 3 of 4, a bracket inside a comment: landscape, keyboard $IME9 (must be up). Pressed line ${L3:-none} of the fixture, '// u$U (v', with the caret on the '('; Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none caret0=$(( ${L3:-1} - 1 )):$(( ${#U} + 5 ))' ($V3; status after '$ST3', which must still read Ln $L3)" $([ "$K3" = 1 ] && [ "$IME9" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, with the caret it reports checked against the line the row pressed; br-f18-comment.png"
+res BRACKET-JUMP-COMMENT "F18 case 3 of 4, a bracket inside a comment: landscape, keyboard $IME9 (must be up). Pressed line ${L3:-none} of the fixture, '// u$U (v', with the caret on the '(' inside the comment; Ctrl+Shift+\\ does not jump, and the status must still read Ln $L3" $([ "$K3" = 1 ] && [ "$IME9" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L3:-1} - 1 )):$(( ${#U} + 5 )), want result=none and no detail= field, got ${G3:-no detail= field}${V3:+ (verdict: $V3)}; status after '$ST3', which must still read Ln $L3; br-f18-comment.png"
 
-f18_case "^s$U(p\[q\]r)\$" 0 none -; L4=$FC_L; V4=$FC_V; K4=$FC_OK
+f18_case "^s$U(p\[q\]r)\$" 0 none -; L4=$FC_L; V4=$FC_V; K4=$FC_OK; G4=$FC_GOTD
 IME10=$(imeup && echo up || echo down); dump f18d >/dev/null 2>&1; ST4=$(status f18d); shot br-f18-none
-res BRACKET-JUMP-NONE "F18 case 4 of 4, no bracket at the caret: landscape, keyboard $IME10 (must be up). Pressed line ${L4:-none} of the fixture, 's$U(p[q]r)', with the caret on the 's' at the start of the line; Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none caret0=$(( ${L4:-1} - 1 )):0' ($V4; status after '$ST4', which must still read Ln $L4, Col 1)" $([ "$K4" = 1 ] && [ "$IME10" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, with the caret it reports checked against the line the row pressed; br-f18-none.png"
+res BRACKET-JUMP-NONE "F18 case 4 of 4, no bracket at the caret: landscape, keyboard $IME10 (must be up). Pressed line ${L4:-none} of the fixture, 's$U(p[q]r)', with the caret on the 's' at the start of the line; Ctrl+Shift+\\ does not jump, and the status must still read Ln $L4, Col 1" $([ "$K4" = 1 ] && [ "$IME10" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L4:-1} - 1 )):0, want result=none and no detail= field, got ${G4:-no detail= field}${V4:+ (verdict: $V4)}; status after '$ST4', which must still read Ln $L4, Col 1; br-f18-none.png"
 
 # ---- AUTOCLOSE: '(' gives '()' with the caret inside, ')' types over the closer ---------------------------
 AL=1; AV=; aland 6 empty
