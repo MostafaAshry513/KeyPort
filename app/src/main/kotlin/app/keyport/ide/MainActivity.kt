@@ -1513,6 +1513,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
             if (doc == null && (ed.tag != null || ed.isEditable)) {
                 // No file open: an empty, read-only editor (Ctrl+N or opening a file starts a tab).
+                android.util.Log.i("KeyPortLsp", "F04DIAG branch=nodoc ed=${System.identityHashCode(ed)} len=${ed.text.length} focus=$focus")
                 ed.tag = null
                 ed.setText("")
                 ed.isEditable = false
@@ -1522,6 +1523,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
                 val keepLine = doc.caretLine; val keepCol = doc.caretCol
+                android.util.Log.i("KeyPortLsp", "F04DIAG branch=rebind ed=${System.identityHashCode(ed)} doc=${doc.name}/${System.identityHashCode(doc)} docLen=${doc.content.length} edLen=${ed.text.length} welcome=${doc.isWelcome} dirty=${doc.dirty} focus=$focus primary=$primary")
                 val savedFolds = doc.foldsFor(primary).copyOf()
                 ed.setText(doc.content)
                 (ed.layout as? FoldingLayout)?.let { fl -> fl.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }; fl.restore(savedFolds) }
@@ -2859,6 +2861,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     private fun openFind(replace: Boolean) {
         val ed = editor ?: return
+        run { val d = ed.tag as? Doc; android.util.Log.i("KeyPortLsp", "F04DIAG openFind ed=${System.identityHashCode(ed)} doc=${d?.name}/${d?.let { System.identityHashCode(it) }} docLen=${d?.content?.length} edLen=${ed.text.length} composing=${ed.text.let { t -> (t as? android.text.Spanned)?.let { 1 } ?: 0 }} focus=$focus hasFocus=${ed.hasFocus()} active=$active docs=${docs.size}") }
         replMode = replace
         inReplField = false
         val c = ed.cursor
