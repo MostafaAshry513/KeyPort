@@ -251,6 +251,18 @@ SCREENS = {
     "startsearch": screen(node("Show roots", 20, 100, 100, 160, desc=True),
                           node("Search", 980, 100, 1060, 160, desc=True), node("Recent", 200, 400, 800, 460)),
     "sres":    screen(node("kpproj", 200, 480, 900, 540), node("Recent", 100, 180, 900, 240)),
+    # THE PICKER AS RUN 48237489497 ACTUALLY OPENED IT, taken from that run's fo_0_0.xml: the device root, its folder
+    # list, the privacy notice over it, and no drawer button and no search field anywhere in the dump.
+    "pickerroot": screen(node("New folder", 640, 100, 760, 160, desc=True),
+                         node("sdk_gphone64_x86_64", 20, 120, 400, 190),
+                         node("Files on sdk_gphone64_x86_64", 40, 350, 700, 410),
+                         node("Can\u2019t use this folder", 190, 560, 800, 610),
+                         node("To protect your privacy, choose another folder", 190, 620, 900, 660),
+                         node("Alarms", 160, 870, 400, 920),
+                         node("Documents", 160, 1170, 400, 1220),
+                         node("Download", 650, 1170, 900, 1220),
+                         node("anr-setup.xml", 170, 2360, 500, 2410),
+                         node("USE THIS FOLDER", 20, 2190, 300, 2230)),
     # "up" comes FIRST in document order, which is what let one alternation tap it instead of the drawer button
     "startback": screen(node("Navigate up", 20, 100, 100, 160, desc=True), node("Show roots", 900, 100, 1000, 160, desc=True),
                         node("Recent", 200, 400, 800, 460)),
@@ -360,6 +372,22 @@ def main():
             ("rc 1", field(out, "RC") == "1"),
             ("the step is named", field(out, "STOP") == "kpproj"),
             ("USE THIS FOLDER never tapped", "action=use-this-folder" not in acts),
+        ], out, acts))
+
+        # THE PICKER AS IT REALLY OPENED: no drawer button, no search field, the folder list on screen. Run 48237489497
+        # lost the whole folder walk here and reported "no node matching 'Show roots|Open drawer'", then a search it could
+        # not open. The walk must take the shortest path when the list is already up.
+        root_trans = [{"screen": "start", "text": "Documents", "next": "docs"},
+                      {"screen": "docs", "text": "kpproj", "next": "kpproj"},
+                      {"screen": "kpproj", "text": "USE THIS FOLDER", "action": "use-this-folder"}]
+        rscr = dict(SCREENS); rscr["start"] = SCREENS["pickerroot"]
+        out, acts = run_case(tmp, "picker_at_root", walk_body, rscr, root_trans, {})
+        cases.append(("a picker that opens on its folder list is walked without the drawer or the search", [
+            ("rc 0", field(out, "RC") == "0"),
+            ("no step named", field(out, "STOP") == ""),
+            ("USE THIS FOLDER tapped once", acts.count("action=use-this-folder") == 1),
+            ("no swipe was needed", "swipe" not in acts),
+            ("the drawer was never asked for", "Show roots" not in acts),
         ], out, acts))
 
         # THE DRAWER IS THE SYSTEM PICKER'S, NOT KEYPORT'S. A picker whose drawer will not open still has a search, and

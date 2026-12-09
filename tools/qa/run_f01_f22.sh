@@ -1268,6 +1268,22 @@ folder_search() { # the picker's own search, for a folder: the fallback the file
 }
 folder_walk() { # the picker walk from Recents to kpproj; 0 when USE THIS FOLDER was tapped, 1 with FOLDER_STOP set
   FOLDER_STOP=""; FOLDER_STOP_WHY=""; FOLDER_TRIES=""
+  # SHORTEST PATH FIRST: THE FOLDER LIST IS OFTEN ALREADY ON SCREEN. Run 48237489497's picker opened at the device root -
+  # "Files on sdk_gphone64_x86_64", with Alarms, Android, Audiobooks, DCIM, Documents, Download, Movies, Music and
+  # anr-setup.xml in the list - and the dump holds no drawer button and no search field anywhere (fo_0_0.xml). Both of the
+  # walk's fallbacks were dead on a screen where the target was one tap away. The privacy notice on that screen is not a
+  # dialog to answer: it is the picker saying SAF will not grant this root, and the only move it leaves is to descend into
+  # a folder it will grant.
+  if dump_to fo_p0; then
+    local CK_PAT='^Documents$'
+    if ck_text "$OUT/fo_p0.xml"; then
+      FOLDER_TRIES="the picker opened with its folder list on screen (fo_p0.xml), so Documents is one tap away"
+      if walk_tap fo_d0 '^Documents$' 'Documents' ck_text '^kpproj$' \
+         && walk_tap fo_b '^kpproj$' 'kpproj' ck_crumb '^kpproj$'; then
+        FOLDER_STOP=""; FOLDER_STOP_WHY=""; folder_use; return 0
+      fi
+    fi
+  fi
   # THE DRAWER STEP IS TWO FACTS, NOT ONE. 'Navigate up' used to sit in the same alternation as 'Show roots|Open drawer',
   # and tap_text taps the first node in dump order that matches any alternative - so the walk could tap "up" out of the
   # picker and then report a drawer tap that never landed. The drawer button is its own pattern now, the drawer being open
