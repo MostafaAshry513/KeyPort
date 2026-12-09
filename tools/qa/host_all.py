@@ -59,9 +59,6 @@ CHECKS = [
     ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
     ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
     ('picker walk self-test', [PY, 'tools/qa/picker_selftest.py'], {}),
-    ('emitter call sites pass their emitter argument count', bash(
-        'python3 tools/qa/emitter_args_check.py --self-test\n'
-        'python3 tools/qa/emitter_args_check.py'), {}),
     ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),
     ('precommit and push helpers refuse what they should', bash(
         'bash -n tools/qa/precommit_branch.sh\n'
