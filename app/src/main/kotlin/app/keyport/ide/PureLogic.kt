@@ -234,7 +234,7 @@ object LspOutcome {
 /** What to do with an editor that holds text while no tab is open (Welcome off, or every tab closed). */
 object OrphanText {
     enum class Act { NONE, CLEAR, ADOPT }
-    /** The behaviour on 2d2a300: a doc-less editor is always cleared, whatever was typed into it. */
+    /** Typed text with no document behind it must become a document: clearing it is silent data loss. */
     fun decide(hasDoc: Boolean, editorText: CharSequence): Act =
-        if (hasDoc) Act.NONE else Act.CLEAR
+        if (hasDoc) Act.NONE else if (editorText.isEmpty()) Act.CLEAR else Act.ADOPT
 }

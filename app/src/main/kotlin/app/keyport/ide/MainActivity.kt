@@ -1483,6 +1483,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
+            if (ed.tag == null && ed === editor && docs.isEmpty() && OrphanText.decide(false, ed.text) == OrphanText.Act.ADOPT) ed.post {
+                if (ed.tag == null && docs.isEmpty() && ed.text.isNotEmpty()) {
+                    val t = ed.text.toString()
+                    android.util.Log.i("KeyPortLsp", "orphan: adopting ${t.length} chars typed with no tab open")
+                    docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true })
+                    active = docs.size - 1
+                    editor?.tag = null
+                }
+            }
             scheduleGitMarks(ed)
             if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
                 // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
@@ -1511,11 +1520,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             },
             update = { ed ->
             if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
+            if (doc == null && OrphanText.decide(false, ed.text) == OrphanText.Act.ADOPT && ed === editor) {
+                // Text typed with no tab open: it becomes an untitled tab instead of being wiped by the next recomposition.
+                val t = ed.text.toString()
+                android.util.Log.i("KeyPortLsp", "orphan: adopting ${t.length} chars typed with no tab open")
+                docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true })
+                active = docs.size - 1
+                ed.tag = null
+            } else
             if (doc == null && (ed.tag != null || ed.isEditable)) {
                 // No file open: an empty, read-only editor (Ctrl+N or opening a file starts a tab).
                 ed.tag = null
                 ed.setText("")
                 ed.isEditable = false
+                if (ed === editor) cursorText = ""
             }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
