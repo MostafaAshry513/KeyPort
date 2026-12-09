@@ -64,6 +64,28 @@ close_all_tabs() { # $1 = dump name to leave behind : press Ctrl+W until the str
   done
   printf '%s' "$n"; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
+ime_phrase() { # $1 = the logcat line this window starts at : what the keyboard was doing when the chord was pressed
+  # THE ROW NAMES ITS OWN CAUSE. Run 48431351208's doc-less paste produced nothing and the reason was the keyboard: a tap
+  # on the doc-less editor raised an IME with no input connection behind it, and the IME took the Ctrl+V before
+  # dispatchKeyEvent saw it. Nothing in the row said so; it took a read through a 5 MB logcat to find. The app logs every
+  # IME transition itself (MainActivity.kt:1186, "settings-ime dispatch imeShown="), and the platform's ImeTracker logs
+  # onShown/onHide into the same stream, so the window this row already reads carries the answer and this puts it in the
+  # evidence cell instead of leaving the next reader to infer it.
+  local w disp shown hidden last wl
+  w=$(tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null)
+  disp=$(printf '%s\n' "$w" | grep -o 'settings-ime dispatch imeShown=[a-z]*' | tail -1 | sed 's/.*imeShown=//')
+  shown=$(printf '%s\n' "$w" | grep -c 'ImeTracker.*onShown' || true)
+  hidden=$(printf '%s\n' "$w" | grep -c 'ImeTracker.*onHide' || true)
+  last=$(printf '%s\n' "$w" | grep -E 'settings-ime|ImeTracker' | tail -1 | tr -s ' ' | cut -c1-150)
+  if [ -n "$disp" ]; then
+    printf 'the app logged imeShown=%s, ImeTracker onShown x%s onHide x%s, last IME line %s' "$disp" "${shown:-0}" "${hidden:-0}" "'${last:-none}'"
+  elif [ "${shown:-0}" -gt 0 ] || [ "${hidden:-0}" -gt 0 ]; then
+    printf 'no settings-ime transition in the window but ImeTracker onShown x%s onHide x%s, last IME line %s' "$shown" "$hidden" "'${last:-none}'"
+  else
+    wl=$(printf '%s\n' "$w" | grep . | tail -1 | tr -s ' ' | cut -c1-150)
+    printf 'no settings-ime or ImeTracker line in the window, so the keyboard neither changed nor was tracked between the tap and the key (last line of the window %s)' "'${wl:-none}'"
+  fi
+}
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
   # THE BUFFER ITSELF, NOT A SUBSTRING OF THE SCREEN: a precondition written as `texts | grep -c word` is satisfied by
   # the word inside any longer buffer, and the row below reads what it typed out of the editor node's own attribute.
@@ -149,12 +171,16 @@ else
       else
         # The fix takes its doc-less branch only while the editor holds focus, so the row puts focus there and then
         # re-reads the tab strip: a tap that opened a tab would make the paste an ordinary one.
+        # The window this row reads for the keyboard starts at the focus tap: the tap is what used to raise the IME, and
+        # the chord that dies in it comes a second later.
+        IMEMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
         adb shell input tap 400 600; sleep 1; dump s01f >/dev/null; NTF=$(texts s01f | grep -ci untitled)
         if [ "${NTF:-0}" -ne 0 ]; then
           resn F01-LASTTAB-PASTE "$F01P" "the focus tap opened ${NTF:-?} untitled tab node(s) (s01f), so the paste would not have been made in a doc-less editor"
         else
           ctrl v; sleep 2; dump s01 >/dev/null; NT9C=$(texts s01 | grep -ci untitled); BUF9C=$(editor_text s01); shot 01-paste-after
-          res F01-LASTTAB-PASTE "$F01P" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by a delete-then-paste in the tab (Ctrl+A, Ctrl+C, Backspace left the buffer empty and Ctrl+V put '$BUFCLIP' back, s01c); Ctrl+W then left 0 untitled tabs and an empty buffer (s01pre); the focus tap left 0 (s01f); Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s01, token '$FTOK'); status '$(status s01)'"
+          IMEW=$(ime_phrase "$IMEMARK")
+          res F01-LASTTAB-PASTE "$F01P" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by a delete-then-paste in the tab (Ctrl+A, Ctrl+C, Backspace left the buffer empty and Ctrl+V put '$BUFCLIP' back, s01c); Ctrl+W then left 0 untitled tabs and an empty buffer (s01pre); the focus tap left 0 (s01f); keyboard at the Ctrl+V: $IMEW; Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s01, token '$FTOK'); status '$(status s01)'"
         fi
       fi
     fi
