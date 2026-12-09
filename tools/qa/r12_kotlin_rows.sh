@@ -49,8 +49,10 @@ stderr_tail() { sudo -u qa sh -c 'tail -n 1 /home/qa/kotlin-stderr.log 2>/dev/nu
 no_server_why() { # $1 = what the row's subject needed from the server
   if [ "$mode" = live ] && [ "${CTL:-0}" != 1 ]; then
     echo "the launch counter is unproven in this leg (probe.txt: the wrapper's own line did not appear), so an empty launches log does not say the app skipped the server"
-  elif [ "$mode" = live ] && [ "$LNOW" -le "$LAUNCH0" ]; then
-    echo "the app never started a Kotlin server during this leg (launches $LAUNCH0->$LNOW, kotlin-stderr.log), so $1"
+  elif [ "$mode" = live ] && [ "$LNOW" -le "$LAUNCH0" ] && [ "${APPCHECK:-unknown}" != KP_OK ]; then
+    # The counter is proved to move, so a log that did not grow is about the app. It is only NO-SIGNAL when the app's
+    # own check would have refused the server (app-check from probe.txt): then the leg never offered it one.
+    echo "the app's own server check would refuse to start it (probe.txt: app-check=${APPCHECK:-unknown}), so this leg never offered the app a server and $1"
   fi
 }
 for mode in absent-before live absent-after; do
@@ -75,18 +77,26 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   # log is not evidence until it is proved to move. This runs the wrapper by hand in the same login shell and with the
   # same PATH entry the app's own check uses (RemoteLsp.kt:34 puts $HOME/.local/bin on the PATH of its bash -lc) and
   # expects exactly one line. A counter that cannot move makes the two feature rows NO-SIGNAL, never FAIL.
-  CTL=0
+  CTL=0; APPCHECK=unknown
   if [ "$mode" = live ]; then
     PBEFORE=$(launches)
     sudo -u qa bash -lc 'export PATH="$PATH:$HOME/.local/bin"; kotlin-language-server --kp-probe' > "$OUT/probe.txt" 2>&1
     PAFTER=$(launches)
-    printf 'probe launches-before=%s launches-after=%s\n' "$PBEFORE" "$PAFTER" >> "$OUT/probe.txt"
+    # The app refuses to start a server unless its own check prints KP_OK (MainActivity.ensureRemoteLsp ->
+    # RemoteLangs.checkCommand, RemoteLsp.kt:40), and that check is a login shell with the same PATH entry this probe
+    # used. Running it here is what lets a later "no launch" say whether the app had a server to start at all, instead
+    # of leaving a product red and a broken fixture looking identical in the ledger.
+    APPCHECK=$(sudo -u qa bash -lc 'export PATH="$PATH:$HOME/go/bin:$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.cargo/bin:/usr/local/go/bin:/usr/local/bin"; command -v '"'"'kotlin-language-server'"'"' >/dev/null 2>&1 && echo KP_OK || echo KP_MISSING' 2>/dev/null | tail -1)
+    printf 'probe launches-before=%s launches-after=%s app-check=%s\n' "$PBEFORE" "$PAFTER" "$APPCHECK" >> "$OUT/probe.txt"
+    # The app was force-stopped and cleared two lines above: that is this control's own setup, not a reason to red it.
+    APP_DOWN_OK=1
     if [ "$PAFTER" -eq $((PBEFORE + 1)) ]; then
       CTL=1
-      res R12-KT-CTL 'the launch counter moves when the wrapper is run' 1 "wrapper --kp-probe appended exactly one line ($PBEFORE->$PAFTER); see probe.txt"
+      res R12-KT-CTL 'the launch counter moves when the wrapper is run' 1 "wrapper --kp-probe appended exactly one line ($PBEFORE->$PAFTER) with the app stopped, and the app's own check prints $APPCHECK; see probe.txt"
     else
-      res R12-KT-CTL 'the launch counter moves when the wrapper is run' 0 "wrapper --kp-probe did not append exactly one line ($PBEFORE->$PAFTER; probe.txt: $(head -c 120 "$OUT/probe.txt" | tr '\n' ' ')): the counter cannot tell an app that never launched from a log nothing writes to"
+      res R12-KT-CTL 'the launch counter moves when the wrapper is run' 0 "wrapper --kp-probe did not append exactly one line ($PBEFORE->$PAFTER; app-check=$APPCHECK; probe.txt: $(head -c 120 "$OUT/probe.txt" | tr '\n' ' ')): the counter cannot tell an app that never launched from a log nothing writes to"
     fi
+    APP_DOWN_OK=0
   fi
   LAUNCH0=$(wc -l < /home/qa/kotlin-launches.log)
   adb logcat -c; adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
@@ -125,6 +135,8 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   LNOW=$(launches); WHY=$(no_server_why 'F12 had no server to ask')
   if [ -n "$WHY" ]; then
     resn R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "$WHY"
+  elif [ "$DEF" = 0 ] && [ "${CTL:-0}" = 1 ] && [ "${APPCHECK:-unknown}" = KP_OK ] && [ "$LNOW" -le "$LAUNCH0" ]; then
+    res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' 0 "the app never asked the server to start: the counter is proven to move ($PBEFORE->$PAFTER, probe.txt) and the app's own check prints KP_OK, yet no line was added (launches $LAUNCH0->$LNOW); target-tabs=$DH line=${DL:-none}"
   else
     res R12-KT-DEF 'F12 opens KpR12Target.kt at line 1' "$DEF" "target-tabs=$DH line=${DL:-none}; launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DEF" = 1 ] && echo 'definition returned' || echo 'No definition returned: target tab absent or wrong line')"
   fi
@@ -140,6 +152,8 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   LNOW=$(launches); WHY=$(no_server_why 'Problems had no server to report from')
   if [ -n "$WHY" ]; then
     resn R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "$WHY"
+  elif [ "$DIAG" = 0 ] && [ "${CTL:-0}" = 1 ] && [ "${APPCHECK:-unknown}" = KP_OK ] && [ "$LNOW" -le "$LAUNCH0" ]; then
+    res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' 0 "the app never asked the server to start: the counter is proven to move ($PBEFORE->$PAFTER, probe.txt) and the app's own check prints KP_OK, yet no line was added (launches $LAUNCH0->$LNOW), so Problems had no server to report from"
   else
     res R12-KT-DIAG 'Kotlin line-2 type mismatch in Problems' "$DIAG" "launches $LAUNCH0->$LNOW; stderr=$(stderr_tail); $([ "$DIAG" = 1 ] && echo 'diagnostic returned: Type mismatch at line 2' || echo 'No Kotlin diagnostic returned: line-2 type mismatch absent')"
   fi
@@ -148,7 +162,7 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   printf 'launches-before=%s launches-after=%s\n' "$LAUNCH0" "$LAUNCH1" >> "$OUT/server-state.txt"
   # Preserve missing-server toast as an observation only. It is NOT either feature assertion.
   grep -iE 'not installed on the server|Language server failed to start|kotlin-language-server|No definition found' "$OUT/logcat-full.txt" > "$OUT/missing-server-observation.txt" || true
-  python3 "$(dirname "$0")/r12_kotlin_assert.py" arm "$mode" "$OUT/results.md" "$LAUNCH0" "$LAUNCH1" > "$OUT/control-verdict.txt" || ALL_OK=0
+  python3 "$(dirname "$0")/r12_kotlin_assert.py" arm "$mode" "$OUT/results.md" "$LAUNCH0" "$LAUNCH1" "${APPCHECK:-unknown}" > "$OUT/control-verdict.txt" || ALL_OK=0
   kill "$LCPID" 2>/dev/null || true
   cat "$OUT/results.md" >> "$ROOT/results.md"
 done

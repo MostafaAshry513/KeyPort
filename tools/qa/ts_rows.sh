@@ -31,6 +31,9 @@ tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl
 want_open()  { tree_open || { ctrl b; sleep 1; }; return 0; }
 want_close() { tree_open && { ctrl b; sleep 1; }; return 0; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+# 1 when the completion popup lists a member of foo's object literal. The buffer is ONE node holding the whole file, so
+# its own "alpha: 1" cannot match this: only a popup row is a short node that starts with the member name.
+popup_up(){ texts "$1" >/dev/null 2>&1; grep -qE 'text="alpha[^"]{0,20}"' "$OUT/$1.xml"; }
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
   grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
@@ -45,6 +48,11 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+# resn: a row whose subject was not in this run. MANUAL unless the app died, evidence prefixed NO-SIGNAL, so it is
+# never a PASS and never a verdict on the feature. Three arguments, the arity the tree's default is checked against;
+# this script's helper set stops at res/resm and nothing it sources defines resn.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
@@ -128,12 +136,31 @@ if [ "$SSHOK" = 0 ] && [ -n "$TSBIN" ]; then
   # (Col 1). The probe runs BEFORE the frame on purpose - screencap costs ~1 s, which would push Enter past the tick.
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 0.3
   adb shell input keyevent 66; sleep 1.2; shot ts-completion-fast; LA=$(status tcfa)
-  res TS-COMPLETE-FAST "foo. typed, Enter 0.3 s after the dot (before the 800 ms diagnostics tick, no Ctrl+Space retrigger): the popup was up and committed alpha (status '$LA', expect Col 10; a plain newline would read Col 1)" $(echo "$LA" | grep -q 'Col 10' && echo 1 || echo 0) "see ts-completion-fast.png (the line after the commit)"
+  # A commit that did not land inside 300 ms cannot say whether the popup was empty, absent or mid-show, and the 0.3 s
+  # window forbids a dump before Enter. So the position is repeated once with the popup given time and the screen read:
+  # that separates this row's own window from a product that drops the commit (the same source flipped between
+  # 48363730508 Col 10 and 48372199307 Col 5).
+  FASTD=''
+  if ! echo "$LA" | grep -q 'Col 10'; then
+    adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 2
+    PU2=0; popup_up tcf2pop && PU2=1
+    adb shell input keyevent 66; sleep 1.2; LAD=$(status tcf2)
+    FASTD="; retry with 2 s: popup $([ "$PU2" = 1 ] && echo 'listed alpha' || echo absent), Enter then read '${LAD:-none}'"
+  fi
+  res TS-COMPLETE-FAST "foo. typed, Enter 0.3 s after the dot (before the 800 ms diagnostics tick, no Ctrl+Space retrigger): the popup was up and committed alpha (status '$LA', expect Col 10; a plain newline would read Col 1)$FASTD" $(echo "$LA" | grep -q 'Col 10' && echo 1 || echo 0) "see ts-completion-fast.png (the line after the commit)"
   # TS-COMPLETE: same position after the lint tick, explicit Ctrl+Space
   adb shell input keycombination $CTRL 123; sleep 1; key enter; key f; key o; key o; adb shell input keyevent 56; sleep 2
   adb shell input keycombination $CTRL 62; sleep 3; shot ts-completion
+  # The Enter probe only means something when the popup was up when it fired: a newline from an empty screen is not a
+  # dropped commit. Run 48372199307 read Col 1 and this row never recorded the popup state, so its FAIL could not say
+  # whether the product dropped the commit or the Ctrl+Space retrigger produced nothing.
+  PU=0; popup_up tcpop && PU=1
   adb shell input keyevent 66; sleep 1.2; shot ts-completion-after; LB=$(status tcpa)
-  res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (status '$LB', expect Col 10; a plain newline would read Col 1)" $(echo "$LB" | grep -q 'Col 10' && echo 1 || echo 0) "see ts-completion.png ts-completion-after.png"
+  if [ "$PU" = 0 ]; then
+    resn TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (expect Col 10; a plain newline would read Col 1)" "no member list was on screen before Enter (dump tcpop.xml, status after Enter '${LB:-none}'), so this row cannot say whether Enter dropped a commit"
+  else
+    res TS-COMPLETE "fresh line, foo., past the lint tick, Ctrl+Space: the popup lists the members -> Enter commits alpha (status '$LB', expect Col 10; a plain newline would read Col 1)" $(echo "$LB" | grep -q 'Col 10' && echo 1 || echo 0) "the popup listed alpha before Enter; see ts-completion.png ts-completion-after.png"
+  fi
   # TS-RESTART: pkill the server; the next hover restarts it (or errors cleanly), no hang or crash
   PIDB=$(pgrep -f typescript-language-server | sort -n | tr '\n' ','); sudo pkill -f typescript-language-server; sleep 3; PIDK=$(pgrep -f typescript-language-server | sort -n | tr '\n' ',')
   goto 3; for i in $(seq 1 9); do adb shell input keyevent 22; sleep 0.4; done; markl; alt h; sleep 2
