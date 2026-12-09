@@ -63,6 +63,33 @@ sys.exit(1)
 PYT
 }
 
+untitled_tabs() { # $1 = dump name : how many tab titles on the strip say untitled
+  grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ci untitled
+}
+screen_wh() { # $1 = dump name : the screen as WIDTHxHEIGHT, from the hierarchy root's bounds
+  # THE ROTATION IS READ OFF THE WINDOW, NOT ASSUMED FROM THE SETTING. `settings put system user_rotation 1` is a request:
+  # a device that ignores it leaves the app in portrait, and a row that judged the split after it would be judging an
+  # unrotated screen. The root node's bounds say what the window actually became.
+  python3 - "$OUT/$1.xml" <<'PYW'
+import re, sys
+try:
+    x = open(sys.argv[1], errors="ignore").read()
+except OSError:
+    sys.exit(1)
+m = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', x)
+if not m:
+    sys.exit(1)
+print(m.group(1) + "x" + m.group(2))
+PYW
+}
+r06_undo_ok() { # $1 before, $2 after the right-pane undo, $3 after the left-pane undo : each undo shortened the text
+  # ONE CHARACTER OR A GROUP, THE DOCUMENT HAS TO SHRINK. The editor groups typing into undo steps, so demanding exactly
+  # one character would fail a correct undo; what a dead Ctrl+Z cannot do is leave the text the same length, or put back
+  # text that is not a prefix of what was there.
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo 2; return; }
+  [ "${#2}" -lt "${#1}" ] && [ "${#3}" -lt "${#2}" ] || { echo 0; return; }
+  [ "${1:0:${#2}}" = "$2" ] && [ "${2:0:${#3}}" = "$3" ] && echo 1 || echo 0
+}
 pane_count() { # $1 = dump name : how many editor panes the screen carries (a split is two)
   grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' '
 }
@@ -462,7 +489,24 @@ res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note an
 # F08: palette opens and runs a command
 fresh; B=$(sha); cshift p; shot 04-palette; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1
 res F08-PALETTE "Ctrl+Shift+P opens palette" $ok "screen changed"
-txt "wrap"; key enter; shot 05-palette-ran; resm F08-RUN "palette runs a command" 1 "see 05-palette-ran.png"
+# THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
+# read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
+# the command it runs has a visible effect: the screen has to change while the buffer stays byte-identical. Keystrokes
+# that land in the document instead of the palette are the other way this row can be wrong, and the buffer catches that.
+key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200)); txt "$LW"; sleep 1
+dump 05pre >/dev/null; FB0=$(editor_text 05pre | sed 's/ *|||.*//')
+if [ "$FB0" != "$LW" ]; then
+  resn F08-RUN "palette runs a command" "the editor did not take the long line the wrap has to act on (buffer '${FB0:-nothing}', 05pre.xml), so a screen that did not change would be about the typing and not about the palette"
+else
+  G=$(sha); cshift p; sleep 1; txt "wrap"; key enter; sleep 2; shot 05-palette-ran; H=$(sha); dump 05post >/dev/null; FB1=$(editor_text 05post | sed 's/ *|||.*//')
+  if [ "$FB1" != "$FB0" ]; then
+    res F08-RUN "palette runs a command" 0 "the buffer changed across the palette's command ('${FB0:0:12}...' -> '${FB1:0:12}...'), so the keystrokes went into the document"
+  elif [ "$G" = "$H" ]; then
+    res F08-RUN "palette runs a command" 0 "the screen did not change across 'wrap' from the palette (${G} before, ${H} after) with the 200-character line intact, so the command ran nothing"
+  else
+    res F08-RUN "palette runs a command" 1 "screen ${G} -> ${H} across the palette's 'wrap', the 200-character line byte-identical afterwards"
+  fi
+fi
 
 # F04: find and go-to
 fresh; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
@@ -770,10 +814,48 @@ elif [ "$S3" = "$SL" ]; then
 else
   resn R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" "the left status after Ctrl+1 read '$S3', neither where the left cursor was ('$SL') nor where the right pane moved to ('$S2'), so the status line is not reading a pane this row can name"
 fi
-ctrl z; sleep 1; shot 22-undo-right; ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; resm R06-UNDO "undo in either pane (no crash)" 1 "see 22/23 png"
-ctrl n; sleep 1; ctrl 2; ctrl n; sleep 1; ctrl w; sleep 1; shot 24-closetab; resm R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 1 "see 24-closetab.png"
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 25-split-land
-adb shell settings put system user_rotation 0; sleep 3; resm R06-ROTATE "rotate with split on" 1 "see 25-split-land.png"
+# UNDO HAS TO CHANGE THE DOCUMENT. "see 22/23 png" was a hardcoded 1 and the row never read a buffer, so an undo that
+# undid nothing passed. The split shows one document in two views, so the text read after each Ctrl+Z says whether that
+# pane's undo took anything off what the rows above typed.
+dump s22a >/dev/null; UB0=$(editor_text s22a | sed 's/ *|||.*//')
+ctrl z; sleep 1; shot 22-undo-right; dump s22b >/dev/null; UB1=$(editor_text s22b | sed 's/ *|||.*//')
+ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; dump s23b >/dev/null; UB2=$(editor_text s23b | sed 's/ *|||.*//')
+UBV=$(r06_undo_ok "$UB0" "$UB1" "$UB2")
+if [ "$UBV" = 2 ]; then
+  resn R06-UNDO "undo in either pane (no crash)" "a buffer read came back empty (before '$UB0', after the right-pane undo '$UB1', after the left-pane undo '$UB2'), so this row cannot say what either undo did"
+else
+  res R06-UNDO "undo in either pane (no crash)" "$UBV" "buffer '${UB0}' -> '${UB1}' after Ctrl+Z in the right pane -> '${UB2}' after Ctrl+Z in the left pane"
+fi
+# THE TAB HAS TO GO. The row pressed Ctrl+W in the right pane and hardcoded 1, so a key that closed nothing passed as
+# long as the process lived. It counts the strip before and after: the tabs it opens with Ctrl+N are empty, so the close
+# is not armed and one press has to remove exactly one title.
+ctrl n; sleep 1; ctrl 2; ctrl n; sleep 1; dump 24a >/dev/null; TC0=$(untitled_tabs 24a)
+ctrl w; sleep 1; shot 24-closetab; dump 24b >/dev/null; TC1=$(untitled_tabs 24b)
+if [ -z "$TC0" ] || [ "$TC0" -lt 1 ]; then
+  resn R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" "the strip carried no untitled title before the key (count '${TC0:-?}', 24a.xml), so there was no tab for Ctrl+W to close"
+elif [ "${TC1:-0}" -ne $(( TC0 - 1 )) ]; then
+  res R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 0 "untitled tab titles $TC0 -> ${TC1:-?} across Ctrl+W in the right pane, so the key did not close one tab"
+else
+  res R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 1 "untitled tab titles $TC0 -> $TC1 across Ctrl+W in the right pane, no crash in logcat"
+fi
+# THE ROTATION IS THE SUBJECT, AND THE WINDOW SAYS WHETHER IT HAPPENED. The row set user_rotation and then asserted
+# nothing: a device that ignored the setting, and an app that lost its split when the window changed shape, both passed.
+# screen_wh reads the root bounds, so the row proves the window really became landscape before judging what the split
+# looks like in it.
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 25-split-land; dump 25a >/dev/null
+RWH=$(screen_wh 25a); PN25=$(pane_count 25a); S25=$(status 25a)
+adb shell settings put system user_rotation 0; sleep 3; dump 25b >/dev/null; RWH0=$(screen_wh 25b)
+if [ -z "$RWH" ] || [ -z "$RWH0" ]; then
+  resn R06-ROTATE "rotate with split on" "a dump carries no screen bounds ('${RWH:-none}' after user_rotation=1, '${RWH0:-none}' back in portrait), so this row cannot say the window turned"
+elif [ "${RWH%%x*}" -le "${RWH##*x}" ]; then
+  resn R06-ROTATE "rotate with split on" "the window was still ${RWH} after user_rotation=1, so the rotation never reached the app and nothing here is a reading of the split under rotation"
+elif [ -z "$PN25" ] || [ "$PN25" -lt 1 ]; then
+  res R06-ROTATE "rotate with split on" 0 "no editor pane in the landscape dump (${RWH}), so the split did not survive the rotation"
+elif [ -z "$S25" ]; then
+  res R06-ROTATE "rotate with split on" 0 "landscape ${RWH} kept $PN25 editor pane(s) but no status line, so no pane holds focus"
+else
+  res R06-ROTATE "rotate with split on" 1 "portrait ${RWH0} -> landscape ${RWH}, $PN25 editor pane(s), status $S25"
+fi
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keycombination $CTRL ${K[bsl]}; sleep 0.2; done; sleep 2; shot 26-split10
 dump s26 >/dev/null; PN=$(pane_count s26); S26=$(status s26)
 # TEN TOGGLES MUST LAND ON A SPLIT THAT STILL MAKES SENSE. "alive check applied" passed a build where the key toggled
