@@ -62,6 +62,25 @@ class KotlinControlTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             arm('live', results(definition='PASS', diag='PASS'), 0, 0)
 
+    def test_live_no_launch_blames_the_launch_not_the_verdicts(self):
+        # Run 48363730508 wrote both rows as FAIL for a leg whose launch counter is the only thing that says whether a
+        # server existed. With no launch the rows are NO-SIGNAL, so the control must say that and not "both feature
+        # assertions" - which reads as a product red for a leg that never reached the product.
+        rows = ('| R12-KT-PRE | fixture | PASS | ok |\n'
+                '| R12-KT-DEF | F12 | MANUAL | NO-SIGNAL: the app never started a Kotlin server during this leg |\n'
+                '| R12-KT-DIAG | errors | MANUAL | NO-SIGNAL: the app never started a Kotlin server during this leg |\n')
+        with self.assertRaises(AssertionError) as caught:
+            arm('live', rows, 0, 0)
+        self.assertIn('never launched', str(caught.exception))
+        self.assertIn('NO-SIGNAL', str(caught.exception))
+        self.assertNotIn('both feature assertions', str(caught.exception))
+
+    def test_live_launched_with_no_answer_is_a_product_red(self):
+        with self.assertRaises(AssertionError) as caught:
+            arm('live', results(definition='FAIL', diag='FAIL'), 0, 1)
+        self.assertIn('both feature assertions', str(caught.exception))
+        self.assertIn('launches 0->1', str(caught.exception))
+
 
 if __name__ == '__main__':
     unittest.main()
