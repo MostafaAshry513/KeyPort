@@ -51,6 +51,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F15 snippets with tab stops | for<Tab>, stops, Esc | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B |
 | F16 markdown preview | Ctrl+Shift+V renders | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B (md preview row) |
 | F17 settings.json live apply | Ctrl+,, autosave, keys | y | - | - | F17-SETTINGS, F17-THEME, F17-WRAP-ZOOM, EF17, EF18 |
+| F17b Settings panel and IME restore | the Settings panel opens from the palette or the rail (its own row: every restore row below is NO-SIGNAL without it); closing it gives the keyboard back to the editor and to the terminal; the completion popup still commits after a Settings visit; the Esc and Tab accept guards | y | y | - | SETTINGS-PANEL-OPEN, KPINSET-IME, KPINSET-IME-VIS, SETTINGS-IME-TERM, SETTINGS-IME-TERM-VIS, ASP-WARMUP, ACCEPT-SETTINGS-POPUP-IMEUP, ACCEPT-SETTINGS-POPUP-IMEUP-MID, ACCEPT-SETTINGS-POPUP-IMEDOWN, ASP-ESC-GUARD, ASP-TAB-GUARD, ASP-FILE |
 | F18 bracket jump, outline | Ctrl+Shift+\ | y | - | - | F18-BRACKET, F18-OUTLINE, BRACKET-JUMP-CHANNEL (PRECONDITION: channel=ready counted from logcat before the four cases, resn so MANUAL with NO-SIGNAL and never a pass - a stale or release build says it measured nothing instead of reporting bracket findings), BRACKET-JUMP-SAME (a '[' jumps to its partner), BRACKET-JUMP-STRING and BRACKET-JUMP-COMMENT (a bracket inside a string or a comment must not jump), BRACKET-JUMP-NONE (the 's' of s$U(p[q]r) must not jump) - all four in one pass, so case 1 is the positive control for cases 2-4 and no mutation build is needed |
 | F19 encoding and CRLF | byte-exact save, windows-1252, Change-line-ending both directions (LF->CRLF, CRLF->LF) | y | - | y | F19-LF, F19-CRLF, F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
 | F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB, F20-ROTATE-RESUME-TAB-CTL, F20-HOTEXIT, F20-HOTEXIT-TAB, F20-HOTEXIT-TAB-CTL, HF2, HF3, MA09 |
@@ -74,7 +75,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | R15 Arabic, IME, tablet, foldable | Arabic typing, rotate, landscape, fold | y | y | - | HF2, HF3, L1-L9, R15a-VIEW-TEXT, R15a-VIEW-FILE, R15a-COLD, R15a-WARM, R15a-REOPEN, R15a-PYSTATUS, R15a-BACK, R15a-ARABIC-WRAP, R15a-ARABIC-CARET, R15a-WIDTH, R15a-SPLIT, FOLD0, FOLD1, FOLD2, FOLD3-TYPE, FOLD3-REPLACE, FOLD4, FOLD5, FOLD6, FOLD7, FOLD8, FOLD9, FOLD10, FOLD11, FOLD12-FOLD, FOLD12-UNFOLD, FOLD12-DOWN, FOLD12-MARKER, FOLD12-CARET, FOLD13, FOLD14, MA09, MA10 |
 | R16 performance and stability | cold start, 5000 files, 30 min, memory; the ANR stream replayed on the seed it was seen on, and the trace of the first crash the run sees captured in that run | y | - | - | R16a-COLD-MEDIAN, R16a-COLD-STATUSBAR, R16a-TREE-5000, R16a-QUICKOPEN, R16a-QUICKOPEN-100, R16a-TREE-SCROLL, R16a-THEME-CYCLE, R16a-THEME-SURVIVE, R16a-SOAK, ANR-REPLAY, ANR-TRACE |
 | R17 final acceptance | the user's own daily checklist | - | - | - | his sign-off, not automatable |
-| UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-BINARY, UX1-SETTINGS, UX1-MENU-BAR (eleven groups and the overflow state from the menu-row log line), MB1 (the same eleven groups counted off the bar itself across its own scroll), UX1-MENU (MANUAL, visual: the dropdown above the nav bar has no signal) |
+| UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-WELCOME-UNTITLED, UX1-BINARY, UX1-SETTINGS, UX1-MENU-BAR (eleven groups and the overflow state from the menu-row log line), MB1 (the same eleven groups counted off the bar itself across its own scroll), UX1-MENU (MANUAL, visual: the dropdown above the nav bar has no signal) |
 | UX2 bars and menu bar | palette/find/go-to Close returns to the editor, menu bar follows the open group, chrome budget, settings panel, chevron | y | - | - | UX2-EXITS (Close node present before the tap, gone after, caret moves a line), UX2-MENUSCROLL (the open group's own item nodes after each Right), UX2-MENUSCROLL-PRE (the precondition: F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-FONT, F10-INDENT, F10-OUTDENT opened a menu at all), UX2-SETTINGS (MANUAL, visual), UX2-CHROME, UX2-KBSHIFT, UX2-CLIPARROW (MANUAL, visual) |
 | GAP scroll behaviour (`gap_rows.sh`) | a fast fling moves the view, comes to rest and stays put; a touch during the glide and a slow drag after it do not snap the view back to the caret line | y | - | - | GAP-FLING (frame series: glide, rest frame, and no change after it; setup and no-movement branches write NO-SIGNAL), GAP-FLING-TWICE, GAP-FLING-MIDGLIDE, GAP-FLING-DRAG (positional, each with a setup control) |
 
@@ -131,6 +132,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F15 snippets with tab stops: 3 ids, 3 emissions
 - F16 markdown preview: 3 ids, 3 emissions
 - F17 settings.json live apply: 5 ids, 5 emissions
+- F17b Settings panel and IME restore: 12 ids, 26 emissions
 - F18 bracket jump, outline: 7 ids, 10 emissions
 - F19 encoding and CRLF: 5 ids, 17 emissions
 - F20 hot exit, restore, rotate: 10 ids, 14 emissions
@@ -154,7 +156,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R15 Arabic, IME, tablet, foldable: 44 ids, 44 emissions
 - R16 performance and stability: 11 ids, 15 emissions
 - R17 final acceptance: 0 ids, 0 emissions
-- UX1 chrome (link, welcome, binary, settings, menu): 8 ids, 8 emissions
+- UX1 chrome (link, welcome, binary, settings, menu): 9 ids, 10 emissions
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
@@ -175,13 +177,14 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - r16_rows.sh: 9 of 9 ids named
 - run_f01_f22.sh: 114 of 128 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - split_rows.sh: 2 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP14, SP15, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
+- stack_restore_rows.sh: 12 of 12 ids named
 - term_text_rows.sh: 8 of 8 ids named
 - term_text_selftest.sh: 5 of 5 ids named
 - tree_rows.sh: 12 of 12 ids named
-- ux1_rows.sh: 7 of 7 ids named
+- ux1_rows.sh: 8 of 8 ids named
 - ux2_rows.sh: 7 of 7 ids named
-- 31 scripts emit ids no feature row touches at all (257 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, stack_restore_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
+- 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 43 feature rows naming 282 ids in 421 emissions; the scripts emit 712 ids in 952 emissions, so 430 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 295 ids in 449 emissions; the scripts emit 714 ids in 956 emissions, so 419 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
