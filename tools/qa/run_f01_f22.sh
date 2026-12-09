@@ -326,7 +326,10 @@ fresh; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta";
 # "Ln 1, Col 1" - the state of an untouched empty buffer, where a go-to-line has nothing to jump to - and reported
 # FAIL, a verdict about its own setup rather than about the product. The two typed words are the precondition, and the
 # tap gets a second to take focus before the first keystroke, which the cold-start path needs.
-TY=$(texts s06pre | grep -c -E 'alpha|beta')
+# THE PRECONDITION COUNTS WORDS, NOT NODES. The editor puts a multi-line buffer in ONE node whose text carries the line
+# breaks as &#10; (s83: text="puts 1&#10;"), so grep -c over the node list read 1 for a buffer holding both words and
+# run 48261630647 reported "1 of 2 words" on a setup that may have landed whole. Each word is looked for on its own.
+TYTXT=$(texts s06pre); TY=0; for w in alpha beta; do printf '%s\n' "$TYTXT" | grep -q "$w" && TY=$((TY+1)); done
 if [ "${TY:-0}" -lt 2 ]; then
   resn F04-GOTO "Ctrl+G jumps to line 2" "the typed lines are not in the buffer ($TY of 2 words in s06pre), so there was nothing to jump to; the keystrokes did not reach the editor"
 else
