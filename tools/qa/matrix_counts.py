@@ -9,10 +9,16 @@ WHY THIS EXISTS
   So the counts are generated from the thing they describe. The section between the two markers below is written by
   this tool and compared by it; a hand edit to it is a stale count, not an edit.
 
-TWO DENOMINATORS, and a number is ambiguous until it says which it is (QA_MATRIX.md, "Counting rows"):
+THREE DENOMINATORS, and a number is ambiguous until it says which it is (QA_MATRIX.md, "Counting rows"):
   ids        coverage - how many distinct checks a feature names. ROW_INDEX lists each id once by design.
   emissions  how many rows actually ran. One id can emit several rows, and run_f01_f22.sh did it 72 times before
              the rename.
+  the tree   what the scripts emit at all, feature row or not. This used to be missing, and its absence made the
+             headline number a count of what somebody remembered to list: run 48192680555 added ANR-REPLAY and the
+             three-emission ALL row, and the printed total did not move, because neither is named in a feature row.
+             A number that looks like a population and is not one is the same defect as a row that reports a subject
+             it cannot reach. The tree total is read from the scripts now, the feature table's share is printed as a
+             subset of it, and an id that no document names at all is a red here rather than an invisible row.
 
 USAGE
   python3 tools/qa/matrix_counts.py --emit     rewrite the generated section
@@ -80,19 +86,52 @@ def render(doc, rows):
     # Bullets, not a table: doc_rows_check reads the last cell of every table row as a list of row ids, and a
     # generated table here would put "Emissions" in that position and be read as an id that no script declares.
     body = [BEGIN]
-    ids_total = em_total = 0
+    named = set()
+    em_named = 0
     for name, ids in feats:
         known = [i for i in ids if i in rows]
         em = sum(len(rows[i]) for i in known)
-        ids_total += len(known)
-        em_total += em
+        named.update(known)
+        em_named += em
         body.append('- %s: %d id%s, %d emission%s'
                     % (name, len(known), '' if len(known) == 1 else 's', em, '' if em == 1 else 's'))
+    tree_ids = len(rows)
+    tree_em = sum(len(v) for v in rows.values())
+    unlisted = set(rows) - named
+    # PER SCRIPT, FOR THE SCRIPTS THE MATRIX TOUCHES. A script the matrix covers is expected to be covered, so its
+    # unlisted ids are written out by name: an id that appears here for the first time is a row nobody put on the map,
+    # and it shows up in this section's diff instead of moving a total that never counted it. A script the matrix does
+    # not touch at all is out of scope for a feature table and its ids are carried by the index; its size is printed so
+    # the omission is a number rather than a silence.
+    by_script = {}
+    for i in rows:
+        for decl in rows[i]:
+            s = decl['script']
+            hit = by_script.setdefault(s, [set(), set()])
+            (hit[0] if i in named else hit[1]).add(i)
+    touched = sorted(s for s, (n, u) in by_script.items() if n)
+    untouched = sorted(s for s, (n, u) in by_script.items() if not n)
     body.append('')
-    body.append('Counted at this tree: %d feature rows, %d ids named, %d emissions. Per-id is coverage; '
-                'per-emission is how many rows ran.' % (len(feats), ids_total, em_total))
+    for s in touched:
+        n, u = by_script[s]
+        body.append('- %s: %d of %d ids named%s'
+                    % (s, len(n), len(n) + len(u),
+                       '' if not u else '; unlisted: ' + ', '.join(sorted(u))))
+    body.append('- %d script%s emit%s ids no feature row touches at all (%d ids), carried by the index: %s'
+                % (len(untouched), '' if len(untouched) == 1 else 's',
+                   's' if len(untouched) == 1 else '',
+                   sum(len(by_script[s][1]) for s in untouched),
+                   ', '.join(untouched)))
+    body.append('')
+    # THE TREE'S OWN NUMBERS COME FIRST, and the feature table's share is named as a share. The old line said
+    # "N ids named, M emissions" as if that were the tree, so a row that belonged to no feature row - ALL, and
+    # ANR-REPLAY when it was added - ran without moving the total. Per-id is coverage, per-emission is how many rows
+    # ran, and neither is a population until it says what it is counting.
+    body.append('Counted at this tree: %d feature rows naming %d ids in %d emissions; the scripts emit %d ids in %d '
+                'emissions, so %d ids are named by no feature row and are listed by script above.'
+                % (len(feats), len(named), em_named, tree_ids, tree_em, len(unlisted)))
     body.append(END)
-    return '\n'.join(body), len(feats), ids_total, em_total
+    return '\n'.join(body), len(feats), len(named), em_named, tree_ids, tree_em
 
 
 def current_block(text):
@@ -114,7 +153,7 @@ def main():
     a = ap.parse_args()
 
     rows, _fixtures, _defects = d.script_rows(a.scripts)
-    block, nfeat, nids, nem = render(a.doc, rows)
+    block, nfeat, nids, nem, ntids, ntem = render(a.doc, rows)
     text = open(a.doc, encoding='utf-8').read()
     have = current_block(text)
 
@@ -124,7 +163,8 @@ def main():
         else:
             text = text.rstrip('\n') + '\n\n' + block + '\n'
         open(a.doc, 'w', encoding='utf-8').write(text)
-        print('wrote %s: %d feature rows, %d ids, %d emissions' % (a.doc, nfeat, nids, nem))
+        print('wrote %s: %d feature rows, %d ids in the feature table, %d emissions; the tree emits %d ids in %d'
+              % (a.doc, nfeat, nids, nem, ntids, ntem))
         return 0
 
     if a.check:
@@ -134,17 +174,25 @@ def main():
         if have != block:
             got = [l for l in have.splitlines() if l.startswith('- ')]
             want = [l for l in block.splitlines() if l.startswith('- ')]
-            print('matrix counts: %s is stale against the scripts (%d feature rows, %d ids, %d emissions now)'
-                  % (a.doc, nfeat, nids, nem))
+            print('matrix counts: %s is stale against the scripts (%d feature rows, %d ids in the feature table, %d '
+                  'emissions; the scripts emit %d ids in %d emissions)' % (a.doc, nfeat, nids, nem, ntids, ntem))
+            # A changed per-script line is the case this section exists for: an id the matrix does not name appeared,
+            # so the line that lists that script's unlisted ids changed. Name the ids rather than the whole line, so the
+            # reader sees the row nobody put on the map.
             for g, w in zip(got, want):
-                if g != w:
-                    print('  file:   %s' % g)
-                    print('  script: %s' % w)
+                if g == w:
+                    continue
+                gs, ws = set(g.split(', ')), set(w.split(', '))
+                added = sorted(x for x in ws - gs if d.is_id(x.strip()))
+                print('  file:   %s' % g)
+                print('  script: %s' % w)
+                if added:
+                    print('  ids this change added to the tree: %s' % ', '.join(added))
             if len(got) != len(want):
-                print('  the section has %d rows and the matrix now has %d' % (len(got), len(want)))
+                print('  the section has %d lines and the matrix now has %d' % (len(got), len(want)))
             return 1
-        print('matrix counts: %d feature rows, %d ids, %d emissions, all as the scripts say'
-              % (nfeat, nids, nem))
+        print('matrix counts: %d feature rows, %d ids in the feature table, %d emissions; the scripts emit %d ids '
+              'in %d emissions, all of them as the section says' % (nfeat, nids, nem, ntids, ntem))
         return 0
 
     print(block)
