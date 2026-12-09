@@ -261,9 +261,17 @@ jobs:
             echo "no $f: the script wrote no results at all, which is a red, not a pass"
             exit 1
           fi
-          total=$(grep -c '^| ' "$f" || true)
+          # DATA ROWS, NOT LINES. This counted '^| ' and so counted the header and its separator: an arm that stopped
+          # inside its first leg read as "2 row lines, 0 FAIL" and went on to the population check, which then named
+          # declared ids as the thing the run never reached (run 48427528884). A ledger with no row in it is a red here,
+          # where the job that wrote it can say so, and its own words are the arm's, not a guess about which ids it missed.
+          total=$(grep -v -e '^| Step |' -e '^| --- |' "$f" | grep -c '^| ' || true)
           fails=$(grep -c '| FAIL |' "$f" || true)
-          echo "$f: $total row lines, $fails FAIL"
+          echo "$f: $total row(s) written, $fails FAIL"
+          if [ "$total" = 0 ]; then
+            echo "the arm stopped before it wrote any row: $f carries its header and nothing else, so this job measured nothing - its dumps, logcat and f12-probe-window.txt are in the multi- artifact"
+            exit 1
+          fi
           if [ "$fails" != 0 ]; then
             grep '| FAIL |' "$f"
             echo "this job is red because its rows are red: the row gate and the job colour agree"
@@ -299,7 +307,11 @@ jobs:
                       out.append(l); n+=1
                       if '| FAIL |' in l: bad+=1
               if n==0:
-                  out.append(f'| MULTI | {s} wrote no rows | FAIL | empty results |'); bad+=1
+                  # THE ROW SAYS WHAT WAS SEEN, NOT A CAUSE IT CANNOT SEE. "wrote no rows" read as a broken script, and
+                  # the ids the population check then named as missing were never reached, let alone lost. An arm that
+                  # stops early writes its rows now (r12_kotlin_rows.sh flush_rows), so a ledger with no row in it is an
+                  # arm that died before its first row; either way the evidence is in that arm's own artifact.
+                  out.append(f'| MULTI | {s} stopped before writing any row | FAIL | results.md carries the header only, so no row from this arm was measured; its dumps, logcat and probe window are in the multi-{s} artifact |'); bad+=1
           open('multi-results.md','w').write('\n'.join(out)+'\n')
           print('\n'.join(out))
           sys.exit(1 if bad else 0)
