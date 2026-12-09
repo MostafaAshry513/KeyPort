@@ -47,6 +47,7 @@ CHECKS = [
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),
     ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
     ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
+    ('picker walk self-test', [PY, 'tools/qa/picker_selftest.py'], {}),
     ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),
     ('precommit and push helpers refuse what they should', bash(
         'bash -n tools/qa/precommit_branch.sh\n'

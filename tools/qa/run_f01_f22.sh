@@ -109,8 +109,11 @@ folder_why() { # the reason the project is not open, WITHOUT emitting a row; pri
   # composed with another finding without producing two rows for one id - which is what run 48192680555 did.
   [ "$FOLDER_OK" = 1 ] && return 0
   # The two ways a row can measure nothing are different findings: the OS refused the folder, or the picker never got
-  # there. A single "not open" would send the next reader to the app for a tap that missed.
-  if [ "${REF:-0}" -gt 0 ]; then printf 'the picker refused the folder (Can'"'"'t use this folder)'; else printf 'the picker never reached the project and no refusal appeared either, so the taps missed'; fi
+  # there. A single "not open" would send the next reader to the app for a tap that missed. The third way - a walk that
+  # stopped at a named step - is the one run 48203995910 could not tell apart from a refusal, so it is named first.
+  if [ -n "${FOLDER_STOP:-}" ]; then printf 'the folder walk stopped at %s (that tap did not land, so the next screen never appeared; the walk is checkpointed and USE THIS FOLDER is never tapped unless the breadcrumb shows kpproj)' "$FOLDER_STOP"
+  elif [ "${REF:-0}" -gt 0 ]; then printf 'the picker refused the folder (Can'"'"'t use this folder)'
+  else printf 'the picker never reached the project and no refusal appeared either, so the taps missed'; fi
 }
 folder_gate() { # $1 = row id, $2 = feature : 0 when the project is open, else NO-SIGNAL naming which way it failed, 1
   [ "$FOLDER_OK" = 1 ] && return 0
@@ -360,26 +363,71 @@ logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-fu
 SAF_REASON=""
 saf_name_re() { # the file name as an ERE that cannot match inside a longer name: "test.txt" must not match "saf_test.txt"
   printf '(^|[^A-Za-z0-9_.])%s([^A-Za-z0-9_.]|$)' "$(printf '%s' "$1" | sed 's/[][\.^$*+?(){}|]/\\&/g')"; }
-saf_listed() { # $1 = file name, $2 = dump name -> 0 when that picker dump carries the name anywhere
-  dump_to "$2" || return 2
-  grep -qF "$1" "$OUT/$2.xml"; }
+# THE PICKER'S LIST IS SCROLLED WITH EVIDENCE, NOT A FIXED NUMBER OF SWIPES. Run 48203995910's picker was sitting in
+# Downloads with d.py, p5.py and the small files at the top and big12.txt below the fold: the five unchecked swipes after
+# the drawer walk never reached it, so seven R01B rows reported NO-SIGNAL about a file one scroll away. Each swipe now has
+# to move the screen - a swipe that leaves the dump byte-identical means the surface under it is not the list, and the
+# loop stops and says so instead of swiping at nothing - and the picker's own search is the last fallback, because it
+# filters by name, so where the file sits in the list stops mattering.
+# saf_listed() went with them: it answered "is the name in this dump" for a loop that then tapped blind, and the scroll
+# that replaced it answers the same question about a screen it just proved moved.
+SAF_REVEAL_WHY=""
+saf_scroll_tap() { # $1 = file name, $2 = dump prefix, $3 = max swipes -> 0 when the name was on screen and its tap landed
+  local f=$1 p=$2 max=${3:-12} i=0 pat prev cur
+  pat=$(saf_name_re "$f")
+  if dump_to "${p}_0"; then
+    grep -qE "$pat" "$OUT/${p}_0.xml" && { tapt "${p}_t0" "$pat" && return 0; }
+    prev=$(md5sum < "$OUT/${p}_0.xml" | cut -d' ' -f1)
+  fi
+  while [ "$i" -lt "$max" ]; do
+    adb shell input swipe 540 1600 540 600 250; sleep 1; i=$((i+1))
+    dump_to "${p}_$i" || continue
+    grep -qE "$pat" "$OUT/${p}_$i.xml" && { tapt "${p}_t$i" "$pat" && return 0; continue; }
+    cur=$(md5sum < "$OUT/${p}_$i.xml" | cut -d' ' -f1)
+    if [ "$cur" = "$prev" ]; then
+      SAF_REVEAL_WHY="the picker's list did not scroll (swipe $i left the screen byte-identical, so the surface under the swipe was not the list)"
+      return 1
+    fi
+    prev=$cur
+  done
+  SAF_REVEAL_WHY="the picker's list scrolled through $max swipe(s) without the name appearing"
+  return 1
+}
+saf_search_tap() { # $1 = file name, $2 = dump prefix -> 0 when the picker's search filtered the list to the name and its tap landed
+  local f=$1 p=$2 pat
+  pat=$(saf_name_re "$f")
+  tapt "${p}_s" '^Search$|Search' || { SAF_REVEAL_WHY="the picker offered no search to fall back on"; return 1; }
+  dump_to "${p}_s1" && grep -qE 'android\.widget\.EditText' "$OUT/${p}_s1.xml" \
+    || { SAF_REVEAL_WHY="the picker's search opened no field to type into"; return 1; }
+  txt "$f"; sleep 3; key enter; sleep 3
+  dump_to "${p}_s2" && grep -qE "$pat" "$OUT/${p}_s2.xml" \
+    || { SAF_REVEAL_WHY="the picker's own search for the name found nothing"; return 1; }
+  tapt "${p}_st" "$pat"
+}
+saf_reach() { # $1 = file name, $2 = dump prefix -> 0 when a tap meant to open the file was made; fills SAF_REVEAL_WHY
+  # EVERY STEP'S REASON IS KEPT. The last thing tried is not the most informative thing that happened: a list that never
+  # scrolled and a search that found nothing are different harness facts, and the row has to be able to say both.
+  local f=$1 p=$2 acc=""
+  saf_scroll_tap "$f" "${p}_a" 12 && return 0
+  acc=$SAF_REVEAL_WHY
+  # Recents is not Downloads: the drawer walk stays, and it now ends in the same evidenced scroll instead of five blind
+  # swipes at whatever screen it landed on.
+  tapt "${p}_b" 'Show roots|Open drawer|Navigate up' || true; tapt "${p}_c" '^Downloads$' || true; sleep 1
+  saf_scroll_tap "$f" "${p}_d" 12 && return 0
+  acc="$acc; in Downloads: $SAF_REVEAL_WHY"
+  saf_search_tap "$f" "$p" && return 0
+  SAF_REVEAL_WHY="$acc; search: $SAF_REVEAL_WHY"
+  return 1
+}
 saf_open() { # name [settle]  (file must already be in /sdcard/Download). Returns 1 when the file was never opened.
-  local f=$1 sl=${2:-4} n=0 pat i=0 last
-  # last is assigned on its own line: in one `local a=$1 b="x_${a}"` the expansion happens before a exists, and under
-  # set -u that is an unbound-variable error rather than a name.
-  last="saf_${f}_0"
-  pat=$(saf_name_re "$f"); SAF_REASON=""; SAF_RESET=""
+  local f=$1 sl=${2:-4} i=0
+  SAF_REASON=""; SAF_RESET=""; SAF_REVEAL_WHY=""
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; sleep 2
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
-  while [ $n -lt 12 ]; do last="saf_${f}_$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
-  # The name was never on screen: try the drawer and the Downloads root once before giving up on it.
-  if [ $n -ge 12 ] && ! saf_listed "$f" "$last"; then
-    tapt "saf_${f}_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_${f}_c" '^Downloads$'; n=0
-    while [ $n -lt 5 ]; do last="saf_${f}_d$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
-  fi
+  saf_reach "$f" "saf_${f}_1" || true
   # DID IT OPEN? The editor's own status line is the answer, and the picker never renders one. Without this check a tap
   # that landed on the grid's background leaves the picker up and the next dump measures it.
-  while [ $i -lt 6 ]; do
+  while [ "$i" -lt 6 ]; do
     dump_to "safv_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv_${f}.xml" && { sleep "$sl"; return 0; }
     sleep 1; i=$((i+1))
   done
@@ -394,20 +442,16 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
     adb shell pm clear com.google.android.documentsui >/dev/null 2>&1; SAF_RESET=1; sleep 2
   fi
   fresh; ctrl o; sleep 4
-  n=0; while [ $n -lt 8 ]; do last="saf_${f}_r$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
-  # THE RESET PICKER OPENS AT RECENTS, NOT IN DOWNLOAD. The walk the first attempt has at the top of this function - the
-  # drawer, then the Downloads root - has to happen here too. Without it a picker that the reset made perfectly readable
-  # but that is showing Recents reports NO-SIGNAL, which is the failure the reset exists to remove: the row would say the
-  # picker never showed the file while the file sat one tap away. Its own dump names, so the first attempt's dumps stay on
-  # disk as the evidence for what the reset recovered from.
-  if [ $n -ge 8 ] && ! saf_listed "$f" "$last"; then
-    tapt "saf_${f}_rb" 'Show roots|Open drawer|Navigate up'; tapt "saf_${f}_rc" '^Downloads$'; n=0
-    while [ $n -lt 5 ]; do last="saf_${f}_rd$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
-  fi
-  i=0; while [ $i -lt 6 ]; do
+  # THE RESET PICKER OPENS AT RECENTS, NOT IN DOWNLOAD, so the same reach runs again: the drawer, the Downloads root, the
+  # evidenced scroll, then the picker's search. Without it a picker the reset made perfectly readable but that is showing
+  # Recents reports NO-SIGNAL, which is the failure the reset exists to remove. Its own dumps name, so the first attempt's
+  # dumps stay on disk as the evidence for what the reset recovered from.
+  SAF_REVEAL_WHY=""   # the second attempt's own reason is the one the row reports
+  saf_reach "$f" "saf_${f}_2" || true
+  i=0; while [ "$i" -lt 6 ]; do
     dump_to "safv2_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv2_${f}.xml" && { sleep "$sl"; return 0; }
     sleep 1; i=$((i+1)); done
-  SAF_REASON="the picker never opened $f: no dump showed the file's name being tapped into the editor, and the editor's status line never appeared, so what this row measured after it was the picker and not the app"
+  SAF_REASON="the picker never opened $f: no dump showed the file's name being tapped into the editor, and the editor's status line never appeared, so what this row measured after it was the picker and not the app${SAF_REVEAL_WHY:+ ($SAF_REVEAL_WHY)}"
   return 1
 }
 setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, open a first ssh session so the app saves the target
@@ -816,12 +860,57 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 # land inside Documents/kpproj: open the device root, not Recent, then walk down. A refusal is recorded and every row
 # that needs the folder reports NO-SIGNAL naming it, instead of failing as though the app could not open a project.
 adb shell am force-stop com.google.android.documentsui; fresh; cshift o; sleep 4
-tapt fo_0 'Show roots|Open drawer' || true; sleep 1
-tapt fo_r '^sdk_gphone64_x86_64$|^.*_x86_64$' || true; sleep 1
-tapt fo_a '^Documents$' || true; sleep 1
-tapt fo_b '^kpproj$' || true; sleep 1
-tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1
-tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5
+# THE WALK IS FIVE TAPS AND CHECKED NONE OF THEM. Run 48203995910 redded F03, F09-FIND-FILES, R09-REPLACE, TABS-NINTH
+# and TREE on "Can't use this folder" with the picker sitting at the internal-storage root and Documents visible in its
+# list: one tap missed (the drawer was still open, or the tap hit the wrong row), so kpproj was never entered, and USE
+# THIS FOLDER landed on the root, which Android refuses by design. The refusal was the last tap landing somewhere wrong,
+# not device state surviving fixes. Each step now dumps and requires the node the NEXT step needs, retries that one step
+# once, and names the step it stopped at; USE THIS FOLDER is unreachable unless the breadcrumb shows kpproj, so the
+# refusal can no longer be reached by accident.
+FOLDER_STOP=""
+ck_text() { # $1 = dump; 0 when any node's text or content-desc matches CK_PAT. Anchors are per value, not per line:
+  # a grep over the XML matches inside one long line, so ^Documents$ never holds there and the checkpoint would fail on
+  # a screen that shows exactly Documents.
+  python3 - "$1" "$CK_PAT" <<'PYX'
+import html,re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    for a in ('text','content-desc'):
+        v=re.search(r' %s="([^"]*)"'%a,n)
+        if v and pat.search(html.unescape(v.group(1))): sys.exit(0)
+sys.exit(1)
+PYX
+}
+ck_crumb() { # $1 = dump: the picker's toolbar (top 300px) carries CK_PAT, so that folder is the one actually open
+  python3 - "$1" "$CK_PAT" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' (?:text|content-desc)="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]',n)
+    if t and b and int(b.group(2)) < 300 and pat.search(t.group(1)): sys.exit(0)
+sys.exit(1)
+PYX
+}
+walk_tap() { # $1 = dump prefix, $2 = tap ERE, $3 = the screen this step must reach, $4 = checker, $5 = its pattern
+  local i=0 CK_PAT=$5
+  while [ "$i" -lt 2 ]; do
+    if tapt "${1}_$i" "$2" && dump_to "ck_${1}_$i" && $4 "$OUT/ck_${1}_$i.xml"; then return 0; fi
+    i=$((i+1))
+  done
+  FOLDER_STOP="$3"
+  return 1
+}
+folder_walk() { # the picker walk from Recents to kpproj; 0 when USE THIS FOLDER was tapped, 1 with FOLDER_STOP set
+  FOLDER_STOP=""
+  walk_tap fo_0 'Show roots|Open drawer' 'the roots drawer' ck_text '^sdk_gphone64_x86_64$|_x86_64$' \
+  && walk_tap fo_r '^sdk_gphone64_x86_64$|_x86_64$' 'the device entry' ck_text '^Documents$' \
+  && walk_tap fo_a '^Documents$' 'Documents' ck_text '^kpproj$' \
+  && walk_tap fo_b '^kpproj$' 'kpproj' ck_crumb '^kpproj$' \
+  && { tapt fo_c 'USE THIS FOLDER|Use this folder' || true; sleep 1; tapt fo_d '^ALLOW$|^Allow$' || true; sleep 5; return 0; }
+  return 1
+}
+folder_walk || true
 shot 93-folder; texts s93 >/dev/null
 # POSITIVE EVIDENCE, NOT THE ABSENCE OF A REFUSAL: the project counts as open only when its own files are in the tree.
 # No refusal and no files means the taps missed, which is a harness fact and must not be reported as the app failing.
