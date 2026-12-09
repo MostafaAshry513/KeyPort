@@ -37,7 +37,8 @@ SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_f01_f22.sh")
 INC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "dump.inc.sh")
 
 FUNCS = ["txt", "key", "ctrl", "tap_text", "tapt", "saf_name_re", "saf_scroll_tap", "saf_search_tap",
-         "saf_reach", "saf_open", "ck_text", "ck_crumb", "walk_tap", "folder_walk", "folder_why"]
+         "saf_reach", "chooser_answer", "saf_open", "saf_opened", "saf_open_row", "ck_text", "ck_drawer",
+         "ck_crumb", "edge_drawer", "walk_tap", "folder_walk", "folder_why"]
 
 FAKE = r'''#!/usr/bin/env python3
 # fake adb for picker_selftest: a screen machine, so a tap only moves the screen when the screen really carries that node.
@@ -101,6 +102,16 @@ if argv[:1] == ["shell"]:
         print(int(os.path.getmtime(dev)) if os.path.exists(dev) else "")
         sys.exit(0)
     if head == "uiautomator":
+        # A ZERO-BYTE DUMP IS REPRODUCIBLE HERE. run 48214667094 has 17 of them, all on the first dump after an action, and
+        # the picker code read every one as "the name is not on this screen". fail.json n=k makes the next k dumps write
+        # nothing while still exiting 0, which is exactly the shape the device produces.
+        fj = rd("fail.json", {"n": 0})
+        if fj.get("n", 0) > 0:
+            fj["n"] = fj["n"] - 1
+            wr("fail.json", fj)
+            open(dev, "w").close()
+            print("ERROR: could not dump")
+            sys.exit(0)
         open(dev, "w").write(cur_xml())
         print("UI hierchary dumped to: /sdcard/u.xml")
         sys.exit(0)
@@ -208,8 +219,8 @@ SCREENS = {
     "start":   screen(node("Show roots", 20, 100, 100, 160, desc=True), node("Recent", 200, 400, 800, 460)),
     "drawer":  screen(node("sdk_gphone64_x86_64", 100, 380, 900, 440), node("Downloads", 100, 580, 900, 640),
                       node("Recent", 100, 180, 900, 240)),
-    "root":    screen(node("Documents", 200, 480, 900, 540), node("Download", 200, 680, 900, 740),
-                      node("USE THIS FOLDER", 600, 2180, 1000, 2260)),
+    "root":    screen(node("Files on sdk_gphone64_x86_64", 100, 300, 900, 360), node("Documents", 200, 480, 900, 540),
+                      node("Download", 200, 680, 900, 740), node("USE THIS FOLDER", 600, 2180, 1000, 2260)),
     "docs":    screen(node("kpproj", 200, 480, 900, 540), node("USE THIS FOLDER", 600, 2180, 1000, 2260)),
     "kpproj":  screen(node("kpproj", 60, 120, 500, 190), node("p5.py", 200, 480, 900, 540),
                       node("f.py", 200, 580, 900, 640), node("USE THIS FOLDER", 600, 2180, 1000, 2260)),
@@ -230,10 +241,21 @@ SCREENS = {
     "sfield":  screen(node("", 60, 100, 1020, 200, desc="Search", cls="android.widget.EditText")),
     "sempty":  screen(node("No results", 200, 480, 900, 540)),
     "shit":    screen(node("big12.txt", 200, 480, 900, 540)),
+    # "up" comes FIRST in document order, which is what let one alternation tap it instead of the drawer button
+    "startback": screen(node("Navigate up", 20, 100, 100, 160, desc=True), node("Show roots", 900, 100, 1000, 160, desc=True),
+                        node("Recent", 200, 400, 800, 460)),
+    "back":    screen(node("Recent", 200, 400, 800, 460)),
+    # the system resolver, exactly as it appeared over big12.txt: package="android" and the app is one of three handlers
+    "chooser": '<hierarchy rotation="0"><node index="0" text="" class="android.widget.FrameLayout" package="android" '
+               'bounds="[0,0][1080,2340]">'
+               + node("Open with", 200, 300, 800, 360) + node("Chrome", 200, 480, 900, 540)
+               + node("HTML Viewer", 200, 580, 900, 640) + node("KeyPort", 200, 680, 900, 740)
+               + node("Just once", 200, 1800, 700, 1860) + node("Always", 720, 1800, 1000, 1860)
+               + "</node></hierarchy>",
 }
 
 
-def run_case(tmp, name, body, screens, trans, scroll):
+def run_case(tmp, name, body, screens, trans, scroll, fails=0):
     d = os.path.join(tmp, name)
     os.makedirs(os.path.join(d, "dev"), exist_ok=True)
     os.makedirs(os.path.join(d, "out"), exist_ok=True)
@@ -241,6 +263,7 @@ def run_case(tmp, name, body, screens, trans, scroll):
     json.dump(trans, open(os.path.join(d, "trans.json"), "w"))
     json.dump(scroll, open(os.path.join(d, "scroll.json"), "w"))
     json.dump({"name": "start", "n": 0}, open(os.path.join(d, "screen.json"), "w"))
+    json.dump({"n": fails}, open(os.path.join(d, "fail.json"), "w"))
     open(os.path.join(d, "actions.log"), "w").close()
     env = dict(os.environ)
     env.update({"FAKE_STATE": d, "OUT": os.path.join(d, "out"), "DUMP_ADB": os.path.join(tmp, "adb"),
@@ -292,6 +315,9 @@ def main():
         # scroll map only has to cover the swipes the file code makes.
         walk_body = 'folder_walk; echo "RC=$?"; echo "STOP=${FOLDER_STOP:-}"; FOLDER_OK=0; REF=0; PROJ=0; echo "WHY=$(folder_why)"'
         file_body = 'saf_open big12.txt 0; echo "RC=$?"; echo "REASON=${SAF_REASON:-}"; echo "WHY=${SAF_REVEAL_WHY:-}"'
+        row_body = ('res() { echo "ROW=$1|$3|SAFREASON=${SAF_REASON:-empty}"; }; resn() { echo "ROW=$1|NS|$4"; }; '
+                    'saf_open big12.txt 0; echo "RC=$?"; echo "FAILFLAG=${SAF_OPEN_FAIL:-}"; '
+                    'echo "REASON=${SAF_REASON:-}"; saf_open_row')
 
         cases = []
 
@@ -354,9 +380,70 @@ def main():
             ("no refusal is claimed", "refused" not in field(out, "REASON")),
         ], out, acts))
 
+        # THE DRAWER BUTTON IS ITS OWN PATTERN. "Navigate up" sits first in document order on this screen, so a single
+        # alternation would tap it and the walk would then report a drawer tap that never landed.
+        ere = dict(SCREENS)
+        ere["start"] = SCREENS["startback"]
+        trans_back = [{"screen": "start", "text": "Show roots", "next": "drawer"},
+                      {"screen": "start", "text": "Navigate up", "next": "back"}]
+        out, acts = run_case(tmp, "drawer_ere", walk_body, ere, trans_back + WALK_OK, {})
+        cases.append(("the drawer tap cannot be won by Navigate up", [
+            ("rc 0", field(out, "RC") == "0"),
+            ("the drawer button was the one tapped", "text='Show roots'" in acts),
+            ("up was never tapped", "text='Navigate up'" not in acts),
+        ], out, acts))
+
+        # A PICKER WHOSE DRAWER BUTTON IS NOT IN THE DUMP still opens: the third try is a left-edge swipe.
+        edge_screens = dict(SCREENS)
+        edge_screens["start"] = SCREENS["back"]
+        out, acts = run_case(tmp, "drawer_edge", walk_body, edge_screens, WALK_OK, {"start": {"next": "drawer"}})
+        cases.append(("a drawer with no button on screen opens from the left-edge swipe", [
+            ("rc 0", field(out, "RC") == "0"),
+            ("the swipe came first", "swipe from=start next=drawer" in acts),
+            ("USE THIS FOLDER tapped", acts.count("action=use-this-folder") == 1),
+        ], out, acts))
+
+        # THE CONTROL THE RUN NEEDED: the tap lands, the system chooser comes up, and the script answers it.
+        chooser_trans = [{"screen": "filebot", "text": "big12.txt", "next": "chooser"},
+                         {"screen": "chooser", "text": "KeyPort", "next": "app12", "action": "choose-keyport"}]
+        out, acts = run_case(tmp, "chooser_answered", file_body, SCREENS, chooser_trans, file_scroll)
+        cases.append(("a system Open-with chooser is answered and the file opens", [
+            ("rc 0", field(out, "RC") == "0"),
+            ("KeyPort was chosen", "action=choose-keyport" in acts),
+            ("the row is not told the picker never opened it", "never opened" not in field(out, "REASON")),
+        ], out, acts))
+
+        # AND THE OTHER DIRECTION: the chooser stays up, so the run must red naming the chooser, never report NO-SIGNAL.
+        stuck_chooser = [{"screen": "filebot", "text": "big12.txt", "next": "chooser"}]
+        out, acts = run_case(tmp, "chooser_stuck", row_body, SCREENS, stuck_chooser, file_scroll)
+        cases.append(("a chooser left up reds and names the chooser, and is never NO-SIGNAL", [
+            ("rc 1", field(out, "RC") == "1"),
+            ("the tap was recorded as made", field(out, "FAILFLAG") == "1"),
+            ("the reason names the chooser", "Open-with chooser" in field(out, "REASON")),
+            ("the row is a FAIL", "ROW=R01-SAF-OPEN|0|" in out),
+            ("no leftover picker reason was carried into the row", "SAFREASON=empty" in out),
+        ], out, acts))
+
+        # A ZERO-BYTE DUMP IS A FAILED DUMP. One is recovered by the helper's own retry; a persistent one is named, and it
+        # is never turned into "the name is not on this screen".
+        out, acts = run_case(tmp, "zero_byte_recovered", file_body, SCREENS, file_trans, file_scroll, fails=1)
+        cases.append(("a single zero-byte dump is retried and the open still lands", [
+            ("rc 0", field(out, "RC") == "0"),
+            ("the open landed", "action=open-big12" in acts),
+        ], out, acts))
+
+        out, acts = run_case(tmp, "zero_byte_persists", file_body, SCREENS, file_trans, file_scroll, fails=99)
+        cases.append(("a zero-byte dump that persists is named, not read as an absent file", [
+            ("rc 1", field(out, "RC") == "1"),
+            ("the unread screen is named", "could not be read" in field(out, "REASON")),
+            ("the absent name is not claimed", "never on screen to tap" not in field(out, "REASON")),
+        ], out, acts))
+
         # MUTATION LEG 1: drop the breadcrumb checkpoint. The kpproj case must then tap USE THIS FOLDER on the wrong
         # screen - which is exactly how run 48203995910 got "Can't use this folder".
-        mut = fns.replace('&& dump_to "ck_${1}_$i" && $4 "$OUT/ck_${1}_$i.xml"', '&& dump_to "ck_${1}_$i"')
+        mut = fns.replace('elif $4 "$OUT/ck_${1}_$i.xml"; then return 0', 'elif true; then return 0')
+        if mut == fns:
+            raise SystemExit("picker_selftest: the checkpoint call moved; mutation leg 1 has nothing to break")
         open(os.path.join(tmp, "fns.sh"), "w").write(mut)
         out, acts = run_case(tmp, "mut_no_crumb", walk_body, SCREENS, stuck2, {})
         cases.append(("MUTATION: without the breadcrumb checkpoint the kpproj case taps USE THIS FOLDER", [
@@ -376,6 +463,17 @@ def main():
         out, acts = run_case(tmp, "mut_frozen", file_body, SCREENS, [], {})
         cases.append(("MUTATION: without the identical-dump check the frozen list is no longer named", [
             ("the mutant no longer says it did not scroll", "did not scroll" not in field(out, "WHY")),
+        ], out, acts))
+
+        # MUTATION LEG 3: put "Navigate up" back into the drawer alternation. The drawer case must then tap it.
+        mut3 = fns.replace("walk_tap fo_0 'Show roots|Open drawer' 'the roots drawer' ck_drawer",
+                           "walk_tap fo_0 'Show roots|Open drawer|Navigate up' 'the roots drawer' ck_drawer")
+        if mut3 == fns:
+            raise SystemExit("picker_selftest: the drawer tap moved; mutation leg 3 has nothing to break")
+        open(os.path.join(tmp, "fns.sh"), "w").write(mut3)
+        out, acts = run_case(tmp, "mut_drawer_ere", walk_body, ere, trans_back + WALK_OK, {})
+        cases.append(("MUTATION: with Navigate up in the alternation the drawer case taps up", [
+            ("up was tapped", "text='Navigate up'" in acts),
         ], out, acts))
 
         bad = 0

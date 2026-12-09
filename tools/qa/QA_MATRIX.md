@@ -56,7 +56,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-HOTEXIT, HF2, HF3, MA09 |
 | F21 emulator build, logcat | install, KeyPort tag lines | y | - | - | F21-LOGTAG, F21-ABI |
 | F22 CI and release | every push builds, gate runs | - | - | - | build.yml, qa-gate.yml |
-| R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT |
+| R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT, R01-SAF-OPEN |
 | R01b windowed viewer | Ctrl+G in a 12 MB file | y | - | - | R01B-GOTO, R01B-MODE, R01B-TRUNC, R01B-SCROLL, R01B-FIND, R01B-TAIL, R01B-REFUSED |
 | R02 completion popup, signature | signature bar for len( | y | - | - | F16 (signature row) |
 | R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
@@ -133,7 +133,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F20 hot exit, restore, rotate: 6 ids, 8 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
-- R01a large file policy: 3 ids, 4 emissions
+- R01a large file policy: 4 ids, 7 emissions
 - R01b windowed viewer: 7 ids, 10 emissions
 - R02 completion popup, signature: 1 id, 1 emission
 - R03 tree file operations: 12 ids, 13 emissions
@@ -169,7 +169,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
 - r15a_rows.sh: 11 of 11 ids named
 - r16_rows.sh: 9 of 9 ids named
-- run_f01_f22.sh: 98 of 109 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01a, R04
+- run_f01_f22.sh: 99 of 110 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01a, R04
 - split_rows.sh: 2 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP14, SP15, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
 - term_text_rows.sh: 8 of 8 ids named
 - term_text_selftest.sh: 5 of 5 ids named
@@ -179,5 +179,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 32 scripts emit ids no feature row touches at all (260 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, r12_kotlin_rows.sh, restore_enc_rows.sh, stack_restore_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 43 feature rows naming 261 ids in 365 emissions; the scripts emit 691 ids in 868 emissions, so 430 ids are named by no feature row and are listed by script above.
+Counted at this tree: 43 feature rows naming 262 ids in 368 emissions; the scripts emit 692 ids in 871 emissions, so 430 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
