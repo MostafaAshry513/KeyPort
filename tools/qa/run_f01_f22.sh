@@ -519,7 +519,15 @@ adb shell input tap 400 700; sleep 1; S0=$(status s58a); txt "qq"; sleep 1; text
 Q=$(grep -c '>qq\|qq<\|"qq' "$OUT/s58b.xml" 2>/dev/null)
 C0=${S0##*Col }; C1=${S1##*Col }
 res R01-SAF-12MB "12 MB file opens via SAF in the read-only viewer: the note names the codebase's window, the caret starts at Ln 1 Col 1, and typing qq does not move it" $([ "$T" -gt 0 ] && [ "$WN" -gt 0 ] && [ "$C00" = 1 ] && [ "$C1" = "$C0" ] && echo 1 || echo 0) "tab nodes $T, window-note nodes $WN (NORMAL_MAX_BYTES=${WMB:-unread}), at open '$A0', after the focusing tap '$S0', after qq '$S1' (the editable 2 MB screen moves Col by +2 for the same qq), qq text nodes $Q, text nodes in the dump $TC"
-resm R01-SAF-12MB-TEXT "the first lines of the 12 MB file are drawn on screen" "$([ "$OPEN12" = 1 ] && printf '58-big12.png shows the viewer' || printf '58-big12.png shows the picker, not the viewer: the file never opened, see R01-SAF-12MB'); the dump carries $TC text nodes and none of them is the document's own text, so the picture is the evidence here"
+# THE ROW THAT STANDS BEHIND THE 12 MB CLAIM HAD AN EMPTY EVIDENCE CELL. resm takes four arguments (id, feature, ok,
+# evidence) and this call passed three, so the sentence was written into the ignored slot and the artifact carried a blank
+# cell (run 48203995910). It also reports NO-SIGNAL when the viewer never opened, instead of a MANUAL that reads as "a
+# human looked at it": a picture of the picker is not a picture of the drawn lines.
+if [ "$OPEN12" = 1 ]; then
+  resm R01-SAF-12MB-TEXT "the first lines of the 12 MB file are drawn on screen" 1 "58-big12.png: the top of the text pane should read \"line of text 0\" and the lines below it in order, which is what this row asks; the dump carries $TC text nodes and none of them is the document's own text, so the picture is the evidence here"
+else
+  resn R01-SAF-12MB-TEXT "the first lines of the 12 MB file are drawn on screen" "the 12 MB file never opened, so 58-big12.png shows the picker and nothing about the drawn lines was measured (see R01-SAF-12MB)"
+fi
 
 # F15 markdown preview
 printf '# Title Heading\n\n- item one\n- item two\n\n**bold** text\n' > /tmp/t.md; adb push /tmp/t.md /sdcard/Download/t.md >/dev/null
@@ -1048,11 +1056,11 @@ if [ "$ANRS" -gt 0 ]; then
   fi
 fi
 if [ "$ANRS" -gt 0 ]; then
-  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on" 0 "ANR x$ANRS after ${INJS:-?} of $MONKEY_EVENTS events (seed line: ${SEEDS:-not printed}${ATS:+; crashed at event $ATS}): $ANRWS; trace: ${TRS:-not pulled}"
+  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 0 "ANR x$ANRS after ${INJS:-?} of $MONKEY_EVENTS events (seed line: ${SEEDS:-not printed}${ATS:+; crashed at event $ATS}): $ANRWS; trace: ${TRS:-not pulled}"
 elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ]; then
-  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on" 1 "no ANR of this app across $INJS of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}"
+  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 1 "no ANR of this app across $INJS of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}"
 else
-  resn ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on" "the replay injected ${INJS:-0} of $MONKEY_EVENTS events with no ANR of this app, so the stream never reached the point the defect was seen at (event 618 of 1000); this is not a pass"
+  resn ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" "the replay injected ${INJS:-0} of $MONKEY_EVENTS events with no ANR of this app, so the stream never reached the point the defect was seen at (event 618 of 1000); this is not a pass"
 fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
