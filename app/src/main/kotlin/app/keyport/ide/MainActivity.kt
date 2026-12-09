@@ -3374,9 +3374,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val key = lang.id + "|" + root
         remoteLsp[key]?.let { if (it.isRunning) return it }
         val failed = remoteLspFailedAt[key]
-        if (!explicit && failed != null && System.currentTimeMillis() - failed < remoteLspRetryMs) return null
+        if (!explicit && failed != null && System.currentTimeMillis() - failed < remoteLspRetryMs) {
+            android.util.Log.i("KeyPortLsp", "server: ${lang.bin} skipped, it failed ${(System.currentTimeMillis() - failed) / 1000}s ago (lang=${lang.id} root=$root)")
+            return null
+        }
         val present = runCatching { remoteFs.exec(RemoteLangs.checkCommand(lang)) }.getOrDefault("")
         if (!present.contains("KP_OK")) {
+            // The refusal is a toast, so from a run's logcat it was indistinguishable from a server that started and
+            // then said nothing: r12's launch counter did not move and the log carried no reason. Say why here - the
+            // check's own output, the language, the root it was asked about, and whether this call could have retried.
+            android.util.Log.w("KeyPortLsp", "server: ${lang.bin} not started, the check printed '${present.trim().take(200)}' (lang=${lang.id} root=$root explicit=$explicit)")
             if (explicit || failed == null) runOnUiThread { toast("${lang.bin} is not installed on the server. Install it with: ${lang.install}") }
             remoteLspFailedAt[key] = System.currentTimeMillis()
             return null
@@ -3386,7 +3393,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         c.onDiagnostics = { uri, ds -> onServerDiagnostics(uri, ds) }
         val rootUri = RemoteLangs.fileUri(root)
         c.onDisconnected = { synchronized(lspLock) { lspOpen.removeAll { it.startsWith(rootUri.trimEnd('/') + "/") }; if (remoteLsp[key] === c) remoteLsp.remove(key) } }
-        if (!c.start()) { if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }; remoteLspFailedAt[key] = System.currentTimeMillis(); return null }
+        val startMs = System.currentTimeMillis()
+        if (!c.start()) {
+            android.util.Log.w("KeyPortLsp", "server: ${lang.bin} did not start in ${System.currentTimeMillis() - startMs} ms (lang=${lang.id} root=$root): ${c.lastError?.take(200)}")
+            if (explicit || failed == null) runOnUiThread { toast("${lang.bin} did not start on the server" + (c.lastError?.let { ": " + it.substringAfter("failed with message: ").take(140) } ?: "")) }
+            remoteLspFailedAt[key] = System.currentTimeMillis(); return null
+        }
+        // A start says which binary and root answered, and how long the handshake took: the pid belongs to the far end
+        // of an exec channel this side never sees, so the latency is the local witness that a server is behind the tab.
+        android.util.Log.i("KeyPortLsp", "server: ${lang.bin} started in ${System.currentTimeMillis() - startMs} ms (lang=${lang.id} root=$root)")
         remoteLspFailedAt.remove(key)
         remoteLsp[key] = c
         c
