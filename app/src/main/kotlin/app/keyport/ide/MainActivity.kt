@@ -1448,7 +1448,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         ed.onTouched = { if (focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR }
         ed.onTapped = {
             if (focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR
-            if (focus == Focus.EDITOR && !(ed.tag as? Doc)?.readOnly.let { it == true })
+            // NO DOCUMENT, NO KEYBOARD. A tap on a doc-less editor used to raise the IME even though there was no input
+            // connection behind it, and the IME then took the next Ctrl+V with it: run 48431351208 closed the last tab,
+            // tapped the editor, pressed Ctrl+V and the app never saw the chord (strip empty, buffer empty, the IME
+            // shown 0.3 s before the key). The chord has to reach dispatchKeyEvent for a paste with no tab to work.
+            val d = docs.getOrNull(active)
+            if (focus == Focus.EDITOR && d != null && !d.readOnly)
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0); keyboardUp = true } }
         }
         ed.bracketScope = { docs.getOrNull(active)?.scope }
@@ -4598,6 +4603,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // last document's text was wiped depended on which side of a recomposition the close landed. Run 48426146561
                 // landed the other way: strip empty, no tab behind it, and the editor still drawing 'kpPaste7'.
                 if (it.tag != null || it.text.isNotEmpty()) { it.tag = null; it.setText("") }
+            }
+            // And put the keyboard down with it: an IME left up by the tab that just closed swallows the next chord
+            // (run 48431351208), and there is nothing here for it to type into. The terminal keeps its own keyboard.
+            if (focus != Focus.TERMINAL) {
+                androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+                keyboardUp = false
             }
         }
         editor?.tag = null // force reload of the new active doc
