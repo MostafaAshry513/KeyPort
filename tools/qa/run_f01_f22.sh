@@ -1569,18 +1569,27 @@ tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null;
 # node there is the tab, one lower down would be a tree row.
 P5T=$(python3 - "$OUT/s106.xml" <<'PYX'
 import re,sys
-x=open(sys.argv[1],errors='ignore').read(); n=0
-# the dump is the device's own size (1080 x 2400 here), not 250 px: the strip is the band under the menu bar, 8%-16% of the screen height
-H=int(re.search(r'bounds="\[0,0\]\[\d+,(\d+)\]"',x).group(1)); lo,hi=int(H*0.08),int(H*0.16)
-for m in re.finditer(r'<node\b[^>]*>',x):
-    t=m.group(0)
-    if re.search(r'\b(text|content-desc)="p5\.py"',t):
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
-        if b and lo<=int(b.group(2)) and int(b.group(4))<=hi: n+=1
-print(n)
+x=open(sys.argv[1],errors='ignore').read()
+# THE STRIP IS READ FROM THE DUMP, NOT FROM A NUMBER. 250 px and then 8%-16% of the height were both guesses about where the strip sits,
+# and run 48317012534's s106 has it at [121,147][1080,294] with p5.py at [880,189][960,252] (the 48288980677 run had it 65 px lower): a
+# band that is a fraction of the screen misses it by 3 px. The strip is the scrollable row that starts where the menu bar (the
+# scrollable row holding the 'File' menu) ends; the tab counts when its bounds lie inside that row. No menu bar or no row under it
+# is 'X': the strip was not found, and the row says so instead of counting against a guess.
+def nodes():
+    for m in re.finditer(r'<node\b[^>]*>',x):
+        t=m.group(0); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+        if b: yield t,tuple(map(int,b.groups()))
+def inside(a,o): return o[0]<=a[0] and o[1]<=a[1] and a[2]<=o[2] and a[3]<=o[3]
+rows=[(bb,t) for t,bb in nodes() if 'HorizontalScrollView' in t]
+file_=[bb for t,bb in nodes() if re.search(r'\btext="File"',t)]
+menu=min((bb for bb,t in rows if file_ and inside(file_[0],bb)),key=lambda r:(r[2]-r[0])*(r[3]-r[1]),default=None)
+strip=next((bb for bb,t in rows if menu and bb!=menu and abs(bb[1]-menu[3])<=3),None)
+if not strip: print('X'); sys.exit(0)
+print(sum(1 for t,bb in nodes() if re.search(r'\b(text|content-desc)="p5\.py"',t) and inside(bb,strip)))
 PYX
 )
-folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py tab nodes in the strip ${P5T:-0}, expect 1; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5T:-0}" -ge 1 ] && echo 1 || echo 0) "p5.py nodes inside the strip band (the tab strip band, 8%-16% of the dump height): ${P5T:-0}; all p5.py nodes: ${P5:-0}; see 106-p5-tab.png"
+
+folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && { if [ "$P5T" = X ]; then resn TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" "the tab strip row was not found in s106.xml (no scrollable row starts where the menu bar ends), so no tab could be counted in it; all p5.py nodes: ${P5:-0}; see 106-p5-tab.png"; else res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py tab nodes in the strip ${P5T:-0}, expect 1; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5T:-0}" -ge 1 ] && echo 1 || echo 0) "p5.py nodes inside the tab strip row (the scrollable row that starts where the menu bar ends, from s106.xml): ${P5T:-0}; all p5.py nodes: ${P5:-0}; see 106-p5-tab.png"; fi; }
 folder_gate TREE "touch on a tree file row opens it" && res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "${PY:-0}" -ge 1 ] || [ "${P5:-0}" -ge 2 ] && echo 1 || echo 0) "Python nodes ${PY:-0}, p5.py nodes ${P5:-0}; see 106-p5-tab.png (required)"
 fi
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
