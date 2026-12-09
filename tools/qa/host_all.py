@@ -63,6 +63,14 @@ CHECKS = [
     ('verdicts are not exit statuses', bash(
         'python3 tools/qa/verdict_arg_check.py --self-test\n'
         'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),
+    # THE CHECK EXISTED AND NOTHING RAN IT. emitter_args_check.py reads each script's own emitter definition and reports
+    # every call site that passes fewer arguments than the emitter reads - the class that shipped R01-SAF-12MB-TEXT with a
+    # blank cell in patch 20 and R01B-GOTO and R01B-SCROLL with blank cells in patch 25. It was written for exactly that
+    # and was in no list, so neither red ever reached a gate. It runs here, and it reds until patch 23 clears the two
+    # bracket_rows.sh sites: a known red the host table shows, not a silent one.
+    ('emitter call sites pass the arguments their emitter reads', bash(
+        'python3 tools/qa/emitter_args_check.py --self-test\n'
+        'python3 tools/qa/emitter_args_check.py'), {}),
     ('row population matches what the script declares', bash(
         'python3 tools/qa/row_population_check.py --self-test\n'
         'python3 tools/qa/row_population_check.py --list'), {}),
