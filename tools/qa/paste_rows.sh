@@ -14,6 +14,10 @@
 # could not go red on the bug it exists to catch (run 48393124246). Ctrl+W closes the start document and Ctrl+N opens
 # the tab the row types into, on either build.
 #
+# A DIRTY TAB TAKES TWO Ctrl+W, NOT ONE. MainActivity.closeActive (4529-4535) arms the first close of a dirty document and
+# returns with a toast; Doc.kt:84/88 reset the arm on any edit. Run 48405136806 caught a single-press row on exactly this:
+# "Ctrl+W left 1 untitled tab node(s) and the buffer kpPaste7kpPaste7". Every close here presses again and re-reads the strip.
+#
 # THE CLIPBOARD IS PROVED WITH A DELETION, NOT WITH AN APPEND. Type the token, Ctrl+A, Ctrl+C, Backspace: an empty buffer
 # proves the selection was deleted, and the paste that follows must put the token back exactly. An append needed a caret
 # move to work, and a selection left in place pastes over itself, so both routes could leave the buffer reading the token
@@ -37,6 +41,23 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+tabs_in() { # $1 = dump name already on disk : how many tab-title nodes say untitled
+  grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ci untitled; }
+close_all_tabs() { # $1 = dump name to leave behind : press Ctrl+W until the strip is empty, print the count it last read
+  # THE FIRST CLOSE OF A DIRTY TAB IS ARMED, NOT DONE. MainActivity.closeActive (4529-4535) finds the document dirty with
+  # closeArmed false, sets the arm, toasts "Unsaved changes. Save, or close again to discard." and RETURNS without closing;
+  # Doc.kt:84/88 reset the arm on any edit. So one Ctrl+W on a tab holding typed text leaves the tab exactly where it was,
+  # which is what run 48405136806 measured on the single-press row: "Ctrl+W left 1 untitled tab node(s) and the buffer
+  # kpPaste7kpPaste7", and the doc-less state was never reached. Three presses are safe: with no tab open closeActive
+  # returns on its first line, so an empty strip costs nothing but a dump.
+  local tag=$1 n=99 i
+  for i in 1 2 3; do
+    ctrl w; sleep 2
+    dump_to "$tag" || { printf '?'; return; }
+    n=$(tabs_in "$tag"); n=${n:-0}
+    [ "$n" -eq 0 ] && break
+  done
+  printf '%s' "$n"; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
   # THE BUFFER ITSELF, NOT A SUBSTRING OF THE SCREEN: a precondition written as `texts | grep -c word` is satisfied by
@@ -81,11 +102,13 @@ FTOK="kpPaste7"
 if ! fresh clear; then
   resn F01-LASTTAB-PASTE "$F01P" "the app never reached an editor status line within 30 s of a cleared start (boot.xml), so no tab was ever opened"
 else
-  ctrl w; sleep 2                     # the start document is a tab; closing it is what leaves the editor doc-less
+  # the start document is a tab; closing it is what leaves the editor doc-less. It may be clean or dirty depending on what
+  # ran before this row, so the close presses until the strip is empty and says how many tabs it last saw.
+  S0=$(close_all_tabs s01pre0)
   ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; dump s01n >/dev/null
   NT9=$(texts s01n | grep -ci untitled); BUF9=$(editor_text s01n)
   if [ "${NT9:-0}" -ne 1 ]; then
-    resn F01-LASTTAB-PASTE "$F01P" "Ctrl+N did not leave one untitled tab to type into (untitled tab nodes ${NT9:-?} in s01n, buffer '$BUF9'), so the row never had a document and the clipboard was never set"
+    resn F01-LASTTAB-PASTE "$F01P" "Ctrl+N did not leave one untitled tab to type into (untitled tab nodes ${NT9:-?} in s01n, buffer '$BUF9', and $S0 tab(s) were left after closing the start document), so the row never had a document and the clipboard was never set"
   else
     txt "$FTOK"; sleep 1; dump s01t >/dev/null; BUFT=$(editor_text s01t)
     ctrl a; ctrl c; adb shell input keyevent 67; sleep 1; dump s01d >/dev/null; BUFD=$(editor_text s01d)
@@ -97,9 +120,9 @@ else
     elif [ "$BUFCLIP" != "$FTOK" ]; then
       resn F01-LASTTAB-PASTE "$F01P" "after Ctrl+A, Ctrl+C and Backspace emptied the buffer ('$BUFT' -> ''), Ctrl+V left '$BUFCLIP' (s01c) instead of '$FTOK', so the clipboard was never proved to hold the token"
     else
-      ctrl w; sleep 2; texts s01pre >/dev/null; NTP=$(texts s01pre | grep -ci untitled); BUFP=$(editor_text s01pre); shot 01-docless
+      NTP=$(close_all_tabs s01pre); BUFP=$(editor_text s01pre); shot 01-docless
       if [ "${NTP:-0}" -ne 0 ] || [ -n "$BUFP" ]; then
-        resn F01-LASTTAB-PASTE "$F01P" "Ctrl+W left ${NTP:-?} untitled tab node(s) and the buffer '$BUFP' (s01pre), so the doc-less state was never reached and no paste was attempted"
+        resn F01-LASTTAB-PASTE "$F01P" "Ctrl+W pressed up to three times left ${NTP:-?} untitled tab node(s) and the buffer '$BUFP' (s01pre), so the doc-less state was never reached and no paste was attempted; the app arms the first close of a dirty tab (MainActivity.kt:4529) and discards on the second, so a tab still standing here is a close that never ran"
       else
         # The fix takes its doc-less branch only while the editor holds focus, so the row puts focus there and then
         # re-reads the tab strip: a tap that opened a tab would make the paste an ordinary one.
