@@ -443,7 +443,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
         Cmd("Edit: Cut", "Ctrl+X") { editor?.cutText() },
         Cmd("Edit: Copy", "Ctrl+C") { editor?.copyText() },
-        Cmd("Edit: Paste", "Ctrl+V") { editor?.pasteText() },
+        Cmd("Edit: Paste", "Ctrl+V") { pasteIntoEditor(clipboardText()) },
         Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
         Cmd("Edit: Copy Line Up", "Shift+Alt+Up") { editOp { EditOps.duplicateUp(it) } },
         Cmd("Edit: Insert Line Below", "Ctrl+Enter") { editOp { EditOps.insertLine(it, true) } },
@@ -474,7 +474,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
-        "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { editor?.pasteText() },
+        "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -1861,7 +1861,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (ctrl && !alt && k == KeyEvent.KEYCODE_V && !shift) {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-            if (t.isNotEmpty()) ed.paste(t)
+            if (t.isNotEmpty()) pasteIntoEditor(t)
             return true
         }
         if (ctrl || alt || event.isMetaPressed) return false
@@ -4493,6 +4493,27 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun clipboardText(): String {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         return cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+    }
+
+    /**
+     * Paste lands in a tab. With no tab open the editor refuses input at the door (see the doc-less editor), so a
+     * paste used to go nowhere and say nothing: the clipboard text was dropped in silence. It becomes an untitled
+     * tab holding that text instead, the same way typed characters are adopted (see the ContentChangeEvent
+     * handler), with the caret at the end of what was pasted. Nothing pasted is lost, so no refusal note is due.
+     */
+    private fun pasteIntoEditor(text: String) {
+        if (text.isEmpty()) return
+        if (docs.isEmpty() && focus == Focus.EDITOR) {
+            val lines = text.count { it == '\n' }
+            val col = text.length - (text.lastIndexOf('\n') + 1)
+            docs.add(Doc(null, "untitled.txt", text).also { it.dirty = true; it.caretLine = lines; it.caretCol = col })
+            active = docs.size - 1
+            cursorText = "Ln ${lines + 1}, Col ${col + 1}"
+            crumbs = ""
+            editor?.tag = null
+            return
+        }
+        editor?.pasteText(text)
     }
 
     /** The first tab of a start with nothing to restore: Welcome on every such start unless "Don't show this again" turned it off (showWelcome=false). Closing it never persists anything. */
