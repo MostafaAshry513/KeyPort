@@ -20,7 +20,12 @@ key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 line()  { txt "$1"; key enter; }                                  # type and submit
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
-dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; cat "$OUT/$1.xml"; }
+# THE DUMP IS THE SHARED HELPER, NOT A LOCAL COPY. The copy threw away uiautomator's output and its exit status and then
+# read whatever was on the device, so a failed dump returned the PREVIOUS row's screen (lib/dump.inc.sh records run
+# 47727565939 measuring exactly that). Run 48368408618 read status '' for six rows in a row and 0 Settings-panel nodes
+# from both entry paths, which is the shape an empty or stale dump makes, and nothing here could tell that apart from a
+# product that had stopped drawing.
+. "$(dirname "$0")/lib/dump.inc.sh"
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -51,7 +56,7 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
+  dump "$1" >/dev/null 2>&1
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
@@ -113,11 +118,37 @@ port() { adb shell settings put system user_rotation 0; sleep 2
 adot()  { adb shell input keycombination $SHIFT 29; sleep 0.6; adb shell input keyevent 56; }
 
 imeup_wait() { for i in 1 2 3 4 5 6; do imeup && { echo yes; return; }; sleep 1; done; echo no; }
+# resn is resm under a second name (fling_probe.sh:43): same MANUAL verdict column, evidence prefixed NO-SIGNAL. This
+# script's helper set stops at res/resm, so it carries its own copy rather than borrowing a name that is not there.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+# THE FIXTURE HAS TO PROVE sp.py IS THE DOCUMENT IN FRONT BEFORE ANY ROW TYPES INTO IT. Run 48368408618 typed into a
+# screen where sp.py had never become the active tab: ASP-WARMUP read 'Ln 1, Col 1' - the one-line untitled doc a
+# cleared start opens, which has no language scope so no completion can appear - and the rows after it read no status at
+# all. Nine rows reported that as a feature failure. The proof is the one F20 uses (run_f01_f22.sh:332): the caret has
+# to land where only the 30-line sp.py can put it, with a node naming sp.py on screen and no picker, palette or Welcome
+# overlay in front, and the dump has to have been read at all.
+doc_gate() { # prints nothing when sp.py is the focused document, else the screen that was in front
+  local f="$OUT/docchk.xml" st; st=$(status docchk)
+  if [ ! -s "$f" ]; then echo "the screen could not be read ($(dump_reason))"
+  elif grep -q "Don.t show this again" "$f"; then echo "the Welcome screen is still up"
+  elif grep -qE 'USE THIS FOLDER|Use this folder|No folder open|Enter next|Type text' "$f"; then echo "a folder picker or the palette is in front of the editor"
+  elif ! grep -q 'sp\.py' "$f"; then echo "no tab or tree node on screen names sp.py"
+  elif [ -z "$st" ]; then echo "the editor status bar is absent"
+  elif [ "$(stln docchk)" -le 1 ] 2>/dev/null; then echo "the caret is on line 1 ('$st'), so the document in front is not the 30-line sp.py"
+  fi
+}
+adb shell input keycombination $CTRL 123; sleep 1; texts docchk >/dev/null   # MOVE_END: a one-line doc stays on line 1
+DOCW=$(doc_gate)
 # ASP-WARMUP: control - EOF popup+commit before any Settings visit
 type_dot; sleep 8; shot asp-warmup-before
 adb shell input keyevent 66; sleep 1.2; shot asp-warmup-after; LA=$(status awa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-res ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" $(echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-warmup-before.png asp-warmup-after.png"
+if [ -n "$DOCW" ]; then
+  resn ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-warmup-before.png asp-warmup-after.png"
+else
+  res ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" $(echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-warmup-before.png asp-warmup-after.png"
+fi
 
 # ACCEPT-SETTINGS-POPUP-IMEUP: keyboard UP -> Settings -> Esc: keyboard RESTORED (the ime-restore2 fix) AND
 # the A. popup appears at EOF within 10 s and Enter commits (the flip keeps it alive at EOF with the IME up).
@@ -126,7 +157,11 @@ palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 3
 type_dot; sleep 8; shot asp-imeup-before
 adb shell input keyevent 66; sleep 1.2; shot asp-imeup-after; LA=$(status aia)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-res ACCEPT-SETTINGS-POPUP-IMEUP "IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND A. popup at EOF within 10 s, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imeup-before.png asp-imeup-after.png"
+if [ -n "$DOCW" ]; then
+  resn ACCEPT-SETTINGS-POPUP-IMEUP "IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND A. popup at EOF within 10 s, Enter commits (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-imeup-before.png asp-imeup-after.png"
+else
+  res ACCEPT-SETTINGS-POPUP-IMEUP "IME up ($IME0) -> Settings -> Esc: keyboard restored ($IME1, expect yes) AND A. popup at EOF within 10 s, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imeup-before.png asp-imeup-after.png"
+fi
 
 # ACCEPT-SETTINGS-POPUP-IMEUP-MID: keyboard UP -> Settings -> Esc: restored, then MID-FILE (room below):
 # the A. popup appears within 10 s and Enter commits a member on the clean inserted line.
@@ -135,7 +170,11 @@ palcmd "Settings: Open Settings"; sleep 3; adb shell input keyevent 111; sleep 3
 goto 15; sleep 1; adb shell input keyevent 123; sleep 0.6; key enter; adot; sleep 8; shot asp-mid-before; LB=$(stlnr amb)
 adb shell input keyevent 66; sleep 1.2; shot asp-mid-after; LA=$(status ama)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-res ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored ($IME1, expect yes) AND mid-file A. popup within 10 s (asp-mid-before.png), Enter commits on the new line (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && [ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see asp-mid-before.png asp-mid-after.png"
+if [ -n "$DOCW" ]; then
+  resn ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored ($IME1, expect yes) AND mid-file A. popup within 10 s (asp-mid-before.png), Enter commits on the new line (status '$LA', expect Ln $LB, Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-mid-before.png asp-mid-after.png"
+else
+  res ACCEPT-SETTINGS-POPUP-IMEUP-MID "IME up ($IME0) -> Settings -> Esc: restored ($IME1, expect yes) AND mid-file A. popup within 10 s (asp-mid-before.png), Enter commits on the new line (status '$LA', expect Ln $LB, Col 6)" $([ "$IME0" = yes ] && [ "$IME1" = yes ] && [ -n "$LB" ] && echo "$LA" | grep -q "Ln $LB, Col 6" && echo 1 || echo 0) "see asp-mid-before.png asp-mid-after.png"
+fi
 
 # ACCEPT-SETTINGS-POPUP-IMEDOWN: keyboard DOWN -> Settings -> Esc: stays down AND the popup still appears at EOF.
 adb shell input keyevent 4; sleep 2; IME0=$(imeup && echo yes || echo no)
@@ -143,7 +182,11 @@ palcmd "Settings: Open Settings"; sleep 1; IMEP=$(imeup && echo yes || echo no);
 type_dot; sleep 8; shot asp-imedown-before
 adb shell input keyevent 66; sleep 1.2; shot asp-imedown-after; LA=$(status ada)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-res ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = no ] && [ "$IME1" = no ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imedown-before.png asp-imedown-after.png"
+if [ -n "$DOCW" ]; then
+  resn ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-imedown-before.png asp-imedown-after.png"
+else
+  res ACCEPT-SETTINGS-POPUP-IMEDOWN "IME down ($IME0) -> Settings -> Esc: keyboard stays down ($IME1, expect no; probe while Settings is open: $IMEP, yes would mean the palette path raised it) AND A. popup appears, Enter commits (status '$LA', expect Col 6)" $([ "$IME0" = no ] && [ "$IME1" = no ] && echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-imedown-before.png asp-imedown-after.png"
+fi
 
 # KPINSET-IME (batch4 block, restore ASSERTED on the stack): (a) IME up in landscape, Settings from the palette:
 # panel full, keyboard hidden by design; (b) Esc closes: caret/focus restored AND the keyboard comes back
@@ -160,10 +203,20 @@ STP=$(status kb2p); shot kpinset-ime-port-after
 IMEC=$(imeup && echo yes || echo no)                                         # restore on close, portrait
 land; sleep 3
 STB=$(status kb2x); IME3=$(imeup && echo yes || echo no); shot kpinset-ime-after   # (b) STB recorded-only
-res KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: $IME1, expect yes), Settings from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (portrait status '$STP'; landscape status '$STB' recorded-only), RESTORE ON CLOSE asserted: IME after close portrait=$IMEC landscape=$IME3 (expect yes - it was up when Settings opened, ime-restore2); (c) portrait with Settings open: panel still full (Close settings node: $SETC)" $([ "$IME1" = yes ] && [ "$SETA" -ge 1 ] && [ -n "$STP" ] && [ "$SETC" -ge 1 ] && { [ "$IMEC" = yes ] || [ "$IME3" = yes ]; } && echo 1 || echo 0) "kis.xml kisp.xml kb2p.xml kb2x.xml (IME probes and panel nodes; the frames are judged in KPINSET-IME-VIS)"
+if [ -n "$DOCW" ]; then
+  resn KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: $IME1, expect yes), Settings from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (portrait status '$STP'; landscape status '$STB' recorded-only), RESTORE ON CLOSE asserted: IME after close portrait=$IMEC landscape=$IME3 (expect yes - it was up when Settings opened, ime-restore2); (c) portrait with Settings open: panel still full (Close settings node: $SETC)" 0 "the fixture never got sp.py in front ($DOCW), so there was no editor to restore the keyboard into; (a) IME before: $IME1, Close settings nodes: $SETA, IME after close: $IMEC"
+elif [ "$IME1" != yes ]; then
+  resn KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: $IME1, expect yes), Settings from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (portrait status '$STP'; landscape status '$STB' recorded-only), RESTORE ON CLOSE asserted: IME after close portrait=$IMEC landscape=$IME3 (expect yes - it was up when Settings opened, ime-restore2); (c) portrait with Settings open: panel still full (Close settings node: $SETC)" 0 "the keyboard was not up before Settings opened (IME before: $IME1, Close settings nodes: $SETA), so "restored on close" had nothing to restore; IME after close: $IMEC"
+else
+  res KPINSET-IME "(a) IME up in the editor in landscape (rotation $ROTA, before: $IME1, expect yes), Settings from the palette: panel full (Close settings node: $SETA), keyboard hidden by design ($IME2); (b) Esc: caret and editor focus restored (portrait status '$STP'; landscape status '$STB' recorded-only), RESTORE ON CLOSE asserted: IME after close portrait=$IMEC landscape=$IME3 (expect yes - it was up when Settings opened, ime-restore2); (c) portrait with Settings open: panel still full (Close settings node: $SETC)" $([ "$IME1" = yes ] && [ "$SETA" -ge 1 ] && [ -n "$STP" ] && [ "$SETC" -ge 1 ] && { [ "$IMEC" = yes ] || [ "$IME3" = yes ]; } && echo 1 || echo 0) "kis.xml kisp.xml kb2p.xml kb2x.xml (IME probes and panel nodes; the frames are judged in KPINSET-IME-VIS)"
+fi
 # KPINSET-IME-VIS: the frame half of KPINSET-IME. Split out so the hard row above keeps a PASS that only its
 # probes earned and the picture judgement shows up as MANUAL instead of riding inside that PASS.
-resm KPINSET-IME-VIS "(a) kpinset-ime-before.png: editor with the IME up in landscape; (b) kpinset-ime-after.png: no stale blank band left where the keyboard was, and kpinset-ime-port-after.png still draws sp.py; (c) kpinset-ime-settings.png / kpinset-ime-port.png: the Settings panel is full and the editor stays visible beside it (judged)" 1 "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-port-after.png kpinset-ime-after.png"
+if [ -n "$DOCW" ]; then
+  resn KPINSET-IME-VIS "(a) kpinset-ime-before.png: editor with the IME up in landscape; (b) kpinset-ime-after.png: no stale blank band left where the keyboard was, and kpinset-ime-port-after.png still draws sp.py; (c) kpinset-ime-settings.png / kpinset-ime-port.png: the Settings panel is full and the editor stays visible beside it (judged)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; the frames show that screen, not this row's subject"
+else
+  resm KPINSET-IME-VIS "(a) kpinset-ime-before.png: editor with the IME up in landscape; (b) kpinset-ime-after.png: no stale blank band left where the keyboard was, and kpinset-ime-port-after.png still draws sp.py; (c) kpinset-ime-settings.png / kpinset-ime-port.png: the Settings panel is full and the editor stays visible beside it (judged)" 1 "see kpinset-ime-before.png kpinset-ime-settings.png kpinset-ime-port.png kpinset-ime-port-after.png kpinset-ime-after.png"
+fi
 port; sleep 2
 
 # OVERLAP with tools/qa/ts_settings_popup.sh TSS-ESC-TAB: same mechanism, different server. Here the
@@ -177,32 +230,60 @@ adb shell input tap 400 600; sleep 2
 type_dot; sleep 8; shot guardesc-before; LB=$(stlnr geb)
 adb shell input keyevent 111; sleep 1; SM=$(status gem)
 adb shell input keyevent 66; sleep 1.2; LA=$(status gea)
-res ASP-ESC-GUARD "A. -> wait -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see guardesc-before.png"
+if [ -n "$DOCW" ]; then
+  resn ASP-ESC-GUARD "A. -> wait -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see guardesc-before.png"
+else
+  res ASP-ESC-GUARD "A. -> wait -> Esc: popup closed, A. line untouched, caret unchanged (status '$SM', expect Ln $LB, Col 3) -> Enter: plain newline (status '$LA', expect Ln $((LB+1)), Col 1)" $(echo "$SM" | grep -q "Ln $LB, Col 3" && echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && echo 1 || echo 0) "see guardesc-before.png"
+fi
 
 # ASP-TAB-GUARD: the Tab accept-guard once on the stack: A.zz (no matches) -> Tab inserts indent, commits nothing.
 type_dot; key z; key z; sleep 4; shot guardtab-before; LB=$(stlnr gtb)
 adb shell input keyevent 61; sleep 1.2; shot guardtab-after; LA=$(status gta)
-res ASP-TAB-GUARD "A.zz -> wait -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see guardtab-before.png guardtab-after.png"
+if [ -n "$DOCW" ]; then
+  resn ASP-TAB-GUARD "A.zz -> wait -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see guardtab-before.png guardtab-after.png"
+else
+  res ASP-TAB-GUARD "A.zz -> wait -> Tab: inserts indent, commits nothing (status '$LA', expect Ln $LB, Col 6-12), the A.zz line keeps its zz" $(echo "$LA" | grep -qE "Ln $LB, Col ([6-9]|1[0-2])" && echo 1 || echo 0) "see guardtab-before.png guardtab-after.png"
+fi
 
 # ASP-FILE: the saved file proves the four commits landed (WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)
 ctrl s; sleep 3
 PYN1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYN2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYN=$(( ${PYN1:-0} + ${PYN2:-0} ))
-res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" $([ "$PYN" = 4 ] && echo 1 || echo 0) "tail of sp.py"
+if [ -n "$DOCW" ]; then
+  resn ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: tail of sp.py"
+else
+  res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" $([ "$PYN" = 4 ] && echo 1 || echo 0) "tail of sp.py"
+fi
 
 # SETTINGS-IME-TERM (QA pre-review of ime-restore2): the TERMINAL owns focus with the IME up -> Settings -> Esc:
 # the keyboard is restored to the TERMINAL, so typing lands in it and NOT in the open file.
 ST0=$(stlnr tia0)                                                       # editor status BEFORE the terminal opens (the terminal panel hides the status bar)
 adb shell input keycombination $CTRL 68; sleep 3                       # Ctrl+` opens/focuses the terminal
 adb shell input tap 400 1300; sleep 2; IMT0=$(imeup_wait); shot term-ime-before
-adb shell input tap 60 915; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml); shot term-ime-settings   # rail Settings icon: the palette shortcut is swallowed by the terminal (run 47205749504 typed the command into the shell)
+# THE RAIL ICON IS FOUND IN THE DUMP, NOT GUESSED. This was `input tap 60 915`, one run's pixel: a tap that misses
+# leaves the terminal focused and the panel unopened, and everything after it measures a Settings panel that was never
+# there. The palette is tried first - TERMCHORD-P proves in this same run that the chord opens it from the terminal
+# without leaking into the shell - and the rail is the fallback, matched by its own label.
+palcmd "Settings: Open Settings"; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml)
+if [ "${TSET:-0}" -lt 1 ]; then tapt rs '(?i)settings'; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml); fi
+shot term-ime-settings
 adb shell input keyevent 111; sleep 1; IMT1=$(imeup_wait)
 txt "zqx"; sleep 1.5; shot term-ime-after
 adb shell input keycombination $CTRL 68; sleep 2                       # back to the editor
 ST1=$(stlnr tia1)
 adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
 ZQ=$(adb shell grep -c zqx /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
-res SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings opened (Close settings nodes: $TSET, expect 1+) -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0)" $([ "$IMT0" = yes ] && [ "$IMT1" = yes ] && [ "${TSET:-0}" -ge 1 ] && [ -n "$ST0" ] && [ "$ST0" = "$ST1" ] && [ "${ZQ:-0}" = 0 ] && echo 1 || echo 0) "see term-ime-before.png term-ime-after.png (the frame is judged in SETTINGS-IME-TERM-VIS)"
+if [ -n "$DOCW" ]; then
+  resn SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings opened (Close settings nodes: $TSET, expect 1+) -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0)" 0 "the fixture never got sp.py in front ($DOCW), so the editor half of this row measured nothing; terminal IME before: $IMT0, after: $IMT1, zqx lines in sp.py: ${ZQ:-0}"
+elif [ -z "${TSET:-}" ] || [ "${TSET:-0}" -lt 1 ]; then
+  resn SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings opened (Close settings nodes: $TSET, expect 1+) -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0)" 0 "the Settings panel was not in the dump after it was asked for (Close settings nodes: ${TSET:-none}), so there was no panel to close and no restore to measure; terminal IME before: $IMT0, after: $IMT1; dump: $(dump_reason)"
+else
+  res SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings opened (Close settings nodes: $TSET, expect 1+) -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0)" $([ "$IMT0" = yes ] && [ "$IMT1" = yes ] && [ "${TSET:-0}" -ge 1 ] && [ -n "$ST0" ] && [ "$ST0" = "$ST1" ] && [ "${ZQ:-0}" = 0 ] && echo 1 || echo 0) "see term-ime-before.png term-ime-after.png (the frame is judged in SETTINGS-IME-TERM-VIS)"
+fi
 # SETTINGS-IME-TERM-VIS: the frame half of SETTINGS-IME-TERM (the zqx echo is a picture, not a read).
-resm SETTINGS-IME-TERM-VIS "frame term-ime-after.png: the typed zqx is echoed in the TERMINAL and the terminal is the focused pane, the editor is unchanged (judged)" 1 "term-ime-after.png"
+if [ -n "$DOCW" ]; then
+  resn SETTINGS-IME-TERM-VIS "frame term-ime-after.png: the typed zqx is echoed in the TERMINAL and the terminal is the focused pane, the editor is unchanged (judged)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; the frames show that screen, not this row's subject"
+else
+  resm SETTINGS-IME-TERM-VIS "frame term-ime-after.png: the typed zqx is echoed in the TERMINAL and the terminal is the focused pane, the editor is unchanged (judged)" 1 "term-ime-after.png"
+fi
 
 kill $LCPID 2>/dev/null; cat "$OUT/results.md"
