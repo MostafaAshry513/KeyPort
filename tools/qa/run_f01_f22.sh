@@ -485,6 +485,16 @@ print(max(0, d.count(b'\n') - 1))
 PYW
 }
 WMB=$(window_mb); WLINES=""; [ -n "$WMB" ] && WLINES=$(window_lines "$WMB" /tmp/big12.txt)
+# EXPERIMENT, THIS COMMIT ONLY: THE PICKER IS CLEARED BEFORE THE FIRST OPEN, NOT ONLY AFTER A FAILURE. Run 48203995910
+# left DocumentsUI in a state where the first picker row of the run already could not read it, and a reset that fires on
+# failure spends that row's screen discovering what a clear at the start would have prevented. Once per run, and only on
+# a device this run owns: on hardware the picker is the user's own app with their own state (ro.kernel.qemu is 1 on the
+# emulator and unset on hardware, the same test the failure path uses). Said on stdout, next to the run's other facts,
+# rather than inside results.md, because it is a fact about how the run was set up and not a row's reading.
+if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then
+  adb shell pm clear com.google.android.documentsui >/dev/null 2>&1
+  echo "Picker pre-reset: DocumentsUI data was cleared once before the first open, so every picker row in this run starts from a clean picker rather than from whatever the previous row left."
+fi
 saf_open big2.txt 8; shot 57-big2; T=$(texts s57 | grep -c 'big2.txt'); LM=$(texts s57 | grep -c 'light mode')
 adb shell input tap 400 700; sleep 1; S0=$(status s57a); txt "qq"; sleep 1; S1=$(status s57b)
 C0=${S0##*Col }; C1=${S1##*Col }
