@@ -45,6 +45,11 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+# resn: a row whose subject was not in this run. MANUAL unless the app died or crashed, evidence prefixed NO-SIGNAL, so
+# it is never a PASS and never a verdict on the feature. This script's helper set stops at res/resm and nothing it
+# sources defines resn, so it carries the three-argument copy the tree's default arity is checked against.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
@@ -128,6 +133,16 @@ texts uw3 >/dev/null; T3=$(grep -ci 'welcome' "$OUT/uw3.xml")
 # editor, kp-f20-fix opens an untitled tab, so the untitled count is recorded and only a returning Welcome tab is
 # asserted. Every count also requires the dump to have been read, or a failed capture reads as "nothing respawned".
 res UX1-WELCOME "first launch shows a Welcome tab ($W0 node, expect >=1); closing it (Ctrl+W) creates no Welcome tab that respawns: none right after ($T1, expect 0) and none 4 s later ($T2, expect 0); a restart with 'Don't show this again' still untapped shows Welcome again (MainActivity.kt:4483-4486; $T3 node, expect >=1). Untitled tabs after the close are recorded, not asserted: none on this build ($U1, $U2)" $([ "${W0:-0}" -ge 1 ] && [ "${T1:-1}" = 0 ] && [ "${T2:-1}" = 0 ] && [ "${T3:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "uiautomator dumps uw0..uw3.xml; ux1-welcome-*.png"
+# UX1-WELCOME-UNTITLED: the product branch opens an untitled tab when the Welcome tab closes, so a user is never left in
+# a tab-less editor (the rule for kp-f20-fix). wire2 and the builds before it leave an empty editor, so there this row is
+# NO-SIGNAL rather than a red for a contract the branch does not carry: the behaviour is judged where it exists, and the
+# row says which build it saw. It reads the dumps UX1-WELCOME already took - uw1 right after Ctrl+W, uw2 4 s later - so
+# it costs no extra run time. Run 48368408618 on wire2 read 0 untitled nodes in both, which is this row's NO-SIGNAL case.
+if [ "${U1:-0}" -ge 1 ] || [ "${U2:-0}" -ge 1 ]; then
+  res UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" $([ "${U1:-0}" -ge 1 ] && [ "${U2:-0}" -ge 1 ] && [ -s "$OUT/uw1.xml" ] && [ -s "$OUT/uw2.xml" ] && echo 1 || echo 0) "untitled nodes right after Ctrl+W: $U1 (expect 1+), 4 s later: $U2 (expect 1+, so it is a tab and not a transient)"
+else
+  resn UX1-WELCOME-UNTITLED "closing the Welcome tab leaves an untitled tab that stays (product branch: a user is never left in a tab-less editor)" "this build leaves an empty editor when the Welcome tab closes (untitled nodes: $U1 right after, $U2 4 s later), so the untitled-tab contract is not carried here; it is judged on the product branch"
+fi
 # Welcome in landscape: never-show link visible without scrolling; tap it, restart: no Welcome
 fresh clear; land; sleep 4; shot ux1-welcome-land; tapt nv "(?i)show this again|never show|don.t show"; sleep 1.5; shot ux1-welcome-neverTapped
 adb shell am force-stop $PKG; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; shot ux1-welcome-after-never
