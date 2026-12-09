@@ -449,7 +449,14 @@ jobs:
           # the same from before the opener, and the null case where the caret is inside a pair. jumpTarget had no test
           # before them, which is how the one-column miss reached a device row instead of a unit red. Classes unchanged at
           # 81: BracketToolsTest already existed.
-          EXPECTED_TESTS = 496   # +3: jumpTarget's round trip, its mirror, and its null case
+          # 500 IS 496 PLUS THE FOUR METHODS THAT PIN THE FIND CAP: the floor a capped search reports, the exact-at-cap
+          # case where the count is a total and not a floor, the caret landing inside a capped result, and a 1 MB
+          # one-character search finishing inside the deadline. They are the unit half of the find-bar ANR fix, and the
+          # classes stay at 81 because FindAuditTest already existed. The number is measured, not derived: build
+          # 48235061937 on 8edef0e reported tests_reported=500 in 81 classes with 0 failing, and its own CENSUS.txt
+          # carries tests_expected=496 with detail "tests reported 500 of 496" - this constant going stale on the first
+          # tree that carried the four methods, which is the check doing its job.
+          EXPECTED_TESTS = 500   # +4: the find cap's floor, its exact-at-cap case, the caret inside a capped result, the 1 MB budget
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose
