@@ -182,15 +182,23 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
   # crash by the time they run, which is the defect this row exists to remove.
   dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
   if [ ! -e "$OUT/anr-capture/.done" ]; then
-    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "no crash or ANR of $PKG was seen in this run, so there was nothing to capture"
+    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "no crash or ANR of $PKG was seen in this run, so there was nothing to capture; $nstext"
     return
   fi
   local n=${ANR_TRACE_N:-0}
+  # A CLEAN TRACE ON A RUN THAT NEVER REACHED ITS TRIGGER IS NOT EVIDENCE THE ANR IS GONE. Run 48237489497's ANR-TRACE
+  # passed with "no crash or ANR was seen" while every R01B row was NO-SIGNAL because the 12 MB tab never opened - the run
+  # that would have produced the ANR never got there. The run's NO-SIGNAL count and ids go in the cell, so a clean trace
+  # cannot be quoted without what did not run standing next to it.
+  local ns nsids nstext
+  ns=$(grep -c "NO-SIGNAL:" "$OUT/results.md" 2>/dev/null || true); ns=${ns:-0}
+  nsids=$(grep -oE '^\| [A-Za-z0-9_.-]+ \|[^|]*\| [A-Z]+ \| NO-SIGNAL:' "$OUT/results.md" 2>/dev/null | awk '{print $2}' | tr '\n' ' ' | sed 's/ *$//')
+  nstext="this run reports $ns NO-SIGNAL row(s)${nsids:+ ($nsids)}, so a clean trace is only as good as the rows that reached the trigger"
   ANRROW=1
   if [ "$n" -gt 0 ]; then
-    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "captured $n file(s) from /data/anr into anr-capture/ at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}, that row's window began at ${WIN_AT:-unknown}): $(ls "$OUT/anr-capture" | grep -v '^\.done$' | tr '\n' ' ')"
+    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "captured $n file(s) from /data/anr into anr-capture/ at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}, that row's window began at ${WIN_AT:-unknown}): $(ls "$OUT/anr-capture" | grep -v '^\.done$' | tr '\n' ' '); $nstext"
   else
-    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 0 "the pull of /data/anr came back empty at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}), so this run has no trace for the ANR it recorded - the pull needs root, and this row does not read the ALL or ANR-REPLAY baseline"
+    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 0 "the pull of /data/anr came back empty at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}), so this run has no trace for the ANR it recorded - the pull needs root, and this row does not read the ALL or ANR-REPLAY baseline; $nstext"
   fi
   ANRROW=0
 }
@@ -911,28 +919,39 @@ dl notes.rb 'puts 1\n'
 saf_open notes.rb 4; PRE3=0; dismiss_welcome s98pre || PRE3=1; sleep 2; texts s98 >/dev/null
 NG=$(grep -c "no grammar for .rb" "$OUT/s98.xml")
 res F13-NOGRAMMAR "a file with no grammar names its extension in the status bar (no grammar for .rb)" $([ "$PRE3" = 0 ] && [ "$NG" -gt 0 ] && echo 1 || echo 0) "$([ "$PRE3" = 0 ] || echo "$OVERLAY_UP; ")nodes: $NG"
+f14_why() { # prints why the F14 rows cannot judge, or nothing when the editor is known to hold f.py
+  # THE REASON THE OPEN FAILED COMES FIRST. The first version of this guard checked only the name, so when saf_open itself
+  # failed - run 48237489497, where the verify dump died with no output at all - the row said "the verify dump was never
+  # asked for the filename" and threw the real reason in SAF_REASON away. That is the empty-reason shape one layer up.
+  # It prints instead of emitting, so each row below keeps its own call site and the emission census still counts three.
+  if [ -n "${SAF_REASON:-}" ]; then printf '%s' "the open of f.py never landed: $SAF_REASON"; return 0; fi
+  if [ -n "${SAF12:-}" ]; then printf '%s' "$SAF12"; return 0; fi
+  if [ "${SAF_NAMED:-0}" != 1 ]; then printf '%s' "the open is not tied to f.py: ${SAF_NAME_WHY:-the verify dump never carried the file name}"; return 0; fi
+  return 1
+}
 # F14 hover / definition / rename on f.py (caret on hello at line 3)
 saf_open f.py 4; adb shell input tap 400 700; sleep 1; ctrl g; txt "3"; key enter; sleep 1; markl; adb shell input keycombination $ALT 36; sleep 10; shot 82-hover
 H=$(texts s82 | grep -c 'Esc closes')
 # THE HOVER ROW IS ON THE SAME OPEN AS THE OTHER TWO, and it was the one that passed. Run 48225957126's s83 shows the editor
 # holding notes.rb while these three rows believed it held f.py, so a green hover here was green about a file the row never
 # named. Same guard, same reason: the row says which file it measured or it does not judge.
-if [ "${SAF_NAMED:-0}" != 1 ]; then
-  resn F14-HOVER "Alt+H hover shows documentation bar" "the open is not tied to f.py: ${SAF_NAME_WHY:-the verify dump was never asked for the filename}; hover nodes: $H, measured on a file this row cannot name (s82.xml)"
+F14W=$(f14_why); SAF_REASON=""    # captured once: all three rows share this one open, so they share its reason
+if [ -n "$F14W" ]; then
+  resn F14-HOVER "Alt+H hover shows documentation bar" "$F14W, so the row does not judge a file it cannot name (hover nodes: $H, s82.xml)"
 else
   res F14-HOVER "Alt+H hover shows documentation bar" $([ "$H" -gt 0 ] && echo 1 || echo 0) "hover nodes: $H (f.py was named in the verify dump; s82.xml)"
 fi
 key esc; adb shell input keyevent 142; sleep 6; S=$(status s83); shot 83-def; ok=0; echo "$S" | grep -q "Ln 1," && ok=1
 # WHICH FILE IS ON SCREEN IS PART OF THE SETUP, NOT A DETAIL. Without it a wrong open and an off-by-one in the jump are
 # the same evidence, and run 48225957126's "Ln 2, Col 1" could not be read either way.
-if [ "${SAF_NAMED:-0}" != 1 ]; then
-  resn F14-DEFINITION "F12 go to definition jumps from call (line 3) to def (line 1)" "the open is not tied to f.py: ${SAF_NAME_WHY:-the verify dump was never asked for the filename}; the status line after F12 reads '${S:-none}' and belongs to a file this row cannot name (s83.xml)"
+if [ -n "$F14W" ]; then
+  resn F14-DEFINITION "F12 go to definition jumps from call (line 3) to def (line 1)" "$F14W, so the row does not judge a file it cannot name (the status line reads '${S:-none}', s83.xml)"
 else
   res F14-DEFINITION "F12 go to definition jumps from call (line 3) to def (line 1)" $ok "from Ln 3, F12 left the status line at '${S:-none}'; f.py was named in the verify dump and the screen is s83.xml"
 fi
 adb shell input keyevent 132; sleep 2; texts s84pre >/dev/null; RDLG=$(grep -cE 'Rename|rename' "$OUT/s84pre.xml")
-if [ "${SAF_NAMED:-0}" != 1 ]; then
-  resn F14-RENAME "F2 rename symbol renames def and call (greet appears)" "the open is not tied to f.py: ${SAF_NAME_WHY:-the verify dump was never asked for the filename}"
+if [ -n "$F14W" ]; then
+  resn F14-RENAME "F2 rename symbol renames def and call (greet appears)" "$F14W, so the row does not judge a file it cannot name"
 elif [ "${RDLG:-0}" -eq 0 ]; then
   # A RENAME THAT NEVER OPENED ITS DIALOG IS NOT A RENAME THAT DID NOTHING. The row counted 'greet' nodes after typing
   # into whatever was on screen, so "the dialog never appeared" and "the symbol was not renamed" were one FAIL.
@@ -1043,7 +1062,7 @@ saf_open big12.txt 10; SAF12="$SAF_REASON"; PRE92=0; dismiss_welcome s92pre || P
 if [ "$PRE92" != 0 ]; then
   resn R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000" "$OVERLAY_UP was up, so the chord was typed into it; counted in s92.xml: $BG 'line of text 49xx/50xx' nodes"
 else
-  resm R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000 (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" "s92.xml carries $BG 'line of text 49xx/50xx' nodes and the file's own text is not in this dump at all (see R01-SAF-12MB-TEXT), so the jump is judged from 92-big12-goto.png"
+  resm R01B-GOTO "12 MB viewer: Ctrl+G 5000 shows lines around 5000 (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" 0 "s92.xml carries $BG 'line of text 49xx/50xx' nodes and the file's own text is not in this dump at all (see R01-SAF-12MB-TEXT), so the jump is judged from 92-big12-goto.png"
 fi
 # Which mode is this tab in? LargeOpen cuts a file over the light threshold to the first VIEW_BYTES, read-only, and the
 # status bar is where that is visible: "read-only". Every large-file row below asserts it first.
@@ -1072,7 +1091,7 @@ else
   # decision was VB against VA - the same defect F18-BRACKET's comment describes fixing one block above. And the numbers
   # themselves are not in the dump: a 12 MB viewer's dump carries no 'line of text N' nodes, so the rise is a screenshot
   # judgement, the same one R01-SAF-12MB-TEXT already is.
-  resm R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" "the screen changed after two swipes (before $H0, after $H1), so the gesture reached the surface; 'line of text N' nodes before ${VB:-none}, after ${VA:-none} - the dump does not carry them, so the rise is judged from 92b-big12-scroll.png"
+  resm R01B-SCROLL "12 MB viewer scrolls: the highest visible line number rises (MANUAL, the picture is the evidence: a 12 MB viewer's dump carries no document text)" 0 "the screen changed after two swipes (before $H0, after $H1), so the gesture reached the surface; 'line of text N' nodes before ${VB:-none}, after ${VA:-none} - the dump does not carry them, so the rise is judged from 92b-big12-scroll.png"
 fi
 # THE FIND BAR ON A TRUNCATED TAB HAS TO ANSWER. Run 48225957126 recorded "ANR in app.keyport.ide ... Waited 5000ms for
 # KeyEvent(SPACE)" between R01B-SCROLL and R01B-FIND, while this tab's find bar was being typed into: one keystroke ran a
