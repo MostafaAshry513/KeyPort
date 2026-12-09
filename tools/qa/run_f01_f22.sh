@@ -103,11 +103,18 @@ for i, v in enumerate(t):
 print("")
 PYX
 }
+folder_why() { # the reason the project is not open, WITHOUT emitting a row; prints nothing when it is open
+  # The tree rows below have a second fact to report (the file is not in the tree) and still owe exactly one row per id,
+  # so they take the diagnosis from here and write it into their own row. A gate that both answers and emits cannot be
+  # composed with another finding without producing two rows for one id - which is what run 48192680555 did.
+  [ "$FOLDER_OK" = 1 ] && return 0
+  # The two ways a row can measure nothing are different findings: the OS refused the folder, or the picker never got
+  # there. A single "not open" would send the next reader to the app for a tap that missed.
+  if [ "${REF:-0}" -gt 0 ]; then printf 'the picker refused the folder (Can'"'"'t use this folder)'; else printf 'the picker never reached the project and no refusal appeared either, so the taps missed'; fi
+}
 folder_gate() { # $1 = row id, $2 = feature : 0 when the project is open, else NO-SIGNAL naming which way it failed, 1
   [ "$FOLDER_OK" = 1 ] && return 0
-  # The two ways this row can measure nothing are different findings: the OS refused the folder, or the picker never
-  # got there. A single "not open" would send the next reader to the app for a tap that missed.
-  if [ "${REF:-0}" -gt 0 ]; then why="the picker refused the folder (Can't use this folder)"; else why="the picker never reached the project and no refusal appeared either, so the taps missed"; fi
+  local why; why=$(folder_why)
   resn "$1" "$2" "the project never opened, so nothing below was measured - $why (refusal nodes: ${REF:-0}, project files in the tree: ${PROJ:-0}, see 93-folder.png)"
   return 1
 }
@@ -867,10 +874,13 @@ fresh; adb shell input tap 400 600; sleep 1; for i in 1 2 3 4 5 6 7 8; do ctrl n
 TREE_ROW=0
 for _t in 1 2; do texts tp_a >/dev/null; TREE_ROW=$(grep -c 'text="p5.py"' "$OUT/tp_a.xml" 2>/dev/null || true); [ "${TREE_ROW:-0}" -ge 1 ] && break; ctrl b; sleep 2; done
 if [ ! -s "$OUT/tp_a.xml" ] || [ "${TREE_ROW:-0}" -lt 1 ]; then
-  folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab"
-  folder_gate TREE "touch on a tree file row opens it"
-  resn TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap and the tab strip was not measured; see 105-many-tabs.png"
-  resn TREE "touch on a tree file row opens it" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap; see 105-many-tabs.png"
+  # ONE ROW PER ID, WHATEVER THE PATH. These two ids used to be emitted twice when the project was not open as well:
+  # once by the folder gate and once here, with two different reasons in the same run, so a reader counting rows got a
+  # population that matched no script (run 48192680555: 115 emissions, 113 unique ids). The gate's diagnosis is folded
+  # into the single row instead of being written as a row of its own.
+  FW=$(folder_why)
+  resn TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap and the tab strip was not measured$([ -n "$FW" ] && printf '; the project never opened either - %s' "$FW"); see 105-many-tabs.png"
+  resn TREE "touch on a tree file row opens it" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap$([ -n "$FW" ] && printf '; the project never opened either - %s' "$FW"); see 105-many-tabs.png"
 else
 tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml || true); PY=$(grep -c "Python" $OUT/s106.xml || true)
 folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py nodes ${P5:-0}, expect 2 = tree + tab; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5:-0}" -ge 2 ] && echo 1 || echo 0) "see 106-p5-tab.png"
