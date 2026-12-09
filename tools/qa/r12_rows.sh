@@ -111,17 +111,20 @@ fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $
     BOOT_ROWS=1
     local postmark; postmark=$(welcome_marker post1) && PREW=1 || PREW=0
     PREL=$(grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/post1.xml" 2>/dev/null | head -1)
-    # What this row can prove is that the start document is gone. Whether the editor then holds a real document is a
-    # different claim, and this row never opens one: after a cleared start on a build without the untitled tab there is
-    # nothing to find, which is why the same row read PASS on one run and FAIL on the next with the app unchanged
-    # (48363730508 'Ln 1, Col 1' vs 48372199307 'none'). That claim is UX1-WELCOME-UNTITLED's, judged on the product
-    # branch where the contract lives; here an empty editor is NO-SIGNAL and its state goes in the evidence.
+    # THE MARKER IS THIS ROW'S CLAIM, AND ITS ABSENCE IS THE PROOF. What this row can prove is that the start document is
+    # gone; whether the editor then holds a real document is a different claim, and this row never opens one. The two used
+    # to be welded together, which is why the same row read PASS on one run and FAIL on the next with the app unchanged
+    # (48363730508 'Ln 1, Col 1' vs 48372199307 'none'), and the fix for that was to read the missing status line as
+    # NO-SIGNAL. That went one step too far: a fresh dump carrying none of the three markers proves the stated claim
+    # whether or not a document is open, and a build that closes its last tab to a doc-less editor (F01-LASTTAB-REFUSE)
+    # reaches this branch with the claim proven and was still reporting nothing. The editor's own state stays in the
+    # evidence, and UX1-WELCOME-UNTITLED keeps the document claim on the product branch.
     if [ "$PREW" != 0 ]; then
       res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "close_welcome_tab closed it with Ctrl+W, but a fresh dump after it (post1.xml) still carries a start-document marker (marker now: ${postmark:-none})"
     elif [ -n "$PREL" ]; then
       res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 1 "close_welcome_tab closed it with Ctrl+W; a fresh dump after it (post1.xml) carries no start-document marker (marker now: ${postmark:-none}) and its status line reads '$PREL'"
     else
-      resn WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 0 "close_welcome_tab closed it with Ctrl+W and no start-document marker remains, but the editor holds no document at all (no status line in post1.xml), so this build leaves a tab-less editor: the document claim is judged by UX1-WELCOME-UNTITLED on the product branch"
+      res WELCOME-TAB 'the app start document (the Welcome tab) closes and leaves no start-document marker on screen' 1 "close_welcome_tab closed it with Ctrl+W and a fresh dump after it (post1.xml) carries none of the three start-document markers (marker now: ${postmark:-none}); the editor holds no document and so has no status line, which is the tab-less state this build leaves and UX1-WELCOME-UNTITLED's claim, not this row's"
     fi
     res BOOT 'app reached an editor status line within 30 s of start' $([ -n "$BOOT_LINE" ] && echo 1 || echo 0) "the status line '${BOOT_LINE:-none}' was in boot.xml after ${BOOT_SECS:-?} s of the 30 s budget; this is the first leg of the run, later legs repeat the wait without writing another row"
   fi
