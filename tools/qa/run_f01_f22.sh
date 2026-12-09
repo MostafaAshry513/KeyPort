@@ -1224,6 +1224,7 @@ fi
 # clear it, so run 48276783549's 92c-find.png reads "lline of text 9000, no matches" and the caret stayed on Ln 1. The
 # row typed into a bar that was not empty. Esc closes it, Ctrl+F opens a fresh one, and a bar that still holds the old
 # character is reported as a setup fact (NO-SIGNAL), not as a find that failed.
+VFPRE=$(status s92cpre); VFPLN=$(printf '%s' "$VFPRE" | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1)
 key esc; sleep 1; ctrl f; sleep 2; txt "line of text 9000"; key enter; sleep 3; shot 92c-big12-find; texts s92c >/dev/null
 VFBAR=$(grep -o 'text="[^"]*line of text 9000[^"]*"' "$OUT/s92c.xml" | head -1 | sed 's/^text="//;s/"$//')
 # THE NODE COUNT OF THE QUERY IS NOT A MEASUREMENT OF THE FIND. The find bar's own text field holds 'line of text 9000',
@@ -1232,10 +1233,11 @@ VFBAR=$(grep -o 'text="[^"]*line of text 9000[^"]*"' "$OUT/s92c.xml" | head -1 |
 # is the only thing on this screen that separates "the find worked" from "the query is in the field", so that is what the
 # row asserts now.
 VFST=$(status s92c); VFLN=$(printf '%s' "$VFST" | grep -oE 'Ln [0-9]+' | grep -oE '[0-9]+' | head -1)
+VFWANT=$(awk -v from="${VFPLN:-1}" -v q="line of text 9000" 'BEGIN{n=0} {n++; if(n>=from && index($0,q)){print n; exit}}' /tmp/big12.txt)
 if printf '%s' "$VFBAR" | grep -q 'lline of text'; then
   resn R01B-FIND "12 MB viewer find: Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" "the find bar still held an earlier character when the query was typed (bar reads '$VFBAR', 92c-big12-find.png), so the query searched was not the one the row names"
 else
-res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded window): Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" $([ "${VFLN:-0}" = 9000 ] && echo 1 || echo 0) "status after the find: '${VFST:-none}' (want Ln 9000); the find bar holds the query too, which is why a node count of it proved nothing; see 92c-big12-find.png"
+res R01B-FIND "12 MB viewer find (read-only tab, inside the loaded window): Ctrl+F 'line of text 9000' and Enter put the caret on line 9000" $([ "${VFLN:-0}" = "$VFWANT" ] && echo 1 || echo 0) "status after the find: '${VFST:-none}' (want Ln $VFWANT: the first line at or after the caret line ${VFPLN:-1} whose text contains the query; fixture line i is 'line of text <i-1>', so 'line of text 9000' is Ln 9001, and Ln 1 means the find did not move); the find bar holds the query too, which is why a node count of it proved nothing; see 92c-big12-find.png"
 fi
 # R01b tail: Ctrl+End must reach the last line of the file (399999)
 adb shell input keycombination $CTRL 123; sleep 3; shot 92d-big12-end; texts s92d >/dev/null
@@ -1534,15 +1536,17 @@ tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null;
 P5T=$(python3 - "$OUT/s106.xml" <<'PYX'
 import re,sys
 x=open(sys.argv[1],errors='ignore').read(); n=0
+# the dump is the device's own size (1080 x 2400 here), not 250 px: the strip is the band under the menu bar, 8%-16% of the screen height
+H=int(re.search(r'bounds="\[0,0\]\[\d+,(\d+)\]"',x).group(1)); lo,hi=int(H*0.08),int(H*0.16)
 for m in re.finditer(r'<node\b[^>]*>',x):
     t=m.group(0)
     if re.search(r'\b(text|content-desc)="p5\.py"',t):
         b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
-        if b and int(b.group(2))<250: n+=1
+        if b and lo<=int(b.group(2)) and int(b.group(4))<=hi: n+=1
 print(n)
 PYX
 )
-folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py tab nodes in the strip ${P5T:-0}, expect 1; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5T:-0}" -ge 1 ] && echo 1 || echo 0) "p5.py nodes with their top edge under 250 px (the tab strip): ${P5T:-0}; all p5.py nodes: ${P5:-0}; see 106-p5-tab.png"
+folder_gate TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" && res TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab (p5.py tab nodes in the strip ${P5T:-0}, expect 1; untitled nodes visible before: $U8; the tree row was on screen before the tap: ${TREE_ROW:-0})" $([ "${P5T:-0}" -ge 1 ] && echo 1 || echo 0) "p5.py nodes inside the strip band (the tab strip band, 8%-16% of the dump height): ${P5T:-0}; all p5.py nodes: ${P5:-0}; see 106-p5-tab.png"
 folder_gate TREE "touch on a tree file row opens it" && res TREE "touch on a tree file row opens it (v0.28.5): Python status or p5.py tab after tap" $([ "${PY:-0}" -ge 1 ] || [ "${P5:-0}" -ge 2 ] && echo 1 || echo 0) "Python nodes ${PY:-0}, p5.py nodes ${P5:-0}; see 106-p5-tab.png (required)"
 fi
 ctrl n; sleep 2; shot 107-newtab-scrolled; texts s107 >/dev/null; NT=$(grep -c "untitled.txt" $OUT/s107.xml); NTL=$(grep -c "p5.py" $OUT/s107.xml)
