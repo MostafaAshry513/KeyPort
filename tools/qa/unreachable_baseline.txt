@@ -11,13 +11,10 @@ fold_mc_rows.sh
 ime_dbg.sh
 lib_cell.sh
 preview_scale.sh
-pty_resize_rows.sh
 qa_touch_land.sh
 qa_touch_port.sh
 r11a_hunk_control_rows.sh
 r11a_hunk_rows.sh
-stack_restore_rows.sh
-term_chords_rows.sh
 term_probe_rows.sh
 viewer_fit.sh
 # Found the moment the reachability check stopped counting comments as invocations. Each of these
@@ -26,7 +23,6 @@ viewer_fit.sh
 # comes off in the commit that wires the script into a workflow.
 f13_grammar_rows.sh
 popup_themes.sh
-ux1_rows.sh
 # The terminal-text pair, recorded when the reachability check first saw them. term_text_control_rows.sh is a
 # hand-dispatch wrapper: it exists for qa-multi.yml, which takes a script name and no environment at all, so a mutated
 # build's dispatch can carry EXPECT=notext - nothing invokes it and nothing should, because qa-control-builds.yml
