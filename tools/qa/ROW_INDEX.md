@@ -62,7 +62,8 @@ when it is stale.
 | ACCEPT-ZZ | accept_rows.sh | 210 | asserting | - | - |
 | AF-FIRSTOPEN | r03_tab_rows.sh | 149 | asserting | - | - |
 | AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 195 | asserting | - | - |
-| ALL | run_f01_f22.sh | 884 | asserting | - | P5 |
+| ALL | run_f01_f22.sh | 914 | asserting | - | ANR_PRE |
+| ALL | run_f01_f22.sh | 916 | asserting | - | ANR_PRE |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 175 | asserting | - | BD3 |
 | AR-CARET-LAND | arabic_ime_rows.sh | 161 | asserting | - | ARX |
 | AR-FIXTURE | arabic_ime_rows.sh | 149 | asserting | - | ARDEV |
