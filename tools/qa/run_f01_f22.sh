@@ -59,6 +59,7 @@ res() { # id feature ok evidence
   # count is zero because nothing was read. The cost of this guard is the other direction: a row that dumps for evidence
   # and then judges from a log line also reports NO-SIGNAL when that dump failed. That is the safe direction - NO-SIGNAL
   # is never a PASS - and the evidence cell names the dump, so the reason is never a guess.
+  if [ -n "${SAF_REASON:-}" ]; then resn "$1" "$2" "$SAF_REASON"; SAF_REASON=""; return; fi
   local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
   if ! dump_last_ok; then
     resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
@@ -334,13 +335,40 @@ adb shell input keycombination $CTRL 31; sleep 1; resm R05-CTRLC "Ctrl+C in shel
 # ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
-saf_open() { # name  (file must already be in /sdcard/Download); v4.6: kills a stale picker, scrolls the picker to find the file
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$1 >/dev/null 2>&1; sleep 2
+# THE PICKER IS A SUBJECT TOO, AND saf_open USED TO GIVE UP SILENTLY. When DocumentsUI listed the folder in grid view
+# without the file in it, every caller carried on and measured the picker: run 48183201799 redded seven rows on a screen
+# that was not the app (92-big12-goto.png shows the grid - broken.kt, broken.json, p5.py, saf_test.txt - with big12.txt
+# nowhere and the editor behind it). A tap that misses is not a product finding, so saf_open now answers: it returns 1
+# with SAF_REASON naming what it could not do, res() turns that into NO-SIGNAL for the row, and the failure is reported
+# once (SAF_REASON is cleared when it is used, and at the start of every open).
+SAF_REASON=""
+saf_name_re() { # the file name as an ERE that cannot match inside a longer name: "test.txt" must not match "saf_test.txt"
+  printf '(^|[^A-Za-z0-9_.])%s([^A-Za-z0-9_.]|$)' "$(printf '%s' "$1" | sed 's/[][\.^$*+?(){}|]/\\&/g')"; }
+saf_listed() { # $1 = file name, $2 = dump name -> 0 when that picker dump carries the name anywhere
+  dump_to "$2" || return 2
+  grep -qF "$1" "$OUT/$2.xml"; }
+saf_open() { # name [settle]  (file must already be in /sdcard/Download). Returns 1 when the file was never opened.
+  local f=$1 sl=${2:-4} n=0 pat i=0 last
+  # last is assigned on its own line: in one `local a=$1 b="x_${a}"` the expansion happens before a exists, and under
+  # set -u that is an unbound-variable error rather than a name.
+  last="saf_${f}_0"
+  pat=$(saf_name_re "$f"); SAF_REASON=""
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; sleep 2
   adb shell am force-stop com.google.android.documentsui; fresh; ctrl o; sleep 4
-  local n=0 ok=0
-  while [ $n -lt 12 ]; do tapt "saf_${1}_$n" "^$1\$" && { ok=1; break; }; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
-  if [ $ok = 0 ]; then tapt "saf_$1_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_$1_c" '^Downloads$'; n=0; while [ $n -lt 5 ]; do tapt "saf_${1}_d$n" "^$1\$" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done; fi
-  sleep ${2:-4}
+  while [ $n -lt 12 ]; do last="saf_${f}_$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  # The name was never on screen: try the drawer and the Downloads root once before giving up on it.
+  if [ $n -ge 12 ] && ! saf_listed "$f" "$last"; then
+    tapt "saf_${f}_b" 'Show roots|Open drawer|Navigate up'; tapt "saf_${f}_c" '^Downloads$'; n=0
+    while [ $n -lt 5 ]; do last="saf_${f}_d$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  fi
+  # DID IT OPEN? The editor's own status line is the answer, and the picker never renders one. Without this check a tap
+  # that landed on the grid's background leaves the picker up and the next dump measures it.
+  while [ $i -lt 6 ]; do
+    dump_to "safv_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv_${f}.xml" && { sleep "$sl"; return 0; }
+    sleep 1; i=$((i+1))
+  done
+  SAF_REASON="the picker never opened $f: no dump showed the file's name being tapped into the editor, and the editor's status line never appeared, so what this row measured after it was the picker and not the app"
+  return 1
 }
 setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, open a first ssh session so the app saves the target
   fresh; ctrl j; sleep 2; line "key"; sleep 5
@@ -377,9 +405,22 @@ saf_open big2.txt 8; shot 57-big2; T=$(texts s57 | grep -c 'big2.txt'); LM=$(tex
 adb shell input tap 400 700; sleep 1; S0=$(status s57a); txt "qq"; sleep 1; S1=$(status s57b)
 C0=${S0##*Col }; C1=${S1##*Col }
 res R01-SAF-2MB "2 MB file opens via SAF in light mode and stays editable (status shows light mode, Col +2 after typing qq; the huge text node is not in the dump)" $([ "$T" -gt 0 ] && [ "$LM" -gt 0 ] && [ -n "$C0" ] && [ "$C1" = "$((C0+2))" ] && echo 1 || echo 0) "tab nodes $T, light-mode nodes $LM, before '$S0' after '$S1'"
-saf_open big12.txt 10; shot 58-big12; T=$(texts s58 | grep -c 'big12.txt'); F=$(texts s58 | grep -c 'line of text 0')
-adb shell input tap 400 700; sleep 1; txt "qq"; sleep 1; texts s58b >/dev/null; Q=$(grep -c '>qq\|qq<\|"qq' $OUT/s58b.xml)
-res R01-SAF-12MB "12 MB file opens via SAF read-only (first lines shown, qq not inserted)" $([ "$F" -gt 0 ] && [ "$Q" = 0 ] && echo 1 || echo 0) "tab nodes $T, first-line nodes $F, qq nodes $Q"
+# THE ROW CANNOT READ THE DOCUMENT TEXT, SO IT DOES NOT CLAIM TO. Run 48183201799 redded this row on "first-line nodes 0":
+# the viewer was up (the tab and the note were in the dump), and the document's own text node was not - a 1 MB text node is
+# not something uiautomator hands back, which is why R01-SAF-2MB already reads the status line instead of the text. So the
+# row asserts what the instrument can see: the read-only viewer, the note naming the codebase's own window, the caret at the
+# top, and the caret NOT moving when qq is typed. That last one is a discriminator, not a formality: the same two keystrokes
+# move Col by 2 on the editable 2 MB screen in the row above, so "Col unchanged" separates read-only from editable in this
+# run. The document's content is asserted by R01B-GOTO/SCROLL/TAIL/FIND, which read Ln/Col as the viewer scrolls; the drawn
+# pixels are a MANUAL row over the screenshot, because only a person can read a picture.
+OPEN12=0; saf_open big12.txt 10 && OPEN12=1; shot 58-big12
+T=$(texts s58 | grep -c 'big12.txt'); TC=$(grep -c 'text="[^"]' "$OUT/s58.xml" 2>/dev/null)
+WN=0; [ -n "$WMB" ] && WN=$(texts s58 | grep -cF "read-only, first $WMB of")
+S0=$(status s58); adb shell input tap 400 700; sleep 1; txt "qq"; sleep 1; texts s58b >/dev/null; S1=$(status s58b)
+Q=$(grep -c '>qq\|qq<\|"qq' "$OUT/s58b.xml" 2>/dev/null)
+C0=${S0##*Col }; C1=${S1##*Col }
+res R01-SAF-12MB "12 MB file opens via SAF in the read-only viewer: the note names the codebase's window, the caret is at Ln 1 Col 1, and typing qq does not move it" $([ "$T" -gt 0 ] && [ "$WN" -gt 0 ] && [ "$C0" = 1 ] && [ "$C1" = "$C0" ] && echo 1 || echo 0) "tab nodes $T, window-note nodes $WN (NORMAL_MAX_BYTES=${WMB:-unread}), status before '$S0' after '$S1' (the editable 2 MB screen moves Col by +2 for the same qq), qq text nodes $Q, text nodes in the dump $TC"
+resm R01-SAF-12MB-TEXT "the first lines of the 12 MB file are drawn on screen" "$([ "$OPEN12" = 1 ] && printf '58-big12.png shows the viewer' || printf '58-big12.png shows the picker, not the viewer: the file never opened, see R01-SAF-12MB'); the dump carries $TC text nodes and none of them is the document's own text, so the picture is the evidence here"
 
 # F15 markdown preview
 printf '# Title Heading\n\n- item one\n- item two\n\n**bold** text\n' > /tmp/t.md; adb push /tmp/t.md /sdcard/Download/t.md >/dev/null

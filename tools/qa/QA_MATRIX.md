@@ -50,7 +50,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-HOTEXIT, HF2, HF3, MA09 |
 | F21 emulator build, logcat | install, KeyPort tag lines | y | - | - | F21-LOGTAG, F21-ABI |
 | F22 CI and release | every push builds, gate runs | - | - | - | build.yml, qa-gate.yml |
-| R01a large file policy | 2 MB light mode, 12 MB read-only | y | - | - | R01-SAF-2MB, R01-SAF-12MB |
+| R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT |
 | R01b windowed viewer | Ctrl+G in a 12 MB file | y | - | - | R01B-GOTO, R01B-MODE, R01B-TRUNC, R01B-SCROLL, R01B-FIND, R01B-TAIL, R01B-REFUSED |
 | R02 completion popup, signature | signature bar for len( | y | - | - | F16 (signature row) |
 | R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
@@ -127,7 +127,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F20 hot exit, restore, rotate: 6 ids, 8 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
-- R01a large file policy: 2 ids, 2 emissions
+- R01a large file policy: 3 ids, 3 emissions
 - R01b windowed viewer: 7 ids, 10 emissions
 - R02 completion popup, signature: 1 id, 1 emission
 - R03 tree file operations: 12 ids, 13 emissions
@@ -149,5 +149,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
-Counted at this tree: 43 feature rows, 288 ids named, 360 emissions. Per-id is coverage; per-emission is how many rows ran.
+Counted at this tree: 43 feature rows, 289 ids named, 361 emissions. Per-id is coverage; per-emission is how many rows ran.
 <!-- END ROW COUNTS -->
