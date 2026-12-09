@@ -64,6 +64,9 @@ when it is stale.
 | AF-FIRSTOPEN-EXPLAIN | r03_tab_rows.sh | 195 | asserting | - | - |
 | ALL | run_f01_f22.sh | 924 | asserting | - | ANR_PRE |
 | ALL | run_f01_f22.sh | 926 | asserting | - | ANR_PRE |
+| ANR-REPLAY | run_f01_f22.sh | 952 | asserting | - | ANR_PRE2 |
+| ANR-REPLAY | run_f01_f22.sh | 954 | asserting | - | INJS |
+| ANR-REPLAY | run_f01_f22.sh | 956 | manual | - | INJS |
 | AR-BACKSPACE-LAND | arabic_ime_rows.sh | 175 | asserting | - | BD3 |
 | AR-CARET-LAND | arabic_ime_rows.sh | 161 | asserting | - | ARX |
 | AR-FIXTURE | arabic_ime_rows.sh | 149 | asserting | - | ARDEV |

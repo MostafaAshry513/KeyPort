@@ -925,6 +925,36 @@ if [ "$ANRN" -gt 0 ]; then
 else
   res ALL "monkey $MONKEY_EVENTS random events" $ok "no crash, no new ANR; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 fi; shot 18-after-monkey
+# ANR-REPLAY: the seed the defect was seen on, replayed on purpose. Run 48192680555 ANR'd at event 618 of 1000 on seed
+# 1796819447468 with a 12 MB read-only tab open, and monkey prints its seed, so the same stream replays with -s. THE
+# VERDICT CAN GO RED: a new ANR of this app is a FAIL and quotes what Android was waiting on. A replay that injects all
+# 1000 events with no ANR is a PASS, because that is the property the row asserts - the app survives the stream it did
+# not survive before. A replay that stops short for any other reason is NO-SIGNAL: the stream never reached the point
+# under test. Non-recurrence on its own is not a fix and this row does not treat it as one - it says the seed did not
+# reach the block, which is a fact about this run, not about the code path.
+ANR_SEED=1796819447468
+ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
+fresh; adb shell monkey -p $PKG -s $ANR_SEED --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1
+adb logcat -d -v threadtime > "$OUT/logcat-seed.txt" 2>/dev/null || true
+ANR_P2=$(grep -c "ANR in $PKG" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_PRE2:-0} ))
+INJS=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
+SEEDS=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
+ATS=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
+TRS=""; ANRWS=""
+if [ "$ANRS" -gt 0 ]; then
+  ANRWS=$(grep -m1 "ANR in $PKG" "$OUT/logcat-seed.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
+  if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then
+    adb root >/dev/null 2>&1; sleep 2; mkdir -p "$OUT/anr-seed"; adb pull /data/anr/. "$OUT/anr-seed" >/dev/null 2>&1 || true
+    TRS=$(ls "$OUT/anr-seed" 2>/dev/null | tr '\n' ' ')
+  fi
+fi
+if [ "$ANRS" -gt 0 ]; then
+  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on" 0 "ANR x$ANRS after ${INJS:-?} of $MONKEY_EVENTS events (seed line: ${SEEDS:-not printed}${ATS:+; crashed at event $ATS}): $ANRWS; trace: ${TRS:-not pulled}"
+elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ]; then
+  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on" 1 "no ANR of this app across $INJS of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}"
+else
+  resn ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on" "the replay injected ${INJS:-0} of $MONKEY_EVENTS events with no ANR of this app, so the stream never reached the point the defect was seen at (event 618 of 1000); this is not a pass"
+fi
 
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a

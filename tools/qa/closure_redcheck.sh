@@ -145,6 +145,19 @@ drift '[ "$NG" -gt 0 ]'
 NG=1; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line correct build" PASS $ok
 NG=0; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line mutated (bare Plain text)" FAIL $ok
 
+echo "ANR-REPLAY - mutation: the block on a key the app does not handle comes back. The observation is the one run"
+echo "  48192680555 measured on build 55433e9: an ANR of this app at event 618 of 1000 on seed 1796819447468"
+drift 'if [ "$ANRS" -gt 0 ]; then'
+drift 'elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ]; then'
+# The row's three arms, in the order the row decides them. NO-SIGNAL is the third arm and is not a verdict, so it is
+# guarded by the drift above rather than counted here: a leg that can only pass would be the very defect this file exists
+# to catch.
+replay() { if [ "$1" -gt 0 ]; then echo FAIL; elif [ "$2" -ge 1000 ]; then echo PASS; else echo NOSIGNAL; fi; }
+ok=$([ "$(replay 0 1000)" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY correct build (1000 events)" PASS $ok
+ok=$([ "$(replay 1 618)" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY mutated (ANR at event 618)" FAIL $ok
+ok=$([ "$(replay 0 618)" = NOSIGNAL ] && echo 1 || echo 0); row "ANR-REPLAY short replay is no signal" PASS $ok
+
+
 echo
 if [ "$fail" = 0 ]; then echo "REDCHECK OK: $n assertions flipped as required"; else echo "REDCHECK FAILED"; fi
 exit $fail
