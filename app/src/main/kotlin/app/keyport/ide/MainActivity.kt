@@ -1488,9 +1488,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val t = ed.text.toString()
                     android.util.Log.i("KeyPortLsp", "orphan: adopting ${t.length} chars typed with no tab open")
                     val cl = ed.cursor.leftLine; val cc = ed.cursor.leftColumn
+                    f20d("adopt-before len=${t.length}")
                     docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true; it.caretLine = cl; it.caretCol = cc })
                     active = docs.size - 1
                     editor?.tag = null
+                    f20d("adopt-after")
                 }
             }
             scheduleGitMarks(ed)
@@ -1524,12 +1526,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // A doc-less editor is emptied here, so text typed into it is adopted as a tab on its ContentChange event first (see there).
             if (doc == null && (ed.tag != null || ed.isEditable)) {
                 // No file open: an empty, read-only editor (Ctrl+N or opening a file starts a tab).
+                f20d("nodoc-clear edLen=${ed.text.length}")
                 ed.tag = null
                 ed.setText("")
                 ed.isEditable = false
                 if (ed === editor) cursorText = ""
             }
             if (doc != null && ed.tag !== doc) {
+                f20d("rebind doc=${doc.name}/${System.identityHashCode(doc)} docLen=${doc.content.length} edLen=${ed.text.length}")
                 ed.tag = doc
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
@@ -1827,6 +1831,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     /** Tap on a file tab: same as switching with the keyboard, and the editor takes focus. */
+    private fun f20d(what: String) {
+        android.util.Log.i("KeyPortLsp", "F20DIAG $what t=${android.os.SystemClock.uptimeMillis()} docs=${docs.size} active=$active tabs=[" + docs.joinToString(",") { "${it.name}/${System.identityHashCode(it)}:len=${it.content.length},w=${it.isWelcome},d=${it.dirty}" } + "] edLen=${editor?.text?.length} edTag=${editor?.tag?.let { System.identityHashCode(it) }} editable=${editor?.isEditable} focus=$focus")
+    }
+
     private fun selectTab(i: Int) {
         if (i !in docs.indices) return
         if (i != active) {
@@ -1838,6 +1846,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     /** Tap on a tab's close button: switch to it first so the close path (dirty guard included) runs as for Ctrl+W. */
     private fun closeTab(i: Int) {
+        f20d("closeTab($i)")
         if (i !in docs.indices) return
         if (i != active) selectTab(i)
         closeActive()
@@ -4499,6 +4508,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun closeWelcomeTabs() {
+        f20d("closeWelcomeTabs")
         var i = docs.indexOfFirst { it.isWelcome && !it.dirty }
         while (i >= 0) { if (i != active) active = i; closeActive(); i = docs.indexOfFirst { it.isWelcome && !it.dirty } }
     }
@@ -4539,6 +4549,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     private fun closeActive() {
+        f20d("closeActive")
         val doc = docs.getOrNull(active) ?: return
         if (doc.dirty && !doc.closeArmed) {
             doc.closeArmed = true
