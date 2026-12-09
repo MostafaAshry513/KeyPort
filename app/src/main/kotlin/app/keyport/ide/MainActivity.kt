@@ -4497,8 +4497,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     /** The first tab of a start with nothing to restore: Welcome on every such start unless "Don't show this again" turned it off (showWelcome=false). Closing it never persists anything. */
     private fun startDoc() {
-        if (showWelcomeOn) newDoc(true)
-        // Otherwise nothing opens: an empty editor, like any editor with no files.
+        // Welcome when it is on, otherwise an empty untitled tab: an editor with no tab behind it took the first
+        // characters of typing and lost them (F20DIAG, run 48340840561), so a start never leaves it that way.
+        newDoc(showWelcomeOn)
     }
 
     private var doclessNoteAt = 0L
@@ -4514,6 +4515,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun closeWelcomeTabs() {
         var i = docs.indexOfFirst { it.isWelcome && !it.dirty }
         while (i >= 0) { if (i != active) active = i; closeActive(); i = docs.indexOfFirst { it.isWelcome && !it.dirty } }
+        // "Don't show this again" must not strand the user in a tab-less editor: the next thing they do is type.
+        if (docs.isEmpty()) newDoc(false)
     }
 
     private fun persistSettingsFile() { runCatching { settingsFile.writeText(settingsFromPrefs().toJson()) } }
