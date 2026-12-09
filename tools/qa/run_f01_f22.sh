@@ -499,6 +499,36 @@ else
 fi
 
 
+# THE WITH-TAB TWINS OF THE TWO F20 ROWS ABOVE. Run 48317012534's s15pre is an editor that holds focus and is EMPTY (Ln 1, Col 1, no tab
+# strip) after "fresh clear; tap; txt keep", while logcat says "KeyPortLsp: orphan: adopting 1 chars typed with no tab open" at each
+# of the two rows: of four typed characters one was adopted and the buffer shows none, and with no tab there is nothing for a rotation
+# or a hot exit to keep. The originals stay as they are (NO-SIGNAL is the right thing for them to say), and these twins open a tab with
+# Ctrl+N first, so a red here is rotate-resume / hot exit and a green here with the originals NO-SIGNAL isolates the no-tab typing.
+# The verdicts are functions so the CTL rows can be fed evidence that is wrong and must come out 0.
+f20tab_rotate_ok() { printf '%s' "$1" | grep -q 'Col 5' && echo 1 || echo 0; }   # $1 status after the resume
+f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }                  # $1 nodes holding the text after the restart
+fresh clear; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
+texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && KTW="the Welcome screen could not be dismissed"
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 3; shot 15t-landscape; adb shell settings put system user_rotation 0; sleep 3
+adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; ST=$(status s16t); shot 16t-resumed
+if [ -n "$KTW" ]; then
+  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the editor was not reached before the rotation (s15tpre): $KTW; so the resume had nothing to keep; status after resume $ST"
+else
+  res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(f20tab_rotate_ok "$ST") "$ST (the word was in the buffer before rotating, s15tpre.xml)"
+fi
+res F20-ROTATE-RESUME-TAB-CTL "the F20-ROTATE-RESUME-TAB verdict refuses a lost cursor and a wrong column" $([ "$(f20tab_rotate_ok 'Ln 1, Col 1')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 6')" = 0 ] && [ "$(f20tab_rotate_ok '')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 5')" = 1 ] && echo 1 || echo 0) "Col 1 -> 0, Col 6 -> 0, none -> 0, Col 5 -> 1"
+fresh clear; WD4=0; dismiss_welcome s17tw || WD4=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
+texts s17tpre >/dev/null; HTX=$(edit_reached s17tpre unsaved_text 13); [ "$WD4" = 1 ] && HTX="the Welcome screen could not be dismissed"
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; ST2=$(status s17t); shot 17t-hotexit
+HTN=$(texts s17tt | grep -c unsaved_text)
+if [ -n "$HTX" ]; then
+  resn F20-HOTEXIT-TAB "unsaved text restored after kill (a tab opened with Ctrl+N first)" "the editor was not reached before the kill (s17tpre): $HTX; so there was nothing to restore; status after restart $ST2"
+else
+  res F20-HOTEXIT-TAB "unsaved text restored after kill (a tab opened with Ctrl+N first)" $(f20tab_hotexit_ok "$HTN") "$ST2 text nodes: $HTN"
+fi
+res F20-HOTEXIT-TAB-CTL "the F20-HOTEXIT-TAB verdict refuses a restart with no text and passes one with it" $([ "$(f20tab_hotexit_ok 0)" = 0 ] && [ "$(f20tab_hotexit_ok '')" = 0 ] && [ "$(f20tab_hotexit_ok 1)" = 1 ] && echo 1 || echo 0) "0 nodes -> 0, none -> 0, 1 node -> 1"
+
 # R06 split panes (Ctrl+\ toggle, Ctrl+1/Ctrl+2 focus)
 fresh; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
 # 'leftxx' can only appear if 'left' was in the buffer to begin with: the row reads the buffer first and says so.
