@@ -73,7 +73,7 @@ res() { # id feature ok evidence
   # A RESET PICKER IS NOT A CLEAN ONE. When saf_open had to clear DocumentsUI's data to get the picker out of a state it
   # could not be read in, the row's evidence says so: a later reader who sees this row green should know the screen was
   # recovered rather than found in a readable state, because the second attempt is a different observation.
-  if [ -n "${SAF_RESET:-}" ]; then set -- "$1" "$2" "$3" "$4 (picker reset: DocumentsUI data cleared and the open retried)"; fi
+  if [ -n "${SAF_RESET:-}" ]; then set -- "$1" "$2" "$3" "$4 (picker reset: DocumentsUI data was cleared and the open retried, so this screen was recovered, not found readable first time)"; fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -388,6 +388,15 @@ saf_open() { # name [settle]  (file must already be in /sdcard/Download). Return
   fi
   fresh; ctrl o; sleep 4
   n=0; while [ $n -lt 8 ]; do last="saf_${f}_r$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  # THE RESET PICKER OPENS AT RECENTS, NOT IN DOWNLOAD. The walk the first attempt has at the top of this function - the
+  # drawer, then the Downloads root - has to happen here too. Without it a picker that the reset made perfectly readable
+  # but that is showing Recents reports NO-SIGNAL, which is the failure the reset exists to remove: the row would say the
+  # picker never showed the file while the file sat one tap away. Its own dump names, so the first attempt's dumps stay on
+  # disk as the evidence for what the reset recovered from.
+  if [ $n -ge 8 ] && ! saf_listed "$f" "$last"; then
+    tapt "saf_${f}_rb" 'Show roots|Open drawer|Navigate up'; tapt "saf_${f}_rc" '^Downloads$'; n=0
+    while [ $n -lt 5 ]; do last="saf_${f}_rd$n"; tapt "$last" "$pat" && break; adb shell input swipe 400 1300 400 500 300; sleep 1; n=$((n+1)); done
+  fi
   i=0; while [ $i -lt 6 ]; do
     dump_to "safv2_${f}" && grep -qE 'Ln [0-9]+, Col [0-9]+' "$OUT/safv2_${f}.xml" && { sleep "$sl"; return 0; }
     sleep 1; i=$((i+1)); done
