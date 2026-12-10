@@ -85,14 +85,17 @@ ime_phrase() { # $1 = the device timestamp the window starts at, taken before th
   dev=$(awk -v t="$1" 'substr($0,1,18) > t' "$devfile" 2>/dev/null)
   f=$(tail -n +$(( ${2:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null)
   disp=$(printf '%s\n' "$dev" | grep -o 'settings-ime dispatch imeShown=[a-z]*' | tail -1 | sed 's/.*imeShown=//')
-  shown=$(printf '%s\n' "$dev" | grep -c 'ImeTracker.*onShown' || true)
-  hidden=$(printf '%s\n' "$dev" | grep -c 'ImeTracker.*onHide' || true)
+  # ONLY THIS APP'S KEYBOARD LINES COUNT. The device buffer is the whole device's, so a launcher ImeTracker line inside
+  # the window is somebody else's keyboard; counting it would credit the app with a show it never asked for.
+  shown=$(printf '%s\n' "$dev" | grep -c "ImeTracker: $PKG.*onShown" || true)
+  hidden=$(printf '%s\n' "$dev" | grep -c "ImeTracker: $PKG.*onHide" || true)
   kp=$(printf '%s\n' "$dev" | grep -c 'KeyPort' || true)
+  kplast=$(printf '%s\n' "$dev" | grep 'KeyPort' | tail -1 | tr -s ' ' | cut -c1-110)
   # THE LAST IME LINE, NOT THE LAST LINE MENTIONING THE APP: the witness is what the keyboard did, so a later ordinary
   # KeyPort line (a paste note, a lint tick) must not stand in for it.
-  last=$(printf '%s\n' "$dev" | grep -E 'settings-ime|ImeTracker' | tail -1 | tr -s ' ' | cut -c1-150)
+  last=$(printf '%s\n' "$dev" | grep -E "settings-ime|ImeTracker: $PKG" | tail -1 | tr -s ' ' | cut -c1-150)
   dl=$(printf '%s\n' "$dev" | grep -c . || true)
-  fd=$(printf '%s\n' "$f" | grep -cE 'ImeTracker|settings-ime' || true)
+  fd=$(printf '%s\n' "$f" | grep -cE "ImeTracker: $PKG|settings-ime" || true)
   fdisp=$(printf '%s\n' "$f" | grep -o 'settings-ime dispatch imeShown=[a-z]*' | tail -1 | sed 's/.*imeShown=//')
   if [ -n "$disp" ] || [ "${shown:-0}" -gt 0 ] || [ "${hidden:-0}" -gt 0 ]; then
     printf '%sthe device log from the tap to the key carries imeShown=%s, ImeTracker onShown x%s onHide x%s, KeyPort lines x%s, last IME line %s' "$trunc" "${disp:-unlogged}" "${shown:-0}" "${hidden:-0}" "${kp:-0}" "'${last:-none}'"
@@ -101,9 +104,16 @@ ime_phrase() { # $1 = the device timestamp the window starts at, taken before th
     # THE WINDOW IS INCOMPLETE, AND THE ROW SAYS SO INSTEAD OF ASSERTING QUIET. The device window is empty of IME lines
     # while the file has some in the same interval: the two readings disagree, so neither is a statement about the
     # keyboard and the row must not turn it into one.
-    printf '%sthe window is incomplete and this row cannot say what the keyboard was doing: the device window holds no KeyPort or ImeTracker line after %s (%s line(s), last %s) while the per-arm logcat file holds %s IME line(s) in the same interval (its last imeShown=%s)' "$trunc" "$1" "${dl:-0}" "'$(printf '%s\n' "$dev" | grep . | tail -1 | tr -s ' ' | cut -c1-120)'" "$fd" "${fdisp:-unlogged}"
+    printf '%sthe window is incomplete and this row cannot say what the keyboard was doing: the device window holds no settings-ime line and no ImeTracker line for %s after %s (%s line(s)%s, last %s) while the per-arm logcat file holds %s IME line(s) in the same interval (its last imeShown=%s)' "$trunc" "$PKG" "$1" "${dl:-0}" "${kp:+; it does carry $kp KeyPort line(s), none of them a keyboard line}" "'$(printf '%s\n' "$dev" | grep . | tail -1 | tr -s ' ' | cut -c1-120)'" "$fd" "${fdisp:-unlogged}"
   else
-    printf '%sno KeyPort or ImeTracker line in the device window between the tap and the key (%s line(s) after %s, last %s), and the per-arm file has none in the same interval either, so the keyboard neither changed nor was tracked' "$trunc" "${dl:-0}" "$1" "'$(printf '%s\n' "$dev" | grep . | tail -1 | tr -s ' ' | cut -c1-120)'"
+    # WHAT IS ABSENT IS A KEYBOARD LINE, NOT A LINE FROM THE APP. Run 48439700658's window held "fold-gutter down" and
+    # "editor-tap focus=EDITOR docs=0 active=0 doc=none editable=false" - the app talking, about the very tap this row
+    # makes - and the sentence still said the window held no KeyPort line at all. The count was already computed and then
+    # thrown away. So the cell names the two line kinds it searched, prints how many KeyPort lines the window does carry
+    # and which one is last, and keeps the absence claim to the keyboard.
+    kpnote=""
+    [ "${kp:-0}" -gt 0 ] && kpnote="; the window does carry $kp KeyPort line(s), the last '$kplast', none of them a keyboard line"
+    printf '%sno settings-ime line and no ImeTracker line for %s in the device window between the tap and the key (%s line(s) after %s%s, last %s), and the per-arm file has no IME line in the same interval either, so the keyboard neither changed nor was tracked' "$trunc" "$PKG" "${dl:-0}" "$1" "$kpnote" "'$(printf '%s\n' "$dev" | grep . | tail -1 | tr -s ' ' | cut -c1-120)'"
   fi
 }
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
