@@ -297,7 +297,7 @@ resq TV0 "implicit VIEW text/plain content:// resolves to KeyPort ($resolves)" $
 adb shell pm clear $PKG >/dev/null; storage_grant >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt tv1; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
 V=$(chooser_verdict "$S" "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")
-if [ "$V" = PASS ]; then res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" 1 "TV1.png"
+if [ "$V" = PASS ]; then res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" 1 "tv1.xml TV1.png"
 elif [ "$V" = MANUAL ]; then resnc TV1 "cold implicit VIEW: KeyPort was never shown ta.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV1.png chooser-tv1-taps.txt vchkfinal-tv1.xml"
 else res TV1 "cold implicit VIEW: KeyPort was launched by the VIEW intent and no tab carries the file's content (content=$S, chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV1.png chooser-tv1-taps.txt vchkfinal-tv1.xml"
 fi
@@ -320,14 +320,14 @@ adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity 
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
 viewi tb.txt tv2; sleep 7; texts tv2 >/dev/null; shot TV2
 S=$(selected tv2 tb.txt); N=$(grep -c 'tb.txt' "$OUT/tv2.xml")
-if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" 1 "TV2.png"
+if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" 1 "tv2.xml TV2.png"
 elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV2 "VIEW tb.txt with a restored session: KeyPort was never shown tb.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
 else res TV2 "VIEW tb.txt with a restored session: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
 fi
 # TV3: VIEW immediately after launch (no sleep), warm and racing restoreSession
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt tv3; sleep 7; texts tv3 >/dev/null; shot TV3
 S=$(selected tv3 ta.txt); N=$(grep -c 'ta.txt' "$OUT/tv3.xml")
-if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" 1 "TV3.png"
+if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" 1 "tv3.xml TV3.png"
 elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV3 "VIEW sent right after launch: KeyPort was never shown ta.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
 else res TV3 "VIEW sent right after launch: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
 fi
@@ -353,17 +353,17 @@ viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/nul
   { echo "--- viewdoc $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
-res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "TV1d.png TV1d-files.png keyport-logcat.txt"
+res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "tv1d.xml TV1d.png TV1d-files.png keyport-logcat.txt"
 # TV5d judges the same surface as TV5 (the Ctrl+E palette, not a welcome screen that the product never restores).
 ctrl w; ctrl e
 T5W=0; for i in $(seq 1 10); do sleep 1; texts tv5d >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && { T5W=$i; break; }; done
 shot TV5d-recents
 RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml"); RP5=$(grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && echo 1 || echo 0)
-if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): the recent-files list cannot be judged" 0 "TV1d.png TV5d-recents.png"
+if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): the recent-files list cannot be judged" 0 "tv1d.xml TV5d-recents.png"
 else res TV5d "Files-app VIEW: the Ctrl+E recent-files palette lists tadl.txt by name (palette open=$RP5 after ${T5W}s, nodes $RN) not a numeric id (nodes $RB, expect 0)" $(tv_recents_ok "$N1D" "$RP5" "$RN" "$RB" && echo 1 || echo 0) "tv5d.xml TV5d-recents.png"; fi
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
-res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
+res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "tv3d.xml TV3d.png"
 # WEL/CLOSE/TABX: the Welcome tab, Ctrl+W close, and the per-tab close button
 fresh clear; sleep 1
 texts wel1 >/dev/null
