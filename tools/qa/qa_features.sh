@@ -161,12 +161,28 @@ res RT6 "Arabic file, wrap false: after scrolling back the other way past the st
 # clock ticks, which is why a hash could not say the font changed. three() clears the app, and the row reads its own
 # baseline after the fixture rather than assuming the default.
 FONT() { adb shell run-as $PKG cat shared_prefs/keyport.xml 2>/dev/null | grep -o 'name="font" value="[0-9.]*"' | grep -o '[0-9.]*' | tail -1; }
-three; F0=$(FONT); H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom; F1=$(FONT)
-if [ -z "$F0" ] || [ -z "$F1" ]; then
-  resn EF09 "Zoom in (Ctrl+= x2) raises the editor font size by 4 in the app's own prefs" "shared_prefs/keyport.xml carried no font value before ('${F0:-none}') or after ('${F1:-none}') the chord, so this row cannot say the font changed"
+# THIS ROW MEASURES A DELTA, NOT A VALUE, BECAUSE THE APP IT STARTS FROM HAS NO FONT KEY AT ALL. three() is `fresh clear`
+# plus three lines, so app data is wiped and zoom() has not written prefs "font" yet - it writes it on a press
+# (MainActivity.kt:3059-3063). A baseline read there is always empty, which is why this row could only ever report
+# NO-SIGNAL on every tree and every build: A's run 48484315536 found it, and no fix on the app side could have moved it.
+# So the first press establishes the baseline and the next two are measured against it. One press is +2, so two are +4,
+# and the row no longer assumes any default font size.
+ef09_zoom_ok() { # $1 reading after the first press, $2 reading after two more -> 1 rose by 4, 0 did not, 2 nothing to compare
+  [ -n "$1" ] && [ -n "$2" ] || { echo 2; return; }
+  awk -v a="$1" -v b="$2" 'BEGIN{exit !((a+0)>0 && (b+0)>0)}' || { echo 2; return; }
+  awk -v a="$1" -v b="$2" 'BEGIN{exit !((b+0)==(a+0)+4)}' && { echo 1; return; }
+  echo 0
+}
+three; ctrl equals; sleep 1; F0=$(FONT); H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom; F1=$(FONT)
+EV=$(ef09_zoom_ok "$F0" "$F1")
+if [ "$EV" = 2 ]; then
+  resn EF09 "Zoom in (Ctrl+= x2) raises the editor font size by 4 in the app's own prefs" "the first press of Ctrl+= left no font value in shared_prefs/keyport.xml ('${F0:-none}'), so there is no baseline for the next two presses ('${F1:-none}' after them); the app was cleared by three(), so any value there can only come from the chord"
+elif [ "$EV" = 0 ]; then
+  res EF09 "Zoom in (Ctrl+= x2) raises the editor font size by 4 in the app's own prefs" 0 "prefs font ${F0} -> ${F1} across two more presses of Ctrl+=, not the +4 two presses of zoom(2f) write (MainActivity.kt:3059); screen ${H0} -> ${H1}"
 else
-  res EF09 "Zoom in (Ctrl+= x2) raises the editor font size by 4 in the app's own prefs" $(awk -v a="$F0" -v b="$F1" 'BEGIN{print (b==a+4)?1:0}') "prefs font ${F0} -> ${F1} across two presses of Ctrl+= (zoom(2f) writes it, MainActivity.kt:3059); screen ${H0} -> ${H1} as the second reading (EF09-zoom.png)"
+  res EF09 "Zoom in (Ctrl+= x2) raises the editor font size by 4 in the app's own prefs" 1 "prefs font ${F0} -> ${F1}: the first press wrote the baseline and the next two raised it by 4 (zoom(2f), MainActivity.kt:3059); screen ${H0} -> ${H1} as the second reading (EF09-zoom.png)"
 fi
+res EF09-CTL "the EF09 verdict refuses a font that did not move and one that moved by the wrong step, and reports nothing to compare when a reading is missing" $([ "$(ef09_zoom_ok 12 16)" = 1 ] && [ "$(ef09_zoom_ok 12 12)" = 0 ] && [ "$(ef09_zoom_ok 12 14)" = 0 ] && [ "$(ef09_zoom_ok '' 16)" = 2 ] && [ "$(ef09_zoom_ok 12 '')" = 2 ] && echo 1 || echo 0) "12 -> 16 = 1; 12 -> 12 = 0; 12 -> 14 = 0; no baseline -> 2; no second reading -> 2"
 H0=$(sha); alt z; sleep 1; H1=$(sha)
 shot EF10-wrap
 resm EF10 "Toggle word wrap (Alt+Z): the wrap layout itself is a screenshot judgement ($H0 -> $H1; a crash already reds this row through the emitter)" 1 "EF10-wrap.png"

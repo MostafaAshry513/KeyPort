@@ -60,18 +60,18 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - EF07: qa_features.sh:93
 - EF08: qa_features.sh:95
 - EF08u: qa_features.sh:97
-- EF09: qa_features.sh:166, qa_features.sh:168
-- EF10: qa_features.sh:172
-- EF11: qa_features.sh:174
-- EF12: qa_features.sh:177
-- EF13: qa_features.sh:179
-- EF14: qa_features.sh:181
-- EF15: qa_features.sh:183
-- EF16: qa_features.sh:185
-- EF17: qa_features.sh:187
-- EF18: qa_features.sh:189
-- EF19: qa_features.sh:192
-- EF20: qa_features.sh:194
+- EF09: qa_features.sh:179, qa_features.sh:181, qa_features.sh:183
+- EF10: qa_features.sh:188
+- EF11: qa_features.sh:190
+- EF12: qa_features.sh:193
+- EF13: qa_features.sh:195
+- EF14: qa_features.sh:197
+- EF15: qa_features.sh:199
+- EF16: qa_features.sh:201
+- EF17: qa_features.sh:203
+- EF18: qa_features.sh:205
+- EF19: qa_features.sh:208
+- EF20: qa_features.sh:210
 - F03: run_f01_f22.sh:2079
 - F06-FOCUS: run_f01_f22.sh:743
 - F06-KEYGEN: run_f01_f22.sh:755
