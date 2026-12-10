@@ -10,6 +10,18 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
+# ROOT IS TAKEN ONCE, BEFORE THE LOG STREAM, NOT IN THE MIDDLE OF THE RUN. /data/anr is readable only as root and the ANR
+# pulls below need it, but `adb root` restarts adbd and ends every adb client already connected - the tree already says so
+# twice (qa_touch.sh:192 "adb root restarts adbd and ends the logcat capture started above", r15a_rows.sh:11 "must happen
+# before logcat starts"). Taken inside the ANR branches, where it stood until now, it truncated this run's
+# logcat-full.txt at the first crash any row saw, and that file is what every later row's crash window is cut from.
+# Taken here, before a client exists, the stream survives the whole run. On a device that is not an emulator /data/anr
+# belongs to its owner and is not ours to pull: DEVROOT stays no and the rows that need a trace say so.
+DEVROOT=no
+if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then
+  adb root >/dev/null 2>&1; adb wait-for-device; sleep 1
+  adb shell id 2>/dev/null | grep -q 'uid=0' && DEVROOT=yes
+fi
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" &
 LCPID=$!
@@ -257,9 +269,10 @@ anr_capture_once() { # $1 = the log line this row's window starts at
   mkdir -p "$OUT/anr-capture" 2>/dev/null || true
   : > "$OUT/anr-capture/.done"
   ANR_TRACE_FROM="$1"; ANR_TRACE_WHY=$(dump_last_name 2>/dev/null || true)
-  # Only an emulator this run booted: adb root is not something to do to somebody's own device.
-  if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then adb root >/dev/null 2>&1; sleep 2; fi
-  adb pull /data/anr/. "$OUT/anr-capture" >/dev/null 2>&1 || true
+  # Only an emulator this run booted: adb root is not something to do to somebody's own device, and it is not taken here
+  # either - it was taken at the top of the run, before the log stream, because taking it now restarts adbd and ends the
+  # capture this row's own window is read from.
+  if [ "$DEVROOT" = yes ]; then adb pull /data/anr/. "$OUT/anr-capture" >/dev/null 2>&1 || true; fi
   ANR_TRACE_N=$(ls "$OUT/anr-capture" 2>/dev/null | grep -v '^\.done$' | wc -l | tr -d ' ')
   printf 'captured at log line %s (dump on screen: %s), crash at %s\n' "$ANR_TRACE_FROM" "${ANR_TRACE_WHY:-unknown}" "${CRASH_AT:-unknown}" > "$OUT/anr-capture/INDEX.txt" 2>/dev/null || true
   return 0
@@ -1991,9 +2004,9 @@ res TABS-NEW-IN-VIEW "tab strip: Ctrl+N at the end keeps the new tab in view (vi
 # open, and the row wrote "crash in logcat", which is a crash it never saw. So: the count of ANRs of THIS app is taken
 # before and after, the row fails on a new one, the reason is quoted, and the trace Android wrote to /data/anr is pulled
 # while the emulator still has it - the runner is destroyed when the job ends, so a trace not pulled here is lost.
-MONKEY_EVENTS=1000
+MONKEY_EVENTS=1000; MONKEY_THROTTLE=300
 ANR_PRE=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
-fresh; adb shell monkey -p $PKG --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
+fresh; adb shell monkey -p $PKG --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey.txt" 2>&1
 adb logcat -d -v threadtime > "$OUT/logcat-monkey.txt" 2>/dev/null || true
 ANR_POST=$(grep -c "ANR in $PKG" "$OUT/logcat-monkey.txt" 2>/dev/null || true); ANRN=$(( ${ANR_POST:-0} - ${ANR_PRE:-0} ))
 # Monkey reports a dead system two ways - a "CRASH:" line and "System appears to have crashed at event N of M using seed S" -
@@ -2006,10 +2019,9 @@ ANRW=""; TRACES=""
 if [ "$ANRN" -gt 0 ]; then
   ok=0
   ANRW=$(grep -m1 "ANR in $PKG" "$OUT/logcat-monkey.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
-  # The trace, before the runner that holds it is destroyed. adb root is tried once and only on the emulator: on hardware
-  # /data/anr belongs to the user's device and is not ours to pull.
-  if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then
-    adb root >/dev/null 2>&1; sleep 2
+  # The trace, before the runner that holds it is destroyed. Root was taken once at the top of the run and only on the
+  # emulator (DEVROOT): on hardware /data/anr belongs to the user's device and is not ours to pull.
+  if [ "$DEVROOT" = yes ]; then
     mkdir -p "$OUT/anr"; adb pull /data/anr/. "$OUT/anr" >/dev/null 2>&1 || true
     TRACES=$(ls "$OUT/anr" 2>/dev/null | tr '\n' ' ')
   fi
@@ -2048,8 +2060,78 @@ fi; shot 18-after-monkey
 # reach the block, which is a fact about this run, not about the code path.
 ANR_SEED=1796819447468
 ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
-fresh; adb shell monkey -p $PKG -s $ANR_SEED --throttle 300 --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1
+fresh
+# THE MAIN-THREAD SAMPLER. Run 48192680555 ANRed 5.77 s after the app's last log line - a DPAD_UP for which every other
+# key wrote an ed-key line - with the main thread at 71% user / 0% kernel after the timeout, which reads as a long
+# computation rather than a deadlock; and the AVD was destroyed with the job, so /data/anr from that run can never be
+# read. A trace of the moment exists only if this arm takes one while the stream is still running.
+# SIGQUIT (kill -3) makes ART write every thread's stack to /data/anr and the app keeps running, so it is safe to aim at
+# a live app. Each dump stops the world while it writes, so a stream under the sampler is not the same timing as one
+# without it; the row says so rather than presenting the replay as unperturbed. The pid is resolved HERE, before the
+# stream starts: a pid read afterwards is the wrong process if the app was restarted or killed by the event under study.
+SAMPLES=0; SAMPLE_PTS=0; SAMPLE_WHY=""; SAMPLE_LAST_MAIN=""; SAMPLE_TOP=""
+SAMPLE_LOG="$OUT/anr-sample-log.txt"; : > "$SAMPLE_LOG"
+main_top() { awk '/^"main"/{f=1;c=0;next} f&&c<5{c++; if ($0 ~ /( at | - )/) {gsub(/^ +/,""); print substr($0,1,110); exit}}' "$1" 2>/dev/null; }
+SPID=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}')
+[ -n "$SPID" ] || SPID=$(adb shell ps -A 2>/dev/null | tr -d '\r' | awk -v p="$PKG" '$NF==p{print $2; exit}')
+[ -n "$SPID" ] || SPID=$(adb shell ps 2>/dev/null | tr -d '\r' | awk -v p="$PKG" '$NF==p{print $2; exit}')
+if [ "$DEVROOT" != yes ]; then
+  SAMPLE_WHY="this device is not an emulator, so /data/anr belongs to its owner and is not ours to pull: the sampler did not run and this replay has no main-thread sample"
+elif [ -z "$SPID" ]; then
+  SAMPLE_WHY="the app's pid was not resolved after the restart, so no dump could be aimed at the stream"
+fi
+adb shell monkey -p $PKG -s $ANR_SEED --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
+MKPID=$!
+if [ -z "$SAMPLE_WHY" ]; then
+  T0=$(date +%s); TOTALS=$(( MONKEY_EVENTS * MONKEY_THROTTLE / 1000 ))
+  for n in 1 2 3 4; do
+    # One sample per fifth of the stream the throttle implies, so the four land across the events instead of in a burst.
+    # The stream is longer than the nominal figure (the throttle sleeps between events, each event costs its own time),
+    # so these are approximate positions; anr-sample-log.txt records the elapsed second of each one.
+    tgt=$(( TOTALS * n / 5 ))
+    while :; do
+      kill -0 $MKPID 2>/dev/null || break
+      [ $(( $(date +%s) - T0 )) -ge "$tgt" ] && break
+      sleep 2
+    done
+    kill -0 $MKPID 2>/dev/null || break     # the stream ended before this point: fewer samples, and the row says how many
+    SAMPLE_PTS=$((SAMPLE_PTS+1))
+    mkdir -p "$OUT/anr-sample$n"
+    prev=$(adb shell ls -t /data/anr 2>/dev/null | tr -d '\r' | head -1)
+    sts=$(adb logcat -d -v threadtime -t 1 2>/dev/null | tail -1 | cut -c1-18)
+    adb shell kill -3 "$SPID" >/dev/null 2>&1 || true
+    sleep 4
+    adb pull /data/anr/. "$OUT/anr-sample$n" >/dev/null 2>&1 || true
+    newest=$(adb shell ls -t /data/anr 2>/dev/null | tr -d '\r' | head -1)
+    # Which file the dump produced, read from the device's own line rather than assumed from a name pattern: the file is
+    # named differently across Android versions, and the newest name in the directory is only corroboration.
+    wrote=$(adb logcat -d -v threadtime -t 800 2>/dev/null | awk -v t="$sts" 'substr($0,1,18) > t' | grep -m1 -o "Wrote stack traces to .*" | cut -c1-140)
+    wfile=$(printf '%s' "$wrote" | grep -o "/data/anr/[^' ]*" | head -1)
+    adb shell top -H -p "$SPID" -n 1 > "$OUT/top-sample$n.txt" 2>&1 || true
+    top1=$(awk '/%CPU/{h=1;next} h&&NF{print;exit}' "$OUT/top-sample$n.txt" 2>/dev/null | sed 's/  */ /g' | cut -c1-90)
+    [ -n "$top1" ] && SAMPLE_TOP="$top1"
+    dmp=no
+    if [ -n "$wfile" ] && [ -f "$OUT/anr-sample$n/$(basename "$wfile")" ] && grep -q "Cmd line: $PKG" "$OUT/anr-sample$n/$(basename "$wfile")" 2>/dev/null; then dmp=yes; fi
+    if [ "$dmp" = no ] && [ -n "$newest" ] && [ "$newest" != "$prev" ] && grep -q "Cmd line: $PKG" "$OUT/anr-sample$n/$newest" 2>/dev/null; then dmp=yes; wfile="/data/anr/$newest"; fi
+    if [ "$dmp" = yes ]; then
+      SAMPLES=$((SAMPLES+1))
+      m=$(main_top "$OUT/anr-sample$n/$(basename "${wfile:-$newest}")")
+      [ -n "$m" ] && SAMPLE_LAST_MAIN="$m"
+    fi
+    printf 'sample %s at %ss of the stream: pid %s; /data/anr newest %s (was %s); dump %s; %s; top -H busiest: %s\n' \
+      "$n" "$(( $(date +%s) - T0 ))" "$SPID" "${newest:-none}" "${prev:-none}" "$dmp" \
+      "${wrote:-no 'Wrote stack traces to' line in the window}" "${top1:-not read}" >> "$SAMPLE_LOG"
+  done
+fi
+wait $MKPID 2>/dev/null || true
+# FEWER THAN THREE DUMPS IS NO SAMPLE OF THE STREAM, and it is a precondition, not a verdict about the app: the row says
+# how many points it reached and what the last attempt returned, so a replay that produced no dump is a measurement that
+# failed rather than a blank.
+if [ -z "$SAMPLE_WHY" ] && [ "$SAMPLES" -lt 3 ]; then
+  SAMPLE_WHY="the sampler produced $SAMPLES dump(s) at $SAMPLE_PTS of 4 points in the stream, so most of this replay has no main-thread sample (anr-sample-log.txt: $(tail -2 "$SAMPLE_LOG" 2>/dev/null | tr '\n' ' ' | cut -c1-220))"
+fi
 adb logcat -d -v threadtime > "$OUT/logcat-seed.txt" 2>/dev/null || true
+
 ANR_P2=$(grep -c "ANR in $PKG" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_PRE2:-0} ))
 INJS=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 SEEDS=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
@@ -2057,8 +2139,8 @@ ATS=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*
 TRS=""; ANRWS=""
 if [ "$ANRS" -gt 0 ]; then
   ANRWS=$(grep -m1 "ANR in $PKG" "$OUT/logcat-seed.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-260)
-  if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; then
-    adb root >/dev/null 2>&1; sleep 2; mkdir -p "$OUT/anr-seed"; adb pull /data/anr/. "$OUT/anr-seed" >/dev/null 2>&1 || true
+  if [ "$DEVROOT" = yes ]; then
+    mkdir -p "$OUT/anr-seed"; adb pull /data/anr/. "$OUT/anr-seed" >/dev/null 2>&1 || true
     TRS=$(ls "$OUT/anr-seed" 2>/dev/null | tr '\n' ' ')
   fi
 fi
@@ -2070,6 +2152,18 @@ else
   resn ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" "the replay injected ${INJS:-0} of $MONKEY_EVENTS events with no ANR of this app, so the stream never reached the point the defect was seen at (event 618 of 1000); this is not a pass"
 fi
 
+# THE SAMPLER'S OWN ROW, EMITTED WHETHER OR NOT AN ANR FIRES. A replay that does not reproduce is still a measurement:
+# this line says how many dumps the stream produced and what the main thread's top frame was at the last one. Green here
+# does not close the ANR any more than ANR-REPLAY's green does - it says this arm sampled the thread the ANR was about,
+# so a run that catches it hands over a stack instead of a teardown.
+dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
+ANRROW=1
+if [ -n "$SAMPLE_WHY" ]; then
+  resn ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" "$SAMPLE_WHY (seed ${SEEDS:-$ANR_SEED}, ${INJS:-0} of $MONKEY_EVENTS events injected)"
+else
+  res ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" 1 "the sampler took $SAMPLES dumps of pid $SPID at $SAMPLE_PTS points across ${INJS:-0} of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED} (anr-sample*/ and top-sample*.txt in the arm directory, per-point log in anr-sample-log.txt); last main frame: ${SAMPLE_LAST_MAIN:-not read}; busiest thread at the last point: ${SAMPLE_TOP:-not read}; each dump stops the world, so this stream's timing is not an unperturbed replay's"
+fi
+ANRROW=0
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a
 # dump never succeeded, says so here rather than in a log nobody reads.
