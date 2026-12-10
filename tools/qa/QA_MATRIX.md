@@ -39,7 +39,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F03 file tree, quick open | folder via picker, Ctrl+P fuzzy, row tap | y | y | - | F03, TREE, MA08 |
 | F04 find / replace / go to line | Ctrl+F, Ctrl+H, Ctrl+Enter, Ctrl+G | y | - | - | F04-GOTO, F04-GOTO-TAB, F04-GOTO-TAB-CTL, F04-FIND-REQUERY-TAB, F04-FIND-REQUERY-TAB-CTL, F04-REPLACE-ALL, F04-FIND, EF05 |
 | F05 Python completion (jedi) | Ctrl+Space after os.getc | y | - | - | F05 |
-| F06 terminal + SSH, no host-key row yet | key, ssh, focus, scroll, real shell, multi terminal | y | y | y | F06-FOCUS, F06-KEYGEN, F06-SSH, TT0-TT6, TXT0-TXT5 (terminal text off the pane's accessibility node), TXT-OPEN, TXT-ROUTE (the two route rows a build without the node must keep green), GT5-GT8, HF4, R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC, MA02, MA03, MA04 |
+| F06 terminal + SSH, no host-key row yet | key, ssh, focus, scroll, real shell, multi terminal | y | y | y | F06-FOCUS, F06-KEYGEN, F06-SSH, TT0-TT6, TXT0-TXT5 (terminal text off the pane's accessibility node), TXT-OPEN, TXT-ROUTE (the two route rows a build without the node must keep green), GT5-GT8, HF4, TERMRESIZE1, TERMRESIZE1-CTL, R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC, MA02, MA03, MA04 |
 | F07 SFTP browse / edit / save | palette open, edit, save, CRLF kept | y | - | y | F11-UNDEFINED, F11-JSON, F11-BRACKET, F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
 | F08 command palette | open, filter, run a command | y | y | - | F08-PALETTE, F08-RUN, EF12, EF13, MA07 |
 | F09 find in files / server grep | Ctrl+Shift+F, Alt+G | y | - | - | F09-SERVER-GREP, F09-GREP-ROW, F09-FIND-FILES, F11-UNDEFINED, F11-JSON, F11-BRACKET (Alt+E) |
@@ -120,7 +120,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F03 file tree, quick open: 3 ids, 4 emissions
 - F04 find / replace / go to line: 8 ids, 13 emissions
 - F05 Python completion (jedi): 1 id, 1 emission
-- F06 terminal + SSH, no host-key row yet: 31 ids, 65 emissions
+- F06 terminal + SSH, no host-key row yet: 33 ids, 68 emissions
 - F07 SFTP browse / edit / save: 6 ids, 9 emissions
 - F08 command palette: 5 ids, 11 emissions
 - F09 find in files / server grep: 6 ids, 10 emissions
@@ -170,7 +170,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - paste_rows.sh: 4 of 4 ids named
 - pty_rows.sh: 2 of 21 ids named; unlisted: PTY0, PTY0a, PTY0a-hw, PTY0b, PTY0f, PTY1, PTY10, PTY11-CLOSE, PTY11-REOPEN, PTY12-EXPLORER, PTY12-GIT, PTY12-KEEP, PTY12-PALETTE, PTY12-SETTINGS, PTY2, PTY5, PTY6, PTY8, PTY9
 - qa_features.sh: 16 of 33 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF24, EF25, EF26, RT5, RT6
-- qa_touch.sh: 19 of 75 ids named; unlisted: AB1, AB2, AB3, AB4, AB5, CLOSE1, DIRTY1, GT1, GT2, GT4, GT5c, GT5d, GUEST0, GUEST1, HF0, HF1, HF5, HF6, LINK0, LINK0b, LINK0c, LINK1, LINK10, LINK2, LINK3, LINK4, LINK5, LINK6, LINK7, LINK8, LINK9, MB2, MB3-CLOSE, MB3-OPEN, NAV1, NAV2, NAV3, QP1, SB1, SB2, SET1, SET2, SET3, TA1, TA2, TABX1, TERMRESIZE1, TT1b, TV0, TV1d, TV3d, TV4, TV5, TV5d, WEL1, WELROW1
+- qa_touch.sh: 21 of 76 ids named; unlisted: AB1, AB2, AB3, AB4, AB5, CLOSE1, DIRTY1, GT1, GT2, GT4, GT5c, GT5d, GUEST0, GUEST1, HF0, HF1, HF5, HF6, LINK0, LINK0b, LINK0c, LINK1, LINK10, LINK2, LINK3, LINK4, LINK5, LINK6, LINK7, LINK8, LINK9, MB2, MB3-CLOSE, MB3-OPEN, NAV1, NAV2, NAV3, QP1, SB1, SB2, SET1, SET2, SET3, TA1, TA2, TABX1, TT1b, TV0, TV1d, TV3d, TV4, TV5, TV5d, WEL1, WELROW1
 - r04_rows.sh: 12 of 12 ids named
 - r12_kotlin_rows.sh: 4 of 4 ids named
 - r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
@@ -187,5 +187,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 315 ids in 571 emissions; the scripts emit 736 ids in 1087 emissions, so 421 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 317 ids in 574 emissions; the scripts emit 737 ids in 1089 emissions, so 420 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

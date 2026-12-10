@@ -146,6 +146,16 @@ resn() { local r=MANUAL; app_guard || r=FAIL; crashed && r=FAIL
 # crash in logcat still does. MANUAL, and never a pass: NO-SIGNAL rows are not verified by anything.
 resnc() { local r=MANUAL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; }
+termresize_ok() { # $1 ARMED lines the trap wrote, $2 W lines : 1 = few enough, 0 = a storm, 2 = nothing to judge
+  # A ZERO ONLY MEANS "NOTHING RESIZED" IF THE TRAP WAS ARMED. The row counts SIGWINCH lines a trap appends to a file,
+  # and 0 is both what a working trap with no resizes writes and what a trap that never armed writes - a shell that
+  # never ran the trap line, or ran it in a shell the app does not resize, leaves the same empty file. So the trap line
+  # writes a marker of its own after the trap builtin returns, and without that marker there is no reading to judge.
+  # A count with no marker is a file the row cannot explain, which is also 2 rather than a pass.
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] || { echo 2; return; }
+  [ "${1:-0}" -ge 1 ] || { echo 2; return; }
+  [ "$2" -le 6 ] && echo 1 || echo 0
+}
 # The menu bar scrolls sideways on a phone, so a group past the right edge is not on screen until the bar is
 # swiped - and a swipe has to run ALONG the bar. The old rows swiped at y=165, which is under the bar (it sits at
 # y=74), so the bar never moved and the group could only be missed; the row then reported a NO-SIGNAL instead of a
@@ -413,16 +423,25 @@ fresh clear; sleep 1
 adb shell rm -f /sdcard/Download/winch.txt
 adb shell input keycombination $CTRL 68; sleep 6
 WS=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); WW=${WS%x*}; WH=${WS#*x}
-line 'trap "echo W >> /sdcard/Download/winch.txt" WINCH'; sleep 2
-adb shell rm -f /sdcard/Download/winch.txt
+# THE TRAP PROVES IT ARMED, IN THE SAME LINE THAT ARMS IT. 'echo ARMED' runs only when the trap builtin returned 0, and
+# writing it proves this shell can write the file at all. The file is cleared first in that same line, so every W after
+# it is a SIGWINCH the armed trap recorded; clearing it afterwards from adb, as this row used to, would have thrown the
+# proof away and left a zero indistinguishable from a trap that never ran.
+line 'rm -f /sdcard/Download/winch.txt; trap "echo W >> /sdcard/Download/winch.txt" WINCH && echo ARMED >> /sdcard/Download/winch.txt'; sleep 2
 for i in 1 2 3; do
   adb shell input tap $((WW/2)) $((WH/2)); sleep 2
   adb shell dumpsys input_method | grep -q 'mInputShown=true' && { adb shell input keyevent 4; sleep 2; }
 done
 sleep 2; shot TERMRESIZE1
-adb shell cat /sdcard/Download/winch.txt 2>/dev/null > "$OUT/winch.txt" || true
-WL=$(grep -c W "$OUT/winch.txt")
-res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals (SIGWINCH lines: $WL, expect <= 6)" $([ "$WL" -le 6 ] && echo 1 || echo 0) "winch.txt (the trap's own file, copied off the device) TERMRESIZE1.png"
+adb shell cat /sdcard/Download/winch.txt 2>/dev/null | tr -d '\r' > "$OUT/winch.txt" || true
+ARMED=$(grep -c '^ARMED$' "$OUT/winch.txt" || true); WL=$(grep -c '^W$' "$OUT/winch.txt" || true)
+TRV=$(termresize_ok "$ARMED" "$WL")
+if [ "$TRV" = 2 ]; then
+  resn TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals, counted only once the trap armed" 0 "the trap never armed in the shell (ARMED lines '${ARMED:-empty}', W lines '${WL:-empty}'), so a zero here would not mean the shell saw no resize (winch.txt TERMRESIZE1.png)"
+else
+  res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals, counted only once the trap armed (SIGWINCH lines: $WL, expect <= 6; ARMED $ARMED)" "$TRV" "winch.txt (the trap's own file, copied off the device) TERMRESIZE1.png"
+fi
+res TERMRESIZE1-CTL "the TERMRESIZE1 verdict refuses a zero when the trap never armed, passes a zero when it did, and reds a storm" $([ "$(termresize_ok 1 0)" = 1 ] && [ "$(termresize_ok 1 3)" = 1 ] && [ "$(termresize_ok 1 6)" = 1 ] && [ "$(termresize_ok 1 7)" = 0 ] && [ "$(termresize_ok 0 0)" = 2 ] && [ "$(termresize_ok 0 4)" = 2 ] && [ "$(termresize_ok '' 3)" = 2 ] && [ "$(termresize_ok 1 '')" = 2 ] && echo 1 || echo 0) "armed and no resize -> 1; armed and 3 -> 1; armed and 6 (the bound) -> 1; armed and 7 -> 0; never armed and no resize -> 2; a count with no proof of arming -> 2; an empty ARMED reading -> 2; an empty count reading -> 2"
 # touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
 fresh clear
 txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
