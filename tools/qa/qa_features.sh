@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # the one copy of the cold-start wait: the editor took a character, document empty
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -70,9 +71,6 @@ resn() { # id feature why : the row could not reach its subject, so it judges no
 }
 pal() { cshift p; sleep 1.2; txt "$1"; sleep 0.8; key enter; sleep 1.5; }          # run a command through the command palette
 ln()  { status "$1" | sed -E 's/Ln ([0-9]+).*/\1/'; }
-col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
-edready() { # cold-start race: retry until the editor really accepts a char, then reset to an empty doc
-  local i; for i in $(seq 1 12); do txt "a"; [ "$(col edr)" = 2 ] && { ctrl a; adb shell input keyevent 67; sleep 0.5; return 0; }; sleep 1; done; return 1; }
 three() { fresh clear; line "aaa"; line "bbb"; txt "ccc"; }   # 3 lines, caret at Ln 3 Col 4
 # --- editing ---
 three; adb shell input keycombination $SHIFT $ALT 20; sleep 1; ctrl end; sleep 1
@@ -91,8 +89,8 @@ three; ctrl l; txt "z"; sleep 1; L=$(ln e6); C=$(col e6)
 res EF06 "Select line (Ctrl+L) then typing replaces it (Ln $L Col $C)" $([ "$C" = 2 ] && echo 1 || echo 0) "e6.xml"
 three; ctrl a; txt "q"; sleep 1
 res EF07 "Select all (Ctrl+A) then typing replaces everything (Ln $(ln e7) Col $(col e7), expect 1/2)" $([ "$(ln e7)" = 1 ] && [ "$(col e7)" = 2 ] && echo 1 || echo 0) "e7.xml"
-three; ctrl z; sleep 1; ctrl y; adb shell input keycombination $CTRL $SHIFT 54; sleep 1
-resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; manual - no text judgement in this repo, undo/redo text is EF08u" 1 "-"
+three; ctrl z; sleep 1; ctrl y; adb shell input keycombination $CTRL $SHIFT 54; sleep 1; shot EF08-undo-redo
+resm EF08 "Undo/redo (Ctrl+Z, Ctrl+Shift+Z) do not crash; manual - no text judgement in this repo, undo/redo text is EF08u" 1 "EF08-undo-redo.png (the app after the three undo/redo keystrokes; a crash reds this row through the emitter)"
 three; ctrl a; txt "q"; sleep 1; ctrl z; sleep 1; dump e8u >/dev/null; UT=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e8u.xml"); ctrl y; sleep 1
 res EF08u "Ctrl+Z after select-all + typing restores the text aaa/bbb/ccc (matches in dump: $UT, expect 1), Ctrl+Y redoes it (Ln $(ln e8r) Col $(col e8r), expect 1/2)" $([ "$UT" = 1 ] && [ "$(ln e8r)" = 1 ] && [ "$(col e8r)" = 2 ] && echo 1 || echo 0) "e8u.xml e8r.xml"
 three; ctrl l; ctrl c; ctrl end; ctrl v; sleep 1

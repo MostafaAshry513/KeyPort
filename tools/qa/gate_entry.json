@@ -1,149 +1,349 @@
 {
- "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass.",
- "entries": [
-  {
-   "script": "gate_walk.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48150597822,
-   "build_run": 48149717713,
-   "date": "2026-12-08",
-   "script_sha256": "5d3d0354ca09784b527b42171b543134b974d4bb7ac55d33adee668d2e95fbb2",
-   "run_commit": "2303b1a93d4007170dd839799a07e7a6e7149e32",
-   "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004"
-  },
-  {
-   "script": "gap_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48172472396,
-   "build_run": 48171652553,
-   "date": "2026-12-09",
-   "script_sha256": "a1a08c9115012a0e8377753505e8b1478ebf13ca355a4837f210b82937b2d296",
-   "run_commit": "849b57631472336b5a05b564ff938b1225632510",
-   "product_tree": "0c5d65561a1153572e52b6dbcf860961632cfb0a"
-  },
-  {
-   "script": "bracket_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48495101179,
-   "build_run": 48493542895,
-   "date": "2026-12-10",
-   "script_sha256": "090b81dea3e70d0b9daa15c17f4a1c853452cfa0fadd26c8419f517c478bf661",
-   "run_commit": "53ee992474e3d9182aedd46a3679a009d8b1b21d",
-   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
-  },
-  {
-   "script": "bar_clipboard_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48495103826,
-   "build_run": 48493542895,
-   "date": "2026-12-10",
-   "script_sha256": "ce5cbf12bc6ab680a1b9b5d77b48bd3b914cf36e0e122619b8d803cb124e5952",
-   "run_commit": "53ee992474e3d9182aedd46a3679a009d8b1b21d",
-   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
-  },
-  {
-   "script": "pal_rail_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48139974036,
-   "build_run": 48138740583,
-   "date": "2026-12-08",
-   "script_sha256": "31276a478eca3859a6804ab8c5479d3f8fd6a99e7e4a2662be155d8ad76c22de",
-   "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-   "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004"
-  },
-  {
-   "script": "merged_flip_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48508894328,
-   "build_run": 48495524617,
-   "date": "2026-12-10",
-   "script_sha256": "8d88a8c9465da2a41c5c7bc9600d20bbd69060de463071e504ca69520d9a6119",
-   "run_commit": "1dbc0cb2f1791aae686008b366e2cd63ff6c7a46",
-   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
-  },
-  {
-   "script": "completion_ime_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48499638846,
-   "build_run": 48495524617,
-   "date": "2026-12-10",
-   "script_sha256": "1a9fd31afa0afec1b3c36ea723031ccd5126e965711001c1f1673fd94e89689f",
-   "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
-   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
-  },
-  {
-   "script": "pty_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48139989995,
-   "build_run": 48138740583,
-   "date": "2026-12-08",
-   "script_sha256": "6dc9e4cdf99514e1f45e0b778b7924e9e8c2af852eab06f263aee2b357d03c4a",
-   "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-   "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004"
-  },
-  {
-   "script": "arabic_ime_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48499641737,
-   "build_run": 48495524617,
-   "date": "2026-12-10",
-   "script_sha256": "188654bd0b790d2daf47189353b76bf981996489ef8e2d527311052509268b0a",
-   "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
-   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
-  },
-  {
-   "script": "tablet_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48499644643,
-   "build_run": 48495524617,
-   "date": "2026-12-10",
-   "script_sha256": "af90d81416632f929fcbaadbcf70e7c79d7f947852a8b1dd7df244e518d6e6bc",
-   "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
-   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
-  },
-  {
-   "script": "qa_touch.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48524685533,
-   "build_run": 48495524617,
-   "date": "2026-12-10",
-   "script_sha256": "9c7a1c0944dbed817ee6ec2f67f095f5d97a1a6f48ea1daab3602fb2641ce8a1",
-   "run_commit": "9949038d06d699f38920bf39e6ddbc9399e0891e",
-   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
-  },
-  {
-   "script": "ime_overlay_rows.sh",
-   "basis": "solo",
-   "solo_jobs": 1,
-   "row": "PASS",
-   "passing_run": 48140015495,
-   "build_run": 48138740583,
-   "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-   "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
-   "date": "2026-12-08",
-   "script_sha256": "d23a7f28a4b392c0d094aa3ccd03910920606c059b65c4d1cf1b2d2f756d27ff"
-  }
- ]
+  "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass.",
+  "entries": [
+    {
+      "script": "gate_walk.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48150597822,
+      "build_run": 48149717713,
+      "date": "2026-12-08",
+      "script_sha256": "5d3d0354ca09784b527b42171b543134b974d4bb7ac55d33adee668d2e95fbb2",
+      "run_commit": "2303b1a93d4007170dd839799a07e7a6e7149e32",
+      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
+      "sources": [
+        {
+          "path": "tools/qa/bracket_rows.sh",
+          "blob": "58d4aca9463c35c9402ec9be01107ad8e3aebfe2"
+        },
+        {
+          "path": "tools/qa/gate_walk.sh",
+          "blob": "ed37e955e34aa47242d1309818406734ca3a53b2"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/welcome.sh",
+          "blob": "647de124703bfab2721450def072c652cd8e1914"
+        },
+        {
+          "path": "tools/qa/pal_rail_rows.sh",
+          "blob": "97d63c2342d4cb54830f4843166e59ffd01e5085"
+        },
+        {
+          "path": "tools/qa/pty_rows.sh",
+          "blob": "abc68a3f2befd8a9be8ce22d93c14f79426ada91"
+        },
+        {
+          "path": "tools/qa/tablet_rows.sh",
+          "blob": "125c0dc8f39dfccfdb89200f7b27306260042735"
+        }
+      ],
+      "sources_sha256": "0bc1837ea3f279effa4f9ed86972678dff7c72ab4edda7e45d8cad8515378487"
+    },
+    {
+      "script": "gap_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48172472396,
+      "build_run": 48171652553,
+      "date": "2026-12-09",
+      "script_sha256": "a1a08c9115012a0e8377753505e8b1478ebf13ca355a4837f210b82937b2d296",
+      "run_commit": "849b57631472336b5a05b564ff938b1225632510",
+      "product_tree": "0c5d65561a1153572e52b6dbcf860961632cfb0a",
+      "sources": [
+        {
+          "path": "tools/qa/gap_rows.sh",
+          "blob": "5ddf29b1500c13f6abae02f35c5f49e728e411dd"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        }
+      ],
+      "sources_sha256": "2eceebd52a87d1a0b49af44b7d40731098aa8f506aeaace1da2600dc807ab439"
+    },
+    {
+      "script": "bracket_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48495101179,
+      "build_run": 48493542895,
+      "date": "2026-12-10",
+      "script_sha256": "090b81dea3e70d0b9daa15c17f4a1c853452cfa0fadd26c8419f517c478bf661",
+      "run_commit": "53ee992474e3d9182aedd46a3679a009d8b1b21d",
+      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "sources": [
+        {
+          "path": "tools/qa/bracket_rows.sh",
+          "blob": "9c0997cc903c9bc6b5c153ba8539d74ef9f15d57"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        }
+      ],
+      "sources_sha256": "da6620cf6527e1c2fbc4a9c68eeac6030509c5baf8e8b094f82b9e89e02a081c"
+    },
+    {
+      "script": "bar_clipboard_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48495103826,
+      "build_run": 48493542895,
+      "date": "2026-12-10",
+      "script_sha256": "ce5cbf12bc6ab680a1b9b5d77b48bd3b914cf36e0e122619b8d803cb124e5952",
+      "run_commit": "53ee992474e3d9182aedd46a3679a009d8b1b21d",
+      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "sources": [
+        {
+          "path": "tools/qa/bar_clipboard_rows.sh",
+          "blob": "849e1cf2650d49cb9bc4995c4c529bc3635c8f90"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        }
+      ],
+      "sources_sha256": "b817316bc448ba55127ae5fbed071ee871c2fc7e5a65c4da07b3c4a537cb55f1"
+    },
+    {
+      "script": "pal_rail_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48139974036,
+      "build_run": 48138740583,
+      "date": "2026-12-08",
+      "script_sha256": "31276a478eca3859a6804ab8c5479d3f8fd6a99e7e4a2662be155d8ad76c22de",
+      "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
+      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
+      "sources": [
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/pal_rail_rows.sh",
+          "blob": "97d63c2342d4cb54830f4843166e59ffd01e5085"
+        }
+      ],
+      "sources_sha256": "74373dcf85398537c6ef804a735fa0e567f810d1dbd3a7187b080beb3cfa7297"
+    },
+    {
+      "script": "merged_flip_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48508894328,
+      "build_run": 48495524617,
+      "date": "2026-12-10",
+      "script_sha256": "8d88a8c9465da2a41c5c7bc9600d20bbd69060de463071e504ca69520d9a6119",
+      "run_commit": "1dbc0cb2f1791aae686008b366e2cd63ff6c7a46",
+      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "sources": [
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/count.inc.sh",
+          "blob": "0e71e7226129cad6243fe53e6f84b944d4a4f266"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        },
+        {
+          "path": "tools/qa/merged_flip_rows.sh",
+          "blob": "9c6c936f341bbcc2d72b3e712a3bc2fa98ed85e9"
+        }
+      ],
+      "sources_sha256": "efe6c012d29e64d5c9e226fd3d6eaa7e43eda32d6c7c6dbf6f56f64ad91be0a9"
+    },
+    {
+      "script": "completion_ime_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48499638846,
+      "build_run": 48495524617,
+      "date": "2026-12-10",
+      "script_sha256": "1a9fd31afa0afec1b3c36ea723031ccd5126e965711001c1f1673fd94e89689f",
+      "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
+      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "sources": [
+        {
+          "path": "tools/qa/completion_ime_rows.sh",
+          "blob": "b78eba4bc08ef63c80a81f9de93e57669eb0b282"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        }
+      ],
+      "sources_sha256": "401617c7b56075c3c130ae1cc406f486c00aa0f48f08d59d43e621ebbe5219db"
+    },
+    {
+      "script": "pty_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48139989995,
+      "build_run": 48138740583,
+      "date": "2026-12-08",
+      "script_sha256": "6dc9e4cdf99514e1f45e0b778b7924e9e8c2af852eab06f263aee2b357d03c4a",
+      "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
+      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
+      "sources": [
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/pty_rows.sh",
+          "blob": "abc68a3f2befd8a9be8ce22d93c14f79426ada91"
+        }
+      ],
+      "sources_sha256": "3f16dafd022c3ab46acdc6c891c87ab6faaca3ea7b4d5063cedc1f6455eec515"
+    },
+    {
+      "script": "arabic_ime_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48499641737,
+      "build_run": 48495524617,
+      "date": "2026-12-10",
+      "script_sha256": "188654bd0b790d2daf47189353b76bf981996489ef8e2d527311052509268b0a",
+      "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
+      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "sources": [
+        {
+          "path": "tools/qa/arabic_ime_rows.sh",
+          "blob": "dd7b3da0e1530535fd5af3b8beeb8036373c4fc8"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        }
+      ],
+      "sources_sha256": "c2042683ca4e8a33133e5a8003a021a0b68fa634ff6ad666ba4e414fd39128e9"
+    },
+    {
+      "script": "tablet_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48499644643,
+      "build_run": 48495524617,
+      "date": "2026-12-10",
+      "script_sha256": "af90d81416632f929fcbaadbcf70e7c79d7f947852a8b1dd7df244e518d6e6bc",
+      "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
+      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "sources": [
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        },
+        {
+          "path": "tools/qa/tablet_rows.sh",
+          "blob": "8912f453ee6c2c08a0270074db26735ba1feec6c"
+        }
+      ],
+      "sources_sha256": "f727634d98e3c76c4cd4e8d513d357a29ed8d7680e7017d362634b4478868eb6"
+    },
+    {
+      "script": "qa_touch.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48564770707,
+      "build_run": 48530094101,
+      "date": "2026-12-10",
+      "script_sha256": "b74fea8886c2eb2056b9e49d481c6e1d5d38e0d2539f7f78e8802fb49454a51a",
+      "run_commit": "ada22f36c1a14ced6adf19351def51775d8db1d8",
+      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "sources": [
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/logcount.inc.sh",
+          "blob": "99501efcd815b73db19a0c6215d90da1551d519b"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        },
+        {
+          "path": "tools/qa/menubar_seen.py",
+          "blob": "01c6a1be1cf55c4d3036abe29359466028cd5f7f"
+        },
+        {
+          "path": "tools/qa/qa_touch.sh",
+          "blob": "d86e40a9b6f3a6931c2db2c1592e65cad38b2d32"
+        },
+        {
+          "path": "tools/qa/qatouch_nocontrol_selftest.sh",
+          "blob": "128c55365cfc0257fb39b0eec0f128a14bdc4a05"
+        },
+        {
+          "path": "tools/qa/qatouch_pred.sh",
+          "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
+        }
+      ],
+      "sources_sha256": "8d4a94047fcc5fc7e5947bb9c7350568f60c97e0de5db7f5accc0ae49a6d9811"
+    },
+    {
+      "script": "ime_overlay_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48140015495,
+      "build_run": 48138740583,
+      "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
+      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
+      "date": "2026-12-08",
+      "script_sha256": "d23a7f28a4b392c0d094aa3ccd03910920606c059b65c4d1cf1b2d2f756d27ff",
+      "sources": [
+        {
+          "path": "tools/qa/ime_overlay_rows.sh",
+          "blob": "337d0abdf4a48113cbc8f9e211da3f01acd1f594"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        }
+      ],
+      "sources_sha256": "fcafe713e38ba9c5241aeaaf9fef13c3775f5e232954171b0171ed56ee279460"
+    }
+  ]
 }

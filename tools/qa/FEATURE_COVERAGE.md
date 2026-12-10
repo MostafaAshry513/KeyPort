@@ -51,31 +51,31 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - E5: NO DECLARATION
 - E6: NO DECLARATION
 - E7: NO DECLARATION
-- EF01: qa_features.sh:79
-- EF02: qa_features.sh:81
-- EF03: qa_features.sh:83
-- EF04: qa_features.sh:87
-- EF05: qa_features.sh:89
-- EF06: qa_features.sh:91
-- EF07: qa_features.sh:93
-- EF08: qa_features.sh:95
-- EF08u: qa_features.sh:97
-- EF09: qa_features.sh:179, qa_features.sh:181, qa_features.sh:183
-- EF10: qa_features.sh:188
-- EF11: qa_features.sh:190
-- EF12: qa_features.sh:193
-- EF13: qa_features.sh:195
-- EF14: qa_features.sh:197
-- EF15: qa_features.sh:199
-- EF16: qa_features.sh:201
-- EF17: qa_features.sh:203
-- EF18: qa_features.sh:205
-- EF19: qa_features.sh:208
-- EF20: qa_features.sh:210
-- F03: run_f01_f22.sh:2132
-- F06-FOCUS: run_f01_f22.sh:744
-- F06-KEYGEN: run_f01_f22.sh:756
-- F12-REMOTE-TYPE: run_f01_f22.sh:1472
+- EF01: qa_features.sh:77
+- EF02: qa_features.sh:79
+- EF03: qa_features.sh:81
+- EF04: qa_features.sh:85
+- EF05: qa_features.sh:87
+- EF06: qa_features.sh:89
+- EF07: qa_features.sh:91
+- EF08: qa_features.sh:93
+- EF08u: qa_features.sh:95
+- EF09: qa_features.sh:177, qa_features.sh:179, qa_features.sh:181
+- EF10: qa_features.sh:186
+- EF11: qa_features.sh:188
+- EF12: qa_features.sh:191
+- EF13: qa_features.sh:193
+- EF14: qa_features.sh:195
+- EF15: qa_features.sh:197
+- EF16: qa_features.sh:199
+- EF17: qa_features.sh:201
+- EF18: qa_features.sh:203
+- EF19: qa_features.sh:206
+- EF20: qa_features.sh:208
+- F03: run_f01_f22.sh:2206
+- F06-FOCUS: run_f01_f22.sh:754
+- F06-KEYGEN: run_f01_f22.sh:766
+- F12-REMOTE-TYPE: run_f01_f22.sh:1546
 - F8: NO DECLARATION
 - FOLD0: fold_rows.sh:232
 - FOLD1: fold_rows.sh:239
@@ -97,43 +97,43 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - FOLD7: fold_rows.sh:273
 - FOLD8: fold_rows.sh:279
 - FOLD9: fold_rows.sh:284
-- GT1: qa_touch.sh:472
-- GT3: qa_touch.sh:491
-- GT4: qa_touch.sh:495
-- GT5: pty_rows.sh:135, qa_touch.sh:505, maestro/run_maestro.sh:179
-- GT6: qa_touch.sh:514, qa_touch.sh:516, qa_touch.sh:518
-- GT7: qa_touch.sh:522
-- GT8: qa_touch.sh:524, maestro/run_maestro.sh:185
-- HF0: qa_touch.sh:528
-- HF1: qa_touch.sh:530
-- HF2: qa_touch.sh:533
-- HF3: qa_touch.sh:535
+- GT1: qa_touch.sh:492
+- GT3: qa_touch.sh:511
+- GT4: qa_touch.sh:515
+- GT5: pty_rows.sh:135, qa_touch.sh:526, maestro/run_maestro.sh:179
+- GT6: qa_touch.sh:535, qa_touch.sh:537, qa_touch.sh:539
+- GT7: qa_touch.sh:543
+- GT8: qa_touch.sh:545, maestro/run_maestro.sh:185
+- HF0: qa_touch.sh:549
+- HF1: qa_touch.sh:551
+- HF2: qa_touch.sh:554
+- HF3: qa_touch.sh:556
 - IM-OVERLAY: ime_overlay_rows.sh:38, ime_overlay_rows.sh:42, ime_overlay_rows.sh:43, ime_overlay_rows.sh:70, ime_overlay_rows.sh:77, ime_overlay_rows.sh:80, ime_overlay_rows.sh:87
 - L3: landscape_rows.sh:174
 - L4: landscape_rows.sh:183
 - L6: landscape_rows.sh:198
-- R01-SAF-12MB: run_f01_f22.sh:1421
-- R01-SAF-12MB-TEXT: run_f01_f22.sh:1427, run_f01_f22.sh:1429
-- R01-SAF-2MB: run_f01_f22.sh:1401
-- R01B-FIND: run_f01_f22.sh:1912, run_f01_f22.sh:1914
-- R01B-GOTO: run_f01_f22.sh:1821, run_f01_f22.sh:1823
-- R01B-MODE: run_f01_f22.sh:1828
-- R01B-REFUSED: run_f01_f22.sh:1956, run_f01_f22.sh:1958, run_f01_f22.sh:1960
-- R01B-SCROLL: run_f01_f22.sh:1846, run_f01_f22.sh:1852
-- R01B-TAIL: run_f01_f22.sh:1924, run_f01_f22.sh:1926
-- R01B-TRUNC: run_f01_f22.sh:1833, run_f01_f22.sh:1835
+- R01-SAF-12MB: run_f01_f22.sh:1495
+- R01-SAF-12MB-TEXT: run_f01_f22.sh:1501, run_f01_f22.sh:1503
+- R01-SAF-2MB: run_f01_f22.sh:1475
+- R01B-FIND: run_f01_f22.sh:1986, run_f01_f22.sh:1988
+- R01B-GOTO: run_f01_f22.sh:1895, run_f01_f22.sh:1897
+- R01B-MODE: run_f01_f22.sh:1902
+- R01B-REFUSED: run_f01_f22.sh:2030, run_f01_f22.sh:2032, run_f01_f22.sh:2034
+- R01B-SCROLL: run_f01_f22.sh:1920, run_f01_f22.sh:1926
+- R01B-TAIL: run_f01_f22.sh:1998, run_f01_f22.sh:2000
+- R01B-TRUNC: run_f01_f22.sh:1907, run_f01_f22.sh:1909
 - R03: NO DECLARATION
-- R04: run_f01_f22.sh:1483
-- R05-CLOSE: run_f01_f22.sh:1064
-- R05-SWITCH: run_f01_f22.sh:1060
+- R04: run_f01_f22.sh:1557
+- R05-CLOSE: run_f01_f22.sh:1138
+- R05-SWITCH: run_f01_f22.sh:1134
 - R06-FOCUS: r06_focus_rows.sh:140, r06_focus_rows.sh:143
-- R06-SPLIT-MIRROR: run_f01_f22.sh:911, run_f01_f22.sh:913
-- R06-TERMINAL: run_f01_f22.sh:1019, run_f01_f22.sh:1034, run_f01_f22.sh:1036, run_f01_f22.sh:1038
-- R06-TYPE-LEFT: run_f01_f22.sh:1539
-- R06-TYPE-RIGHT: run_f01_f22.sh:1538
-- R08-KEYBINDINGS: run_f01_f22.sh:2154
-- R08-USER-BINDING: run_f01_f22.sh:2161
-- R09-REPLACE: run_f01_f22.sh:2141
+- R06-SPLIT-MIRROR: run_f01_f22.sh:954, run_f01_f22.sh:956, run_f01_f22.sh:958, run_f01_f22.sh:960
+- R06-TERMINAL: run_f01_f22.sh:1078, run_f01_f22.sh:1093, run_f01_f22.sh:1095, run_f01_f22.sh:1097
+- R06-TYPE-LEFT: run_f01_f22.sh:1613
+- R06-TYPE-RIGHT: run_f01_f22.sh:1612
+- R08-KEYBINDINGS: run_f01_f22.sh:2228
+- R08-USER-BINDING: run_f01_f22.sh:2235
+- R09-REPLACE: run_f01_f22.sh:2215
 - R15-LAYOUT-LINE: tablet_rows.sh:156
 - R15a-VIEW-FILE: r15a_rows.sh:101
 - R15a-VIEW-TEXT: r15a_rows.sh:99
@@ -143,12 +143,12 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-THEME-CYCLE: r16_rows.sh:260, r16_rows.sh:262
 - R16a-THEME-SURVIVE: r16_rows.sh:269, r16_rows.sh:271, r16_rows.sh:273, r16_rows.sh:275
 - R16a-TREE-5000: r16_rows.sh:161, r16_rows.sh:163
-- TABS-NEW-IN-VIEW: run_f01_f22.sh:2236
-- TREE: run_f01_f22.sh:2203, run_f01_f22.sh:2233
-- TT5: qa_touch.sh:460
-- TV1: qa_touch.sh:300, qa_touch.sh:301, qa_touch.sh:302
-- TV2: qa_touch.sh:323, qa_touch.sh:324, qa_touch.sh:325
-- TV3: qa_touch.sh:330, qa_touch.sh:331, qa_touch.sh:332
-- TV4: qa_touch.sh:348, qa_touch.sh:349
-- TV5: qa_touch.sh:315, qa_touch.sh:316, qa_touch.sh:317
+- TABS-NEW-IN-VIEW: run_f01_f22.sh:2310
+- TREE: run_f01_f22.sh:2277, run_f01_f22.sh:2307
+- TT5: qa_touch.sh:480
+- TV1: qa_touch.sh:310, qa_touch.sh:311, qa_touch.sh:312
+- TV2: qa_touch.sh:333, qa_touch.sh:334, qa_touch.sh:335
+- TV3: qa_touch.sh:340, qa_touch.sh:341, qa_touch.sh:342
+- TV4: qa_touch.sh:358, qa_touch.sh:359
+- TV5: qa_touch.sh:325, qa_touch.sh:326, qa_touch.sh:327
 <!-- END ROW COORDINATES -->

@@ -8,6 +8,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/precondition.inc.sh"   # one predicate for "this row could not see its subject"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # the one copy of the cold-start wait: the editor took a character, document empty
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -99,13 +100,22 @@ if not m:
 print(m.group(1) + "x" + m.group(2))
 PYW
 }
-r06_undo_ok() { # $1 before, $2 after the right-pane undo, $3 after the left-pane undo : each undo shortened the text
-  # ONE CHARACTER OR A GROUP, THE DOCUMENT HAS TO SHRINK. The editor groups typing into undo steps, so demanding exactly
-  # one character would fail a correct undo; what a dead Ctrl+Z cannot do is leave the text the same length, or put back
-  # text that is not a prefix of what was there.
-  [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo 2; return; }
-  [ "${#2}" -lt "${#1}" ] && [ "${#3}" -lt "${#2}" ] || { echo 0; return; }
-  [ "${1:0:${#2}}" = "$2" ] && [ "${2:0:${#3}}" = "$3" ] && echo 1 || echo 0
+r06_undo_ok() { # $1 before the row typed, $2 after 'y', $3 after 'z', $4 after the first Ctrl+Z, $5 after the second
+  # EACH UNDO HAS TO WALK BACK THROUGH A STATE THIS ROW TYPED, AND NO FURTHER. The rule used to be that each result is a
+  # PREFIX of the one before it, which holds only while the typing appends at the END of the buffer. This row types at the
+  # START of the line - Home, 'y', Ctrl+1, 'z' - so the first undo removes the character at index 1 and the second the one
+  # at index 0: both correct, neither a prefix change. Run 48550500642 redded on exactly that, taking 'yzleftxx' to
+  # 'yleftxx' to 'leftxx' on a product that behaved, while the same row passed on 48476017168 where the typing appended.
+  # The document only ever had three states in this row, so an undo has to land on one of them: the first Ctrl+Z on the
+  # text before the 'z' (or, if the editor grouped the two keystrokes into one step, on the text before the 'y'), the
+  # second on the text before the typing at all. A dead Ctrl+Z leaves the text the typing produced, which is still 0, and
+  # so is an undo that took the wrong character or a second undo that did nothing.
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] && [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo 2; return; }
+  [ "$1" != "$2" ] && [ "$2" != "$3" ] || { echo 2; return; }     # the typing has to have changed the document at all
+  [ "$4" = "$3" ] && { echo 0; return; }                           # the first undo left the text the typing produced
+  { [ "$4" = "$2" ] || [ "$4" = "$1" ]; } || { echo 0; return; }   # it took the 'z', or a grouped step took 'yz'
+  [ "$5" = "$1" ] || { echo 0; return; }                           # the second undo is back at the text before the typing
+  echo 1
 }
 pane_count() { # $1 = dump name : how many editor panes the screen carries (a split is two)
   grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' '
@@ -894,6 +904,22 @@ res F20-HOTEXIT-TAB-CTL "the F20-HOTEXIT-TAB verdict refuses a restart with no t
 # row now starts from `fresh clear` - a state it owns - and compares the buffer itself: anything but exactly 'left' and it
 # reports NO-SIGNAL, because a missing 'leftxx' would then be about the typing before the split, not about the split.
 r06_mirror_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }   # $1 = occurrences of 'leftxx' in the split dump
+# ONE DOCUMENT READ FOR THIS WHOLE BLOCK. editor_text prints the text of every CodeEditor node joined with ' ||| ', so a
+# split screen reads '<doc> ||| <doc>' and a single pane reads '<doc>'. Two reads of the same document therefore differ by
+# the separator alone whenever the pane count changes between them - which is exactly what R06-UNDO's guard compared in
+# run 48569875649, when a stripped UB0 ('yzftxx') was set against a raw BUFZ ('yzftxx ||| yzftxx') and the row reported a
+# document change that never happened. Every document read below goes through buf(), which keeps the FIRST CodeEditor
+# node - the document - and drops the separator and the second pane's copy. The raw dump is still what MIR counts,
+# because how many panes show the text is the question mirroring asks.
+buf() { editor_text "$1" | sed 's/ *|||.*//'; }
+r06_typed_ok() { # $1 = 1 when the editor took a probe character, $2 = the buffer read after the word, $3 = the word
+  # THE FIXTURE IS NOT ALLOWED TO BLAME THE PRODUCT. Until the editor has taken a character, a short buffer says the row
+  # typed into an editor that was not listening yet - the cold-start race - and the same row code on the same APK kept
+  # every character on another run. Once a probe has landed, a short buffer is the product's.
+  [ "${1:-0}" = 1 ] || { echo 2; return; }        # no probe: the fixture's timing, not the product's typing
+  [ -n "${2:-}" ] || { echo 2; return; }          # nothing read: the dump, not the typing
+  [ "$2" = "$3" ] && echo 1 || echo 0
+}
 r06_cursor_ok() { # $1 = buffer after the right pane typed, $2 = buffer after Ctrl+1 and the left pane typed
   # 1 = the two characters sit at two carets, 0 = the second landed on the first, 2 = these buffers do not separate them
   [ -n "$1" ] && [ -n "$2" ] || { echo 2; return; }
@@ -903,25 +929,48 @@ r06_cursor_ok() { # $1 = buffer after the right pane typed, $2 = buffer after Ct
   printf '%s' "$2" | grep -q 'xxz' && { echo 1; return; }
   echo 2
 }
-fresh clear; WD6=0; dismiss_welcome s19w || WD6=1; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
-texts s19pre >/dev/null; BUF=$(editor_text s19pre); [ "$WD6" = 1 ] && BUF="the Welcome screen could not be dismissed"
+# THE FIXTURE WAITS FOR THE APP'S STATE, NOT FOR A CLOCK. This was `fresh clear; dismiss_welcome; tap; sleep 2`, and the
+# two seconds were the whole of the wait for the editor to be there. On a cold emulator the tap lands before the app has
+# drawn, the keystrokes go to whatever has focus, and the same row code on the same APK gave two different verdicts on
+# byte-identical rows in runs 48569875649 and 48585631820 (R06-SPLIT-MIRROR MANUAL then PASS, F20-ROTATE-RESUME PASS then
+# MANUAL) purely on whether the Welcome panel had gone. dismiss_welcome already loops on the dump rather than on a sleep;
+# the tap now has no sleep after it at all, because edready below IS the wait for the editor - it types a probe, requires
+# the caret to move to column 2, and resets the document. Every step is timed, because the two cold starts cost about
+# 8.4 minutes a run and no cell carried a number.
+T0=$(ms); fresh clear; TFRESH=$(since "$T0")
+WD6=0; dismiss_welcome s19w || WD6=1; TOVL=$(since "$T0")
+adb shell input tap 400 600
+# THE WORD IS NOT TYPED INTO AN EDITOR THAT HAS NOT ACCEPTED ANYTHING YET. Run 48569875649 read 'ft' where this row typed
+# 'left': two characters went nowhere after the cold start, and the row could not say whether the product dropped them or
+# the fixture typed before the editor was listening.
+RDY=0; T1=$(ms); edready && RDY=1; TREADY=$(since "$T1")   # sets READY_ATTEMPTS: how many probe characters the editor took
+txt "left"; sleep 1
+TCOST="cold start ${TFRESH:-?} to the app up, ${TOVL:-?} to the Welcome panel gone, ${TREADY:-?} to the editor taking a character (${READY_ATTEMPTS:-0} probe(s)), $(since "$T0") to the word typed"
+texts s19pre >/dev/null; BUF=$(buf s19pre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
 MIR=$(grep -o 'leftxx' $OUT/s19.xml | wc -l); SL=$(status s19)
-if [ "$BUF" != "left" ]; then
-  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the buffer held '${BUF:-nothing}' before the split, not 'left', so a missing 'leftxx' would be about the typing that came before the split and not about the split (s19pre.xml, cleared start); status $SL"
+TV=$(r06_typed_ok "$RDY" "$BUF" "left")
+if [ "$WD6" = 1 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the Welcome screen could not be dismissed (s19w.xml), so the typing that came before the split never had an editor to reach ($TCOST)"
+elif [ "$TV" = 2 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the editor never took a probe character after the cold start (${READY_ATTEMPTS:-12} attempts, edr.xml s19pre.xml), so the buffer read '${BUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them; $TCOST"
+elif [ "$TV" = 0 ]; then
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" 0 "the editor took a probe character after ${READY_ATTEMPTS:-1} attempt(s) and was reset to empty, and then kept '${BUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19pre.xml, the first CodeEditor node with ' ||| ' stripped); $TCOST"
 else
-  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml)"
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml; the editor accepted its first character after ${READY_ATTEMPTS:-1} attempt(s); $TCOST)"
 fi
 res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
+res R06-TYPED-CTL "the R06-SPLIT-MIRROR typing verdict refuses to blame the product when the probe never landed, and reds a word that lost characters after it did" $([ "$(r06_typed_ok 1 'left' 'left')" = 1 ] && [ "$(r06_typed_ok 1 'ft' 'left')" = 0 ] && [ "$(r06_typed_ok 1 'lef' 'left')" = 0 ] && [ "$(r06_typed_ok 0 'ft' 'left')" = 2 ] && [ "$(r06_typed_ok 0 '' 'left')" = 2 ] && [ "$(r06_typed_ok 1 '' 'left')" = 2 ] && echo 1 || echo 0) "probe landed and the word is whole -> 1; probe landed and two characters were lost -> 0; one character short -> 0; probe never landed -> 2 (the fixture, not the product); an empty buffer with no probe -> 2; an empty buffer after a probe -> 2 (the dump, not the typing)"
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1
 # THE RIGHT PANE'S CARET IS MOVED OFF THE LEFT'S BEFORE ANYTHING IS JUDGED, and the row proves it arrived. One character
 # typed at the right pane's caret and one typed after Ctrl+1 are the same character if two views share a caret, and two
 # characters in two places if they do not - but only if the carets were apart to begin with. So the right pane's caret
 # goes to the start of its line first, and the buffer has to begin with this pane's character before the second one is
 # typed. Without that the row would call a Home key that did nothing a shared caret.
-adb shell input keyevent 122; sleep 1; txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(editor_text s21); shot 20-right
+adb shell input keyevent 122; sleep 1; dump s20pre >/dev/null; PREY=$(buf s20pre)
+txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(buf s21); shot 20-right
 ctrl 1; sleep 1; dump s22l >/dev/null; S3=$(status s22l)
-txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(editor_text s22z); shot 22-left-back
+txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(buf s22z); shot 22-left-back
 # THE COMPARISON IS THE ROW'S OWN WORK. It used to hand the three status strings to a reader with "if equal numbers the
 # cursor may be SHARED", and a row that asks a human to do the comparison cannot go red. The panes are two editor views
 # (MainActivity.kt:189 picks the focused one, 1482-1483 keep the status of the focused view), so the left pane's cursor is
@@ -935,7 +984,12 @@ CV=$(r06_cursor_ok "$BUFY" "$BUFZ")
 if [ "$CV" = 2 ]; then
   resn R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" "these buffers do not separate the carets (the right pane typed into '${BUFY:-nothing}', the left pane after Ctrl+1 into '${BUFZ:-nothing}'; the right pane's character has to begin the buffer, which is what proves the two carets were apart; status left before the split '$SL', right after Ctrl+2 '$SR', right after its typing '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 elif [ "$CV" = 0 ]; then
-  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed on the one typed in the right pane: buffer '${BUFY}' -> '${BUFZ}', so the two views share one caret (status right '$S2', left after Ctrl+1 '$S3')"
+  # WHAT THIS PROVES, AND WHAT IT CANNOT. The buffer says the character typed after Ctrl+1 landed immediately after the one
+  # the right pane typed, so the caret did not move to a different position in the document. It does not say why: one caret
+  # shared by two views and a Ctrl+1 that never returned focus to the left pane both produce this buffer, because both panes
+  # mirror one document. The cell names both instead of picking one. Telling them apart needs the focused editor node read
+  # out of a dump, which this row does not take yet.
+  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed immediately after the one the right pane typed: buffer '${BUFY}' -> '${BUFZ}', so Ctrl+1 did not move the caret to a different position in the document. This row cannot say which of the two it is - one caret shared by both views, or a Ctrl+1 that never returned focus to the left pane - because both panes mirror one document and either produces this buffer (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 else
   res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 1 "buffer '${BUFY}' -> '${BUFZ}': the right pane's character at the start of the line, the character typed after Ctrl+1 at the left pane's own caret (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 fi
@@ -943,15 +997,20 @@ res R06-CURSOR-CTL "the R06-CURSOR verdict refuses a second character that lande
 # UNDO HAS TO CHANGE THE DOCUMENT. "see 22/23 png" was a hardcoded 1 and the row never read a buffer, so an undo that
 # undid nothing passed. The split shows one document in two views, so the text read after each Ctrl+Z says whether that
 # pane's undo took anything off what the rows above typed.
-dump s22a >/dev/null; UB0=$(editor_text s22a | sed 's/ *|||.*//')
-ctrl z; sleep 1; shot 22-undo-right; dump s22b >/dev/null; UB1=$(editor_text s22b | sed 's/ *|||.*//')
-ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; dump s23b >/dev/null; UB2=$(editor_text s23b | sed 's/ *|||.*//')
-UBV=$(r06_undo_ok "$UB0" "$UB1" "$UB2")
-if [ "$UBV" = 2 ]; then
-  resn R06-UNDO "undo in either pane (no crash)" "a buffer read came back empty (before '$UB0', after the right-pane undo '$UB1', after the left-pane undo '$UB2'), so this row cannot say what either undo did"
+dump s22a >/dev/null; UB0=$(buf s22a)
+ctrl z; sleep 1; shot 22-undo-right; dump s22b >/dev/null; UB1=$(buf s22b)
+ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; dump s23b >/dev/null; UB2=$(buf s23b)
+UBV=$(r06_undo_ok "$PREY" "$BUFY" "$BUFZ" "$UB1" "$UB2")
+if [ "$UB0" != "$BUFZ" ]; then
+  # THE UNDO HAS TO START FROM THE TEXT THE TYPING LEFT. Ctrl+1 sits between the two dumps, and if the document changed
+  # there, the first Ctrl+Z is not undoing this row's keystroke and the whole chain is about something else.
+  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "the text changed between the typing and the first Ctrl+Z ('$BUFZ' -> '$UB0', both read as the first CodeEditor node's text with the ' ||| ' pane separator stripped), so the undo cannot be attributed to this row's own keystroke (s22z.xml s22a.xml)"
+elif [ "$UBV" = 2 ]; then
+  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "a buffer read came back empty or the typing changed nothing to undo (before the typing '${PREY:-empty}', after the right pane typed '${BUFY:-empty}', after the left pane typed '${BUFZ:-empty}', after the right-pane undo '${UB1:-empty}', after the left-pane undo '${UB2:-empty}'), so this row cannot say what either undo did"
 else
-  res R06-UNDO "undo in either pane (no crash)" "$UBV" "buffer '${UB0}' -> '${UB1}' after Ctrl+Z in the right pane -> '${UB2}' after Ctrl+Z in the left pane"
+  res R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "$UBV" "buffer '${PREY}' before the typing -> '${BUFY}' after the right pane typed 'y' -> '${BUFZ}' after the left pane typed 'z'; Ctrl+Z in the right pane took it to '$UB1' (expect '$BUFY', or '$PREY' if the editor grouped both keystrokes), Ctrl+Z in the left pane to '$UB2' (expect '$PREY' back) (s20pre.xml s21.xml s22z.xml s22a.xml s22b.xml s23b.xml)"
 fi
+res R06-UNDO-CTL "the R06-UNDO verdict refuses an undo that changed nothing, one that took the wrong character and a second undo that did nothing, and passes one step per undo and a grouped step" $([ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' 'leftxx')" = 1 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'leftxx' 'leftxx')" = 1 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yzleftxx' 'leftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'zleftxx' 'leftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' 'yleftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' '')" = 2 ] && [ "$(r06_undo_ok 'leftxx' 'leftxx' 'yzleftxx' 'yleftxx' 'leftxx')" = 2 ] && echo 1 || echo 0) "one step per undo -> 1; both keystrokes in one undo step -> 1; first undo changed nothing -> 0; first undo took the wrong character -> 0; second undo did nothing -> 0; an empty reading -> 2; typing that did not change the document -> 2"
 # THE TAB HAS TO GO. The row pressed Ctrl+W in the right pane and hardcoded 1, so a key that closed nothing passed as
 # long as the process lived. It counts the strip before and after: the tabs it opens with Ctrl+N are empty, so the close
 # is not armed and one press has to remove exactly one title.
@@ -1042,14 +1101,29 @@ fi
 # THE WITH-TAB TWIN, so the split keeps being measured while the no-tab typing above is broken. On the fixed build the
 # adoption path loses characters (F20DIAG 48340840561: one of four characters reached the editor before it fired), which
 # leaves the original NO-SIGNAL by design; this twin opens the tab first and reads its buffer the same whole-buffer way.
-fresh clear; WD7=0; dismiss_welcome s19tw || WD7=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
-texts s19tpre >/dev/null; TBUF=$(editor_text s19tpre); [ "$WD7" = 1 ] && TBUF="the Welcome screen could not be dismissed"
+# THE TWIN WAITS FOR STATE TOO, AND READS ONE DOCUMENT. It was the same fixed `tap; sleep 2; txt "left"` as the row above,
+# with no probe at all, so it could judge a buffer the fixture had typed into an editor that was not listening - the race
+# that made its own verdicts disagree between runs. It now times the same steps and proves the editor answered first. Its
+# buffer read goes through buf() as well: editor_text joins the panes with ' ||| ', so a raw read of a screen that still
+# had two panes could never equal 'left' and this row would report NO-SIGNAL about a document that was exactly 'left'.
+T0T=$(ms); fresh clear; TFRESHT=$(since "$T0T")
+WD7=0; dismiss_welcome s19tw || WD7=1; TOVLT=$(since "$T0T")
+ctrl n; sleep 1; adb shell input tap 400 600
+RDY=0; T2=$(ms); edready && RDY=1; TREADYT=$(since "$T2")
+txt "left"; sleep 1
+TCOSTT="cold start ${TFRESHT:-?} to the app up, ${TOVLT:-?} to the Welcome panel gone, ${TREADYT:-?} to the editor taking a character (${READY_ATTEMPTS:-0} probe(s)), $(since "$T0T") to the word typed"
+texts s19tpre >/dev/null; TBUF=$(buf s19tpre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19t-split; txt "x"; sleep 1; dump s19t >/dev/null
 TMIR=$(grep -o 'leftxx' $OUT/s19t.xml | wc -l); TSL=$(status s19t)
-if [ "$TBUF" != "left" ]; then
-  resn R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" "the buffer held '${TBUF:-nothing}' before the split, not 'left' (s19tpre.xml, cleared start); status $TSL"
+TTV=$(r06_typed_ok "$RDY" "$TBUF" "left")
+if [ "$WD7" = 1 ]; then
+  resn R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" "the Welcome screen could not be dismissed (s19tw.xml), so the typing that came before the split never had an editor to reach (s19tpre.xml, cleared start); status $TSL; $TCOSTT"
+elif [ "$TTV" = 2 ]; then
+  resn R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" "the editor never took a probe character after the cold start (${READY_ATTEMPTS:-12} attempts, edr.xml s19tpre.xml), so the buffer read '${TBUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them; status $TSL; $TCOSTT"
+elif [ "$TTV" = 0 ]; then
+  res R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" 0 "the editor took a probe character after ${READY_ATTEMPTS:-1} attempt(s) and was reset to empty, and then kept '${TBUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19tpre.xml, the first CodeEditor node with ' ||| ' stripped); status $TSL; $TCOSTT"
 else
-  res R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" $(r06_mirror_ok "$TMIR") "status $TSL; 'leftxx' occurrences in the split dump: $TMIR (the buffer held exactly 'left' before the split, s19tpre.xml)"
+  res R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" $(r06_mirror_ok "$TMIR") "status $TSL; 'leftxx' occurrences in the split dump: $TMIR (the buffer held exactly 'left' before the split, s19tpre.xml; the editor accepted its first character after ${READY_ATTEMPTS:-1} attempt(s); $TCOSTT)"
 fi
 
 # R05 terminals: new terminal, switch, copy mode, search, close
@@ -1501,7 +1575,7 @@ key enter; sleep 5; shot 96c-rgrep-open; texts s96c >/dev/null; RS=$(status s96c
 # thing that can say whether the tab opened; a dump that failed used to arrive here as 0 nodes and read as "no tab".
 GTNOSIG=""; xml_count GT 'greptarget.txt' "$OUT/s96c.xml" || GTNOSIG="$COUNT_WHY"
 if [ -n "$GTNOSIG" ]; then
-  resn F09-GREP-ROW "selecting the grep row opens the server file at that line" 0 "$GTNOSIG; that dump is the screen after Enter on the grep row, so the opened tab was never read (status '$RS' was, and it does not name a file)"
+  resn F09-GREP-ROW "selecting the grep row opens the server file at that line" "$GTNOSIG; that dump is the screen after Enter on the grep row, so the opened tab was never read (status '$RS' was, and it does not name a file)"
 else
 res F09-GREP-ROW "selecting the grep row opens the server file at that line (greptarget.txt tab nodes ${GT:-0}, status '$RS', expect Ln 3)" $([ "${GT:-0}" -ge 1 ] && case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac || echo 0) "see 96c-rgrep-open.png"
 fi
@@ -1517,7 +1591,7 @@ TRNOSIG=""; alt e; sleep 4; texts s96t >/dev/null; xml_count TR 'SFTP' "$OUT/s96
 PGNOSIG=""; alt g; sleep 3; texts s96t2 >/dev/null; xml_count PG 'Search in Files|grep|Type, Enter to search|rgrep' "$OUT/s96t2.xml" || PGNOSIG="$COUNT_WHY"
 key esc; sleep 2; texts s96t3 >/dev/null; SR1=$(status s96t3); adb shell input tap 400 600; sleep 1
 if [ -n "$PGNOSIG" ] || [ -n "$TRNOSIG" ]; then
-  resn F09-FROM-TREE "Alt+G opens the server grep palette from the tree that Alt+E just opened" 0 "${PGNOSIG:-$TRNOSIG}; s96t2.xml is the screen after Alt+G from the tree and s96t.xml the tree the chord was pressed in, so the palette (or the tree) was never read"
+  resn F09-FROM-TREE "Alt+G opens the server grep palette from the tree that Alt+E just opened" "${PGNOSIG:-$TRNOSIG}; s96t2.xml is the screen after Alt+G from the tree and s96t.xml the tree the chord was pressed in, so the palette (or the tree) was never read"
 else
 res F09-FROM-TREE "Alt+G opens the server grep palette from the tree that Alt+E just opened (server tree nodes ${TR:-0})" $([ "${PG:-0}" -gt 0 ] && echo 1 || echo 0) "palette nodes after Alt+G from the tree: ${PG:-0}; server tree nodes before the keystroke: ${TR:-0}; see s96t2 dump"
 fi

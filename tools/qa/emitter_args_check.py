@@ -8,7 +8,20 @@ WHY THIS EXISTS
   empty cell for the row that stands behind the 12 MB claim. Patch 20 fixed that instance; this check is the class.
   The arity is not assumed: it is read from each script's own definition of the emitter (the highest $N the body uses),
   so a script that changes its emitter's shape moves the check with it, and a call site that drops an argument is
-  reported at the line that dropped it.
+  reported at the line that dropped it. Two scripts define resn differently - pty_resize_rows.sh reads three arguments,
+  qa_touch.sh reads four - and that is not a special case here, because nothing in this file holds a number for it.
+
+  Every emitter the tree writes rows with is checked: res, resn, resm, and the two NO-SIGNAL and guarded emitters resnc
+  and resq. And every command position in a line is a call site, not only the first word: a row written after a `&&`, a
+  `;` chain, an `if ...; then`, a `for ...; do` or an env assignment is checked the same way. Before that, about a
+  hundred sites in this tree were invisible to the checker, including all five resnc/resq calls.
+
+  THE COUNT IS CHECKED BOTH WAYS. A call that drops an argument writes a blank or shifted slot; a call that passes one
+  the emitter does not read has it silently discarded by the shell, so whatever it carried never reaches the row. Five
+  sites in this tree were over their emitter's arity, and two of them were the NO-SIGNAL calls for F09-GREP-ROW and
+  F09-FROM-TREE, which passed "0" in an ok slot their resn does not have: a NO-SIGNAL there would have printed
+  "NO-SIGNAL: 0" with the reason gone. They are fixed in the patch that added the check, so the rule starts green on
+  the tree it lands on, and the self-test drives an over-long call red.
 
 WHAT IT CATCHES BESIDES THE COUNT
   A call that passes the right COUNT with the ok flag in the feature slot. Patch 23 made exactly that call -
@@ -29,7 +42,7 @@ import os
 import re
 import sys
 
-EMITTERS = ("res", "resn", "resm")
+EMITTERS = ("res", "resn", "resm", "resnc", "resq")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -130,6 +143,11 @@ def split_args(text):
             if c == "(":
                 stack[-1] = ("paren", top[1] + 1); push(c); i += 1; continue
             if c == ")":
+                # A case pattern's `)` is not the end of the substitution: $(case "$FS" in "Ln 2,"*) echo 1;; esac)
+                # closes at esac, and reading the `*)` as the close cut the call in two and counted `echo 1` as two
+                # more arguments - which the over-long rule then reported against two rows that pass their arity.
+                if i and text[i - 1] in "*?":
+                    push(c); i += 1; continue
                 if top[1] == 1:
                     stack.pop()
                 else:
@@ -189,8 +207,22 @@ def split_args(text):
     return args
 
 
+SEPARATORS = (";", "&&", "||", "|", "&", "(", ")", "{", "}", ";;")
+LEAD_WORDS = ("if", "then", "else", "elif", "do", "while", "until", "!", "time")
+ENV_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
 def call_sites(src):
-    """(line number, emitter, argument count) for every call site, with continuations joined and comments skipped."""
+    """(line number, emitter, argument count) for every call site, with continuations joined and comments skipped.
+
+    EVERY COMMAND POSITION IN THE LINE, NOT ONLY THE FIRST. A call is a call whether it opens the line, follows an
+    `if ...; then`, a `&&`, a `;` chain, a `for ...; do` or an env assignment: the shell does not care where it sits, and
+    a checker that only reads the first word of a line silently skips most of this tree's rows. Before this, the scan
+    matched `res|resn|resm` at the start of a line or after a bare `if|then|else|elif` word, which missed every
+    `want X && res ...`, every `elif [ ... ]; then res ...` and every `ok=0; ...; res ...` - about a hundred sites,
+    including all five resnc/resq calls in qa_touch.sh. The line is split into top-level command segments with the same
+    quote-aware tokenizer the arguments use, so a `;` inside a quoted string is still not a separator.
+    """
     lines = src.split("\n")
     out = []
     i = 0
@@ -204,22 +236,39 @@ def call_sites(src):
         while text.rstrip().endswith("\\") and i + 1 < len(lines):
             text = text.rstrip()[:-1] + " " + lines[i + 1]
             i += 1
-        m = re.match(r"\s*(?:if\s+|then\s+|else\s+|elif\s+)?(%s)\s+(.*)$" % "|".join(EMITTERS), text)
-        if m:
-            args = split_args(m.group(2))
-            # a trailing `|| return` / `&& ...` / `;` chain is not an argument of the emitter
+        for seg in _segments(text):
+            words = split_args(seg)
+            # drop the leading keywords and env assignments a command may carry: `if x; then FOO=1 res ...`
+            k = 0
+            while k < len(words) and (words[k] in LEAD_WORDS or ENV_PREFIX.match(words[k])):
+                k += 1
+            if k >= len(words) or words[k] not in EMITTERS:
+                continue
+            args = words[k + 1:]
             cut = len(args)
-            for k, a in enumerate(args):
-                if a in (";", "|", "&", "<", ">", "||", "&&"):
-                    cut = k
+            for j, a in enumerate(args):
+                if a in SEPARATORS:
+                    cut = j
                     break
-            out.append((start, m.group(1), cut, args[0] if args else "", args[:cut]))
+            out.append((start, words[k], cut, args[0] if args else "", args[:cut]))
         i += 1
     return out
 
 
+def _segments(text):
+    """The line split at top-level command separators, quote-aware, one string per segment."""
+    segs, cur = [], []
+    for tok in split_args(text):
+        if tok in SEPARATORS:
+            segs.append(" ".join(cur)); cur = []
+        else:
+            cur.append(tok)
+    segs.append(" ".join(cur))
+    return [s for s in segs if s.strip()]
+
+
 def scan(root):
-    defects, flags, rows = [], [], []
+    defects, flags, rows, extra = [], [], [], []
     for path in scripts(root):
         try:
             src = open(path, errors="ignore").read()
@@ -233,17 +282,20 @@ def scan(root):
             if want is not None and argc < want:
                 defects.append((os.path.relpath(path, root), line, name, argc, want, row_id))
                 continue      # a short call is already red; its slots are not where they look
+            if want is not None and argc > want:
+                extra.append((os.path.relpath(path, root), line, name, argc, want, row_id))
+                continue      # an over-long call is red too, and its slots are not where they look
             fs = slot.get(name)
             if fs and fs <= len(args) and is_bare_flag(args[fs - 1]):
                 flags.append((os.path.relpath(path, root), line, name, fs, args[fs - 1], row_id))
-    return rows, defects, flags
+    return rows, defects, flags, extra
 
 
 def main(argv):
     if "--self-test" in argv:
         return self_test()
     root = os.path.dirname(HERE)
-    rows, defects, flags = scan(root)
+    rows, defects, flags, extra = scan(root)
     if "--list" in argv:
         for path, line, name, argc, want, row_id in rows:
             print("%s:%d %s %s argc=%s arity=%s" % (path, line, name, row_id, argc, want))
@@ -253,17 +305,23 @@ def main(argv):
         print("::error file=%s,line=%d::%s is called for row %s with %d argument(s) and reads %d - the missing one "
               "expands to the empty string and the row writes a blank slot" % (path, line, name, row_id, argc, want))
         bad += 1
+    for path, line, name, argc, want, row_id in extra:
+        print("::error file=%s,line=%d::%s is called for row %s with %d argument(s) and its own definition reads %d - "
+              "the shell drops the extra one, so whatever it carried never reaches the row"
+              % (path, line, name, row_id, argc, want))
+        bad += 1
     for path, line, name, fs, val, row_id in flags:
         print("::error file=%s,line=%d::%s is called for row %s with %s in argument %d, which its own row prints in the "
               "Feature column - the feature text is in another slot and the ledger would carry the ok flag as the "
               "feature" % (path, line, name, row_id, val, fs))
         bad += 1
     if bad:
-        print("emitter args: %d call site(s) wrong - %d short of their emitter's arity, %d with the ok flag in the "
-              "feature slot" % (bad, len(defects), len(flags)))
+        print("emitter args: %d call site(s) wrong - %d short of their emitter's arity, %d with more arguments than "
+              "their emitter reads, %d with the ok flag in the feature slot"
+              % (bad, len(defects), len(extra), len(flags)))
         return 1
-    print("emitter args: %d call site(s) over %d script(s), every one passing its emitter's argument count and a "
-          "feature in the feature slot" % (len(rows), len({r[0] for r in rows})))
+    print("emitter args: %d call site(s) over %d script(s), every one passing exactly its emitter's argument count "
+          "and a feature in the feature slot" % (len(rows), len({r[0] for r in rows})))
     return 0
 
 
@@ -297,7 +355,8 @@ if res G-CONT "a call continued onto the next line" \\
     else:
         print("PASS a short res/resm call is red and the full, multi-argument and continued calls are not")
     # the arity comes from the definition, so a script that changes its emitter moves the check with it
-    if arity != {"res": 4, "resn": 3, "resm": 4}:
+    defined = {k: v for k, v in arity.items() if v is not None}
+    if defined != {"res": 4, "resn": 3, "resm": 4}:
         print("FAIL arity read from the definitions: %s" % arity)
         ok = False
     else:
@@ -336,7 +395,7 @@ resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || e
         ok = False
     else:
         print("PASS a bare 0/1 in the feature slot is red even when the argument count is right (patch 23 as written)")
-    if slot2 != {"resm": 2, "resn": 2, "res": None}:
+    if {k: v for k, v in slot2.items() if v is not None} != {"resm": 2, "resn": 2}:
         print("FAIL feature slot read from the definitions: %s" % slot2)
         ok = False
     else:
@@ -346,6 +405,63 @@ resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || e
         ok = False
     else:
         print("PASS a variable or a substitution in the feature slot is not red")
+    # EVERY COMMAND POSITION IS A CALL SITE. A row written after a &&, in a ; chain, inside a then, inside a for and
+    # behind an env assignment is a row like any other, and the scan that only read the first word of a line skipped it.
+    sample3 = """res() { # id feature ok evidence
+  echo "| $1 | $2 | $3 | $4 |"
+}
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |"; }
+want X && res AMP-OK "after a &&" 1 "evidence"
+ok=0; echo x | grep -q y && ok=1; res SEMI-OK "after a ; chain" $ok "evidence"
+if [ 1 = 1 ]; then resn THEN-OK "inside a then" "why"; fi
+for t in A B; do res LOOP-OK "inside a for" 1 "evidence"; done
+FOO=1 res ENV-OK "behind an env assignment" 1 "evidence"
+want Y && res AMP-SHORT "a short call after a &&" "this went to \$3"
+printf 'note: ; res FAKE "not a call" 1 "no"\n'
+"""
+    rows3 = call_sites(sample3)
+    ids3 = {r[3] for r in rows3}
+    want3 = {"AMP-OK", "SEMI-OK", "THEN-OK", "LOOP-OK", "ENV-OK", "AMP-SHORT"}
+    if ids3 != want3:
+        print("FAIL every command position: expected %s, got %s" % (sorted(want3), sorted(ids3)))
+        ok = False
+    else:
+        print("PASS a call is found after &&, in a ; chain, in a then, in a for and behind an env assignment")
+    if "FAKE" in ids3:
+        print("FAIL a `; res ...` inside a quoted string was read as a call site")
+        ok = False
+    else:
+        print("PASS a `; res ...` inside a quoted string is not a call site")
+    arity3 = arity_of(sample3, "res")
+    short3 = {r[3] for r in rows3 if r[1] == "res" and arity3 is not None and r[2] < arity3}
+    if short3 != {"AMP-SHORT"}:
+        print("FAIL a short call after a && : expected AMP-SHORT red, got %s" % sorted(short3))
+        ok = False
+    else:
+        print("PASS a short call after a && is red, so the wider scan finds defects and not only sites")
+    # TOO MANY IS A DEFECT THE COUNT COULD NOT SEE. A three-argument resn called with four drops its reason and writes
+    # the literal it was handed instead: run_f01_f22.sh's F09-GREP-ROW and F09-FROM-TREE pass "0" in an ok slot their
+    # resn does not have, so a NO-SIGNAL there would read "NO-SIGNAL: 0" with the reason gone. Nothing in the tree was
+    # over its arity when this case was added, so the two sites are fixed in the same patch and this sample is what
+    # keeps the case red if one comes back.
+    sample4 = """res() { # id feature ok evidence
+  echo "| $1 | $2 | $3 | $4 |"
+}
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |"; }
+res OVER-OK "exactly four arguments" 1 "evidence"
+resn OVER-OK-N "exactly three arguments" "why it measured nothing"
+res OVER-LONG "five arguments" 1 "evidence" "a fifth"
+resn OVER-LONG-N "four arguments to a three-argument resn" 0 "why it measured nothing"
+"""
+    rows4 = call_sites(sample4)
+    arity4 = {name: arity_of(sample4, name) for name in EMITTERS}
+    over4 = {r[3] for r in rows4 if arity4[r[1]] is not None and r[2] > arity4[r[1]]}
+    want4 = {"OVER-LONG", "OVER-LONG-N"}
+    if over4 != want4:
+        print("FAIL over-long calls: expected %s red, got %s" % (sorted(want4), sorted(over4)))
+        ok = False
+    else:
+        print("PASS a call with more arguments than its emitter reads is red, and one with exactly its arity is not")
     return 0 if ok else 1
 
 
