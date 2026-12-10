@@ -43,6 +43,10 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resn() { # id feature why : the row could not reach its subject, so it judges nothing. Never a PASS, never a FAIL.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+}
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
@@ -116,17 +120,49 @@ ctrl p; sleep 1; txt "f20"; sleep 2; shot 402-5k-quickopen-many; key esc; sleep 
 resm R16a-QUICKOPEN-100 "quick open with 100 matches (f20xx) does not hang or crash (screenshot 402 shows a list)" 1 "402-5k-quickopen-many.png (judge the list)"
 # tree scroll: open the tree, swipe down twice, rows must change and the app stay alive
 ctrl b; sleep 1; texts tr0 >/dev/null; A=$(grep -o 'dir[0-9][0-9]' "$OUT/tr0.xml" | sort -u | tr '\n' ' ')
-for i in 1 2 3 4 5 6; do adb shell input swipe 200 1500 200 400 250; sleep 0.4; done; sleep 1; texts tr1 >/dev/null; B=$(grep -o 'dir[0-9][0-9]' "$OUT/tr1.xml" | sort -u | tr '\n' ' '); shot 403-5k-tree-scrolled
-res R16a-TREE-SCROLL "tree scrolls (visible folders before: $A / after: $B; they should differ when the tree has expanded rows) and app alive" $([ -n "$A" ] && echo 1 || echo 0) "403-5k-tree-scrolled.png (a root with 50 collapsed dirs fits ~25 rows, so after-scroll should show later dirs)"
+G0=$(sha)
+for i in 1 2 3 4 5 6; do adb shell input swipe 200 1500 200 400 250; sleep 0.4; done; sleep 1; texts tr1 >/dev/null; B=$(grep -o 'dir[0-9][0-9]' "$OUT/tr1.xml" | sort -u | tr '\n' ' '); G1=$(sha); shot 403-5k-tree-scrolled
+# THIS ROW SAID "THEY SHOULD DIFFER" AND CHECKED ONLY THAT THE FIRST LIST WAS NOT EMPTY, so it passed on a tree that
+# never moved. Three states, kept apart: no folder rows on screen to scroll (nothing was shown), an identical screen
+# after six swipes (the gesture never landed, so the row cannot say the tree did not scroll), and a changed screen whose
+# folder list is the same (the product's answer).
+if [ -z "$A" ]; then
+  resn R16a-TREE-SCROLL "tree scrolls: the visible folder rows change" "tr0.xml carries no dirNN nodes, so the tree showed no folder rows before the swipes and there was no list to scroll"
+elif [ "$G0" = "$G1" ]; then
+  resn R16a-TREE-SCROLL "tree scrolls: the visible folder rows change" "the screen is byte-identical after six swipes ($G0), so the gesture never reached the tree; folders before ${A:-none}, after ${B:-none}"
+else
+  res R16a-TREE-SCROLL "tree scrolls: the visible folder rows change (before: $A / after: $B)" $([ -n "$B" ] && [ "$A" != "$B" ] && echo 1 || echo 0) "the screen changed across the swipes ($G0 -> $G1) and the visible folder rows ${A:-none} -> ${B:-none} (403-5k-tree-scrolled.png; a root with 50 collapsed dirs fits ~25 rows, so a scrolled tree shows later dirs)"
+fi
 ctrl b; sleep 1
 
 # P3: theme switch with lazy themes (Ctrl+Alt+T cycles; there is no Ctrl+K Ctrl+T binding in the keymap, the cycle command is View: Cycle Color Theme)
+# THE COLOUR THE EDITOR BAND IS MOSTLY MADE OF, FRAME BY FRAME. A whole-screen hash changes when a caret blinks or the
+# clock ticks, so a count of distinct hashes is not a count of themes; the editor's background is what a theme switch
+# changes and what a blink leaves alone. Both readings are recorded, the colour is the one that answers the claim.
+BC="$(cd "$(dirname "$0")" && pwd)/band_colors.py"
+DOM() { python3 "$BC" "$OUT/$1.png" --dominant 0 600 1080 800 2>/dev/null | tail -1; }
 sleep 1; ctrl n; sleep 1; txt "def f(): return 1"; sleep 1; H0=$(sha); shot 410-theme0
-HS="$H0"; for i in 1 2 3 4 5; do calt t; sleep 2; HS="$HS $(sha)"; shot 41$i-theme$i; done
+HS="$H0"; DS="$(DOM 410-theme0)"; for i in 1 2 3 4 5; do calt t; sleep 2; HS="$HS $(sha)"; shot 41$i-theme$i; DS="$DS $(DOM 41$i-theme$i)"; done
 UNIQ=$(echo $HS | tr ' ' '\n' | sort -u | wc -l)
-res R16a-THEME-CYCLE "theme cycle x5 (Ctrl+Alt+T) with lazy themes: app alive, no crash, screens differ (distinct screenshot hashes $UNIQ of 6; needs >= 3)" $([ "$UNIQ" -ge 3 ] && echo 1 || echo 0) "410..415 png (judge: editor colors really change, no blank editor, no unthemed flash)"
+DREAD=$(printf '%s\n' $DS | grep -c .); DVAL=$(printf '%s\n' $DS | grep . | sort -u | wc -l)
+if [ "$DREAD" -lt 6 ]; then
+  resn R16a-THEME-CYCLE "theme cycle x5 (Ctrl+Alt+T) with lazy themes: the editor background takes >= 3 distinct colours of 6 frames" "only $DREAD of 6 frames gave a readable band colour ('$DS'), so this row cannot say the palette changed"
+else
+  res R16a-THEME-CYCLE "theme cycle x5 (Ctrl+Alt+T) with lazy themes: the editor background takes >= 3 distinct colours of 6 frames" $([ "$DVAL" -ge 3 ] && echo 1 || echo 0) "the editor band's dominant colour across 410-theme0 and 411..415-theme1..5: $DS - $DVAL distinct of 6, needs >= 3; whole-screen hashes $UNIQ distinct of 6 as the second reading (410..415 png)"
+fi
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 8; shot 416-theme-after-restart; S=$(ST)
-res R16a-THEME-SURVIVE "last theme survives restart and the editor still renders (status '$S'); judged from 416" $([ -n "$S" ] && echo 1 || echo 0) "416-theme-after-restart.png"
+# THE THEME THAT WAS ON SCREEN BEFORE THE RESTART IS THE ONE AFTER IT. This row used to pass on any non-empty status
+# line, which says the editor drew something, not which theme it drew.
+DL=$(DOM 415-theme5); [ -n "$DL" ] || DL=$(printf '%s\n' $DS | grep . | tail -1); DR=$(DOM 416-theme-after-restart)
+if [ -z "$DL" ] || [ -z "$DR" ]; then
+  resn R16a-THEME-SURVIVE "the theme on screen before the restart is the one after it" "no band colour to compare (before the restart '${DL:-none}', after '${DR:-none}'), so this row cannot say the theme survived"
+elif [ "$DR" != "$DL" ]; then
+  res R16a-THEME-SURVIVE "the theme on screen before the restart is the one after it" 0 "the editor band after the restart is $DR and the theme on screen before it was $DL (415-theme5.png vs 416-theme-after-restart.png), so the app came back on a different theme"
+elif [ -z "$S" ]; then
+  res R16a-THEME-SURVIVE "the theme on screen before the restart is the one after it" 0 "the band colour matches ($DR) but no editor status line came back, so the editor did not render after the restart (416-theme-after-restart.png)"
+else
+  res R16a-THEME-SURVIVE "the theme on screen before the restart is the one after it" 1 "the editor band is $DR after the restart, the same colour 415-theme5.png had before it; status '$S' (416-theme-after-restart.png)"
+fi
 
 # P4: soak (SOAK minutes, default 30): activity every ~45 s, meminfo start vs end, logcat ANR/crash watch, pid must not change
 PID0=$(adb shell pidof $PKG | tr -d '\r'); M0=$(meminfo); P0=$(totpss); echo "soak start pid $PID0 meminfo $M0" >> "$OUT/results.md"
