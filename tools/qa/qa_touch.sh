@@ -286,9 +286,22 @@ res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selec
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt; sleep 7; texts tv3 >/dev/null; shot TV3
 S=$(selected tv3 ta.txt); N=$(grep -c 'ta.txt' "$OUT/tv3.xml")
 res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" $([ "$N" -ge 1 ] && [ "$S" = 1 ] && echo 1 || echo 0) "TV3.png"
-# TV4: VIEW of a file that cannot be read must toast, not silently do nothing
-adb shell am start -a android.intent.action.VIEW -d "content://media/external/file/99999999" -t text/plain --grant-read-uri-permission >/dev/null 2>&1; sleep 3; shot TV4
-resm TV4 "VIEW of an unreadable uri: toast expected, app stays alive" 1 "TV4.png (judge toast)"
+# TV4: VIEW of a file that cannot be read must say so, not silently do nothing.
+# The frame has to show the APP. A bare implicit VIEW goes to the system resolver first, and the "Open with KeyPort"
+# chooser then sits over the app: the old shot, taken 3s in, was that chooser, so this row could never show KeyPort's
+# answer even when the answer was underneath it. Target the app's own component instead - no resolver, no chooser -
+# and let the app's own view-intent line and the dialog it raises be the evidence.
+# The answer is a persistent "Cannot open file" dialog, not a toast: MainActivity.openUri routes a failed read to
+# openFailed, whose comment says "a failed open stays on screen until dismissed (a toast is easy to miss)". So the
+# judgement names the dialog, and the row stops asking for a toast the product does not show.
+TV4MARK=$(logmark)
+adb shell am start -n $PKG/.MainActivity -a android.intent.action.VIEW -d "content://media/external/file/99999999" -t text/plain --grant-read-uri-permission >/dev/null 2>&1
+VW=0; for i in $(seq 1 10); do sleep 1; texts tv4 >/dev/null; grep -q 'text="Cannot open file"' "$OUT/tv4.xml" && { VW=$i; break; }; done
+shot TV4
+VI=$(logcount "view-intent data=content://media/external/file/99999999" "$TV4MARK"); case $VI in ''|*[!0-9]*) VI=-1;; esac
+DN=$(grep -c 'text="Cannot open file"' "$OUT/tv4.xml")
+if [ "$VI" -lt 1 ]; then resn TV4 "the app's own view-intent line for the unreadable uri never appeared after the VIEW was sent (count from the mark: $VI), so KeyPort was never asked to open it and tv4.xml, taken ${VW}s in, answers a different question" 0 "TV4.png tv4.xml"
+else resm TV4 "VIEW of an unreadable uri: the app says so on screen (\"Cannot open file\" nodes $DN, appeared after ${VW}s) and stays alive; judge TV4.png" 1 "TV4.png tv4.xml"; fi
 # TV1d/TV5d/TV3d: a REAL granting source. The system Files app (DocumentsUI) opens the file with KeyPort (user flow: Files > Download > tap file > Open with KeyPort, Just once)
 adb push /tmp/ta.txt /sdcard/Download/tadl.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/tadl.txt >/dev/null 2>&1; sleep 2
 viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 5
