@@ -73,7 +73,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | R13 folding, breadcrumbs | Ctrl+Shift+[ ] | y | - | - | L5 (landscape fold chip), FOLD rows, SPLIT-FOLD-14, SPLIT-FOLD-15 (the same folds with a split open, from split_rows.sh) |
 | R14 debugging | pdb, F9 | - | - | - | not built |
 | R15 Arabic, IME, tablet, foldable | Arabic typing, rotate, landscape, fold | y | y | - | HF2, HF3, L1-L9, R15a-VIEW-TEXT, R15a-VIEW-FILE, R15a-COLD, R15a-WARM, R15a-REOPEN, R15a-PYSTATUS, R15a-BACK, R15a-ARABIC-WRAP, R15a-ARABIC-CARET, R15a-WIDTH, R15a-SPLIT, FOLD0, FOLD1, FOLD2, FOLD3-TYPE, FOLD3-REPLACE, FOLD4, FOLD5, FOLD6, FOLD7, FOLD8, FOLD9, FOLD10, FOLD11, FOLD12-FOLD, FOLD12-UNFOLD, FOLD12-DOWN, FOLD12-MARKER, FOLD12-CARET, FOLD13, FOLD14, MA09, MA10 |
-| R16 performance and stability | cold start, 5000 files, 30 min, memory; the ANR stream replayed on the seed it was seen on, and the trace of the first crash the run sees captured in that run | y | - | - | R16a-COLD-MEDIAN, R16a-COLD-STATUSBAR, R16a-TREE-5000, R16a-QUICKOPEN, R16a-QUICKOPEN-100, R16a-TREE-SCROLL, R16a-TREE-SCROLL-CTL, R16a-THEME-CYCLE, R16a-THEME-SURVIVE, R16a-SOAK, ANR-REPLAY, ANR-SAMPLE, ANR-TRACE |
+| R16 performance and stability | cold start, 5000 files, 30 min, memory; the ANR stream replayed on the seed it was seen on, and the trace of the first crash the run sees captured in that run | y | - | - | R16a-COLD-MEDIAN, R16a-COLD-STATUSBAR, R16a-TREE-5000, R16a-TREE-5000-CTL, R16a-QUICKOPEN, R16a-QUICKOPEN-CTL, R16a-QUICKOPEN-100, R16a-TREE-SCROLL, R16a-TREE-SCROLL-CTL, R16a-THEME-CYCLE, R16a-THEME-SURVIVE, R16a-SOAK, ANR-REPLAY, ANR-SAMPLE, ANR-TRACE |
 | R17 final acceptance | the user's own daily checklist | - | - | - | his sign-off, not automatable |
 | UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-WELCOME-UNTITLED, UX1-BINARY, UX1-SETTINGS, UX1-MENU-BAR (eleven groups and the overflow state from the menu-row log line), MB1 (the same eleven groups counted off the bar itself across its own scroll), UX1-MENU (MANUAL, visual: the dropdown above the nav bar has no signal) |
 | UX2 bars and menu bar | palette/find/go-to Close returns to the editor, menu bar follows the open group, chrome budget, settings panel, chevron | y | - | - | UX2-EXITS (Close node present before the tap, gone after, caret moves a line), UX2-MENUSCROLL (the open group's own item nodes after each Right), UX2-MENUSCROLL-PRE (the precondition: F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-FONT, F10-INDENT, F10-OUTDENT opened a menu at all), UX2-SETTINGS (MANUAL, visual), UX2-CHROME, UX2-KBSHIFT, UX2-CLIPARROW (MANUAL, visual) |
@@ -154,7 +154,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R13 folding, breadcrumbs: 3 ids, 3 emissions
 - R14 debugging: 0 ids, 0 emissions
 - R15 Arabic, IME, tablet, foldable: 44 ids, 44 emissions
-- R16 performance and stability: 13 ids, 24 emissions
+- R16 performance and stability: 15 ids, 27 emissions
 - R17 final acceptance: 0 ids, 0 emissions
 - UX1 chrome (link, welcome, binary, settings, menu): 9 ids, 10 emissions
 - UX2 bars and menu bar: 7 ids, 8 emissions
@@ -175,7 +175,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - r12_kotlin_rows.sh: 4 of 4 ids named
 - r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
 - r15a_rows.sh: 11 of 11 ids named
-- r16_rows.sh: 10 of 10 ids named
+- r16_rows.sh: 12 of 12 ids named
 - run_f01_f22.sh: 115 of 129 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - split_rows.sh: 4 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
 - stack_restore_rows.sh: 15 of 15 ids named
@@ -187,5 +187,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 306 ids in 543 emissions; the scripts emit 727 ids in 1053 emissions, so 421 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 308 ids in 546 emissions; the scripts emit 729 ids in 1056 emissions, so 421 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
