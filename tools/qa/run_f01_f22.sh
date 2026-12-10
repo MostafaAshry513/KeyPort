@@ -944,8 +944,12 @@ adb shell input tap 400 600
 # 'left': two characters went nowhere after the cold start, and the row could not say whether the product dropped them or
 # the fixture typed before the editor was listening.
 RDY=0; T1=$(ms); edready && RDY=1; TREADY=$(since "$T1")   # sets READY_ATTEMPTS: how many probe characters the editor took
+PROBES=$READY_ATTEMPTS   # read once here, and written with no default on purpose: doc_rows_check reads a dollar-brace
+                         # NAME with a -0 default within 25 lines above a row as that row's GUARD, so a default written
+                         # here made R05-SECOND, R05-SWITCH, R05-COPYMODE and R05-CLOSE list READY_ATTEMPTS as the guard
+                         # they hang on when they never read it
 txt "left"; sleep 1
-TCOST="cold start ${TFRESH:-?} to the app up, ${TOVL:-?} to the Welcome panel gone, ${TREADY:-?} to the editor taking a character (${READY_ATTEMPTS:-0} probe(s)), $(since "$T0") to the word typed"
+TCOST="cold start ${TFRESH:-?} to the app up, ${TOVL:-?} to the Welcome panel gone, ${TREADY:-?} to the editor taking a character ($PROBES probe(s)), $(since "$T0") to the word typed"
 texts s19pre >/dev/null; BUF=$(buf s19pre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
 MIR=$(grep -o 'leftxx' $OUT/s19.xml | wc -l); SL=$(status s19)
@@ -1161,8 +1165,9 @@ T0T=$(ms); fresh clear; TFRESHT=$(since "$T0T")
 WD7=0; dismiss_welcome s19tw || WD7=1; TOVLT=$(since "$T0T")
 ctrl n; sleep 1; adb shell input tap 400 600
 RDY=0; T2=$(ms); edready && RDY=1; TREADYT=$(since "$T2")
+PROBES=$READY_ATTEMPTS   # no default here either, for the same reason: see the note above
 txt "left"; sleep 1
-TCOSTT="cold start ${TFRESHT:-?} to the app up, ${TOVLT:-?} to the Welcome panel gone, ${TREADYT:-?} to the editor taking a character (${READY_ATTEMPTS:-0} probe(s)), $(since "$T0T") to the word typed"
+TCOSTT="cold start ${TFRESHT:-?} to the app up, ${TOVLT:-?} to the Welcome panel gone, ${TREADYT:-?} to the editor taking a character ($PROBES probe(s)), $(since "$T0T") to the word typed"
 texts s19tpre >/dev/null; TBUF=$(buf s19tpre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19t-split; txt "x"; sleep 1; dump s19t >/dev/null
 TMIR=$(grep -o 'leftxx' $OUT/s19t.xml | wc -l); TSL=$(status s19t)
