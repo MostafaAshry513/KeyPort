@@ -126,12 +126,12 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48140009565,
-   "build_run": 48138740583,
-   "date": "2026-12-08",
-   "script_sha256": "1c13b1d45f017492f6da4c21a5e8820908ce2a2f7c18563ed7ff64aa5c4847d9",
-   "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-   "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004"
+   "passing_run": 48502174221,
+   "build_run": 48495524617,
+   "date": "2026-12-10",
+   "script_sha256": "fb920d94b17c11748ed898b1adb0a389562e5dec48ab8e9422783f3c1ab64f97",
+   "run_commit": "e7589903b88f15702a63204cd4165fdb06c6baa5",
+   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
   },
   {
    "script": "ime_overlay_rows.sh",
