@@ -550,6 +550,26 @@ res F08-PALETTE "Ctrl+Shift+P opens palette" $([ $(( PN0 + CR0 )) -ge 1 ] && ech
 # read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
 # the command it runs has a visible effect: the screen has to change while the buffer stays byte-identical. Keystrokes
 # that land in the document instead of the palette are the other way this row can be wrong, and the buffer catches that.
+# THE PALETTE'S OWN NODES, READ ONE WAY BY EVERY BRANCH BELOW. pal_up counts the '> ' prompt, the one node shape that
+# says a palette is on screen; pal_field is what that prompt currently holds; pal_rows lists the command rows in SCREEN
+# order, because a dump's node order is not the screen's and head -1 over it can hand back a row that is not on top -
+# a verdict about whichever command happened to be serialised first.
+pal_up() { local c; c=$(grep -c 'text="&gt;' "$OUT/$1.xml" 2>/dev/null); echo "${c:-0}"; }
+pal_field() { grep -o 'text="&gt;[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="&gt;//;s/"$//'; }
+pal_rows() { python3 - "$OUT/$1.xml" <<'PYR'
+import html,re,sys
+try: x=open(sys.argv[1],errors='ignore').read()
+except OSError: print(''); raise SystemExit(0)
+rows=[]
+for m in re.finditer(r'<node\b[^>]*>',x):
+    t=m.group(0); tx=re.search(r'\btext="([^"]*)"',t); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(4))>int(b.group(2)) and re.match(r'^[A-Za-z][^:]*: \S',v): rows.append((int(b.group(2)),v))
+rows.sort()
+print('|'.join(v for _,v in rows))
+PYR
+}
 key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200))
 # THE 200-CHARACTER LINE IS THE ROW'S OWN PRECONDITION AND `adb shell input text` DROPS CHARACTERS UNDER LOAD. Three arms,
 # three outcomes for this row: precondition failed at 199 of 200 (48458072681), the terminal opened after the line landed
@@ -565,6 +585,21 @@ done
 if [ "$FB0" != "$LW" ]; then
   res F08-RUN "palette runs a command" 0 "the fixture could not put the 200-character line in the buffer in $FTRIES pass(es): it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. This names the fixture's own precondition as a red rather than reporting NO-SIGNAL for a screen nothing touched"
 else
+  # THE PALETTE IS RAISED FROM A CLOSED STATE. F08-PALETTE judges the chord and leaves the palette it opened up, so this
+  # row used to raise a palette that was already open: its field still held what the row before it had put there, 'wrap'
+  # was typed onto that, and the list read back was the product's answer to a query this row never asked. Run
+  # 48607479625 wrote NO-SIGNAL here on a state the fixture made rather than one the product was in. Esc up to three
+  # times against this row's own dump, so the query below is the whole query in a palette this row opened.
+  PCLOSE=""
+  for pc in 1 2 3 4; do
+    dump 05pc >/dev/null
+    if [ "$(pal_up 05pc)" = 0 ]; then
+      if [ "$pc" = 1 ]; then PCLOSE="no palette was up when this row raised one"; else PCLOSE="closed by $(( pc - 1 )) Esc(s) after the row before it left it open"; fi
+      break
+    fi
+    [ "$pc" = 4 ] && { PCLOSE="still up after 3 Esc(s)"; break; }
+    key esc; sleep 1
+  done
   G=$(sha); cshift p; sleep 1; dump 05pal >/dev/null
   # TWO DUMPS, ONE BEFORE THE TYPING AND ONE AFTER IT. Without the first, "the palette did not filter" and "the chord opened
   # something else" are the same end state; run 48458072681's F08-RUN ended with 05post.xml carrying no CodeEditor node while
@@ -580,13 +615,33 @@ else
   if [ $(( PROMPT + ROWS0 )) = 0 ]; then
     res F08-RUN "palette runs a command" 0 "Ctrl+Shift+P raised no palette: 05pal.xml, the dump taken after the chord and before anything was typed, carries neither a '> ' prompt node nor a single 'Command: Name' row (windows in it: ${FW1:-none}), so the query and the Enter went to whatever the chord did open. This row measures the chord here, not the palette's filtering"
   else
+  # THE FIELD IS THIS ROW'S BEFORE IT TYPES INTO IT. A palette that reopens holding the previous query turns 'wrap' into
+  # a second word on someone else's search, and the list that comes back answers neither. Whatever the prompt holds is
+  # read, cleared with as many Dels as it has characters, and read again; the cell says what it held.
+  PALINH=$(pal_field 05pal); PALINH=${PALINH# }
+  if [ -n "$PALINH" ]; then
+    for i in $(seq 1 ${#PALINH}); do key del; done
+    sleep 1; dump 05pal >/dev/null
+    PCLOSE="$PCLOSE; the field opened holding '$PALINH' and was cleared, it now holds '$(pal_field 05pal | sed 's/^ //')'"
+  fi
   txt "wrap"; sleep 1; dump 05palq >/dev/null
   QF=$(grep -c 'text="wrap"' "$OUT/05palq.xml" 2>/dev/null); QF=${QF:-0}
-  ROW1=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/05palq.xml" 2>/dev/null | sed 's/text="//;s/"$//' | head -1)
+  ROWS1A=$(pal_rows 05palq); ROW1=${ROWS1A%%|*}
   if [ "$QF" = 0 ]; then
     resn F08-RUN "palette runs a command" "the query never reached the palette's field: 05palq.xml, the dump taken after typing 'wrap' and before Enter, carries no 'wrap' text node, so whatever Enter did next says nothing about the palette's filtering (rows in it: ${ROW1:-none})"
   elif ! printf '%s' "$ROW1" | grep -q 'Word Wrap'; then
-    resn F08-RUN "palette runs a command" "the field holds 'wrap' but the palette's top row is '${ROW1:-no row}', so the field and the list disagree and this row does not judge the run path from that state"
+    # A LIST THAT DOES NOT CARRY THE COMMAND IS A READING OF THE FILTER, NOT A MISSING READING. This branch wrote
+    # NO-SIGNAL, and that is what kept the run at exit 2 through two runs: the row had a field it had proved held
+    # exactly its own query, in a palette it had raised from a closed state, and a list that did not answer it. A second
+    # dump a second later rules out a frame caught mid-render before the row calls it either way.
+    sleep 1; dump 05palq2 >/dev/null
+    ROWS2=$(pal_rows 05palq2)
+    [ -n "$ROWS2" ] && ROWS1A="$ROWS2"; ROW1=${ROWS1A%%|*}
+    if printf '%s' "$ROWS1A" | grep -q 'Word Wrap'; then
+      res F08-RUN "palette runs a command" 0 "the field holds 'wrap' and 'View: Toggle Word Wrap' is in the palette's list but not on top, where '${ROW1:-no row}' is, so Enter runs that one and the wrap this row measures never happens (05palq rows '${ROWS1A:-no row nodes}', 05palq2 rows '${ROWS2:-no dump}'; $PCLOSE)"
+    else
+      res F08-RUN "palette runs a command" 0 "the palette was raised by this row ($PCLOSE) and its field holds 'wrap', but its list carries no 'View: Toggle Word Wrap' row: 05palq rows '${ROWS1A:-no row nodes}', 05palq2 rows '${ROWS2:-no dump}'. The subsequence filter never surfaced the command the query names, so Enter would run '${ROW1:-nothing}'"
+    fi
   else
   key enter; sleep 2; shot 05-palette-ran; H=$(sha); dump 05post >/dev/null; FB1=$(editor_text 05post | sed 's/ *|||.*//')
   if [ "$FB1" != "$FB0" ]; then
@@ -594,14 +649,20 @@ else
   elif [ "$G" = "$H" ]; then
     res F08-RUN "palette runs a command" 0 "the screen did not change across 'wrap' from the palette (${G} before, ${H} after) with the 200-character line intact, so the command ran nothing"
   else
-    res F08-RUN "palette runs a command" 1 "palette up in 05pal.xml, the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards"
+    res F08-RUN "palette runs a command" 1 "palette up in 05pal.xml ($PCLOSE), the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards"
   fi
   fi
   fi
 fi
 
 # F04: find and go-to
-fresh; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
+# THE ROW OPENS ITS OWN DOCUMENT BEFORE IT TYPES. On the pre-fix branch a cleared start leaves a doc-less editor that
+# still draws the previous text, so the words the precondition below looks for were in the dump while no document
+# existed: run 48393124246 read tabs=[] editor_lines=3 alpha=2 before the jump, judged Ctrl+G on it and reported FAIL
+# for a state in which there was nothing to jump inside. A row that cannot measure because its own fixture left the
+# editor empty is measuring the fixture, not the product, so the tab is opened here - Ctrl+N, the same setup
+# F04-REPLACE-ALL passes on - and the empty-tab branch below stays as the guard for a Ctrl+N that did not take.
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
 # THE ROW PROVES THE BUFFER IS THERE BEFORE IT JUDGES A JUMP INTO IT. On ebbd068 (run 48139789303) this row read
 # "Ln 1, Col 1" - the state of an untouched empty buffer, where a go-to-line has nothing to jump to - and reported
 # FAIL, a verdict about its own setup rather than about the product. The two typed words are the precondition, and the
@@ -645,11 +706,10 @@ PYX
   F4DIFF=""; for sn in "$F4A" "$F4B" "$F4C"; do [ "$(F4TABS "$sn")" != "$(F4TABS "$F4P")" ] && F4DIFF=1; done
   F4EV="$S (buffer words $TY); before: $F4P; after Ctrl+F: $F4A; after the query: $F4B; after Esc: $F4C (s06pre.xml s06a.xml s06b.xml s06c.xml 06a-after-ctrlf.png 06-find.png 06c-after-esc.png)"
   F4PTABS=$(F4TABS "$F4P")
-  # NO TAB, NO DOCUMENT, NO VERDICT. On the pre-fix branch the cleared start leaves a doc-less editor that still draws the
-  # previous text, so the words the precondition looks for were in the dump while no document existed: run 48393124246
-  # read tabs=[] editor_lines=3 alpha=2 before the jump and then judged Ctrl+G on it, reporting FAIL for a state in which
-  # there was nothing to jump inside. The with-tab twin (F04-GOTO-TAB, same run) opened a tab with Ctrl+N and passed, which
-  # is the evidence that the feature works and the state was the problem.
+  # NO TAB, NO DOCUMENT, NO VERDICT - AND NOW THE ONLY WAY TO GET HERE IS A Ctrl+N THAT DID NOT TAKE. This row opens its
+  # own document (the Ctrl+N above), so an empty strip below is the editor refusing to make one, not the fixture starting
+  # without one: the twin F04-GOTO-TAB, which opened a tab with Ctrl+N and passed in the same runs, is the evidence that
+  # the feature works and the state was the problem.
   if [ "$F4PTABS" = "tabs=[]" ]; then
     resn F04-GOTO "Ctrl+G jumps to line 2" "the tab strip was empty before the jump ($F4P), so the editor held no document: the words in the dump are a doc-less view's leftovers and Ctrl+G had nothing to jump inside; F04-GOTO-TAB opens a tab with Ctrl+N and judged the same question in this run: $F4EV"
   elif [ -n "$F4DIFF" ]; then
