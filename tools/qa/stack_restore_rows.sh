@@ -393,13 +393,29 @@ fi
 
 # SETTINGS-FOCUS-TREE: closing Settings returns input to whatever owned it before Settings opened. With the TREE owning
 # it, the tree keeps the keys and the document must not receive them.
-# WHY THIS IS NOT THE TERMINAL ROW AGAIN. The app routes keys by its own focus value (MainActivity.kt:2098-2100), so what
-# breaks when the tree owns focus is not the routing but the keyboard: Settings' onDispose hands input back only for
-# TERMINAL and otherwise gives real focus AND the IME to the editor (MainActivity.kt:1049-1056). With the tree focused
-# that is the wrong owner, and the characters the user types land in the open document while the tree shows focus.
-# The sidebar header appends U+25C0 when focus == Focus.TREE (MainActivity.kt:1767), so the app's own focus state is in
-# the dump; the effect is read from sp.py, which must hold no marker afterwards.
+# THE MARKER AND THE TYPING LEG ARE CORROBORATION, NOT THE GATE. Run 48490961313 on 08403d6 passed this row on the bug it
+# exists to catch: U+25C0 was in the header one node before and after, the typed zqxtree never reached sp.py, and 'term:
+# first input' was 0. Nothing owning input satisfies "the document does not receive the typing" for free - the settings
+# document was still the active one, so the characters went there or nowhere - and the marker only says the app's focus
+# VALUE did not change, which the bug does not change either. So the old assertion could not go red on the bug.
+# The gate is the app's own restore decision plus a key that has to arrive: settings-return names prevFocus and restored
+# (MainActivity.kt:3535), and dispatchKeyEvent logs focus= for every D-pad up/down it sees (MainActivity.kt:1913), so a
+# D-pad press after the close says which owner the app routed the key to. Both readings are false on the unfixed tree -
+# it restored the EDITOR and the key logged focus=EDITOR - and true on the fixed one.
 TMARK=$(printf '\342\227\200')                                        # U+25C0, the tree-focus marker in the sidebar header
+# THE VERDICT IS A FUNCTION SO THE CONTROL CAN FEED IT. 1 = the app says the owner that had input got it back and a D-pad
+# key reached the activity with that owner; 0 = it says otherwise; 2 = there is no reading to judge (no restore line, the
+# owner never had focus, or no D-pad line at all), which is NO-SIGNAL and never a PASS.
+sr_focus_ok() { # $1 the owner this row is about, $2 prevFocus, $3 restored, $4 keyboardUp, $5 the focus the D-pad key saw
+  local want=$1
+  [ -n "${2:-}" ] || { echo 2; return; }
+  [ "$2" = "$want" ] || { echo 2; return; }
+  [ -n "${5:-}" ] || { echo 2; return; }
+  [ "${3:-}" = "$want" ] || { echo 0; return; }
+  [ "${4:-}" = false ] || { echo 0; return; }
+  [ "$5" = "$want" ] || { echo 0; return; }
+  echo 1
+}
 adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
 adb shell input tap 400 1300; sleep 1; IMTT0=$(imeup_wait)
 tapt tftrail '(?i)^Files$'; sleep 2; texts tft >/dev/null               # the activity bar focuses the tree (showSidePanel -> goFocus(TREE))
@@ -408,34 +424,45 @@ TLOG0=$(wc -l < "$OUT/logcat-full.txt")
 tapt tfs '(?i)settings'; sleep 3; texts tfs >/dev/null; TSETT=$(grep -c 'Close settings' $OUT/tfs.xml)
 adb shell input keyevent 111; sleep 1; texts tfesc >/dev/null
 TESC=$(grep -c 'Close settings' "$OUT/tfesc.xml"); TFOC2=$(grep -c "$TMARK" "$OUT/tfesc.xml"); IMTT1=$(imeup_wait)
+TLINE=$(awk -v n="$TLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
+TPREV=$(printf '%s' "$TLINE" | sed -n 's/.*prevFocus=\([A-Za-z]*\).*/\1/p')
+TREST=$(printf '%s' "$TLINE" | sed -n 's/.*restored=\([A-Za-z]*\).*/\1/p')
+TKB=$(printf '%s' "$TLINE" | sed -n 's/.*keyboardUp=\([a-z]*\).*/\1/p')
+TD0=$(wc -l < "$OUT/logcat-full.txt"); adb shell input keyevent 20; sleep 1   # DPAD_DOWN: a key only the tree's own handler consumes
+TDKEY=$(awk -v n="$TD0" 'NR>n && /dpad-key/' "$OUT/logcat-full.txt" | tail -1)
+TDKF=$(printf '%s' "$TDKEY" | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 txt "zqxtree"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
 ZQT=$(adb shell grep -c zqxtree /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
 TFIRST=$(awk -v n="$TLOG0" 'NR>n && /term: first input/' "$OUT/logcat-full.txt" | wc -l)
-TEV="IME up before Settings: ${IMTT0:-none}; tree owned focus before Settings (U+25C0 in the sidebar header): ${TFOC1:-0} node(s); Close settings nodes when asked for: ${TSETT:-0}; after Esc (tfesc.xml, taken before anything was typed): Close settings ${TESC:-0}, U+25C0 ${TFOC2:-0}, IME up ${IMTT1:-none}; typed zqxtree then saved: sp.py zqxtree lines ${ZQT:-0}; 'term: first input' lines since Settings opened ${TFIRST:-0}"
+TOK=$(sr_focus_ok TREE "$TPREV" "$TREST" "$TKB" "$TDKF")
+TEV="IME up before Settings: ${IMTT0:-none}; tree focus marker (U+25C0) before Settings: ${TFOC1:-0} node(s), after the close ${TFOC2:-0}; Close settings nodes when asked for: ${TSETT:-0}, after Esc ${TESC:-0}; IME up after: ${IMTT1:-none}; settings-return line: ${TLINE:-absent}; D-pad key after the close: ${TDKEY:-absent}; typed zqxtree then saved: sp.py zqxtree lines ${ZQT:-0}; 'term: first input' lines since Settings opened ${TFIRST:-0}"
 # THE FIXTURE HAS TO HAVE REACHED THE STATE BEFORE THE ROW JUDGES ANYTHING, and Esc failing to close Settings leaves no
 # close to judge, so those are NO-SIGNAL with the leg named - not a FAIL and not a PASS.
 TNOSIG=""
 [ -z "$DOCW" ] || TNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
 [ -z "$TNOSIG" ] && [ "${IMTT0:-no}" != yes ] && TNOSIG="the keyboard was not up before Settings opened (IME up: ${IMTT0:-none}), so the close path had nothing to hand anywhere"
-[ -z "$TNOSIG" ] && [ "${TFOC1:-0}" -lt 1 ] && TNOSIG="the activity bar did not put focus on the tree: no U+25C0 marker in the sidebar header of tft.xml, so the fixture never had the tree owning input"
 [ -z "$TNOSIG" ] && [ "${TSETT:-0}" -lt 1 ] && TNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${TSETT:-0})"
 [ -z "$TNOSIG" ] && [ "${TESC:-0}" != 0 ] && TNOSIG="Esc did not close Settings (Close settings nodes still ${TESC} in tfesc.xml), so there was no close for this row to judge"
+[ -z "$TNOSIG" ] && [ "$TOK" = 2 ] && TNOSIG="there is no restore reading to judge: the app logged ${TLINE:-no settings-return line}, and the D-pad key logged ${TDKEY:-no dpad-key line}; prevFocus=${TPREV:-none} has to name the tree for this row to have a subject"
 TBAD=""
-[ "${TFOC2:-0}" -lt 1 ] && TBAD="the tree lost the app's focus across the Settings visit: the sidebar header in tfesc.xml carries no U+25C0 marker"
-[ -z "$TBAD" ] && [ "${ZQT:-0}" != 0 ] && TBAD="the characters went into the document: sp.py holds ${ZQT:-0} zqxtree line(s) after Esc, so input was handed to the editor instead of to the tree the user was in"
+[ -z "$TNOSIG" ] && [ "${TREST:-none}" != TREE ] && TBAD="the app's own restore line says restored=${TREST:-none}, so input did not go back to the tree that owned it"
+[ -z "$TNOSIG" ] && [ "${TKB:-none}" != false ] && TBAD="the restore line says keyboardUp=${TKB:-none}: the tree takes its keys from the activity, so closing Settings should not have raised the keyboard over it"
+[ -z "$TNOSIG" ] && [ -n "${TDKF:-}" ] && [ "$TDKF" != TREE ] && TBAD="a D-pad key after the close was routed with focus=${TDKF:-none}, so the tree did not keep the keys"
+[ -z "$TNOSIG" ] && [ "${ZQT:-0}" != 0 ] && TBAD="the characters went into the document: sp.py holds ${ZQT:-0} zqxtree line(s) after Esc"
+[ -z "$TNOSIG" ] && [ "$TOK" = 0 ] && [ -z "$TBAD" ] && TBAD="the restore reading does not hold: prevFocus=${TPREV:-none} restored=${TREST:-none} keyboardUp=${TKB:-none} and the D-pad key saw focus=${TDKF:-none}"
 if [ -n "$TNOSIG" ]; then
-  resn SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the tree keeps the keys and the document does not receive the typing" 0 "$TNOSIG; $TEV"
+  resn SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the app's own restore line names the tree it came from and the tree it went back to, a D-pad key after the close reaches the activity with the tree owning it, and the document does not receive the typing" 0 "$TNOSIG; $TEV"
 else
-  res SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the tree keeps the keys and the document does not receive the typing" $([ -z "$TBAD" ] && echo 1 || echo 0) "$([ -n "$TBAD" ] && echo "$TBAD; ")${TEV}"
+  res SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the app's own restore line names the tree it came from and the tree it went back to, a D-pad key after the close reaches the activity with the tree owning it, and the document does not receive the typing" $([ -z "$TBAD" ] && echo 1 || echo 0) "$([ -n "$TBAD" ] && echo "$TBAD; ")${TEV}"
 fi
 # SETTINGS-FOCUS-PANEL: the side panel's half of the same contract - closing Settings returns input to what owned it.
-# THE GLYPH ALONE IS NOT THE READING, and it never could be: three headers can carry U+25C0 - the panel's own title
-# (MainActivity.kt:1642), the sidebar's folder name (:1764) and the remote tree's "SFTP <status>" (:1568) - and only one is
-# composed at a time, so a bare grep for the glyph cannot say whose focus it marks, and a run with an SFTP tree open would
-# read the tree's node as the panel's. This row reads the header line that carries the PANEL's own title ("Search") and
-# treats the glyph on it as corroboration, never as the gate; the restore decision itself comes from the app's own
-# "settings-return" line, which restoreFocusAfterSettings logs once per close with prevFocus, restored, imeWasUp, keyboardUp.
-TMARK=${TMARK:-$(printf '\342\227\200')}                                # U+25C0, the focus glyph in the header
+# THE APP'S OWN LINE IS THE READING, AND THE HEADER GLYPH IS NOT. Run 48490961313 on 08403d6 read MANUAL NO-SIGNAL here
+# because the panel's header carried no U+25C0 before Settings opened, while the app's own line for the same close said
+# "settings-return prevFocus=PANEL restored=EDITOR imeWasUp=true keyboardUp=true": the app knew the panel owned input and
+# the dump could not see it. A precondition the app's own instrumentation contradicts is not a reason to judge nothing,
+# it is the wrong precondition. The glyph stays in the evidence as corroboration (three headers can carry it - the
+# panel's title at MainActivity.kt:1642, the sidebar's folder name at :1764 and the remote tree's "SFTP <status>" at
+# :1568 - so a bare glyph never said whose focus it marked); prevFocus, restored and a D-pad key do.
 adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
 adb shell input tap 400 1300; sleep 1; IMTP0=$(imeup_wait)
 adb shell rm -f /sdcard/Download/kppanel.txt
@@ -450,26 +477,34 @@ PPREV=$(printf '%s' "$PLINE" | sed -n 's/.*prevFocus=\([A-Za-z]*\).*/\1/p')
 PREST=$(printf '%s' "$PLINE" | sed -n 's/.*restored=\([A-Za-z]*\).*/\1/p')
 PIMEW=$(printf '%s' "$PLINE" | sed -n 's/.*imeWasUp=\([a-z]*\).*/\1/p')
 PKB=$(printf '%s' "$PLINE" | sed -n 's/.*keyboardUp=\([a-z]*\).*/\1/p')
+PD0=$(wc -l < "$OUT/logcat-full.txt"); adb shell input keyevent 20; sleep 1   # DPAD_DOWN: a key only the panel's own handler consumes
+PDKEY=$(awk -v n="$PD0" 'NR>n && /dpad-key/' "$OUT/logcat-full.txt" | tail -1)
+PDKF=$(printf '%s' "$PDKEY" | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 txt "zqxpanel"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 2
 PZQ=$(adb shell grep -c zqxpanel /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
-PEV="IME up before Settings: ${IMTP0:-none}; panel header 'Search'+U+25C0 before Settings: ${PHDR1:-0} node(s); Close settings nodes when asked for: ${PSET:-0}; after Esc (pnesc.xml): Close settings ${PESC:-0}, panel header 'Search'+U+25C0 ${PHDR2:-0}, IME up ${PIMT:-none}; settings-return line: ${PLINE:-absent}; typed zqxpanel then saved: sp.py zqxpanel lines ${PZQ:-0}"
+POK=$(sr_focus_ok PANEL "$PPREV" "$PREST" "$PKB" "$PDKF")
+PEV="IME up before Settings: ${IMTP0:-none}; panel header 'Search'+U+25C0 before Settings: ${PHDR1:-0} node(s), after the close ${PHDR2:-0}; Close settings nodes when asked for: ${PSET:-0}, after Esc ${PESC:-0}, IME up ${PIMT:-none}; settings-return line: ${PLINE:-absent}; D-pad key after the close: ${PDKEY:-absent}; typed zqxpanel then saved: sp.py zqxpanel lines ${PZQ:-0}"
 PNOSIG=""
 [ -z "$DOCW" ] || PNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
-[ -z "$PNOSIG" ] && [ "${PHDR1:-0}" -lt 1 ] && PNOSIG="the activity bar's Search icon did not leave the panel on screen with focus: no 'Search' header carrying U+25C0 in pnt.xml (Search nodes: $(grep -c 'text="Search' "$OUT/pnt.xml" 2>/dev/null || echo 0)), so the fixture never had the panel owning input"
 [ -z "$PNOSIG" ] && [ "${PSET:-0}" -lt 1 ] && PNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${PSET:-0})"
 [ -z "$PNOSIG" ] && [ "${PESC:-0}" != 0 ] && PNOSIG="Esc did not close Settings (Close settings nodes still ${PESC} in pnesc.xml), so there was no close for this row to judge"
+[ -z "$PNOSIG" ] && [ "$POK" = 2 ] && PNOSIG="there is no restore reading to judge: the app logged ${PLINE:-no settings-return line}, and the D-pad key logged ${PDKEY:-no dpad-key line}; prevFocus=${PPREV:-none} has to name the panel for this row to have a subject"
 PBAD=""
-[ -n "$PLINE" ] || PBAD="the app logged no 'settings-return' line for this close, so it recorded no restore decision at all (that line lands with the focus fix)"
-[ -z "$PBAD" ] && [ "${PPREV:-none}" != PANEL ] && PBAD="the restore line names prevFocus=${PPREV:-none}, but the panel owned input when Settings opened"
-[ -z "$PBAD" ] && [ "${PREST:-none}" != PANEL ] && PBAD="the restore line says restored=${PREST:-none}, so input did not go back to the panel"
-[ -z "$PBAD" ] && [ "${PIMEW:-none}" != true ] && PBAD="the restore line says imeWasUp=${PIMEW:-none}, but the keyboard was up when Settings opened"
-[ -z "$PBAD" ] && [ "${PKB:-none}" != false ] && PBAD="the restore line says keyboardUp=${PKB:-none}: the panel takes no text, so closing Settings should not have raised the keyboard for it"
-[ -z "$PBAD" ] && [ "${PZQ:-0}" != 0 ] && PBAD="the characters went into the document: sp.py holds ${PZQ:-0} zqxpanel line(s) after Esc, so input was handed to the editor instead of to the panel the user was in"
+[ -z "$PNOSIG" ] && [ "${PREST:-none}" != PANEL ] && PBAD="the app's own restore line says restored=${PREST:-none}, so input did not go back to the panel that owned it"
+[ -z "$PNOSIG" ] && [ "${PIMEW:-none}" != true ] && PBAD="the restore line says imeWasUp=${PIMEW:-none}, but the keyboard was up when Settings opened"
+[ -z "$PNOSIG" ] && [ "${PKB:-none}" != false ] && PBAD="the restore line says keyboardUp=${PKB:-none}: the panel takes no text, so closing Settings should not have raised the keyboard for it"
+[ -z "$PNOSIG" ] && [ -n "${PDKF:-}" ] && [ "$PDKF" != PANEL ] && PBAD="a D-pad key after the close was routed with focus=${PDKF:-none}, so the panel did not keep the keys"
+[ -z "$PNOSIG" ] && [ "${PZQ:-0}" != 0 ] && PBAD="the characters went into the document: sp.py holds ${PZQ:-0} zqxpanel line(s) after Esc, so input was handed to the editor instead of to the panel the user was in"
+[ -z "$PNOSIG" ] && [ "$POK" = 0 ] && [ -z "$PBAD" ] && PBAD="the restore reading does not hold: prevFocus=${PPREV:-none} restored=${PREST:-none} keyboardUp=${PKB:-none} and the D-pad key saw focus=${PDKF:-none}"
 if [ -n "$PNOSIG" ]; then
-  resn SETTINGS-FOCUS-PANEL "closing Settings returns input to the side panel that owned it: the restore line names the panel and the document does not receive the typing" 0 "$PNOSIG; $PEV"
+  resn SETTINGS-FOCUS-PANEL "closing Settings returns input to the side panel that owned it: the app's own restore line names the panel it came from and the panel it went back to, a D-pad key after the close reaches the activity with the panel owning it, and the document does not receive the typing" 0 "$PNOSIG; $PEV"
 else
-  res SETTINGS-FOCUS-PANEL "closing Settings returns input to the side panel that owned it: the restore line names the panel and the document does not receive the typing" $([ -z "$PBAD" ] && echo 1 || echo 0) "$([ -n "$PBAD" ] && echo "$PBAD; ")${PEV}"
+  res SETTINGS-FOCUS-PANEL "closing Settings returns input to the side panel that owned it: the app's own restore line names the panel it came from and the panel it went back to, a D-pad key after the close reaches the activity with the panel owning it, and the document does not receive the typing" $([ -z "$PBAD" ] && echo 1 || echo 0) "$([ -n "$PBAD" ] && echo "$PBAD; ")${PEV}"
 fi
+# THE CONTROL FEEDS BOTH VERDICTS THE CASES THEY MUST REFUSE. Every case here is a reading this row could plausibly get:
+# the unfixed tree's own answers (restored=EDITOR, the key routed to EDITOR), a keyboard raised over an owner that takes
+# no text, keys that reached another owner, and the three ways there is nothing to judge at all.
+res SETTINGS-FOCUS-RESTORE-CTL "the SETTINGS-FOCUS-TREE and SETTINGS-FOCUS-PANEL verdicts refuse a restore that went to the editor, a keyboard raised over an owner that takes no text, and keys routed to another owner, and report nothing to judge without a restore line, without the owner in front and without a D-pad line" $([ "$(sr_focus_ok TREE TREE TREE false TREE)" = 1 ] && [ "$(sr_focus_ok PANEL PANEL PANEL false PANEL)" = 1 ] && [ "$(sr_focus_ok TREE TREE EDITOR false EDITOR)" = 0 ] && [ "$(sr_focus_ok PANEL PANEL EDITOR false EDITOR)" = 0 ] && [ "$(sr_focus_ok TREE TREE TREE true TREE)" = 0 ] && [ "$(sr_focus_ok TREE TREE TREE false EDITOR)" = 0 ] && [ "$(sr_focus_ok TREE '' '' '' '')" = 2 ] && [ "$(sr_focus_ok TREE EDITOR EDITOR false EDITOR)" = 2 ] && [ "$(sr_focus_ok TREE TREE TREE false '')" = 2 ] && echo 1 || echo 0) "tree restored to the tree -> 1; panel restored to the panel -> 1; the unfixed tree (restored=EDITOR, key focus=EDITOR) -> 0; the unfixed panel -> 0; keyboardUp=true over the tree -> 0; the key routed to the editor -> 0; no restore line -> 2; the tree never had focus -> 2; no D-pad line -> 2"
 
 # SETTINGS-FOCUS-NOKB: the same close with the KEYBOARD ALREADY DOWN when Settings opened. The fix owner's trace found a
 # second half to the defect here: with imeWasUp false, onDispose restored nothing at all - no state, no focus - and keys
