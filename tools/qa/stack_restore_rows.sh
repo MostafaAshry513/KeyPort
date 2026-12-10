@@ -391,6 +391,43 @@ else
   resm SETTINGS-IME-TERM-VIS "frame term-ime-after.png: the typed zqx is echoed in the TERMINAL and the terminal is the focused pane, the editor is unchanged (judged)" 1 "term-ime-after.png"
 fi
 
+# SETTINGS-FOCUS-TREE: closing Settings returns input to whatever owned it before Settings opened. With the TREE owning
+# it, the tree keeps the keys and the document must not receive them.
+# WHY THIS IS NOT THE TERMINAL ROW AGAIN. The app routes keys by its own focus value (MainActivity.kt:2098-2100), so what
+# breaks when the tree owns focus is not the routing but the keyboard: Settings' onDispose hands input back only for
+# TERMINAL and otherwise gives real focus AND the IME to the editor (MainActivity.kt:1049-1056). With the tree focused
+# that is the wrong owner, and the characters the user types land in the open document while the tree shows focus.
+# The sidebar header appends U+25C0 when focus == Focus.TREE (MainActivity.kt:1767), so the app's own focus state is in
+# the dump; the effect is read from sp.py, which must hold no marker afterwards.
+TMARK=$(printf '\342\227\200')                                        # U+25C0, the tree-focus marker in the sidebar header
+adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
+adb shell input tap 400 1300; sleep 1; IMTT0=$(imeup_wait)
+tapt tftrail '(?i)^Files$'; sleep 2; texts tft >/dev/null               # the activity bar focuses the tree (showSidePanel -> goFocus(TREE))
+TFOC1=$(grep -c "$TMARK" "$OUT/tft.xml")
+TLOG0=$(wc -l < "$OUT/logcat-full.txt")
+tapt tfs '(?i)settings'; sleep 3; texts tfs >/dev/null; TSETT=$(grep -c 'Close settings' $OUT/tfs.xml)
+adb shell input keyevent 111; sleep 1; texts tfesc >/dev/null
+TESC=$(grep -c 'Close settings' "$OUT/tfesc.xml"); TFOC2=$(grep -c "$TMARK" "$OUT/tfesc.xml"); IMTT1=$(imeup_wait)
+txt "zqxtree"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
+ZQT=$(adb shell grep -c zqxtree /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+TFIRST=$(awk -v n="$TLOG0" 'NR>n && /term: first input/' "$OUT/logcat-full.txt" | wc -l)
+TEV="IME up before Settings: ${IMTT0:-none}; tree owned focus before Settings (U+25C0 in the sidebar header): ${TFOC1:-0} node(s); Close settings nodes when asked for: ${TSETT:-0}; after Esc (tfesc.xml, taken before anything was typed): Close settings ${TESC:-0}, U+25C0 ${TFOC2:-0}, IME up ${IMTT1:-none}; typed zqxtree then saved: sp.py zqxtree lines ${ZQT:-0}; 'term: first input' lines since Settings opened ${TFIRST:-0}"
+# THE FIXTURE HAS TO HAVE REACHED THE STATE BEFORE THE ROW JUDGES ANYTHING, and Esc failing to close Settings leaves no
+# close to judge, so those are NO-SIGNAL with the leg named - not a FAIL and not a PASS.
+TNOSIG=""
+[ -z "$DOCW" ] || TNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
+[ -z "$TNOSIG" ] && [ "${IMTT0:-no}" != yes ] && TNOSIG="the keyboard was not up before Settings opened (IME up: ${IMTT0:-none}), so the close path had nothing to hand anywhere"
+[ -z "$TNOSIG" ] && [ "${TFOC1:-0}" -lt 1 ] && TNOSIG="the activity bar did not put focus on the tree: no U+25C0 marker in the sidebar header of tft.xml, so the fixture never had the tree owning input"
+[ -z "$TNOSIG" ] && [ "${TSETT:-0}" -lt 1 ] && TNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${TSETT:-0})"
+[ -z "$TNOSIG" ] && [ "${TESC:-0}" != 0 ] && TNOSIG="Esc did not close Settings (Close settings nodes still ${TESC} in tfesc.xml), so there was no close for this row to judge"
+TBAD=""
+[ "${TFOC2:-0}" -lt 1 ] && TBAD="the tree lost the app's focus across the Settings visit: the sidebar header in tfesc.xml carries no U+25C0 marker"
+[ -z "$TBAD" ] && [ "${ZQT:-0}" != 0 ] && TBAD="the characters went into the document: sp.py holds ${ZQT:-0} zqxtree line(s) after Esc, so input was handed to the editor instead of to the tree the user was in"
+if [ -n "$TNOSIG" ]; then
+  resn SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the tree keeps the keys and the document does not receive the typing" 0 "$TNOSIG; $TEV"
+else
+  res SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the tree keeps the keys and the document does not receive the typing" $([ -z "$TBAD" ] && echo 1 || echo 0) "$([ -n "$TBAD" ] && echo "$TBAD; ")${TEV}"
+fi
 # SETTINGS-PANEL-OPEN: the panel itself, from both entry paths. Every restore row above is NO-SIGNAL when the panel is
 # not in the dump, and nothing said whether the panel opens at all: run 48368408618 found 0 'Close settings' nodes from
 # the palette and 0 from the rail, and no row could report that. The close control carries contentDescription "Close
