@@ -994,6 +994,47 @@ else
   res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 1 "buffer '${BUFY}' -> '${BUFZ}': the right pane's character at the start of the line, the character typed after Ctrl+1 at the left pane's own caret (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 fi
 res R06-CURSOR-CTL "the R06-CURSOR verdict refuses a second character that landed on the first and passes two separate carets" $([ "$(r06_cursor_ok 'yleftxx' 'yzleftxx')" = 0 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxxz')" = 1 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxx')" = 2 ] && [ "$(r06_cursor_ok '' 'yleftxxz')" = 2 ] && [ "$(r06_cursor_ok 'leftxxy' 'yleftxxz')" = 2 ] && echo 1 || echo 0) "shared caret -> 0, two carets -> 1, no second character -> 2, empty buffer -> 2, right character not at the line start -> 2"
+
+# THE PER-PANE CARET READ IS ITS OWN ROW, BECAUSE THE BUFFER CANNOT NAME THE PANE. R06-CURSOR above can say one caret took
+# both characters ('yz') and still not say whose, and a Ctrl+1 that never returned focus leaves the same buffer. The app
+# writes both panes' carets from its own numbers - MainActivity.kt caretRead(), tag KeyPort, "caret pane=L ln=<line>
+# col=<col> sel=<a>-<b> | pane=R ln=<line> col=<col> sel=<a>-<b>", posted 400 ms after the caret settles and only while a
+# split is up - and this row reads that line and nothing else. The columns it expects come from what this row measured:
+# the left caret is at the end of the buffer once 'z' is typed there, and the right pane typed exactly one character at the
+# start of its line. A shared cursor reports one column twice, which is the shape this row exists to catch.
+r06_caret_cols() { # $1 = the log line, $2 = L or R -> that pane's column, or nothing when the line does not carry it
+  printf '%s' "${1:-}" | grep -o "pane=$2 ln=[0-9]* col=[0-9]*" | sed 's/.*col=//'
+}
+r06_caret_ok() { # $1 = the caret line, $2 = the left column the settle should report, $3 = the right pane's column
+  # 1 = each pane reports the column its own typing put it at; 0 = it does not, and two equal columns mean one caret for
+  # both views; 2 = this line cannot carry the claim at all
+  RCCL=$(r06_caret_cols "${1:-}" L); RCCR=$(r06_caret_cols "${1:-}" R)
+  [ -n "$RCCL" ] && [ -n "$RCCR" ] || { echo 2; return; }
+  [ "$RCCL" = "${2:-}" ] && [ "$RCCR" = "${3:-}" ] && echo 1 || echo 0
+}
+if [ -z "$BUFZ" ]; then
+  resn R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" "the buffer after the left typing read empty (s22z.xml), so the column this row expects the left pane to report cannot be derived from what the row measured, and the caret line in logcat cannot be judged against nothing"
+else
+  WANTCARETL=$(( ${#BUFZ} + 1 )); WANTCARETR=2
+  CARELN=""
+  for _ci in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    CARELN=$(grep -E 'KeyPort.*caret pane=L' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+    RCCL=$(r06_caret_cols "$CARELN" L); RCCR=$(r06_caret_cols "$CARELN" R)
+    [ "$RCCL" = "$WANTCARETL" ] && break                   # the settle this row asked for
+    [ -n "$RCCL" ] && [ "$RCCL" = "$RCCR" ] && break        # one caret for both views: no later settle changes that
+    sleep 0.5
+  done
+  CPV=$(r06_caret_ok "$CARELN" "$WANTCARETL" "$WANTCARETR")
+  CAREN=$(grep -c 'caret pane=' "$OUT/logcat-full.txt" 2>/dev/null) || CAREN=0
+  if [ "$CPV" = 2 ]; then
+    resn R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" "no caret line carrying both panes while the split was up: logcat-full.txt holds ${CAREN:-0} caret line(s), the last read '${CARELN:-none}'. The app writes this line only while a split is up and 400 ms after the caret settles, and the split was up here (R06-SPLIT-MIRROR counted the text twice in s19.xml), so there was nothing to read the claim off"
+  elif [ "$CPV" = 0 ]; then
+    res R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 0 "the app's own read says pane=L col ${RCCL:-none} and pane=R col ${RCCR:-none}, against the columns this row's own measurements put them at: L $WANTCARETL (the end of '${BUFZ}') and R $WANTCARETR (the single character the right pane typed at the start of its line). $( [ "${RCCL:-x}" = "${RCCR:-y}" ] && echo "The two panes report the same column, which is one caret shared by both views." || echo "The two panes report different columns, but not the ones their own typing put them at." ) The line was '${CARELN}' (${CAREN:-0} caret line(s) in logcat-full.txt); status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4'"
+  else
+    res R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 1 "the app's own read says pane=L col $RCCL and pane=R col $RCCR: the left pane at the end of '${BUFZ}' and the right pane one column past the start of its line, so the two panes kept their own carets (${CAREN:-0} caret line(s) in logcat-full.txt; status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+  fi
+fi
+res R06-CARET-PANES-CTL "the R06-CARET-PANES verdict passes two panes at their own columns and reds a shared one, a drifted one and a line with no panes in it" $([ "$(r06_caret_ok '12-10 19:33:01.123  1234  1250 I KeyPort : caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' 9 2)" = 1 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=9 sel=8-8' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=3 sel=2-2' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' 9 3)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=2 sel=1-1 | pane=R ln=1 col=9 sel=8-8' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8' 9 2)" = 2 ] && [ "$(r06_caret_ok '' 9 2)" = 2 ] && [ "$(r06_caret_ok 'caret ' 9 2)" = 2 ] && echo 1 || echo 0) "match -> 1 (through the real threadtime prefix); both panes at col 9 -> 0 (one caret for both views); left 9 right 3 -> 0 (a pane that drifted); right column wanted 3 and reported 2 -> 0 (the right pane is judged, not ignored); panes swapped -> 0; one pane only -> 2; empty line -> 2; no col fields -> 2"
 # UNDO HAS TO CHANGE THE DOCUMENT. "see 22/23 png" was a hardcoded 1 and the row never read a buffer, so an undo that
 # undid nothing passed. The split shows one document in two views, so the text read after each Ctrl+Z says whether that
 # pane's undo took anything off what the rows above typed.
