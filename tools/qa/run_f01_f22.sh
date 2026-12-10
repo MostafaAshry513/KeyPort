@@ -1694,7 +1694,24 @@ fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "wrapcheck"; s
 # marker added to product code so a test could read it would make the row a lie.
 tapt f10_a '^Settings$'; sleep 2; texts s97w >/dev/null; W1=$(setting_value s97w "Word wrap"); key esc; sleep 1
 alt z; sleep 1; tapt f10_b '^Settings$'; sleep 2; texts s97w2 >/dev/null; W2=$(setting_value s97w2 "Word wrap"); key esc; sleep 1
-res F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping ('${W1:-none}' -> '${W2:-none}')" $([ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && echo 1 || echo 0) "Word wrap in Settings: '${W1:-none}' -> '${W2:-none}'"
+# THE SAME RULE AS F10-FONT ONE LINE BELOW IT: an overlay that gave no word-wrap state is a row that could not look,
+# not a wrap that did not toggle. The old expression redded for an empty reading, so a Settings overlay that did not open
+# would have been reported as Alt+Z failing. The verdict is a function so F10-WRAP-CTL can feed it the cases that must fail.
+f10_wrap_ok() { # $1 wrap state before Alt+Z, $2 after -> 1 flipped, 0 did not, 2 nothing to compare
+  [ -n "$1" ] && [ -n "$2" ] || { echo 2; return; }
+  case "$1$2" in ONON|OFFOFF) echo 0; return ;; esac
+  case "$1$2" in ONOFF|OFFON) echo 1; return ;; esac
+  echo 2
+}
+WV=$(f10_wrap_ok "$W1" "$W2")
+if [ "$WV" = 2 ]; then
+  resn F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping" "the Settings overlay gave no word-wrap state to compare ('${W1:-none}' before Alt+Z, '${W2:-none}' after), so this row cannot say what the chord did; it opened the overlay twice, so one that did not open and one without a Word wrap line both land here"
+elif [ "$WV" = 0 ]; then
+  res F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping ('${W1}' -> '${W2}')" 0 "Word wrap in Settings: '${W1}' -> '${W2}', the same state on both sides of Alt+Z"
+else
+  res F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping ('${W1}' -> '${W2}')" 1 "Word wrap in Settings: '${W1}' -> '${W2}' across Alt+Z"
+fi
+res F10-WRAP-CTL "the F10-WRAP verdict refuses a state that did not flip and reports nothing to compare when a reading is missing or is not a wrap state" $([ "$(f10_wrap_ok ON OFF)" = 1 ] && [ "$(f10_wrap_ok OFF ON)" = 1 ] && [ "$(f10_wrap_ok ON ON)" = 0 ] && [ "$(f10_wrap_ok OFF OFF)" = 0 ] && [ "$(f10_wrap_ok '' ON)" = 2 ] && [ "$(f10_wrap_ok ON '')" = 2 ] && [ "$(f10_wrap_ok 'Font size' ON)" = 2 ] && echo 1 || echo 0) "ON -> OFF = 1; OFF -> ON = 1; ON -> ON = 0; OFF -> OFF = 0; no first reading = 2; no second reading = 2; a value that is not a wrap state = 2"
 ctrl equals; sleep 1; tapt f10_c '^Settings$'; sleep 2; texts s97f >/dev/null; F1=$(setting_value s97f "Font size"); key esc; sleep 1
 ctrl equals; sleep 1; tapt f10_d '^Settings$'; sleep 2; texts s97f2 >/dev/null; F2=$(setting_value s97f2 "Font size"); key esc; sleep 1
 # A ROW THAT CANNOT READ ITS SUBJECT REPORTS NO-SIGNAL, NOT FAIL. Both readings come off the Settings overlay, and an
