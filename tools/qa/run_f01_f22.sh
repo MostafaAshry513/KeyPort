@@ -2051,7 +2051,9 @@ elif [ "$MONKEY_END" = gone ]; then
 else
   res ALL "monkey $MONKEY_EVENTS random events" 1 "no crash, no new ANR, and the app was still running at the end of the stream; $INJ of $MONKEY_EVENTS events injected, seed ${SEED:-not printed}"
 fi; shot 18-after-monkey
-# ANR-REPLAY: the seed the defect was seen on, replayed on purpose. Run 48192680555 ANR'd at event 618 of 1000 on seed
+# ANR-REPLAY: the seed the defect was seen on, replayed on purpose, twice - once undisturbed and once under the
+# main-thread sampler below, because the defect reproduces in about one run in three and a dump that stops the world can
+# hide the ANR it is meant to explain. Run 48192680555 ANR'd at event 618 of 1000 on seed
 # 1796819447468 with a 12 MB read-only tab open, and monkey prints its seed, so the same stream replays with -s. THE
 # VERDICT CAN GO RED: a new ANR of this app is a FAIL and quotes what Android was waiting on. A replay that injects all
 # 1000 events with no ANR is a PASS, because that is the property the row asserts - the app survives the stream it did
@@ -2060,7 +2062,30 @@ fi; shot 18-after-monkey
 # reach the block, which is a fact about this run, not about the code path.
 ANR_SEED=1796819447468
 ANR_PRE2=$(adb logcat -d 2>/dev/null | grep -c "ANR in $PKG" || true)
+# PASS 1, UNPERTURBED, THEN PASS 2 UNDER THE SAMPLER. The defect reproduces in roughly one run in three, and a SIGQUIT
+# dump stops the world, so a sampler on the only pass could hide the very ANR it exists to explain. The clean pass runs
+# first with nothing attached to the app: if the ANR fires here its /data/anr trace is the genuine one, which is the only
+# thing a sampled pass cannot reconstruct. The sampled pass then hands over main-thread stacks when the clean one ran
+# clean, which is the more likely outcome. Neither pass alone covers both, and the row says which one fired rather than
+# averaging the two into one verdict. Root is already held (DEVROOT, taken at the top of the run), so neither pass
+# restarts adbd.
 fresh
+adb shell monkey -p $PKG -s $ANR_SEED --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed-clean.txt" 2>&1
+adb logcat -d -v threadtime > "$OUT/logcat-seed-clean.txt" 2>/dev/null || true
+ANR_CC=$(grep -c "ANR in $PKG" "$OUT/logcat-seed-clean.txt" 2>/dev/null || true); ANR_C=$(( ${ANR_CC:-0} - ${ANR_PRE2:-0} ))
+INJC=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
+SEEDC=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
+ATC=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed-clean.txt" | grep -o '[0-9]*$' | head -1)
+TRSC=""; ANRWC=""
+if [ "$ANR_C" -gt 0 ]; then
+  ANRWC=$(grep -m1 "ANR in $PKG" "$OUT/logcat-seed-clean.txt" | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-220)
+  if [ "$DEVROOT" = yes ]; then
+    mkdir -p "$OUT/anr-clean"; adb pull /data/anr/. "$OUT/anr-clean" >/dev/null 2>&1 || true
+    TRSC=$(ls "$OUT/anr-clean" 2>/dev/null | tr '\n' ' ')
+  fi
+fi
+# PASS 2: the same stream again, this time with the main-thread sampler running. Its baseline is the ANR count at the end
+# of pass 1, so an ANR the clean pass already raised cannot be counted twice.
 # THE MAIN-THREAD SAMPLER. Run 48192680555 ANRed 5.77 s after the app's last log line - a DPAD_UP for which every other
 # key wrote an ed-key line - with the main thread at 71% user / 0% kernel after the timeout, which reads as a long
 # computation rather than a deadlock; and the AVD was destroyed with the job, so /data/anr from that run can never be
@@ -2132,7 +2157,7 @@ if [ -z "$SAMPLE_WHY" ] && [ "$SAMPLES" -lt 3 ]; then
 fi
 adb logcat -d -v threadtime > "$OUT/logcat-seed.txt" 2>/dev/null || true
 
-ANR_P2=$(grep -c "ANR in $PKG" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_PRE2:-0} ))
+ANR_P2=$(grep -c "ANR in $PKG" "$OUT/logcat-seed.txt" 2>/dev/null || true); ANRS=$(( ${ANR_P2:-0} - ${ANR_CC:-0} ))
 INJS=$(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 SEEDS=$(grep -o 'using seed [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
 ATS=$(grep -o 'crashed at event [0-9]*' "$OUT/monkey-seed.txt" | grep -o '[0-9]*$' | head -1)
@@ -2144,12 +2169,19 @@ if [ "$ANRS" -gt 0 ]; then
     TRS=$(ls "$OUT/anr-seed" 2>/dev/null | tr '\n' ' ')
   fi
 fi
-if [ "$ANRS" -gt 0 ]; then
-  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 0 "ANR x$ANRS after ${INJS:-?} of $MONKEY_EVENTS events (seed line: ${SEEDS:-not printed}${ATS:+; crashed at event $ATS}): $ANRWS; trace: ${TRS:-not pulled}"
-elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ]; then
-  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 1 "no ANR of this app across $INJS of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}"
+# WHICH PASS THE ANR FIRED IN IS THE FINDING, NOT AN AVERAGE. An ANR on the clean pass is the product defect on an
+# undisturbed stream and its trace is the genuine one; an ANR that fires only under the sampler is a different
+# observation, because the sampler's dumps stop the world. Both are red - the app did not survive the stream either way -
+# and the cell names the pass, so nobody has to guess which reading they have.
+PASSNOTE="no ANR of this app in either pass"
+[ "${ANR_C:-0}" -gt 0 ] && PASSNOTE="the ANR fired in the unperturbed pass"
+[ "${ANR_C:-0}" -eq 0 ] && [ "$ANRS" -gt 0 ] && PASSNOTE="no ANR in the unperturbed pass, but ANR x$ANRS in the sampled pass: it fired only under the sampler, whose dumps stop the world"
+if [ "${ANR_C:-0}" -gt 0 ] || [ "$ANRS" -gt 0 ]; then
+  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 0 "$PASSNOTE; unperturbed pass: ANR x${ANR_C:-0} after ${INJC:-?} of $MONKEY_EVENTS events${ATC:+ at event $ATC}${ANRWC:+ ($ANRWC)}${TRSC:+; trace files: $TRSC}${TRSC:-; trace: not pulled}; sampled pass: ANR x$ANRS after ${INJS:-?} of $MONKEY_EVENTS events${ATS:+ at event $ATS}${ANRWS:+ ($ANRWS)}${TRS:+; trace files: $TRS}${TRS:-; trace: not pulled}; seed ${SEEDS:-$ANR_SEED}"
+elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ] && [ "${INJC:-0}" -ge "$MONKEY_EVENTS" ]; then
+  res ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" 1 "no ANR of this app in either pass: unperturbed ${INJC:-0} of $MONKEY_EVENTS events on seed ${SEEDC:-$ANR_SEED}, then sampled ${INJS:-0} of $MONKEY_EVENTS on seed ${SEEDS:-$ANR_SEED} with $SAMPLES main-thread dumps; the clean pass is the one that would have to fire for this to be called reproducible, and it ran clean"
 else
-  resn ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" "the replay injected ${INJS:-0} of $MONKEY_EVENTS events with no ANR of this app, so the stream never reached the point the defect was seen at (event 618 of 1000); this is not a pass"
+  resn ANR-REPLAY "monkey -s $ANR_SEED replays the stream the defect was seen on (green here does not close the ANR: the same app source ANRed and then ran clean, so the defect is intermittent)" "the two passes injected ${INJC:-0} unperturbed and ${INJS:-0} sampled of $MONKEY_EVENTS events with no ANR of this app, so a stream stopped short of the point the defect was seen at (event 618 of 1000) and this is not a pass"
 fi
 
 # THE SAMPLER'S OWN ROW, EMITTED WHETHER OR NOT AN ANR FIRES. A replay that does not reproduce is still a measurement:
@@ -2161,7 +2193,7 @@ ANRROW=1
 if [ -n "$SAMPLE_WHY" ]; then
   resn ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" "$SAMPLE_WHY (seed ${SEEDS:-$ANR_SEED}, ${INJS:-0} of $MONKEY_EVENTS events injected)"
 else
-  res ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" 1 "the sampler took $SAMPLES dumps of pid $SPID at $SAMPLE_PTS points across ${INJS:-0} of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED} (anr-sample*/ and top-sample*.txt in the arm directory, per-point log in anr-sample-log.txt); last main frame: ${SAMPLE_LAST_MAIN:-not read}; busiest thread at the last point: ${SAMPLE_TOP:-not read}; each dump stops the world, so this stream's timing is not an unperturbed replay's"
+  res ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" 1 "the sampler took $SAMPLES dumps of pid $SPID at $SAMPLE_PTS points across the second, sampled pass (${INJS:-0} of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}), after an unperturbed pass that raised ${ANR_C:-0} ANR(s) of this app (anr-sample*/ and top-sample*.txt in the arm directory, per-point log in anr-sample-log.txt); last main frame: ${SAMPLE_LAST_MAIN:-not read}; busiest thread at the last point: ${SAMPLE_TOP:-not read}; each dump stops the world, so this stream's timing is not an unperturbed replay's"
 fi
 ANRROW=0
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
