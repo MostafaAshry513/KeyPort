@@ -1057,14 +1057,14 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val land = maxWidth > maxHeight
-            Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { showSettingsUi = false })
+            Box(Modifier.fillMaxSize().clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { closeSettings() })
             Column(
                 Modifier.fillMaxSize()
                     .background(Pal.raised).border(1.dp, Pal.line).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Settings", color = Pal.hi, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                    KpIconButton(KpIcons.CLOSE, 18.dp, "Close settings", Modifier) { showSettingsUi = false }
+                    KpIconButton(KpIcons.CLOSE, 18.dp, "Close settings", Modifier) { closeSettings() }
                 }
                 SettingsSection("Appearance")
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -1824,8 +1824,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         PaletteView(headerPrefix, query, querySelected, hint, palRows.map { it.label }, paletteSel, onRowTap = { i ->
             paletteSel = i
             val r = palRows.getOrNull(i)
-            if (r != null && r.stay) r.run() else { goFocus(Focus.EDITOR); r?.run?.invoke() }
-        }, onClose = { goFocus(Focus.EDITOR) })
+            if (r != null && r.stay) r.run() else { goFocus(palReturn); r?.run?.invoke() }
+        }, onClose = { goFocus(palReturn) })
     }
 
     @androidx.compose.runtime.Composable
@@ -1966,7 +1966,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) snippetSession = null
         if (hoverText.isNotEmpty() && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { hoverText = ""; return true }
-        if (showSettingsUi && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { showSettingsUi = false; return true }
+        if (showSettingsUi && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_ESCAPE) { closeSettings(); return true }
         if (focus == Focus.EDITOR && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_SPACE && event.isCtrlPressed) {
             editor?.getComponent(io.github.rosemoe.sora.widget.component.EditorAutoCompletion::class.java)?.requireCompletion()
             return true
@@ -3493,6 +3493,22 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
     }
 
+    /**
+     * Close the Settings overlay and hand input back to the pane the person was using. The panel draws over that
+     * pane and its own content is what takes focus; when it is removed Android leaves focus on the window root, so
+     * every key after Esc landed nowhere - the keyboard stayed up, nothing typed reached the shell or the file, and
+     * the next Ctrl+` re-opened the terminal instead of toggling it shut because the app's focus state was still
+     * the editor. Claiming the pane again is what makes the keys work.
+     */
+    private fun closeSettings() {
+        showSettingsUi = false
+        when (focus) {
+            Focus.TERMINAL -> term?.claimFocus()
+            Focus.EDITOR -> { editor?.requestFocus(); refocusEditor() }
+            else -> {}
+        }
+    }
+
     private fun openSettings() {
         docs.firstOrNull { it.isSettings }?.let { active = docs.indexOf(it); return }
         val text = if (settingsFile.exists()) settingsFile.readText() else settingsFromPrefs().toJson()
@@ -4439,7 +4455,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 if (palMode == PalMode.SEARCH && query != searchedQuery) { runSearch(); return }
                 val r = palRows.getOrNull(paletteSel)
                 if (r != null && r.stay) { r.run(); return }
-                goFocus(Focus.EDITOR)
+                // palReturn is the pane the palette was opened from. Enter used to hardcode the editor, so a command
+                // run from the terminal left the app saying EDITOR while the terminal was the pane on screen: the
+                // editor could not take real focus behind the terminal, and the next keystrokes went nowhere.
+                goFocus(palReturn)
                 r?.run?.invoke()
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> { querySelected = false; paletteSel = (paletteSel + 1).coerceAtMost(last) }
