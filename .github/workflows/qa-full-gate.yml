@@ -194,6 +194,26 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-snapshot-save -no-boot-anim -camera-back none
           script: bash tools/qa/${{ matrix.script }} apk/app-debug.apk split-out
 
+      # A MEMBER THAT NEVER RAN SAYS WHY, IN ITS OWN ARTIFACT. When the emulator install or the boot fails, the rows
+      # step never runs and no results.md is written: the gate goes red, correctly, but nothing in the run's artifacts
+      # says why - the reason lives in a step conclusion, and those expire with the log. Run 48659546749 lost a member
+      # that way: "sdkmanager --install emulator ... Premature EOF", twelve of thirteen jobs green, and the only red
+      # was an absent ledger with no reason attached to it.
+      # The row goes in a namespace of its own, HARNESS-, so it cannot be mistaken for a row of the script: the
+      # aggregate names the member "NO ROWS MEASURED" with the reason beside it, the population check names it SHORT,
+      # and gate_entry_check refuses any entry that names a HARNESS- id. So the artifact carries the reason, the gate
+      # still refuses, and the only way past a harness failure is a re-run - never a declared gap with a review date.
+      # It writes ONLY when there is no ledger at all: a member that measured something and then failed keeps its rows.
+      - name: Say why this member measured nothing, when it measured nothing
+        if: failure() && hashFiles('split-out/results.md') == ''
+        run: |
+          mkdir -p split-out
+          {
+            printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n'
+            printf '| HARNESS-NOSIGNAL | %s: the emulator this member needs did not come up, so no row of it was measured | MANUAL | NO-SIGNAL: the emulator install or boot step failed before the rows ran (the failing step and its log are in this job); this row is the reason the member has no reading, not a verdict on the app - the only way past it is a re-run |\n' "${{ matrix.script }}"
+            printf '\nTested build: run %s\n' "${{ steps.dl.outputs.run }}"
+          } > split-out/results.md
+
       # The results file is what QA rules on and what the fix owner quotes; without the build it was run
       # against, a PASS cannot be tied to a build (and after a history rewrite every SHA in the prose moves).
       - name: Anchor the results to the tested build
