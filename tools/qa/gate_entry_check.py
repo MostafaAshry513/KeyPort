@@ -336,8 +336,21 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
                         "back in the gate" % s)
     passed = [s for s in scripts if s in by_script and by_script[s].get("deferred") is None]
     deferred = [s for s in scripts if s in by_script and by_script[s].get("deferred") is not None]
-    print("gate entry: %d of %d gate scripts have an entry that checks out (%d passed, %d deferred), %d with no record"
-          % (len(passed) + len(deferred), len(scripts), len(passed), len(deferred), len(missing)), file=out)
+    # THE HEADER COUNTS WHAT HOLDS, NOT WHAT EXISTS. It said "12 of 12 gate scripts have an entry that checks out
+    # (12 passed, 0 deferred)" while the seven lines under it named seven scripts that have never passed, so the one
+    # line a reader is most likely to read was green over a red list - the same defect as a row that reports PASS over
+    # a subject it could not reach. A script holds when the gate runs it, it has an entry, and no problem line accuses
+    # it; the problem lines all name their script first, so the accusation is what the header counts.
+    broken = [s for s in scripts if any(p.startswith(s + " ") for p in problems)]
+    holding = [s for s in scripts if s in by_script and s not in broken]
+    if problems:
+        print("gate entry: %d of %d gate scripts have an entry that holds; %d problem(s) below, %d of them about a "
+              "gate script (%d entries claim a pass, %d deferred, %d with no entry)"
+              % (len(holding), len(scripts), len(problems), len(broken), len(passed), len(deferred), len(missing)),
+              file=out)
+    else:
+        print("gate entry: all %d gate scripts have an entry that holds (%d claim a pass, %d deferred), 0 with no record"
+              % (len(scripts), len(passed), len(deferred)), file=out)
     for s in deferred:
         d = by_script[s]["deferred"]
         print("  deferred: %s - %s, run %s, review by %s"
@@ -476,6 +489,12 @@ def self_test():
          {}, 1),
         ("gate-same-rows no rows summary", write("gsr_norows.json", [gsr(rows=None), entry("b_rows.sh")]), {}, 1),
     ]
+    # Cases where exactly one of the two gate scripts is the accused one, so the header must say 1 of 2 and not 2 of 2.
+    ACCUSED_ONE_OF_TWO = frozenset([
+        "one missing", "script changed since", "file changed since the pass", "run commit lacks the script",
+        "row not PASS", "hash is not the run's", "no product tree", "product is not the run's",
+        "product tree not a hash", "pass not traced",
+    ])
     fails = 0
     import io
     for name, path, kw, want in cases:
@@ -483,6 +502,18 @@ def self_test():
         got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
                     product_at=product_at, legacy=kw.get("legacy", LEGACY_GATE_BASIS))
         ok = got == want
+        # THE HEADER IS PART OF THE VERDICT. A green header over a red list is what this check did until 2026-12-10:
+        # "12 of 12 ... have an entry that checks out" printed above seven scripts that had never passed. So the words
+        # are asserted, not just the exit code: a clean file may say "all", a dirty one may not, and when a gate script
+        # is the one accused the count has to exclude it rather than count it as holding.
+        head = (buf.getvalue().splitlines() or [""])[0]
+        if want == 0:
+            ok = ok and ("all 2 gate scripts have an entry that holds" in head)
+        else:
+            m = re.match(r"gate entry: (\d+) of 2 gate scripts have an entry that holds;", head)
+            ok = ok and bool(m)
+            if name in ACCUSED_ONE_OF_TWO:
+                ok = ok and bool(m) and int(m.group(1)) == 1
         print("%-28s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
         if not ok:
             fails += 1
