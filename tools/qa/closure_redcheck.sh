@@ -13,7 +13,16 @@
 set -u
 ROWS=$(cd "$(dirname "$0")" && pwd)/run_f01_f22.sh
 fail=0; n=0
-drift() { grep -qF -- "$1" "$ROWS" || { echo "DRIFT: not in run_f01_f22.sh: $1"; fail=1; }; }
+drift() { # the row text this leg mirrors, and where in run_f01_f22.sh it still lives
+  # THE LINE IS PART OF THE PROOF. A leg that greps for a fragment the row no longer carries is caught here, but a leg
+  # that greps for a line some OTHER part of the script carries passes and guards nothing: the ANR-REPLAY first leg read
+  # 'if [ "$ANRS" -gt 0 ]; then' and matched the sampled pass's own trace pull, forty lines below the row it was written
+  # for, for as long as the row has been green. Printing where each leg matched is what makes that visible in the log
+  # instead of in a defect report.
+  local hits; hits=$(grep -nF -- "$1" "$ROWS" | cut -d: -f1 | head -3 | tr '\n' ' ' | sed 's/ *$//')
+  [ -n "$hits" ] || { echo "DRIFT: not in run_f01_f22.sh: $1"; fail=1; return; }
+  printf '  drift ok  %s  (line %s)\n' "$1" "$hits"
+}
 row() { # label want ok
   local got=PASS; [ "$3" = 1 ] || got=FAIL
   n=$((n+1))
@@ -147,15 +156,32 @@ NG=0; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line mutated (bare Plain te
 
 echo "ANR-REPLAY - mutation: the block on a key the app does not handle comes back. The observation is the one run"
 echo "  48192680555 measured on build 55433e9: an ANR of this app at event 618 of 1000 on seed 1796819447468"
-drift 'if [ "$ANRS" -gt 0 ]; then'
-drift 'elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ]; then'
-# The row's three arms, in the order the row decides them. NO-SIGNAL is the third arm and is not a verdict, so it is
-# guarded by the drift above rather than counted here: a leg that can only pass would be the very defect this file exists
-# to catch.
-replay() { if [ "$1" -gt 0 ]; then echo FAIL; elif [ "$2" -ge 1000 ]; then echo PASS; else echo NOSIGNAL; fi; }
-ok=$([ "$(replay 0 1000)" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY correct build (1000 events)" PASS $ok
-ok=$([ "$(replay 1 618)" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY mutated (ANR at event 618)" FAIL $ok
-ok=$([ "$(replay 0 618)" = NOSIGNAL ] && echo 1 || echo 0); row "ANR-REPLAY short replay is no signal" PASS $ok
+# ONE LEG PER ARM, AND EACH NAMES THE ARM'S OWN TEXT. This block carried a one-clause copy of the second arm
+# ('elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ]') and a first leg reading 'if [ "$ANRS" -gt 0 ]; then', which is the sampled
+# pass's own trace pull, not the row's decision. 0a932ea made green need both passes, the second arm was never re-copied,
+# and the first leg had moved to a different line while still passing - so the whole block was green in a file that had
+# never been run inside the gate since the step entered it.
+drift 'if [ "${ANR_C:-0}" -gt 0 ] || [ "$ANRS" -gt 0 ]; then'
+drift 'elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ] && [ "${INJC:-0}" -ge "$MONKEY_EVENTS" ]; then'
+drift 'resn ANR-REPLAY'
+# THE EVENT COUNT IS READ, NOT COPIED. The row judges both passes against MONKEY_EVENTS, so a model carrying its own 1000
+# would drift the day that constant moves - the same way the condition text did.
+EVENTS=$(sed -n 's/^MONKEY_EVENTS=\([0-9][0-9]*\).*/\1/p' "$ROWS" | head -1)
+if [ -z "${EVENTS:-}" ]; then echo "DRIFT: run_f01_f22.sh has no MONKEY_EVENTS=<n> assignment, so the replay model has no count to judge against"; fail=1; EVENTS=1000; fi
+# The row's three arms, in the order the row decides them: an ANR in either pass is red, green needs BOTH passes to have
+# injected the whole stream, and a stream that stopped short is NO-SIGNAL. NO-SIGNAL is not a verdict, so the third arm is
+# asserted as "the model refuses to pass it" rather than counted as a red - a leg that can only pass would be the very
+# defect this file exists to catch. That arm was the one missing: the old model decided PASS on the sampled count alone,
+# so a clean pass that stopped at event 618 read PASS on a row that calls it NO-SIGNAL.
+replay() { # anr_clean anr_sampled injected_clean injected_sampled
+  if [ "$1" -gt 0 ] || [ "$2" -gt 0 ]; then echo FAIL
+  elif [ "$3" -ge "$EVENTS" ] && [ "$4" -ge "$EVENTS" ]; then echo PASS
+  else echo NOSIGNAL; fi; }
+ok=$([ "$(replay 0 0 "$EVENTS" "$EVENTS")" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY correct build (both passes, $EVENTS events)" PASS $ok
+ok=$([ "$(replay 1 0 618 "$EVENTS")" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY mutated (ANR at 618, unperturbed pass)" FAIL $ok
+ok=$([ "$(replay 0 1 "$EVENTS" 618)" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY mutated (ANR only under the sampler)" FAIL $ok
+ok=$([ "$(replay 0 0 618 "$EVENTS")" = NOSIGNAL ] && echo 1 || echo 0); row "ANR-REPLAY short unperturbed pass is not a pass" PASS $ok
+ok=$([ "$(replay 0 0 "$EVENTS" 618)" = NOSIGNAL ] && echo 1 || echo 0); row "ANR-REPLAY short sampled pass is not a pass" PASS $ok
 
 
 echo
