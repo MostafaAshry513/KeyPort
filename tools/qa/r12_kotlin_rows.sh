@@ -76,6 +76,34 @@ kt_probe_tab() { # $1 = file name : fills KT_TAB, KT_STAT and KT_REM from a dump
   texts kt-tab > /dev/null 2>&1
   KT_TAB=$(tab_nodes kt-tab "$1"); KT_STAT=$(status_line_text kt-tab); KT_REM=$(status_remote kt-tab)
 }
+kt_open_fingerprint() { # what the open attempts' own log window says, quoted, so the row infers nothing
+  # THE APP WRITES NO LINE FOR A REMOTE OPEN BEING ATTEMPTED OR REFUSED. openRemote (MainActivity.kt:3168) logs nothing:
+  # a refused open leaves a toast carrying "Open failed: ..." and no tab, and a picker that never offered the file leaves
+  # nothing at all. So there is no openRemote line to quote, and the row must not invent one. What the log does carry once
+  # a document exists is the server's own state, and it separates the two failures this row cannot otherwise tell apart:
+  #   a started line            - a document did reach a language server, so the open worked somewhere;
+  #   a not-started line        - a document reached the mapping and the server was the failure, with its reason quoted;
+  #   no KeyPortLsp line at all - nothing ever mapped, and beside a probe naming a local uri that is the fingerprint of an
+  #                               active tab that is a local file rather than a remote document.
+  local w stl nstl stn nstn st nst
+  w=$(tail -n +$(( ${OPENMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null)
+  # The LAST of each kind, by position in the window: a server that started and then failed to restart is a different
+  # reading from one that never started, and the later line is the one that describes where the open ended up.
+  stl=$(printf '%s\n' "$w" | grep -n 'server: [^|]*started in [0-9]* ms' | tail -1)
+  nstl=$(printf '%s\n' "$w" | grep -nE 'server: [^|]*(not started|did not start|skipped, it failed)' | tail -1)
+  stn=${stl%%:*}; nstn=${nstl%%:*}
+  st=$(printf '%s' "${stl#*:}" | tr -s ' ' | cut -c1-150)
+  nst=$(printf '%s' "${nstl#*:}" | tr -s ' ' | cut -c1-180)
+  if [ -n "$stl" ] && { [ -z "$nstl" ] || [ "${stn:-0}" -gt "${nstn:-0}" ]; }; then
+    printf 'the log carries a server start in this window (%s), so a document did reach a language server' "'$st'"
+  elif [ -n "$nstl" ]; then
+    printf 'the log carries the server refusing to start (%s), so a document reached the language mapping and the server was the failure, not the open' "'$nst'"
+  elif printf '%s' "${PROBE:-}" | grep -q 'uri=file:///keyport/local/'; then
+    printf 'no KeyPortLsp line at all in this window and the probe read %s, the fingerprint of an active tab that is a local file rather than a remote document' "'$(printf '%s' "${PROBE:-}" | cut -c1-140)'"
+  else
+    printf 'no KeyPortLsp line at all in this window and the probe read %s; the app writes no line for an open being attempted, so this row cannot say whether the open was refused or the file was never offered' "'$(printf '%s' "${PROBE:-}" | cut -c1-140)'"
+  fi
+}
 kt_remote_open() { # $1 = file name : one more Ctrl+Shift+R open, recording what the picker itself listed
   # The chord is gated on focus == EDITOR (MainActivity.kt:1939), and a failed open can leave the picker or the palette in
   # front of it, so focus is re-established here rather than assumed from the previous attempt.
@@ -186,6 +214,7 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   # terminal and no file tab, so nothing restores, focus lands TERMINAL again and the gated chord is swallowed.
   # rfile() now bootstraps the tab with the ungated Ctrl+N, taps the editor's own bounds, proves focus from the
   # app's dpad-key line, and returns nonzero with a FAIL row instead of pressing into a leg that cannot work.
+  OPENMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
   if ! rfile KpR12Main.kt; then
     res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "editor focus unproven before Ctrl+Shift+R (focus=${FOCUS_SEEN:-none}); source-tabs=0; the chord cannot route without focus == EDITOR"
     exit 2
@@ -217,7 +246,8 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     # THE TAB HAS TO BE A REMOTE DOCUMENT, AND THE APP SAYS SO ITSELF. hasLspFor (MainActivity.kt) needs doc.remote != null
     # for anything but Python, so a tab the app did not open as a server file cannot reach a remote server however the
     # F12 rows are read - and the status line's own "remote" marker is the app's statement of it.
-    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the leg could not open KpR12Main.kt as a remote document: $KT1; the app's own status line reads '${STAT:-no status line}' and carries no remote marker, so no remote language server was ever in scope and the F12 rows below would be judging a local tab; source-tabs=$SRC target-tabs=$TARGET0; the F12 probe on a local tab logged '$PROBE'"
+    KTFP=$(kt_open_fingerprint)
+    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the leg could not open KpR12Main.kt as a remote document: $KT1; $KTFP; the app's own status line reads '${STAT:-no status line}' and carries no remote marker, so no remote language server was ever in scope and the F12 rows below would be judging a local tab; source-tabs=$SRC target-tabs=$TARGET0; the F12 probe on a local tab logged '$PROBE'"
     exit 2
   fi
   res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' "$([ "$SRC" -ge 1 ] && [ "$TARGET0" = 0 ] && echo 1 || echo 0)" "$KT1; source-tabs=$SRC target-tabs=$TARGET0; status line '${STAT}' carries the remote marker ($REMOTE); the F12 probe on a local tab logged '$PROBE'; pm-clear.txt; server-state.txt"
