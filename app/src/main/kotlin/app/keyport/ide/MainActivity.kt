@@ -1636,7 +1636,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     @androidx.compose.runtime.Composable
     private fun PanelShell(title: String, body: @androidx.compose.runtime.Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
         Column(Modifier.width(panelW()).fillMaxHeight().background(Pal.panel)) {
-            Text(title, color = Pal.hi, fontSize = 12.sp, maxLines = 1,
+            // The tree already says which pane has focus with a marker in its header (U+25C0); the panel had no
+            // equivalent, so a dump could only tell a focused panel from an unfocused one by the absence of
+            // everything else. Same marker, same place, readable from a dump without a screenshot.
+            Text(title + if (focus == Focus.PANEL) "  \u25C0" else "", color = Pal.hi, fontSize = 12.sp, maxLines = 1,
                 modifier = Modifier.fillMaxWidth().background(Pal.line).padding(8.dp))
             body()
         }
