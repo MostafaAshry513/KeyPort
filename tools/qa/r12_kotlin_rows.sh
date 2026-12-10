@@ -65,6 +65,30 @@ status_remote() { # $1 = dump name : 1 when the status line carries the app's re
   local t; t=$(status_line_text "$1"); [ -z "$t" ] && return 0
   printf '%s' "$t" | grep -q 'remote' && printf 1 || printf 0
 }
+
+tab_nodes() { # $1 = dump name, $2 = file name : how many TAB STRIP nodes close that file
+  # THE STRIP IS THE ONLY THING THAT SAYS "A TAB". Its close button carries contentDescription "Close tab <name>"
+  # (Chrome.kt:213), while a file-tree row carries the bare name, so a dump-wide grep for the name counts tree rows as
+  # tabs - run 48443877210 reported source-tabs=1 for a file the app had not opened at all.
+  grep -o 'content-desc="Close tab[^"]*"' "$OUT/$1.xml" 2>/dev/null | grep -c -- "$2" || true
+}
+kt_probe_tab() { # $1 = file name : fills KT_TAB, KT_STAT and KT_REM from a dump of the screen as it stands
+  texts kt-tab > /dev/null 2>&1
+  KT_TAB=$(tab_nodes kt-tab "$1"); KT_STAT=$(status_line_text kt-tab); KT_REM=$(status_remote kt-tab)
+}
+kt_remote_open() { # $1 = file name : one more Ctrl+Shift+R open, recording what the picker itself listed
+  # The chord is gated on focus == EDITOR (MainActivity.kt:1939), and a failed open can leave the picker or the palette in
+  # front of it, so focus is re-established here rather than assumed from the previous attempt.
+  key esc; sleep 1; tapup; ensure_editor_focus || return 1
+  KT_PICKROWS=""; KT_PICKHIT=""
+  cshift r; sleep 4
+  texts kt-pick > /dev/null 2>&1
+  KT_PICKROWS=$(grep -oE 'text="[^"]*"' "$OUT/kt-pick.xml" 2>/dev/null | wc -l | tr -d ' ')
+  KT_PICKHIT=$(grep -c -- "$1" "$OUT/kt-pick.xml" 2>/dev/null || true)
+  txt "$1"; sleep 1; key down; key enter; sleep 8
+  kt_probe_tab "$1"
+  return 0
+}
 stderr_tail() { sudo -u qa sh -c 'tail -n 1 /home/qa/kotlin-stderr.log 2>/dev/null' | tr '\n' ' ' | tr -s ' ' | cut -c1-140; }
 # Why a live leg's rows cannot reach their subject, or nothing when they can. Two ways: the counter itself is unproven,
 # so an empty log says nothing either way, or the counter is proven and did not move, so the app never started a
@@ -165,6 +189,17 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
     res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "editor focus unproven before Ctrl+Shift+R (focus=${FOCUS_SEEN:-none}); source-tabs=0; the chord cannot route without focus == EDITOR"
     exit 2
   fi
+  # THE OPEN IS PROVEN AND RETRIED ONCE BEFORE ANY F12 ROW READS THE DOCUMENT. Run 48443877210 pressed F12 on a tab whose
+  # status line carried no remote marker and whose file was not on the server at all - the open had not happened - and the
+  # leg only found out two rows later. So: read the strip and the status line straight after the open, and if the marker is
+  # absent, open once more while recording what the picker itself listed. What the second attempt saw goes into the row, so
+  # a leg that cannot open the remote document says so with the picker's own evidence instead of judging a local tab.
+  kt_probe_tab KpR12Main.kt
+  KT1="attempt 1: source tab nodes ${KT_TAB:-?}, status '${KT_STAT:-no status line}', remote marker ${KT_REM:-?}"
+  if [ "${KT_REM:-0}" != 1 ]; then
+    kt_remote_open KpR12Main.kt || true
+    KT1="$KT1; attempt 2: source tab nodes ${KT_TAB:-?}, status '${KT_STAT:-no status line}', remote marker ${KT_REM:-?}, picker rows ${KT_PICKROWS:-?} with the name listed ${KT_PICKHIT:-?} time(s)"
+  fi
   # FOCUS BEFORE THE CHORD. A chord that the focused surface swallowed is not a product red, and the dump cannot show
   # focus (editorFocus/terminalFocus are keybinding when-contexts, MainActivity.kt:494): the app logs every dpad key with
   # focus=$focus (MainActivity.kt:1812), so one dpad read answers it. That read moves the caret one line, so the caret is
@@ -173,17 +208,17 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   if [ "$FCHORD" != EDITOR ]; then tapup; FCHORD=$(dpadfocus); fi
   tapup; goto 3; rights 18
   texts source-before > "$OUT/source-text.txt"
-  SRC=$(grep -cE 'text="(● )?KpR12Main\.kt"' "$OUT/source-before.xml" || true)
-  TARGET0=$(grep -cE 'text="(● )?KpR12Target\.kt"' "$OUT/source-before.xml" || true)
+  SRC=$(tab_nodes source-before KpR12Main.kt)
+  TARGET0=$(tab_nodes source-before KpR12Target.kt)
   REMOTE=$(status_remote source-before); STAT=$(status_line_text source-before)
   if [ "$REMOTE" != 1 ]; then
     # THE TAB HAS TO BE A REMOTE DOCUMENT, AND THE APP SAYS SO ITSELF. hasLspFor (MainActivity.kt) needs doc.remote != null
     # for anything but Python, so a tab the app did not open as a server file cannot reach a remote server however the
     # F12 rows are read - and the status line's own "remote" marker is the app's statement of it.
-    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the tab the leg opened is not a remote document: the app's own status line reads '${STAT:-no status line}' and carries no remote marker, so no remote language server was ever in scope and the F12 rows below would be judging a local tab; source-tabs=$SRC target-tabs=$TARGET0; the F12 probe on a local tab logged '$PROBE'"
+    resn R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' 0 "the leg could not open KpR12Main.kt as a remote document: $KT1; the app's own status line reads '${STAT:-no status line}' and carries no remote marker, so no remote language server was ever in scope and the F12 rows below would be judging a local tab; source-tabs=$SRC target-tabs=$TARGET0; the F12 probe on a local tab logged '$PROBE'"
     exit 2
   fi
-  res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' "$([ "$SRC" -ge 1 ] && [ "$TARGET0" = 0 ] && echo 1 || echo 0)" "source-tabs=$SRC target-tabs=$TARGET0; status line '${STAT}' carries the remote marker ($REMOTE); the F12 probe on a local tab logged '$PROBE'; pm-clear.txt; server-state.txt"
+  res R12-KT-PRE 'SSH and SFTP fixture open, target tab absent at start' "$([ "$SRC" -ge 1 ] && [ "$TARGET0" = 0 ] && echo 1 || echo 0)" "$KT1; source-tabs=$SRC target-tabs=$TARGET0; status line '${STAT}' carries the remote marker ($REMOTE); the F12 probe on a local tab logged '$PROBE'; pm-clear.txt; server-state.txt"
   [ "$SRC" -ge 1 ] && [ "$TARGET0" = 0 ] || exit 2
   # Same F12 assertion as TS: another remote file must open at its exact definition line.
   adb shell input keyevent 142
