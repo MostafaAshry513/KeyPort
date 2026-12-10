@@ -143,7 +143,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R16a-THEME-CYCLE: r16_rows.sh:125
 - R16a-THEME-SURVIVE: r16_rows.sh:127
 - R16a-TREE-5000: r16_rows.sh:106
-- SSH: diff_frames.sh:124, r11a_hunk_rows.sh:148
+- DF-SSH: diff_frames.sh:124
+- R11A-SSH: r11a_hunk_rows.sh:151
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:1549
 - TREE: run_f01_f22.sh:1527, run_f01_f22.sh:1546
 - TT5: qa_touch.sh:400

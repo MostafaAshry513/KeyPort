@@ -162,6 +162,8 @@ when it is stale.
 | DBG2 | debug_rows.sh | 202 | manual | - | DBG_EXPECT_RED |
 | DBG2 | debug_rows.sh | 203 | asserting | - | DBG_EXPECT_RED |
 | DEND | diff_frames.sh | 435 | asserting | - | - |
+| DF-KEY | diff_frames.sh | 119 | asserting | - | - |
+| DF-SSH | diff_frames.sh | 124 | asserting | - | - |
 | DFIT | diff_frames.sh | 301 | asserting | - | - |
 | DFS13A | diff_frames.sh | 347 | asserting | - | - |
 | DFS13B | diff_frames.sh | 342 | asserting | - | - |
@@ -509,8 +511,6 @@ when it is stale.
 | IME-STALE-TYPE | fold_mc_rows.sh | 218 | asserting | - | - |
 | IME-TAB | fold_mc_rows.sh | 181 | manual | - | - |
 | KB | diff_frames.sh | 464 | asserting | - | - |
-| KEY | diff_frames.sh | 119 | asserting | - | - |
-| KEY | r11a_hunk_rows.sh | 146 | asserting | - | - |
 | KPINSET-IME | stack_restore_rows.sh | 275 | manual | - | - |
 | KPINSET-IME | stack_restore_rows.sh | 277 | manual | - | - |
 | KPINSET-IME | stack_restore_rows.sh | 279 | asserting | - | - |
@@ -782,8 +782,10 @@ when it is stale.
 | R11A-CTL-PALETTE | r11a_hunk_rows.sh | 293 | control | - | - |
 | R11A-CTL-PANEL | r11a_hunk_rows.sh | 234 | control | - | - |
 | R11A-DISCARD | r11a_hunk_rows.sh | 251 | asserting | - | - |
+| R11A-KEY | r11a_hunk_rows.sh | 146 | asserting | - | - |
 | R11A-PALETTE | r11a_hunk_rows.sh | 291 | asserting | - | - |
 | R11A-PANEL | r11a_hunk_rows.sh | 232 | asserting | - | - |
+| R11A-SSH | r11a_hunk_rows.sh | 151 | asserting | - | - |
 | R12-COMP | r12_rows.sh | 376 | asserting | - | F1 |
 | R12-DEF | r12_rows.sh | 349 | asserting | - | - |
 | R12-DIAG | r12_rows.sh | 329 | asserting | - | R_CALL |
@@ -908,8 +910,6 @@ when it is stale.
 | SPISO | split_rows.sh | 155 | asserting | - | - |
 | SPLIT-FOLD-14 | split_rows.sh | 182 | asserting | - | - |
 | SPLIT-FOLD-15 | split_rows.sh | 186 | asserting | - | - |
-| SSH | diff_frames.sh | 124 | asserting | - | - |
-| SSH | r11a_hunk_rows.sh | 151 | asserting | - | - |
 | T03-COLLIDE | tree_rows.sh | 117 | asserting | - | OPKG |
 | T03-COPY | tree_rows.sh | 141 | asserting | - | - |
 | T03-DEL | tree_rows.sh | 157 | asserting | - | - |
