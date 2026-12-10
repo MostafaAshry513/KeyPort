@@ -1053,6 +1053,19 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val v: android.view.View? = editor ?: window.decorView.findFocus()
                     v?.post { v.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0); keyboardUp = true }
                 }
+                // Instrumentation only, no behaviour change. This is the same line the focus fix emits, reporting what
+                // THIS code actually does: the owner it really handed input to, which is the editor for the tree and
+                // the panel cases and nothing at all when the keyboard was already down. A row that reads it reds on
+                // the wrong owner it observed rather than on a log line that is simply absent. Field names are
+                // deliberately identical to restoreFocusAfterSettings, so a row reads one format before and after
+                // the fix.
+                val restored = when {
+                    !imeWasUp -> "none"
+                    prevFocus == Focus.TERMINAL && term != null -> "TERMINAL"
+                    (editor ?: window.decorView.findFocus()) != null -> "EDITOR"
+                    else -> "none"
+                }
+                android.util.Log.i("KeyPort", "settings-return prevFocus=$prevFocus restored=$restored imeWasUp=$imeWasUp keyboardUp=$keyboardUp")
             }
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
