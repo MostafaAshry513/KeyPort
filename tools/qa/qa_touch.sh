@@ -29,9 +29,13 @@ texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
-  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
-  grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0
+  # AND ONLY IN THIS ROW'S WINDOW. Read over the whole capture, one row's crash reddened every row after it, which is the
+  # same defect as a verdict that reads a pid some other row's teardown produced: the evidence has to belong to the row.
+  local w="$OUT/row-window.txt"
+  tail -n "+$(( ${WIN_MARK:-0} + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null > "$w" || : > "$w"
+  grep -A3 "FATAL EXCEPTION" "$w" | grep -q "Process: $PKG" && return 0
+  grep -q "ANR in $PKG" "$w" && return 0
+  grep -q "Cmdline: $PKG\$" "$w" && return 0
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
@@ -111,37 +115,37 @@ resl() { # id feature marker ran evidence
   local v r
   v=$(link_verdict "$3" "$4")
   if [ "$v" = MANUAL ]; then
-    r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-    echo "| $1 | $2 | $r | NO-SIGNAL: $5 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; return
+    r=MANUAL; app_guard || r=FAIL; crashed && r=FAIL
+    echo "| $1 | $2 | $r | NO-SIGNAL: $5 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; return
   fi
   r=PASS; [ "$v" = PASS ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" "$3" "$4" "app not running; $5"; }
-  crashed && { r=FAIL; set -- "$1" "$2" "$3" "$4" "crash in logcat; $5"; }
-  echo "| $1 | $2 | $r | $5 |" >> "$OUT/results.md"; echo "$1 $r $5"
+  app_guard || { r=FAIL; set -- "$1" "$2" "$3" "$4" "the app was launched in this row's window and is not running at its verdict; $5"; }
+  crashed && { r=FAIL; set -- "$1" "$2" "$3" "$4" "a crash in this row's logcat window; $5"; }
+  echo "| $1 | $2 | $r | $5 |" >> "$OUT/results.md"; echo "$1 $r $5"; win_advance
 }
 # resq: a row whose subject is outside the app's process - a package-manager query, a file on disk - so it is judged on
 # its own terms. res() would turn it FAIL when KeyPort is not running, which is a false red about a question the app was
 # never asked. It is still a real assertion: PASS or FAIL from the guard alone, never MANUAL.
 resq() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance
 }
 res() { # id feature ok evidence
   local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  app_guard || { r=FAIL; set -- "$1" "$2" 0 "the app was launched in this row's window and is not running at its verdict; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "a crash in this row's logcat window; $4"; }
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance
 }
 # resn: a row whose guard failed, so it says nothing this run. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
-resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+resn() { local r=MANUAL; app_guard || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; }
 # resnc: a NO-SIGNAL the harness caused, where the flow never got as far as asking the app for anything. A dead
 # process here says nothing about the product - KeyPort was never launched - so it must not turn the row red, while a
 # crash in logcat still does. MANUAL, and never a pass: NO-SIGNAL rows are not verified by anything.
 resnc() { local r=MANUAL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; }
 # The menu bar scrolls sideways on a phone, so a group past the right edge is not on screen until the bar is
 # swiped - and a swipe has to run ALONG the bar. The old rows swiped at y=165, which is under the bar (it sits at
 # y=74), so the bar never moved and the group could only be missed; the row then reported a NO-SIGNAL instead of a
@@ -168,6 +172,23 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # seconds under GMS spam on this image (19,116 lines in 40s in gate 47824214907), so a count taken from it can lose
 # the line it is counting and a row whose verdict is "this line exists" would red for the buffer, not the app.
 . "$(dirname "$0")/lib/logcount.inc.sh"   # logmark / logcount / logcount_whole; a count without a mark refuses
+# EVERY ROW READS ITS OWN WINDOW, NOT THE WHOLE RUN. A verdict used to read the whole streaming capture and a live pidof, so
+# evidence from outside the row could decide it: on the qa_touch solo that blocked the merge, TV1 and TV5 came back FAIL with
+# "app not running" for a process the suite's own `pm clear; force-stop` setup had stopped before the row began, and the launch
+# test accepted a START line written by any earlier row. The window is the span between verdicts: WIN_MARK is the capture's
+# line count when the previous row was judged, and every emitter advances it after writing its row, so the lines an emitter
+# counts are the ones its own row wrote.
+WIN_MARK=$(logmark)
+win_advance() { WIN_MARK=$(logmark); }
+winlines() { # <pattern>: matching lines since the previous verdict; always a number, because REFUSED cannot satisfy -ge
+  local n; n=$(logcount "$1" "${WIN_MARK:-0}")
+  case $n in ''|*[!0-9]*) echo 0;; *) echo "$n";; esac; }
+launched_here() { [ "$(winlines "START u0.*$PKG")" -ge 1 ]; }
+# 0 = the alive guard has nothing to say about this row; 1 = the app was launched inside this row's window and is gone now.
+# A dead pid on its own is not a row's evidence: the app may have been stopped by setup, by the previous row's teardown, or
+# never started at all, and "app not running" then describes the harness. A row that asserts a screen state and finds the app
+# dead still reds on its own facts, because the dump it read was not KeyPort's.
+app_guard() { alive && return 0; launched_here && return 1; return 0; }
 . "$(dirname "$0")/qatouch_pred.sh"   # the qa_touch verdict predicates, tested in qatouch_nocontrol_selftest.sh
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -187,8 +208,8 @@ fg_wait() { # $1 = package or class fragment expected in foreground; retries up 
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+  local r=MANUAL; app_guard || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; win_advance
 }
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 # adb root restarts adbd and ends the logcat capture started above (the touch job logcat-full.txt came out empty): capture again, appending
@@ -207,39 +228,57 @@ cu() { local id n=0
 # implicit VIEW through a real granting source: the system Files app (DocumentsUI) opens the file with KeyPort, as a user does
 # (Files > Download > tap file > Open with KeyPort, Just once). A shell `am start -d content://media/...` does not hand KeyPort a read grant, so it is not used for opens.
 for f in ta.txt tb.txt; do adb push /tmp/$f /sdcard/Download/$f >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$f >/dev/null 2>&1; done
-viewi() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "files-$1"
-  tapt "vf-$1" "^$1\$" || tapt "vf2-$1" "$1"; sleep 2
+# WHETHER THE CHOOSER IS STILL UP IS READ FROM THE DUMP, NEVER INFERRED FROM AN EARLIER STATE, and every artifact this
+# flow writes carries the ROW's name: TV1 and TV5 both view ta.txt, so chooser-ta.txt-taps.txt was written by one and cited
+# by the other, and a citation that may belong to another flow is worse than none because it invites trust. The probe itself
+# is chooser_up in qatouch_pred.sh, which the selftest runs against fixture dumps.
+viewi() { # <file-name> <row-id>: the row id names every artifact, so a cell cites its own row's files
+  adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$2-files"
+  local vmark; vmark=$(logmark)   # the launch test below reads only the lines this call wrote
+  tapt "vf-$2" "^$1\$" || tapt "vf2-$2" "$1"; sleep 2
   # Tapping "KeyPort" before the resolver has rendered leaves it UNSELECTED, and the resolver then keeps "Just once"
   # enabled="false" - a tap on a disabled button does nothing at all. That is how TV1 and TV5 came to report "chooser
   # still open after 3 Just once taps" on a build KeyPort was never asked to open the file on (gate 47818636957: the
   # final dump carried button_once enabled="false", the app's own logcat had zero KeyPort lines, and nothing recorded
   # where the three taps went). So: wait for the row to render, tap it, and tap the button only once the dump says it
-  # is enabled, writing every attempt and its coordinates to chooser-<file>-taps.txt.
-  for i in $(seq 1 10); do texts "vcs-$1" >/dev/null; if grep -q 'text="KeyPort"' "$OUT/vcs-$1.xml"; then break; fi; sleep 1; done
-  sleep 1; tapt vchoose '^KeyPort$'; : > "$OUT/chooser-$1-taps.txt"; CHOOSER_STUCK=0
+  # is enabled, writing every attempt and its coordinates to chooser-<row>-taps.txt.
+  for i in $(seq 1 10); do texts "vcs-$2" >/dev/null; if grep -q 'text="KeyPort"' "$OUT/vcs-$2.xml"; then break; fi; sleep 1; done
+  sleep 1; tapt "vchoose-$2" '^KeyPort$'; : > "$OUT/chooser-$2-taps.txt"
+  local k XY EN EN_ANY=0
   for k in 1 2 3 4 5; do
-    XY=$(tap_text "vonce-$1-$k" '(?i)^just once$' 2>/dev/null)
+    XY=$(tap_text "vonce-$2-$k" '(?i)^just once$' 2>/dev/null)
     EN=0
-    if [ -n "$XY" ] && grep -o '<node[^>]*text="Just once"[^>]*>' "$OUT/vonce-$1-$k.xml" | grep -q 'enabled="true"'; then EN=1; fi
-    echo "attempt $k: button node=$([ -n "$XY" ] && echo present || echo absent) enabled=$EN tap=${XY:-none}" >> "$OUT/chooser-$1-taps.txt"
+    if [ -n "$XY" ] && grep -o '<node[^>]*text="Just once"[^>]*>' "$OUT/vonce-$2-$k.xml" | grep -q 'enabled="true"'; then EN=1; EN_ANY=$((EN_ANY+1)); fi
+    echo "attempt $k: button node=$([ -n "$XY" ] && echo present || echo absent) enabled=$EN tap=${XY:-none}" >> "$OUT/chooser-$2-taps.txt"
     if [ "$EN" = 1 ]; then adb shell input tap $XY; fi
-    sleep 2; texts "vchk$k-$1" >/dev/null
-    if grep -qi '^open with$' "$OUT/vchk$k-$1.xml"; then CHOOSER_STUCK=1; else CHOOSER_STUCK=0; break; fi
+    sleep 2; texts "vchk$2-$k" >/dev/null
+    chooser_up "$OUT/vchk$2-$k.xml" || break
   done
-  # Was KeyPort actually asked to open the file? A launch leaves either a live process or a START line for the package
-  # in logcat; without one, the chooser never dismissed and the row has measured nothing about the app. Recorded next
-  # to the taps, and read by the row's verdict (chooser_verdict in qatouch_pred.sh).
+  # THE FOUR FACTS THE VERDICT READS, each from a dump or a log line this call produced: the final dump's chooser state, the
+  # final dump's package, a START line for the package inside this call's window, and whether an ENABLED "Just once" was ever
+  # tapped. A tap on the disabled button does nothing at all, so without that last fact a row could call itself answered.
+  texts "vchkfinal-$2" >/dev/null
+  TAP_SENT=0; [ "$EN_ANY" -ge 1 ] && TAP_SENT=1
+  if chooser_up "$OUT/vchkfinal-$2.xml"; then CHOOSER_STUCK=1; else CHOOSER_STUCK=0; fi
+  # LAUNCHED MEANS LAUNCHED BY THIS VIEW INTENT. The row's own helpers restart the app with a bare
+  # `am start -n app.keyport.ide/.MainActivity`, and a START line from one of those says "the row restarted the app", not
+  # "the app was asked to open this file". Only the resolver hands over a VIEW intent, so the line has to carry both
+  # act=android.intent.action.VIEW and a dat=, and the check reads this call's window, never the whole capture.
   LAUNCHED=0
   for i in $(seq 1 10); do
-    if adb shell pidof $PKG >/dev/null 2>&1 || grep -q "START u0.*$PKG" "$OUT/logcat-full.txt" 2>/dev/null; then LAUNCHED=1; break; fi
-    sleep 1
+    local lc; lc=$(logcount "START u0.*act=android\.intent\.action\.VIEW.*dat=.*$PKG" "$vmark"); case $lc in ''|*[!0-9]*) lc=0;; esac
+    if [ "$lc" -ge 1 ]; then LAUNCHED=1; break; fi
+    sleep 1; texts "vchkfinal-$2" >/dev/null
   done
-  echo "launch observed=$LAUNCHED (pidof or a START u0 line for $PKG, checked up to 10s after the chooser)" >> "$OUT/chooser-$1-taps.txt"
+  # ONE SENTENCE NAMING WHAT HAPPENED, from those four facts: the row's cell quotes it instead of re-deriving the state.
+  if [ "$LAUNCHED" = 1 ]; then VIEW_WHY="KeyPort was launched by the VIEW intent (a START line carrying act=android.intent.action.VIEW and a dat= inside this call's window); KeyPort on screen=$(keyport_front "$OUT/vchkfinal-$2.xml")"
+  elif [ "$CHOOSER_STUCK" = 1 ] && [ "$TAP_SENT" = 0 ]; then VIEW_WHY="the chooser was still on screen (vchkfinal-$2.xml) and its \"Just once\" button was never enabled (0 of 5 attempts, in chooser-$2-taps.txt), so no tap was ever sent to it"
+  elif [ "$CHOOSER_STUCK" = 1 ]; then VIEW_WHY="the chooser was still on screen after the taps (vchkfinal-$2.xml; \"Just once\" was enabled on $EN_ANY of 5 attempts, each recorded in chooser-$2-taps.txt)"
+  elif [ "$(keyport_front "$OUT/vchkfinal-$2.xml")" = 1 ]; then VIEW_WHY="KeyPort is on screen, but no START line in this call's logcat window shows it was launched by the VIEW intent (vchkfinal-$2.xml)"
+  else VIEW_WHY="the chooser went away and no VIEW launch of KeyPort is in this call's logcat window"; fi
+  echo "launch observed=$LAUNCHED tap sent=$TAP_SENT chooser still on screen=$CHOOSER_STUCK: $VIEW_WHY" >> "$OUT/chooser-$2-taps.txt"
   sleep 3
-  # Evidence from the capture, not `adb logcat -d`: on gate 47818636957's TV1 failure this section came out with 0
-  # lines because the ring buffer had already evicted them, and a row that can red with empty evidence cannot be
-  # debugged. An empty evidence file is a defect, not "nothing happened".
-  { echo "--- viewi $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
+  { echo "--- viewi $1 ($2)"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 selected() { # $1 dump, $2 name: 1 if the tab with this name exists and the editor shows that file's content (tab nodes carry no selected state)
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
 import re,sys
@@ -255,12 +294,12 @@ PYX
 resolves=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu ta.txt)" -t text/plain 2>&1 | grep -c $PKG)
 resq TV0 "implicit VIEW text/plain content:// resolves to KeyPort ($resolves)" $([ "$resolves" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
 # TV1: cold VIEW with NO saved session
-adb shell pm clear $PKG >/dev/null; storage_grant >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
+adb shell pm clear $PKG >/dev/null; storage_grant >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt tv1; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
 V=$(chooser_verdict "$S" "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")
 if [ "$V" = PASS ]; then res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" 1 "TV1.png"
-elif [ "$V" = MANUAL ]; then resnc TV1 "cold implicit VIEW: the system chooser never dismissed and no KeyPort launch was observed, so KeyPort was never asked to open ta.txt (every attempt, its button state and its coordinates are in chooser-ta.txt-taps.txt)" "TV1.png chooser-ta.txt-taps.txt"
-else res TV1 "cold implicit VIEW: no tab carrying the file's content (content=$S, chooser dismissed=$([ "${CHOOSER_STUCK:-0}" = 1 ] && echo no || echo yes), launch observed=${LAUNCHED:-0}; attempts in chooser-ta.txt-taps.txt)" 0 "TV1.png chooser-ta.txt-taps.txt"
+elif [ "$V" = MANUAL ]; then resnc TV1 "cold implicit VIEW: KeyPort was never shown ta.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV1.png chooser-tv1-taps.txt vchkfinal-tv1.xml"
+else res TV1 "cold implicit VIEW: KeyPort was launched by the VIEW intent and no tab carries the file's content (content=$S, chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV1.png chooser-tv1-taps.txt vchkfinal-tv1.xml"
 fi
 # TV5: the app names a recent file, read from the Ctrl+E palette (showRecentFiles). The welcome screen was the old
 # route and the product closes that door on purpose: MainActivity's closeActive says "Closing Welcome (or the last
@@ -273,19 +312,25 @@ texts tv5a >/dev/null; TN=$(grep -c 'text="ta.txt"\|text="[^"]*ta.txt"' "$OUT/tv
 TVW=0; for i in $(seq 1 10); do sleep 1; texts tv5 >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && { TVW=$i; break; }; done
 shot TV5-recents
 RN=$(grep -c 'ta.txt' "$OUT/tv5.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5.xml"); RP=$(grep -q 'content-desc="Close palette"' "$OUT/tv5.xml" && echo 1 || echo 0)
-if [ "${TN:-0}" -lt 1 ] && [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV5 "the VIEW viewer tab never opened and no KeyPort launch was observed (the upstream chooser never dismissed, chooser-ta.txt-taps.txt), so the recent-files list cannot be judged" "tv5a.xml chooser-ta.txt-taps.txt"
-elif [ "${TN:-0}" -lt 1 ]; then res TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+, launch observed=${LAUNCHED:-0}): the recent-files list cannot be judged" 0 "tv5a.xml TV5-recents.png"
+if [ "${TN:-0}" -lt 1 ] && [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV5 "the VIEW viewer tab never opened because KeyPort was never shown ta.txt, so the recent-files list cannot be judged - TV5 reads TV1's VIEW flow: ${VIEW_WHY:-the chooser state was not recorded} (TV1's taps are in chooser-tv1-taps.txt)" "tv5a.xml chooser-tv1-taps.txt vchkfinal-tv1.xml"
+elif [ "${TN:-0}" -lt 1 ]; then res TV5 "the VIEW viewer tab never opened (tab nodes $TN, expect 1+, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}, chooser still on screen=${CHOOSER_STUCK:-0}; ${VIEW_WHY:-no chooser state recorded}): the recent-files list cannot be judged" 0 "tv5a.xml TV5-recents.png"
 else res TV5 "VIEW content:// text: tab named ta.txt (nodes $TN) and the Ctrl+E recent-files palette lists it by name (palette open=$RP after ${TVW}s, name nodes $RN, numeric id nodes $RB, expect 0)" $(tv_recents_ok "$TN" "$RP" "$RN" "$RB" && echo 1 || echo 0) "tv5.xml TV5-recents.png"; fi
 # TV2: VIEW with an existing saved session (audit #7 race): open ta, edit so a session exists, kill, then VIEW tb cold
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
-viewi tb.txt; sleep 7; texts tv2 >/dev/null; shot TV2
+viewi tb.txt tv2; sleep 7; texts tv2 >/dev/null; shot TV2
 S=$(selected tv2 tb.txt); N=$(grep -c 'tb.txt' "$OUT/tv2.xml")
-res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" $([ "$N" -ge 1 ] && [ "$S" = 1 ] && echo 1 || echo 0) "TV2.png"
+if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" 1 "TV2.png"
+elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV2 "VIEW tb.txt with a restored session: KeyPort was never shown tb.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
+else res TV2 "VIEW tb.txt with a restored session: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
+fi
 # TV3: VIEW immediately after launch (no sleep), warm and racing restoreSession
-adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt; sleep 7; texts tv3 >/dev/null; shot TV3
+adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt tv3; sleep 7; texts tv3 >/dev/null; shot TV3
 S=$(selected tv3 ta.txt); N=$(grep -c 'ta.txt' "$OUT/tv3.xml")
-res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" $([ "$N" -ge 1 ] && [ "$S" = 1 ] && echo 1 || echo 0) "TV3.png"
+if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" 1 "TV3.png"
+elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV3 "VIEW sent right after launch: KeyPort was never shown ta.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
+else res TV3 "VIEW sent right after launch: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
+fi
 # TV4: VIEW of a file that cannot be read must say so, not silently do nothing.
 # The frame has to show the APP. A bare implicit VIEW goes to the system resolver first, and the "Open with KeyPort"
 # chooser then sits over the app: the old shot, taken 3s in, was that chooser, so this row could never show KeyPort's
@@ -304,7 +349,7 @@ if [ "$VI" -lt 1 ]; then resn TV4 "the app's own view-intent line for the unread
 else resm TV4 "VIEW of an unreadable uri: the app says so on screen (\"Cannot open file\" nodes $DN, appeared after ${VW}s) and stays alive; judge TV4.png" 1 "TV4.png tv4.xml"; fi
 # TV1d/TV5d/TV3d: a REAL granting source. The system Files app (DocumentsUI) opens the file with KeyPort (user flow: Files > Download > tap file > Open with KeyPort, Just once)
 adb push /tmp/ta.txt /sdcard/Download/tadl.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/tadl.txt >/dev/null 2>&1; sleep 2
-viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt vchoose '^KeyPort$'; tapt vonce '^Just once$'; sleep 5
+viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/null 2>&1; sleep 4; shot "$1-files"; tapt "$1f" '^tadl.txt$' || tapt "$1f2" 'tadl'; sleep 2; tapt "$1-choose" '^KeyPort$'; tapt "$1-once" '^Just once$'; sleep 5
   { echo "--- viewdoc $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
@@ -427,7 +472,7 @@ adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
-viewi long.txt; sleep 5; H0=$(sha); adb shell input swipe $((SW/2)) $((SH/2)) $((SW/2)) $((SH/5)) 300; sleep 1; H1=$(sha); shot GT2-scrolled; texts gt2b >/dev/null; CE2=$(grep -c 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/gt2b.xml")
+viewi long.txt gt2; sleep 5; H0=$(sha); adb shell input swipe $((SW/2)) $((SH/2)) $((SW/2)) $((SH/5)) 300; sleep 1; H1=$(sha); shot GT2-scrolled; texts gt2b >/dev/null; CE2=$(grep -c 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/gt2b.xml")
 # THE EDITOR DRAWS ITS TEXT ON A CANVAS, so the scroll offset is not in the dump and the whole-screen hash is the only
 # reading there is - the claim says so instead of implying a measured scroll. What the dump can still do is prove the row
 # was looking at the editor: a drag that closed it, or a gesture that never landed (an identical screen), is NO-SIGNAL
