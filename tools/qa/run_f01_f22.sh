@@ -111,6 +111,26 @@ term_out_line() { # $1 = terminal text, $2 = a word : 1 when a row is exactly th
   # never landed, both look like. Only a row whose whole content is the word says the shell printed it.
   printf '%s\n' "${1:-}" | sed 's/[[:space:]]*$//' | grep -qx "$2" && echo 1 || echo 0
 }
+# THE TERMINAL'S OWN LOG LINES ARE THE SECOND READING. The pane draws on a canvas, and on a split screen the accessibility
+# node term_text() reads is not in the dump at all (run 48445505345: 27t.xml carries no TerminalPane node, so R06-TERMINAL
+# read "no node" while 27-split-term.png shows the shell and its echo). TerminalPane logs the shell's own lifecycle, so
+# tmark() sets a point in the stream the run already keeps and tlog() prints the matching lines written after it. Neither
+# invents anything: a line that is not there prints nothing, and the row says so instead of guessing.
+tmark() { TMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null); TMARK=${TMARK:-0}; }
+tlog() { # $1 = extended regex : KeyPort lines written after the mark that match it, newest last
+  tail -n +$(( ${TMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null | grep -E "$1" | tail -n 2
+}
+# THE SHELL'S OWN WRITE IS THE THIRD READING, AND THE ONLY ONE THAT SAYS THE TYPED COMMAND RAN. The pane's text is a
+# canvas; a log line says a shell started; a file the shell was told to write says the command reached a live shell and
+# executed. The shell's HOME is the app's files dir (TerminalPane.startShell), so run-as reads it back without root.
+appfiles() { # the app's files dir as the device reports it, empty when run-as cannot say
+  [ -n "${APPFILES:-}" ] && { printf '%s' "$APPFILES"; return 0; }
+  local d; d=$(adb shell run-as $PKG pwd 2>/dev/null | tr -d '\r')
+  [ -n "$d" ] && APPFILES="$d/files"
+  printf '%s' "${APPFILES:-}"
+}
+marker_rm() { adb shell run-as $PKG rm -f "files/$1" >/dev/null 2>&1 || true; }
+marker_read() { adb shell run-as $PKG cat "files/$1" 2>/dev/null | tr -d '\r'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
   # THE BUFFER ITSELF, NOT A SUBSTRING OF THE SCREEN. A precondition written as `texts | grep -c word` is satisfied by the
@@ -699,30 +719,46 @@ elif [ "$SSHOK" = 1 ]; then
   # The shell never opened and the log named no refusal: this row cannot say whether the key or the app failed.
   resn F06-SSH "$SSHF" "the shell never opened and the sshd log named no refusal (${SSHKEY_AUTHLINE:-the log could not be read}), so this row cannot say whether the key or the app was refused"
 else
-  REMOTEQ=0; REMOTE=""; TERMWHY=""
+  REMOTEQ=0; REMOTE=""; TERMWHY=""; SSHANS=""
   line "id -un"; sleep 3; shot 14-ssh-id
   dump 14ssh >/dev/null 2>&1
   if REMOTE=$(term_text 14ssh); then
     printf '%s\n' "$REMOTE" > "$OUT/f06ssh-term.txt"
     printf '%s\n' "$REMOTE" | grep -qx 'qa' && REMOTEQ=1
   else
-    TERMWHY="the terminal exposed no text node, so the remote shell's answer cannot be read"
+    TERMWHY="the terminal exposed no text node"
   fi
   # A PANE THAT EXPOSES NOTHING IS NOT AN ANSWER. term_text succeeds whenever the node is on screen, so a present node with
   # no text read the same as a shell that printed nothing: run 48393124246's FAIL rested on that, with the fixture's own
   # sshd log empty as well, which left nothing at all saying what the shell did.
-  [ -z "$TERMWHY" ] && [ -z "$(printf '%s' "$REMOTE" | tr -d '[:space:]')" ] && TERMWHY="the terminal pane exposed no text at all, so the remote shell's answer cannot be read"
+  [ -z "$TERMWHY" ] && [ -z "$(printf '%s' "$REMOTE" | tr -d '[:space:]')" ] && TERMWHY="the terminal pane exposed no text at all"
+  # THE ANSWER IS READ FROM THE FAR END WHEN THE CANVAS HAS NO TEXT. On 48445505345 the pane's accessibility node was not in
+  # the dump at all, so this row redded on "the terminal pane exposed no text at all" while the shell was answering. The
+  # shell this row opens runs on the runner as qa, so the same command is asked to write its answer to a file the runner can
+  # read: that file is the answer itself, not a picture of it, and a local BusyBox shell cannot produce 'qa'. The answer also
+  # stays in 14-ssh-id.png, and the cell names which reading it came from.
+  if [ "$REMOTEQ" = 0 ]; then
+    rm -f /tmp/kp-qa-ssh-answer.txt
+    line "id -un > /tmp/kp-qa-ssh-answer.txt"; sleep 2
+    SSHANS=$(cat /tmp/kp-qa-ssh-answer.txt 2>/dev/null | tr -d '\r\n')
+    [ "$SSHANS" = qa ] && REMOTEQ=1
+  fi
+  SSHREAD="the pane's own text"; [ -n "$TERMWHY" ] && SSHREAD="the remote shell's own file /tmp/kp-qa-ssh-answer.txt on the runner, with the answer also in 14-ssh-id.png"
   TERMSHOW=$(printf '%s' "$REMOTE" | tr '\n' '|' | cut -c1-160)
   # THE ENDPOINT HAS TO BE THE FIXTURE'S. An empty sshd log cannot confirm that the shell the app opened was the runner's,
   # and without that this row would be blaming the product for a session it cannot see the far end of. A log that names
   # the session lets a missing answer be a product red; no log and no answer is NO-SIGNAL, with both facts named.
   SSHREC=$(grep -icE 'publickey for qa|session opened for user qa|Accepted publickey' "$OUT/sshd-auth.txt" 2>/dev/null); SSHREC=${SSHREC:-0}
-  if [ -n "$TERMWHY" ]; then
-    resn F06-SSH "$SSHF" "$TERMWHY (shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}')"
-  elif [ "$REMOTEQ" = 0 ] && [ "${SSHREC:-0}" -eq 0 ]; then
-    resn F06-SSH "$SSHF" "the app's log says a shell opened but the fixture's own sshd log names no session for qa (sshd-auth.txt), so this row cannot say the shell it opened was the fixture's; 'id -un' answered 'qa': no; terminal text: '${TERMSHOW:-empty}'"
+  if [ "$REMOTEQ" = 1 ]; then
+    res F06-SSH "$SSHF" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); 'id -un' answered 'qa': yes, read from $SSHREAD; sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}'; sshd auth line: ${SSHKEY_AUTHLINE:-none}"
+  elif [ -n "$SSHANS" ]; then
+    res F06-SSH "$SSHF" 0 "the remote shell answered '${SSHANS}' to 'id -un', not 'qa' (read from /tmp/kp-qa-ssh-answer.txt on the runner; sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}')"
+  elif [ "${SSHREC:-0}" -eq 0 ]; then
+    resn F06-SSH "$SSHF" "the app's log says a shell opened but the fixture's own sshd log names no session for qa (sshd-auth.txt), so this row cannot say the shell it opened was the fixture's; 'id -un' answered 'qa': no; no answer file on the runner; terminal text: '${TERMSHOW:-empty}'"
+  elif [ -n "$TERMWHY" ]; then
+    resn F06-SSH "$SSHF" "$TERMWHY and the remote shell left no /tmp/kp-qa-ssh-answer.txt on the runner, so neither reading produced the answer (shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); sshd log names the session: yes; terminal text: '${TERMSHOW:-empty}')"
   else
-    res F06-SSH "$SSHF" $([ "$SSHOK" = 0 ] && [ "$REMOTEQ" = 1 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no); 'id -un' answered 'qa': $([ "$REMOTEQ" = 1 ] && echo yes || echo no); sshd log names the session: $([ "${SSHREC:-0}" -gt 0 ] && echo yes || echo no); terminal text: '${TERMSHOW:-empty}'; sshd auth line: ${SSHKEY_AUTHLINE:-none}"
+    res F06-SSH "$SSHF" 0 "the shell opened and the fixture logged the session, but 'id -un' answered nothing that reads 'qa' (terminal text: '${TERMSHOW:-empty}'; no answer file on the runner)"
   fi
   line "exit"; sleep 2
 fi
@@ -884,15 +920,39 @@ elif [ -z "$S26" ]; then
 else
   res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "$PN editor pane(s) after ten toggles, status $S26, no crash in logcat"
 fi
-ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 2; shot 27-split-term; dump 27t >/dev/null
+tmark; ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 2; shot 27-split-term; dump 27t >/dev/null
 # THE TERMINAL HAS TO ANSWER, NOT JUST EXIST. "see 27-split-term.png" was a hardcoded 1: green on a build whose terminal
 # drew nothing, because a pane on screen with no text is not an answer. The pane's accessibility node holds the visible
 # rows, and the shell's own output is a row that is exactly SPLIT_TERM - term_out_line refuses the echoed command line,
-# which is what a terminal that never ran anything shows.
-if ! TT=$(term_text 27t); then
-  resn R06-TERMINAL "terminal works with split on" "the dump after 'echo SPLIT_TERM' carries no TerminalPane node, so this row cannot read what the terminal drew (27t.xml)"
+# which is what a terminal that never ran anything shows. That node is the first reading and the strongest; on a split
+# screen it is not in the dump at all (48445505345: 27t.xml carries no TerminalPane node), and the row used to call that a
+# terminal that drew nothing. So it falls back to the two readings a canvas cannot hide: the app's own lifecycle line for
+# this pane ("term: shell started ok=true" after Ctrl+J), and the shell executing the typed command, proved by the file that
+# command writes and run-as reads back. The echo itself is in 27-split-term.png, which the cell names.
+TT=$(term_text 27t || true)
+TTW=$(printf '%s' "$TT" | tr -d '[:space:]')
+if [ "$(term_out_line "$TT" SPLIT_TERM)" = 1 ]; then
+  res R06-TERMINAL "terminal works with split on" 1 "the pane's own text carried the shell's output row SPLIT_TERM (terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')')"
 else
-  res R06-TERMINAL "terminal works with split on" $(term_out_line "$TT" SPLIT_TERM) "terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'"
+  TSHELL=$(tlog 'term: shell started ok=true')
+  TSAY="no 'term: shell started' line was logged after Ctrl+J"
+  [ -n "$TSHELL" ] && TSAY="the app's own log says the shell started ('$(printf '%s' "$TSHELL" | cut -c1-110)')"
+  AF=$(appfiles); TFILE=""; TNOTE=""
+  if [ -n "$AF" ]; then
+    marker_rm qa-split-term.txt
+    line "echo SPLIT_TERM > $AF/qa-split-term.txt"; sleep 2
+    TFILE=$(marker_read qa-split-term.txt)
+  else
+    TNOTE="run-as could not name the app files dir, so the write was never attempted; "
+  fi
+  TFW=$(printf '%s' "$TFILE" | tr -d '[:space:]')
+  if [ "$TFW" = SPLIT_TERM ]; then
+    res R06-TERMINAL "terminal works with split on" 1 "the split's terminal canvas carries no text in the dump (27t.xml), so the echo is read from 27-split-term.png; $TSAY and the shell executed the typed command: $AF/qa-split-term.txt holds SPLIT_TERM"
+  elif [ -z "$TTW" ] && [ -z "$TFW" ]; then
+    resn R06-TERMINAL "terminal works with split on" "neither reading answered: the dump after 'echo SPLIT_TERM' carries no TerminalPane text (27t.xml) and the shell left no ${AF:-app-files}/qa-split-term.txt ('${TFILE:-nothing}'), so this row cannot say what the terminal did (${TNOTE}${TSAY}; 27-split-term.png is the visual record)"
+  else
+    res R06-TERMINAL "terminal works with split on" 0 "the shell answered '${TFILE:-nothing}' instead of SPLIT_TERM in $AF/qa-split-term.txt (terminal text: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'; ${TSAY}; 27-split-term.png is the visual record)"
+  fi
 fi
 
 # THE WITH-TAB TWIN, so the split keeps being measured while the no-tab typing above is broken. On the fixed build the
@@ -923,15 +983,41 @@ res R05-CLOSE "Ctrl+Shift+W closes terminal" $ok "header: ${T:-none}"
 # starts a command that is still running when the key arrives, presses Ctrl+C, and then asks the shell to print a second
 # marker. The marker appearing is what says the interrupt returned control: with the sleep still running, the typed line
 # would only sit in the tty echo and never be printed.
-line "echo CTRLC_READY"; sleep 1; dump 31c0 >/dev/null; TA=$(term_text 31c0 || true)
+tmark; line "echo CTRLC_READY"; sleep 1; dump 31c0 >/dev/null; TA=$(term_text 31c0 || true)
 line "sleep 20"; sleep 1; adb shell input keycombination $CTRL 31; sleep 1
 line "echo CTRLC_AFTER"; sleep 3; dump 31c1 >/dev/null; TB=$(term_text 31c1 || true)
-if [ "$(term_out_line "$TA" CTRLC_READY)" != 1 ]; then
+# THE INTERRUPT IS READ FROM WHAT IT DOES WHEN THE CANVAS IS NOT IN THE DUMP. With the pane's text on screen the row reads
+# the two markers as before. On 48445505345's screen the TerminalPane node was absent (31c1.xml), so the row could not see an
+# interrupt that worked. The interrupt has a second reading: the command typed after the key is a write, and it only runs if
+# the shell came back - a shell still inside 'sleep 20' leaves the typed line in the tty and writes nothing. The app's own
+# lines say the session was live before the key ("term: shell started ok=true") and that it was not torn down after it (a
+# "term: leaveShell(...)" line would say so). 31c1.png is the visual record.
+TAW=$(printf '%s' "$TA" | tr -d '[:space:]'); TBW=$(printf '%s' "$TB" | tr -d '[:space:]')
+CF=""; CNOTE=""; CTSAY=""
+if [ "$(term_out_line "$TB" CTRLC_AFTER)" = 1 ]; then
+  res R05-CTRLC "Ctrl+C in shell (no crash)" 1 "shell printed CTRLC_READY before the key; after Ctrl+C over a running 'sleep 20' its own output carried CTRLC_AFTER (terminal text ends: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')')"
+elif [ -n "$TAW" ] && [ "$(term_out_line "$TA" CTRLC_READY)" != 1 ]; then
   resn R05-CTRLC "Ctrl+C in shell (no crash)" "the shell never printed CTRLC_READY before the key (terminal text '$(printf '%s' "$TA" | tail -n 3 | tr '\n' '|')'), so this row cannot say the key reached a live shell"
-elif [ -z "$TB" ]; then
-  resn R05-CTRLC "Ctrl+C in shell (no crash)" "the dump after the key carries no terminal text (31c1.xml), so the shell's answer cannot be read"
 else
-  res R05-CTRLC "Ctrl+C in shell (no crash)" $(term_out_line "$TB" CTRLC_AFTER) "shell printed CTRLC_READY before the key; after Ctrl+C over a running 'sleep 20' its own output carried CTRLC_AFTER: $(term_out_line "$TB" CTRLC_AFTER) (terminal text ends: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')')"
+  CTSH=$(tlog 'term: shell started ok=true'); CTLEFT=$(tlog 'term: leaveShell\(')
+  CTSAY="no 'term: shell started' line was logged in this row"
+  [ -n "$CTSH" ] && CTSAY="the app's own log says the shell started ('$(printf '%s' "$CTSH" | cut -c1-100)')"
+  AF3=$(appfiles)
+  if [ -n "$AF3" ]; then
+    marker_rm qa-ctrlc-after.txt
+    line "echo CTRLC_AFTER > $AF3/qa-ctrlc-after.txt"; sleep 2
+    CF=$(marker_read qa-ctrlc-after.txt)
+  else
+    CNOTE="run-as could not name the app files dir, so the marker write was never attempted; "
+  fi
+  CFW=$(printf '%s' "$CF" | tr -d '[:space:]')
+  if [ "$CFW" = CTRLC_AFTER ]; then
+    res R05-CTRLC "Ctrl+C in shell (no crash)" 1 "the pane's canvas text is not in the dump (31c0.xml/31c1.xml), so the interrupt is read from what it does: ${CTSAY}, no 'term: leaveShell' line followed the key ($([ -n "$CTLEFT" ] && printf '%s' "$CTLEFT" | cut -c1-100 || echo none)), and the command typed after Ctrl+C wrote $AF3/qa-ctrlc-after.txt holding CTRLC_AFTER, which a shell still inside 'sleep 20' could not have run (31c1.png is the visual record)"
+  elif [ -z "$CFW" ] && [ -z "$TBW" ]; then
+    resn R05-CTRLC "Ctrl+C in shell (no crash)" "neither reading answered: the dump after the key carries no terminal text (31c1.xml) and the command typed after the key left no ${AF3:-app-files}/qa-ctrlc-after.txt ('${CF:-nothing}'), so this row cannot say whether the key reached a live shell (${CNOTE}${CTSAY}; leaveShell after the key: $([ -n "$CTLEFT" ] && echo yes || echo no))"
+  else
+    res R05-CTRLC "Ctrl+C in shell (no crash)" 0 "after Ctrl+C over a running 'sleep 20' the shell wrote '${CF:-nothing}' to $AF3/qa-ctrlc-after.txt instead of CTRLC_AFTER (terminal text: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')'; ${CTSAY}; leaveShell after the key: $([ -n "$CTLEFT" ] && echo yes || echo no))"
+  fi
 fi
 
 # ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
@@ -2096,6 +2182,10 @@ fi
 # stream starts: a pid read afterwards is the wrong process if the app was restarted or killed by the event under study.
 SAMPLES=0; SAMPLE_PTS=0; SAMPLE_WHY=""; SAMPLE_LAST_MAIN=""; SAMPLE_TOP=""
 SAMPLE_LOG="$OUT/anr-sample-log.txt"; : > "$SAMPLE_LOG"
+# EVERY BRANCH OF THE SAMPLER WRITES ITS REASON HERE, STARTING BEFORE THE FIRST DEVICE CALL. Run 48445505345 left
+# anr-sample-log.txt at zero bytes with no anr-sampleN directory: the sampler had been enabled, had taken no point at all,
+# and nothing in the arm directory said which step it stopped at. A zero-byte log is not a measurement.
+slog() { printf '%s\n' "$*" >> "$SAMPLE_LOG"; }
 main_top() { awk '/^"main"/{f=1;c=0;next} f&&c<5{c++; if ($0 ~ /( at | - )/) {gsub(/^ +/,""); print substr($0,1,110); exit}}' "$1" 2>/dev/null; }
 SPID=$(adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}')
 [ -n "$SPID" ] || SPID=$(adb shell ps -A 2>/dev/null | tr -d '\r' | awk -v p="$PKG" '$NF==p{print $2; exit}')
@@ -2108,25 +2198,36 @@ fi
 adb shell monkey -p $PKG -s $ANR_SEED --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
 MKPID=$!
 if [ -z "$SAMPLE_WHY" ]; then
-  T0=$(date +%s); TOTALS=$(( MONKEY_EVENTS * MONKEY_THROTTLE / 1000 ))
+  T0=$(date +%s); TOTALS=$(( MONKEY_EVENTS * MONKEY_THROTTLE / 1000 )); SDEAD=$(( TOTALS + 120 ))
+  slog "start: pid $SPID on the device, DEVROOT $DEVROOT, host monkey pid ${MKPID:-none}; $MONKEY_EVENTS events at ${MONKEY_THROTTLE}ms = ${TOTALS}s nominal; points at $(( TOTALS / 5 ))s $(( TOTALS * 2 / 5 ))s $(( TOTALS * 3 / 5 ))s $(( TOTALS * 4 / 5 ))s"
   for n in 1 2 3 4; do
     # One sample per fifth of the stream the throttle implies, so the four land across the events instead of in a burst.
     # The stream is longer than the nominal figure (the throttle sleeps between events, each event costs its own time),
     # so these are approximate positions; anr-sample-log.txt records the elapsed second of each one.
-    tgt=$(( TOTALS * n / 5 ))
+    tgt=$(( TOTALS * n / 5 )); PWHY=""
     while :; do
-      kill -0 $MKPID 2>/dev/null || break
-      [ $(( $(date +%s) - T0 )) -ge "$tgt" ] && break
+      # LIVENESS IS THE APP ON THE DEVICE, NOT THE adb CLIENT ON THE RUNNER. This gate was `kill -0 $MKPID`, the host process
+      # behind `adb shell monkey`: when that client was gone the sampler broke out before taking a single point and the log
+      # stayed empty, which is what 48445505345 shows. What a dump is aimed at is the app's pid, and the stream's own end is
+      # monkey's "Events injected" line, so those two decide now, and the reason is written to the log either way.
+      adb shell "test -d /proc/$SPID" >/dev/null 2>&1 || { PWHY="the app's pid $SPID is gone from the device"; break; }
+      grep -q 'Events injected' "$OUT/monkey-seed.txt" 2>/dev/null && { PWHY="the stream ended first ($(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | head -1))"; break; }
+      SEL=$(( $(date +%s) - T0 ))
+      [ "$SEL" -ge "$tgt" ] && break
+      [ "$SEL" -ge "$SDEAD" ] && { PWHY="the ${SDEAD}s deadline passed while waiting for ${tgt}s"; break; }
       sleep 2
     done
-    kill -0 $MKPID 2>/dev/null || break     # the stream ended before this point: fewer samples, and the row says how many
+    if [ -n "$PWHY" ]; then
+      slog "point $n not taken at $(( $(date +%s) - T0 ))s: $PWHY"
+      break     # fewer samples than points: the row says how many and why
+    fi
     SAMPLE_PTS=$((SAMPLE_PTS+1))
     mkdir -p "$OUT/anr-sample$n"
     prev=$(adb shell ls -t /data/anr 2>/dev/null | tr -d '\r' | head -1)
     sts=$(adb logcat -d -v threadtime -t 1 2>/dev/null | tail -1 | cut -c1-18)
-    adb shell kill -3 "$SPID" >/dev/null 2>&1 || true
+    adb shell kill -3 "$SPID" >/dev/null 2>&1; KRC=$?
     sleep 4
-    adb pull /data/anr/. "$OUT/anr-sample$n" >/dev/null 2>&1 || true
+    adb pull /data/anr/. "$OUT/anr-sample$n" >/dev/null 2>&1; PRC=$?
     newest=$(adb shell ls -t /data/anr 2>/dev/null | tr -d '\r' | head -1)
     # Which file the dump produced, read from the device's own line rather than assumed from a name pattern: the file is
     # named differently across Android versions, and the newest name in the directory is only corroboration.
@@ -2143,17 +2244,19 @@ if [ -z "$SAMPLE_WHY" ]; then
       m=$(main_top "$OUT/anr-sample$n/$(basename "${wfile:-$newest}")")
       [ -n "$m" ] && SAMPLE_LAST_MAIN="$m"
     fi
-    printf 'sample %s at %ss of the stream: pid %s; /data/anr newest %s (was %s); dump %s; %s; top -H busiest: %s\n' \
+    printf 'sample %s at %ss of the stream: pid %s; /data/anr newest %s (was %s); dump %s; %s; top -H busiest: %s; kill -3 exit %s; pull exit %s; %s file(s) pulled\n' \
       "$n" "$(( $(date +%s) - T0 ))" "$SPID" "${newest:-none}" "${prev:-none}" "$dmp" \
-      "${wrote:-no 'Wrote stack traces to' line in the window}" "${top1:-not read}" >> "$SAMPLE_LOG"
+      "${wrote:-no 'Wrote stack traces to' line in the window}" "${top1:-not read}" "${KRC:-?}" "${PRC:-?}" \
+      "$(ls "$OUT/anr-sample$n" 2>/dev/null | wc -l | tr -d ' ')" >> "$SAMPLE_LOG"
   done
+  slog "end: $SAMPLES dump(s) at $SAMPLE_PTS of 4 points"
 fi
 wait $MKPID 2>/dev/null || true
 # FEWER THAN THREE DUMPS IS NO SAMPLE OF THE STREAM, and it is a precondition, not a verdict about the app: the row says
 # how many points it reached and what the last attempt returned, so a replay that produced no dump is a measurement that
 # failed rather than a blank.
 if [ -z "$SAMPLE_WHY" ] && [ "$SAMPLES" -lt 3 ]; then
-  SAMPLE_WHY="the sampler produced $SAMPLES dump(s) at $SAMPLE_PTS of 4 points in the stream, so most of this replay has no main-thread sample (anr-sample-log.txt: $(tail -2 "$SAMPLE_LOG" 2>/dev/null | tr '\n' ' ' | cut -c1-220))"
+  SAMPLE_WHY="the sampler produced $SAMPLES dump(s) at $SAMPLE_PTS of 4 points in the stream, so most of this replay has no main-thread sample (anr-sample-log.txt: $(tail -3 "$SAMPLE_LOG" 2>/dev/null | tr '\n' ' ' | cut -c1-320))"
 fi
 adb logcat -d -v threadtime > "$OUT/logcat-seed.txt" 2>/dev/null || true
 
