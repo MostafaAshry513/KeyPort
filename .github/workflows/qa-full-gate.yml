@@ -40,6 +40,11 @@ jobs:
         with:
           fetch-depth: 0
       - name: Every script in this gate has a recorded passing run
+        # THE CHECK READS EACH ENTRY'S LEDGER FROM THE RUN ITSELF, so it needs a token. The job's permissions already
+        # grant actions: read; without this mapping the check cannot read a single ledger and reds every entry with
+        # "no GITHUB_TOKEN or GH_TOKEN here", which is what run 48672699096 (branch kp-137-door) did.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 tools/qa/gate_entry_check.py --self-test
           python3 tools/qa/gate_entry_check.py
