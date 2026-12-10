@@ -132,7 +132,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F15 snippets with tab stops: 3 ids, 3 emissions
 - F16 markdown preview: 3 ids, 3 emissions
 - F17 settings.json live apply: 5 ids, 9 emissions
-- F17b Settings panel and IME restore: 15 ids, 32 emissions
+- F17b Settings panel and IME restore: 16 ids, 33 emissions
 - F18 bracket jump, outline: 7 ids, 10 emissions
 - F19 encoding and CRLF: 5 ids, 17 emissions
 - F20 hot exit, restore, rotate: 10 ids, 14 emissions
@@ -178,7 +178,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - r16_rows.sh: 9 of 9 ids named
 - run_f01_f22.sh: 115 of 129 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - split_rows.sh: 4 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
-- stack_restore_rows.sh: 15 of 15 ids named
+- stack_restore_rows.sh: 16 of 16 ids named
 - term_text_rows.sh: 8 of 8 ids named
 - term_text_selftest.sh: 5 of 5 ids named
 - tree_rows.sh: 12 of 12 ids named
@@ -187,5 +187,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 305 ids in 542 emissions; the scripts emit 726 ids in 1052 emissions, so 421 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 306 ids in 543 emissions; the scripts emit 727 ids in 1053 emissions, so 421 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
