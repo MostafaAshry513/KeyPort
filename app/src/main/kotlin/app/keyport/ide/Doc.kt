@@ -46,9 +46,28 @@ class Doc(uri: Uri?, name: String, text: String) {
     @Volatile var lspRoot: String? = null
     @Volatile var gitBaseState = 0   // 0 = not tried, 1 = loading, 2 = done
     var isSettings = false
-    /** Last caret (0-based), kept so a pane rebuild or tab switch restores it. */
+    /** Last caret (0-based), kept so a pane rebuild or tab switch restores it. One slot per pane, like the folds: a
+     *  split editor shows one document in two views and each view owns its own caret, so a rebuilt pane comes back to
+     *  its own position instead of the other pane's. */
     var caretLine = 0
     var caretCol = 0
+    private var caretLinePrimary = 0
+    private var caretColPrimary = 0
+    private var caretLineSecondary = 0
+    private var caretColSecondary = 0
+
+    /** The caret of the pane that owns [primary], or of the focused pane when no pane is given. */
+    fun caretFor(primary: Boolean?): Pair<Int, Int> = when (primary) {
+        true -> caretLinePrimary to caretColPrimary
+        false -> caretLineSecondary to caretColSecondary
+        null -> caretLine to caretCol
+    }
+
+    /** Record a caret for [primary]'s pane and, when that pane is the focused one, as the document's current caret. */
+    fun setCaret(primary: Boolean, line: Int, col: Int, focused: Boolean) {
+        if (primary) { caretLinePrimary = line; caretColPrimary = col } else { caretLineSecondary = line; caretColSecondary = col }
+        if (focused) { caretLine = line; caretCol = col }
+    }
     var isKeys = false
     var isTasks = false
     var enc: EncodingInfo? = null
