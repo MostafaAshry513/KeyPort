@@ -27,6 +27,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # from both entry paths, which is the shape an empty or stale dump makes, and nothing here could tell that apart from a
 # product that had stopped drawing.
 . "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: dev_count/xml_count say which file
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 tree_open() { texts tq >/dev/null 2>&1; grep -q -E 'text="(kpproj|No folder|Ctrl+Shift+O to open a folder)[^"]*"' "$OUT/tq.xml"; }
 # v5: on phone widths a file opened from the tree closes the floating tree by itself, so Ctrl+B is a plain
@@ -315,8 +316,12 @@ fi
 
 # ASP-FILE: the saved file proves the four commits landed (WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)
 ctrl s; sleep 3
-PYN1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYN2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYN=$(( ${PYN1:-0} + ${PYN2:-0} ))
-if [ -n "$DOCW" ]; then
+PYNOSIG=""; dev_count PYN1 '^A\.mro$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="$COUNT_WHY"
+dev_count PYN2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="${PYNOSIG:-$COUNT_WHY}"
+PYN=$(( ${PYN1:-0} + ${PYN2:-0} ))
+if [ -n "$PYNOSIG" ]; then
+  resn ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" 0 "$PYNOSIG, so the saved file was never counted and this row measured nothing about the commits"
+elif [ -n "$DOCW" ]; then
   resn ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: tail of sp.py"
 else
   res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" $([ "$PYN" = 4 ] && echo 1 || echo 0) "tail of sp.py"
@@ -367,7 +372,7 @@ DROP=$(awk -v n="$LOGESC" 'NR>n && /term: dropped/' "$OUT/logcat-full.txt" | wc 
 adb shell input keycombination $CTRL 68; sleep 2                       # back to the editor (on the unfixed tree this RE-OPENS the pane: focus was not TERMINAL)
 ST1=$(stlnr tia1)
 adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
-ZQ=$(adb shell grep -c zqx /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+ZQNOSIG=""; dev_count ZQ zqx /sdcard/Documents/kpproj/sp.py || ZQNOSIG="$COUNT_WHY"
 BADSET=""
 [ "$IMT0" = yes ] || BADSET="the terminal did not have the IME up before Settings opened (IME up: ${IMT0:-none})"
 [ -z "$BADSET" ] && [ "${TESC:-0}" != 0 ] && BADSET="Esc did not close Settings (Close settings nodes still ${TESC} in tiaEsc.xml)"
@@ -379,6 +384,8 @@ BADSET=""
 LEGEV="IME up before Settings: ${IMT0:-none}; Close settings nodes when it was asked for: ${TSET:-0}; after Esc (tiaEsc.xml, taken before anything was typed): Close settings ${TESC:-0}, TerminalPane nodes ${TPESC:-0}, IME up ${IMT1:-none}; the command 'echo zqx > /sdcard/Download/kpzqx.txt' typed after Esc: marker file '${MK:-absent}', zqx nodes in the pane's dump ${TQT:-0}; app log since Esc: 'term: handoff start' ${HS:-0}, 'term: focus ok' ${FOK:-0}, 'term: first input' ${FIRSTIN:-0}, 'term: dropped' ${DROP:-0} (focus was ${SFOC:-unread} when Settings opened); sp.py zqx lines ${ZQ:-0}; editor status ${ST0:-none} -> ${ST1:-none} (recorded, not gated: the pane covers the status line)"
 if [ -n "$DOCW" ]; then
   resn SETTINGS-IME-TERM "terminal focused with the IME up -> Settings -> Esc: the terminal owns input again (the app's own focus log), the typed command runs in the shell (marker file), and the document does not receive it" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; $LEGEV"
+elif [ -n "$ZQNOSIG" ]; then
+  resn SETTINGS-IME-TERM "terminal focused with the IME up -> Settings -> Esc: the terminal owns input again (the app's own focus log), the typed command runs in the shell (marker file), and the document does not receive it" 0 "$ZQNOSIG, so whether the characters reached the document was never read; the other legs read: $LEGEV"
 elif [ "${TSET:-0}" -lt 1 ]; then
   resn SETTINGS-IME-TERM "terminal focused with the IME up -> Settings -> Esc: the terminal owns input again (the app's own focus log), the typed command runs in the shell (marker file), and the document does not receive it" 0 "the Settings panel was not in the dump after it was asked for (Close settings nodes: ${TSET:-none}), so there was no panel to close and no restore to measure; IME up before: ${IMT0:-none}"
 else
@@ -441,7 +448,7 @@ TD0=$(wc -l < "$OUT/logcat-full.txt"); adb shell input keyevent 20; sleep 1   # 
 TDKEY=$(awk -v n="$TD0" 'NR>n && /dpad-key/' "$OUT/logcat-full.txt" | tail -1)
 TDKF=$(printf '%s' "$TDKEY" | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 txt "zqxtree"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
-ZQT=$(adb shell grep -c zqxtree /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+ZQTNOSIG=""; dev_count ZQT zqxtree /sdcard/Documents/kpproj/sp.py || ZQTNOSIG="$COUNT_WHY"
 TFIRST=$(awk -v n="$TLOG0" 'NR>n && /term: first input/' "$OUT/logcat-full.txt" | wc -l)
 TOK=$(sr_focus_ok TREE "$TPREV" "$TREST" "$TKB" "$TDKF")
 TEV="IME up before Settings: ${IMTT0:-none}; tree focus marker (U+25C0) before Settings: ${TFOC1:-0} node(s), after the close ${TFOC2:-0}; Close settings nodes when asked for: ${TSETT:-0}, after Esc ${TESC:-0}; IME up after: ${IMTT1:-none}; settings-return line: ${TLINE:-absent}; D-pad key after the close: ${TDKEY:-absent}; typed zqxtree then saved: sp.py zqxtree lines ${ZQT:-0}; 'term: first input' lines since Settings opened ${TFIRST:-0}"
@@ -452,6 +459,7 @@ TNOSIG=""
 [ -z "$TNOSIG" ] && [ "${IMTT0:-no}" != yes ] && TNOSIG="the keyboard was not up before Settings opened (IME up: ${IMTT0:-none}), so the close path had nothing to hand anywhere"
 [ -z "$TNOSIG" ] && [ "${TSETT:-0}" -lt 1 ] && TNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${TSETT:-0})"
 [ -z "$TNOSIG" ] && [ "${TESC:-0}" != 0 ] && TNOSIG="Esc did not close Settings (Close settings nodes still ${TESC} in tfesc.xml), so there was no close for this row to judge"
+[ -z "$TNOSIG" ] && [ -n "$ZQTNOSIG" ] && TNOSIG="$ZQTNOSIG, so whether the characters reached the document was never read"
 [ -z "$TNOSIG" ] && [ "$TOK" = 2 ] && TNOSIG="there is no restore reading to judge: the app logged ${TLINE:-no settings-return line}, and the D-pad key logged ${TDKEY:-no dpad-key line}; prevFocus=${TPREV:-none} has to name the tree for this row to have a subject"
 # EVERY FAILED LEG IS NAMED, NOT JUST THE LAST ONE THAT MATCHED. These were independent tests assigning one variable, so
 # the last true one overwrote the rest: on 08403d6 the cell said "keyboardUp=true" and dropped restored=EDITOR, which is
@@ -494,13 +502,14 @@ PD0=$(wc -l < "$OUT/logcat-full.txt"); adb shell input keyevent 20; sleep 1   # 
 PDKEY=$(awk -v n="$PD0" 'NR>n && /dpad-key/' "$OUT/logcat-full.txt" | tail -1)
 PDKF=$(printf '%s' "$PDKEY" | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 txt "zqxpanel"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 2
-PZQ=$(adb shell grep -c zqxpanel /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+PZQNOSIG=""; dev_count PZQ zqxpanel /sdcard/Documents/kpproj/sp.py || PZQNOSIG="$COUNT_WHY"
 POK=$(sr_focus_ok PANEL "$PPREV" "$PREST" "$PKB" "$PDKF")
 PEV="IME up before Settings: ${IMTP0:-none}; panel header 'Search'+U+25C0 before Settings: ${PHDR1:-0} node(s), after the close ${PHDR2:-0}; Close settings nodes when asked for: ${PSET:-0}, after Esc ${PESC:-0}, IME up ${PIMT:-none}; settings-return line: ${PLINE:-absent}; D-pad key after the close: ${PDKEY:-absent}; typed zqxpanel then saved: sp.py zqxpanel lines ${PZQ:-0}"
 PNOSIG=""
 [ -z "$DOCW" ] || PNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
 [ -z "$PNOSIG" ] && [ "${PSET:-0}" -lt 1 ] && PNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${PSET:-0})"
 [ -z "$PNOSIG" ] && [ "${PESC:-0}" != 0 ] && PNOSIG="Esc did not close Settings (Close settings nodes still ${PESC} in pnesc.xml), so there was no close for this row to judge"
+[ -z "$PNOSIG" ] && [ -n "$PZQNOSIG" ] && PNOSIG="$PZQNOSIG, so whether the characters reached the document was never read"
 [ -z "$PNOSIG" ] && [ "$POK" = 2 ] && PNOSIG="there is no restore reading to judge: the app logged ${PLINE:-no settings-return line}, and the D-pad key logged ${PDKEY:-no dpad-key line}; prevFocus=${PPREV:-none} has to name the panel for this row to have a subject"
 PBAD=""
 [ -z "$PNOSIG" ] && [ "${PREST:-none}" != PANEL ] && add_bad "the app's own restore line says restored=${PREST:-none}, so input did not go back to the panel that owned it"
