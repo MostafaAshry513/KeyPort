@@ -511,8 +511,8 @@ texts g3b >/dev/null; shot GT3
 resm GT3 "tapping the first tab switches to it (judge GT3.png: first tab selected)" 1 "GT3.png"
 # GT4 soft keyboard opens on editor tap and stays for terminal tap
 xy=$(tap_text g4 'untitled'); adb shell input tap 300 $((${xy#* }+120)); sleep 2
-K1=$(adb shell dumpsys input_method | grep -c "mInputShown=true"); shot GT4-keyboard
-res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "GT4-keyboard.png"
+adb shell dumpsys input_method > "$OUT/gt4-im.txt" 2>&1 || true; K1=$(grep -c "mInputShown=true" "$OUT/gt4-im.txt"); shot GT4-keyboard
+res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "gt4-im.txt (dumpsys input_method as this row read it) GT4-keyboard.png"
 # GT5 terminal is a real shell (not a stub prompt): arithmetic and redirection must work
 adb shell input tap 300 400; sleep 1; TH=($(termhdr gt5c0)); C0=${TH[0]}
 adb shell input keycombination $CTRL 68; sleep 1.5; TH=($(termhdr gt5c1)); C1=${TH[0]}; raw gt5c1; C1B=$(borderblue gt5c1 ${TH[1]} ${TH[2]} ${TH[3]}); shot GT5c-ctrl-backtick
@@ -546,12 +546,12 @@ resm GT8 "terminal font and size readable (judge GT8-font.png: monospace, same s
 # ===== GATE: first-launch human flow =====
 fresh clear
 shot HF0-first-launch; texts hf0 >/dev/null
-res HF0 "first launch shows the welcome shortcuts (Ctrl+P text present)" $(grep -q 'Ctrl+P' "$OUT/hf0.xml" && echo 1 || echo 0) "HF0-first-launch.png"
+res HF0 "first launch shows the welcome shortcuts (Ctrl+P text present)" $(grep -q 'Ctrl+P' "$OUT/hf0.xml" && echo 1 || echo 0) "hf0.xml HF0-first-launch.png"
 txt "hello"; S=$(status hf1)
 res HF1 "typing on first launch reaches the editor (status '$S')" $(echo "$S" | grep -q 'Col 6' && echo 1 || echo 0) "hf1.xml"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
 S2=$(status hf2); shot HF2-landscape
-res HF2 "rotate to landscape keeps text and the status bar ('$S2')" $(echo "$S2" | grep -q 'Col 6' && echo 1 || echo 0) "HF2-landscape.png"
+res HF2 "rotate to landscape keeps text and the status bar ('$S2')" $(echo "$S2" | grep -q 'Col 6' && echo 1 || echo 0) "hf2.xml HF2-landscape.png"
 adb shell settings put system user_rotation 0; sleep 3; S3=$(status hf3)
 res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 1 || echo 0) "hf3.xml"
 xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); [ -z "$xy" ] && { ctrl j; sleep 3; xy=$(tap_text h4b 'Terminal [0-9]/[0-9]'); }
@@ -592,7 +592,7 @@ SV=$(grep -c 'text="Save"' "$OUT/mb2b.xml"); SC=$(grep -c 'text="Ctrl+S"' "$OUT/
 T0=$(grep -c 'text="untitled' "$OUT/mb2b.xml")
 tapt mb2c '^New File$'; sleep 1.5
 texts mb2d >/dev/null; T1=$(grep -c 'text="untitled' "$OUT/mb2d.xml")
-res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "MB2-file-menu.png"
+res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "mb2b.xml mb2d.xml MB2-file-menu.png"
 # MB3: terminal controls on the terminal pane header: + new, x close, panel hides when none left
 # The Terminal group is past the right edge of a portrait bar, so the bar is swiped along its own y first; if the
 # group never comes into view the row reds on that instead of reporting the panel as "none".
@@ -664,12 +664,20 @@ tapt set1b '^Open Settings$'; sleep 1.5
 texts set1c >/dev/null
 res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Appearance"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
 tapt set1d '^quietlight$'; sleep 1.5
-shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>&1
+shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>/dev/null || true
 tapt set1x '^×$'; sleep 1
 texts set1e >/dev/null; TH=$(grep -c 'quietlight' "$OUT/set1e.xml")
 res SET2 "tapping a theme in the picker applies it (quietlight visible after closing settings)" $([ "$TH" -ge 1 ] && echo 1 || echo 0) "set1e.xml"
-JS=$(adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | grep -c quietlight)
-res SET3 "the theme change persists to settings.json on disk (matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "-"
+# THE PERSISTENCE READING IS TAKEN AFTER THE PICKER CLOSES. The capture above is taken with the picker still open, so it
+# says what the file held at the tap; this one is taken once the panel is gone, which is when a write-on-close lands. Both
+# are kept: the second is what the row judges, the first is there to tell "written late" from "never written".
+adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | tr -d '\r' > "$OUT/set-json-after-close.txt" || true
+JS=$(grep -c quietlight "$OUT/set-json-after-close.txt" || true)
+if [ -s "$OUT/set-json-after-close.txt" ] && head -c 1 "$OUT/set-json-after-close.txt" | grep -q '{'; then
+  res SET3 "the theme change persists to settings.json on disk (quietlight matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "set-json-after-close.txt (read after the picker closed) set-json.txt (the same file read with the picker open, for comparison)"
+else
+  resn SET3 "the theme change persists to settings.json on disk, read after the picker closed" 0 "settings.json could not be read off the device after the picker closed (set-json-after-close.txt is '$(head -c 80 "$OUT/set-json-after-close.txt" 2>/dev/null)' of $(wc -c < "$OUT/set-json-after-close.txt" 2>/dev/null || echo 0) bytes), so this row cannot say whether the theme persisted - set-files.txt lists what the app's files dir held"
+fi
 tapt set1f '^Settings$'; sleep 1
 tapt set1g '^Open Settings$'; sleep 1.5
 tapt set1h '^darcula$'; sleep 1
