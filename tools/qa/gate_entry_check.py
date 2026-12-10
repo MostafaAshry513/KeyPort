@@ -373,6 +373,11 @@ def parse_results(text):
         if len(cells) < 4:
             continue
         rid, status, evidence = cells[0], cells[2].upper(), cells[3]
+        # THE HEADER IS NOT A ROW. results.md opens '| Step | Feature | Result | Evidence |', and the separator line
+        # below it is already skipped; the header itself was not, so every ledger counted one INVALID row whose id was
+        # "Step" and the check red the entry with "carries 1 INVALID ... (Step)" - run 48673643221, all twelve.
+        if rid.lower() in ("id", "step") and status in ("STATUS", "RESULT"):
+            continue
         if not rid or rid.lower() == "id" or set(rid) <= set("-: "):
             continue
         ev = evidence.upper()
@@ -393,6 +398,25 @@ def parse_results(text):
             out["invalid"] += 1
             out["invalid_ids"].append(rid)
     return out
+
+
+class _StripAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """The artifact archive URL redirects to signed storage that rejects a forwarded Authorization header.
+
+    A plain urllib request carries the header across the redirect and the storage answers 401 ("Server failed to
+    authenticate the request"), which reads as a bad token rather than as a signed URL that must be fetched without
+    one. curl and gh strip the header on a cross-host redirect; this does the same. Proved both ways on the same
+    artifact of run 48659546749: plain urllib 401, this 200 with the same 1197530 bytes.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            for k in list(new.headers):
+                if k.lower() == "authorization":
+                    del new.headers[k]
+            new.unredirected_hdrs = {k: v for k, v in new.unredirected_hdrs.items() if k.lower() != "authorization"}
+        return new
 
 
 _LEDGER_CACHE = {}
@@ -423,7 +447,7 @@ def github_ledger(run, script, repo=None, token=None, timeout=60):
                                                   "X-GitHub-Api-Version": "2022-11-28",
                                                   "User-Agent": "keyport-gate-entry-check"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.build_opener(_StripAuthOnRedirect).open(req, timeout=timeout) as r:
                 body = r.read()
         except urllib.error.HTTPError as e:
             raise LedgerUnavailable("the GitHub API answered %s for %s" % (e.code, url.split("?")[0]))
@@ -431,13 +455,18 @@ def github_ledger(run, script, repo=None, token=None, timeout=60):
             raise LedgerUnavailable("the GitHub API could not be reached for %s (%s)" % (url.split("?")[0], e))
         return body if raw else json.loads(body.decode("utf-8"))
 
-    want = LEDGER_ARTIFACT % script
+    # THE ARTIFACT NAME FOLLOWS THE RUN THAT PRODUCED IT. The gate uploads results-<script>; a solo qa-multi run
+    # uploads multi-<script>, and every entry in the file today cites a solo run. Both hold results.md at the root,
+    # so the name is the only difference, and reading one name only reds every entry with "carries no artifact".
     listing = get("%s/repos/%s/actions/runs/%s/artifacts?per_page=100" % (GITHUB_API, repo, run))
-    arts = [a for a in (listing.get("artifacts") or []) if a.get("name") == want]
+    cand = [LEDGER_ARTIFACT % script, "multi-%s" % script]
+    arts = [a for a in (listing.get("artifacts") or []) if a.get("name") in cand]
+    arts.sort(key=lambda a: cand.index(a.get("name")))
     if not arts:
         names = ", ".join(sorted(a.get("name", "?") for a in (listing.get("artifacts") or []))) or "none"
-        raise LedgerUnavailable("run %s carries no artifact named %s (it carries: %s)" % (run, want, names))
+        raise LedgerUnavailable("run %s carries no artifact named %s (it carries: %s)" % (run, " or ".join(cand), names))
     art = arts[0]
+    want = art.get("name")
     if art.get("expired"):
         raise LedgerUnavailable("the %s artifact of run %s has expired, so what the run recorded cannot be read"
                                 % (want, run))
