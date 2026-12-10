@@ -934,7 +934,7 @@ fresh clear; WD6=0; dismiss_welcome s19w || WD6=1; adb shell input tap 400 600; 
 # 'left': two characters went nowhere after the cold start, and the row could not say whether the product dropped them or
 # the fixture typed before the editor was listening. edready (lib/ready.inc.sh) types a probe, requires the caret to move
 # to column 2, and resets the document; only then does the row type the word it judges.
-RDY=0; edready && RDY=1
+RDY=0; edready && RDY=1   # sets READY_ATTEMPTS: how many probe characters the editor took before it accepted one
 txt "left"; sleep 1
 texts s19pre >/dev/null; BUF=$(buf s19pre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
@@ -943,11 +943,11 @@ TV=$(r06_typed_ok "$RDY" "$BUF" "left")
 if [ "$WD6" = 1 ]; then
   resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the Welcome screen could not be dismissed (s19w.xml), so the typing that came before the split never had an editor to reach" 0 "s19w.xml"
 elif [ "$TV" = 2 ]; then
-  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the editor never took a probe character in 12 attempts after the cold start (edr.xml), so the buffer read '${BUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them" 0 "edr.xml s19pre.xml"
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the editor never took a probe character after the cold start (${READY_ATTEMPTS:-12} attempts, edr.xml), so the buffer read '${BUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them" 0 "edr.xml s19pre.xml"
 elif [ "$TV" = 0 ]; then
-  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" 0 "the editor took a probe character and was reset to empty, and then kept '${BUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19pre.xml, the first CodeEditor node with ' ||| ' stripped)"
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" 0 "the editor took a probe character after ${READY_ATTEMPTS:-1} attempt(s) and was reset to empty, and then kept '${BUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19pre.xml, the first CodeEditor node with ' ||| ' stripped)"
 else
-  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml)"
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml; the editor accepted its first character after ${READY_ATTEMPTS:-1} attempt(s))"
 fi
 res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
 res R06-TYPED-CTL "the R06-SPLIT-MIRROR typing verdict refuses to blame the product when the probe never landed, and reds a word that lost characters after it did" $([ "$(r06_typed_ok 1 'left' 'left')" = 1 ] && [ "$(r06_typed_ok 1 'ft' 'left')" = 0 ] && [ "$(r06_typed_ok 1 'lef' 'left')" = 0 ] && [ "$(r06_typed_ok 0 'ft' 'left')" = 2 ] && [ "$(r06_typed_ok 0 '' 'left')" = 2 ] && [ "$(r06_typed_ok 1 '' 'left')" = 2 ] && echo 1 || echo 0) "probe landed and the word is whole -> 1; probe landed and two characters were lost -> 0; one character short -> 0; probe never landed -> 2 (the fixture, not the product); an empty buffer with no probe -> 2; an empty buffer after a probe -> 2 (the dump, not the typing)"
