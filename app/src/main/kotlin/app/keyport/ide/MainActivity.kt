@@ -84,6 +84,33 @@ class MainActivity : ComponentActivity() {
         val c = ed.cursor
         return "Ln ${c.leftLine + 1}, Col ${c.leftColumn + 1}" + (if (c.isSelected) " (${c.right - c.left} selected)" else "") + (if (ed.extras.isNotEmpty()) " [${ed.extras.size + 1} carets]" else "")
     }
+    /**
+     * The per-pane caret read: one line, from the app's own numbers, carrying BOTH panes' carets.
+     *
+     * It exists because the buffer alone cannot separate the two ways a split can put a character in the wrong place:
+     * one caret shared by two views, and a Ctrl+1 that never returned focus, both leave the same buffer. With this
+     * line a reader sees both numbers at once, so a shared caret reads as both panes at one column and a pane that
+     * never took focus reads as its numbers not moving while the other pane's do. Logged only while a split is up,
+     * once the caret settles, so a burst of selection events costs one line.
+     */
+    private val caretReadPending = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun caretRead(ed: KpEditor) {
+        if (!splitActive()) return
+        if (!caretReadPending.compareAndSet(false, true)) return
+        ed.postDelayed({
+            caretReadPending.set(false)
+            val l = ed1
+            val r = ed2
+            if (l == null || r == null || !splitActive()) return@postDelayed
+            fun one(e: CodeEditor, tag: String): String {
+                val c = e.cursor
+                return "pane=$tag ln=${c.leftLine + 1} col=${c.leftColumn + 1} sel=${c.left}-${c.right}"
+            }
+            android.util.Log.i("KeyPort", "caret " + one(l, "L") + " | " + one(r, "R"))
+        }, 400)
+    }
+
     private var crumbs by mutableStateOf("")
     private var crumbKey = ""
     private var crumbSyms: List<Symbol> = emptyList()
@@ -1481,8 +1508,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         ed.colorScheme = Syntax.colorScheme()
         ed.onExtrasChanged = { if (ed === editor) cursorText = statusText(ed) }
         ed.subscribeAlways(SelectionChangeEvent::class.java) { ev ->
-            (ed.tag as? Doc)?.let { it.caretLine = ev.left.line; it.caretCol = ev.left.column }
-            if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature() }
+            // The caret belongs to this view's pane. Recording it against the pane is what lets a rebuilt pane come back
+            // to its own caret, and the document's own pair stays the focused pane's caret for the status line.
+            (ed.tag as? Doc)?.let { it.setCaret(ed.primaryPane, ev.left.line, ev.left.column, ed === editor) }
+            if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature(); caretRead(ed) }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
             if (ed.tag == null && ed === editor && docs.isEmpty() && OrphanText.decide(false, ed.text) == OrphanText.Act.ADOPT) ed.post {
@@ -1490,7 +1519,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     val t = ed.text.toString()
                     android.util.Log.i("KeyPortLsp", "orphan: adopting ${t.length} chars typed with no tab open")
                     val cl = ed.cursor.leftLine; val cc = ed.cursor.leftColumn
-                    docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true; it.caretLine = cl; it.caretCol = cc })
+                    docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true; it.caretLine = cl; it.caretCol = cc; it.setCaret(true, cl, cc, true) })
                     active = docs.size - 1
                     editor?.tag = null
                 }
@@ -1535,7 +1564,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 ed.tag = doc
                 if (focused) snippetSession = null
                 if (doc.scope == "source.python") warmLsp() else warmRemoteLsp(doc)
-                val keepLine = doc.caretLine; val keepCol = doc.caretCol
+                val (keepLine, keepCol) = doc.caretFor(primary)
                 val savedFolds = doc.foldsFor(primary).copyOf()
                 ed.setText(doc.content)
                 (ed.layout as? FoldingLayout)?.let { fl -> fl.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }; fl.restore(savedFolds) }
@@ -3069,7 +3098,8 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private fun syncCaretStatus(ed: CodeEditor) {
         val l = ed.cursor.leftLine; val c = ed.cursor.leftColumn
         cursorText = "Ln ${l + 1}, Col ${c + 1}"
-        docs.getOrNull(active)?.takeIf { ed.tag === it }?.let { it.caretLine = l; it.caretCol = c }
+        docs.getOrNull(active)?.takeIf { ed.tag === it }?.let { it.setCaret((ed as? KpEditor)?.primaryPane ?: true, l, c, true) }
+        (ed as? KpEditor)?.let { caretRead(it) }
     }
 
     private fun editOp(f: (CodeEditor) -> Unit) {
@@ -4567,7 +4597,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         if (docs.isEmpty() && focus == Focus.EDITOR) {
             val lines = text.count { it == '\n' }
             val col = text.length - (text.lastIndexOf('\n') + 1)
-            docs.add(Doc(null, "untitled.txt", text).also { it.dirty = true; it.caretLine = lines; it.caretCol = col })
+            docs.add(Doc(null, "untitled.txt", text).also { it.dirty = true; it.caretLine = lines; it.caretCol = col; it.setCaret(true, lines, col, true) })
             active = docs.size - 1
             cursorText = "Ln ${lines + 1}, Col ${col + 1}"
             crumbs = ""
