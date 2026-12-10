@@ -428,6 +428,92 @@ if [ -n "$TNOSIG" ]; then
 else
   res SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the tree keeps the keys and the document does not receive the typing" $([ -z "$TBAD" ] && echo 1 || echo 0) "$([ -n "$TBAD" ] && echo "$TBAD; ")${TEV}"
 fi
+# SETTINGS-FOCUS-PANEL: the side panel's half of the same contract - closing Settings returns input to what owned it.
+# THE GLYPH ALONE IS NOT THE READING, and it never could be: three headers can carry U+25C0 - the panel's own title
+# (MainActivity.kt:1642), the sidebar's folder name (:1764) and the remote tree's "SFTP <status>" (:1568) - and only one is
+# composed at a time, so a bare grep for the glyph cannot say whose focus it marks, and a run with an SFTP tree open would
+# read the tree's node as the panel's. This row reads the header line that carries the PANEL's own title ("Search") and
+# treats the glyph on it as corroboration, never as the gate; the restore decision itself comes from the app's own
+# "settings-return" line, which restoreFocusAfterSettings logs once per close with prevFocus, restored, imeWasUp, keyboardUp.
+TMARK=${TMARK:-$(printf '\342\227\200')}                                # U+25C0, the focus glyph in the header
+adb shell input keycombination $CTRL 68; sleep 3                        # a terminal, so the keyboard is up before Settings
+adb shell input tap 400 1300; sleep 1; IMTP0=$(imeup_wait)
+adb shell rm -f /sdcard/Download/kppanel.txt
+tapt pnrail '(?i)^Search$'; sleep 2; texts pnt >/dev/null               # activity bar: showSidePanel(SEARCH) -> goFocus(PANEL)
+PHDR1=$(grep -o 'text="Search[^"]*"' "$OUT/pnt.xml" | grep -c "$TMARK")
+PLOG0=$(wc -l < "$OUT/logcat-full.txt")
+tapt pns '(?i)settings'; sleep 3; texts pns >/dev/null; PSET=$(grep -c 'Close settings' $OUT/pns.xml)
+adb shell input keyevent 111; sleep 2; texts pnesc >/dev/null
+PESC=$(grep -c 'Close settings' "$OUT/pnesc.xml"); PHDR2=$(grep -o 'text="Search[^"]*"' "$OUT/pnesc.xml" | grep -c "$TMARK"); PIMT=$(imeup && echo yes || echo no)
+PLINE=$(awk -v n="$PLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
+PPREV=$(printf '%s' "$PLINE" | sed -n 's/.*prevFocus=\([A-Za-z]*\).*/\1/p')
+PREST=$(printf '%s' "$PLINE" | sed -n 's/.*restored=\([A-Za-z]*\).*/\1/p')
+PIMEW=$(printf '%s' "$PLINE" | sed -n 's/.*imeWasUp=\([a-z]*\).*/\1/p')
+PKB=$(printf '%s' "$PLINE" | sed -n 's/.*keyboardUp=\([a-z]*\).*/\1/p')
+txt "zqxpanel"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 2
+PZQ=$(adb shell grep -c zqxpanel /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+PEV="IME up before Settings: ${IMTP0:-none}; panel header 'Search'+U+25C0 before Settings: ${PHDR1:-0} node(s); Close settings nodes when asked for: ${PSET:-0}; after Esc (pnesc.xml): Close settings ${PESC:-0}, panel header 'Search'+U+25C0 ${PHDR2:-0}, IME up ${PIMT:-none}; settings-return line: ${PLINE:-absent}; typed zqxpanel then saved: sp.py zqxpanel lines ${PZQ:-0}"
+PNOSIG=""
+[ -z "$DOCW" ] || PNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
+[ -z "$PNOSIG" ] && [ "${PHDR1:-0}" -lt 1 ] && PNOSIG="the activity bar's Search icon did not leave the panel on screen with focus: no 'Search' header carrying U+25C0 in pnt.xml (Search nodes: $(grep -c 'text="Search' "$OUT/pnt.xml" 2>/dev/null || echo 0)), so the fixture never had the panel owning input"
+[ -z "$PNOSIG" ] && [ "${PSET:-0}" -lt 1 ] && PNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${PSET:-0})"
+[ -z "$PNOSIG" ] && [ "${PESC:-0}" != 0 ] && PNOSIG="Esc did not close Settings (Close settings nodes still ${PESC} in pnesc.xml), so there was no close for this row to judge"
+PBAD=""
+[ -n "$PLINE" ] || PBAD="the app logged no 'settings-return' line for this close, so it recorded no restore decision at all (that line lands with the focus fix)"
+[ -z "$PBAD" ] && [ "${PPREV:-none}" != PANEL ] && PBAD="the restore line names prevFocus=${PPREV:-none}, but the panel owned input when Settings opened"
+[ -z "$PBAD" ] && [ "${PREST:-none}" != PANEL ] && PBAD="the restore line says restored=${PREST:-none}, so input did not go back to the panel"
+[ -z "$PBAD" ] && [ "${PIMEW:-none}" != true ] && PBAD="the restore line says imeWasUp=${PIMEW:-none}, but the keyboard was up when Settings opened"
+[ -z "$PBAD" ] && [ "${PKB:-none}" != false ] && PBAD="the restore line says keyboardUp=${PKB:-none}: the panel takes no text, so closing Settings should not have raised the keyboard for it"
+[ -z "$PBAD" ] && [ "${PZQ:-0}" != 0 ] && PBAD="the characters went into the document: sp.py holds ${PZQ:-0} zqxpanel line(s) after Esc, so input was handed to the editor instead of to the panel the user was in"
+if [ -n "$PNOSIG" ]; then
+  resn SETTINGS-FOCUS-PANEL "closing Settings returns input to the side panel that owned it: the restore line names the panel and the document does not receive the typing" 0 "$PNOSIG; $PEV"
+else
+  res SETTINGS-FOCUS-PANEL "closing Settings returns input to the side panel that owned it: the restore line names the panel and the document does not receive the typing" $([ -z "$PBAD" ] && echo 1 || echo 0) "$([ -n "$PBAD" ] && echo "$PBAD; ")${PEV}"
+fi
+
+# SETTINGS-FOCUS-NOKB: the same close with the KEYBOARD ALREADY DOWN when Settings opened. The fix owner's trace found a
+# second half to the defect here: with imeWasUp false, onDispose restored nothing at all - no state, no focus - and keys
+# landed on the window root. So the assertion is that the prior owner is restored rather than nothing, read from the app's
+# own "settings-return" line (imeWasUp=false, keyboardUp=false), not from the keyboard state alone.
+adb shell input keycombination $CTRL 68; sleep 3
+adb shell input tap 400 1300; sleep 1
+adb shell input keyevent 4; sleep 2; IMTN1=$(imeup && echo yes || echo no)   # the IMEDOWN row's own sequence: BACK hides the keyboard
+texts nkb >/dev/null; NKBTP=$(grep -c 'class="app.keyport.ide.TerminalPane"' "$OUT/nkb.xml")
+adb shell rm -f /sdcard/Download/kpnokb.txt
+NLOG0=$(wc -l < "$OUT/logcat-full.txt")
+tapt nks '(?i)settings'; sleep 3; texts nks >/dev/null; NSET=$(grep -c 'Close settings' $OUT/nks.xml)
+adb shell input keyevent 111; sleep 2; texts nkesc >/dev/null
+NESC=$(grep -c 'Close settings' "$OUT/nkesc.xml"); NIMT=$(imeup && echo yes || echo no)
+NLINE=$(awk -v n="$NLOG0" 'NR>n && /settings-return/' "$OUT/logcat-full.txt" | tail -1)
+NPREV=$(printf '%s' "$NLINE" | sed -n 's/.*prevFocus=\([A-Za-z]*\).*/\1/p')
+NREST=$(printf '%s' "$NLINE" | sed -n 's/.*restored=\([A-Za-z]*\).*/\1/p')
+NIMEW=$(printf '%s' "$NLINE" | sed -n 's/.*imeWasUp=\([a-z]*\).*/\1/p')
+NKB=$(printf '%s' "$NLINE" | sed -n 's/.*keyboardUp=\([a-z]*\).*/\1/p')
+txt "echo nokb > /sdcard/Download/kpnokb.txt"; sleep 1; key enter; sleep 2
+NMK=$(adb shell cat /sdcard/Download/kpnokb.txt 2>/dev/null | tr -d '\r')
+adb shell input tap 400 600; sleep 1; ctrl s; sleep 2
+NZQ=$(adb shell grep -c nokb /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+NEV="keyboard down after BACK: ${IMTN1:-none} (TerminalPane nodes ${NKBTP:-0}); Close settings nodes when asked for: ${NSET:-0}; after Esc: Close settings ${NESC:-0}, IME up ${NIMT:-none}; settings-return line: ${NLINE:-absent}; the command typed after Esc: marker file '${NMK:-absent}'; sp.py nokb lines ${NZQ:-0}"
+NNOSIG=""
+[ -z "$DOCW" ] || NNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
+[ -z "$NNOSIG" ] && [ "${IMTN1:-yes}" != no ] && NNOSIG="the keyboard was still up after BACK (IME up: ${IMTN1:-none}), so this row never reached the no-keyboard case"
+[ -z "$NNOSIG" ] && [ "${NKBTP:-0}" -lt 1 ] && NNOSIG="the BACK that hid the keyboard also took the terminal pane off screen (no TerminalPane node in nkb.xml), so there was no prior owner to restore"
+[ -z "$NNOSIG" ] && [ "${NSET:-0}" -lt 1 ] && NNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${NSET:-0})"
+[ -z "$NNOSIG" ] && [ "${NESC:-0}" != 0 ] && NNOSIG="Esc did not close Settings (Close settings nodes still ${NESC} in nkesc.xml), so there was no close for this row to judge"
+NBAD=""
+[ -n "$NLINE" ] || NBAD="the app logged no 'settings-return' line for this close, so it recorded no restore decision at all (that line lands with the focus fix)"
+[ -z "$NBAD" ] && [ "${NPREV:-none}" != TERMINAL ] && NBAD="the restore line names prevFocus=${NPREV:-none}, but the terminal owned input when Settings opened"
+[ -z "$NBAD" ] && [ "${NREST:-none}" != TERMINAL ] && NBAD="the restore line says restored=${NREST:-none}, so the prior owner was not restored"
+[ -z "$NBAD" ] && [ "${NIMEW:-none}" != false ] && NBAD="the restore line says imeWasUp=${NIMEW:-none}, but the keyboard was down when Settings opened"
+[ -z "$NBAD" ] && [ "${NKB:-none}" != false ] && NBAD="the restore line says keyboardUp=${NKB:-none}: the keyboard was down before Settings opened and must not be raised by closing it"
+[ -z "$NBAD" ] && [ "$NMK" != nokb ] && NBAD="the typed command never ran in the shell: the marker file reads '${NMK:-absent}' after Esc, so nothing owned the keyboard"
+[ -z "$NBAD" ] && [ "${NZQ:-0}" != 0 ] && NBAD="the characters went into the document: sp.py holds ${NZQ:-0} nokb line(s)"
+if [ -n "$NNOSIG" ]; then
+  resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false) and the typing reaches it" 0 "$NNOSIG; $NEV"
+else
+  res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false) and the typing reaches it" $([ -z "$NBAD" ] && echo 1 || echo 0) "$([ -n "$NBAD" ] && echo "$NBAD; ")${NEV}"
+fi
+
 # SETTINGS-PANEL-OPEN: the panel itself, from both entry paths. Every restore row above is NO-SIGNAL when the panel is
 # not in the dump, and nothing said whether the panel opens at all: run 48368408618 found 0 'Close settings' nodes from
 # the palette and 0 from the rail, and no row could report that. The close control carries contentDescription "Close
