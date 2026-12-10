@@ -221,8 +221,11 @@ def helper_universe(files):
     """Every function name any script in the tree defines: the names a row script can borrow by mistake."""
     uni = set()
     for f in files:
-        if INC.search(f):
-            continue
+        # A HELPER THAT LIVES IN lib/ IS STILL A HELPER A ROW SCRIPT CAN CALL WITHOUT SOURCING IT. This used to skip every
+        # *.inc.sh here, so the one place the shared helpers live was the one place the check could not see them: on
+        # 3cbfe71 r12_kotlin_rows.sh called xml_count from lib/count.inc.sh with no include and this check reported clean,
+        # while fold_mc_rows.sh's resn was caught only because resn is also defined in top-level scripts. With the skip
+        # gone the same tree reports the xml_count call by name, and a tree that sources the include reports neither.
         uni |= set(DEF.findall(open(f, errors='ignore').read()))
     return uni
 
