@@ -198,14 +198,40 @@ def resolve_interp_path(raw, script_path):
     for v in HERE_VARS:
         if q.startswith(v + "/"):
             q = q[len(v) + 1:]
-    q = q.lstrip("./")
     if q.startswith("/"):
         return None, "an absolute path, which is not a file in this repo"
+    q = q.lstrip("./")
     if "$" in q:
         return None, "a path built from a variable this check cannot resolve"
     if q.startswith("tools/qa/"):
         return q, None
     return os.path.normpath(os.path.join(os.path.dirname(script_path), q)), None
+
+
+PUSH = re.compile(r"\badb\s+push\s+(\"[^\"]+\"|\S+)\s+(\"[^\"]+\"|\S+)")
+
+
+def pushed_files(text, script_path):
+    """{device path: repo path} for every `adb push <repo path> <device path>` in a script.
+
+    A device file is not a repo helper - unless the script pushed it there from the repo, and then the repo source is
+    what ran. term_probe_rows.sh runs `sh /data/local/tmp/fs.sh` and pushes it from the tree, so the interpreter's
+    absolute path is explained by the push in the same script and the pushed source joins the closure. A path no push
+    explains is refused.
+    """
+    out = {}
+    for line in text.splitlines():
+        if re.match(r"^\s*#", line):
+            continue
+        for m in PUSH.finditer(line):
+            src = m.group(1).strip('"')
+            dst = m.group(2).strip('"')
+            if "$" in src or not src.endswith((".sh", ".py")):
+                continue
+            path, _why = resolve_interp_path(src, script_path)
+            if path is not None:
+                out[dst] = path
+    return out
 
 
 def interpreter_gaps_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
@@ -214,10 +240,17 @@ def interpreter_gaps_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     if r.returncode != 0:
         return []
+    text = r.stdout.decode("utf-8", "replace")
+    pushed = pushed_files(text, "%s/%s" % (prefix, script))
     gaps = []
-    for line, interp, raw in interpreter_paths(r.stdout.decode("utf-8", "replace")):
+    for line, interp, raw in interpreter_paths(text):
         path, why = resolve_interp_path(raw, "%s/%s" % (prefix, script))
-        if path is None and not raw.startswith("/"):
+        if path is None and raw.startswith("/"):
+            if raw in pushed:
+                continue      # the script pushed this file from the tree; the source is in the closure instead
+            gaps.append((line, interp, raw, "an absolute path that no adb push in this script explains"))
+            continue
+        if path is None:
             gaps.append((line, interp, raw, why))
     return gaps
 
@@ -262,10 +295,15 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
                     return False
         # A helper run through an interpreter is code this row executes; a resolvable path joins the closure, and an
         # unresolvable one is refused by the caller rather than silently dropped.
-        for _line, _interp, raw in interpreter_paths(body(path) or ""):
-            q, why = resolve_interp_path(raw, path)
+        text = body(path) or ""
+        for _line, _interp, raw in interpreter_paths(text):
+            q, _why = resolve_interp_path(raw, path)
             if q is None:
                 continue
+            if depth < 4 and not walk(q, depth + 1):
+                return False
+        # A file the script pushes to the device is code the device runs: its repo source is part of what ran.
+        for _dev, q in sorted(pushed_files(text, path).items()):
             if depth < 4 and not walk(q, depth + 1):
                 return False
         return True
