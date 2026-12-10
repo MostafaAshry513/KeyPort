@@ -871,13 +871,15 @@ when it is stale.
 | SET1 | qa_touch.sh | 585 | asserting | - | NAV2NODES |
 | SET2 | qa_touch.sh | 590 | asserting | - | - |
 | SET3 | qa_touch.sh | 592 | asserting | - | - |
+| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 427 | manual | - | ZQT |
+| SETTINGS-FOCUS-TREE | stack_restore_rows.sh | 429 | asserting | - | ZQT |
 | SETTINGS-IME-TERM | stack_restore_rows.sh | 381 | manual | - | ZQ |
 | SETTINGS-IME-TERM | stack_restore_rows.sh | 383 | manual | - | TSET |
 | SETTINGS-IME-TERM | stack_restore_rows.sh | 385 | asserting | - | TSET |
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 389 | manual | - | TSET |
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 391 | manual | - | TSET |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 433 | manual | - | PR |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 435 | asserting | - | PR |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 470 | manual | - | PR |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 472 | asserting | - | PR |
 | SH-1-key | split_rows.sh | 339 | manual | - | - |
 | SH-1-ssh | split_rows.sh | 336 | asserting | - | - |
 | SH-2 | split_rows.sh | 333 | asserting | - | - |
