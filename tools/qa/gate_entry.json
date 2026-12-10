@@ -114,12 +114,12 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48140002879,
-   "build_run": 48138740583,
-   "date": "2026-12-08",
-   "script_sha256": "24bbca4919ccc55045b79a8b276d529cf042a315b5c2f81f1bc997f0adb19fd5",
-   "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-   "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004"
+   "passing_run": 48499644643,
+   "build_run": 48495524617,
+   "date": "2026-12-10",
+   "script_sha256": "af90d81416632f929fcbaadbcf70e7c79d7f947852a8b1dd7df244e518d6e6bc",
+   "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
+   "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
   },
   {
    "script": "qa_touch.sh",
