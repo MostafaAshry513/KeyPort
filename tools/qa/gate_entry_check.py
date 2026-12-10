@@ -381,6 +381,11 @@ def parse_results(text):
         if len(cells) < 4:
             continue
         rid, status, evidence = cells[0], cells[2].upper(), cells[3]
+        # THE HEADER IS NOT A ROW. results.md opens '| Step | Feature | Result | Evidence |', and the separator line
+        # below it is already skipped; the header itself was not, so every ledger counted one INVALID row whose id was
+        # "Step" and the check red the entry with "carries 1 INVALID ... (Step)" - run 48673643221, all twelve.
+        if rid.lower() in ("id", "step") and status in ("STATUS", "RESULT"):
+            continue
         if not rid or rid.lower() == "id" or set(rid) <= set("-: "):
             continue
         ev = evidence.upper()
