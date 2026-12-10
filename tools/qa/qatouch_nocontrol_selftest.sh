@@ -11,6 +11,7 @@ if [ "${SABOTAGE:-0}" = 1 ]; then
   echo "SABOTAGE=1: every predicate passes"
   tv_recents_ok() { return 0; }; guest_ok() { return 0; }
   term_menu_ok() { return 0; }; term_close_ok() { return 0; }; chooser_verdict() { echo PASS; }
+  chooser_up() { return 1; }; keyport_front() { echo 0; }
   link_verdict() { echo PASS; }
 else . "$HERE/qatouch_pred.sh"; fi
 yn() { if "$@" >/dev/null 2>&1; then echo 1; else echo 0; fi; }
@@ -58,9 +59,31 @@ ck "MB3 x taps missed: red"            0 "$(yn term_close_ok 'Terminal 1/1' '' 0
 # (MANUAL, never a pass), the second is a product FAIL that the alive/crash probe must still be able to catch.
 ck "TV1 tab active: pass"                       PASS   "$(chooser_verdict 1 0 1)"
 ck "TV1 tab active while the chooser was stuck: pass" PASS "$(chooser_verdict 1 1 0)"
-ck "TV1 chooser dismissed, no tab: fail"        FAIL   "$(chooser_verdict 0 0 1)"
-ck "TV1 chooser stuck, launch observed then dead: fail" FAIL "$(chooser_verdict 0 1 1)"
-ck "TV1 chooser stuck, no launch ever: manual"  MANUAL "$(chooser_verdict 0 1 0)"
+ck "app launched by VIEW, no tab: fail"         FAIL   "$(chooser_verdict 0 0 1)"
+ck "chooser still on screen, no VIEW launch: manual" MANUAL "$(chooser_verdict 0 1 0)"
+ck "bare am start -n inside the window, chooser still up: manual" MANUAL "$(chooser_verdict 0 1 0)"
+ck "bare am start -n inside the window, chooser gone, no tab: manual" MANUAL "$(chooser_verdict 0 0 0)"
+ck "chooser still on screen even with a VIEW launch recorded: manual" MANUAL "$(chooser_verdict 0 1 1)"
+
+# THE MANUAL BRANCH HAS TO BE REACHABLE, NOT ONLY CORRECT. chooser_up replaces a probe that grepped a uiautomator dump for a
+# line that was exactly "Open with". A dump is one long line, so that pattern could never match: CHOOSER_STUCK was 0 in every
+# run the script ever had, and the MANUAL branch below was never executed once - a rule that was written, correct, and dead.
+# So the probe is run here against dumps shaped like the screens it has to tell apart, and the branch is driven from the probe's
+# answer, not from a constant. The anchored-pattern case is the witness for why the old probe was quiet.
+FIX=$(mktemp -d); trap 'rm -rf "$FIX"' EXIT
+printf '%s\n' '<hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="android" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" bounds="[0,0][1080,2400]"><node index="0" text="Open with" class="android.widget.TextView" package="android" enabled="true" bounds="[40,300][1040,360]" /><node index="1" text="KeyPort" class="android.widget.TextView" package="android" enabled="true" bounds="[40,420][1040,480]" /><node index="2" text="Just once" class="android.widget.Button" package="android" enabled="true" bounds="[560,2200][780,2280]" /><node index="3" text="Always" class="android.widget.Button" package="android" enabled="true" bounds="[800,2200][1040,2280]" /></node></hierarchy>' > "$FIX/chooser.xml"
+printf '%s\n' '<hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="app.keyport.ide" enabled="true" bounds="[0,0][1080,2400]"><node index="0" text="ta.txt" class="android.widget.TextView" package="app.keyport.ide" enabled="true" bounds="[0,0][300,120]" /></node></hierarchy>' > "$FIX/app.xml"
+printf '%s\n' '<hierarchy rotation="0"><node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.android.documentsui" enabled="true" bounds="[0,0][1080,2400]"><node index="0" text="Open with" class="android.widget.TextView" package="com.android.documentsui" enabled="true" bounds="[40,300][1040,360]" /></node></hierarchy>' > "$FIX/picker.xml"
+ck "chooser_up: the resolver screen is the chooser"        1 "$(yn chooser_up "$FIX/chooser.xml")"
+ck "chooser_up: KeyPort's own window is not"               0 "$(yn chooser_up "$FIX/app.xml")"
+ck "chooser_up: a picker titled Open with is not"          0 "$(yn chooser_up "$FIX/picker.xml")"
+ck "chooser_up: a dump that is not there is not a chooser" 0 "$(yn chooser_up "$FIX/absent.xml")"
+ck "the anchored probe this replaced cannot see a one-line dump" 0 "$(grep -qi '^open with$' "$FIX/chooser.xml" && echo 1 || echo 0)"
+ck "keyport_front: KeyPort's window"                       1 "$(keyport_front "$FIX/app.xml")"
+ck "keyport_front: the resolver screen"                    0 "$(keyport_front "$FIX/chooser.xml")"
+ck "TV1 with the chooser up on disk: NO-SIGNAL, not FAIL"  MANUAL "$(chooser_verdict 0 "$(yn chooser_up "$FIX/chooser.xml")" 0)"
+ck "TV1 with the chooser up on disk, a VIEW launch recorded: still NO-SIGNAL" MANUAL "$(chooser_verdict 0 "$(yn chooser_up "$FIX/chooser.xml")" 1)"
+ck "TV1 with the app on screen and a VIEW launch, no tab: FAIL" FAIL "$(chooser_verdict 0 "$(yn chooser_up "$FIX/app.xml")" 1)"
 
 echo "qatouch_nocontrol_selftest: $((P+F)) checks, $P PASS / $F FAIL"
 [ "$F" = 0 ]
