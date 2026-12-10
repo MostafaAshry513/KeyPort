@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -94,7 +95,7 @@ python3 -c "print(' '.join(['\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645 \
 adb shell mkdir -p /sdcard/Documents/kpproj; python3 -c "print('\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645'); print('\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645')" >> /tmp/sp.py
 adb push /tmp/sp.py /sdcard/Documents/kpproj/sp.py >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
-adb shell am force-stop com.google.android.documentsui; fresh clear
+adb shell am force-stop com.google.android.documentsui; fresh clear; storage_grant >/dev/null; fresh
 cshift o; sleep 4; tapt a '^Documents$'; tapt b '^kpproj$'; tapt c 'USE THIS FOLDER|Use this folder'; tapt d '^ALLOW$|^Allow$'; sleep 5
 tapt t '^ *sp.py$'; sleep 3; want_close
 land() { adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; }

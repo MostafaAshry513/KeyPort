@@ -11,8 +11,13 @@
 # `pm clear` revokes it (fold_rows.sh:154 recorded that when the FOLD12 block was built), so the call belongs right after
 # the clear a fixture does before it opens a project: one implementation here, one call per fixture, never inside a row.
 # A fixture that tests the ungranted path on purpose (gap_rows.sh) does not call it.
-storage_grant() { # put MANAGE_EXTERNAL_STORAGE allow and read it back; echoes the appops line it read
+storage_grant() { # put MANAGE_EXTERNAL_STORAGE allow, read it back, and say so on stderr when it did not land
   adb shell appops set "$PKG" MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
-  adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -m1 MANAGE_EXTERNAL_STORAGE
+  local got; got=$(adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -m1 MANAGE_EXTERNAL_STORAGE)
+  case "$got" in
+    *allow*) : ;;
+    *) echo "storage_grant: appops read back '${got:-nothing}' - the picker will answer with the app's own all-files page" >&2 ;;
+  esac
+  echo "$got"
 }
 storage_granted() { adb shell appops get "$PKG" MANAGE_EXTERNAL_STORAGE 2>/dev/null | grep -q 'MANAGE_EXTERNAL_STORAGE: allow'; }
