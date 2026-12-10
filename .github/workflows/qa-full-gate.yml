@@ -40,6 +40,11 @@ jobs:
         with:
           fetch-depth: 0
       - name: Every script in this gate has a recorded passing run
+        # THE CHECK READS EACH ENTRY'S LEDGER FROM THE RUN ITSELF, so it needs a token. The job's permissions already
+        # grant actions: read; without this mapping the check cannot read a single ledger and reds every entry with
+        # "no GITHUB_TOKEN or GH_TOKEN here", which is what run 48672699096 did to all twelve entries.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 tools/qa/gate_entry_check.py --self-test
           python3 tools/qa/gate_entry_check.py
@@ -64,6 +69,17 @@ jobs:
         run: |
           bash tools/qa/index_stage.sh --check
           cd tools/qa && python3 doc_rows_check.py
+      # A CHECK THAT READS A NEW INPUT NEEDS THAT INPUT REACHABLE FROM WHERE THE CHECK RUNS. The entry check was taught
+      # to read each entry's ledger from the run, and nothing mapped a token into this job: from 499516d the gate red
+      # every entry in 26 seconds with "no GITHUB_TOKEN or GH_TOKEN here", and no self-test could see it, because a
+      # self-test runs where its author runs it and the step runs where the workflow puts it. This is the durable half:
+      # every environment variable a python check this workflow invokes reads has to be mapped in the step that invokes
+      # it, and the check names the variable, the script, the step and the job when one is not. It reads the workflow
+      # files themselves, so it needs no network and no runner of its own.
+      - name: Every check can read the environment it needs
+        run: |
+          python3 tools/qa/env_reads_check.py --self-test
+          python3 tools/qa/env_reads_check.py
 
   # THE APK IS THE COMMIT THIS GATE RUNS. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
   # head_sha is 5d10b5b, eighteen commits behind: the scripts came from 2d8989a and the product from 5d10b5b, and
