@@ -73,6 +73,47 @@ CHECKS = [
         'if bash tools/qa/push_sha.sh https://invalid.example.invalid main 0000000000000000000000000000000000000000; then\n'
         '  echo "push_sha.sh accepted a sha that is not HEAD"; exit 1\n'
         'fi'), {}),
+    # THE SCRIPT THAT LANDS EVERY PATCH WAS THE ONE NOTHING RAN. apply_patch.sh came in on 8eeddd9 and wf_lint called it
+    # unreachable: no workflow names it, no matrix entry does, and only a host check naming it can make it invoked. It is
+    # the gate that keeps generated files generated - it drops the hunks that only touch a generated region, regenerates
+    # every generated file from the tree it just patched, and rolls the whole landing back on a red - so a break in it
+    # would be found by the next patch that failed to land, at the moment a landing is most expensive. It runs here
+    # instead, in a throwaway repo, against the refusals it exists to make: a self-declared generated file it has no
+    # generator for, a patch that does not apply, and a dirty tree. Each one must refuse, say why, and leave the tree
+    # untouched. The last two assertions are the control: a patch that does apply must pass its dry run and change
+    # nothing, because a check that only ever sees refusals passes just as well on a script that refuses everything.
+    ('apply_patch refuses what it must and leaves the tree alone', bash(
+        'bash -n tools/qa/apply_patch.sh\n'
+        'if bash tools/qa/apply_patch.sh >/tmp/ap.usage 2>&1; then echo "apply_patch.sh accepted a run with no patch file"; exit 1; fi\n'
+        'grep -q "usage:" /tmp/ap.usage || { echo "the no-argument run did not print its usage line"; cat /tmp/ap.usage; exit 1; }\n'
+        'd=$(mktemp -d)\n'
+        'f=$(mktemp -d)\n'
+        'trap "rm -rf $d $f" EXIT\n'
+        'mkdir -p $d/tools/qa\n'
+        'cp tools/qa/apply_patch.sh $d/tools/qa/\n'
+        'cd $d\n'
+        'git init -q .\n'
+        'git config user.email qa@example.invalid\n'
+        'git config user.name qa\n'
+        'printf "one\\n" > a.txt\n'
+        'printf "GENERATED FILE - do not edit\\nbody\\n" > gen.txt\n'
+        'git add -A\n'
+        'git commit -qm base\n'
+        'printf "%s\\n" "--- a/a.txt" "+++ b/a.txt" "@@ -1 +1 @@" "-one" "+two" > "$f/ok.patch"\n'
+        'printf "%s\\n" "--- a/gen.txt" "+++ b/gen.txt" "@@ -1 +1 @@" "-body" "+other" > "$f/gen.patch"\n'
+        'printf "%s\\n" "--- a/a.txt" "+++ b/a.txt" "@@ -1 +1 @@" "-three" "+four" > "$f/bad.patch"\n'
+        'if bash tools/qa/apply_patch.sh "$f/gen.patch" >/tmp/ap.gen 2>&1; then echo "a patch touching a self-declared generated file was not refused"; exit 1; fi\n'
+        'grep -q "declares itself generated" /tmp/ap.gen || { echo "the generated-file refusal did not name its reason"; cat /tmp/ap.gen; exit 1; }\n'
+        'if bash tools/qa/apply_patch.sh --dry-run "$f/bad.patch" >/tmp/ap.bad 2>&1; then echo "a patch that does not apply passed its dry run"; exit 1; fi\n'
+        'grep -q "dry-run FAILED" /tmp/ap.bad || { echo "the failed dry run did not say so"; cat /tmp/ap.bad; exit 1; }\n'
+        'touch dirty.txt\n'
+        'if bash tools/qa/apply_patch.sh "$f/ok.patch" >/tmp/ap.dirty 2>&1; then echo "a dirty tree was accepted"; exit 1; fi\n'
+        'grep -q "dirty" /tmp/ap.dirty || { echo "the dirty-tree refusal did not name its reason"; cat /tmp/ap.dirty; exit 1; }\n'
+        'rm -f dirty.txt\n'
+        'bash tools/qa/apply_patch.sh --dry-run "$f/ok.patch" >/tmp/ap.ok 2>&1 || { echo "a patch that does apply failed its dry run"; cat /tmp/ap.ok; exit 1; }\n'
+        'grep -q "dry-run OK" /tmp/ap.ok || { echo "the good dry run did not say OK"; cat /tmp/ap.ok; exit 1; }\n'
+        '[ -z "$(git status --porcelain)" ] || { echo "the dry run changed the tree it was only asked to inspect"; git status --porcelain; exit 1; }\n'
+        '[ "$(cat a.txt)" = "one" ] || { echo "the dry run wrote the patch to the tree"; exit 1; }'), {}),
     ('row helpers are defined where they are called', bash(
         'python3 tools/qa/helper_defs_check.py --self-test\n'
         'python3 tools/qa/helper_defs_check.py --scripts tools/qa '
