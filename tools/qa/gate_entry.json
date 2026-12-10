@@ -66,11 +66,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48495106572,
-   "build_run": 48493542895,
+   "passing_run": 48508894328,
+   "build_run": 48495524617,
    "date": "2026-12-10",
-   "script_sha256": "7828cd7ee08727dd1d7715eeec40dd447af243ac3d0d056a8533555b391de97e",
-   "run_commit": "53ee992474e3d9182aedd46a3679a009d8b1b21d",
+   "script_sha256": "8d88a8c9465da2a41c5c7bc9600d20bbd69060de463071e504ca69520d9a6119",
+   "run_commit": "1dbc0cb2f1791aae686008b366e2cd63ff6c7a46",
    "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137"
   },
   {
