@@ -167,6 +167,61 @@ def row_ids_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     return row_ids_digest(r.stdout.decode("utf-8", "replace"))
 
 
+INTERP = r"(?:python3?|sh|bash|node|perl|ruby|dash|ksh)"
+INTERP_CALL = re.compile(r"\b" + INTERP + r"\s+\"?([^\s\"';|&)]*\.(?:py|sh|js|pl|rb))")
+HERE_VARS = ("$HERE", "${HERE}", "$DIR", "${DIR}")
+
+
+def interpreter_paths(text):
+    """[(line, interpreter, raw path)] for every `python3 foo.py` / `sh foo.sh` in a script.
+
+    A helper reached by an interpreter is code the row runs, and it is reached by a word the sourcing walk never sees.
+    The rule is the same as for a sourced file: if the path can be resolved it joins the closure, and if it cannot the
+    entry is refused with the file and the line, because an entry that says "these are the bytes that ran" must not
+    omit one that arrived by a different word.
+    """
+    out = []
+    for i, line in enumerate(text.splitlines(), 1):
+        if re.match(r"^\s*#", line):
+            continue
+        for m in INTERP_CALL.finditer(line):
+            out.append((i, m.group(0).split()[0], m.group(1)))
+    return out
+
+
+def resolve_interp_path(raw, script_path):
+    """The repo path an interpreter argument names, or (None, why) when it cannot be resolved."""
+    q = raw.strip()
+    for pre in ("$(dirname \"$0\")/", "$(cd \"$(dirname \"$0\")\" && pwd)/", "$(dirname \"${BASH_SOURCE[0]}\")/"):
+        if q.startswith(pre):
+            q = q[len(pre):]
+    for v in HERE_VARS:
+        if q.startswith(v + "/"):
+            q = q[len(v) + 1:]
+    q = q.lstrip("./")
+    if q.startswith("/"):
+        return None, "an absolute path, which is not a file in this repo"
+    if "$" in q:
+        return None, "a path built from a variable this check cannot resolve"
+    if q.startswith("tools/qa/"):
+        return q, None
+    return os.path.normpath(os.path.join(os.path.dirname(script_path), q)), None
+
+
+def interpreter_gaps_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
+    """[(line, interpreter, raw, why)] for interpreter arguments that cannot be resolved to a repo file."""
+    r = subprocess.run(["git", "-C", root, "show", "%s:%s/%s" % (commit, prefix, script)],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if r.returncode != 0:
+        return []
+    gaps = []
+    for line, interp, raw in interpreter_paths(r.stdout.decode("utf-8", "replace")):
+        path, why = resolve_interp_path(raw, "%s/%s" % (prefix, script))
+        if path is None and not raw.startswith("/"):
+            gaps.append((line, interp, raw, why))
+    return gaps
+
+
 def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     """[(path, blob sha)] for the script and every file it sources at one commit, sorted by path, or None.
 
@@ -205,6 +260,14 @@ def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
                 q = os.path.normpath(os.path.join(os.path.dirname(path), f.lstrip("/")))
                 if depth < 4 and not walk(q, depth + 1):
                     return False
+        # A helper run through an interpreter is code this row executes; a resolvable path joins the closure, and an
+        # unresolvable one is refused by the caller rather than silently dropped.
+        for _line, _interp, raw in interpreter_paths(body(path) or ""):
+            q, why = resolve_interp_path(raw, path)
+            if q is None:
+                continue
+            if depth < 4 and not walk(q, depth + 1):
+                return False
         return True
 
     return sorted(seen.items()) if walk("%s/%s" % (prefix, script)) else None
@@ -377,6 +440,9 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
                             "different product bytes" % (s, str(pt)[:12], str(commit)[:12], ran_tree[:12]))
         # WHAT ACTUALLY RAN IS THE SCRIPT AND EVERYTHING IT SOURCES. The list is the claim; the hash over it is what the
         # check can compare, and it is compared against the closure at run_commit so a later tree cannot satisfy it.
+        for line, interp, raw, why in (interpreter_gaps_at_commit(commit, s) if commit else []):
+            problems.append("%s runs a helper through %s at line %d (%s) and the path is %s, so the entry cannot say "
+                            "which bytes that helper contributed" % (s, interp, line, raw, why))
         src = e.get("sources")
         if src is not None and not isinstance(src, list):
             problems.append("%s records sources as %r, which is not a list of {path, blob}" % (s, src))
@@ -625,6 +691,18 @@ def self_test():
             if name in ACCUSED_ONE_OF_TWO:
                 ok = ok and bool(m) and int(m.group(1)) == 1
         print("%-28s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
+    # AN INTERPRETER IS A SECOND WAY TO REACH CODE, AND THE SOURCING WALK NEVER SEES IT. `python3 tools/qa/menubar_seen.py`
+    # and `sh bracket_rows.sh` are code the row runs: a resolvable path joins the closure, and a path built from a
+    # variable this check cannot resolve is refused with the file and the line rather than dropped.
+    hits = interpreter_paths('python3 tools/qa/x.py\nsh "$HERE/y.sh"\npython3 $WHERE/z.py\n# python3 no.py\n')
+    got_hits = [(line, resolve_interp_path(raw, "tools/qa/a_rows.sh")[0]) for line, _i, raw in hits]
+    want_hits = [(1, "tools/qa/x.py"), (2, "tools/qa/y.sh"), (3, None)]
+    if got_hits != want_hits:
+        print("FAIL interpreter paths: expected %s, got %s" % (want_hits, got_hits))
+        fails += 1
+    else:
+        print("PASS an interpreter argument resolves to a repo path, $HERE resolves, a variable that cannot be "
+              "resolved is None, and a commented call is not a call")
         if not ok:
             fails += 1
             print(buf.getvalue())
