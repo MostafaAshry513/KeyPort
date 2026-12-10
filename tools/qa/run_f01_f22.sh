@@ -79,6 +79,9 @@ PYT
 untitled_tabs() { # $1 = dump name : how many tab titles on the strip say untitled
   grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ci untitled
 }
+disp_wh() { # the display's current size from the device itself, as WIDTHxHEIGHT: `dumpsys window displays` cur=
+  adb shell dumpsys window displays 2>/dev/null | tr -d '\r' | grep -o -m1 'cur=[0-9]*x[0-9]*' | sed 's/cur=//'
+}
 screen_wh() { # $1 = dump name : the screen as WIDTHxHEIGHT, from the hierarchy root's bounds
   # THE ROTATION IS READ OFF THE WINDOW, NOT ASSUMED FROM THE SETTING. `settings put system user_rotation 1` is a request:
   # a device that ignores it leaves the app in portrait, and a row that judged the split after it would be judging an
@@ -525,16 +528,31 @@ res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note an
 # named group 'paste' in qa-multi.yml, with the row id and the verdict function unchanged.
 
 # F08: palette opens and runs a command
-fresh; B=$(sha); cshift p; shot 04-palette; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1
-res F08-PALETTE "Ctrl+Shift+P opens palette" $ok "screen changed"
+fresh; B=$(sha); cshift p; sleep 1; shot 04-palette; A=$(sha); dump 04pal >/dev/null
+# THE ROW ASSERTS THE PALETTE, NOT A REDRAW. Its evidence was "screen changed", which a palette, a toast or any redraw
+# satisfies equally - the same defect as EF10 and the literal PASSes. The palette puts a '> ' prompt and a list of
+# "Command: Name" rows on screen, so those are what the row counts, in a dump of its own.
+PN0=$(grep -c 'text="&gt; ' "$OUT/04pal.xml" 2>/dev/null); PN0=${PN0:-0}
+CR0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null); CR0=${CR0:-0}
+res F08-PALETTE "Ctrl+Shift+P opens palette" $([ $(( PN0 + CR0 )) -ge 1 ] && echo 1 || echo 0) "04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s); screen ${B} -> ${A}; frame 04-palette.png"
 # THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
 # read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
 # the command it runs has a visible effect: the screen has to change while the buffer stays byte-identical. Keystrokes
 # that land in the document instead of the palette are the other way this row can be wrong, and the buffer catches that.
-key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200)); txt "$LW"; sleep 1
-dump 05pre >/dev/null; FB0=$(editor_text 05pre | sed 's/ *|||.*//')
+key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200))
+# THE 200-CHARACTER LINE IS THE ROW'S OWN PRECONDITION AND `adb shell input text` DROPS CHARACTERS UNDER LOAD. Three arms,
+# three outcomes for this row: precondition failed at 199 of 200 (48458072681), the terminal opened after the line landed
+# (48445505345's screen), precondition failed again at 199 of 200 (48465717865). One dropped character is not a product
+# signal, so the fixture now types only the missing suffix, up to three passes, and if three passes do not get there the row
+# says so as a red about its own precondition instead of sliding to NO-SIGNAL where nobody reads it.
+FB0=""; FTRIES=0
+for FTRIES in 1 2 3; do
+  if [ "$FTRIES" = 1 ]; then txt "$LW"; else txt "$(printf 'w%.0s' $(seq 1 $(( ${#LW} - ${#FB0} ))))"; fi
+  sleep 1; dump 05pre >/dev/null; FB0=$(editor_text 05pre | sed 's/ *|||.*//')
+  [ "$FB0" = "$LW" ] && break
+done
 if [ "$FB0" != "$LW" ]; then
-  resn F08-RUN "palette runs a command" "the editor did not take the long line the wrap has to act on (buffer '${FB0:-nothing}', 05pre.xml), so a screen that did not change would be about the typing and not about the palette"
+  res F08-RUN "palette runs a command" 0 "the fixture could not put the 200-character line in the buffer in $FTRIES pass(es): it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. This names the fixture's own precondition as a red rather than reporting NO-SIGNAL for a screen nothing touched"
 else
   G=$(sha); cshift p; sleep 1; dump 05pal >/dev/null
   # TWO DUMPS, ONE BEFORE THE TYPING AND ONE AFTER IT. Without the first, "the palette did not filter" and "the chord opened
@@ -691,8 +709,17 @@ T2=$(texts s09 | grep -c 'settings.json'); ok=0; [ "$T2" -gt 0 ] && ok=1
 res F20-SETTINGS-RESTORE "settings.json tab restored after kill (v4.4: asserted)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "settings.json nodes after restart: $T2"
 
 # F17: theme cycle, wrap, zoom
-fresh; B=$(sha); calt t; A=$(sha); ok=0; [ "$B" != "$A" ] && ok=1; shot 10-theme
-res F17-THEME "Ctrl+Alt+T cycles theme" $ok "screen changed"
+fresh; sleep 1; shot 10-theme-before; B=$(sha); calt t; sleep 1; shot 10-theme; A=$(sha)
+# THE COLOUR THE EDITOR BAND IS MOSTLY MADE OF, BEFORE AND AFTER THE CHORD. A screenshot hash changes when a caret blinks
+# or the clock ticks, so it cannot say a theme cycled; a count of unique colours cannot either. The band's dominant colour
+# is the editor's background, and that is exactly what a theme switch changes.
+TB=$(python3 tools/qa/band_colors.py "$OUT/10-theme-before.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
+TA=$(python3 tools/qa/band_colors.py "$OUT/10-theme.png" --dominant 0 600 1080 800 2>/dev/null | tail -1)
+if [ -z "$TB" ] || [ -z "$TA" ]; then
+  resn F17-THEME "Ctrl+Alt+T cycles theme" "neither frame could be read for its band colour ('${TB:-none}' before, '${TA:-none}' after), so this row cannot say the palette changed"
+else
+  res F17-THEME "Ctrl+Alt+T cycles theme" $([ "$TB" != "$TA" ] && echo 1 || echo 0) "the editor band's dominant colour changed ${TB} -> ${TA} across the chord (band 0,600 1080x800 of 10-theme-before.png and 10-theme.png; screen ${B} -> ${A}). A caret blink, a clock tick or a redraw of the same theme leaves that colour unchanged"
+fi
 adb shell input tap 400 600; sleep 1; dump 11pre >/dev/null; WZ0=$(editor_text 11pre); SZ0=$(status 11pre)
 alt z; ctrl equals; ctrl minus; sleep 1; shot 11-zoom; dump 11post >/dev/null; WZ1=$(editor_text 11post); SZ1=$(status 11post)
 # "no crash" WAS THE WHOLE ROW, AND IT WAS HARDCODED. The shortcuts are chords, so the defect they can have is a chord
@@ -922,10 +949,17 @@ fi
 # screen_wh reads the root bounds, so the row proves the window really became landscape before judging what the split
 # looks like in it.
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 25-split-land; dump 25a >/dev/null
-RWH=$(screen_wh 25a); PN25=$(pane_count 25a); S25=$(status 25a)
-adb shell settings put system user_rotation 0; sleep 3; dump 25b >/dev/null; RWH0=$(screen_wh 25b)
+RWD=$(disp_wh); RWH=$(screen_wh 25a); RWH=${RWH:-$RWD}; RWFROM="the hierarchy root's bounds in 25a.xml"
+[ -n "$RWH" ] && [ "$RWH" = "$RWD" ] && RWFROM="the hierarchy root's bounds in 25a.xml and dumpsys window displays cur=$RWD"
+[ -z "$(screen_wh 25a)" ] && [ -n "$RWD" ] && RWFROM="dumpsys window displays cur=$RWD (the dump carried no bounds)"
+PN25=$(pane_count 25a); S25=$(status 25a)
+adb shell settings put system user_rotation 0; sleep 3; dump 25b >/dev/null; RWD0=$(disp_wh); RWH0=$(screen_wh 25b); RWH0=${RWH0:-$RWD0}
+# A ROW THAT CAN ASK THE DEVICE MUST NOT REPORT NO-SIGNAL. In 48465717865 the landscape dump carried no bounds at all while
+# the portrait one carried 1080x2400, so the row went to NO-SIGNAL although `dumpsys window displays` names the display's
+# current size on every Android this runs on. The window shape now comes from the dump when it has one and from the device
+# when it does not, and the evidence says which.
 if [ -z "$RWH" ] || [ -z "$RWH0" ]; then
-  resn R06-ROTATE "rotate with split on" "a dump carries no screen bounds ('${RWH:-none}' after user_rotation=1, '${RWH0:-none}' back in portrait), so this row cannot say the window turned"
+  resn R06-ROTATE "rotate with split on" "neither the dump nor the device named the display's size ('${RWH:-none}' after user_rotation=1, '${RWH0:-none}' back in portrait; dumpsys cur= '${RWD:-none}' / '${RWD0:-none}'), so this row cannot say the window turned"
 elif [ "${RWH%%x*}" -le "${RWH##*x}" ]; then
   resn R06-ROTATE "rotate with split on" "the window was still ${RWH} after user_rotation=1, so the rotation never reached the app and nothing here is a reading of the split under rotation"
 elif [ -z "$PN25" ] || [ "$PN25" -lt 1 ]; then
@@ -933,7 +967,7 @@ elif [ -z "$PN25" ] || [ "$PN25" -lt 1 ]; then
 elif [ -z "$S25" ]; then
   res R06-ROTATE "rotate with split on" 0 "landscape ${RWH} kept $PN25 editor pane(s) but no status line, so no pane holds focus"
 else
-  res R06-ROTATE "rotate with split on" 1 "portrait ${RWH0} -> landscape ${RWH}, $PN25 editor pane(s), status $S25"
+  res R06-ROTATE "rotate with split on" 1 "portrait ${RWH0} -> landscape ${RWH} (read from ${RWFROM}), $PN25 editor pane(s), status $S25"
 fi
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keycombination $CTRL ${K[bsl]}; sleep 0.2; done; sleep 2; shot 26-split10
 dump s26 >/dev/null; PN=$(pane_count s26); S26=$(status s26)
@@ -1291,11 +1325,21 @@ saf_open_row() { # THE PICKER'S TAP ON A FILE'S NAME IS A SUBJECT OF ITS OWN. A 
   fi
 }
 setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, open a first ssh session so the app saves the target
+  # SSH_EVID IS THE ROW'S EVIDENCE, BUILT HERE WHERE THE FACTS ARE. "see 49-ssh2.png" is a pointer, not evidence: the row
+  # has to say in its own cell what was read, from which file, and which line of the app's log followed the attempt.
+  SSH_EVID=""
   fresh; ctrl j; sleep 2; line "key"; sleep 5
   PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//')
-  [ -n "$PUB" ] || return 1
+  if [ -z "$PUB" ]; then SSH_EVID="the app wrote no public key to shared_prefs/keyport_ssh.xml after Ctrl+J and 'key', so nothing was authorized (frame 49-ssh2.png)"; return 1; fi
   echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
-  markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; local r=$?; shot 49-ssh2; line "exit"; sleep 2; return $r
+  markl; line "ssh qa@10.0.2.2"; logwait_new "KeyPort : ssh: shell open" 30; local r=$?; shot 49-ssh2
+  local got; got=$(tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -m1 'ssh: shell open' | cut -c1-110)
+  if [ "$r" = 0 ]; then
+    SSH_EVID="key '${PUB:0:20}...' (${#PUB} chars) read back from shared_prefs/keyport_ssh.xml and written to /home/qa/.ssh/authorized_keys; the app's own log then carried '$(printf '%s' "$got")' within 30s of 'ssh qa@10.0.2.2' (frame 49-ssh2.png)"
+  else
+    SSH_EVID="key '${PUB:0:20}...' (${#PUB} chars) authorized, but the app's log carried no 'ssh: shell open' line within 30s of 'ssh qa@10.0.2.2' (frame 49-ssh2.png), so the shell the SFTP and git rows need was never proved open"
+  fi
+  line "exit"; sleep 2; return $r
 }
 
 # R01 content: files opened through the SAF picker. 2 MB = LIGHT (editable). 12 MB = read-only viewer.
@@ -1377,7 +1421,8 @@ SIG=$(texts s56 | grep -c 'obj'); res F16 "Python signature help shows for len( 
 
 # F11/F12/F13 over ssh. Needs a fresh key: earlier steps cleared app data.
 sudo -u qa bash -c 'printf "line1\r\nline2\r\n" > /home/qa/crlf.txt; cd /home/qa && git init -q . 2>/dev/null; git config user.email qa@example.com; git config user.name qa; echo one > tracked.txt; git add tracked.txt; git commit -qm init; echo two >> tracked.txt'
-setup_ssh; res PREREQ-SSH "app key regenerated, authorized, ssh shell opens (prereq for SFTP/git)" $([ $? = 0 ] && echo 1 || echo 0) "see 49-ssh2.png"
+setup_ssh; SSH_RC=$?
+res PREREQ-SSH "app key regenerated, authorized, ssh shell opens (prereq for SFTP/git)" $([ "$SSH_RC" = 0 ] && echo 1 || echo 0) "$SSH_EVID"
 fresh; cshift r; sleep 3; sleep 3; txt "crlf"; sleep 1; shot 50-sftp-palette; key down; key enter; sleep 4; shot 51-sftp-open
 TAB=$(texts s51 | grep -c 'crlf.txt'); res F07-SFTP-LIST "SFTP palette lists and opens crlf.txt" $([ "$TAB" -gt 0 ] && echo 1 || echo 0) "crlf.txt nodes: $TAB"
 # --- v4.4 F12 diagnostic: which action wipes the remote doc? snapshots (shot+status+dump) at each stage ---
