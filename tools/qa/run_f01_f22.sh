@@ -893,6 +893,15 @@ res F20-HOTEXIT-TAB-CTL "the F20-HOTEXIT-TAB verdict refuses a restart with no t
 # row now starts from `fresh clear` - a state it owns - and compares the buffer itself: anything but exactly 'left' and it
 # reports NO-SIGNAL, because a missing 'leftxx' would then be about the typing before the split, not about the split.
 r06_mirror_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }   # $1 = occurrences of 'leftxx' in the split dump
+r06_cursor_ok() { # $1 = buffer after the right pane typed, $2 = buffer after Ctrl+1 and the left pane typed
+  # 1 = the two characters sit at two carets, 0 = the second landed on the first, 2 = these buffers do not separate them
+  [ -n "$1" ] && [ -n "$2" ] || { echo 2; return; }
+  case "$1" in y*) : ;; *) echo 2; return ;; esac           # the right pane's character has to begin the buffer
+  printf '%s' "$2" | grep -q 'z' || { echo 2; return; }     # and the second one has to be in the buffer at all
+  printf '%s' "$2" | grep -qE 'yz|zy' && { echo 0; return; }
+  printf '%s' "$2" | grep -q 'xxz' && { echo 1; return; }
+  echo 2
+}
 fresh clear; WD6=0; dismiss_welcome s19w || WD6=1; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
 texts s19pre >/dev/null; BUF=$(editor_text s19pre); [ "$WD6" = 1 ] && BUF="the Welcome screen could not be dismissed"
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
@@ -903,23 +912,33 @@ else
   res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml)"
 fi
 res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
-ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1; txt "y"; sleep 1; S2=$(status s21); shot 20-right
-ctrl 1; sleep 1; dump s22l >/dev/null; S3=$(status s22l); shot 22-left-back
+ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1
+# THE RIGHT PANE'S CARET IS MOVED OFF THE LEFT'S BEFORE ANYTHING IS JUDGED, and the row proves it arrived. One character
+# typed at the right pane's caret and one typed after Ctrl+1 are the same character if two views share a caret, and two
+# characters in two places if they do not - but only if the carets were apart to begin with. So the right pane's caret
+# goes to the start of its line first, and the buffer has to begin with this pane's character before the second one is
+# typed. Without that the row would call a Home key that did nothing a shared caret.
+adb shell input keyevent 122; sleep 1; txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(editor_text s21); shot 20-right
+ctrl 1; sleep 1; dump s22l >/dev/null; S3=$(status s22l)
+txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(editor_text s22z); shot 22-left-back
 # THE COMPARISON IS THE ROW'S OWN WORK. It used to hand the three status strings to a reader with "if equal numbers the
 # cursor may be SHARED", and a row that asks a human to do the comparison cannot go red. The panes are two editor views
 # (MainActivity.kt:189 picks the focused one, 1482-1483 keep the status of the focused view), so the left pane's cursor is
 # where it was before the split, and a shared cursor would leave it reading the right pane's moved column.
-if [ -z "$SL" ] || [ -z "$SR" ] || [ -z "$S2" ] || [ -z "$S3" ]; then
-  resn R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" "a status reading was empty (left before the split '$SL', right after Ctrl+2 '$SR', right after typing '$S2', left after Ctrl+1 '$S3'), so the four cannot be compared"
-elif [ "$S2" = "$SR" ]; then
-  res R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 0 "the right pane's status did not move ($SR -> $S2), so Ctrl+2 never put the cursor where the typing landed"
-elif [ "$S3" = "$S2" ]; then
-  res R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 0 "the left pane reads '$S3' after Ctrl+1, the same as the right pane after typing ($S2), so the cursor is SHARED"
-elif [ "$S3" = "$SL" ]; then
-  res R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" 1 "left $SL -> $S3 (unmoved), right $SR -> $S2 (moved by the typing)"
+# WHICH CARET TOOK THE SECOND CHARACTER IS THE WHOLE ROW. It read only the status line, and merge solo 48476017168 shows
+# why that cannot decide: the left status after Ctrl+1 read the right pane's column, which is one caret for two views OR a
+# status line that does not refresh when focus moves back, and the row has no reading that tells those apart. The buffer
+# does. 'yz' means the second character landed on the first, so one caret took both; 'xxz' means it landed where the left
+# pane's caret was, so each pane kept its own. The status readings stay in the evidence as corroboration only.
+CV=$(r06_cursor_ok "$BUFY" "$BUFZ")
+if [ "$CV" = 2 ]; then
+  resn R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" "these buffers do not separate the carets (the right pane typed into '${BUFY:-nothing}', the left pane after Ctrl+1 into '${BUFZ:-nothing}'; the right pane's character has to begin the buffer, which is what proves the two carets were apart; status left before the split '$SL', right after Ctrl+2 '$SR', right after its typing '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+elif [ "$CV" = 0 ]; then
+  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed on the one typed in the right pane: buffer '${BUFY}' -> '${BUFZ}', so the two views share one caret (status right '$S2', left after Ctrl+1 '$S3')"
 else
-  resn R06-CURSOR "Ctrl+2 moves cursor to right pane (cursor not shared: left status unchanged)" "the left status after Ctrl+1 read '$S3', neither where the left cursor was ('$SL') nor where the right pane moved to ('$S2'), so the status line is not reading a pane this row can name"
+  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 1 "buffer '${BUFY}' -> '${BUFZ}': the right pane's character at the start of the line, the character typed after Ctrl+1 at the left pane's own caret (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 fi
+res R06-CURSOR-CTL "the R06-CURSOR verdict refuses a second character that landed on the first and passes two separate carets" $([ "$(r06_cursor_ok 'yleftxx' 'yzleftxx')" = 0 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxxz')" = 1 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxx')" = 2 ] && [ "$(r06_cursor_ok '' 'yleftxxz')" = 2 ] && [ "$(r06_cursor_ok 'leftxxy' 'yleftxxz')" = 2 ] && echo 1 || echo 0) "shared caret -> 0, two carets -> 1, no second character -> 2, empty buffer -> 2, right character not at the line start -> 2"
 # UNDO HAS TO CHANGE THE DOCUMENT. "see 22/23 png" was a hardcoded 1 and the row never read a buffer, so an undo that
 # undid nothing passed. The split shows one document in two views, so the text read after each Ctrl+Z says whether that
 # pane's undo took anything off what the rows above typed.
