@@ -884,8 +884,12 @@ when it is stale.
 | SET1 | qa_touch.sh | 585 | asserting | - | NAV2NODES |
 | SET2 | qa_touch.sh | 590 | asserting | - | - |
 | SET3 | qa_touch.sh | 592 | asserting | - | - |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 547 | manual | - | NZQ |
-| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 549 | asserting | - | NZQ |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 585 | manual | - | NZQ |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 587 | asserting | - | NZQ |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 589 | asserting | - | NZQ |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 591 | manual | - | NZQ |
+| SETTINGS-FOCUS-NOKB | stack_restore_rows.sh | 593 | asserting | - | NZQ |
+| SETTINGS-FOCUS-NOKB-CTL | stack_restore_rows.sh | 598 | control | - | NZQ |
 | SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 500 | manual | - | PZQ |
 | SETTINGS-FOCUS-PANEL | stack_restore_rows.sh | 502 | asserting | - | PZQ |
 | SETTINGS-FOCUS-RESTORE-CTL | stack_restore_rows.sh | 507 | control | - | PZQ |
@@ -896,8 +900,8 @@ when it is stale.
 | SETTINGS-IME-TERM | stack_restore_rows.sh | 385 | asserting | - | TSET |
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 389 | manual | - | TSET |
 | SETTINGS-IME-TERM-VIS | stack_restore_rows.sh | 391 | manual | - | TSET |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 591 | manual | - | PR |
-| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 593 | asserting | - | PR |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 639 | manual | - | PR |
+| SETTINGS-PANEL-OPEN | stack_restore_rows.sh | 641 | asserting | - | PR |
 | SH-1-key | split_rows.sh | 339 | manual | - | - |
 | SH-1-ssh | split_rows.sh | 336 | asserting | - | - |
 | SH-2 | split_rows.sh | 333 | asserting | - | - |

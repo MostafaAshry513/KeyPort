@@ -508,8 +508,35 @@ res SETTINGS-FOCUS-RESTORE-CTL "the SETTINGS-FOCUS-TREE and SETTINGS-FOCUS-PANEL
 
 # SETTINGS-FOCUS-NOKB: the same close with the KEYBOARD ALREADY DOWN when Settings opened. The fix owner's trace found a
 # second half to the defect here: with imeWasUp false, onDispose restored nothing at all - no state, no focus - and keys
-# landed on the window root. So the assertion is that the prior owner is restored rather than nothing, read from the app's
-# own "settings-return" line (imeWasUp=false, keyboardUp=false), not from the keyboard state alone.
+# landed on the window root.
+# THE TYPING LEG ASKED FOR SOMETHING NEITHER A USER NOR THE INSTRUMENT CAN DO. On the fixed tree (run 48492835670, 4dfc7b1)
+# the app's own line read "prevFocus=TERMINAL restored=TERMINAL imeWasUp=false keyboardUp=false" - the restore the row
+# exists for, correct - and the row still red'd, because it typed into a terminal with no keyboard up and the injected text
+# reached nothing. SETTINGS-IME-TERM is the control for that: with the IME up the same injected text reaches the shell and
+# writes its marker, so the instrument works and the difference is the keyboard, not the app. A row that can only go green
+# on a correct app by doing something the app was asked not to do is not measuring the app.
+# So the two legs are separate. The restore leg is the app's own line and stands on its own always. The typing leg runs
+# only with a keyboard up: when the close leaves it down, the row raises it by tapping the terminal's own bounds - the way
+# a person would - and types after that. A keyboard that will not come up is NO-SIGNAL naming the keyboard, never a FAIL.
+# 1 = the app's own line restores the terminal with the keyboard still down, 0 = it says otherwise, 2 = there is no
+# reading to judge (no line, or the terminal never owned input).
+sr_nokb_ok() { # $1 prevFocus, $2 restored, $3 imeWasUp, $4 keyboardUp
+  [ -n "${1:-}" ] || { echo 2; return; }
+  [ "$1" = TERMINAL ] || { echo 2; return; }
+  [ "${2:-}" = TERMINAL ] || { echo 0; return; }
+  [ "${3:-}" = false ] || { echo 0; return; }
+  [ "${4:-}" = false ] || { echo 0; return; }
+  echo 1
+}
+# 1 = the keyboard came up and the typed command reached the shell without reaching the document, 0 = it did not, 2 = the
+# keyboard never came up, so the typing leg could not run at all.
+sr_type_ok() { # $1 the IME after the raise (yes/no), $2 the marker file's contents, $3 what the command writes, $4 doc hits
+  [ "${1:-}" = yes ] || { echo 2; return; }
+  [ "${2:-}" = "${3:-}" ] || { echo 0; return; }
+  [ "${4:-0}" = 0 ] || { echo 0; return; }
+  echo 1
+}
+NMARK=nokb
 adb shell input keycombination $CTRL 68; sleep 3
 adb shell input tap 400 1300; sleep 1
 adb shell input keyevent 4; sleep 2; IMTN1=$(imeup && echo yes || echo no)   # the IMEDOWN row's own sequence: BACK hides the keyboard
@@ -524,30 +551,51 @@ NPREV=$(printf '%s' "$NLINE" | sed -n 's/.*prevFocus=\([A-Za-z]*\).*/\1/p')
 NREST=$(printf '%s' "$NLINE" | sed -n 's/.*restored=\([A-Za-z]*\).*/\1/p')
 NIMEW=$(printf '%s' "$NLINE" | sed -n 's/.*imeWasUp=\([a-z]*\).*/\1/p')
 NKB=$(printf '%s' "$NLINE" | sed -n 's/.*keyboardUp=\([a-z]*\).*/\1/p')
-txt "echo nokb > /sdcard/Download/kpnokb.txt"; sleep 1; key enter; sleep 2
-NMK=$(adb shell cat /sdcard/Download/kpnokb.txt 2>/dev/null | tr -d '\r')
+NROK=$(sr_nokb_ok "$NPREV" "$NREST" "$NIMEW" "$NKB")
+# The typing leg, on a keyboard the row raises itself. The tap is aimed at the pane's own bounds in the dump taken after
+# the close, not at a guessed coordinate: with the keyboard down the pane is taller than it is in every other row.
+NIMTR=no; NMK=""
+if [ "$NROK" = 1 ]; then
+  tapt nkesc 'class="app.keyport.ide.TerminalPane"' || true
+  NIMTR=$(imeup_wait)
+  if [ "$NIMTR" = yes ]; then
+    txt "echo $NMARK > /sdcard/Download/kpnokb.txt"; sleep 1; key enter; sleep 2
+    NMK=$(adb shell cat /sdcard/Download/kpnokb.txt 2>/dev/null | tr -d '\r')
+  fi
+fi
 adb shell input tap 400 600; sleep 1; ctrl s; sleep 2
-NZQ=$(adb shell grep -c nokb /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
-NEV="keyboard down after BACK: ${IMTN1:-none} (TerminalPane nodes ${NKBTP:-0}); Close settings nodes when asked for: ${NSET:-0}; after Esc: Close settings ${NESC:-0}, IME up ${NIMT:-none}; settings-return line: ${NLINE:-absent}; the command typed after Esc: marker file '${NMK:-absent}'; sp.py nokb lines ${NZQ:-0}"
+NZQ=$(adb shell grep -c "$NMARK" /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+NTYP=$(sr_type_ok "$NIMTR" "$NMK" "$NMARK" "$NZQ")
+NEV="keyboard down after BACK: ${IMTN1:-none} (TerminalPane nodes ${NKBTP:-0}); Close settings nodes when asked for: ${NSET:-0}; after Esc: Close settings ${NESC:-0}, IME up ${NIMT:-none}; settings-return line: ${NLINE:-absent}; keyboard raised by tapping the pane: ${NIMTR:-no}; the command typed after that: marker file '${NMK:-absent}'; sp.py ${NMARK} lines ${NZQ:-0}"
 NNOSIG=""
 [ -z "$DOCW" ] || NNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
 [ -z "$NNOSIG" ] && [ "${IMTN1:-yes}" != no ] && NNOSIG="the keyboard was still up after BACK (IME up: ${IMTN1:-none}), so this row never reached the no-keyboard case"
 [ -z "$NNOSIG" ] && [ "${NKBTP:-0}" -lt 1 ] && NNOSIG="the BACK that hid the keyboard also took the terminal pane off screen (no TerminalPane node in nkb.xml), so there was no prior owner to restore"
 [ -z "$NNOSIG" ] && [ "${NSET:-0}" -lt 1 ] && NNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${NSET:-0})"
 [ -z "$NNOSIG" ] && [ "${NESC:-0}" != 0 ] && NNOSIG="Esc did not close Settings (Close settings nodes still ${NESC} in nkesc.xml), so there was no close for this row to judge"
+[ -z "$NNOSIG" ] && [ "$NROK" = 2 ] && NNOSIG="there is no restore reading to judge: the app logged ${NLINE:-no settings-return line}, and prevFocus=${NPREV:-none} has to name the terminal for this row to have a subject"
 NBAD=""
-[ -n "$NLINE" ] || NBAD="the app logged no 'settings-return' line for this close, so it recorded no restore decision at all (that line lands with the focus fix)"
-[ -z "$NBAD" ] && [ "${NPREV:-none}" != TERMINAL ] && NBAD="the restore line names prevFocus=${NPREV:-none}, but the terminal owned input when Settings opened"
-[ -z "$NBAD" ] && [ "${NREST:-none}" != TERMINAL ] && NBAD="the restore line says restored=${NREST:-none}, so the prior owner was not restored"
-[ -z "$NBAD" ] && [ "${NIMEW:-none}" != false ] && NBAD="the restore line says imeWasUp=${NIMEW:-none}, but the keyboard was down when Settings opened"
-[ -z "$NBAD" ] && [ "${NKB:-none}" != false ] && NBAD="the restore line says keyboardUp=${NKB:-none}: the keyboard was down before Settings opened and must not be raised by closing it"
-[ -z "$NBAD" ] && [ "$NMK" != nokb ] && NBAD="the typed command never ran in the shell: the marker file reads '${NMK:-absent}' after Esc, so nothing owned the keyboard"
-[ -z "$NBAD" ] && [ "${NZQ:-0}" != 0 ] && NBAD="the characters went into the document: sp.py holds ${NZQ:-0} nokb line(s)"
+[ -z "$NNOSIG" ] && [ "$NROK" = 0 ] && [ "${NREST:-none}" != TERMINAL ] && NBAD="the restore line says restored=${NREST:-none}, so the prior owner was not restored (the defect this row exists for is restored=none)"
+[ -z "$NBAD" ] && [ -z "$NNOSIG" ] && [ "$NROK" = 0 ] && [ "${NIMEW:-none}" != false ] && NBAD="the restore line says imeWasUp=${NIMEW:-none}, but the keyboard was down when Settings opened"
+[ -z "$NBAD" ] && [ -z "$NNOSIG" ] && [ "$NROK" = 0 ] && [ "${NKB:-none}" != false ] && NBAD="the restore line says keyboardUp=${NKB:-none}: the keyboard was down before Settings opened and must not be raised by closing it"
+NTYBAD=""
+[ -z "$NBAD" ] && [ -z "$NNOSIG" ] && [ "$NTYP" = 0 ] && [ "${NMK:-}" != "$NMARK" ] && NTYBAD="the restore is right but the typing did not reach the terminal: with the keyboard up the marker file reads '${NMK:-absent}' after the command"
+[ -z "$NTYBAD" ] && [ -z "$NBAD" ] && [ -z "$NNOSIG" ] && [ "$NTYP" = 0 ] && [ "${NZQ:-0}" != 0 ] && NTYBAD="the restore is right but the characters went into the document: sp.py holds ${NZQ:-0} ${NMARK} line(s)"
 if [ -n "$NNOSIG" ]; then
-  resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false) and the typing reaches it" 0 "$NNOSIG; $NEV"
+  resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "$NNOSIG; $NEV"
+elif [ -n "$NBAD" ]; then
+  res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "$NBAD; $NEV"
+elif [ -n "$NTYBAD" ]; then
+  res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "$NTYBAD; $NEV"
+elif [ "$NTYP" = 2 ]; then
+  resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "the keyboard could not be raised after the close (IME up: ${NIMTR:-no} after tapping the terminal's own bounds in nkesc.xml), so the typing leg did not run; the restore leg passed on the app's own line; $NEV"
 else
-  res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false) and the typing reaches it" $([ -z "$NBAD" ] && echo 1 || echo 0) "$([ -n "$NBAD" ] && echo "$NBAD; ")${NEV}"
+  res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 1 "$NEV"
 fi
+# THE CONTROL FEEDS BOTH LEGS THE CASES THEY MUST REFUSE, including the two that made this row red on a correct app: the
+# restore line right and the typing still failing, and a keyboard that will not come up, which is NO-SIGNAL naming the
+# keyboard rather than a FAIL.
+res SETTINGS-FOCUS-NOKB-CTL "the SETTINGS-FOCUS-NOKB verdicts refuse a restore that went nowhere, a keyboard raised by the close, a restore with no typing behind it, and report nothing to judge without a restore line or without a keyboard that can be raised" $([ "$(sr_nokb_ok TERMINAL TERMINAL false false)" = 1 ] && [ "$(sr_nokb_ok TERMINAL none false false)" = 0 ] && [ "$(sr_nokb_ok TERMINAL TERMINAL true false)" = 0 ] && [ "$(sr_nokb_ok TERMINAL TERMINAL false true)" = 0 ] && [ "$(sr_nokb_ok EDITOR EDITOR false false)" = 2 ] && [ "$(sr_nokb_ok '' '' '' '')" = 2 ] && [ "$(sr_type_ok yes nokb nokb 0)" = 1 ] && [ "$(sr_type_ok yes absent nokb 0)" = 0 ] && [ "$(sr_type_ok yes nokb nokb 1)" = 0 ] && [ "$(sr_type_ok no absent nokb 0)" = 2 ] && echo 1 || echo 0) "restored to the terminal with the keyboard down -> 1; restored=none -> 0; imeWasUp=true -> 0; keyboardUp=true -> 0; the terminal never owned input -> 2; no restore line -> 2; keyboard up and the marker written -> 1; restore right but no marker -> 0; restore right but the document took it -> 0; the keyboard never came up -> 2"
 
 # SETTINGS-PANEL-OPEN: the panel itself, from both entry paths. Every restore row above is NO-SIGNAL when the panel is
 # not in the dump, and nothing said whether the panel opens at all: run 48368408618 found 0 'Close settings' nodes from
