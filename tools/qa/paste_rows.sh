@@ -64,26 +64,46 @@ close_all_tabs() { # $1 = dump name to leave behind : press Ctrl+W until the str
   done
   printf '%s' "$n"; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
-ime_phrase() { # $1 = the logcat line this window starts at : what the keyboard was doing when the chord was pressed
-  # THE ROW NAMES ITS OWN CAUSE. Run 48431351208's doc-less paste produced nothing and the reason was the keyboard: a tap
-  # on the doc-less editor raised an IME with no input connection behind it, and the IME took the Ctrl+V before
-  # dispatchKeyEvent saw it. Nothing in the row said so; it took a read through a 5 MB logcat to find. The app logs every
-  # IME transition itself (MainActivity.kt:1186, "settings-ime dispatch imeShown="), and the platform's ImeTracker logs
-  # onShown/onHide into the same stream, so the window this row already reads carries the answer and this puts it in the
-  # evidence cell instead of leaving the next reader to infer it.
-  local w disp shown hidden last wl
-  w=$(tail -n +$(( ${1:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null)
-  disp=$(printf '%s\n' "$w" | grep -o 'settings-ime dispatch imeShown=[a-z]*' | tail -1 | sed 's/.*imeShown=//')
-  shown=$(printf '%s\n' "$w" | grep -c 'ImeTracker.*onShown' || true)
-  hidden=$(printf '%s\n' "$w" | grep -c 'ImeTracker.*onHide' || true)
-  last=$(printf '%s\n' "$w" | grep -E 'settings-ime|ImeTracker' | tail -1 | tr -s ' ' | cut -c1-150)
-  if [ -n "$disp" ]; then
-    printf 'the app logged imeShown=%s, ImeTracker onShown x%s onHide x%s, last IME line %s' "$disp" "${shown:-0}" "${hidden:-0}" "'${last:-none}'"
-  elif [ "${shown:-0}" -gt 0 ] || [ "${hidden:-0}" -gt 0 ]; then
-    printf 'no settings-ime transition in the window but ImeTracker onShown x%s onHide x%s, last IME line %s' "$shown" "$hidden" "'${last:-none}'"
+ime_phrase() { # $1 = the device timestamp the window starts at, taken before the tap; $2 = the per-arm file's line count at the same moment
+  # THE ROW NAMES ITS OWN CAUSE, AND THE WINDOW HAS TO PROVE IT COVERS THE INTERVAL. Run 48436154684 printed "no
+  # settings-ime or ImeTracker line in the window" while that same arm's logcat carried, inside the interval, "ImeTracker:
+  # app.keyport.ide: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT", "KeyPort: settings-ime dispatch imeShown=true" and
+  # "onShown": the keyboard went up on the tap, the chord died in it, and the row told the reader the opposite. The cause
+  # was the window, not the app: `adb logcat` writing into a redirected file goes through a block buffer, so the file lags
+  # the device, and a window read in the same breath as the key is missing lines that arrived a moment before. So the
+  # window is cut from the DEVICE's own buffer by timestamp (ime-device-window.txt, written into the artifact beside this
+  # sentence), and the per-arm file is read only to say when the two disagree.
+  local devfile="$OUT/ime-device-window.txt" dev f disp shown hidden kp last dl fd fdisp trunc
+  if [ -z "${1:-}" ]; then
+    printf 'no timestamp could be taken from the device log before the tap, so this row cannot say what the keyboard was doing'
+    return
+  fi
+  # AND THE WINDOW SAYS WHETHER IT COVERS THE INTERVAL AT ALL. The dump is the buffer's tail, so if its first line is already
+  # later than the mark, the tap is outside it and the sentence must not read as a complete window.
+  trunc=$(awk -v t="$1" 'NR==1{print (substr($0,1,18) > t) ? "truncated" : "full"; exit}' "$devfile" 2>/dev/null)
+  [ "$trunc" = truncated ] && trunc="the device buffer tail begins after the mark, so this window may be truncated; " || trunc=""
+  dev=$(awk -v t="$1" 'substr($0,1,18) > t' "$devfile" 2>/dev/null)
+  f=$(tail -n +$(( ${2:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null)
+  disp=$(printf '%s\n' "$dev" | grep -o 'settings-ime dispatch imeShown=[a-z]*' | tail -1 | sed 's/.*imeShown=//')
+  shown=$(printf '%s\n' "$dev" | grep -c 'ImeTracker.*onShown' || true)
+  hidden=$(printf '%s\n' "$dev" | grep -c 'ImeTracker.*onHide' || true)
+  kp=$(printf '%s\n' "$dev" | grep -c 'KeyPort' || true)
+  # THE LAST IME LINE, NOT THE LAST LINE MENTIONING THE APP: the witness is what the keyboard did, so a later ordinary
+  # KeyPort line (a paste note, a lint tick) must not stand in for it.
+  last=$(printf '%s\n' "$dev" | grep -E 'settings-ime|ImeTracker' | tail -1 | tr -s ' ' | cut -c1-150)
+  dl=$(printf '%s\n' "$dev" | grep -c . || true)
+  fd=$(printf '%s\n' "$f" | grep -cE 'ImeTracker|settings-ime' || true)
+  fdisp=$(printf '%s\n' "$f" | grep -o 'settings-ime dispatch imeShown=[a-z]*' | tail -1 | sed 's/.*imeShown=//')
+  if [ -n "$disp" ] || [ "${shown:-0}" -gt 0 ] || [ "${hidden:-0}" -gt 0 ]; then
+    printf '%sthe device log from the tap to the key carries imeShown=%s, ImeTracker onShown x%s onHide x%s, KeyPort lines x%s, last IME line %s' "$trunc" "${disp:-unlogged}" "${shown:-0}" "${hidden:-0}" "${kp:-0}" "'${last:-none}'"
+    [ "${fd:-0}" -eq 0 ] && printf ' (the per-arm logcat file had not flushed these lines when the row read it - it is the same stream written through a buffer - so this reading is the device window in ime-device-window.txt)'
+  elif [ "${fd:-0}" -gt 0 ]; then
+    # THE WINDOW IS INCOMPLETE, AND THE ROW SAYS SO INSTEAD OF ASSERTING QUIET. The device window is empty of IME lines
+    # while the file has some in the same interval: the two readings disagree, so neither is a statement about the
+    # keyboard and the row must not turn it into one.
+    printf '%sthe window is incomplete and this row cannot say what the keyboard was doing: the device window holds no KeyPort or ImeTracker line after %s (%s line(s), last %s) while the per-arm logcat file holds %s IME line(s) in the same interval (its last imeShown=%s)' "$trunc" "$1" "${dl:-0}" "'$(printf '%s\n' "$dev" | grep . | tail -1 | tr -s ' ' | cut -c1-120)'" "$fd" "${fdisp:-unlogged}"
   else
-    wl=$(printf '%s\n' "$w" | grep . | tail -1 | tr -s ' ' | cut -c1-150)
-    printf 'no settings-ime or ImeTracker line in the window, so the keyboard neither changed nor was tracked between the tap and the key (last line of the window %s)' "'${wl:-none}'"
+    printf '%sno KeyPort or ImeTracker line in the device window between the tap and the key (%s line(s) after %s, last %s), and the per-arm file has none in the same interval either, so the keyboard neither changed nor was tracked' "$trunc" "${dl:-0}" "$1" "'$(printf '%s\n' "$dev" | grep . | tail -1 | tr -s ' ' | cut -c1-120)'"
   fi
 }
 editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
@@ -171,15 +191,19 @@ else
       else
         # The fix takes its doc-less branch only while the editor holds focus, so the row puts focus there and then
         # re-reads the tab strip: a tap that opened a tab would make the paste an ordinary one.
-        # The window this row reads for the keyboard starts at the focus tap: the tap is what used to raise the IME, and
-        # the chord that dies in it comes a second later.
+        # THE MARK IS TAKEN BEFORE THE TAP, IN BOTH STREAMS. The tap is what raises the keyboard and the chord that dies in
+        # it comes a second later, so the window has to start before the tap, not at it: the device's own last timestamp is
+        # the mark the window is cut by, and the per-arm file's line count is kept beside it only so the two readings can be
+        # reconciled when they disagree.
         IMEMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null || echo 0)
+        IMETS=$(adb logcat -d -v threadtime -t 1 2>/dev/null | tail -1 | cut -c1-18)
         adb shell input tap 400 600; sleep 1; dump s01f >/dev/null; NTF=$(texts s01f | grep -ci untitled)
         if [ "${NTF:-0}" -ne 0 ]; then
           resn F01-LASTTAB-PASTE "$F01P" "the focus tap opened ${NTF:-?} untitled tab node(s) (s01f), so the paste would not have been made in a doc-less editor"
         else
           ctrl v; sleep 2; dump s01 >/dev/null; NT9C=$(texts s01 | grep -ci untitled); BUF9C=$(editor_text s01); shot 01-paste-after
-          IMEW=$(ime_phrase "$IMEMARK")
+          adb logcat -d -v threadtime -t 3000 > "$OUT/ime-device-window.txt" 2>/dev/null || true
+          IMEW=$(ime_phrase "$IMETS" "$IMEMARK")
           res F01-LASTTAB-PASTE "$F01P" $(f01_paste_ok "$NT9C" "$BUF9C" "$FTOK") "clipboard proved by a delete-then-paste in the tab (Ctrl+A, Ctrl+C, Backspace left the buffer empty and Ctrl+V put '$BUFCLIP' back, s01c); Ctrl+W then left 0 untitled tabs and an empty buffer (s01pre); the focus tap left 0 (s01f); keyboard at the Ctrl+V: $IMEW; Ctrl+V then left untitled tab nodes ${NT9C:-?} and the buffer '$BUF9C' (s01, token '$FTOK'); status '$(status s01)'"
         fi
       fi
