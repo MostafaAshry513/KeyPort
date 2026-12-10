@@ -16,6 +16,13 @@ WHY THIS EXISTS
   `;` chain, an `if ...; then`, a `for ...; do` or an env assignment is checked the same way. Before that, about a
   hundred sites in this tree were invisible to the checker, including all five resnc/resq calls.
 
+  THE COUNT IS CHECKED BOTH WAYS. A call that drops an argument writes a blank or shifted slot; a call that passes one
+  the emitter does not read has it silently discarded by the shell, so whatever it carried never reaches the row. Five
+  sites in this tree were over their emitter's arity, and two of them were the NO-SIGNAL calls for F09-GREP-ROW and
+  F09-FROM-TREE, which passed "0" in an ok slot their resn does not have: a NO-SIGNAL there would have printed
+  "NO-SIGNAL: 0" with the reason gone. They are fixed in the patch that added the check, so the rule starts green on
+  the tree it lands on, and the self-test drives an over-long call red.
+
 WHAT IT CATCHES BESIDES THE COUNT
   A call that passes the right COUNT with the ok flag in the feature slot. Patch 23 made exactly that call -
   `resm BRACKET-JUMP-CHANNEL 1 "<feature>" "<evidence>"` - and would have shipped "| BRACKET-JUMP-CHANNEL | 1 | MANUAL |"
@@ -136,6 +143,11 @@ def split_args(text):
             if c == "(":
                 stack[-1] = ("paren", top[1] + 1); push(c); i += 1; continue
             if c == ")":
+                # A case pattern's `)` is not the end of the substitution: $(case "$FS" in "Ln 2,"*) echo 1;; esac)
+                # closes at esac, and reading the `*)` as the close cut the call in two and counted `echo 1` as two
+                # more arguments - which the over-long rule then reported against two rows that pass their arity.
+                if i and text[i - 1] in "*?":
+                    push(c); i += 1; continue
                 if top[1] == 1:
                     stack.pop()
                 else:
@@ -256,7 +268,7 @@ def _segments(text):
 
 
 def scan(root):
-    defects, flags, rows = [], [], []
+    defects, flags, rows, extra = [], [], [], []
     for path in scripts(root):
         try:
             src = open(path, errors="ignore").read()
@@ -270,17 +282,20 @@ def scan(root):
             if want is not None and argc < want:
                 defects.append((os.path.relpath(path, root), line, name, argc, want, row_id))
                 continue      # a short call is already red; its slots are not where they look
+            if want is not None and argc > want:
+                extra.append((os.path.relpath(path, root), line, name, argc, want, row_id))
+                continue      # an over-long call is red too, and its slots are not where they look
             fs = slot.get(name)
             if fs and fs <= len(args) and is_bare_flag(args[fs - 1]):
                 flags.append((os.path.relpath(path, root), line, name, fs, args[fs - 1], row_id))
-    return rows, defects, flags
+    return rows, defects, flags, extra
 
 
 def main(argv):
     if "--self-test" in argv:
         return self_test()
     root = os.path.dirname(HERE)
-    rows, defects, flags = scan(root)
+    rows, defects, flags, extra = scan(root)
     if "--list" in argv:
         for path, line, name, argc, want, row_id in rows:
             print("%s:%d %s %s argc=%s arity=%s" % (path, line, name, row_id, argc, want))
@@ -290,17 +305,23 @@ def main(argv):
         print("::error file=%s,line=%d::%s is called for row %s with %d argument(s) and reads %d - the missing one "
               "expands to the empty string and the row writes a blank slot" % (path, line, name, row_id, argc, want))
         bad += 1
+    for path, line, name, argc, want, row_id in extra:
+        print("::error file=%s,line=%d::%s is called for row %s with %d argument(s) and its own definition reads %d - "
+              "the shell drops the extra one, so whatever it carried never reaches the row"
+              % (path, line, name, row_id, argc, want))
+        bad += 1
     for path, line, name, fs, val, row_id in flags:
         print("::error file=%s,line=%d::%s is called for row %s with %s in argument %d, which its own row prints in the "
               "Feature column - the feature text is in another slot and the ledger would carry the ok flag as the "
               "feature" % (path, line, name, row_id, val, fs))
         bad += 1
     if bad:
-        print("emitter args: %d call site(s) wrong - %d short of their emitter's arity, %d with the ok flag in the "
-              "feature slot" % (bad, len(defects), len(flags)))
+        print("emitter args: %d call site(s) wrong - %d short of their emitter's arity, %d with more arguments than "
+              "their emitter reads, %d with the ok flag in the feature slot"
+              % (bad, len(defects), len(extra), len(flags)))
         return 1
-    print("emitter args: %d call site(s) over %d script(s), every one passing its emitter's argument count and a "
-          "feature in the feature slot" % (len(rows), len({r[0] for r in rows})))
+    print("emitter args: %d call site(s) over %d script(s), every one passing exactly its emitter's argument count "
+          "and a feature in the feature slot" % (len(rows), len({r[0] for r in rows})))
     return 0
 
 
@@ -418,6 +439,29 @@ printf 'note: ; res FAKE "not a call" 1 "no"\n'
         ok = False
     else:
         print("PASS a short call after a && is red, so the wider scan finds defects and not only sites")
+    # TOO MANY IS A DEFECT THE COUNT COULD NOT SEE. A three-argument resn called with four drops its reason and writes
+    # the literal it was handed instead: run_f01_f22.sh's F09-GREP-ROW and F09-FROM-TREE pass "0" in an ok slot their
+    # resn does not have, so a NO-SIGNAL there would read "NO-SIGNAL: 0" with the reason gone. Nothing in the tree was
+    # over its arity when this case was added, so the two sites are fixed in the same patch and this sample is what
+    # keeps the case red if one comes back.
+    sample4 = """res() { # id feature ok evidence
+  echo "| $1 | $2 | $3 | $4 |"
+}
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |"; }
+res OVER-OK "exactly four arguments" 1 "evidence"
+resn OVER-OK-N "exactly three arguments" "why it measured nothing"
+res OVER-LONG "five arguments" 1 "evidence" "a fifth"
+resn OVER-LONG-N "four arguments to a three-argument resn" 0 "why it measured nothing"
+"""
+    rows4 = call_sites(sample4)
+    arity4 = {name: arity_of(sample4, name) for name in EMITTERS}
+    over4 = {r[3] for r in rows4 if arity4[r[1]] is not None and r[2] > arity4[r[1]]}
+    want4 = {"OVER-LONG", "OVER-LONG-N"}
+    if over4 != want4:
+        print("FAIL over-long calls: expected %s red, got %s" % (sorted(want4), sorted(over4)))
+        ok = False
+    else:
+        print("PASS a call with more arguments than its emitter reads is red, and one with exactly its arity is not")
     return 0 if ok else 1
 
 
