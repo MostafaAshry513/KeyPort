@@ -322,30 +322,67 @@ else
   res ASP-FILE "saved sp.py holds one A.mro|A.one line per commit (lines=$PYN, expect 4: WARMUP + IMEUP-EOF + IMEUP-MID + IMEDOWN)" $([ "$PYN" = 4 ] && echo 1 || echo 0) "tail of sp.py"
 fi
 
-# SETTINGS-IME-TERM (QA pre-review of ime-restore2): the TERMINAL owns focus with the IME up -> Settings -> Esc:
-# the keyboard is restored to the TERMINAL, so typing lands in it and NOT in the open file.
+# SETTINGS-IME-TERM: the TERMINAL owns focus with the IME up -> Settings -> Esc: the terminal owns input again, the typed
+# command runs in the shell, and the open file does not receive it.
+#
+# EACH LEG IS READ WHERE THE FACT LIVES, NOT FROM A PROXY. This row used to gate on the editor's status line, which is a
+# proxy for "the editor got nothing" and says nothing about whether the SHELL got the characters - the actual claim. Run
+# 48474482215 (eb7856c) reds the old row on that proxy while its frames show the real shape: no focus border on the pane,
+# the IME's return key turned into a checkmark (IME_ACTION_DONE), zero "term: dropped" lines, sp.py with 0 zqx, and the
+# next Ctrl+` re-opening the pane instead of closing it. The characters reached neither the shell nor the document.
+#   leg 1  the terminal had the IME up before Settings opened                     (imeup)
+#   leg 2  Settings opened                                                       (Close settings nodes)
+#   leg 3  Esc closed it                                                         (dump tiaEsc, taken between Esc and the typing)
+#   leg 4  the pane is still on screen                                           (dump tiaEsc)
+#   leg 5  the app re-claimed input for the terminal after Esc                    (the 'term: handoff start' marker and the pane's 'term: focus ok' line, both counted only after Esc)
+#   leg 6  the shell received the command: the file the typed command writes      (read back over adb)
+#   leg 7  the document did not: sp.py holds no zqx                               (grep on the device)
+# LEG 5 IS READ FROM THE APP'S OWN FOCUS LOG. goFocus(Focus.TERMINAL) logs "term: handoff start" (MainActivity.kt:2519)
+# and the pane logs "term: focus ok after=" when it actually claims input (TerminalPane.kt:129), so a tree that re-claims
+# focus has both lines between Esc and the next chord, and a tree that drops it has neither - run 48474482215 had exactly
+# two handoff markers in the whole arm, at its two Ctrl+` presses, and none between Esc and the second chord.
 ST0=$(stlnr tia0)                                                       # editor status BEFORE the terminal opens (the terminal panel hides the status bar)
 adb shell input keycombination $CTRL 68; sleep 3                       # Ctrl+` opens/focuses the terminal
 adb shell input tap 400 1300; sleep 2; IMT0=$(imeup_wait); shot term-ime-before
+adb shell rm -f /sdcard/Download/kpzqx.txt                             # the marker file must not survive from an earlier run
+LOG0=$(wc -l < "$OUT/logcat-full.txt")                                 # the log position before Settings opens: every focus line below is read after it
 # THE RAIL ICON IS FOUND IN THE DUMP, NOT GUESSED. This was `input tap 60 915`, one run's pixel: a tap that misses
 # leaves the terminal focused and the panel unopened, and everything after it measures a Settings panel that was never
 # there. The palette is tried first - TERMCHORD-P proves in this same run that the chord opens it from the terminal
 # without leaking into the shell - and the rail is the fallback, matched by its own label.
 palcmd "Settings: Open Settings"; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml)
 if [ "${TSET:-0}" -lt 1 ]; then tapt rs '(?i)settings'; sleep 3; texts tis >/dev/null; TSET=$(grep -c 'Close settings' $OUT/tis.xml); fi
+SFOC=$(grep 'settings-ime keyboardUp=' "$OUT/logcat-full.txt" | tail -1 | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 shot term-ime-settings
-adb shell input keyevent 111; sleep 1; IMT1=$(imeup_wait)
-txt "zqx"; sleep 1.5; shot term-ime-after
-adb shell input keycombination $CTRL 68; sleep 2                       # back to the editor
+LOGESC=$(wc -l < "$OUT/logcat-full.txt")                               # the log position at Esc: leg 5 counts only lines after it
+adb shell input keyevent 111; sleep 1; texts tiaEsc >/dev/null         # THE DUMP BETWEEN ESC AND THE TYPING
+TESC=$(grep -c 'Close settings' "$OUT/tiaEsc.xml"); TPESC=$(grep -c 'class="app.keyport.ide.TerminalPane"' "$OUT/tiaEsc.xml"); IMT1=$(imeup_wait)
+txt "echo zqx > /sdcard/Download/kpzqx.txt"; sleep 1; key enter; sleep 2
+texts tiaType >/dev/null; TQT=$(grep -c 'zqx' "$OUT/tiaType.xml"); shot term-ime-after
+MK=$(adb shell cat /sdcard/Download/kpzqx.txt 2>/dev/null | tr -d '\r')
+HS=$(awk -v n="$LOGESC" 'NR>n && /term: handoff start/' "$OUT/logcat-full.txt" | wc -l)
+FOK=$(awk -v n="$LOGESC" 'NR>n && /term: focus ok after=/' "$OUT/logcat-full.txt" | wc -l)
+FIRSTIN=$(awk -v n="$LOGESC" 'NR>n && /term: first input/' "$OUT/logcat-full.txt" | wc -l)
+DROP=$(awk -v n="$LOGESC" 'NR>n && /term: dropped/' "$OUT/logcat-full.txt" | wc -l)
+adb shell input keycombination $CTRL 68; sleep 2                       # back to the editor (on the unfixed tree this RE-OPENS the pane: focus was not TERMINAL)
 ST1=$(stlnr tia1)
 adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
 ZQ=$(adb shell grep -c zqx /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+BADSET=""
+[ "$IMT0" = yes ] || BADSET="the terminal did not have the IME up before Settings opened (IME up: ${IMT0:-none})"
+[ -z "$BADSET" ] && [ "${TESC:-0}" != 0 ] && BADSET="Esc did not close Settings (Close settings nodes still ${TESC} in tiaEsc.xml)"
+[ -z "$BADSET" ] && [ "${TPESC:-0}" -lt 1 ] && BADSET="no TerminalPane node in tiaEsc.xml after Esc, so there was no pane on screen to type into"
+[ -z "$BADSET" ] && [ "${HS:-0}" -lt 1 ] && BADSET="the app never re-claimed input for the terminal after Esc: 0 'term: handoff start' markers and ${FOK:-0} 'term: focus ok' lines since Esc (focus was ${SFOC:-unread} when Settings opened), so nothing owned the keyboard and the command that followed ran nowhere"
+[ -z "$BADSET" ] && [ "${FOK:-0}" -lt 1 ] && BADSET="focus was handed back ('term: handoff start' ${HS:-0}) but the pane never claimed it: 0 'term: focus ok' lines since Esc"
+[ -z "$BADSET" ] && [ "$MK" != zqx ] && BADSET="the typed command never ran in the shell: the marker file reads '${MK:-absent}' after Esc, with ${FIRSTIN:-0} 'term: first input' and ${DROP:-0} 'term: dropped' line(s) since Esc"
+[ -z "$BADSET" ] && [ "${ZQ:-0}" != 0 ] && BADSET="the characters went into the document instead: sp.py holds ${ZQ:-0} zqx line(s)"
+LEGEV="IME up before Settings: ${IMT0:-none}; Close settings nodes when it was asked for: ${TSET:-0}; after Esc (tiaEsc.xml, taken before anything was typed): Close settings ${TESC:-0}, TerminalPane nodes ${TPESC:-0}, IME up ${IMT1:-none}; the command 'echo zqx > /sdcard/Download/kpzqx.txt' typed after Esc: marker file '${MK:-absent}', zqx nodes in the pane's dump ${TQT:-0}; app log since Esc: 'term: handoff start' ${HS:-0}, 'term: focus ok' ${FOK:-0}, 'term: first input' ${FIRSTIN:-0}, 'term: dropped' ${DROP:-0} (focus was ${SFOC:-unread} when Settings opened); sp.py zqx lines ${ZQ:-0}; editor status ${ST0:-none} -> ${ST1:-none} (recorded, not gated: the pane covers the status line)"
 if [ -n "$DOCW" ]; then
-  resn SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings opened (Close settings nodes: $TSET, expect 1+) -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0)" 0 "the fixture never got sp.py in front ($DOCW), so the editor half of this row measured nothing; terminal IME before: $IMT0, after: $IMT1, zqx lines in sp.py: ${ZQ:-0}"
-elif [ -z "${TSET:-}" ] || [ "${TSET:-0}" -lt 1 ]; then
-  resn SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings opened (Close settings nodes: $TSET, expect 1+) -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0)" 0 "the Settings panel was not in the dump after it was asked for (Close settings nodes: ${TSET:-none}), so there was no panel to close and no restore to measure; terminal IME before: $IMT0, after: $IMT1; dump: $(dump_reason)"
+  resn SETTINGS-IME-TERM "terminal focused with the IME up -> Settings -> Esc: the terminal owns input again (the app's own focus log), the typed command runs in the shell (marker file), and the document does not receive it" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; $LEGEV"
+elif [ "${TSET:-0}" -lt 1 ]; then
+  resn SETTINGS-IME-TERM "terminal focused with the IME up -> Settings -> Esc: the terminal owns input again (the app's own focus log), the typed command runs in the shell (marker file), and the document does not receive it" 0 "the Settings panel was not in the dump after it was asked for (Close settings nodes: ${TSET:-none}), so there was no panel to close and no restore to measure; IME up before: ${IMT0:-none}"
 else
-  res SETTINGS-IME-TERM "terminal focused, IME up ($IMT0, expect yes) -> Settings opened (Close settings nodes: $TSET, expect 1+) -> Esc: keyboard restored ($IMT1, expect yes); typed zqx: editor status unchanged ('$ST0' -> '$ST1', expect equal and non-empty), saved-file zqx lines=${ZQ:-0} (expect 0)" $([ "$IMT0" = yes ] && [ "$IMT1" = yes ] && [ "${TSET:-0}" -ge 1 ] && [ -n "$ST0" ] && [ "$ST0" = "$ST1" ] && [ "${ZQ:-0}" = 0 ] && echo 1 || echo 0) "see term-ime-before.png term-ime-after.png (the frame is judged in SETTINGS-IME-TERM-VIS)"
+  res SETTINGS-IME-TERM "terminal focused with the IME up -> Settings -> Esc: the terminal owns input again (the app's own focus log), the typed command runs in the shell (marker file), and the document does not receive it" $([ -z "$BADSET" ] && echo 1 || echo 0) "$([ -n "$BADSET" ] && echo "$BADSET; ")${LEGEV}"
 fi
 # SETTINGS-IME-TERM-VIS: the frame half of SETTINGS-IME-TERM (the zqx echo is a picture, not a read).
 if [ -n "$DOCW" ]; then
