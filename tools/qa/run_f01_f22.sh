@@ -743,28 +743,49 @@ else
   res F04-FIND-REQUERY "Ctrl+F on an open find bar selects its query: the next typing replaces it (second query 'kqtwo' in the bar $RQ2, first query 'kqone' still in it $RQA, expect 1 and 0; bar on screen $RQB2)" $([ "${RQ2:-0}" -ge 1 ] && [ "${RQA:-0}" = 0 ] && [ "${RQB2:-0}" -ge 1 ] && echo 1 || echo 0) "bar nodes after the second query: '${RQT:-none}'; first query present before the second chord: $RQ1; s04rq1.xml s04rq2.xml 06d-requery.png"
 fi
 
-# THE WITH-TAB TWINS OF F04-GOTO AND F04-FIND-REQUERY. Run 48301157742's F04DIAG lines show the two rows above type into a
-# window with NO document (openFind doc=null/null docs=0, branch=nodoc), where Ctrl+F wipes the typed text: a product
-# defect, so those two rows stay as they are and stay red until it is fixed. These twins open a tab first (Ctrl+N, the setup
-# F04-REPLACE-ALL already passes on) and ask the same two questions, so a red here is the feature and a green here with
-# the originals red is the nodoc branch alone.
+# F04-GOTO-TAB IS THE DOC-LESS ROW, AND F04-FIND-REQUERY-TAB IS THE WITH-TAB TWIN OF THE ROW ABOVE IT. Run 48301157742's
+# F04DIAG lines show a window with NO document (openFind doc=null/null docs=0, branch=nodoc) where Ctrl+F wipes the typed
+# text: a product defect. This row used to open a tab with Ctrl+N and ask F04-GOTO's question again, which made two rows
+# measure one thing; it now stays in the state the defect is in and asks the question that state can answer - the chord
+# must not eat the text the row typed, and must not open a tab behind it. It reds if that is what the build does, and a
+# red here is the defect named rather than hidden behind a row that would have passed. The claim holds whether or not the
+# start is doc-less, so the row keeps measuring if the doc-less start is ever fixed; the strip in the cell says which
+# state it ran in.
 # The verdicts are functions so the CTL rows can feed them evidence that is WRONG and require a 0: a check that returns 1
 # for the state it should reject cannot tell the states it is meant to tell apart.
-f4tab_goto_ok() { # $1 status after Ctrl+G 2, $2 status before it: moved to Ln 2 from somewhere else
-  [ "$1" != "$2" ] && printf '%s' "$1" | grep -qE '^Ln 2,' && echo 1 || echo 0; }
+f4nodoc_ok() { # $1 words in the buffer before the chord, $2 after it, $3 tab strip before, $4 after
+  # 1 = the typing survived Ctrl+F, the query, Esc and Ctrl+G 2, and the chord opened no tab behind it; 0 = it did not;
+  # 2 = fewer than two words were typed, so there is no text whose survival this row could judge
+  [ "${1:-0}" -ge 2 ] || { echo 2; return; }
+  [ "${2:-0}" -ge "${1:-0}" ] && [ "${3:-}" = "${4:-}" ] && echo 1 || echo 0; }
+f4tabs() { python3 - "$OUT/$1.xml" <<'PYX'
+import html,re,sys
+try: x=open(sys.argv[1],errors='ignore').read()
+except OSError: print('tabs=[]'); raise SystemExit(0)
+t=[]
+for m in re.finditer(r'<node\b[^>]*>',x):
+    s=m.group(0); tx=re.search(r'\btext="([^"]*)"',s); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(2))<250 and re.search(r'\.[A-Za-z0-9]+$|untitled|Untitled',v): t.append(v)
+print('tabs=['+'|'.join(t)+']')
+PYX
+}
 f4tab_requery_ok() { # $1 nodes holding the second query, $2 nodes holding the first, $3 bar visible
   [ "${1:-0}" -ge 1 ] && [ "${2:-0}" = 0 ] && [ "${3:-0}" -ge 1 ] && echo 1 || echo 0; }
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
+fresh; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
 texts s06tpre >/dev/null; TW=0; for w in alpha beta; do grep -q "$w" "$OUT/s06tpre.xml" && TW=$((TW+1)); done
-TPRE=$(status s06tpre)
+TPRE=$(status s06tpre); TSPRE=$(f4tabs s06tpre)
 if [ "$TW" -lt 2 ]; then
-  resn F04-GOTO-TAB "Ctrl+G jumps to line 2 (a tab opened with Ctrl+N first)" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so there was nothing to jump to"
+  resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so this row has no text whose survival it could judge"
 else
   ctrl f; sleep 1; txt "alpha"; sleep 1; key esc; sleep 1
-  ctrl g; txt "2"; key enter; sleep 2; shot 06t-goto-tab; TPOST=$(status s06t)
-  res F04-GOTO-TAB "Ctrl+G jumps to line 2 (a tab opened with Ctrl+N first)" $(f4tab_goto_ok "$TPOST" "$TPRE") "status before: '${TPRE:-none}', after Ctrl+F, the query, Esc and Ctrl+G 2: '${TPOST:-none}' (buffer words $TW of 2; s06tpre.xml s06t.xml 06t-goto-tab.png)"
+  ctrl g; txt "2"; key enter; sleep 2; shot 06t-goto-tab; texts s06t >/dev/null
+  TPOST=$(status s06t); TSPOST=$(f4tabs s06t)
+  TA=0; for w in alpha beta; do grep -q "$w" "$OUT/s06t.xml" && TA=$((TA+1)); done
+  res F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" $(f4nodoc_ok "$TW" "$TA" "$TSPRE" "$TSPOST") "words in the buffer before: $TW of 2, after Ctrl+F, the query, Esc and Ctrl+G 2: $TA of 2; tab strip before '$TSPRE', after '$TSPOST'; status before '${TPRE:-none}', after '${TPOST:-none}' (s06tpre.xml s06t.xml 06t-goto-tab.png)"
 fi
-res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a caret that did not move and a caret on the wrong line" $([ "$(f4tab_goto_ok 'Ln 3, Col 6' 'Ln 3, Col 6')" = 0 ] && [ "$(f4tab_goto_ok 'Ln 1, Col 1' 'Ln 3, Col 6')" = 0 ] && [ "$(f4tab_goto_ok 'Ln 2, Col 1' 'Ln 3, Col 6')" = 1 ] && echo 1 || echo 0) "unmoved Ln 3 -> 0, Ln 1 -> 0, Ln 2 from Ln 3 -> 1"
+res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a chord that ate a word and one that opened a tab, and passes text that survived with the strip unchanged" $([ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[]')" = 1 ] && [ "$(f4nodoc_ok 2 1 'tabs=[]' 'tabs=[]')" = 0 ] && [ "$(f4nodoc_ok 2 0 'tabs=[]' 'tabs=[]')" = 0 ] && [ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[untitled.txt]')" = 0 ] && [ "$(f4nodoc_ok 1 1 'tabs=[]' 'tabs=[]')" = 2 ] && [ "$(f4nodoc_ok 0 0 'tabs=[]' 'tabs=[]')" = 2 ] && echo 1 || echo 0) "survived with the strip unchanged -> 1; one word lost -> 0; both lost -> 0; the chord opened a tab -> 0; one word typed -> 2; nothing typed -> 2"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; sleep 1
 ctrl f; sleep 1; txt "kqone"; sleep 1; texts s04tq1 >/dev/null
 TQ1=$(grep -c 'kqone' "$OUT/s04tq1.xml"); TQB1=$(grep -c 'Enter next' "$OUT/s04tq1.xml")
