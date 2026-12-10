@@ -35,7 +35,15 @@ patch=${1:-}
 git rev-parse --git-dir >/dev/null 2>&1 || { echo "apply_patch: not in a worktree" >&2; exit 2; }
 [ -z "$(git status --porcelain)" ] || { echo "apply_patch: REFUSED - working tree is dirty; commit or stash first" >&2; exit 1; }
 base=$(git rev-parse HEAD)
-rollback() { git reset -q --hard "$base"; }
+# A ROLLBACK HAS TO LEAVE THE TREE AS IT FOUND IT, UNTRACKED FILES INCLUDED. "git reset --hard" does not remove a file
+# the patch created and never staged, so the first refused landing of 116b left tools/qa/lib/rows.inc.sh behind and the
+# next landing refused for a dirty tree - the refusal doing the damage it exists to prevent. The paths this patch touches
+# are removed if they are not in the index.
+rollback() { git reset -q --hard "$base"
+  if [ -n "${paths:-}" ]; then
+    for _p in $paths; do git ls-files --error-unmatch "$_p" >/dev/null 2>&1 || rm -f "$_p"; done
+  fi
+  return 0; }
 
 paths=$(grep -E '^\+\+\+ b/' "$patch" | sed 's|^+++ b/||' | sort -u)
 [ -n "$paths" ] || { echo "apply_patch: REFUSED - no file paths found in $patch" >&2; exit 1; }
