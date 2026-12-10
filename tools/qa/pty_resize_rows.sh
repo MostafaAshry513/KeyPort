@@ -84,9 +84,9 @@ for O in port land; do
   adb shell "input text 'echo%sfirst%s>%s/sdcard/Do'; input keyevent 4; sleep 0.3; input text 'wnload/rz.txt'; input keyevent 66"; D=$(imeup && echo up || echo down)
   F=""; for i in $(seq 1 20); do F=$(rd rz.txt); [ -n "$F" ] && break; sleep 0.5; done; shot RZ-$O
   if [ "$U" != up ]; then
-    resn RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard up, keyboard hidden mid-line (resize), the rest typed and Enter: one command ran and wrote its text" "the keyboard was not up before the line was typed (IME up: $U), so BACK resized nothing and the mid-line resize this row exists for never happened; rz.txt reads '${F:-absent}'. Timing-sensitive: open_ready raises the keyboard by tapping the pane, and a pool under load can leave that tap without effect"
+    resn RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard up, keyboard hidden mid-line (resize), the rest typed and Enter: one command ran and wrote its text" 0 "the keyboard was not up before the line was typed (IME up: $U), so BACK resized nothing and the mid-line resize this row exists for never happened; rz.txt reads '${F:-absent}'. Timing-sensitive: open_ready raises the keyboard by tapping the pane, and a pool under load can leave that tap without effect"
   elif [ "$D" = up ]; then
-    resn RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard up, keyboard hidden mid-line (resize), the rest typed and Enter: one command ran and wrote its text" "the keyboard was still up after BACK (IME up: $D), so the line was never resized mid-way and there is nothing to judge; rz.txt reads '${F:-absent}'. Timing-sensitive: a pool that swallows the BACK event makes this row unmeasurable, not red"
+    resn RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard up, keyboard hidden mid-line (resize), the rest typed and Enter: one command ran and wrote its text" 0 "the keyboard was still up after BACK (IME up: $D), so the line was never resized mid-way and there is nothing to judge; rz.txt reads '${F:-absent}'. Timing-sensitive: a pool that swallows the BACK event makes this row unmeasurable, not red"
   else
     res RESIZE-DURING-TYPING-$O "$O: half a line typed with the keyboard up, keyboard hidden mid-line (resize), the rest typed and Enter: one command ran and wrote its text ('${F:-nothing}', expect 'first'); keyboard up before ($U) and down after ($D), so the resize really happened. Timing-sensitive: rz.txt is polled for up to 10 s, so a slow pool reads as slow and not as a split line" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/rz.txt RZ-$O.png"
   fi
@@ -94,9 +94,9 @@ for O in port land; do
   # RESIZE-CAP: partial line, resize pending for more than 3 s with no Enter: the pane must converge (stty size follows the new, taller pane), app alive.
   open_ready $O; startlive
   if ! B=$(stable); then
-    resn RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): the PTY size read by a background loop that needs no typing shows more rows with the keyboard up, app alive" "the background loop never wrote a readable live.txt, so there was no size to read: the typing did not reach the shell or the loop died. Timing-sensitive: the loop writes every 0.3 s and this row waits for a stable read instead of taking one"
+    resn RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): the PTY size read by a background loop that needs no typing shows more rows with the keyboard up, app alive" 0 "the background loop never wrote a readable live.txt, so there was no size to read: the typing did not reach the shell or the loop died. Timing-sensitive: the loop writes every 0.3 s and this row waits for a stable read instead of taking one"
   elif ! hideime; then
-    resn RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): the PTY size read by a background loop that needs no typing shows more rows with the keyboard up, app alive" "$HIDE_WHY, so the pane was never asked to resize and the size it reports is the one it already had ('$B'); timing-sensitive: a pool that leaves the IME down makes this row unmeasurable, not red"
+    resn RESIZE-CAP-$O "$O: partial line + keyboard down, no Enter for 5 s (> 3 s cap): the PTY size read by a background loop that needs no typing shows more rows with the keyboard up, app alive" 0 "$HIDE_WHY, so the pane was never asked to resize and the size it reports is the one it already had ('$B'); timing-sensitive: a pool that leaves the IME down makes this row unmeasurable, not red"
   else
     txt "echo x"; sleep 5; A=$(stable); key enter; sleep 1; shot CAP-$O
     BR=${B%% *}; AR=${A%% *}
@@ -106,9 +106,9 @@ for O in port land; do
   # RESIZE-CONVERGE: clean line, keyboard up then down: stty size follows, columns unchanged, and it stays put.
   open_ready $O; startlive
   if ! B=$(stable); then
-    resn RESIZE-CONVERGE-$O "$O: clean line, keyboard up then down: the PTY size follows the taller pane, columns stay equal and it stays put" "the background loop never wrote a readable live.txt, so there was no size to read: the typing did not reach the shell or the loop died. Timing-sensitive: the loop writes every 0.3 s and this row waits for a stable read instead of taking one"
+    resn RESIZE-CONVERGE-$O "$O: clean line, keyboard up then down: the PTY size follows the taller pane, columns stay equal and it stays put" 0 "the background loop never wrote a readable live.txt, so there was no size to read: the typing did not reach the shell or the loop died. Timing-sensitive: the loop writes every 0.3 s and this row waits for a stable read instead of taking one"
   elif ! hideime; then
-    resn RESIZE-CONVERGE-$O "$O: clean line, keyboard up then down: the PTY size follows the taller pane, columns stay equal and it stays put" "$HIDE_WHY, so the pane was never asked to resize and there is nothing to follow ('$B'); timing-sensitive: a pool that leaves the IME down makes this row unmeasurable, not red"
+    resn RESIZE-CONVERGE-$O "$O: clean line, keyboard up then down: the PTY size follows the taller pane, columns stay equal and it stays put" 0 "$HIDE_WHY, so the pane was never asked to resize and there is nothing to follow ('$B'); timing-sensitive: a pool that leaves the IME down makes this row unmeasurable, not red"
   else
     A=$(wait_change "$B"); WC=$?
     if [ "$WC" != 0 ]; then
