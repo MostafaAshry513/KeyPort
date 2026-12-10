@@ -70,11 +70,11 @@ when it is stale.
 | ALL | run_f01_f22.sh | 2214 | asserting | - | ANRN |
 | ALL | run_f01_f22.sh | 2216 | asserting | - | ANRN |
 | ALL | run_f01_f22.sh | 2218 | asserting | - | ANRN |
-| ANR-REPLAY | run_f01_f22.sh | 2373 | asserting | - | ANR_C |
-| ANR-REPLAY | run_f01_f22.sh | 2375 | asserting | - | INJS |
-| ANR-REPLAY | run_f01_f22.sh | 2377 | manual | - | INJS |
-| ANR-SAMPLE | run_f01_f22.sh | 2387 | manual | - | INJS |
-| ANR-SAMPLE | run_f01_f22.sh | 2389 | asserting | - | ANR_C |
+| ANR-REPLAY | run_f01_f22.sh | 2388 | asserting | - | ANR_C |
+| ANR-REPLAY | run_f01_f22.sh | 2390 | asserting | - | INJS |
+| ANR-REPLAY | run_f01_f22.sh | 2392 | manual | - | INJS |
+| ANR-SAMPLE | run_f01_f22.sh | 2402 | manual | - | INJS |
+| ANR-SAMPLE | run_f01_f22.sh | 2404 | asserting | - | ANR_C |
 | ANR-TRACE | run_f01_f22.sh | 317 | asserting | - | - |
 | ANR-TRACE | run_f01_f22.sh | 327 | asserting | - | ANR_TRACE_N |
 | ANR-TRACE | run_f01_f22.sh | 329 | asserting | - | ANR_TRACE_N |
