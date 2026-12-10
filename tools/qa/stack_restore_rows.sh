@@ -103,17 +103,44 @@ dismiss_welcome() { # $1 = dump name
   done
   return 0
 }
-adb shell am force-stop com.google.android.documentsui; fresh clear
+# A FOREIGN WINDOW IN FRONT IS NOT A FIXTURE. On the multi-script arm (run 48453805820, kp-qa-wire2 a3022c9) the doc gate
+# below read com.android.settings as the window in front: sp.py had never become the active tab, so six IME rows reported
+# NO-SIGNAL with the same sentence and ASP-FILE read 0 of its 4 commits. Nothing here had ever cleared a window another
+# script left behind, and nothing proved KeyPort was the window in front before the rows typed into it.
+front_pkg() { adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | grep -o '[a-zA-Z0-9_.]*/[a-zA-Z0-9_.$]*' | cut -d/ -f1; }
+front_clear() { # force-stop the window in front unless it is this app or a launcher; echoes the package it cleared
+  local p; p=$(front_pkg)
+  case "$p" in
+    ""|"$PKG"|com.android.systemui|*launcher*) echo ""; return 0;;
+  esac
+  adb shell am force-stop "$p" >/dev/null 2>&1; echo "$p"
+}
+adb shell am force-stop com.google.android.documentsui
+FOREIGN=$(front_clear); [ -n "$FOREIGN" ] && adb shell am force-stop "$FOREIGN" >/dev/null 2>&1
+fresh clear
 # THE WELCOME TAB IS DISMISSED BEFORE THE FOLDER IS PICKED. Run 48368408618 never did: the overlay swallowed the
 # folder-picker taps so sp.py never opened, and the first row's Ctrl+S went to the still-active Welcome tab and opened
 # the system Save dialog - kis.xml, kisp.xml and tis.xml are all com.google.android.documentsui with "Welcome" in the
 # filename field - which then stayed in front for the rest of the run. Nine rows measured that dialog.
 dismiss_welcome s0w || true
-for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
-  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
+# THE APP HAS TO BE THE WINDOW IN FRONT BEFORE A CHORD IS SENT. A chord goes to whatever holds focus, so a fixture that
+# starts typing over another app's window measures that window. Two tries: prove it, and when the proof fails clear the
+# window in front, restart the app and prove it again. FRONTWHY carries what happened into the control row's evidence.
+FRONTWHY=""
+for f in 1 2; do
+  fg_wait "$PKG" >/dev/null && { FRONTWHY="KeyPort was the window in front before the folder was picked (try $f)"; break; }
+  FP=$(front_pkg); FGN=$(front_clear)
+  FRONTWHY="the window in front after start $f was ${FP:-unread}$([ -n "$FGN" ] && echo ", which the fixture force-stopped"), so the app was restarted"
+  fresh; sleep 2; dismiss_welcome s0w || true
 done
-tapt t '^ *sp.py$'; sleep 3; want_close
+open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.py open in the editor
+  for try in 1 2 3; do
+    cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
+  done
+  tapt t '^ *sp.py$'; sleep 3; want_close
+}
+open_doc
 # accept_settings_popup: ACCEPT-SETTINGS-POPUP gate for the Settings-kills-completion fix.
 # After a Settings visit the completion popup must still appear AND the keyboard restore must still work.
 # Asserted by an actual commit (Enter -> A.mro/A.one line, caret Col 6), frames as secondary evidence.
@@ -160,14 +187,30 @@ doc_gate() { # prints nothing when sp.py is the focused document, else the scree
 }
 adb shell input keycombination $CTRL 123; sleep 1; texts docchk >/dev/null   # MOVE_END: a one-line doc stays on line 1
 DOCW=$(doc_gate)
+# ONE RECOVERY, THEN THE ROW SAYS WHAT IT SAW. When the gate names another package in front, that window is cleared and
+# the document opened again: a foreign window is the fixture's problem, not the app's. A second failure stands as it is,
+# and the rows below are NO-SIGNAL with the screen named, never a verdict about the product.
+DOCFIX=""
+case "$DOCW" in
+  *"the screen in front is "*)
+    OTH=$(printf '%s' "$DOCW" | sed -n 's/.*the screen in front is \([^,]*\),.*/\1/p')
+    adb shell am force-stop "$OTH" >/dev/null 2>&1
+    DOCFIX="the first read found $OTH in front, so the fixture force-stopped it and opened sp.py again"
+    fresh; sleep 2; dismiss_welcome s0w || true; open_doc
+    adb shell input keycombination $CTRL 123; sleep 1; texts docchk >/dev/null
+    DOCW=$(doc_gate)
+    [ -n "$DOCW" ] && DOCW="$DOCFIX; then: $DOCW"
+  ;;
+esac
+FGP=$(front_pkg)
 # ASP-WARMUP: control - EOF popup+commit before any Settings visit
 type_dot; sleep 8; shot asp-warmup-before
 adb shell input keyevent 66; sleep 1.2; shot asp-warmup-after; LA=$(status awa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
 if [ -n "$DOCW" ]; then
-  resn ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; it read: see asp-warmup-before.png asp-warmup-after.png"
+  resn ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; window in front when it typed: ${FGP:-unread}${FOREIGN:+, after clearing $FOREIGN}; ${FRONTWHY}; it read: see asp-warmup-before.png asp-warmup-after.png"
 else
-  res ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" $(echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "see asp-warmup-before.png asp-warmup-after.png"
+  res ASP-WARMUP "control: A. -> wait -> Enter commits the first member (status '$LA', expect Col 6)" $(echo "$LA" | grep -q 'Col 6' && echo 1 || echo 0) "the fixture's own proof: window in front ${FGP:-unread}, the caret at $(stln docchk) on the 30-line sp.py, ${FRONTWHY}${FOREIGN:+; cleared $FOREIGN}${DOCFIX:+; $DOCFIX}; see asp-warmup-before.png asp-warmup-after.png"
 fi
 
 # ACCEPT-SETTINGS-POPUP-IMEUP: keyboard UP -> Settings -> Esc: keyboard RESTORED (the ime-restore2 fix) AND
