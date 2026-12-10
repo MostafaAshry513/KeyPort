@@ -439,13 +439,18 @@ def github_ledger(run, script, repo=None, token=None, timeout=60):
             raise LedgerUnavailable("the GitHub API could not be reached for %s (%s)" % (url.split("?")[0], e))
         return body if raw else json.loads(body.decode("utf-8"))
 
-    want = LEDGER_ARTIFACT % script
+    # THE ARTIFACT NAME FOLLOWS THE RUN THAT PRODUCED IT. The gate uploads results-<script>; a solo qa-multi run
+    # uploads multi-<script>, and every entry in the file today cites a solo run. Both hold results.md at the root,
+    # so the name is the only difference, and reading one name only reds every entry with "carries no artifact".
     listing = get("%s/repos/%s/actions/runs/%s/artifacts?per_page=100" % (GITHUB_API, repo, run))
-    arts = [a for a in (listing.get("artifacts") or []) if a.get("name") == want]
+    cand = [LEDGER_ARTIFACT % script, "multi-%s" % script]
+    arts = [a for a in (listing.get("artifacts") or []) if a.get("name") in cand]
+    arts.sort(key=lambda a: cand.index(a.get("name")))
     if not arts:
         names = ", ".join(sorted(a.get("name", "?") for a in (listing.get("artifacts") or []))) or "none"
-        raise LedgerUnavailable("run %s carries no artifact named %s (it carries: %s)" % (run, want, names))
+        raise LedgerUnavailable("run %s carries no artifact named %s (it carries: %s)" % (run, " or ".join(cand), names))
     art = arts[0]
+    want = art.get("name")
     if art.get("expired"):
         raise LedgerUnavailable("the %s artifact of run %s has expired, so what the run recorded cannot be read"
                                 % (want, run))
