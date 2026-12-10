@@ -146,6 +146,16 @@ resn() { local r=MANUAL; app_guard || r=FAIL; crashed && r=FAIL
 # crash in logcat still does. MANUAL, and never a pass: NO-SIGNAL rows are not verified by anything.
 resnc() { local r=MANUAL; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; win_advance; }
+termresize_ok() { # $1 ARMED lines the trap wrote, $2 W lines : 1 = few enough, 0 = a storm, 2 = nothing to judge
+  # A ZERO ONLY MEANS "NOTHING RESIZED" IF THE TRAP WAS ARMED. The row counts SIGWINCH lines a trap appends to a file,
+  # and 0 is both what a working trap with no resizes writes and what a trap that never armed writes - a shell that
+  # never ran the trap line, or ran it in a shell the app does not resize, leaves the same empty file. So the trap line
+  # writes a marker of its own after the trap builtin returns, and without that marker there is no reading to judge.
+  # A count with no marker is a file the row cannot explain, which is also 2 rather than a pass.
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] || { echo 2; return; }
+  [ "${1:-0}" -ge 1 ] || { echo 2; return; }
+  [ "$2" -le 6 ] && echo 1 || echo 0
+}
 # The menu bar scrolls sideways on a phone, so a group past the right edge is not on screen until the bar is
 # swiped - and a swipe has to run ALONG the bar. The old rows swiped at y=165, which is under the bar (it sits at
 # y=74), so the bar never moved and the group could only be missed; the row then reported a NO-SIGNAL instead of a
@@ -297,7 +307,7 @@ resq TV0 "implicit VIEW text/plain content:// resolves to KeyPort ($resolves)" $
 adb shell pm clear $PKG >/dev/null; storage_grant >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt tv1; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
 V=$(chooser_verdict "$S" "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")
-if [ "$V" = PASS ]; then res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" 1 "TV1.png"
+if [ "$V" = PASS ]; then res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" 1 "tv1.xml TV1.png"
 elif [ "$V" = MANUAL ]; then resnc TV1 "cold implicit VIEW: KeyPort was never shown ta.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV1.png chooser-tv1-taps.txt vchkfinal-tv1.xml"
 else res TV1 "cold implicit VIEW: KeyPort was launched by the VIEW intent and no tab carries the file's content (content=$S, chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV1.png chooser-tv1-taps.txt vchkfinal-tv1.xml"
 fi
@@ -320,14 +330,14 @@ adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity 
 txt "session"; ctrl s 2>/dev/null; sleep 1; adb shell am force-stop $PKG; sleep 1
 viewi tb.txt tv2; sleep 7; texts tv2 >/dev/null; shot TV2
 S=$(selected tv2 tb.txt); N=$(grep -c 'tb.txt' "$OUT/tv2.xml")
-if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" 1 "TV2.png"
+if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV2 "VIEW tb.txt with a restored session: tab present ($N) and ACTIVE (selected=$S)" 1 "tv2.xml TV2.png"
 elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV2 "VIEW tb.txt with a restored session: KeyPort was never shown tb.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
 else res TV2 "VIEW tb.txt with a restored session: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV2.png chooser-tv2-taps.txt vchkfinal-tv2.xml"
 fi
 # TV3: VIEW immediately after launch (no sleep), warm and racing restoreSession
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewi ta.txt tv3; sleep 7; texts tv3 >/dev/null; shot TV3
 S=$(selected tv3 ta.txt); N=$(grep -c 'ta.txt' "$OUT/tv3.xml")
-if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" 1 "TV3.png"
+if [ "$N" -ge 1 ] && [ "$S" = 1 ]; then res TV3 "VIEW sent right after launch: ta.txt tab present ($N) and ACTIVE (selected=$S)" 1 "tv3.xml TV3.png"
 elif [ "$(chooser_verdict 0 "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")" = MANUAL ]; then resnc TV3 "VIEW sent right after launch: KeyPort was never shown ta.txt, so this row measured the resolver and not the app - ${VIEW_WHY:-the chooser state was not recorded}" "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
 else res TV3 "VIEW sent right after launch: no tab carrying the file, or the tab is not ACTIVE (tab nodes $N, selected=$S; chooser still on screen=${CHOOSER_STUCK:-0}, launched by the VIEW intent=${LAUNCHED:-0}, an enabled Just once was tapped=${TAP_SENT:-0}; ${VIEW_WHY:-no chooser state recorded})" 0 "TV3.png chooser-tv3-taps.txt vchkfinal-tv3.xml"
 fi
@@ -353,17 +363,17 @@ viewdoc() { adb shell am start -a android.intent.action.VIEW_DOWNLOADS >/dev/nul
   { echo "--- viewdoc $1"; grep -F ' KeyPort ' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1; }
 adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewdoc tv1d; texts tv1d >/dev/null; shot TV1d
 N=$(grep -c 'tadl.txt' "$OUT/tv1d.xml"); D1=$(grep -c 'Cannot open file' "$OUT/tv1d.xml"); N1D=$N
-res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "TV1d.png TV1d-files.png keyport-logcat.txt"
+res TV1d "VIEW from the Files app (real read grant): tab tadl.txt present ($N), no 'Cannot open file' dialog ($D1, expect 0)" $([ "$N" -ge 1 ] && [ "$D1" = 0 ] && echo 1 || echo 0) "tv1d.xml TV1d.png TV1d-files.png keyport-logcat.txt"
 # TV5d judges the same surface as TV5 (the Ctrl+E palette, not a welcome screen that the product never restores).
 ctrl w; ctrl e
 T5W=0; for i in $(seq 1 10); do sleep 1; texts tv5d >/dev/null; grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && { T5W=$i; break; }; done
 shot TV5d-recents
 RN=$(grep -c 'tadl.txt' "$OUT/tv5d.xml"); RB=$(grep -c '1000000[0-9]*' "$OUT/tv5d.xml"); RP5=$(grep -q 'content-desc="Close palette"' "$OUT/tv5d.xml" && echo 1 || echo 0)
-if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): the recent-files list cannot be judged" 0 "TV1d.png TV5d-recents.png"
+if [ "${N1D:-0}" -lt 1 ]; then resn TV5d "the Files-app viewer tab never opened (tab nodes ${N1D:-0}, expect 1+): the recent-files list cannot be judged" 0 "tv1d.xml TV5d-recents.png"
 else res TV5d "Files-app VIEW: the Ctrl+E recent-files palette lists tadl.txt by name (palette open=$RP5 after ${T5W}s, nodes $RN) not a numeric id (nodes $RB, expect 0)" $(tv_recents_ok "$N1D" "$RP5" "$RN" "$RB" && echo 1 || echo 0) "tv5d.xml TV5d-recents.png"; fi
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; viewdoc tv3d; texts tv3d >/dev/null; shot TV3d
 N=$(grep -c 'tadl.txt' "$OUT/tv3d.xml")
-res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "TV3d.png"
+res TV3d "Files-app VIEW right after launch: tab tadl.txt present ($N)" $([ "$N" -ge 1 ] && echo 1 || echo 0) "tv3d.xml TV3d.png"
 # WEL/CLOSE/TABX: the Welcome tab, Ctrl+W close, and the per-tab close button
 fresh clear; sleep 1
 texts wel1 >/dev/null
@@ -405,23 +415,33 @@ TAF=0; if tapt ta1f '^File$'; then texts ta1m >/dev/null; TAF=$(grep -c 'text="S
 T1=$(date +%s); shot TA1-open
 res TA1 "first terminal open on a fresh install keeps the UI responsive (terminal header drawn: $TAH, File menu answered: $TAF (-1 = menu bar not reachable with the terminal open), ${T1}-${T0} s elapsed incl. dumps)" $([ "$TAH" -ge 1 ] && [ "$TAF" != 0 ] && echo 1 || echo 0) "ta1h.xml ta1m.xml TA1-open.png"
 rm -f /tmp/ta1.txt; adb shell rm -f /sdcard/Download/ta1.txt
-TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | grep -q TA1OK && { TAOK=1; break; }; done
+TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | tr -d '\r' > "$OUT/ta1.txt"; grep -q TA1OK "$OUT/ta1.txt" && { TAOK=1; break; }; done
 { echo "--- preparing shell / terminal lines"; grep -i 'preparing shell\|python: runtime' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
-res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "/sdcard/Download/ta1.txt"
+res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "ta1.txt (the file the shell wrote, copied off the device on the attempt that decided this row)"
 # TERMRESIZE1: the soft keyboard opening/closing must not send a SIGWINCH storm to the shell
 fresh clear; sleep 1
 adb shell rm -f /sdcard/Download/winch.txt
 adb shell input keycombination $CTRL 68; sleep 6
 WS=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); WW=${WS%x*}; WH=${WS#*x}
-line 'trap "echo W >> /sdcard/Download/winch.txt" WINCH'; sleep 2
-adb shell rm -f /sdcard/Download/winch.txt
+# THE TRAP PROVES IT ARMED, IN THE SAME LINE THAT ARMS IT. 'echo ARMED' runs only when the trap builtin returned 0, and
+# writing it proves this shell can write the file at all. The file is cleared first in that same line, so every W after
+# it is a SIGWINCH the armed trap recorded; clearing it afterwards from adb, as this row used to, would have thrown the
+# proof away and left a zero indistinguishable from a trap that never ran.
+line 'rm -f /sdcard/Download/winch.txt; trap "echo W >> /sdcard/Download/winch.txt" WINCH && echo ARMED >> /sdcard/Download/winch.txt'; sleep 2
 for i in 1 2 3; do
   adb shell input tap $((WW/2)) $((WH/2)); sleep 2
   adb shell dumpsys input_method | grep -q 'mInputShown=true' && { adb shell input keyevent 4; sleep 2; }
 done
 sleep 2; shot TERMRESIZE1
-WL=$(adb shell cat /sdcard/Download/winch.txt 2>/dev/null | grep -c W)
-res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals (SIGWINCH lines: $WL, expect <= 6)" $([ "$WL" -le 6 ] && echo 1 || echo 0) "/sdcard/Download/winch.txt TERMRESIZE1.png"
+adb shell cat /sdcard/Download/winch.txt 2>/dev/null | tr -d '\r' > "$OUT/winch.txt" || true
+ARMED=$(grep -c '^ARMED$' "$OUT/winch.txt" || true); WL=$(grep -c '^W$' "$OUT/winch.txt" || true)
+TRV=$(termresize_ok "$ARMED" "$WL")
+if [ "$TRV" = 2 ]; then
+  resn TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals, counted only once the trap armed" 0 "the trap never armed in the shell (ARMED lines '${ARMED:-empty}', W lines '${WL:-empty}'), so a zero here would not mean the shell saw no resize (winch.txt TERMRESIZE1.png)"
+else
+  res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals, counted only once the trap armed (SIGWINCH lines: $WL, expect <= 6; ARMED $ARMED)" "$TRV" "winch.txt (the trap's own file, copied off the device) TERMRESIZE1.png"
+fi
+res TERMRESIZE1-CTL "the TERMRESIZE1 verdict refuses a zero when the trap never armed, passes a zero when it did, and reds a storm" $([ "$(termresize_ok 1 0)" = 1 ] && [ "$(termresize_ok 1 3)" = 1 ] && [ "$(termresize_ok 1 6)" = 1 ] && [ "$(termresize_ok 1 7)" = 0 ] && [ "$(termresize_ok 0 0)" = 2 ] && [ "$(termresize_ok 0 4)" = 2 ] && [ "$(termresize_ok '' 3)" = 2 ] && [ "$(termresize_ok 1 '')" = 2 ] && echo 1 || echo 0) "armed and no resize -> 1; armed and 3 -> 1; armed and 6 (the bound) -> 1; armed and 7 -> 0; never armed and no resize -> 2; a count with no proof of arming -> 2; an empty ARMED reading -> 2; an empty count reading -> 2"
 # touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
 fresh clear
 txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
@@ -491,8 +511,8 @@ texts g3b >/dev/null; shot GT3
 resm GT3 "tapping the first tab switches to it (judge GT3.png: first tab selected)" 1 "GT3.png"
 # GT4 soft keyboard opens on editor tap and stays for terminal tap
 xy=$(tap_text g4 'untitled'); adb shell input tap 300 $((${xy#* }+120)); sleep 2
-K1=$(adb shell dumpsys input_method | grep -c "mInputShown=true"); shot GT4-keyboard
-res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "GT4-keyboard.png"
+adb shell dumpsys input_method > "$OUT/gt4-im.txt" 2>&1 || true; K1=$(grep -c "mInputShown=true" "$OUT/gt4-im.txt"); shot GT4-keyboard
+res GT4 "tapping the editor opens the soft keyboard (mInputShown count $K1)" $([ "$K1" -ge 1 ] && echo 1 || echo 0) "gt4-im.txt (dumpsys input_method as this row read it) GT4-keyboard.png"
 # GT5 terminal is a real shell (not a stub prompt): arithmetic and redirection must work
 adb shell input tap 300 400; sleep 1; TH=($(termhdr gt5c0)); C0=${TH[0]}
 adb shell input keycombination $CTRL 68; sleep 1.5; TH=($(termhdr gt5c1)); C1=${TH[0]}; raw gt5c1; C1B=$(borderblue gt5c1 ${TH[1]} ${TH[2]} ${TH[3]}); shot GT5c-ctrl-backtick
@@ -501,8 +521,9 @@ BN=$(grep -o "Folders look empty" "$OUT/gt5c1.xml" | wc -l); res GT5d "terminal 
 adb shell rm -f /sdcard/Download/kp2.txt
 xy=$(tap_text g5 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
 txt 'echo $((20+22)) > /sdcard/Download/kp2.txt'; key enter; sleep 2
-V=$(adb shell cat /sdcard/Download/kp2.txt 2>/dev/null | tr -d '\r')
-res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (expect 42)" $([ "$V" = 42 ] && echo 1 || echo 0) "file on /sdcard/Download/kp2.txt"
+adb shell cat /sdcard/Download/kp2.txt 2>/dev/null > "$OUT/kp2.txt" || true
+V=$(tr -d '\r' < "$OUT/kp2.txt")
+res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (expect 42)" $([ "$V" = 42 ] && echo 1 || echo 0) "kp2.txt (the file the shell wrote, copied off the device)"
 # GT6 terminal drag scroll: fill the terminal, then swipe down inside it; the screen must change
 for i in $(seq 1 60); do txt "echo line$i"; key enter; done; sleep 1
 xy=$(tap_text g6 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }
@@ -525,20 +546,21 @@ resm GT8 "terminal font and size readable (judge GT8-font.png: monospace, same s
 # ===== GATE: first-launch human flow =====
 fresh clear
 shot HF0-first-launch; texts hf0 >/dev/null
-res HF0 "first launch shows the welcome shortcuts (Ctrl+P text present)" $(grep -q 'Ctrl+P' "$OUT/hf0.xml" && echo 1 || echo 0) "HF0-first-launch.png"
+res HF0 "first launch shows the welcome shortcuts (Ctrl+P text present)" $(grep -q 'Ctrl+P' "$OUT/hf0.xml" && echo 1 || echo 0) "hf0.xml HF0-first-launch.png"
 txt "hello"; S=$(status hf1)
 res HF1 "typing on first launch reaches the editor (status '$S')" $(echo "$S" | grep -q 'Col 6' && echo 1 || echo 0) "hf1.xml"
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3
 S2=$(status hf2); shot HF2-landscape
-res HF2 "rotate to landscape keeps text and the status bar ('$S2')" $(echo "$S2" | grep -q 'Col 6' && echo 1 || echo 0) "HF2-landscape.png"
+res HF2 "rotate to landscape keeps text and the status bar ('$S2')" $(echo "$S2" | grep -q 'Col 6' && echo 1 || echo 0) "hf2.xml HF2-landscape.png"
 adb shell settings put system user_rotation 0; sleep 3; S3=$(status hf3)
 res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 1 || echo 0) "hf3.xml"
 xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); [ -z "$xy" ] && { ctrl j; sleep 3; xy=$(tap_text h4b 'Terminal [0-9]/[0-9]'); }
 adb shell input tap ${xy% *} $((${xy#* }+150)); sleep 2
 adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /system > /sdcard/Download/ls.txt'; key enter; sleep 2
-L=$(adb shell "wc -c < /sdcard/Download/ls.txt" 2>/dev/null | tr -d '\r ')
-LB=$(adb shell grep -c '^bin$' /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
-res HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0}); the shared Download dir is not used because an app without storage permission sees none of its files" $([ "${L:-0}" -gt 0 ] 2>/dev/null && [ "${LB:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
+adb shell cat /sdcard/Download/ls.txt 2>/dev/null > "$OUT/ls.txt" || true
+L=$(wc -c < "$OUT/ls.txt" | tr -d '\r ')
+LB=$(grep -c '^bin$' "$OUT/ls.txt" || true)
+res HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0}); the shared Download dir is not used because an app without storage permission sees none of its files" $([ "${L:-0}" -gt 0 ] 2>/dev/null && [ "${LB:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "ls.txt (the listing the shell wrote, copied off the device)"
 txt "clear"; key enter; sleep 1.5; shot HF5-clear
 resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)" 1 "HF5-clear.png"
 adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
@@ -570,7 +592,7 @@ SV=$(grep -c 'text="Save"' "$OUT/mb2b.xml"); SC=$(grep -c 'text="Ctrl+S"' "$OUT/
 T0=$(grep -c 'text="untitled' "$OUT/mb2b.xml")
 tapt mb2c '^New File$'; sleep 1.5
 texts mb2d >/dev/null; T1=$(grep -c 'text="untitled' "$OUT/mb2d.xml")
-res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "MB2-file-menu.png"
+res MB2 "File menu opens with shortcut labels (Save node $SV, Ctrl+S label $SC) and New File adds a tab (untitled tabs $T0 -> $T1)" $([ "$SV" -ge 1 ] && [ "$SC" -ge 1 ] && [ "$T1" -gt "$T0" ] && echo 1 || echo 0) "mb2b.xml mb2d.xml MB2-file-menu.png"
 # MB3: terminal controls on the terminal pane header: + new, x close, panel hides when none left
 # The Terminal group is past the right edge of a portrait bar, so the bar is swiped along its own y first; if the
 # group never comes into view the row reds on that instead of reporting the panel as "none".
@@ -642,12 +664,20 @@ tapt set1b '^Open Settings$'; sleep 1.5
 texts set1c >/dev/null
 res SET1 "Settings menu opens the GUI settings screen (Font size / Theme / Word wrap rows)" $(grep -q 'text="Font size"' "$OUT/set1c.xml" && grep -q 'text="Appearance"' "$OUT/set1c.xml" && grep -q 'text="Word wrap"' "$OUT/set1c.xml" && echo 1 || echo 0) "set1c.xml"
 tapt set1d '^quietlight$'; sleep 1.5
-shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>&1
+shot SET-after-tap; adb shell ls -la /data/data/app.keyport.ide/files/ > "$OUT/set-files.txt" 2>&1; adb shell cat /data/data/app.keyport.ide/files/settings.json > "$OUT/set-json.txt" 2>/dev/null || true
 tapt set1x '^×$'; sleep 1
 texts set1e >/dev/null; TH=$(grep -c 'quietlight' "$OUT/set1e.xml")
 res SET2 "tapping a theme in the picker applies it (quietlight visible after closing settings)" $([ "$TH" -ge 1 ] && echo 1 || echo 0) "set1e.xml"
-JS=$(adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | grep -c quietlight)
-res SET3 "the theme change persists to settings.json on disk (matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "-"
+# THE PERSISTENCE READING IS TAKEN AFTER THE PICKER CLOSES. The capture above is taken with the picker still open, so it
+# says what the file held at the tap; this one is taken once the panel is gone, which is when a write-on-close lands. Both
+# are kept: the second is what the row judges, the first is there to tell "written late" from "never written".
+adb shell cat /data/data/app.keyport.ide/files/settings.json 2>/dev/null | tr -d '\r' > "$OUT/set-json-after-close.txt" || true
+JS=$(grep -c quietlight "$OUT/set-json-after-close.txt" || true)
+if [ -s "$OUT/set-json-after-close.txt" ] && head -c 1 "$OUT/set-json-after-close.txt" | grep -q '{'; then
+  res SET3 "the theme change persists to settings.json on disk (quietlight matches $JS)" $([ "$JS" -ge 1 ] && echo 1 || echo 0) "set-json-after-close.txt (read after the picker closed) set-json.txt (the same file read with the picker open, for comparison)"
+else
+  resn SET3 "the theme change persists to settings.json on disk, read after the picker closed" 0 "settings.json could not be read off the device after the picker closed (set-json-after-close.txt is '$(head -c 80 "$OUT/set-json-after-close.txt" 2>/dev/null)' of $(wc -c < "$OUT/set-json-after-close.txt" 2>/dev/null || echo 0) bytes), so this row cannot say whether the theme persisted - set-files.txt lists what the app's files dir held"
+fi
 tapt set1f '^Settings$'; sleep 1
 tapt set1g '^Open Settings$'; sleep 1.5
 tapt set1h '^darcula$'; sleep 1

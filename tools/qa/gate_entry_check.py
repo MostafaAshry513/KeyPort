@@ -167,6 +167,155 @@ def row_ids_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     return row_ids_digest(r.stdout.decode("utf-8", "replace"))
 
 
+INTERP = r"(?:python3?|sh|bash|node|perl|ruby|dash|ksh)"
+INTERP_CALL = re.compile(r"\b" + INTERP + r"\s+\"?([^\s\"';|&)]*\.(?:py|sh|js|pl|rb))")
+HERE_VARS = ("$HERE", "${HERE}", "$DIR", "${DIR}")
+
+
+def interpreter_paths(text):
+    """[(line, interpreter, raw path)] for every `python3 foo.py` / `sh foo.sh` in a script.
+
+    A helper reached by an interpreter is code the row runs, and it is reached by a word the sourcing walk never sees.
+    The rule is the same as for a sourced file: if the path can be resolved it joins the closure, and if it cannot the
+    entry is refused with the file and the line, because an entry that says "these are the bytes that ran" must not
+    omit one that arrived by a different word.
+    """
+    out = []
+    for i, line in enumerate(text.splitlines(), 1):
+        if re.match(r"^\s*#", line):
+            continue
+        for m in INTERP_CALL.finditer(line):
+            out.append((i, m.group(0).split()[0], m.group(1)))
+    return out
+
+
+def resolve_interp_path(raw, script_path):
+    """The repo path an interpreter argument names, or (None, why) when it cannot be resolved."""
+    q = raw.strip()
+    for pre in ("$(dirname \"$0\")/", "$(cd \"$(dirname \"$0\")\" && pwd)/", "$(dirname \"${BASH_SOURCE[0]}\")/"):
+        if q.startswith(pre):
+            q = q[len(pre):]
+    for v in HERE_VARS:
+        if q.startswith(v + "/"):
+            q = q[len(v) + 1:]
+    if q.startswith("/"):
+        return None, "an absolute path, which is not a file in this repo"
+    q = q.lstrip("./")
+    if "$" in q:
+        return None, "a path built from a variable this check cannot resolve"
+    if q.startswith("tools/qa/"):
+        return q, None
+    return os.path.normpath(os.path.join(os.path.dirname(script_path), q)), None
+
+
+PUSH = re.compile(r"\badb\s+push\s+(\"[^\"]+\"|\S+)\s+(\"[^\"]+\"|\S+)")
+
+
+def pushed_files(text, script_path):
+    """{device path: repo path} for every `adb push <repo path> <device path>` in a script.
+
+    A device file is not a repo helper - unless the script pushed it there from the repo, and then the repo source is
+    what ran. term_probe_rows.sh runs `sh /data/local/tmp/fs.sh` and pushes it from the tree, so the interpreter's
+    absolute path is explained by the push in the same script and the pushed source joins the closure. A path no push
+    explains is refused.
+    """
+    out = {}
+    for line in text.splitlines():
+        if re.match(r"^\s*#", line):
+            continue
+        for m in PUSH.finditer(line):
+            src = m.group(1).strip('"')
+            dst = m.group(2).strip('"')
+            if "$" in src or not src.endswith((".sh", ".py")):
+                continue
+            path, _why = resolve_interp_path(src, script_path)
+            if path is not None:
+                out[dst] = path
+    return out
+
+
+def interpreter_gaps_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
+    """[(line, interpreter, raw, why)] for interpreter arguments that cannot be resolved to a repo file."""
+    r = subprocess.run(["git", "-C", root, "show", "%s:%s/%s" % (commit, prefix, script)],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if r.returncode != 0:
+        return []
+    text = r.stdout.decode("utf-8", "replace")
+    pushed = pushed_files(text, "%s/%s" % (prefix, script))
+    gaps = []
+    for line, interp, raw in interpreter_paths(text):
+        path, why = resolve_interp_path(raw, "%s/%s" % (prefix, script))
+        if path is None and raw.startswith("/"):
+            if raw in pushed:
+                continue      # the script pushed this file from the tree; the source is in the closure instead
+            gaps.append((line, interp, raw, "an absolute path that no adb push in this script explains"))
+            continue
+        if path is None:
+            gaps.append((line, interp, raw, why))
+    return gaps
+
+
+def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
+    """[(path, blob sha)] for the script and every file it sources at one commit, sorted by path, or None.
+
+    WHY IT IS A FIELD. script_sha256 pins one file. run_f01_f22.sh sources eleven lib/*.inc.sh files and qa_touch.sh
+    sources four, so the bytes a row ran are the script plus its closure, and the closure can change under a script
+    whose own hash never moves: patch 123 moved edready and col out of qa_features.sh into lib/ready.inc.sh while every
+    caller kept its hash. None of the twelve certified scripts sources that file, so no entry was void - but nothing in
+    the file could have said so, and that is the gap this closes.
+
+    A MISSING FILE IS NOT A SHORT LIST. When a sourced file cannot be resolved at the commit this returns None and the
+    check refuses the entry: a closure that quietly loses a member certifies a shorter program than the one that ran.
+    """
+    def blob(path):
+        r = subprocess.run(["git", "-C", root, "rev-parse", "%s:%s" % (commit, path)],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return r.stdout.decode().strip() if r.returncode == 0 else None
+
+    def body(path):
+        r = subprocess.run(["git", "-C", root, "show", "%s:%s" % (commit, path)],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+
+    seen = {}
+
+    def walk(path, depth=0):
+        if path in seen:
+            return True
+        b = blob(path)
+        if b is None:
+            return False
+        seen[path] = b
+        for line in (body(path) or "").splitlines():
+            if re.match(r"^\s*#", line) or not re.match(r"^\s*(?:\.|source)\s", line):
+                continue
+            for f in re.findall(r"([A-Za-z0-9_./-]+\.(?:sh|inc\.sh))", line):
+                q = os.path.normpath(os.path.join(os.path.dirname(path), f.lstrip("/")))
+                if depth < 4 and not walk(q, depth + 1):
+                    return False
+        # A helper run through an interpreter is code this row executes; a resolvable path joins the closure, and an
+        # unresolvable one is refused by the caller rather than silently dropped.
+        text = body(path) or ""
+        for _line, _interp, raw in interpreter_paths(text):
+            q, _why = resolve_interp_path(raw, path)
+            if q is None:
+                continue
+            if depth < 4 and not walk(q, depth + 1):
+                return False
+        # A file the script pushes to the device is code the device runs: its repo source is part of what ran.
+        for _dev, q in sorted(pushed_files(text, path).items()):
+            if depth < 4 and not walk(q, depth + 1):
+                return False
+        return True
+
+    return sorted(seen.items()) if walk("%s/%s" % (prefix, script)) else None
+
+
+def sources_hash(pairs):
+    """One hash over the closure: "path blob" per file, in the list's own sorted order, so it is stable."""
+    return hashlib.sha256("".join("%s %s\n" % (p, b) for p, b in pairs).encode("utf-8")).hexdigest()
+
+
 def load_entries(path):
     if not os.path.exists(path):
         return None, "gate entry: %s does not exist, so no gate member has an entry" % path
@@ -182,9 +331,10 @@ def load_entries(path):
 
 
 def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, product_at=None,
-          legacy=LEGACY_GATE_BASIS, digest_at=None):
+          legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None):
     at_commit = at_commit or hash_at_commit
     digest_at = digest_at or row_ids_at_commit
+    sources_at = sources_at or sources_at_commit
     scripts = gate_scripts(workflow)
     entries, err = load_entries(path)
     if err:
@@ -220,7 +370,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             continue
         # A PASSED ENTRY: every field has to hold, and the row's own text is the evidence, not the run's colour.
         for field in ("passing_run", "build_run", "run_commit", "date", "basis", "row", "script_sha256",
-                     "product_tree"):
+                     "product_tree", "sources", "sources_sha256"):
             if not e.get(field):
                 problems.append("%s has no %s, so its pass cannot be traced to a row on a build" % (s, field))
         if e.get("row") and e["row"] != "PASS":
@@ -326,6 +476,42 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if pt and ran_tree and str(pt) != ran_tree:
             problems.append("%s records product tree %s but app/ at run_commit %s is %s: the row was measured against "
                             "different product bytes" % (s, str(pt)[:12], str(commit)[:12], ran_tree[:12]))
+        # WHAT ACTUALLY RAN IS THE SCRIPT AND EVERYTHING IT SOURCES. The list is the claim; the hash over it is what the
+        # check can compare, and it is compared against the closure at run_commit so a later tree cannot satisfy it.
+        for line, interp, raw, why in (interpreter_gaps_at_commit(commit, s) if commit else []):
+            problems.append("%s runs a helper through %s at line %d (%s) and the path is %s, so the entry cannot say "
+                            "which bytes that helper contributed" % (s, interp, line, raw, why))
+        src = e.get("sources")
+        if src is not None and not isinstance(src, list):
+            problems.append("%s records sources as %r, which is not a list of {path, blob}" % (s, src))
+        elif src:
+            pairs = []
+            bad = None
+            for item in src:
+                if not isinstance(item, dict) or not item.get("path") or not item.get("blob"):
+                    bad = item
+                    break
+                pairs.append((item["path"], item["blob"]))
+            if bad is not None:
+                problems.append("%s has a sources member that is not {path, blob}: %r" % (s, bad))
+            else:
+                if not any(p.endswith("/" + s) for p, _b in pairs):
+                    problems.append("%s's sources list does not contain %s itself" % (s, s))
+                if e.get("sources_sha256") and sources_hash(pairs) != e.get("sources_sha256"):
+                    problems.append("%s records sources_sha256 %s but its own sources list hashes to %s: the list and "
+                                    "the hash disagree about what ran"
+                                    % (s, str(e.get("sources_sha256"))[:12], sources_hash(pairs)[:12]))
+                ran_src = sources_at(commit, s) if commit else None
+                if commit and ran_src is None:
+                    problems.append("%s records a sources list but its closure cannot be resolved at run_commit %s - a "
+                                    "file it sources is not there, so the entry cannot say what ran"
+                                    % (s, str(commit)[:12]))
+                elif ran_src is not None and e.get("sources_sha256") and \
+                        sources_hash(ran_src) != e.get("sources_sha256"):
+                    problems.append("%s records sources_sha256 %s but the closure at run_commit %s hashes to %s: the "
+                                    "files it certifies are not the files that ran"
+                                    % (s, str(e.get("sources_sha256"))[:12], str(commit)[:12],
+                                       sources_hash(ran_src)[:12]))
     missing = [s for s in scripts if s not in by_script]
     stale = [s for s in by_script if s not in scripts]
     for s in missing:
@@ -404,10 +590,20 @@ def self_test():
     def product_at(commit):
         return trees.get(str(commit))
 
+    # The closure each fixture script carries. c1 resolves it; cgone2 is a commit where a sourced file is not there, so
+    # the closure cannot be resolved and the entry must be refused rather than pass with a short list.
+    def src_of(script):
+        return [("tools/qa/%s" % script, "d" * 40)]
+
+    def sources_at(commit, script):
+        return None if str(commit) == "cgone2" else src_of(script)
+
     def entry(script, **kw):
         base = {"script": script, "passing_run": 1, "build_run": 2, "run_commit": "c1", "date": "2026-12-08",
                 "basis": "solo", "solo_jobs": 1, "row": "PASS", "script_sha256": sha[script],
-                "product_tree": trees["c1"]}
+                "product_tree": trees["c1"],
+                "sources": [{"path": q, "blob": b} for q, b in src_of(script)],
+                "sources_sha256": sources_hash(src_of(script))}
         base.update(kw)
         return base
 
@@ -488,6 +684,24 @@ def self_test():
         ("gate-same-rows no digest", write("gsr_nodigest.json", [gsr(row_ids_sha256=None), entry("b_rows.sh")]),
          {}, 1),
         ("gate-same-rows no rows summary", write("gsr_norows.json", [gsr(rows=None), entry("b_rows.sh")]), {}, 1),
+        # WHAT RAN IS THE SCRIPT AND ITS CLOSURE. An entry that omits the list, one whose hash disagrees with its own
+        # list, one whose list leaves the script out, and one whose closure cannot be resolved at run_commit.
+        ("no sources", write("nosrc.json", [entry("a_rows.sh", sources=None, sources_sha256=None),
+                                            entry("b_rows.sh")]), {}, 1),
+        ("sources hash disagrees", write("srcbad.json", [entry("a_rows.sh", sources_sha256="0" * 64),
+                                                         entry("b_rows.sh")]), {}, 1),
+        ("sources list without the script",
+         write("srcnoself.json", [entry("a_rows.sh", sources=[{"path": "tools/qa/lib/x.inc.sh", "blob": "e" * 40}],
+                                       sources_sha256=sources_hash([("tools/qa/lib/x.inc.sh", "e" * 40)])),
+                                  entry("b_rows.sh")]), {}, 1),
+        ("closure cannot be resolved", write("srcgone.json", [entry("a_rows.sh", run_commit="cgone2"),
+                                                              entry("b_rows.sh")]), {}, 1),
+        # The closure at run_commit is what the hash has to match: an entry whose list is well formed and internally
+        # consistent but names files the run did not have is refused.
+        ("sources are not the run's",
+         write("srcwrong.json", [entry("a_rows.sh", sources=[{"path": "tools/qa/a_rows.sh", "blob": "f" * 40}],
+                                       sources_sha256=sources_hash([("tools/qa/a_rows.sh", "f" * 40)])),
+                                 entry("b_rows.sh")]), {}, 1),
     ]
     # Cases where exactly one of the two gate scripts is the accused one, so the header must say 1 of 2 and not 2 of 2.
     ACCUSED_ONE_OF_TWO = frozenset([
@@ -500,7 +714,7 @@ def self_test():
     for name, path, kw, want in cases:
         buf = io.StringIO()
         got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
-                    product_at=product_at, legacy=kw.get("legacy", LEGACY_GATE_BASIS))
+                    product_at=product_at, sources_at=sources_at, legacy=kw.get("legacy", LEGACY_GATE_BASIS))
         ok = got == want
         # THE HEADER IS PART OF THE VERDICT. A green header over a red list is what this check did until 2026-12-10:
         # "12 of 12 ... have an entry that checks out" printed above seven scripts that had never passed. So the words
@@ -515,6 +729,18 @@ def self_test():
             if name in ACCUSED_ONE_OF_TWO:
                 ok = ok and bool(m) and int(m.group(1)) == 1
         print("%-28s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
+    # AN INTERPRETER IS A SECOND WAY TO REACH CODE, AND THE SOURCING WALK NEVER SEES IT. `python3 tools/qa/menubar_seen.py`
+    # and `sh bracket_rows.sh` are code the row runs: a resolvable path joins the closure, and a path built from a
+    # variable this check cannot resolve is refused with the file and the line rather than dropped.
+    hits = interpreter_paths('python3 tools/qa/x.py\nsh "$HERE/y.sh"\npython3 $WHERE/z.py\n# python3 no.py\n')
+    got_hits = [(line, resolve_interp_path(raw, "tools/qa/a_rows.sh")[0]) for line, _i, raw in hits]
+    want_hits = [(1, "tools/qa/x.py"), (2, "tools/qa/y.sh"), (3, None)]
+    if got_hits != want_hits:
+        print("FAIL interpreter paths: expected %s, got %s" % (want_hits, got_hits))
+        fails += 1
+    else:
+        print("PASS an interpreter argument resolves to a repo path, $HERE resolves, a variable that cannot be "
+              "resolved is None, and a commented call is not a call")
         if not ok:
             fails += 1
             print(buf.getvalue())
