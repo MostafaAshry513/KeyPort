@@ -17,3 +17,13 @@ Upstream: https://github.com/Rosemoe/sora-editor tag 0.24.4 (LGPL-2.1, see LICEN
   `RtlScreenshotTest.aFreshDocumentTakesATypedCharacterAndAnEnterBeforeItsFirstMeasure` (red on the unguarded tree,
   build 47799808344's census named the duplicate() path through the same records) and by
   `RtlScreenshotTest.arabicTextSurvivesEditOps`. A vendor bump that drops this makes both red again.
+- Per-view cursors (2026-12-10, kp-split-caret): `Content` owned exactly one `Cursor`, created lazily in
+  `getCursor()` and handed to every editor that adopted the content, so a split editor showing one document in two
+  views had one caret for both. R06-CURSOR measured it: after Ctrl+1 the character typed in the left pane landed on
+  the caret the right pane had moved (`yleftxx` -> `yzleftxx` instead of `yleftxxz`), while the dumps show the left
+  editor genuinely focused (s22l, focused="true" on the top pane). `Content` now holds a list of cursors: `newCursor()`
+  attaches one, `releaseCursor()` detaches it, `getCursor()` still returns the first attached one for every existing
+  caller, and each edit notifies every attached cursor once. `CodeEditor.setText` takes its own cursor and releases
+  the old content's, `release()` detaches it, and `undo()`/`redo()` pass their own cursor so `UndoManager`
+  memorizes the acting view's caret instead of the first cursor's. A single-view document behaves as before.
+  Unproven until the split-caret branch runs a gate: a vendor bump that drops this makes R06-CURSOR red again.

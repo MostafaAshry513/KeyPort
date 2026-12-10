@@ -75,6 +75,12 @@ public final class UndoManager implements ContentListener, Parcelable {
     private boolean ignoreModification;
     private boolean forceNewMultiAction;
     private TextRange memorizedCursorRange;
+    /**
+     * The cursor of the view that started the undo/redo in flight. A split editor has one cursor per view, so the
+     * range memorized in {@link #beforeModification(Content)} and restored afterwards has to be the acting view's
+     * caret, not whichever cursor was attached to the content first.
+     */
+    private Cursor actingCursor;
 
     /**
      * Create an UndoManager
@@ -134,6 +140,27 @@ public final class UndoManager implements ContentListener, Parcelable {
      */
     @Nullable
     public TextRange undo(Content content) {
+        return undo(content, null);
+    }
+
+    /**
+     * Undo on the given Content, with {@code acting} as the caret that is memorized and restored.
+     *
+     * @param content Undo Target
+     * @param acting  Cursor of the view that asked for the undo, or null for the content's first cursor
+     */
+    @Nullable
+    public TextRange undo(Content content, @Nullable Cursor acting) {
+        actingCursor = acting;
+        try {
+            return undoInternal(content);
+        } finally {
+            actingCursor = null;
+        }
+    }
+
+    @Nullable
+    private TextRange undoInternal(Content content) {
         if (canUndo() && !isModifyingContent()) {
             ignoreModification = true;
             var action = actionStack.get(stackPointer - 1);
@@ -151,6 +178,20 @@ public final class UndoManager implements ContentListener, Parcelable {
      * @param content Redo Target
      */
     public void redo(Content content) {
+        redo(content, null);
+    }
+
+    /** Redo on the given Content, with {@code acting} as the caret that is memorized and restored. */
+    public void redo(Content content, @Nullable Cursor acting) {
+        actingCursor = acting;
+        try {
+            redoInternal(content);
+        } finally {
+            actingCursor = null;
+        }
+    }
+
+    private void redoInternal(Content content) {
         if (canRedo() && !isModifyingContent()) {
             ignoreModification = true;
             actionStack.get(stackPointer).redo(content);
@@ -369,7 +410,7 @@ public final class UndoManager implements ContentListener, Parcelable {
         if (!undoEnabled || !content.isCursorCreated() || replaceMark && deleteAction != null) {
             return;
         }
-        var cursor = content.getCursor();
+        var cursor = actingCursor != null ? actingCursor : content.getCursor();
         memorizedCursorRange = cursor.getRange();
     }
 

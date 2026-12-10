@@ -68,7 +68,13 @@ public class Content implements CharSequence {
     private final Indexer indexer;
     private final ContentBidi bidi;
     private UndoManager undoManager;
-    private Cursor cursor;
+    /**
+     * One cursor per view showing this content, in registration order. A split editor shows one document in two
+     * views and each view owns its own caret, so every edit notifies every attached cursor instead of one shared
+     * one. {@link #getCursor()} keeps its old meaning: the first attached cursor, which is all a single-view
+     * document ever has.
+     */
+    private final List<Cursor> cursors = new ArrayList<>(2);
 
     /**
      * This constructor will create a Content object with no text
@@ -392,8 +398,8 @@ public class Content implements CharSequence {
         }
 
         // Notify listeners and cursor manager
-        if (cursor != null)
-            cursor.beforeInsert(line, column);
+        for (int i = 0, n = cursors.size(); i < n; i++)
+            cursors.get(i).beforeInsert(line, column);
 
         dispatchBeforeModification();
 
@@ -506,8 +512,8 @@ public class Content implements CharSequence {
             }
 
             // Notify listeners and cursor manager
-            if (cursor != null) {
-                cursor.beforeDelete(startLine, columnOnStartLine, endLine, columnOnEndLine);
+            for (int i = 0, n = cursors.size(); i < n; i++) {
+                cursors.get(i).beforeDelete(startLine, columnOnStartLine, endLine, columnOnEndLine);
             }
             dispatchBeforeModification();
 
@@ -516,8 +522,8 @@ public class Content implements CharSequence {
             textLength -= columnOnEndLine - columnOnStartLine;
         } else if (startLine < endLine) {
             // Notify listeners and cursor manager
-            if (cursor != null)
-                cursor.beforeDelete(startLine, columnOnStartLine, endLine, columnOnEndLine);
+            for (int i = 0, n = cursors.size(); i < n; i++)
+                cursors.get(i).beforeDelete(startLine, columnOnStartLine, endLine, columnOnEndLine);
             dispatchBeforeModification();
 
             for (int i = startLine + 1; i <= endLine - 1; i++) {
@@ -617,10 +623,24 @@ public class Content implements CharSequence {
     }
 
     /**
+     * Undo, restoring the caret of the view that asked for it. A split editor has one cursor per view, so the range
+     * the undo hands back is memorized from [c] and not from whichever cursor happens to be attached first.
+     */
+    @Nullable
+    public TextRange undo(@NonNull Cursor c) {
+        return undoManager.undo(this, c);
+    }
+
+    /**
      * Redo the last modification
      */
     public void redo() {
         undoManager.redo(this);
+    }
+
+    /** Redo, with the acting view's cursor deciding which caret the action is judged from. */
+    public void redo(@NonNull Cursor c) {
+        undoManager.redo(this, c);
     }
 
     /**
@@ -767,8 +787,8 @@ public class Content implements CharSequence {
      * @return Indexer for this object
      */
     public Indexer getIndexer() {
-        if (cursor != null) {
-            return cursor.getIndexer();
+        if (!cursors.isEmpty()) {
+            return cursors.get(0).getIndexer();
         }
         return indexer;
     }
@@ -1013,17 +1033,38 @@ public class Content implements CharSequence {
      * @return Cursor
      */
     public Cursor getCursor() {
-        if (cursor == null) {
-            cursor = new Cursor(this);
+        if (cursors.isEmpty()) {
+            cursors.add(new Cursor(this));
         }
-        return cursor;
+        return cursors.get(0);
+    }
+
+    /**
+     * A cursor owned by one view. Every edit notifies it until {@link #releaseCursor(Cursor)} is called for it, and
+     * it is independent of every other cursor on this content: that is what gives a split editor one caret per
+     * pane instead of one caret shared by both.
+     *
+     * @return a new cursor attached to this content
+     */
+    public Cursor newCursor() {
+        var c = new Cursor(this);
+        cursors.add(c);
+        return c;
+    }
+
+    /**
+     * Detach a cursor created by {@link #newCursor()}. A released cursor is never notified again, so a pane that is
+     * torn down stops costing every later edit anything.
+     */
+    public void releaseCursor(@NonNull Cursor c) {
+        cursors.remove(c);
     }
 
     /**
      * Check if there is a cursor created for this Content object
      */
     public boolean isCursorCreated() {
-        return cursor != null;
+        return !cursors.isEmpty();
     }
 
     /**
@@ -1031,8 +1072,8 @@ public class Content implements CharSequence {
      */
     private void dispatchBeforeReplace() {
         undoManager.beforeReplace(this);
-        if (cursor != null)
-            cursor.beforeReplace();
+        for (int i = 0, n = cursors.size(); i < n; i++)
+            cursors.get(i).beforeReplace();
         if (indexer instanceof ContentListener) {
             ((ContentListener) indexer).beforeReplace(this);
         }
@@ -1052,8 +1093,8 @@ public class Content implements CharSequence {
      */
     private void dispatchAfterDelete(int a, int b, int c, int d, @NonNull CharSequence e) {
         undoManager.afterDelete(this, a, b, c, d, e);
-        if (cursor != null)
-            cursor.afterDelete(a, b, c, d, e);
+        for (int i = 0, n = cursors.size(); i < n; i++)
+            cursors.get(i).afterDelete(a, b, c, d, e);
         if (indexer instanceof ContentListener) {
             ((ContentListener) indexer).afterDelete(this, a, b, c, d, e);
         }
@@ -1080,8 +1121,8 @@ public class Content implements CharSequence {
      */
     private void dispatchAfterInsert(int a, int b, int c, int d, @NonNull CharSequence e) {
         undoManager.afterInsert(this, a, b, c, d, e);
-        if (cursor != null)
-            cursor.afterInsert(a, b, c, d, e);
+        for (int i = 0, n = cursors.size(); i < n; i++)
+            cursors.get(i).afterInsert(a, b, c, d, e);
         if (indexer instanceof ContentListener) {
             ((ContentListener) indexer).afterInsert(this, a, b, c, d, e);
         }
@@ -1232,7 +1273,7 @@ public class Content implements CharSequence {
             }
             lines.clear();
             textLength = 0;
-            this.cursor = null;
+            cursors.clear();
             this.bidi.destroy();
         } finally {
             unlock(true);
