@@ -403,6 +403,25 @@ def parse_results(text):
     return out
 
 
+class _StripAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """The artifact archive URL redirects to signed storage that rejects a forwarded Authorization header.
+
+    A plain urllib request carries the header across the redirect and the storage answers 401 ("Server failed to
+    authenticate the request"), which reads as a bad token rather than as a signed URL that must be fetched without
+    one. curl and gh strip the header on a cross-host redirect; this does the same. Proved both ways on the same
+    artifact of run 48659546749: plain urllib 401, this 200 with the same 1197530 bytes.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            for k in list(new.headers):
+                if k.lower() == "authorization":
+                    del new.headers[k]
+            new.unredirected_hdrs = {k: v for k, v in new.unredirected_hdrs.items() if k.lower() != "authorization"}
+        return new
+
+
 _LEDGER_CACHE = {}
 
 
@@ -431,7 +450,7 @@ def github_ledger(run, script, repo=None, token=None, timeout=60):
                                                   "X-GitHub-Api-Version": "2022-11-28",
                                                   "User-Agent": "keyport-gate-entry-check"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with urllib.request.build_opener(_StripAuthOnRedirect).open(req, timeout=timeout) as r:
                 body = r.read()
         except urllib.error.HTTPError as e:
             raise LedgerUnavailable("the GitHub API answered %s for %s" % (e.code, url.split("?")[0]))
