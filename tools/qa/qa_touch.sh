@@ -405,9 +405,9 @@ TAF=0; if tapt ta1f '^File$'; then texts ta1m >/dev/null; TAF=$(grep -c 'text="S
 T1=$(date +%s); shot TA1-open
 res TA1 "first terminal open on a fresh install keeps the UI responsive (terminal header drawn: $TAH, File menu answered: $TAF (-1 = menu bar not reachable with the terminal open), ${T1}-${T0} s elapsed incl. dumps)" $([ "$TAH" -ge 1 ] && [ "$TAF" != 0 ] && echo 1 || echo 0) "ta1h.xml ta1m.xml TA1-open.png"
 rm -f /tmp/ta1.txt; adb shell rm -f /sdcard/Download/ta1.txt
-TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | grep -q TA1OK && { TAOK=1; break; }; done
+TAOK=0; for i in $(seq 1 10); do adb shell input keycombination $CTRL 68 >/dev/null 2>&1; line "echo TA1OK > /sdcard/Download/ta1.txt"; sleep 2; adb shell cat /sdcard/Download/ta1.txt 2>/dev/null | tr -d '\r' > "$OUT/ta1.txt"; grep -q TA1OK "$OUT/ta1.txt" && { TAOK=1; break; }; done
 { echo "--- preparing shell / terminal lines"; grep -i 'preparing shell\|python: runtime' "$OUT/logcat-full.txt"; } >> "$OUT/keyport-logcat.txt" 2>&1
-res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "/sdcard/Download/ta1.txt"
+res TA2 "within ~20 s of the first open the shell runs a command (file written: $TAOK)" $TAOK "ta1.txt (the file the shell wrote, copied off the device on the attempt that decided this row)"
 # TERMRESIZE1: the soft keyboard opening/closing must not send a SIGWINCH storm to the shell
 fresh clear; sleep 1
 adb shell rm -f /sdcard/Download/winch.txt
@@ -420,8 +420,9 @@ for i in 1 2 3; do
   adb shell dumpsys input_method | grep -q 'mInputShown=true' && { adb shell input keyevent 4; sleep 2; }
 done
 sleep 2; shot TERMRESIZE1
-WL=$(adb shell cat /sdcard/Download/winch.txt 2>/dev/null | grep -c W)
-res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals (SIGWINCH lines: $WL, expect <= 6)" $([ "$WL" -le 6 ] && echo 1 || echo 0) "/sdcard/Download/winch.txt TERMRESIZE1.png"
+adb shell cat /sdcard/Download/winch.txt 2>/dev/null > "$OUT/winch.txt" || true
+WL=$(grep -c W "$OUT/winch.txt")
+res TERMRESIZE1 "keyboard shown/hidden 3 times sends the shell few window-size signals (SIGWINCH lines: $WL, expect <= 6)" $([ "$WL" -le 6 ] && echo 1 || echo 0) "winch.txt (the trap's own file, copied off the device) TERMRESIZE1.png"
 # touch focus. Open terminal, then tap panes and watch the focus marker in the terminal header and the IME target.
 fresh clear
 txt "alpha"; adb shell input keycombination $CTRL 68; sleep 2   # Ctrl+` focuses the terminal
@@ -501,8 +502,9 @@ BN=$(grep -o "Folders look empty" "$OUT/gt5c1.xml" | wc -l); res GT5d "terminal 
 adb shell rm -f /sdcard/Download/kp2.txt
 xy=$(tap_text g5 'Terminal [0-9]/[0-9]'); adb shell input tap ${xy% *} $((${xy#* }+200)); sleep 2
 txt 'echo $((20+22)) > /sdcard/Download/kp2.txt'; key enter; sleep 2
-V=$(adb shell cat /sdcard/Download/kp2.txt 2>/dev/null | tr -d '\r')
-res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (expect 42)" $([ "$V" = 42 ] && echo 1 || echo 0) "file on /sdcard/Download/kp2.txt"
+adb shell cat /sdcard/Download/kp2.txt 2>/dev/null > "$OUT/kp2.txt" || true
+V=$(tr -d '\r' < "$OUT/kp2.txt")
+res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (expect 42)" $([ "$V" = 42 ] && echo 1 || echo 0) "kp2.txt (the file the shell wrote, copied off the device)"
 # GT6 terminal drag scroll: fill the terminal, then swipe down inside it; the screen must change
 for i in $(seq 1 60); do txt "echo line$i"; key enter; done; sleep 1
 xy=$(tap_text g6 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }
@@ -536,9 +538,10 @@ res HF3 "rotate back keeps text ('$S3')" $(echo "$S3" | grep -q 'Col 6' && echo 
 xy=$(tap_text h4 'Terminal [0-9]/[0-9]'); [ -z "$xy" ] && { ctrl j; sleep 3; xy=$(tap_text h4b 'Terminal [0-9]/[0-9]'); }
 adb shell input tap ${xy% *} $((${xy#* }+150)); sleep 2
 adb shell rm -f /sdcard/Download/ls.txt; txt 'ls /system > /sdcard/Download/ls.txt'; key enter; sleep 2
-L=$(adb shell "wc -c < /sdcard/Download/ls.txt" 2>/dev/null | tr -d '\r ')
-LB=$(adb shell grep -c '^bin$' /sdcard/Download/ls.txt 2>/dev/null | tr -d '\r ')
-res HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0}); the shared Download dir is not used because an app without storage permission sees none of its files" $([ "${L:-0}" -gt 0 ] 2>/dev/null && [ "${LB:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/ls.txt"
+adb shell cat /sdcard/Download/ls.txt 2>/dev/null > "$OUT/ls.txt" || true
+L=$(wc -c < "$OUT/ls.txt" | tr -d '\r ')
+LB=$(grep -c '^bin$' "$OUT/ls.txt" || true)
+res HF4 "'ls' lists a directory in the terminal: ls /system > file has bytes '${L:-0}' and the line 'bin' (${LB:-0}); the shared Download dir is not used because an app without storage permission sees none of its files" $([ "${L:-0}" -gt 0 ] 2>/dev/null && [ "${LB:-0}" -ge 1 ] 2>/dev/null && echo 1 || echo 0) "ls.txt (the listing the shell wrote, copied off the device)"
 txt "clear"; key enter; sleep 1.5; shot HF5-clear
 resm HF5 "'clear' empties the terminal, no 'Unknown command' (judge HF5-clear.png)" 1 "HF5-clear.png"
 adb shell input keycombination $CTRL 68; sleep 1; ctrl p; sleep 1.5; texts hf6 >/dev/null; shot HF6-palette
