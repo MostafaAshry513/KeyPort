@@ -193,8 +193,13 @@ res F01-LASTTAB-PASTE-CTL "the F01-LASTTAB-PASTE verdict accepts one tab holding
 # buffer with a stale 'Ln 1, Col 9'. Both are one defect: the doc-less editor is emptied only by the pane update
 # (MainActivity.kt:1528-1533), whose condition is tag != null || isEditable, and closeActive (:4590-4595) clears both in
 # the same pass, so whether the last document's text was wiped depended on which side of a recomposition the close
-# landed. 6d060991 empties the editor inside closeActive. This row types a token into the tab it closes, closes the last
+# landed. 6d060991 empties the editor inside closeActive. This row puts the token in the tab it closes, closes the last
 # tab, and reads the buffer: the token has to be gone.
+# THE LAST EDIT BEFORE THE CLOSE IS A PASTE, NOT THE TYPING. Run 48434560629 read this row PASS on a build without the
+# close fix: a typing burst and Ctrl+W left an empty editor there, so that path does not reach the state the defect was
+# seen in. 48426146561 reached it through the paste row - strip empty, editor still drawing kpPaste7 - and the last edit
+# before that close was a Ctrl+V. So the row deletes the buffer, pastes the token back, and only then closes: the state it
+# reads is the one the bug was measured in, and a row that cannot red on the bug it names is not a control for the fix.
 # IT LIVES HERE, NOT IN run_f01_f22.sh, for the reason the paste row above does: this group arm costs minutes, so the
 # close fix's red and green are two short arms instead of two 59-minute solos of the full driver.
 # THE STATUS LINE IS READ AND NOT JUDGED. It goes in the evidence cell, never in the verdict. Emptying the editor calls
@@ -219,11 +224,28 @@ else
     if ! printf '%s' "$BUFT2" | grep -qF "$ETOK"; then
       resn F01-LASTTAB-EMPTY "$F01E" "the token never reached the tab this row closes (buffer '$BUFT2' in s02t), so an empty buffer after the close would not be this row's close emptying it"
     else
-      NEC=$(close_all_tabs s02); BUFC=$(editor_text s02); SE=$(status s02); shot 02-lasttab-empty
-      if [ "${NEC:-0}" -ne 0 ]; then
-        resn F01-LASTTAB-EMPTY "$F01E" "Ctrl+W pressed up to three times left ${NEC:-?} untitled tab node(s) (s02), so the last tab was never closed and the doc-less editor was never reached; the app arms the first close of a dirty tab (MainActivity.kt:4529) and discards on the second, so a tab still standing here is a close that never ran"
+      # THE PASTE IS THE LAST EDIT. Ctrl+A, Ctrl+C and Backspace empty the buffer, Ctrl+V puts the token back through the
+      # same route the paste row uses, and both ends are read: an empty buffer before the paste and exactly the token
+      # after it, or the close below would not be closing a tab whose last edit was a paste.
+      ctrl a; ctrl c; adb shell input keyevent 67; sleep 1; dump s02d >/dev/null; BUFED=$(editor_text s02d)
+      ctrl v; sleep 1; dump s02p >/dev/null; BUFP2=$(editor_text s02p); shot 02-pasted
+      if [ -n "$BUFED" ]; then
+        resn F01-LASTTAB-EMPTY "$F01E" "Ctrl+A and Backspace did not empty the buffer ('$BUFED' in s02d), so the paste that has to be the last edit before the close was never made"
+      elif [ "$BUFP2" != "$ETOK" ]; then
+        resn F01-LASTTAB-EMPTY "$F01E" "after the delete-then-paste the buffer read '$BUFP2' (s02p) instead of '$ETOK', so the last edit before the close was not the paste this row needs"
       else
-        res F01-LASTTAB-EMPTY "$F01E" $(f01_lasttab_empty_ok "$NEC" "$BUFC") "the tab held '$ETOK' before the close (s02t); after the closes the strip carries ${NEC:-?} untitled tab node(s) and the CodeEditor node holds '${BUFC}' (s02), status line '${SE:-none}'"
+        NEC=$(close_all_tabs s02); BUFC=$(editor_text s02); SE=$(status s02); shot 02-lasttab-empty
+        # AND IT IS READ TWICE, THREE SECONDS APART. The wipe depended on which side of a recomposition the close landed
+        # (:1528), so a reading taken in the same breath as the close can miss text that is still on its way back. The
+        # later dump costs one call and widens the window without weakening the verdict: the row reds when either read
+        # holds text or either strip holds a tab, and the evidence names both readings.
+        sleep 3; dump s02b >/dev/null; BUFB2=$(editor_text s02b); NEB=$(tabs_in s02b); NEB=${NEB:-0}
+        BUFCW="$BUFC$BUFB2"; NECW=$NEC; [ "$NEB" -gt "${NEC:-0}" ] && NECW=$NEB
+        if [ "${NEC:-0}" -ne 0 ]; then
+          resn F01-LASTTAB-EMPTY "$F01E" "Ctrl+W pressed up to three times left ${NEC:-?} untitled tab node(s) (s02), so the last tab was never closed and the doc-less editor was never reached; the app arms the first close of a dirty tab (MainActivity.kt:4529) and discards on the second, so a tab still standing here is a close that never ran"
+        else
+          res F01-LASTTAB-EMPTY "$F01E" $(f01_lasttab_empty_ok "$NECW" "$BUFCW") "the tab's last edit was a paste: Ctrl+A, Ctrl+C and Backspace left the buffer empty (s02d) and Ctrl+V put '$BUFP2' back (s02p); after the closes the strip carries ${NEC:-?} untitled tab node(s) and the CodeEditor node holds '${BUFC}' (s02), and 3 s later the strip carries ${NEB:-?} and the editor holds '${BUFB2}' (s02b), status line '${SE:-none}'"
+        fi
       fi
     fi
   fi
