@@ -213,4 +213,29 @@ class PureLogicTest {
         // Keys in a fixed order whatever the values are, so a row can match on the prefix.
         assertTrue(LspOutcome.line("hover", "ok", 0, 0, "file:///b.py", "x").startsWith("op=hover result=ok caret0=0:0 word=x uri=file:///b.py"))
     }
+
+    @Test fun ctrlFOnAnOpenBarSelectsTheQuerySoTheNextTypingReplacesIt() {
+        val f = FindField(); f.open(); f.type('l')
+        assertFalse(f.fresh)
+        f.selectAll()
+        assertTrue(f.fresh)
+        "line".forEach { f.type(it) }
+        assertEquals("line", f.text)
+        val e = FindField(); e.selectAll(); assertFalse(e.fresh)   // an empty query has nothing to select
+    }
+
+    @Test fun refusalLineIsWrittenOncePerVisitAndStaysOneLine() {
+        // R01B-REFUSED asserts the truncation is announced once per visit, and the announcement is a toast, which no
+        // uiautomator dump carries: on run 48261630647 that row counted zero announcement nodes in all four dumps. The
+        // count therefore comes from this line - present on the first swallowed keystroke, absent on every one after
+        // it in the same visit - so a build that speaks on every key reds here and on the row.
+        assertEquals("op=refuse result=announced file=big12.txt caret0=3:7 detail=file is 14 MB, showing the first 1 MB read-only",
+            LspOutcome.refuse(false, "big12.txt", 3, 7, "file is 14 MB, showing the first 1 MB read-only"))
+        assertNull(LspOutcome.refuse(true, "big12.txt", 3, 7, "file is 14 MB, showing the first 1 MB read-only"))
+        // A note carrying a newline must not split the record in two: the second half would be invisible to a grep.
+        val one = LspOutcome.refuse(false, "big12.txt", 0, 0, "note\nsecond line")
+        assertNotNull(one)
+        assertEquals(1, one!!.lines().size)
+        assertTrue(one.endsWith("detail=note second line"))
+    }
 }

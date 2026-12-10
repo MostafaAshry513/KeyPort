@@ -78,6 +78,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL   # setup failed: never a PASS, never a verdict on the feature
   echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -142,11 +143,15 @@ f18_detail() { if [ -z "${2:-}" ] || [ "$2" = - ]; then echo -; else echo "at=$1
 # its own message: a missing line is a failure of the row, never a skip and never a pass.
 f18_case() {
   local b0 b1 ln wd
-  FC_L=$(lineof "$1"); FC_V=; FC_OK=0
+  FC_L=$(lineof "$1"); FC_V=; FC_OK=0; FC_GOTD=
   if [ -z "$FC_L" ]; then FC_V="fixture-line-not-found: no line of $OUT/dev-br.js matches <$1>"; return 0; fi
   wd=$(f18_detail "$FC_L" "${4:--}")
   b0=$(bcount); at "$FC_L" "$2"; adb shell input keycombination $CTRL $SHIFT 73; sleep 1.5
   b1=$(bcount); ln=$(bracketlast)
+  # THE GOT VALUE IS CAPTURED HERE, NOT INSIDE f18_verdict. f18_verdict runs as $(f18_verdict ...), and a global set
+  # inside a command substitution never reaches the caller: a row that read it would print its fallback on every run,
+  # including the red the cell exists to describe. This function runs in the current shell, so FC_GOTD survives.
+  FC_GOTD=$(printf '%s' "$ln" | grep -o 'detail=at=[0-9]*:[0-9]*' | head -1)
   FC_V=$(f18_verdict "$b0" "$b1" "$ln" "$3" "$wd" "$(( FC_L - 1 )):$2" "$OUT/dev-br.js")
   [ "$FC_V" = ok ] && FC_OK=1
   return 0
@@ -176,6 +181,7 @@ skipaf() { texts af | grep -q 'Allow all files access?' && { tapt afn '^[Nn][Oo]
 
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -196,7 +202,7 @@ printf '// bracket fixture %s\nvar j%s = "x";\n// k%s \ni%s(a[b]c)\nh%s word end
 adb shell mkdir -p /sdcard/Documents/kpproj; adb push /tmp/br.js /sdcard/Documents/kpproj/br.js >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/br.js >/dev/null 2>&1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/br.js >/dev/null 2>&1
-adb shell am force-stop com.google.android.documentsui; fresh clear
+adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 for try in 1 2 3; do
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5; skipaf
   texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
@@ -217,35 +223,38 @@ res BRACKET-FIXTURE "fixture open in landscape with the keyboard up ($RS; land=1
 # PRECONDITION first: a build with no op= line at all would make all four cases fail for one reason that is not
 # the feature, so say which of the two it is before judging any of them.
 CH=$(grep -c 'channel=ready' "$OUT/logcat-full.txt" 2>/dev/null || true)
-# resn IGNORES the ok flag it was handed here, so this row wrote "NO-SIGNAL:" on every run - including the runs where
-# the precondition held and the four cases below were judged on a build that was logging. A marker that is always on
-# says nothing, and the aggregate counted it as a NO-CONTROL row because the column was derived from the word. Two
-# branches now: met is a MANUAL row that records the count, unmet is the NO-SIGNAL it was meant to be.
+# This row wrote a bare "NO-SIGNAL:" on every run - including the runs where the precondition held and the four cases
+# below were judged on a build that was logging. Not because of the flag: both calls below were one argument short, so
+# the evidence landed in the ok slot and the slot the emitters print was empty. A marker that is always on says
+# nothing, and the aggregate counted it as a NO-CONTROL row because the column was derived from the word.
+# THE OK FLAG GOES IN THE THIRD SLOT, NOT THE SECOND: resm and resn print the feature from $2 and the evidence from $4,
+# so (id, feature, 1, evidence) is the shape here. Patch 23 as first delivered put the 1 second, which passed the arity
+# check - it counts arguments, not positions - and printed "1" in the feature column.
 if [ "${CH:-0}" -ge 1 ]; then
-  resm BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1)" "channel=ready count $CH in logcat-full.txt - the precondition HELD, so the four cases below are judged on this build"
+  resm BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat: $CH, expect at least 1)" 1 "channel=ready count $CH in logcat-full.txt - the precondition HELD, so the four cases below are judged on this build"
 else
-  resn BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat, expect at least 1). At 0 the app is not logging, so a red case below is a stale or release APK rather than a bracket-jump finding" "channel=ready count ${CH:-0} in logcat-full.txt - the app is not writing the line the four cases judge with"
+  resn BRACKET-JUMP-CHANNEL "F18 PRECONDITION (not a verdict): this build writes the structured line the four cases judge with ('channel=ready' in logcat, expect at least 1). At 0 the app is not logging, so a red case below is a stale or release APK rather than a bracket-jump finding" 1 "channel=ready count ${CH:-0} in logcat-full.txt - the app is not writing the line the four cases judge with"
 fi
 # Every case asserts the app's own op=bracket line, and case 1 must jump while 2, 3 and 4 must not: the positive
 # and the negative in one run, so the four rows cannot all pass on a build where the chord does nothing.
 # The cases locate their own lines by content, so the fixture can gain or lose a line without any of them
 # quietly measuring the wrong one; each case also asserts the caret the app reports, which is what a press that
 # landed elsewhere reds on.
-f18_case "^s$U(p\[q\]r)\$" $(( ${#U} + 3 )) jumped $(( ${#U} + 7 )); L1=$FC_L; V1=$FC_V; K1=$FC_OK
+f18_case "^s$U(p\[q\]r)\$" $(( ${#U} + 4 )) jumped $(( ${#U} + 7 )); L1=$FC_L; V1=$FC_V; K1=$FC_OK; G1=$FC_GOTD
 IME7=$(imeup && echo up || echo down); dump f18a >/dev/null 2>&1; ST1=$(status f18a); shot br-f18-same
-res BRACKET-JUMP-SAME "F18 case 1 of 4, a pair on the same line: landscape, keyboard $IME7 (must be up). Pressed line ${L1:-none} of the fixture, 's$U(p[q]r)', with the caret on the '['; Ctrl+Shift+\\ jumps to just after the ']' - the app writes 'op=bracket result=jumped caret0=$(( ${L1:-1} - 1 )):$(( ${#U} + 3 )) ... detail=at=$L1:$(( ${#U} + 7 ))' ($V1; status after '$ST1')" $([ "$K1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord, with the caret it reports checked against the line the row pressed; br-f18-same.png"
+res BRACKET-JUMP-SAME "F18 case 1 of 4, a pair on the same line: landscape, keyboard $IME7 (must be up). Pressed line ${L1:-none} of the fixture, 's$U(p[q]r)', with the caret just after the '[' - inside the pair, on the side the press came from - so Ctrl+Shift+\\ jumps to just past the ']'" $([ "$K1" = 1 ] && [ "$IME7" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L1:-1} - 1 )):$(( ${#U} + 4 )), want result=jumped with detail=at=${L1:-none}:$(( ${#U} + 7 )), got ${G1:-no detail= field}${V1:+ (verdict: $V1)}; status after '$ST1'; br-f18-same.png"
 
-f18_case "^t$U = \"a(b\"\$" $(( ${#U} + 6 )) none -; L2=$FC_L; V2=$FC_V; K2=$FC_OK
+f18_case "^t$U = \"a(b\"\$" $(( ${#U} + 6 )) none -; L2=$FC_L; V2=$FC_V; K2=$FC_OK; G2=$FC_GOTD
 IME8=$(imeup && echo up || echo down); dump f18b >/dev/null 2>&1; ST2=$(status f18b); shot br-f18-string
-res BRACKET-JUMP-STRING "F18 case 2 of 4, a bracket inside a string: landscape, keyboard $IME8 (must be up). Pressed line ${L2:-none} of the fixture, 't$U = \"a(b\"', with the caret on the '('; Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none caret0=$(( ${L2:-1} - 1 )):$(( ${#U} + 6 ))' ($V2; status after '$ST2', which must still read Ln $L2). A build that jumps here writes result=jumped and fails this row while passing case 1" $([ "$K2" = 1 ] && [ "$IME8" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, with the caret it reports checked against the line the row pressed; br-f18-string.png"
+res BRACKET-JUMP-STRING "F18 case 2 of 4, a bracket inside a string: landscape, keyboard $IME8 (must be up). Pressed line ${L2:-none} of the fixture, 't$U = \"a(b\"', with the caret on the '(' inside the string; Ctrl+Shift+\\ does not jump, and the status must still read Ln $L2. A build that jumps here writes result=jumped and fails this row while passing case 1" $([ "$K2" = 1 ] && [ "$IME8" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L2:-1} - 1 )):$(( ${#U} + 6 )), want result=none and no detail= field, got ${G2:-no detail= field}${V2:+ (verdict: $V2)}; status after '$ST2', which must still read Ln $L2; br-f18-string.png"
 
-f18_case "^// u$U (v\$" $(( ${#U} + 5 )) none -; L3=$FC_L; V3=$FC_V; K3=$FC_OK
+f18_case "^// u$U (v\$" $(( ${#U} + 5 )) none -; L3=$FC_L; V3=$FC_V; K3=$FC_OK; G3=$FC_GOTD
 IME9=$(imeup && echo up || echo down); dump f18c >/dev/null 2>&1; ST3=$(status f18c); shot br-f18-comment
-res BRACKET-JUMP-COMMENT "F18 case 3 of 4, a bracket inside a comment: landscape, keyboard $IME9 (must be up). Pressed line ${L3:-none} of the fixture, '// u$U (v', with the caret on the '('; Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none caret0=$(( ${L3:-1} - 1 )):$(( ${#U} + 5 ))' ($V3; status after '$ST3', which must still read Ln $L3)" $([ "$K3" = 1 ] && [ "$IME9" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, with the caret it reports checked against the line the row pressed; br-f18-comment.png"
+res BRACKET-JUMP-COMMENT "F18 case 3 of 4, a bracket inside a comment: landscape, keyboard $IME9 (must be up). Pressed line ${L3:-none} of the fixture, '// u$U (v', with the caret on the '(' inside the comment; Ctrl+Shift+\\ does not jump, and the status must still read Ln $L3" $([ "$K3" = 1 ] && [ "$IME9" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L3:-1} - 1 )):$(( ${#U} + 5 )), want result=none and no detail= field, got ${G3:-no detail= field}${V3:+ (verdict: $V3)}; status after '$ST3', which must still read Ln $L3; br-f18-comment.png"
 
-f18_case "^s$U(p\[q\]r)\$" 0 none -; L4=$FC_L; V4=$FC_V; K4=$FC_OK
+f18_case "^s$U(p\[q\]r)\$" 0 none -; L4=$FC_L; V4=$FC_V; K4=$FC_OK; G4=$FC_GOTD
 IME10=$(imeup && echo up || echo down); dump f18d >/dev/null 2>&1; ST4=$(status f18d); shot br-f18-none
-res BRACKET-JUMP-NONE "F18 case 4 of 4, no bracket at the caret: landscape, keyboard $IME10 (must be up). Pressed line ${L4:-none} of the fixture, 's$U(p[q]r)', with the caret on the 's' at the start of the line; Ctrl+Shift+\\ does not jump - the app writes 'op=bracket result=none caret0=$(( ${L4:-1} - 1 )):0' ($V4; status after '$ST4', which must still read Ln $L4, Col 1)" $([ "$K4" = 1 ] && [ "$IME10" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, with the caret it reports checked against the line the row pressed; br-f18-none.png"
+res BRACKET-JUMP-NONE "F18 case 4 of 4, no bracket at the caret: landscape, keyboard $IME10 (must be up). Pressed line ${L4:-none} of the fixture, 's$U(p[q]r)', with the caret on the 's' at the start of the line; Ctrl+Shift+\\ does not jump, and the status must still read Ln $L4, Col 1" $([ "$K4" = 1 ] && [ "$IME10" = up ] && echo 1 || echo 0) "the op=bracket line in logcat-full.txt, read before and after the chord: pressed caret0=$(( ${L4:-1} - 1 )):0, want result=none and no detail= field, got ${G4:-no detail= field}${V4:+ (verdict: $V4)}; status after '$ST4', which must still read Ln $L4, Col 1; br-f18-none.png"
 
 # ---- AUTOCLOSE: '(' gives '()' with the caret inside, ')' types over the closer ---------------------------
 AL=1; AV=; aland 6 empty

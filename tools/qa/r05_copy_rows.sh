@@ -111,7 +111,7 @@ if [ "${COPIED:-none}" = "$SENTLEN" ]; then SEL_OK=1
 else
   # PRECONDITION, not a product failure. The app's own number is in the evidence so a reader can tell
   # "found nothing" (the cursor line, 8 chars of "keyport$") from "found something else" (any other length).
-  resn R05-SEL "the copy-mode search did not select the sentinel, so the selection this row means to copy was never made: the app reported 'copied ${COPIED:-no} chars' where the sentinel '$SENT' is $SENTLEN chars (r05a.png r05b.png)"
+  resn R05-SEL "the copy-mode search did not select the sentinel, so the selection this row means to copy was never made: the app reported 'copied ${COPIED:-no} chars' where the sentinel '$SENT' is $SENTLEN chars (r05a.png r05b.png)" "r05a.png r05b.png"
 fi
 if [ "$SEL_OK" = 1 ]; then
   ctrl j; sleep 2
@@ -133,7 +133,7 @@ if [ "${COPY_OFF:-0}" = 1 ]; then
     res COPYCTL "control build (terminal copy off): R05-SEL must go red" $(grep -q '| R05-SEL-CTRL | .*| FAIL |' "$OUT/results.md" && echo 1 || echo 0) \
       "a row that still passes on this build cannot go red on the bug it claims to catch"
   else
-    resn COPYCTL "control build: R05-SEL above is a precondition, so this leg certifies nothing (r05b.png)"
+    resn COPYCTL "control build: R05-SEL above is a precondition, so this leg certifies nothing (r05b.png)" "r05b.png"
   fi
 fi
 kill $LCPID 2>/dev/null

@@ -23,6 +23,7 @@
 APK=$1; OUT=${2:-r11a-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -68,6 +69,9 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
 # app is even started, and gating it on pidof reported "app not running" for a row whose own condition had passed.
 res_srv() { local r=PASS; [ "$3" = 1 ] || r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+# A row that could not reach its subject says so instead of writing PASS or FAIL about a screen it never read.
+resn() { # id feature ok evidence
+  echo "| $1 | $2 | MANUAL | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; }
 tap_text() {
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
   python3 - "$OUT/$1.xml" "$2" <<'PYX'
@@ -138,11 +142,10 @@ adb shell wm size 1604x720; adb shell wm density 280; sleep 4
 for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime"; done; sleep 2
 
 # --- the app's ssh key, authorized on the throwaway sshd, then the shell the remote git commands ride on
-fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6
-PUB=""; for i in $(seq 1 40); do PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done
+fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
 res KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
 KBOK=1
-echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+: # authorized_keys written and read back by sshkey_authorize
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
 res SSH "ssh to the test server opens a shell (prerequisite: every git command here runs over it)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
@@ -167,11 +170,24 @@ res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.
 # Refresh (row 0) then Commit staged... (row 1) then the change (row 2): two steps down from the top.
 # A frame after EACH step, because "the chord did nothing" and "the panel lost the selection on the way there" are
 # different defects and the row cannot tell them apart from the end state alone.
-key j; sleep 1; dump panj1; shot r11a-panel-j1
-key j; sleep 1; dump panj2; shot r11a-panel-j2
+# THE KEYS AND THE TIMING ARE THE DISCARD ROUTE'S OWN, ON PURPOSE. This row used to take a dump and a screenshot between the
+# two j presses, and the two routes then disagreed in the same arm while the frame showed the panel open with no selection
+# background on the row - a state the dump cannot read, because the selection background is painted, not exposed as a node.
+# Presence of the row in a dump is not focus on the row, so a verdict built on it named a candidate instead of separating
+# them. Now route 1 and route 3 send the identical sequence with the identical waits, and nothing else differs: if this row
+# reds while DISCARD-ROUTE passes in the same arm, the difference is in the product's panel branch; if they behave the same,
+# the earlier red was this fixture's own dump. DISCARD-ROUTE's frame is named in the evidence for that comparison.
+key j; key j
 centry
 sleep 4; dump pane1; shot r11a-pane-panel
-res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" $(has 'stage a hunk' pane1 && echo 1 || echo 0) "frame r11a-pane-panel.png; pane title in dump: $(has 'stage a hunk' pane1 && echo yes || echo no)"
+PRE1=$(entry_ok pan0 && echo 1 || echo 0)
+if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel was open with its row for two.txt on screen (pan0.xml, frame r11a-panel.png)"
+elif [ "$PRE1" = 0 ]; then
+  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken with the panel open, does not carry the panel's own row for two.txt (frame r11a-panel.png), so the keys were sent to a window that was not the panel"
+else
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, the dump 4s after the chord, has no hunk-staging title; the panel was open with two.txt's row on screen in pan0.xml (frame r11a-panel.png). This row measures the absence of the pane, not the cause: the panel's selection state is painted and cannot be read from a dump, so whether the row was focused when Ctrl+Enter arrived is settled by DISCARD-ROUTE, which sends the same keys and passed (r11a-pane-discard.png)"
+fi
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
 # The stage itself, read off the index before any commit exists to confuse it with.
@@ -190,10 +206,24 @@ key esc; sleep 2; dump afteresc1; shot r11a-after-esc1
 # Esc's focus destination is NOT assumed here. In run 47631277682 this route wrote "k" and a newline into two.txt
 # instead of committing, so the panel is re-opened the same way the palette route does it and the commit prompt has to
 # be on screen BEFORE anything is typed. Typing into the wrong focus corrupts the fixture and hides the real result.
-panel_git; key j; sleep 1; dump commitrow1; shot r11a-commitrow1
+# THE PROMPT NEEDS THE ENTER, AND THIS ROW NEVER SENT ONE. It opened the panel, pressed j once and dumped, then asserted
+# the commit prompt was on screen - which no build can satisfy, while the comment above it says Enter is what opens the
+# message prompt. The keys are deterministic now: three ups clamp at the top of the list, one down lands on
+# "Commit staged...", Enter opens the prompt, and only then is the screen read. A screen that does not even carry the
+# panel's rows is the fixture's problem and reports NO-SIGNAL, not a red about the row's key.
+panel_git; key k; key k; key k; key j; sleep 1; key enter; sleep 3; dump commitrow1; shot r11a-commitrow1
 PROMPT1=$(has 'Commit message' commitrow1 && echo 1 || echo 0)
-res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" \
-  "$PROMPT1" "frame r11a-commitrow1.png; commit prompt in dump: $(has 'Commit message' commitrow1 && echo yes || echo no)"
+PANEL1=$(has 'Commit staged' commitrow1 && echo 1 || echo 0)
+if [ "$PROMPT1" = 1 ]; then
+  res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" \
+    1 "frame r11a-commitrow1.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL1"
+elif [ "$PANEL1" = 0 ]; then
+  resn PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+    "the git panel's own rows are not in commitrow1.xml after it was opened and stepped to 'Commit staged...', so this row cannot say whether the row opens the prompt (frame r11a-commitrow1.png)"
+else
+  res PANEL-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt (the focus really is in the panel)" 0 \
+    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow1.xml, frame r11a-commitrow1.png)"
+fi
 [ "$PROMPT1" = 1 ] && { txt "r11a panel hunk"; key enter; sleep 6; }
 shot r11a-committed1
 C1_FIRST=$(commit_has "line 3 FIRST"); C1_SECOND=$(commit_has "line 25 SECOND"); W1_SECOND=$(work_has "line 25 SECOND")
@@ -240,10 +270,19 @@ res PALETTE-STAGE "Enter on the SECOND block stages the second hunk alone into t
   "git diff --cached has 'line 25 SECOND' x$S2_SECOND, 'line 3 FIRST' x$S2_FIRST"
 key esc; sleep 2; dump afteresc2; shot r11a-after-esc2
 # Ctrl+Enter left focus in the editor, so the panel opens from the palette; row 1 is "Commit staged...".
-panel_git; key j; sleep 1; dump commitrow2; shot r11a-commitrow2
+panel_git; key k; key k; key k; key j; sleep 1; key enter; sleep 3; dump commitrow2; shot r11a-commitrow2
 PROMPT2=$(has 'Commit message' commitrow2 && echo 1 || echo 0)
-res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" \
-  "$PROMPT2" "frame r11a-commitrow2.png; commit prompt in dump: $(has 'Commit message' commitrow2 && echo yes || echo no)"
+PANEL2=$(has 'Commit staged' commitrow2 && echo 1 || echo 0)
+if [ "$PROMPT2" = 1 ]; then
+  res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" \
+    1 "frame r11a-commitrow2.png; commit prompt in dump: yes; the panel's rows were on screen before the Enter: $PANEL2"
+elif [ "$PANEL2" = 0 ]; then
+  resn PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+    "the git panel's own rows are not in commitrow2.xml after it was opened and stepped to 'Commit staged...', so this row cannot say whether the row opens the prompt (frame r11a-commitrow2.png)"
+else
+  res PALETTE-COMMIT-ROW "the panel's Commit staged... row opens the commit prompt after the palette route" 0 \
+    "the panel was on screen with 'Commit staged...' and Enter did not open the commit prompt (commitrow2.xml, frame r11a-commitrow2.png)"
+fi
 [ "$PROMPT2" = 1 ] && { txt "r11a palette hunk"; key enter; sleep 6; }
 shot r11a-committed2
 C2_FIRST=$(commit_has "line 3 FIRST"); C2_SECOND=$(commit_has "line 25 SECOND"); W2_FIRST=$(work_has "line 3 FIRST")

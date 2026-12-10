@@ -9,6 +9,9 @@
 #   F10 executes exactly one line           -> the next marker appears and the one after it does not
 #   F6 runs to the end                      -> the last marker appears
 #
+# The runner's throwaway sshd must have the app's key in authorized_keys before any row runs, and the handshake
+# must actually complete: the setup block below proves both, and stops the run with NO-SIGNAL rows when it cannot,
+# because a refused handshake is a fixture fault, not a debugger verdict.
 # DBG_EXPECT_RED=1 runs the same steps as a control against a build whose pdb key route is disabled
 # (tools/qa/mutations/pdb-route-off.patch or f9-off.patch). The row must FAIL on that build, and the
 # DBG1-CONTROL row passes only when it does. A build where the row still passes fails the control.
@@ -16,6 +19,7 @@ APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
@@ -46,6 +50,20 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
+}
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature
+# THE FILE IS PROVEN OPEN BEFORE F9 IS JUDGED. Run 48313065421's dbg1-start picture shows only the Welcome tab: no dbg.py, so no F9 had
+# a line to land on and pdb never started, and DBG1/DBG2 reported FAIL for a window with no document in it. The tab strip is read
+# (a node 'dbg.py', optionally with the modified dot) and so is the caret line; a file that did not open is retried once.
+dbgopen() { # $1 caret line to goto; sets OPENWHY when the file is not open at that line
+  local t l tries
+  for tries in 1 2; do
+    rfile dbg.py; tapup; goto $1; sleep 1
+    t=$(texts dbgopen >/dev/null; grep -cE 'text="(● )?dbg\.py"' "$OUT/dbgopen.xml"); l=$(stlnr dbgopen2)
+    [ "${t:-0}" -ge 1 ] && [ "$l" = "$1" ] && { OPENWHY=""; return 0; }
+    fresh
+  done
+  OPENWHY="dbg.py was not open at line $1 after two tries (tab nodes ${t:-0}, status line '${l:-none}', dbgopen.xml), so F9 had no document to act on"; return 1
 }
 fresh() { $ADB shell am force-stop $PKG; [ "${1:-}" = clear ] && $ADB shell pm clear $PKG >/dev/null; sleep 1
   $ADB shell am start -n $PKG/.MainActivity >/dev/null
@@ -78,31 +96,59 @@ $ADB shell settings put global window_animation_scale 0
 $ADB shell settings put global transition_animation_scale 0
 $ADB shell settings put global animator_duration_scale 0
 
-# ---- fixtures on the runner, and the app's ssh key authorized (the same handshake r12_rows.sh uses) ----
+# A row that cannot reach its subject is NO-SIGNAL, never FAIL. If a setup leg did not land, every row of the run
+# is written as NO-SIGNAL with the setup reason and the run stops, instead of spending ten minutes on markers that
+# no pdb can write. Row ids stay literals here: the index and the population check read them from this file.
+stop_nosig() { # $1 setup reason
+  resn DBG0 "runner python3 ($PYV), fixture /home/qa/dbg.py, ssh shell opens (control: $SSHOK, expect 1), remote dbg.py open with the caret on line 2" "$1"
+  resn DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues" "setup: $1"
+  if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then resn DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL" "setup: $1"; fi
+  resn DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3" "setup: $1"
+  printf '\n' >> "$OUT/results.md"; kill $LCPID 2>/dev/null; exit 0
+}
+
+# ---- fixtures on the runner, and the app's ssh key authorized ----
+# SETUP IS PROVEN, NOT ASSUMED. Run 48359423868's DBG0 failed for a server that never had the app's key: the key read
+# came back empty, the write was skipped silently, the terminal's ssh was refused ("Auth fail for methods
+# publickey,password"), so the SFTP profile was never saved, dbg.py never opened (dbgopen.xml: the Welcome tab only,
+# 'Ln 1, Col 1') and the row blamed the debugger for a fixture it never reached. The key step, its read-back and the
+# sshd's own account of the handshake are lib/sshkey.inc.sh now: one copy, with the guard this file was missing.
 sudo -u qa mkdir -p "$MARK"; clearmarks
 mkfix "$MARK" | sudo -u qa tee "$FIX" >/dev/null
 sudo chown qa:qa "$FIX"; sudo chmod 644 "$FIX"
 PYV=$(sudo -u qa python3 -V 2>&1)
-fresh clear; palcmd "Terminal: Show SSH Public Key"; sleep 6; ctrl grave; sleep 1
-PUB=""; for i in $(seq 1 40); do PUB=$($ADB shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//'); [ -n "$PUB" ] && break; sleep 2; done; shot dbg-key
-if [ -n "$PUB" ]; then
-  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
-fi
+SSHOK=0
+fresh clear
+if ! sshkey_authorize; then shot dbg-key; stop_nosig "$SSHKEY_WHY"; fi
+shot dbg-key
 # One connect now, so the profile is saved and every row's SFTP open works without the shell.
-SSHOK=0; fresh; tapup; sshopen && SSHOK=1; shot dbg-ssh
+SSHOK=0; fresh; tapup; sshopen && SSHOK=1
+if [ "$SSHOK" = 0 ]; then
+  # The app may have made a new identity between the write and the connect (a clear, or a regenerated key): authorize
+  # whatever it holds now and give the handshake one more try before the row is called anything at all.
+  sshkey_sshd_authline
+  if sshkey_authorize; then sshopen && SSHOK=1; fi
+fi
+shot dbg-ssh
+SETUPWHY=""
+[ -n "$PYV" ] || SETUPWHY="python3 is missing for the qa login on the runner (python3 -V said '$PYV')"
+[ -f "$FIX" ] || SETUPWHY="${SETUPWHY:+$SETUPWHY; }the fixture $FIX is not on the runner"
+[ "$SSHOK" = 1 ] || SETUPWHY="${SETUPWHY:+$SETUPWHY; }the terminal's ssh shell never opened (control: 0, expect 1)${SSHKEY_AUTHLINE:+; sshd: $SSHKEY_AUTHLINE}"
+if [ -n "$SETUPWHY" ]; then stop_nosig "$SETUPWHY"; fi
 
-# ===== DBG0: precondition. The runner has python3 for the qa login, the fixture is there, and the app opens
-# the remote file with the caret on the line the breakpoint will be set on. =====
+# ===== DBG0: the product leg. The setup legs above landed (python3 for the qa login, the fixture, an authorized
+# key, an open shell), so what is left to judge is that the app opens the remote file with the caret on the line
+# the breakpoint will be set on. =====
 fresh
 rfile dbg.py; tapup; goto 2; sleep 1
 LN=$(stlnr dbg0); TT=$(texts dbg0 >/dev/null; grep -oE 'text="(● )?dbg\.py"' "$OUT/dbg0.xml" | head -1 | sed 's/text="//;s/"$//;s/^● //')
-res DBG0 "runner python3 ($PYV), fixture /home/qa/dbg.py, ssh shell opens (control: $SSHOK, expect 1), remote dbg.py open (tab '$TT') with the caret on line 2 (status 'Ln $LN')" $([ -n "$PYV" ] && [ -f "$FIX" ] && [ "$SSHOK" = 1 ] && [ "$LN" = 2 ] && echo 1 || echo 0) "dbg-key.png dbg-ssh.png dbg0.xml"
+res DBG0 "runner python3 ($PYV), fixture /home/qa/dbg.py, ssh shell opens (control: $SSHOK, expect 1), remote dbg.py open (tab '$TT') with the caret on line 2 (status 'Ln $LN')" $([ "$LN" = 2 ] && echo 1 || echo 0) "dbg-key.png dbg-ssh.png dbg0.xml"
 
 # ===== DBG1: F9 sets a breakpoint on the caret line, Ctrl+F5 starts pdb, F10 steps exactly one line, F6 runs to the end.
 # Expected marks: at the stop m1 only (stopped BEFORE line 2); after F10 m1+m2 (one line ran, line 3 did not); after F6 m4.
 dbg1() {
-  clearmarks; fresh
-  rfile dbg.py; tapup; goto 2; sleep 1
+  clearmarks; fresh; VERDICT=1; NOSIG=""
+  dbgopen 2 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
   fkey $F9; sleep 1; shot dbg1-bp
   sshopen; SSH=$?
   tapup; $ADB shell input keycombination $CTRL $F5; sleep 2; shot dbg1-start
@@ -122,8 +168,8 @@ dbg1() {
 # line 3, so m1 and m2 ran and m3 did not. A dead F9 leaves no breakpoint (pdb stops on line 1: m1=0); an
 # add-only F9 leaves both (pdb stops before line 2: m2=0). =====
 dbg2() {
-  clearmarks; fresh
-  rfile dbg.py; tapup; goto 2; sleep 1
+  clearmarks; fresh; VERDICT=1; NOSIG=""
+  dbgopen 2 || { VERDICT=0; NOSIG="$OPENWHY"; DETAIL="$OPENWHY"; return 0; }
   fkey $F9; fkey $F9; goto 3; fkey $F9; sleep 1; shot dbg2-bp
   sshopen; SSH=$?
   tapup; $ADB shell input keycombination $CTRL $F5; sleep 2; shot dbg2-start
@@ -136,14 +182,25 @@ dbg2() {
   DETAIL="ssh=$([ "$SSH" = 0 ] && echo open || echo failed); stopped at the breakpoint: $S1 (expect m1=1 m2=1 m3=0: line 2 toggled off, line 3 on)"
 }
 
+# Every row id stays a literal after res / resn (the index and the population check read them from here): NOSIG set means the file
+# never opened, which is NO-SIGNAL for each row of the run, otherwise the row's own verdict.
 if [ "${DBG_EXPECT_RED:-0}" = 1 ]; then
   # Control run: the build under test has the pdb key route (or the F9 handler) disabled, so the row must fail.
   dbg1; V=$VERDICT
-  res DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues ($DETAIL)" $V "dbg1-*.png"
-  res DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL (row verdict: $([ "$V" = 1 ] && echo PASS || echo FAIL))" $([ "$V" = 0 ] && echo 1 || echo 0) "$DETAIL"
+  if [ -n "$NOSIG" ]; then
+    resn DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues" "$NOSIG"
+    resn DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL" "$NOSIG"
+  else
+    res DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues ($DETAIL)" $V "dbg1-*.png"
+    res DBG1-CONTROL "control: the same row against a build with the key route disabled must FAIL (row verdict: $([ "$V" = 1 ] && echo PASS || echo FAIL))" $([ "$V" = 0 ] && echo 1 || echo 0) "$DETAIL"
+  fi
 else
-  dbg1; res DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues ($DETAIL)" $VERDICT "dbg1-*.png"
-  dbg2; res DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3 ($DETAIL)" $VERDICT "dbg2-*.png"
+  dbg1
+  if [ -n "$NOSIG" ]; then resn DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues" "$NOSIG"
+  else res DBG1 "F9 sets a breakpoint on the caret line, F10 steps one line, F6 continues ($DETAIL)" $VERDICT "dbg1-*.png"; fi
+  dbg2
+  if [ -n "$NOSIG" ]; then resn DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3" "$NOSIG"
+  else res DBG2 "F9 toggles: off on line 2, on on line 3, pdb stops before line 3 ($DETAIL)" $VERDICT "dbg2-*.png"; fi
 fi
 printf '\n' >> "$OUT/results.md"
 kill $LCPID 2>/dev/null

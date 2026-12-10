@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -75,6 +76,14 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
+  # A row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's outcome, and
+  # counting zero nodes off an empty file is not the product's answer (run 48167159951: the dumper died walking a 2 MB
+  # text node and rows reported "app not running" over a live app).
+  local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
+  if ! dump_last_ok; then
+    resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
+    dump_last_consume; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -85,7 +94,8 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  # A failed pidof is a death certificate only when the screen was readable; with the dump failing too, the app's state is unknown.
+  local r=MANUAL; alive || { dump_last_ok && r=FAIL; }; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
@@ -178,10 +188,10 @@ setup_ssh() { # regenerate the key (earlier steps wipe app data), authorize it, 
     SSH_PRE="no terminal: Ctrl+J never started a shell within 20s (no 'term: shell started' line), so the ssh command had nowhere to go"
     return 1
   fi
-  line "key"; sleep 5
-  PUB=$(adb shell run-as $PKG cat shared_prefs/keyport_ssh.xml 2>/dev/null | grep -o 'name="pub">[^<]*' | sed 's/name="pub">//')
-  [ -n "$PUB" ] || { SSH_PRE="no key: the terminal never produced the app's ssh key"; return 1; }
-  echo "$PUB" | sudo -u qa tee /home/qa/.ssh/authorized_keys >/dev/null; sudo chmod 600 /home/qa/.ssh/authorized_keys; sudo chown qa:qa /home/qa/.ssh/authorized_keys
+  sshkey_authorize; PUB="$SSHKEY_PUB"
+  if [ -z "$PUB" ]; then
+    SSH_PRE="$SSHKEY_WHY"; [ -n "$SSH_PRE" ] || SSH_PRE="no key: the terminal never produced the app's ssh key"; return 1
+  fi
   markl; line "ssh qa@10.0.2.2"
   if ! logwait_new "KeyPort : ssh: shell open" 30; then
     if tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q 'ssh: connecting'; then
@@ -268,7 +278,7 @@ adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # so a restart that never happened is a precondition here, not a failed assertion.
 ENCR=$(ENCSTATUS "$OUT/r2.xml"); ENCR_L=${ENCR%%|*}; ENCR_E=${ENCR##*|}
 if [ "${RS:-0}" != 1 ]; then
-  resn R-ENC-STATUS "not reached: the app did not come back to an editor after the restart (see R-ENC), so no status line was read"
+  resn R-ENC-STATUS "not reached: the app did not come back to an editor after the restart (see R-ENC), so no status line was read" "r2-after-restart.png"
 elif [ "$ENCR_L" = NONE ]; then
   resn R-ENC-STATUS "the restart dump carries no status line, so the charset on screen was not read" "r2-after-restart.png"
 else
@@ -368,7 +378,7 @@ if [ "$R16" = 1 ]; then
     R16R=1
   fi
 else
-  resn R-ENC-16LE-FILE-GONE "precondition: the UTF-16LE tab never opened (see R-ENC-16LE-OPEN)"
+  resn R-ENC-16LE-FILE-GONE "precondition: the UTF-16LE tab never opened (see R-ENC-16LE-OPEN)" "r16pre.xml"
   R16R=0
 fi
 
@@ -390,7 +400,7 @@ if [ "$R16R" = 1 ]; then
     res R-ENC-16LE-STATUS "the status line of the restored tab reads exactly 'UTF-16LE BOM  CRLF' - the label's claim, not a statement about the bytes (read '$S16L' with '$S16E'; the same run read '${ENC16O:-not read}' before the restart; the bytes are R-ENC-16LE-BOM-AFTER-RESTORE's verdict)" "$S16OK" "status line after the restart: $ENC16S; before the restart: ${ENC16O:-not read}; ${BR16E:-anchor not recorded}; r16-after-restart.png"
   fi
 else
-  resn R-ENC-16LE-STATUS "not reached: no restored UTF-16LE tab to read the label off (see R-ENC-16LE-FILE-GONE)"
+  resn R-ENC-16LE-STATUS "not reached: no restored UTF-16LE tab to read the label off (see R-ENC-16LE-FILE-GONE)" "r16-after-restart.png"
 fi
 
 # ===== R-ENC-16LE-BOM-AFTER-RESTORE: the bytes a restored tab writes carry the BOM =====

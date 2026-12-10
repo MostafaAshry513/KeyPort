@@ -22,10 +22,15 @@ row() { # label want ok
 }
 
 echo "R07 Esc - mutation: drop ed.clearExtras(), so the four carets stay live and all four type the z"
-drift '[ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ]'
-ZONE=1; ZTWO=0; ok=0; [ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && ok=1; row "R07 correct build" PASS $ok
-ZONE=1; ZTWO=1; ok=0; [ "$ZONE" = 1 ] && [ "$ZTWO" = 0 ] && ok=1; row "R07 mutated build (4 live carets)" FAIL $ok
-Z=2;            ok=0; [ "$Z" -ge 1 ] && ok=1;                     row "  pre-fix row, same observation" PASS $ok
+# THE SUBJECT MOVED, THE ROW DID NOT GO AWAY. This leg mirrored a ZONE/ZTWO pair until ccd27c7 ("the rows that could not
+# see their subject say so, and the ones that can now read the app's own settings") replaced it with the z-character count
+# in R07-ESC: same property - Esc leaves one caret, so one keystroke edits one place - read from the document instead of
+# from two status zones. The leg follows the assertion the row makes now. It is not a deleted line: the property is in the
+# product and still has a row.
+drift '[ "$ZT" = 1 ]'
+ZT=1; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 correct build" PASS $ok
+ZT=4; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 mutated build (4 live carets)" FAIL $ok
+ZT=2; ok=0; [ "$ZT" = 1 ] && ok=1; row "R07 mutated build (Esc cleared only two of four carets)" FAIL $ok
 
 echo "F04 Ctrl+F - mutation: runSearch(jump = false), the find bar opens and highlights but the caret stays"
 drift 'case "$FS" in "Ln 2,"*) echo 1;; *) echo 0;; esac'
@@ -50,18 +55,36 @@ ok=0; grep -q "KeyPort : python: runtime ready" "$L" && ok=1; row "F21 mutated b
 echo "  (the row asserts through logwait on that exact line, not through the KeyPort count in the evidence column)"
 
 echo "R01b find - mutation: the same find-no-jump.patch; line 9000 never comes into view"
-drift '12 MB viewer find (read-only tab, inside the loaded 2 MB window)'
+drift '12 MB viewer find (read-only tab, inside the loaded window)'
 VF=3; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find correct build" PASS $ok
 VF=0; ok=0; [ "$VF" -gt 0 ] && ok=1; row "R01b find mutated build" FAIL $ok
 
 echo "R01b tail - mutation: ctrl-end-ignored.patch drops ed.move('E', shift) for Ctrl+End"
 drift '12 MB viewer tail: Ctrl+End reaches the end of the loaded window'
-VTL=59917; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail correct build" PASS $ok
-VTL=1; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (Ctrl+End ignored)" FAIL $ok
-VTL=59917; VTL9=1; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge 50000 ] && [ "$VTL" -le 70000 ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (no truncation)" FAIL $ok
+# The band is derived from the codebase's own window constant and the file the row pushes, not from a remembered
+# 50000..70000: that band was the 2 MB window, and a control leg pinned to it certifies a formula the row no longer uses
+# once the window changes. The last leg is the point - a remembered number reds.
+LF_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/app/src/main/kotlin/app/keyport/ide/LargeFileStrategy.kt"
+WMB=$(sed -n 's/.*NORMAL_MAX_BYTES *= *\([0-9]*\)L.*/\1/p' "$LF_SRC" 2>/dev/null | head -1)
+WLINES=$(python3 -c "
+import sys
+mb=int(sys.argv[1]); tot=0; n=0
+while True:
+    ln=len('line of text %d abcdefghijklmnop\n' % n)
+    if tot+ln > (mb<<20): break
+    tot+=ln; n+=1
+print(max(0,n-1))" "${WMB:-0}" 2>/dev/null)
+echo "  (window ${WMB:-unread} MB = ${WLINES:-no line count} lines of the 12 MB fixture)"
+VTL=$WLINES; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail correct build" PASS $ok
+VTL=1; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (Ctrl+End ignored)" FAIL $ok
+VTL=$WLINES; VTL9=1; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (no truncation)" FAIL $ok
+VTL=58562; VTL9=0; ok=0; [ -n "$VTL" ] && [ "$VTL" -ge $((WLINES-200)) ] && [ "$VTL" -le $((WLINES+200)) ] && [ "$VTL9" = 0 ] && ok=1; row "R01b tail mutated (a remembered 2 MB window)" FAIL $ok
 
 echo "F09 remote grep - mutation: grep -rIl drops the :line: field, so no row matches the palette regex"
-drift 'res F09 "Alt+G greps the server'
+# F09 was split into F09-SERVER-GREP / F09-GREP-ROW / F09-FIND-FILES (ROW_RENAMES.md:28), so the old "res F09 \"Alt+G
+# greps the server" prefix names a row id that no longer exists while the assertion does. The drift names the text
+# F09-SERVER-GREP carries today.
+drift 'Alt+G greps the server:'
 RG=1; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing correct build" PASS $ok
 RG=0; ok=0; [ "$RG" -gt 0 ] && ok=1; row "F09 listing mutated build" FAIL $ok
 echo "F09 open-at-line - mutation: openRemote(f, 1) ignores the line the grep found"
@@ -70,7 +93,10 @@ RS="Ln 3, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "
 RS="Ln 1, Col 1"; ok=$(case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac); row "F09 open mutated build" FAIL $ok
 
 echo "F10 wrap - mutation: view-log-off.patch removes the view: line the row reads"
-drift 'Alt+Z toggles word wrap and the app reports it'
+# The Alt+Z leg used to name "Alt+Z toggles word wrap and the app reports it", the logcat reading. The app emits no such
+# line - the script says so at the F10 block - and F10-WRAP now reads the value Settings renders before and after the
+# chord. The property is the same (wrap toggles) and the leg follows the instrument the row uses.
+drift 'Alt+Z toggles word wrap: Settings shows it flipping'
 W1="view: font=14 wrap=false via=wrap"; W2="view: font=14 wrap=true via=wrap"
 ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap correct build" PASS $ok
 W1=""; W2=""; ok=0; [ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && ok=1; row "F10 wrap mutated build" FAIL $ok
@@ -95,7 +121,10 @@ OD=0; OD2=1; ok=0; [ "$OD" -gt 0 ] && [ "$OD2" = 0 ] && ok=1; row "F10 outdent m
 
 echo "R01b truncation - the status line must name both numbers; a build without statusNote shows only read-only"
 drift 'the truncation is on screen before anyone types'
-TR="read-only, first 2 of 13 MB"; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation correct build" PASS $ok
+# The row compares the note's number to NORMAL_MAX_BYTES, so the control leg does too, and the second leg is a note that
+# names the wrong number - the shape that shipped as "first 2 of" while the window was 1 MB.
+TR="read-only, first ${WMB:-none} of 13 MB"; TRN=$(printf '%s' "$TR" | sed -n 's/read-only, first \([0-9]*\) of [0-9]* MB/\1/p'); ok=0; [ -n "$TRN" ] && [ "$TRN" = "$WMB" ] && ok=1; row "R01b truncation correct build" PASS $ok
+TR="read-only, first 2 of 13 MB"; TRN=$(printf '%s' "$TR" | sed -n 's/read-only, first \([0-9]*\) of [0-9]* MB/\1/p'); ok=0; [ -n "$TRN" ] && [ "$TRN" = "$WMB" ] && ok=1; row "R01b truncation mutated (note names a number the codebase does not hold)" FAIL $ok
 TR=""; ok=0; [ -n "$TR" ] && ok=1; row "R01b truncation mutated build" FAIL $ok
 
 echo "R01b scroll - no control written: the assertion reads the highest visible line number, and no"
@@ -115,6 +144,19 @@ echo "  'Plain text' that is indistinguishable from a grammar that loaded and pr
 drift '[ "$NG" -gt 0 ]'
 NG=1; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line correct build" PASS $ok
 NG=0; ok=0; [ "$NG" -gt 0 ] && ok=1; row "F13 status line mutated (bare Plain text)" FAIL $ok
+
+echo "ANR-REPLAY - mutation: the block on a key the app does not handle comes back. The observation is the one run"
+echo "  48192680555 measured on build 55433e9: an ANR of this app at event 618 of 1000 on seed 1796819447468"
+drift 'if [ "$ANRS" -gt 0 ]; then'
+drift 'elif [ "${INJS:-0}" -ge "$MONKEY_EVENTS" ]; then'
+# The row's three arms, in the order the row decides them. NO-SIGNAL is the third arm and is not a verdict, so it is
+# guarded by the drift above rather than counted here: a leg that can only pass would be the very defect this file exists
+# to catch.
+replay() { if [ "$1" -gt 0 ]; then echo FAIL; elif [ "$2" -ge 1000 ]; then echo PASS; else echo NOSIGNAL; fi; }
+ok=$([ "$(replay 0 1000)" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY correct build (1000 events)" PASS $ok
+ok=$([ "$(replay 1 618)" = PASS ] && echo 1 || echo 0); row "ANR-REPLAY mutated (ANR at event 618)" FAIL $ok
+ok=$([ "$(replay 0 618)" = NOSIGNAL ] && echo 1 || echo 0); row "ANR-REPLAY short replay is no signal" PASS $ok
+
 
 echo
 if [ "$fail" = 0 ]; then echo "REDCHECK OK: $n assertions flipped as required"; else echo "REDCHECK FAILED"; fi
