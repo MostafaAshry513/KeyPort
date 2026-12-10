@@ -83,6 +83,7 @@ kt_remote_open() { # $1 = file name : one more Ctrl+Shift+R open, recording what
   KT_PICKROWS=""; KT_PICKHIT=""
   cshift r; sleep 4
   texts kt-pick > /dev/null 2>&1
+  shot kt-pick     # what the picker listed, for a person to read at a glance; the dump beside it carries the rows
   KT_PICKROWS=$(grep -oE 'text="[^"]*"' "$OUT/kt-pick.xml" 2>/dev/null | wc -l | tr -d ' ')
   KT_PICKHIT=$(grep -c -- "$1" "$OUT/kt-pick.xml" 2>/dev/null || true)
   txt "$1"; sleep 1; key down; key enter; sleep 8
@@ -197,8 +198,9 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   kt_probe_tab KpR12Main.kt
   KT1="attempt 1: source tab nodes ${KT_TAB:-?}, status '${KT_STAT:-no status line}', remote marker ${KT_REM:-?}"
   if [ "${KT_REM:-0}" != 1 ]; then
+    shot kt-open1-screen     # the screen the first attempt left behind, before anything else is pressed
     kt_remote_open KpR12Main.kt || true
-    KT1="$KT1; attempt 2: source tab nodes ${KT_TAB:-?}, status '${KT_STAT:-no status line}', remote marker ${KT_REM:-?}, picker rows ${KT_PICKROWS:-?} with the name listed ${KT_PICKHIT:-?} time(s)"
+    KT1="$KT1; attempt 2: source tab nodes ${KT_TAB:-?}, status '${KT_STAT:-no status line}', remote marker ${KT_REM:-?}, picker rows ${KT_PICKROWS:-?} with the name listed ${KT_PICKHIT:-?} time(s) (kt-pick.png kt-pick.xml), and the screen the first attempt left is kt-open1-screen.png"
   fi
   # FOCUS BEFORE THE CHORD. A chord that the focused surface swallowed is not a product red, and the dump cannot show
   # focus (editorFocus/terminalFocus are keybinding when-contexts, MainActivity.kt:494): the app logs every dpad key with
