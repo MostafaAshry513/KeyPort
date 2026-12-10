@@ -839,6 +839,15 @@ def main():
     ap.add_argument('--patches', default=os.environ.get('PATCHES', '').strip())
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
+    # A BARE RUN IS A USAGE ERROR, NOT A RED LEG. With no arguments at all this printed the same "states no
+    # expectation" line and exited 1 as a leg that really had no expectation, so a check nobody passed anything to
+    # looked exactly like a leg that failed - and that is the shape that keeps a check in a set nobody runs. A leg
+    # that is given arguments and no expectation is still a red: that one is the matrix's defect, not the caller's.
+    if len(sys.argv) == 1:
+        ap.print_usage(sys.stderr)
+        print("control_assert: a bare run names no results and no expectation, so it judges nothing. The gate passes "
+              "--results and --expect (or EXPECT); exiting 2 keeps that apart from a leg that failed.", file=sys.stderr)
+        return 2
     if a.self_test:
         return self_test()
     if not a.expect:
