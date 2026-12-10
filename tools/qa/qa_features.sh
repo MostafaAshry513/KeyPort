@@ -154,7 +154,8 @@ res RT6 "Arabic file, wrap false: after scrolling back the other way past the st
 three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
 res EF09 "Zoom in (Ctrl+=) changes the screen ($H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF09-zoom.png"
 H0=$(sha); alt z; sleep 1; H1=$(sha)
-res EF10 "Toggle word wrap (Alt+Z) is accepted without crash (hash $H0 -> $H1; layout judged by screenshots only)" 1 "-"
+shot EF10-wrap
+resm EF10 "Toggle word wrap (Alt+Z): the wrap layout itself is a screenshot judgement ($H0 -> $H1; a crash already reds this row through the emitter)" 1 "EF10-wrap.png"
 fresh clear; H0=$(sha); ctrl b; sleep 1.2; H1=$(sha); shot EF11-sidebar
 res EF11 "Toggle sidebar (Ctrl+B) changes the screen" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF11-sidebar.png"
 # --- palette / navigation ---
