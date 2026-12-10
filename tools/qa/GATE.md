@@ -383,6 +383,27 @@ and every gate entry is written from that line - `passing_run` is taken from the
 order the dispatches left. The same rule one level up is why `product_tree` exists: a pass attached to the wrong
 subject is a false certification whether the subject is the script or the app.
 
+## 22c. An entry's green comes from the run's ledger, not from the entry
+`gate_entry_check.py` compared an entry with the tree - the bytes that ran, the product they ran against, the row set
+they declared - and never read what the run recorded. A PASS entry over a run that exited 2 with three NO-SIGNAL rows
+therefore checked out: the green was a function of what the entry said rather than of what the run did, and the failure
+it could not catch is the one that matters most. An entry now carries the `rows` summary its run's results artifact
+held, the check fetches that artifact from the run, and the two are compared. An artifact it cannot read refuses the
+entry, because an entry whose evidence cannot be read is not evidence.
+
+The summary is derived, not pasted. It began as a block copied out of `--print-ledger` and pasted into the entry, and a
+block pasted into the wrong field is exactly the error a paste invites; the artifact is the source now, and a `rows`
+block already in an entry is read and has to agree, because a stale claim is not a missing one.
+
+A gap is recorded, not absorbed. When the run measured nothing on some rows the ledger names them, and the entry
+carries the one thing a person still writes: `review_by`, the date the gap is looked at again. Every id in the ledger
+has to be a row the script declared at `run_commit`, so the artifact and the script cannot disagree about which rows
+exist. The summary counts those entries apart from the ones that answered every row and prints each gap with its ids
+and its date: a named gap is a record, not a pass. An entry whose review date has passed stops holding, for a named gap
+and for a deferral alike, because a date that never comes round is a decoration. Both shapes carry it, the first pass
+and the `gate-same-rows` re-certification, because the shape that establishes a pass is the one that most needs to say
+what its run measured.
+
 ## 23. A row proves it is on the subject before it measures
 `openfix` pushes a fixture and opens it, and the app can answer that open by focusing a tab it restored instead of
 reading the file. Run 47745004117: PY6C formatted PY6's 251-byte buffer while its own 141-byte fixture sat on disk, and
@@ -488,3 +509,27 @@ nothing, and it was the reason the two columns disagreed in the first place.
 - R09-REPLACE: run_f01_f22.sh:2362
 - W14-REGRESSION: gate_walk.sh:267
 <!-- END ROW COORDINATES -->
+
+## 25. An entry certifies what its run recorded, and a missing entry is a red
+`tools/qa/gate_entry_check.py` compares each entry in `gate_entry.json` against the run it cites, not against what the
+entry says about that run. It reads the rows job's own `results.md` out of the run's `results-<script>` artifact, and it
+refuses the entry when that ledger carries a FAIL row, an INVALID or PRECONDITION row, or a NO-SIGNAL row the entry does
+not declare - naming the script, the run and the row id, because those are what somebody has to open. An artifact that
+cannot be read is refused as well: an entry whose evidence cannot be read is not evidence. The row counts are derived
+from that artifact rather than pasted into the entry, so a summary that disagrees with the ledger is a stale claim and
+not a second opinion.
+
+A named gap is not a pass. A NO-SIGNAL row may be declared, with the ids the artifact itself holds and a `review_by`
+date after the entry's own date; the step then prints it as `gap: <script> - <ids> did not answer in run <n>; review by
+<date>` and keeps it out of the passed-with-no-gap count. A `review_by` that has passed reds the step, because a date
+nobody reaches is a deleted row with extra steps.
+
+THE ENTRY FILE IS COMPLETE OR THE STEP IS RED. Every script the gate runs must have an entry - a pass, or a deferral
+with the run that showed the row cannot be driven - and the step counts the ones that have none and exits red for them.
+So a red gate cannot be greened by deleting a line from `gate_entry.json`: the line is the only thing that says the
+member was ever accounted for, and its absence is the finding.
+
+The rule was exercised in both directions before it landed, through `--ledger-dir` with the ledger as the only variable:
+all-PASS ledgers green; one FAIL row red, naming script, run and id; an undeclared NO-SIGNAL red; a declared gap green
+and printed as a gap; the same gap with a passed `review_by` red; a missing `results.md` red. A check that has only ever
+been seen green is the family this file is about.

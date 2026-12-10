@@ -14,11 +14,15 @@ set -u
 ROWS=$(cd "$(dirname "$0")" && pwd)/run_f01_f22.sh
 fail=0; n=0
 drift() { # the row text this leg mirrors, and where in run_f01_f22.sh it still lives
-  # THE LINE IS PART OF THE PROOF. A leg that greps for a fragment the row no longer carries is caught here, but a leg
-  # that greps for a line some OTHER part of the script carries passes and guards nothing: the ANR-REPLAY first leg read
-  # 'if [ "$ANRS" -gt 0 ]; then' and matched the sampled pass's own trace pull, forty lines below the row it was written
-  # for, for as long as the row has been green. Printing where each leg matched is what makes that visible in the log
-  # instead of in a defect report.
+  # THE LINE IS PART OF THE PROOF, AND THIS IS A MITIGATION RATHER THAN A FIX. A leg that greps for a fragment the row no
+  # longer carries is caught here, but a leg that greps for a line some OTHER part of the script carries passes and guards
+  # nothing: the ANR-REPLAY first leg read 'if [ "$ANRS" -gt 0 ]; then' and matched the sampled pass's own trace pull,
+  # forty lines below the row it was written for, for as long as the row has been green. Printing where each leg matched
+  # makes that visible to whoever reads the gate log; it does not stop a leg wandering, and a leg that matches the wrong
+  # line still reports ok. The fix for that class is to assert WHERE the text sits - the enclosing function, or an anchor
+  # the row itself carries - so that a leg matching some other part of the script cannot pass at all. Until then,
+  # 'drift ok (line N)' means "found somewhere in the script", and a reader who needs to know whether N is the row's own
+  # line has to look at it.
   local hits; hits=$(grep -nF -- "$1" "$ROWS" | cut -d: -f1 | head -3 | tr '\n' ' ' | sed 's/ *$//')
   [ -n "$hits" ] || { echo "DRIFT: not in run_f01_f22.sh: $1"; fail=1; return; }
   printf '  drift ok  %s  (line %s)\n' "$1" "$hits"

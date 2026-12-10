@@ -1,5 +1,11 @@
 name: KeyPort full gate
 
+# THE ENTRY CHECK READS THE RUN'S OWN RESULTS ARTIFACT. Without `actions: read` the gate-entry job can see the tree and
+# not the evidence, and an entry would have to be taken on its word again.
+permissions:
+  contents: read
+  actions: read
+
 # One build, every script as its own job on a fresh emulator, gate_walk walk-only (cumulative, one emulator), an APK
 # static check with no device, and an aggregator that PINS the expected job list. W14 = the aggregate.
 on:
