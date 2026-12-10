@@ -1,0 +1,6 @@
+# The last R16 arm's own numbers, so the next arm prints the trend in its cell instead of leaving it to memory.
+# Update from an arm's results.md when that arm lands. A row that finds no value here says "no previous arm recorded"
+# rather than inventing a comparison.
+arm=48484315536
+cold_median_ms=4934
+quickopen_ms=5812
