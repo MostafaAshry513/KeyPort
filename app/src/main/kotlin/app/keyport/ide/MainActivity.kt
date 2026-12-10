@@ -1183,7 +1183,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         applyOrientationBars()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
             val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
-            if (up != imeShown) { imeShown = up; android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up") }
+            if (up != imeShown) {
+                imeShown = up
+                // TEMPORARY (run 48436154684): something asked for the keyboard on a tab-less screen and the tap line did not
+                // say so. Four frames name the caller without drowning the log.
+                android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up caller=" + Throwable().stackTrace.drop(1).take(4).joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
+            }
             androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
         }
         androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(window.decorView, object : androidx.core.view.WindowInsetsAnimationCompat.Callback(androidx.core.view.WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
