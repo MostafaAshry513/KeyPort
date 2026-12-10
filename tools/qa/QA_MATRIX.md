@@ -63,7 +63,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-OPEN, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
 | R04 remote tree in sidebar | Alt+E, remote open/create/rename/delete, focus | y | - | y | F11-UNDEFINED, F11-JSON, F11-BRACKET (Alt+E); T04-COLLIDE, T04-DEL, T04-DELCANCEL, T04-DELDIR, T04-EXPAND, T04-NEW, T04-NEWFOLDER, T04-OPEN, T04-REFRESH, T04-RENAME, T04-TREEFOCUS, T04-VISUAL (open asserts server content; ops asserted on the server; TREEFOCUS keeps the tree focused) |
 | R05 multiple terminals, copy mode | second terminal, switch, copy, search, close | y | - | - | R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC |
-| R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06-SPLIT-MIRROR, R06-SPLIT-MIRROR-TAB, R06-SPLIT-MIRROR-CTL, R06-CURSOR, R06-UNDO, R06-CLOSE-PANE, R06-ROTATE, R06-TOGGLE-RAPID, R06-TERMINAL, R06-TYPE-AFTER-TOGGLE, R06-CARET, R06-TYPE-RIGHT, R06-TYPE-LEFT, R06-TYPE-AFTER-CLOSE |
+| R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06-SPLIT-MIRROR, R06-SPLIT-MIRROR-TAB, R06-SPLIT-MIRROR-CTL, R06-CURSOR, R06-CURSOR-CTL, R06-UNDO, R06-CLOSE-PANE, R06-ROTATE, R06-TOGGLE-RAPID, R06-TERMINAL, R06-TYPE-AFTER-TOGGLE, R06-CARET, R06-TYPE-RIGHT, R06-TYPE-LEFT, R06-TYPE-AFTER-CLOSE |
 | R07 multi-cursor | Ctrl+Alt+Down, Ctrl+D, undo, Esc | y | - | - | R07-MULTI-TYPE, R07-MULTI-UNDO, R07-BACKSPACE, R07-ESC, R07-CTRL-D, R07-CTRL-D-UNDO, RT-MC (status line says (N selected) [K carets], and the drawn selection is counted in pixels against a one-caret control), RT-MC-LTR (the same model check on LTR lines) |
 | R08 keymap, keybindings.json | user bindings, removal, regression | y | - | - | R08-CTRLK-SHELL, R08-KEYBINDINGS, R08-KEYBINDINGS-PRE, R08-USER-BINDING, R08-REMOVE-DEFAULT, R08-RESTORED |
 | R09 replace in files | plan, apply, undo byte-exact | y | - | - | R09-REPLACE, R09-UNDO |
@@ -144,7 +144,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - R03 tree file operations: 13 ids, 15 emissions
 - R04 remote tree in sidebar: 15 ids, 19 emissions
 - R05 multiple terminals, copy mode: 5 ids, 9 emissions
-- R06 split editor: 14 ids, 33 emissions
+- R06 split editor: 15 ids, 32 emissions
 - R07 multi-cursor: 8 ids, 8 emissions
 - R08 keymap, keybindings.json: 6 ids, 8 emissions
 - R09 replace in files: 2 ids, 2 emissions
@@ -176,7 +176,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
 - r15a_rows.sh: 11 of 11 ids named
 - r16_rows.sh: 12 of 12 ids named
-- run_f01_f22.sh: 115 of 129 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
+- run_f01_f22.sh: 116 of 130 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - split_rows.sh: 4 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
 - stack_restore_rows.sh: 15 of 15 ids named
 - term_text_rows.sh: 8 of 8 ids named
@@ -187,5 +187,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 308 ids in 546 emissions; the scripts emit 729 ids in 1056 emissions, so 421 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 309 ids in 545 emissions; the scripts emit 730 ids in 1055 emissions, so 421 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
