@@ -16,6 +16,16 @@ WHAT AN ENTRY HAS TO CARRY, and why each field is there rather than trusting a r
   row             "PASS", taken from the row text. A run's colour is not evidence: GATE_STRICT counts only `| FAIL |`
                   lines, so a dispatch whose row came back NO-SIGNAL exits green and would otherwise mint an entry for
                   a row that measured nothing.
+  rows            OPTIONAL, and derived from the run's own results artifact when it is absent: {pass, manual, fail,
+                  no_signal} with no_signal_ids inside it. The check reads the artifact either way; a block that is in
+                  the entry has to agree with it, because a paste that disagrees is a stale claim rather than a missing
+                  one, and a paste into the wrong field is the error a paste invites.
+  review_by       the one thing a person still writes: the date the gap is looked at again. An entry whose review date
+                  has passed stops holding, for a named gap and for a deferral alike. The check fetches that artifact and compares
+                  it with this summary, because everything else here compares the entry with the tree and none of it
+                  read what the run recorded: a PASS entry over a run that exited 2 with three NO-SIGNAL rows checked
+                  out, which is a green minted by whoever wrote the entry rather than by what the run did. An artifact
+                  that cannot be read refuses the entry - an entry whose evidence cannot be read is not evidence.
   passing_run     the workflow run that passed the row.
   build_run       the APK build that run was passed against.
   run_commit      the commit the passing run checked out. A hash means nothing without it: four of the eleven entries
@@ -53,7 +63,9 @@ WHAT IT ENFORCES, in both directions so the file cannot drift:
 Usage: gate_entry_check.py [--workflow PATH] [--file PATH] [--scripts DIR] [--self-test]
 """
 import argparse
+import datetime
 import hashlib
+import io
 import json
 import os
 import re
@@ -61,6 +73,9 @@ import subprocess
 import sys
 import shutil
 import tempfile
+import urllib.error
+import urllib.request
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import doc_rows_check as drc  # noqa: E402  - one row parser in the tree, not a second copy of it
@@ -70,6 +85,12 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 WORKFLOW = os.path.join(ROOT, ".github/workflows/qa-full-gate.yml")
 ENTRIES = os.path.join(HERE, "gate_entry.json")
 SCRIPTS = HERE
+
+# THE LEDGER'S ARTIFACT NAME, DERIVED RATHER THAN RECORDED. The gate's rows job uploads split-out/ under this name
+# (qa-full-gate.yml, "results-${{ matrix.script }}"), so the run itself carries the evidence and the entry does not have
+# to say where to find it.
+LEDGER_ARTIFACT = "results-%s"
+GITHUB_API = "https://api.github.com"
 
 # From this date an entry may not call a full-gate pass a solo one. The eleven written on 2026-12-07 say "gate" and are
 # true about themselves; relabelling history would take eleven dispatches and teach nothing.
@@ -330,11 +351,156 @@ def load_entries(path):
     return entries, None
 
 
+class LedgerUnavailable(Exception):
+    """The run's results artifact could not be read: no token, no artifact, expired, or a failed download."""
+
+
+def parse_results(text):
+    """What one run's results.md recorded, by status, with the ids behind every row that measured nothing.
+
+    A row is '| id | feature | status | evidence |'. A NO-SIGNAL row is written as MANUAL with its evidence prefixed
+    'NO-SIGNAL: ', and a precondition failure as MANUAL with 'PRECONDITION: ', so the evidence prefix is what classifies
+    them: counting the status column alone would read a run that measured nothing as a run of manual rows, which is the
+    shape of green this check exists to refuse.
+    """
+    out = {"pass": 0, "manual": 0, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
+           "no_signal_ids": [], "fail_ids": [], "invalid_ids": [], "precondition_ids": []}
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        rid, status, evidence = cells[0], cells[2].upper(), cells[3]
+        if not rid or rid.lower() == "id" or set(rid) <= set("-: "):
+            continue
+        ev = evidence.upper()
+        if ev.startswith("NO-SIGNAL"):
+            out["no_signal"] += 1
+            out["no_signal_ids"].append(rid)
+        elif ev.startswith("PRECONDITION"):
+            out["precondition"] += 1
+            out["precondition_ids"].append(rid)
+        elif status == "PASS":
+            out["pass"] += 1
+        elif status == "FAIL":
+            out["fail"] += 1
+            out["fail_ids"].append(rid)
+        elif status == "MANUAL":
+            out["manual"] += 1
+        else:
+            out["invalid"] += 1
+            out["invalid_ids"].append(rid)
+    return out
+
+
+_LEDGER_CACHE = {}
+
+
+def github_ledger(run, script, repo=None, token=None, timeout=60):
+    """The rows one run's results artifact for one script recorded, read from the run itself.
+
+    THE ENTRY IS NOT THE EVIDENCE. Every other comparison here is against the tree - the bytes that ran, the product
+    they ran against, the row set - and none of them reads what the run's ledger said, so an entry could certify a run
+    that exited 2 with rows that measured nothing. This fetches the artifact the rows job uploaded and returns what it
+    recorded, and it raises rather than returning nothing when the artifact is not there: an entry whose evidence
+    cannot be read is not evidence.
+    """
+    key = (str(run), script, repo or "")
+    if key in _LEDGER_CACHE:
+        return _LEDGER_CACHE[key]
+    repo = repo or os.environ.get("GITHUB_REPOSITORY")
+    token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not repo:
+        raise LedgerUnavailable("GITHUB_REPOSITORY is not set, so there is no repository to read run %s from" % run)
+    if not token:
+        raise LedgerUnavailable("no GITHUB_TOKEN or GH_TOKEN here, so run %s cannot be read" % run)
+
+    def get(url, raw=False):
+        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
+                                                  "Accept": "application/vnd.github+json",
+                                                  "X-GitHub-Api-Version": "2022-11-28",
+                                                  "User-Agent": "keyport-gate-entry-check"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                body = r.read()
+        except urllib.error.HTTPError as e:
+            raise LedgerUnavailable("the GitHub API answered %s for %s" % (e.code, url.split("?")[0]))
+        except (urllib.error.URLError, OSError) as e:
+            raise LedgerUnavailable("the GitHub API could not be reached for %s (%s)" % (url.split("?")[0], e))
+        return body if raw else json.loads(body.decode("utf-8"))
+
+    want = LEDGER_ARTIFACT % script
+    listing = get("%s/repos/%s/actions/runs/%s/artifacts?per_page=100" % (GITHUB_API, repo, run))
+    arts = [a for a in (listing.get("artifacts") or []) if a.get("name") == want]
+    if not arts:
+        names = ", ".join(sorted(a.get("name", "?") for a in (listing.get("artifacts") or []))) or "none"
+        raise LedgerUnavailable("run %s carries no artifact named %s (it carries: %s)" % (run, want, names))
+    art = arts[0]
+    if art.get("expired"):
+        raise LedgerUnavailable("the %s artifact of run %s has expired, so what the run recorded cannot be read"
+                                % (want, run))
+    body = get(art.get("archive_download_url") or "", raw=True)
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(body))
+    except zipfile.BadZipFile:
+        raise LedgerUnavailable("the %s artifact of run %s did not download as a zip" % (want, run))
+    names = [n for n in zf.namelist() if os.path.basename(n) == "results.md"]
+    if not names:
+        raise LedgerUnavailable("the %s artifact of run %s holds no results.md (it holds: %s)"
+                                % (want, run, ", ".join(zf.namelist()[:8]) or "nothing"))
+    rows = parse_results(zf.read(names[0]).decode("utf-8", "replace"))
+    _LEDGER_CACHE[key] = rows
+    return rows
+
+
+def ledger_from_dir(path, script):
+    """The same reading from a results.md on disk, for a host with no network. NOT bound to a run id."""
+    for cand in (os.path.join(path, "%s.md" % script), os.path.join(path, "results-%s.md" % script),
+                 os.path.join(path, script, "results.md")):
+        if os.path.exists(cand):
+            with open(cand, encoding="utf-8", errors="replace") as f:
+                return parse_results(f.read())
+    raise LedgerUnavailable("no results.md for %s in %s" % (script, path))
+
+
+def declared_ids_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
+    """The row ids a script declared at one commit, or None when its bytes are not here.
+
+    A gap has to name a row that existed when the run ran: an id typed into the entry that the script never carried is a
+    gap in the record, not in the run.
+    """
+    try:
+        r = subprocess.run(["git", "-C", root, "show", "%s:%s/%s" % (commit, prefix, script)],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    if r.returncode != 0:
+        return None
+    d = tempfile.mkdtemp(prefix="gate-entry-gapids-")
+    p = os.path.join(d, "s_rows.sh")
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(r.stdout.decode("utf-8", "replace"))
+    try:
+        rows, _skipped, _defects = drc.script_rows(d)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return sorted(rows)
+
+
+def fmt_rows(r):
+    return "%d pass, %d manual, %d fail, %d no-signal" % (r["pass"], r["manual"], r["fail"], r["no_signal"])
+
+
 def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, product_at=None,
-          legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None):
+          legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None, ledger_at=None, ids_at=None, today=None):
     at_commit = at_commit or hash_at_commit
     digest_at = digest_at or row_ids_at_commit
     sources_at = sources_at or sources_at_commit
+    ledger_at = ledger_at or github_ledger
+    ids_at = ids_at or declared_ids_at_commit
+    today = today or datetime.date.today().isoformat()
     scripts = gate_scripts(workflow)
     entries, err = load_entries(path)
     if err:
@@ -344,6 +510,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
     if product_at is None:
         product_at = product_tree_at
     problems = []
+    gaps = {}
     for e in entries:
         if not isinstance(e, dict):
             problems.append("an entry is not an object: %r" % (e,))
@@ -367,6 +534,11 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             elif not re.match(r"^\d{4}-\d{2}-\d{2}$", str(d.get("review_by") or "")):
                 problems.append("%s is deferred with no review-by date: a deferral that nobody revisits is a deleted "
                                 "row with extra steps" % s)
+            elif str(d.get("review_by")) < today:
+                # The same rule as a named gap, because it is the same field and the same failure: a deferral whose
+                # review date has passed is a deferral nobody revisited.
+                problems.append("%s is deferred with a review date of %s that has passed (today is %s): the deferral "
+                                "is due to be looked at again" % (s, d.get("review_by"), today))
             continue
         # A PASSED ENTRY: every field has to hold, and the row's own text is the evidence, not the run's colour.
         for field in ("passing_run", "build_run", "run_commit", "date", "basis", "row", "script_sha256",
@@ -379,6 +551,83 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         basis = e.get("basis")
         if basis and basis not in ("gate", "solo", "gate-same-rows"):
             problems.append("%s has basis %r, which is not 'gate', 'solo' or 'gate-same-rows'" % (s, basis))
+        # THE LEDGER IS THE EVIDENCE, AND IT IS READ FROM THE RUN RATHER THAN FROM THE ENTRY. Every other comparison in
+        # this loop is against the tree: the bytes that ran, the product they ran against, the row set they declared.
+        # None of them reads what the run recorded, so an entry could certify a run that exited 2 with three NO-SIGNAL
+        # rows and check out - a green minted by whoever wrote the entry rather than by what the run did.
+        # THE SUMMARY IS DERIVED, NOT PASTED. It was a block copied out of --print-ledger and pasted into the entry, and
+        # a block pasted into the wrong field is exactly the error a check cannot see. The artifact is the source now:
+        # the check reads it and the summary is what it says. A `rows` block already in the entry is still read and still
+        # has to agree, because a paste that disagrees with the artifact is a stale claim rather than a missing one.
+        rows = e.get("rows")
+        if rows is not None and not isinstance(rows, dict):
+            problems.append("%s has a rows summary that is not an object: %r" % (s, rows))
+            rows = None
+        led = None
+        try:
+            led = ledger_at(e.get("passing_run"), s)
+        except LedgerUnavailable as ex:
+            problems.append("%s cites run %s and that run's ledger cannot be read (%s): an entry whose evidence "
+                            "cannot be read is not evidence" % (s, e.get("passing_run"), ex))
+        if led is not None:
+            got_rows = {k: led[k] for k in ("pass", "manual", "fail", "no_signal")}
+            if rows is not None:
+                lacking = [k for k in ("pass", "manual", "fail", "no_signal") if not isinstance(rows.get(k), int)]
+                if lacking:
+                    problems.append("%s has a rows summary with no integer %s" % (s, ", ".join(lacking)))
+                else:
+                    want_rows = {k: rows.get(k) for k in ("pass", "manual", "fail", "no_signal")}
+                    if want_rows != got_rows:
+                        problems.append("%s records rows %s but run %s's ledger holds %s: a summary that disagrees "
+                                        "with the artifact is a stale claim, and the ledger is what the entry rests on"
+                                        % (s, fmt_rows(want_rows), e.get("passing_run"), fmt_rows(got_rows)))
+            if led["fail"]:
+                problems.append("%s certifies run %s, whose ledger carries %d FAIL row(s) (%s): a run with a red row "
+                                "is a regression to investigate, not a pass to certify"
+                                % (s, e.get("passing_run"), led["fail"], ", ".join(led["fail_ids"])))
+            if led["invalid"] or led["precondition"]:
+                problems.append("%s certifies run %s, whose ledger carries %d INVALID and %d PRECONDITION row(s) "
+                                "(%s): the harness never reached those rows, so the run has to be re-run rather "
+                                "than certified with a gap"
+                                % (s, e.get("passing_run"), led["invalid"], led["precondition"],
+                                   ", ".join(led["invalid_ids"] + led["precondition_ids"])))
+            if led["no_signal"]:
+                # The ids are the ledger's, so a gap cannot name a row that did not answer when it did; an entry that
+                # names its own list still has to match it.
+                named = sorted(set(str(i) for i in led["no_signal_ids"]))
+                gids = rows.get("no_signal_ids") if isinstance(rows, dict) else None
+                if isinstance(gids, list) and gids and sorted(set(str(i) for i in gids)) != named:
+                    problems.append("%s names gap row(s) %s but run %s measured nothing on %s"
+                                    % (s, ", ".join(sorted(set(str(i) for i in gids))), e.get("passing_run"),
+                                       ", ".join(named)))
+                declared = ids_at(e.get("run_commit"), s) if e.get("run_commit") else None
+                if declared is None:
+                    problems.append("%s has gap row(s) %s and the script's rows at run_commit %s cannot be read, so "
+                                    "the ids cannot be checked against a row that existed"
+                                    % (s, ", ".join(named), str(e.get("run_commit"))[:12]))
+                else:
+                    unknown = [i for i in named if i not in declared]
+                    if unknown:
+                        problems.append("%s has gap row(s) %s that the script does not carry at run_commit %s: the "
+                                        "artifact and the script disagree about which rows exist"
+                                        % (s, ", ".join(unknown), str(e.get("run_commit"))[:12]))
+                # THE ONE THING A PERSON STILL WRITES. The ids and the counts come from the artifact; the date the gap
+                # is looked at again is a decision, so it stays in the entry - and an entry whose date has passed stops
+                # holding, because a review date that never comes round is a decoration.
+                rb = str(e.get("review_by") or "")
+                if not re.match(r"^\d{4}-\d{2}-\d{2}$", rb):
+                    problems.append("%s has gap row(s) %s and no review-by date: a gap nobody revisits is a deleted "
+                                    "row with extra steps" % (s, ", ".join(named)))
+                elif rb <= str(e.get("date") or ""):
+                    problems.append("%s has a gap with review_by %s, which is not after the entry's own date %s: that "
+                                    "date is when the gap is looked at again, not a decoration"
+                                    % (s, rb, e.get("date")))
+                elif rb < today:
+                    problems.append("%s has a gap whose review date %s has passed (today is %s): the gap is due to be "
+                                    "looked at again, and an entry that keeps holding past its review date is a "
+                                    "deferral nobody revisits" % (s, rb, today))
+                else:
+                    gaps[s] = (named, rb, e.get("passing_run"))
         if basis == "gate" and s not in legacy:
             problems.append("%s claims a full-gate pass, but it is not one of the eleven scripts that were passed "
                             "inside a full gate on 2026-12-07: a new member passes on a solo dispatch, and no date on "
@@ -416,25 +665,15 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         # entry rested on before, and row_ids_sha256 is the set of ids the cited run's bytes declare, checked against
         # both the tree and run_commit.
         if basis == "gate-same-rows":
-            for field in ("row_ids_sha256", "same_rows_as", "rows"):
+            for field in ("row_ids_sha256", "same_rows_as"):
                 if not e.get(field):
                     problems.append("%s re-certifies on the same rows but has no %s: the comparison has to be recorded, "
                                     "not implied" % (s, field))
-            rows = e.get("rows")
-            if isinstance(rows, dict):
-                bad = [k for k in ("pass", "manual", "fail") if not isinstance(rows.get(k), int)]
-                if bad:
-                    problems.append("%s re-certifies on the same rows but its rows summary has no integer %s"
-                                    % (s, ", ".join(bad)))
-                elif rows.get("fail") != 0:
-                    problems.append("%s re-certifies on the same rows but the run it cites has %d FAIL row(s): a run "
-                                    "with a red row is a regression to investigate, not a re-certification"
-                                    % (s, rows["fail"]))
-                elif rows.get("pass", 0) < 1:
-                    problems.append("%s re-certifies on the same rows but the run it cites has no PASS row: a run that "
-                                    "passed nothing certifies nothing" % s)
-            elif rows:
-                problems.append("%s has a rows summary that is not an object: %r" % (s, rows))
+            # THE ROWS SUMMARY IS CHECKED ONCE, ABOVE, FOR EVERY PASSED ENTRY. It was required only on this shape, and
+            # the first-pass shape - the one that mints a green in the first place - carried no rows and no no_signal
+            # key at all. That asymmetry let a re-certification be green over a run with NO-SIGNAL rows while a first
+            # pass could not, which is backwards: the shape that establishes a pass is the one that most needs to say
+            # what its run measured.
             if e.get("same_rows_as") and str(e.get("same_rows_as")) == str(e.get("passing_run")):
                 problems.append("%s says its row set matches run %s, which is the run it certifies: the comparison "
                                 "needs the run the entry rested on before" % (s, e.get("same_rows_as")))
@@ -521,6 +760,11 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         problems.append("%s has an entry but the gate does not run it any more: remove its entry or put the script "
                         "back in the gate" % s)
     passed = [s for s in scripts if s in by_script and by_script[s].get("deferred") is None]
+    # A NAMED GAP IS NOT A PASS. An entry whose run measured nothing on some rows holds as a record - it names the rows
+    # and the date they are looked at again - but it is counted apart from the entries that answered every row, so the
+    # one line a reader is most likely to read cannot be green over rows nobody answered.
+    gapped = [s for s in passed if s in gaps]
+    clean = [s for s in passed if s not in gaps]
     deferred = [s for s in scripts if s in by_script and by_script[s].get("deferred") is not None]
     # THE HEADER COUNTS WHAT HOLDS, NOT WHAT EXISTS. It said "12 of 12 gate scripts have an entry that checks out
     # (12 passed, 0 deferred)" while the seven lines under it named seven scripts that have never passed, so the one
@@ -531,12 +775,16 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
     holding = [s for s in scripts if s in by_script and s not in broken]
     if problems:
         print("gate entry: %d of %d gate scripts have an entry that holds; %d problem(s) below, %d of them about a "
-              "gate script (%d entries claim a pass, %d deferred, %d with no entry)"
-              % (len(holding), len(scripts), len(problems), len(broken), len(passed), len(deferred), len(missing)),
-              file=out)
+              "gate script (%d entries claim a pass, %d of those with a named gap, %d deferred, %d with no entry)"
+              % (len(holding), len(scripts), len(problems), len(broken), len(passed), len(gapped), len(deferred),
+                 len(missing)), file=out)
     else:
-        print("gate entry: all %d gate scripts have an entry that holds (%d claim a pass, %d deferred), 0 with no record"
-              % (len(scripts), len(passed), len(deferred)), file=out)
+        print("gate entry: all %d gate scripts have an entry that holds (%d passed with no gap, %d passed with a named "
+              "gap, %d deferred), 0 with no record"
+              % (len(scripts), len(clean), len(gapped), len(deferred)), file=out)
+    for s in gapped:
+        gids, rb, run = gaps[s]
+        print("  gap: %s - %s did not answer in run %s; review by %s" % (s, ", ".join(gids), run, rb), file=out)
     for s in deferred:
         d = by_script[s]["deferred"]
         print("  deferred: %s - %s, run %s, review by %s"
@@ -598,9 +846,30 @@ def self_test():
     def sources_at(commit, script):
         return None if str(commit) == "cgone2" else src_of(script)
 
+    # THE LEDGER EACH RUN RECORDED. Run 1 is the clean one every fixture entry cites; the rest are the shapes this
+    # check has to refuse or record: a summary that disagrees with the artifact, an artifact with a FAIL row, an
+    # artifact with NO-SIGNAL rows and an artifact the harness never reached (INVALID).
+    LEDGER = {"pass": 3, "manual": 1, "fail": 0, "no_signal": 0, "invalid": 0, "precondition": 0,
+              "no_signal_ids": [], "fail_ids": [], "invalid_ids": [], "precondition_ids": []}
+    LEDGERS = {"1": LEDGER,
+               "2": {**LEDGER, "pass": 2},
+               "3": {**LEDGER, "pass": 2, "fail": 1, "fail_ids": ["A2"]},
+               "4": {**LEDGER, "pass": 2, "no_signal": 1, "no_signal_ids": ["A1"]},
+               "5": {**LEDGER, "pass": 2, "invalid": 1, "invalid_ids": ["A2"]}}
+
+    def ledger_at(run, script):
+        k = str(run)
+        if k not in LEDGERS:
+            raise LedgerUnavailable("run %s carries no results artifact in this self-test" % k)
+        return {key: (list(v) if isinstance(v, list) else v) for key, v in LEDGERS[k].items()}
+
+    def gap_ids_at(commit, script):
+        return ["A1", "A2"]
+
     def entry(script, **kw):
         base = {"script": script, "passing_run": 1, "build_run": 2, "run_commit": "c1", "date": "2026-12-08",
                 "basis": "solo", "solo_jobs": 1, "row": "PASS", "script_sha256": sha[script],
+                "rows": {"pass": 3, "manual": 1, "fail": 0, "no_signal": 0},
                 "product_tree": trees["c1"],
                 "sources": [{"path": q, "blob": b} for q, b in src_of(script)],
                 "sources_sha256": sources_hash(src_of(script))}
@@ -614,7 +883,8 @@ def self_test():
 
     def gsr(script="a_rows.sh", **kw):
         e = entry(script, basis="gate-same-rows", solo_jobs=None, same_rows_as=5,
-                  row_ids_sha256=ids_here[0], rows={"pass": 24, "manual": 6, "fail": 0})
+                  row_ids_sha256=ids_here[0], passing_run=1,
+                  rows={"pass": 3, "manual": 1, "fail": 0, "no_signal": 0})
         e.update(kw)
         return e
 
@@ -642,6 +912,12 @@ def self_test():
          {}, 1),
         ("deferred without review-by", write("defer_noreview.json", [entry("a_rows.sh"),
                                                                      defer("b_rows.sh", review_by=None)]), {}, 1),
+        ("deferred past its review date", write("defer_past.json", [entry("a_rows.sh"),
+                                                                    defer("b_rows.sh", review_by="2026-12-01")]),
+         {"today": "2026-12-11"}, 1),
+        ("deferred reviewed today", write("defer_today.json", [entry("a_rows.sh"),
+                                                               defer("b_rows.sh", review_by="2026-12-11")]),
+         {"today": "2026-12-11"}, 0),
         ("row not PASS", write("rowfail.json", [entry("a_rows.sh"), entry("b_rows.sh", row="NO-SIGNAL")]), {}, 1),
         ("gate basis dated today", write("gatebasis.json", [entry("a_rows.sh", basis="gate", solo_jobs=None),
                                                             entry("b_rows.sh")]), {}, 1),
@@ -672,10 +948,66 @@ def self_test():
                                                               entry("b_rows.sh")]), {}, 1),
         ("product tree not a hash", write("badprod.json", [entry("a_rows.sh", product_tree="07d7d3a3"),
                                                            entry("b_rows.sh")]), {}, 1),
+        # THE LEDGER. The entry's rows summary is compared with the artifact the run uploaded, and an artifact that
+        # cannot be read refuses the entry. Each case below is one shape the old check could not see.
+        # THE SUMMARY IS DERIVED FROM THE ARTIFACT, so an entry that carries none is not missing anything; one that
+        # carries a wrong block is a stale claim and is refused.
+        ("rows derived from the ledger", write("norows.json", [entry("a_rows.sh", rows=None), entry("b_rows.sh")]),
+         {}, 0),
+        ("rows summary not an object", write("rowsstr.json", [entry("a_rows.sh", rows="3 pass"), entry("b_rows.sh")]),
+         {}, 1),
+        ("ledger cannot be read", write("noledger.json", [entry("a_rows.sh", passing_run=99), entry("b_rows.sh")]),
+         {}, 1),
+        ("ledger disagrees with the entry", write("ledgerdiff.json", [entry("a_rows.sh", passing_run=2),
+                                                                     entry("b_rows.sh")]), {}, 1),
+        ("ledger carries a FAIL row", write("ledgerfail.json", [entry("a_rows.sh", passing_run=3,
+                                                                     rows={"pass": 2, "manual": 1, "fail": 1,
+                                                                           "no_signal": 0}), entry("b_rows.sh")]),
+         {}, 1),
+        ("ledger carries an INVALID row", write("ledgerinv.json", [entry("a_rows.sh", passing_run=5,
+                                                                        rows={"pass": 2, "manual": 1, "fail": 0,
+                                                                              "no_signal": 0}), entry("b_rows.sh")]),
+         {}, 1),
+        ("gap declared", write("gap_ok.json", [entry("a_rows.sh", passing_run=4,
+                                                     rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
+                                                           "no_signal_ids": ["A1"]},
+                                                     review_by="2026-12-20"),
+                                               entry("b_rows.sh")]), {}, 0),
+        # The ids come from the artifact too: an entry that names none is not hiding a gap, and the gap is still
+        # printed with the ids the run recorded.
+        ("gap derived from the ledger", write("gap_noids.json", [entry("a_rows.sh", passing_run=4, rows=None,
+                                                                       review_by="2026-12-20"),
+                                                                 entry("b_rows.sh")]), {}, 0),
+        ("gap reviewed in the past", write("gap_past.json", [entry("a_rows.sh", passing_run=4, rows=None,
+                                                                   review_by="2026-12-01"), entry("b_rows.sh")]),
+         {"today": "2026-12-11"}, 1),
+        ("gap reviewed today", write("gap_today.json", [entry("a_rows.sh", passing_run=4, rows=None,
+                                                              review_by="2026-12-11"), entry("b_rows.sh")]),
+         {"today": "2026-12-11"}, 0),
+        ("gap names a row the script lacks",
+         write("gap_unknown.json", [entry("a_rows.sh", passing_run=4,
+                                          rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
+                                                "no_signal_ids": ["ZZ"]},
+                                          review_by="2026-12-20"), entry("b_rows.sh")]), {}, 1),
+        ("gap without a review date",
+         write("gap_noreview.json", [entry("a_rows.sh", passing_run=4,
+                                           rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
+                                                 "no_signal_ids": ["A1"]}), entry("b_rows.sh")]), {}, 1),
+        ("gap reviewed on the entry's own date",
+         write("gap_sameday.json", [entry("a_rows.sh", passing_run=4,
+                                          rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
+                                                "no_signal_ids": ["A1"]},
+                                          review_by="2026-12-08"), entry("b_rows.sh")]), {}, 1),
         # GATE-SAME-ROWS: the mechanical-edit route, in both directions.
         ("gate-same-rows ok", write("gsr_ok.json", [gsr(), entry("b_rows.sh")]), {}, 0),
-        ("gate-same-rows with a FAIL", write("gsr_fail.json", [gsr(rows={"pass": 23, "manual": 6, "fail": 1}),
-                                                               entry("b_rows.sh")]), {}, 1),
+        ("gate-same-rows with a FAIL", write("gsr_fail.json", [gsr(rows={"pass": 2, "manual": 1, "fail": 1,
+                                                                         "no_signal": 0}), entry("b_rows.sh")]),
+         {}, 1),
+        # The asymmetry this closes: a re-certification used to be green over a run with NO-SIGNAL rows because its
+        # summary had no no_signal key, while a first pass could not. Both shapes now carry the same keys.
+        ("gate-same-rows over NO-SIGNAL rows", write("gsr_nosig.json", [gsr(rows={"pass": 3, "manual": 1, "fail": 0,
+                                                                                 "no_signal": 0}), entry("b_rows.sh")]),
+         {}, 0),
         ("gate-same-rows rows changed", write("gsr_changed.json", [gsr(row_ids_sha256=ids_other[0]),
                                                                    entry("b_rows.sh")]), {}, 1),
         ("gate-same-rows no prior run", write("gsr_noprior.json", [gsr(same_rows_as=None),
@@ -683,7 +1015,8 @@ def self_test():
         ("gate-same-rows same run twice", write("gsr_same.json", [gsr(same_rows_as=1), entry("b_rows.sh")]), {}, 1),
         ("gate-same-rows no digest", write("gsr_nodigest.json", [gsr(row_ids_sha256=None), entry("b_rows.sh")]),
          {}, 1),
-        ("gate-same-rows no rows summary", write("gsr_norows.json", [gsr(rows=None), entry("b_rows.sh")]), {}, 1),
+        ("gate-same-rows without a rows block", write("gsr_norows.json", [gsr(rows=None), entry("b_rows.sh")]),
+         {}, 0),
         # WHAT RAN IS THE SCRIPT AND ITS CLOSURE. An entry that omits the list, one whose hash disagrees with its own
         # list, one whose list leaves the script out, and one whose closure cannot be resolved at run_commit.
         ("no sources", write("nosrc.json", [entry("a_rows.sh", sources=None, sources_sha256=None),
@@ -714,7 +1047,8 @@ def self_test():
     for name, path, kw, want in cases:
         buf = io.StringIO()
         got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
-                    product_at=product_at, sources_at=sources_at, legacy=kw.get("legacy", LEGACY_GATE_BASIS))
+                    product_at=product_at, sources_at=sources_at, ledger_at=ledger_at, ids_at=gap_ids_at,
+                    today=kw.get("today", "2026-12-11"), legacy=kw.get("legacy", LEGACY_GATE_BASIS))
         ok = got == want
         # THE HEADER IS PART OF THE VERDICT. A green header over a red list is what this check did until 2026-12-10:
         # "12 of 12 ... have an entry that checks out" printed above seven scripts that had never passed. So the words
@@ -728,6 +1062,14 @@ def self_test():
             ok = ok and bool(m)
             if name in ACCUSED_ONE_OF_TWO:
                 ok = ok and bool(m) and int(m.group(1)) == 1
+        # A NAMED GAP IS NOT A PASS, so the header has to count it apart and the line under it has to name the row.
+        if name.startswith("gap ") and got == 0:
+            body = buf.getvalue()
+            if "1 passed with no gap, 1 passed with a named gap" not in head or "gap: a_rows.sh - A1" not in body:
+                ok = False
+        if not ok:
+            fails += 1
+            print(buf.getvalue())
         print("%-28s %s (exit %d, want %d)" % (name, "ok" if ok else "WRONG", got, want))
     # AN INTERPRETER IS A SECOND WAY TO REACH CODE, AND THE SOURCING WALK NEVER SEES IT. `python3 tools/qa/menubar_seen.py`
     # and `sh bracket_rows.sh` are code the row runs: a resolvable path joins the closure, and a path built from a
@@ -735,15 +1077,16 @@ def self_test():
     hits = interpreter_paths('python3 tools/qa/x.py\nsh "$HERE/y.sh"\npython3 $WHERE/z.py\n# python3 no.py\n')
     got_hits = [(line, resolve_interp_path(raw, "tools/qa/a_rows.sh")[0]) for line, _i, raw in hits]
     want_hits = [(1, "tools/qa/x.py"), (2, "tools/qa/y.sh"), (3, None)]
+    # THIS ASSERTION USED TO READ THE LAST CASE'S VARIABLES. `ok` and `buf` were the loop's, so the interpreter check
+    # reported on whatever case ran last and a WRONG case anywhere else was printed and never counted: the self-test
+    # said "45 of 45 cases as expected" over three lines that read WRONG. A check that cannot reach its subject, in the
+    # certifier's own self-test.
     if got_hits != want_hits:
         print("FAIL interpreter paths: expected %s, got %s" % (want_hits, got_hits))
         fails += 1
     else:
         print("PASS an interpreter argument resolves to a repo path, $HERE resolves, a variable that cannot be "
               "resolved is None, and a commented call is not a call")
-        if not ok:
-            fails += 1
-            print(buf.getvalue())
     if fails:
         print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases)))
         return 1
@@ -760,6 +1103,14 @@ def main(argv):
     ap.add_argument("--row-digest", metavar="SCRIPT",
                     help="print one script's row-set digest in the tree (and at --at-commit), then exit")
     ap.add_argument("--at-commit", default=None, help="with --row-digest, also digest the script at this commit")
+    ap.add_argument("--repo", default=None,
+                    help="owner/name to read run artifacts from (default: GITHUB_REPOSITORY)")
+    ap.add_argument("--ledger-dir", default=None,
+                    help="read results.md files from this directory instead of the run's artifact: offline, and not "
+                         "bound to a run id")
+    ap.add_argument("--print-ledger", nargs=2, metavar=("RUN", "SCRIPT"),
+                    help="print the rows summary one run's results artifact holds; the entry derives this itself, so "
+                         "this is for reading, and for an entry that already carries a block to compare against")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -778,7 +1129,26 @@ def main(argv):
             print("  at %s: %d row ids, sha256 %s%s"
                   % (str(a.at_commit)[:12], r[1], r[0], "" if r[0] == d else "  DIFFERENT SET"))
         return 0
-    return check(a.workflow, a.file, a.scripts)
+    if a.print_ledger:
+        run, script = a.print_ledger
+        try:
+            led = (ledger_from_dir(a.ledger_dir, script) if a.ledger_dir
+                   else github_ledger(run, script, repo=a.repo))
+        except LedgerUnavailable as ex:
+            print("gate entry: the ledger of run %s for %s cannot be read (%s)" % (run, script, ex))
+            return 1
+        print(json.dumps({"rows": {k: led[k] for k in ("pass", "manual", "fail", "no_signal")},
+                          "no_signal_ids": led["no_signal_ids"]}, indent=1))
+        if led["invalid"] or led["precondition"]:
+            print("  this run also carries %d INVALID and %d PRECONDITION row(s): re-run it rather than certify it"
+                  % (led["invalid"], led["precondition"]))
+        return 0
+    if a.ledger_dir:
+        print("gate entry: reading results.md from %s, which is not bound to a run id" % a.ledger_dir)
+        fetcher = (lambda run, script: ledger_from_dir(a.ledger_dir, script))
+    else:
+        fetcher = (lambda run, script: github_ledger(run, script, repo=a.repo))
+    return check(a.workflow, a.file, a.scripts, ledger_at=fetcher)
 
 
 if __name__ == "__main__":
