@@ -8,6 +8,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/precondition.inc.sh"   # one predicate for "this row could not see its subject"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # the one copy of the cold-start wait: the editor took a character, document empty
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -903,6 +904,22 @@ res F20-HOTEXIT-TAB-CTL "the F20-HOTEXIT-TAB verdict refuses a restart with no t
 # row now starts from `fresh clear` - a state it owns - and compares the buffer itself: anything but exactly 'left' and it
 # reports NO-SIGNAL, because a missing 'leftxx' would then be about the typing before the split, not about the split.
 r06_mirror_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }   # $1 = occurrences of 'leftxx' in the split dump
+# ONE DOCUMENT READ FOR THIS WHOLE BLOCK. editor_text prints the text of every CodeEditor node joined with ' ||| ', so a
+# split screen reads '<doc> ||| <doc>' and a single pane reads '<doc>'. Two reads of the same document therefore differ by
+# the separator alone whenever the pane count changes between them - which is exactly what R06-UNDO's guard compared in
+# run 48569875649, when a stripped UB0 ('yzftxx') was set against a raw BUFZ ('yzftxx ||| yzftxx') and the row reported a
+# document change that never happened. Every document read below goes through buf(), which keeps the FIRST CodeEditor
+# node - the document - and drops the separator and the second pane's copy. The raw dump is still what MIR counts,
+# because how many panes show the text is the question mirroring asks.
+buf() { editor_text "$1" | sed 's/ *|||.*//'; }
+r06_typed_ok() { # $1 = 1 when the editor took a probe character, $2 = the buffer read after the word, $3 = the word
+  # THE FIXTURE IS NOT ALLOWED TO BLAME THE PRODUCT. Until the editor has taken a character, a short buffer says the row
+  # typed into an editor that was not listening yet - the cold-start race - and the same row code on the same APK kept
+  # every character on another run. Once a probe has landed, a short buffer is the product's.
+  [ "${1:-0}" = 1 ] || { echo 2; return; }        # no probe: the fixture's timing, not the product's typing
+  [ -n "${2:-}" ] || { echo 2; return; }          # nothing read: the dump, not the typing
+  [ "$2" = "$3" ] && echo 1 || echo 0
+}
 r06_cursor_ok() { # $1 = buffer after the right pane typed, $2 = buffer after Ctrl+1 and the left pane typed
   # 1 = the two characters sit at two carets, 0 = the second landed on the first, 2 = these buffers do not separate them
   [ -n "$1" ] && [ -n "$2" ] || { echo 2; return; }
@@ -912,26 +929,38 @@ r06_cursor_ok() { # $1 = buffer after the right pane typed, $2 = buffer after Ct
   printf '%s' "$2" | grep -q 'xxz' && { echo 1; return; }
   echo 2
 }
-fresh clear; WD6=0; dismiss_welcome s19w || WD6=1; adb shell input tap 400 600; sleep 2; txt "left"; sleep 1
-texts s19pre >/dev/null; BUF=$(editor_text s19pre); [ "$WD6" = 1 ] && BUF="the Welcome screen could not be dismissed"
+fresh clear; WD6=0; dismiss_welcome s19w || WD6=1; adb shell input tap 400 600; sleep 2
+# THE WORD IS NOT TYPED INTO AN EDITOR THAT HAS NOT ACCEPTED ANYTHING YET. Run 48569875649 read 'ft' where this row typed
+# 'left': two characters went nowhere after the cold start, and the row could not say whether the product dropped them or
+# the fixture typed before the editor was listening. edready (lib/ready.inc.sh) types a probe, requires the caret to move
+# to column 2, and resets the document; only then does the row type the word it judges.
+RDY=0; edready && RDY=1
+txt "left"; sleep 1
+texts s19pre >/dev/null; BUF=$(buf s19pre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
 MIR=$(grep -o 'leftxx' $OUT/s19.xml | wc -l); SL=$(status s19)
-if [ "$BUF" != "left" ]; then
-  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the buffer held '${BUF:-nothing}' before the split, not 'left', so a missing 'leftxx' would be about the typing that came before the split and not about the split (s19pre.xml, cleared start); status $SL"
+TV=$(r06_typed_ok "$RDY" "$BUF" "left")
+if [ "$WD6" = 1 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the Welcome screen could not be dismissed (s19w.xml), so the typing that came before the split never had an editor to reach" 0 "s19w.xml"
+elif [ "$TV" = 2 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the editor never took a probe character in 12 attempts after the cold start (edr.xml), so the buffer read '${BUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them" 0 "edr.xml s19pre.xml"
+elif [ "$TV" = 0 ]; then
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" 0 "the editor took a probe character and was reset to empty, and then kept '${BUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19pre.xml, the first CodeEditor node with ' ||| ' stripped)"
 else
   res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml)"
 fi
 res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
+res R06-TYPED-CTL "the R06-SPLIT-MIRROR typing verdict refuses to blame the product when the probe never landed, and reds a word that lost characters after it did" $([ "$(r06_typed_ok 1 'left' 'left')" = 1 ] && [ "$(r06_typed_ok 1 'ft' 'left')" = 0 ] && [ "$(r06_typed_ok 1 'lef' 'left')" = 0 ] && [ "$(r06_typed_ok 0 'ft' 'left')" = 2 ] && [ "$(r06_typed_ok 0 '' 'left')" = 2 ] && [ "$(r06_typed_ok 1 '' 'left')" = 2 ] && echo 1 || echo 0) "probe landed and the word is whole -> 1; probe landed and two characters were lost -> 0; one character short -> 0; probe never landed -> 2 (the fixture, not the product); an empty buffer with no probe -> 2; an empty buffer after a probe -> 2 (the dump, not the typing)"
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1
 # THE RIGHT PANE'S CARET IS MOVED OFF THE LEFT'S BEFORE ANYTHING IS JUDGED, and the row proves it arrived. One character
 # typed at the right pane's caret and one typed after Ctrl+1 are the same character if two views share a caret, and two
 # characters in two places if they do not - but only if the carets were apart to begin with. So the right pane's caret
 # goes to the start of its line first, and the buffer has to begin with this pane's character before the second one is
 # typed. Without that the row would call a Home key that did nothing a shared caret.
-adb shell input keyevent 122; sleep 1; dump s20pre >/dev/null; PREY=$(editor_text s20pre | sed 's/ *|||.*//')
-txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(editor_text s21); shot 20-right
+adb shell input keyevent 122; sleep 1; dump s20pre >/dev/null; PREY=$(buf s20pre)
+txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(buf s21); shot 20-right
 ctrl 1; sleep 1; dump s22l >/dev/null; S3=$(status s22l)
-txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(editor_text s22z); shot 22-left-back
+txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(buf s22z); shot 22-left-back
 # THE COMPARISON IS THE ROW'S OWN WORK. It used to hand the three status strings to a reader with "if equal numbers the
 # cursor may be SHARED", and a row that asks a human to do the comparison cannot go red. The panes are two editor views
 # (MainActivity.kt:189 picks the focused one, 1482-1483 keep the status of the focused view), so the left pane's cursor is
@@ -958,14 +987,14 @@ res R06-CURSOR-CTL "the R06-CURSOR verdict refuses a second character that lande
 # UNDO HAS TO CHANGE THE DOCUMENT. "see 22/23 png" was a hardcoded 1 and the row never read a buffer, so an undo that
 # undid nothing passed. The split shows one document in two views, so the text read after each Ctrl+Z says whether that
 # pane's undo took anything off what the rows above typed.
-dump s22a >/dev/null; UB0=$(editor_text s22a | sed 's/ *|||.*//')
-ctrl z; sleep 1; shot 22-undo-right; dump s22b >/dev/null; UB1=$(editor_text s22b | sed 's/ *|||.*//')
-ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; dump s23b >/dev/null; UB2=$(editor_text s23b | sed 's/ *|||.*//')
+dump s22a >/dev/null; UB0=$(buf s22a)
+ctrl z; sleep 1; shot 22-undo-right; dump s22b >/dev/null; UB1=$(buf s22b)
+ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; dump s23b >/dev/null; UB2=$(buf s23b)
 UBV=$(r06_undo_ok "$PREY" "$BUFY" "$BUFZ" "$UB1" "$UB2")
 if [ "$UB0" != "$BUFZ" ]; then
   # THE UNDO HAS TO START FROM THE TEXT THE TYPING LEFT. Ctrl+1 sits between the two dumps, and if the document changed
   # there, the first Ctrl+Z is not undoing this row's keystroke and the whole chain is about something else.
-  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "the text changed between the typing and the first Ctrl+Z ('$BUFZ' -> '$UB0'), so the undo cannot be attributed to this row's own keystroke (s22z.xml s22a.xml)"
+  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "the text changed between the typing and the first Ctrl+Z ('$BUFZ' -> '$UB0', both read as the first CodeEditor node's text with the ' ||| ' pane separator stripped), so the undo cannot be attributed to this row's own keystroke (s22z.xml s22a.xml)"
 elif [ "$UBV" = 2 ]; then
   resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "a buffer read came back empty or the typing changed nothing to undo (before the typing '${PREY:-empty}', after the right pane typed '${BUFY:-empty}', after the left pane typed '${BUFZ:-empty}', after the right-pane undo '${UB1:-empty}', after the left-pane undo '${UB2:-empty}'), so this row cannot say what either undo did"
 else
