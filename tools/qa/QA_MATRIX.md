@@ -43,7 +43,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F07 SFTP browse / edit / save | palette open, edit, save, CRLF kept | y | - | y | F11-UNDEFINED, F11-JSON, F11-BRACKET, F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
 | F08 command palette | open, filter, run a command | y | y | - | F08-PALETTE, F08-RUN, EF12, EF13, MA07 |
 | F09 find in files / server grep | Ctrl+Shift+F, Alt+G | y | - | - | F09-SERVER-GREP, F09-GREP-ROW, F09-FIND-FILES, F11-UNDEFINED, F11-JSON, F11-BRACKET (Alt+E) |
-| F10 line commands, wrap, zoom | move/duplicate/delete/indent, Ctrl+D, wrap, zoom | y | - | - | F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-FONT, F10-INDENT, F10-OUTDENT, EF01-EF03, EF06, EF07, EF09, EF09-CTL, EF10 |
+| F10 line commands, wrap, zoom | move/duplicate/delete/indent, Ctrl+D, wrap, zoom | y | - | - | F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-FONT, F10-FONT-CTL, F10-INDENT, F10-OUTDENT, EF01-EF03, EF06, EF07, EF09, EF09-CTL, EF10 |
 | F11 diagnostics + Problems | pyflakes squiggle, Ctrl+Shift+M | y | - | - | F11-UNDEFINED, F11-JSON, F11-BRACKET, EF14 |
 | F12 git on the server | status list, diff, commit output | y | - | y | F13-GIT-LIST, F13-NOGRAMMAR (git status row) |
 | F13 extra grammars | colours per language, and a missing grammar file named rather than silently dropped | y | - | - | F13ABSENT-MISSING and F13ABSENT-CONTROL (with the two mutation controls: grammars-absent.patch and grammars-missing-grammar.patch delete the index and one grammar file it points at; the intact branch is their control) |
@@ -124,7 +124,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F07 SFTP browse / edit / save: 6 ids, 9 emissions
 - F08 command palette: 5 ids, 11 emissions
 - F09 find in files / server grep: 6 ids, 9 emissions
-- F10 line commands, wrap, zoom: 17 ids, 19 emissions
+- F10 line commands, wrap, zoom: 18 ids, 22 emissions
 - F11 diagnostics + Problems: 4 ids, 7 emissions
 - F12 git on the server: 2 ids, 2 emissions
 - F13 extra grammars: 2 ids, 2 emissions
@@ -176,7 +176,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
 - r15a_rows.sh: 11 of 11 ids named
 - r16_rows.sh: 12 of 12 ids named
-- run_f01_f22.sh: 116 of 130 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
+- run_f01_f22.sh: 117 of 131 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - split_rows.sh: 4 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
 - stack_restore_rows.sh: 15 of 15 ids named
 - term_text_rows.sh: 8 of 8 ids named
@@ -187,5 +187,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 310 ids in 547 emissions; the scripts emit 731 ids in 1057 emissions, so 421 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 311 ids in 550 emissions; the scripts emit 732 ids in 1060 emissions, so 421 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

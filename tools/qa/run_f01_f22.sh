@@ -1697,7 +1697,28 @@ alt z; sleep 1; tapt f10_b '^Settings$'; sleep 2; texts s97w2 >/dev/null; W2=$(s
 res F10-WRAP "Alt+Z toggles word wrap: Settings shows it flipping ('${W1:-none}' -> '${W2:-none}')" $([ -n "$W1" ] && [ -n "$W2" ] && [ "$W1" != "$W2" ] && echo 1 || echo 0) "Word wrap in Settings: '${W1:-none}' -> '${W2:-none}'"
 ctrl equals; sleep 1; tapt f10_c '^Settings$'; sleep 2; texts s97f >/dev/null; F1=$(setting_value s97f "Font size"); key esc; sleep 1
 ctrl equals; sleep 1; tapt f10_d '^Settings$'; sleep 2; texts s97f2 >/dev/null; F2=$(setting_value s97f2 "Font size"); key esc; sleep 1
-res F10-FONT "Ctrl+= raises the font by 2 per press: Settings shows the size ('${F1:-none}' -> '${F2:-none}')" $([ -n "$F1" ] && [ -n "$F2" ] && [ "$F2" = "$((F1+2))" ] && echo 1 || echo 0) "Font size in Settings: '${F1:-none}' -> '${F2:-none}'"
+# A ROW THAT CANNOT READ ITS SUBJECT REPORTS NO-SIGNAL, NOT FAIL. Both readings come off the Settings overlay, and an
+# overlay that did not open, or opened without its Font size line, leaves the value empty - which the old expression
+# turned into a FAIL about the zoom. That is the mirror of EF09, which could never red at all: this one redded for a
+# reason that was not the product's, and a red that means "I could not look" teaches everyone to distrust the reds.
+# The old test also compared with shell integer arithmetic, so a size the app renders as 18.0 was a bash syntax error
+# rather than a reading. The verdict is a function so F10-FONT-CTL can feed it the cases that must fail.
+f10_font_ok() { # $1 size after the first press, $2 after the second -> 1 rose by 2, 0 did not, 2 nothing to compare
+  [ -n "$1" ] && [ -n "$2" ] || { echo 2; return; }
+  printf '%s' "$1" | grep -qE '^[0-9]+([.][0-9]+)?$' || { echo 2; return; }
+  printf '%s' "$2" | grep -qE '^[0-9]+([.][0-9]+)?$' || { echo 2; return; }
+  awk -v a="$1" -v b="$2" 'BEGIN{exit !((b+0)==(a+0)+2)}' && { echo 1; return; }
+  echo 0
+}
+FV=$(f10_font_ok "$F1" "$F2")
+if [ "$FV" = 2 ]; then
+  resn F10-FONT "Ctrl+= raises the font by 2 per press: Settings shows the size" "the Settings overlay gave no font size to compare ('${F1:-none}' after the first press, '${F2:-none}' after the second), so this row cannot say what the chord did; it opened the overlay twice, so one that did not open and one without a Font size line both land here"
+elif [ "$FV" = 0 ]; then
+  res F10-FONT "Ctrl+= raises the font by 2 per press: Settings shows the size ('${F1}' -> '${F2}')" 0 "Font size in Settings: '${F1}' -> '${F2}', not the +2 one press of zoom(2f) writes (MainActivity.kt:3059)"
+else
+  res F10-FONT "Ctrl+= raises the font by 2 per press: Settings shows the size ('${F1}' -> '${F2}')" 1 "Font size in Settings: '${F1}' -> '${F2}' across one press of Ctrl+= (zoom(2f), MainActivity.kt:3059)"
+fi
+res F10-FONT-CTL "the F10-FONT verdict refuses a size that did not move and one that moved by the wrong step, and reports nothing to compare when a reading is missing or is not a number" $([ "$(f10_font_ok 16 18)" = 1 ] && [ "$(f10_font_ok 16.0 18.0)" = 1 ] && [ "$(f10_font_ok 16 16)" = 0 ] && [ "$(f10_font_ok 16 20)" = 0 ] && [ "$(f10_font_ok '' 18)" = 2 ] && [ "$(f10_font_ok 16 '')" = 2 ] && [ "$(f10_font_ok ON 18)" = 2 ] && echo 1 || echo 0) "16 -> 18 = 1; 16.0 -> 18.0 = 1; 16 -> 16 = 0; 16 -> 20 = 0; no first reading = 2; no second reading = 2; 'ON' -> 18 = 2"
 fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "abc"; sleep 1
 ctrl rbracket; sleep 1; texts s97i >/dev/null; IN=$(grep -c 'text="    abc"' "$OUT/s97i.xml")
 res F10-INDENT "Ctrl+] indents the line by one unit of 4 spaces (text='    abc' nodes: $IN)" $([ "$IN" -gt 0 ] && echo 1 || echo 0) "see s97i dump"
