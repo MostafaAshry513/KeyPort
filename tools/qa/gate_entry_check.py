@@ -99,6 +99,14 @@ SOLO_REQUIRED_FROM = "2026-12-08"
 # The only scripts that may ever claim a full-gate pass: the eleven that were in the gate at run 47805820304 and whose
 # entry says so. Without this list the rule is a date, and a date can be typed: a new script entered today with
 # date "2026-12-07" would skip the solo requirement that exists to stop exactly that.
+# THE HARNESS NAMESPACE, AND WHY NO ENTRY MAY NAME ONE OF ITS IDS. A rows job whose emulator never came up writes one
+# NO-SIGNAL row naming the harness reason (the job step that failed), so the run's artifact says why a member measured
+# nothing instead of leaving the reason in a step conclusion that expires with the log. That row is not a row of any
+# script: it exists so the record is complete, never so the member can be declared as a gap and reviewed later. If an
+# entry could name it, a harness failure would become a green gate with a date on it - the shape every rule below was
+# written to remove - so the refusal is here, by namespace, and the only way past a harness failure is a re-run.
+HARNESS_PREFIX = "HARNESS-"
+
 LEGACY_GATE_BASIS = frozenset([
     "gate_walk.sh", "gap_rows.sh", "bracket_rows.sh", "bar_clipboard_rows.sh", "pal_rail_rows.sh",
     "merged_flip_rows.sh", "completion_ime_rows.sh", "pty_rows.sh", "arabic_ime_rows.sh", "tablet_rows.sh",
@@ -569,6 +577,16 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         except LedgerUnavailable as ex:
             problems.append("%s cites run %s and that run's ledger cannot be read (%s): an entry whose evidence "
                             "cannot be read is not evidence" % (s, e.get("passing_run"), ex))
+        harness_ids = set()
+        if led is not None:
+            harness_ids |= {str(i) for i in led.get("no_signal_ids") or [] if str(i).startswith(HARNESS_PREFIX)}
+        if isinstance(rows, dict):
+            harness_ids |= {str(i) for i in rows.get("no_signal_ids") or [] if str(i).startswith(HARNESS_PREFIX)}
+        if harness_ids:
+            problems.append("%s names harness row(s) %s: a harness failure is recorded so the reason is in the "
+                            "artifact, never so it can be declared as a gap and reviewed later - the member measured "
+                            "nothing, and the only way past it is a re-run"
+                            % (s, ", ".join(sorted(harness_ids))))
         if led is not None:
             got_rows = {k: led[k] for k in ("pass", "manual", "fail", "no_signal")}
             if rows is not None:
@@ -855,7 +873,9 @@ def self_test():
                "2": {**LEDGER, "pass": 2},
                "3": {**LEDGER, "pass": 2, "fail": 1, "fail_ids": ["A2"]},
                "4": {**LEDGER, "pass": 2, "no_signal": 1, "no_signal_ids": ["A1"]},
-               "5": {**LEDGER, "pass": 2, "invalid": 1, "invalid_ids": ["A2"]}}
+               "5": {**LEDGER, "pass": 2, "invalid": 1, "invalid_ids": ["A2"]},
+               # A member whose emulator never came up: one NO-SIGNAL row, in the harness namespace, and nothing else.
+               "6": {**LEDGER, "pass": 0, "manual": 1, "no_signal": 1, "no_signal_ids": ["HARNESS-NOSIGNAL"]}}
 
     def ledger_at(run, script):
         k = str(run)
@@ -989,6 +1009,22 @@ def self_test():
                                           rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
                                                 "no_signal_ids": ["ZZ"]},
                                           review_by="2026-12-20"), entry("b_rows.sh")]), {}, 1),
+        # THE HARNESS DOOR, SHUT FROM BOTH SIDES. A harness failure writes a NO-SIGNAL row so the reason is in the
+        # record; if an entry could declare that row with a review date, a member that measured nothing would become a
+        # green gate with a date on it. The ordinary gap cases above are the other direction and still hold.
+        ("harness row declared as a gap",
+         write("harness_gap.json", [entry("a_rows.sh", passing_run=6,
+                                          rows={"pass": 0, "manual": 1, "fail": 0, "no_signal": 1,
+                                                "no_signal_ids": ["HARNESS-NOSIGNAL"]},
+                                          review_by="2026-12-20"), entry("b_rows.sh")]), {}, 1),
+        ("harness row, entry names nothing",
+         write("harness_none.json", [entry("a_rows.sh", passing_run=6, rows=None,
+                                           review_by="2026-12-20"), entry("b_rows.sh")]), {}, 1),
+        ("harness row named but the ledger holds none",
+         write("harness_absent.json", [entry("a_rows.sh", passing_run=1,
+                                             rows={"pass": 3, "manual": 1, "fail": 0, "no_signal": 1,
+                                                   "no_signal_ids": ["HARNESS-NOSIGNAL"]},
+                                             review_by="2026-12-20"), entry("b_rows.sh")]), {}, 1),
         ("gap without a review date",
          write("gap_noreview.json", [entry("a_rows.sh", passing_run=4,
                                            rows={"pass": 2, "manual": 1, "fail": 0, "no_signal": 1,
@@ -1063,6 +1099,10 @@ def self_test():
             if name in ACCUSED_ONE_OF_TWO:
                 ok = ok and bool(m) and int(m.group(1)) == 1
         # A NAMED GAP IS NOT A PASS, so the header has to count it apart and the line under it has to name the row.
+        if name.startswith("harness "):
+            body = buf.getvalue()
+            if "harness row(s) HARNESS-NOSIGNAL" not in body or "the only way past it is a re-run" not in body:
+                ok = False
         if name.startswith("gap ") and got == 0:
             body = buf.getvalue()
             if "1 passed with no gap, 1 passed with a named gap" not in head or "gap: a_rows.sh - A1" not in body:
