@@ -4,6 +4,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -117,7 +118,10 @@ front_clear() { # force-stop the window in front unless it is this app or a laun
 }
 adb shell am force-stop com.google.android.documentsui
 FOREIGN=$(front_clear); [ -n "$FOREIGN" ] && adb shell am force-stop "$FOREIGN" >/dev/null 2>&1
-fresh clear
+# THE GRANT, AFTER THE CLEAR AND BEFORE THE APP STARTS. `fresh clear` revokes MANAGE_EXTERNAL_STORAGE, and without it the
+# picker is answered by the app's own "Allow access to manage all files" page - the screen run 48455612919's SP14 and run
+# 48453805820's IME rows measured. The grant is put here and the app restarted so it starts with it, not after it.
+fresh clear; GRANT=$(storage_grant); fresh
 # THE WELCOME TAB IS DISMISSED BEFORE THE FOLDER IS PICKED. Run 48368408618 never did: the overlay swallowed the
 # folder-picker taps so sp.py never opened, and the first row's Ctrl+S went to the still-active Welcome tab and opened
 # the system Save dialog - kis.xml, kisp.xml and tis.xml are all com.google.android.documentsui with "Welcome" in the

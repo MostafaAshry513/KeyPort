@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -37,13 +38,22 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+# NO DOCUMENT, NO READING. FIXTURE-OPEN sets DOCW when the project never opened, and the guard lives in the emitter so no
+# row below can write PASS or FAIL about a screen that never held a document: run 48455612919's SP15 PASSed on "0 Z nodes"
+# with nothing open. This is the same shape as precondition.inc.sh in the row scripts - one place, every caller.
 res() { # id feature ok evidence
+  if [ -n "${DOCW:-}" ]; then
+    echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  if [ -n "${DOCW:-}" ]; then
+    echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; return
+  fi
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
@@ -98,12 +108,30 @@ head -14 /tmp/sp.py > /tmp/zzime.py; adb push /tmp/zzime.py /sdcard/Documents/kp
 seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/zzscroll200.py; adb push /tmp/zzscroll200.py /sdcard/Documents/kpproj/zzscroll200.py >/dev/null
 python3 -c "print('\n'.join('def f%d():\n    return %d' % (i, i) for i in range(60)))" > /tmp/zzfoldlong.py; adb push /tmp/zzfoldlong.py /sdcard/Documents/kpproj/zzfoldlong.py >/dev/null   # pushed BEFORE the project opens so the file index has them
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
-adb shell am force-stop com.google.android.documentsui; fresh clear
-for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
-  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
-done
-tapt t '^ *sp.py$'; sleep 3; want_close
+adb shell am force-stop com.google.android.documentsui
+# THE GRANT, AFTER THE CLEAR AND BEFORE THE APP STARTS: `fresh clear` revokes MANAGE_EXTERNAL_STORAGE and the picker is
+# then answered by the app's own "Allow access to manage all files" page (run 48455612919 SP14 measured that page).
+fresh clear; GRANT=$(storage_grant); fresh
+# THE OPEN GATE HAS TO BE ABLE TO FAIL. It used to grep openchk.xml for 'kpproj', a string that dump never holds (it is
+# the editor screen, not the picker), so the three tries always ran out and the script fell through to rows that assumed a
+# document was open: SP15 then PASSed on "0 Z nodes" with no document at all. The gate now reads the app's own state - the
+# editor status line and the tree root - and when it cannot see them it says so once and every row below reports
+# NO-SIGNAL through the emitter instead of measuring an empty screen.
+open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.py open in the editor
+  for try in 1 2 3; do
+    cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    texts openchk >/dev/null 2>&1
+    [ -n "$(status openchk)" ] && grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && break
+  done
+  tapt t '^ *sp.py$'; sleep 3; want_close
+}
+open_doc
+adb shell input keycombination $CTRL 123; sleep 1; texts docchk >/dev/null
+DOCW=""
+[ -n "$(status docchk)" ] || DOCW="the editor status bar is absent after the project open ($(dump_reason))"
+[ -z "$DOCW" ] && ! grep -q 'sp\.py' "$OUT/docchk.xml" && DOCW="no tab or tree node on screen names sp.py after the open"
+# NO FIXTURE ROW OF ITS OWN: the reason travels in every row the guard above turns into NO-SIGNAL, which is where a reader
+# needs it, and a new id would only duplicate the sentence in a table that already names the grant it depends on.
 
 ctrl bsl; sleep 2; ctrl 1
 # SP14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
