@@ -155,20 +155,29 @@ else
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (soft keyboard key not found in dump; check manually)" 0 "see imemc.png (keyboard state)"
 fi
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
-# IME-KEYS: two carets, soft keyboard "ab c1", Backspace x2, Enter: identical at both carets (frames judge; editor text is not in the dump)
+# IME-KEYS: two carets, soft keyboard "ab c1", Backspace x2, Enter: identical at both carets. The typed text IS in the
+# dump - the editor buffer is one node and IME-MC above already counts characters in it - so the insert and the two
+# Backspaces are asserted from ikeys1/2.xml and the auto-indented new line is judged from imekeys3.png. The row used to
+# emit PASS with "MANUAL" in its own evidence, which is a row that cannot fail.
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
 tapt ik0 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
 sxy() { adb shell input swipe $1 $2 $1 $2 120; sleep 0.6; }
-skey a; skey b; sxy 540 2177; skey c; sxy 58 1575; sleep 1; shot imekeys1
-sxy 992 2025; sxy 992 2025; sleep 1; shot imekeys2
-sxy 993 2178; sleep 1; shot imekeys3
-res IME-KEYS "carets on 5 and 6, soft keyboard 'ab c1' then Backspace x2 then Enter: imekeys1 shows 'ab c1' at both carets, imekeys2 'ab ' at both, imekeys3 a new auto-indented line under each" 1 "MANUAL see imekeys1/2/3.png"
+skey a; skey b; sxy 540 2177; skey c; sxy 58 1575; sleep 1; shot imekeys1; texts ikeys1 >/dev/null
+sxy 992 2025; sxy 992 2025; sleep 1; shot imekeys2; texts ikeys2 >/dev/null
+sxy 993 2178; sleep 1; shot imekeys3; texts ikeys3 >/dev/null
+K1=$(grep -o 'ab c1' "$OUT/ikeys1.xml" 2>/dev/null | wc -l); K2=$(grep -o 'ab c1' "$OUT/ikeys2.xml" 2>/dev/null | wc -l)
+K2B=$(grep -o 'ab ' "$OUT/ikeys2.xml" 2>/dev/null | wc -l); K3=$(grep -o 'ab ' "$OUT/ikeys3.xml" 2>/dev/null | wc -l)
+if [ "$K1" = 0 ]; then
+  resn IME-KEYS "carets on 5 and 6, soft keyboard 'ab c1' then Backspace x2: the insert reaches both carets" 0 "no 'ab c1' reached the editor buffer in ikeys1.xml after the soft-keyboard taps, so the keyboard path was not measured (frames imekeys1/2/3.png)"
+else
+  res IME-KEYS "carets on 5 and 6, soft keyboard 'ab c1' then Backspace x2: the insert reaches both carets and both Backspaces reach them ('ab c1' x$K1 after typing, expect 2; x$K2 after two Backspaces, expect 0; 'ab ' x$K2B, expect 2); the auto-indented new line under each is judged from imekeys3.png ('ab ' nodes $K3)" $([ "$K1" -ge 2 ] && [ "$K2" = 0 ] && [ "$K2B" -ge 2 ] && echo 1 || echo 0) "ikeys1.xml ikeys2.xml ikeys3.xml; frames imekeys1.png (typed), imekeys2.png (after Backspace x2), imekeys3.png (after Enter)"
+fi
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5
 # IME-TAB: two carets, Tab key (BT keyboard path): indent unit (spaces) at both
 key esc; unfoldall; goto 5; sleep 1; calt down; sleep 1; adb shell input keyevent 61; sleep 1; shot imetab
-res IME-TAB "carets on 5 and 6, Tab: 4 spaces at both carets, no literal tab" 1 "MANUAL see imetab.png"
+resm IME-TAB "carets on 5 and 6, Tab: 4 spaces at both carets, no literal tab (screenshot judgement: the caret sits mid-line, so a 4-space delta cannot be counted in the buffer the way IME-KEYS counts its insert)" 1 "see imetab.png"
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5
 # IME-MC2: two carets, type teh on the soft keyboard, accept the autocorrect suggestion: both carets get the fix
 key esc; unfoldall; goto 5; sleep 1
