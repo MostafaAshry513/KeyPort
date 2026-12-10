@@ -17,6 +17,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -93,7 +94,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj
 adb push /tmp/bc_nested.md /sdcard/Documents/kpproj/nested.md >/dev/null
 adb push /tmp/bc_notes.txt /sdcard/Documents/kpproj/notes.txt >/dev/null
 adb shell am force-stop com.google.android.documentsui
-fresh clear
+fresh clear; storage_grant >/dev/null; fresh
 
 openfile() { # $1 = file name pattern; walks the picker down only as far as each pass needs
   local i xy; cshift o

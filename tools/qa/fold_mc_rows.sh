@@ -111,7 +111,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am force-stop com.google.android.documentsui
 # THE GRANT, AFTER THE CLEAR AND BEFORE THE APP STARTS: `fresh clear` revokes MANAGE_EXTERNAL_STORAGE and the picker is
 # then answered by the app's own "Allow access to manage all files" page (run 48455612919 SP14 measured that page).
-fresh clear; GRANT=$(storage_grant); fresh
+fresh clear; storage_grant >/dev/null; fresh
 # THE OPEN GATE HAS TO BE ABLE TO FAIL. It used to grep openchk.xml for 'kpproj', a string that dump never holds (it is
 # the editor screen, not the picker), so the three tries always ran out and the script fell through to rows that assumed a
 # document was open: SP15 then PASSed on "0 Z nodes" with no document at all. The gate now reads the app's own state - the
