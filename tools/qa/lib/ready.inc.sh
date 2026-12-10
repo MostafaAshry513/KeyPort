@@ -15,5 +15,20 @@
 
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
 
+# READY_ATTEMPTS is how many probe characters it took before the editor accepted one: 1 on a warm editor, more when the
+# cold start is slow, 12 when it never took one. It is set on EVERY call and it is the only thing a caller may read for
+# timing - the return value stays 0/1, because qa_features.sh tests it in `if` and `&&` and a helper that starts returning
+# a count where its callers test success quietly breaks every one of them. Read it in the same shell: `edready` called
+# inside $( ) would lose the assignment, exactly like any other variable set in a subshell.
+READY_ATTEMPTS=0
+
 edready() { # cold-start race: retry until the editor really accepts a char, then reset to an empty doc
-  local i; for i in $(seq 1 12); do txt "a"; [ "$(col edr)" = 2 ] && { ctrl a; adb shell input keyevent 67; sleep 0.5; return 0; }; sleep 1; done; return 1; }
+  local i; READY_ATTEMPTS=0
+  for i in $(seq 1 12); do
+    READY_ATTEMPTS=$i
+    txt "a"
+    [ "$(col edr)" = 2 ] && { ctrl a; adb shell input keyevent 67; sleep 0.5; return 0; }
+    sleep 1
+  done
+  return 1
+}
