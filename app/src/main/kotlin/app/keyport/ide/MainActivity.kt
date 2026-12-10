@@ -1453,6 +1453,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // tapped the editor, pressed Ctrl+V and the app never saw the chord (strip empty, buffer empty, the IME
             // shown 0.3 s before the key). The chord has to reach dispatchKeyEvent for a paste with no tab to work.
             val d = docs.getOrNull(active)
+            // One line per tap on the editor: the rows cannot see which document the app thinks is active, and run
+            // 48436154668 showed a keyboard raised by a tap on a screen with no tab in it at all.
+            android.util.Log.d("KeyPort", "editor-tap focus=$focus docs=${docs.size} active=$active doc=${d?.name ?: "none"} editable=${ed.isEditable}")
             if (focus == Focus.EDITOR && d != null && !d.readOnly)
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0); keyboardUp = true } }
         }
@@ -4507,6 +4510,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      * handler), with the caret at the end of what was pasted. Nothing pasted is lost, so no refusal note is due.
      */
     private fun pasteIntoEditor(text: String) {
+        android.util.Log.d("KeyPort", "paste-in len=${text.length} docs=${docs.size} active=$active focus=$focus")
         if (text.isEmpty()) return
         if (docs.isEmpty() && focus == Focus.EDITOR) {
             val lines = text.count { it == '\n' }
