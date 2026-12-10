@@ -474,17 +474,17 @@ nothing, and it was the reason the two columns disagreed in the first place.
 - ENV-APP: lib/env_precondition.inc.sh:83
 - ENV-KVM: lib/env_precondition.inc.sh:49
 - ENV-SSHD: lib/env_precondition.inc.sh:96
-- F06-FOCUS: run_f01_f22.sh:426
-- F07-SFTP-SAVE: run_f01_f22.sh:837
-- F12-REMOTE-CRLF: run_f01_f22.sh:854
-- F12-REMOTE-END: run_f01_f22.sh:844
-- F12-REMOTE-TYPE: run_f01_f22.sh:850
-- F19-WIN1252: run_f01_f22.sh:1139
-- GIT-WRAP-PERF: split_rows.sh:251, split_rows.sh:253
+- F06-FOCUS: run_f01_f22.sh:743
+- F07-SFTP-SAVE: run_f01_f22.sh:1439
+- F12-REMOTE-CRLF: run_f01_f22.sh:1456
+- F12-REMOTE-END: run_f01_f22.sh:1446
+- F12-REMOTE-TYPE: run_f01_f22.sh:1452
+- F19-WIN1252: run_f01_f22.sh:1741
+- GIT-WRAP-PERF: split_rows.sh:282, split_rows.sh:284
 - PY4: python_lsp_rows.sh:502
 - PY6: python_lsp_rows.sh:532
 - PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:146, python_lsp_selftest.sh:150
-- R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:423, restore_enc_rows.sh:428, restore_enc_rows.sh:434, restore_enc_rows.sh:437, restore_enc_rows.sh:456, restore_enc_rows.sh:459, restore_enc_rows.sh:462, restore_enc_rows.sh:465, restore_enc_rows.sh:489, restore_enc_rows.sh:493, restore_enc_rows.sh:495
-- R09-REPLACE: run_f01_f22.sh:1465
+- R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:424, restore_enc_rows.sh:429, restore_enc_rows.sh:435, restore_enc_rows.sh:438, restore_enc_rows.sh:457, restore_enc_rows.sh:460, restore_enc_rows.sh:463, restore_enc_rows.sh:466, restore_enc_rows.sh:490, restore_enc_rows.sh:494, restore_enc_rows.sh:496
+- R09-REPLACE: run_f01_f22.sh:2069
 - W14-REGRESSION: gate_walk.sh:267
 <!-- END ROW COORDINATES -->
