@@ -536,13 +536,38 @@ dump 05pre >/dev/null; FB0=$(editor_text 05pre | sed 's/ *|||.*//')
 if [ "$FB0" != "$LW" ]; then
   resn F08-RUN "palette runs a command" "the editor did not take the long line the wrap has to act on (buffer '${FB0:-nothing}', 05pre.xml), so a screen that did not change would be about the typing and not about the palette"
 else
-  G=$(sha); cshift p; sleep 1; txt "wrap"; key enter; sleep 2; shot 05-palette-ran; H=$(sha); dump 05post >/dev/null; FB1=$(editor_text 05post | sed 's/ *|||.*//')
+  G=$(sha); cshift p; sleep 1; dump 05pal >/dev/null
+  # TWO DUMPS, ONE BEFORE THE TYPING AND ONE AFTER IT. Without the first, "the palette did not filter" and "the chord opened
+  # something else" are the same end state; run 48458072681's F08-RUN ended with 05post.xml carrying no CodeEditor node while
+  # the frame showed "Terminal 1/1 shell (ash)" and the app logged a terminal handoff. Without the second, "the query reached
+  # the field and the palette ran the wrong entry" and "the typing never reached the field" are the same end state too, and
+  # they are opposite verdicts: the first is a product red in the palette's run path, the second is this fixture's.
+  # Ctrl+Shift+P is bound once in the app (MainActivity.kt:2035, openPalette(PalMode.COMMANDS) with shift), the filter is a
+  # subsequence match over the command name, and "wrap" matches exactly "View: Toggle Word Wrap" - so a field holding 'wrap'
+  # with that row on top and the terminal opening on Enter is the product's, and an empty field is not.
+  PROMPT=$(grep -c 'text="&gt; ' "$OUT/05pal.xml" 2>/dev/null); PROMPT=${PROMPT:-0}
+  ROWS0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/05pal.xml" 2>/dev/null); ROWS0=${ROWS0:-0}
+  FW1=$(grep -o 'package="[^"]*"' "$OUT/05pal.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+  if [ $(( PROMPT + ROWS0 )) = 0 ]; then
+    res F08-RUN "palette runs a command" 0 "Ctrl+Shift+P raised no palette: 05pal.xml, the dump taken after the chord and before anything was typed, carries neither a '> ' prompt node nor a single 'Command: Name' row (windows in it: ${FW1:-none}), so the query and the Enter went to whatever the chord did open. This row measures the chord here, not the palette's filtering"
+  else
+  txt "wrap"; sleep 1; dump 05palq >/dev/null
+  QF=$(grep -c 'text="wrap"' "$OUT/05palq.xml" 2>/dev/null); QF=${QF:-0}
+  ROW1=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/05palq.xml" 2>/dev/null | sed 's/text="//;s/"$//' | head -1)
+  if [ "$QF" = 0 ]; then
+    resn F08-RUN "palette runs a command" "the query never reached the palette's field: 05palq.xml, the dump taken after typing 'wrap' and before Enter, carries no 'wrap' text node, so whatever Enter did next says nothing about the palette's filtering (rows in it: ${ROW1:-none})"
+  elif ! printf '%s' "$ROW1" | grep -q 'Word Wrap'; then
+    resn F08-RUN "palette runs a command" "the field holds 'wrap' but the palette's top row is '${ROW1:-no row}', so the field and the list disagree and this row does not judge the run path from that state"
+  else
+  key enter; sleep 2; shot 05-palette-ran; H=$(sha); dump 05post >/dev/null; FB1=$(editor_text 05post | sed 's/ *|||.*//')
   if [ "$FB1" != "$FB0" ]; then
-    res F08-RUN "palette runs a command" 0 "the buffer changed across the palette's command ('${FB0:0:12}...' -> '${FB1:0:12}...'), so the keystrokes went into the document"
+    res F08-RUN "palette runs a command" 0 "the buffer changed across the palette's command ('${FB0:0:12}...' -> '${FB1:0:12}...') although 05pal.xml shows the palette up with its '> ' prompt: the typed query reached the document, so the palette was on screen but not taking the keys"
   elif [ "$G" = "$H" ]; then
     res F08-RUN "palette runs a command" 0 "the screen did not change across 'wrap' from the palette (${G} before, ${H} after) with the 200-character line intact, so the command ran nothing"
   else
-    res F08-RUN "palette runs a command" 1 "screen ${G} -> ${H} across the palette's 'wrap', the 200-character line byte-identical afterwards"
+    res F08-RUN "palette runs a command" 1 "palette up in 05pal.xml, the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards"
+  fi
+  fi
   fi
 fi
 
@@ -1000,13 +1025,18 @@ line "echo CTRLC_AFTER"; sleep 3; dump 31c1 >/dev/null; TB=$(term_text 31c1 || t
 TAW=$(printf '%s' "$TA" | tr -d '[:space:]'); TBW=$(printf '%s' "$TB" | tr -d '[:space:]')
 CF=""; CNOTE=""; CTSAY=""
 if [ "$(term_out_line "$TB" CTRLC_AFTER)" = 1 ]; then
-  res R05-CTRLC "Ctrl+C in shell (no crash)" 1 "shell printed CTRLC_READY before the key; after Ctrl+C over a running 'sleep 20' its own output carried CTRLC_AFTER (terminal text ends: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')')"
+  res R05-CTRLC "Ctrl+C in shell (no crash)" 1 "legs used: dump text answered - shell printed CTRLC_READY before the key, and after Ctrl+C over a running 'sleep 20' its own output carried CTRLC_AFTER (terminal text ends: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')'); the marker file and the log lines were not needed for this verdict"
 elif [ -n "$TAW" ] && [ "$(term_out_line "$TA" CTRLC_READY)" != 1 ]; then
   resn R05-CTRLC "Ctrl+C in shell (no crash)" "the shell never printed CTRLC_READY before the key (terminal text '$(printf '%s' "$TA" | tail -n 3 | tr '\n' '|')'), so this row cannot say the key reached a live shell"
 else
   CTSH=$(tlog 'term: shell started ok=true'); CTLEFT=$(tlog 'term: leaveShell\(')
-  CTSAY="no 'term: shell started' line was logged in this row"
-  [ -n "$CTSH" ] && CTSAY="the app's own log says the shell started ('$(printf '%s' "$CTSH" | cut -c1-100)')"
+  # THE LEGS, NAMED ONE BY ONE IN EVERY VERDICT. Three readings can answer this row: the pane's text in the dump, the file
+  # the command typed after the key writes, and the app's own log lines (the shell starting before the key, no leaveShell
+  # after it). Run 48458072681's R05-CTRLC passed on the file plus a missing leaveShell line while the log leg was absent
+  # entirely, and its sentence did not say so. A PASS with two of three legs must not read like a PASS with all three.
+  if [ -n "$CTSH" ]; then CTSAY="log leg: the app logged the shell starting ('$(printf '%s' "$CTSH" | cut -c1-90)')"; else CTSAY="log leg: the app logged no 'term: shell started' line in this row, so that half of the log leg is absent"; fi
+  if [ -n "$CTLEFT" ]; then CTLEFT_LEG="log leg: a 'term: leaveShell' line followed the key ('$(printf '%s' "$CTLEFT" | cut -c1-90)')"; else CTLEFT_LEG="log leg: no 'term: leaveShell' line followed the key"; fi
+  CTLEGS="legs used: dump text absent (31c0.xml/31c1.xml carry no terminal text); ${CTSAY}; ${CTLEFT_LEG}"
   AF3=$(appfiles)
   if [ -n "$AF3" ]; then
     marker_rm qa-ctrlc-after.txt
@@ -1017,11 +1047,11 @@ else
   fi
   CFW=$(printf '%s' "$CF" | tr -d '[:space:]')
   if [ "$CFW" = CTRLC_AFTER ]; then
-    res R05-CTRLC "Ctrl+C in shell (no crash)" 1 "the pane's canvas text is not in the dump (31c0.xml/31c1.xml), so the interrupt is read from what it does: ${CTSAY}, no 'term: leaveShell' line followed the key ($([ -n "$CTLEFT" ] && printf '%s' "$CTLEFT" | cut -c1-100 || echo none)), and the command typed after Ctrl+C wrote $AF3/qa-ctrlc-after.txt holding CTRLC_AFTER, which a shell still inside 'sleep 20' could not have run (31c1.png is the visual record)"
+    res R05-CTRLC "Ctrl+C in shell (no crash)" 1 "the interrupt is read from the file leg and the log leg, not from all three: the command typed after Ctrl+C wrote $AF3/qa-ctrlc-after.txt holding CTRLC_AFTER, which a shell still inside 'sleep 20' could not have run; ${CTLEGS} (31c1.png is the visual record)"
   elif [ -z "$CFW" ] && [ -z "$TBW" ]; then
-    resn R05-CTRLC "Ctrl+C in shell (no crash)" "neither reading answered: the dump after the key carries no terminal text (31c1.xml) and the command typed after the key left no ${AF3:-app-files}/qa-ctrlc-after.txt ('${CF:-nothing}'), so this row cannot say whether the key reached a live shell (${CNOTE}${CTSAY}; leaveShell after the key: $([ -n "$CTLEFT" ] && echo yes || echo no))"
+    resn R05-CTRLC "Ctrl+C in shell (no crash)" "neither reading answered: the dump after the key carries no terminal text (31c1.xml) and the command typed after the key left no ${AF3:-app-files}/qa-ctrlc-after.txt ('${CF:-nothing}'), so this row cannot say whether the key reached a live shell (${CNOTE}${CTLEGS})"
   else
-    res R05-CTRLC "Ctrl+C in shell (no crash)" 0 "after Ctrl+C over a running 'sleep 20' the shell wrote '${CF:-nothing}' to $AF3/qa-ctrlc-after.txt instead of CTRLC_AFTER (terminal text: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')'; ${CTSAY}; leaveShell after the key: $([ -n "$CTLEFT" ] && echo yes || echo no))"
+    res R05-CTRLC "Ctrl+C in shell (no crash)" 0 "after Ctrl+C over a running 'sleep 20' the shell wrote '${CF:-nothing}' to $AF3/qa-ctrlc-after.txt instead of CTRLC_AFTER (terminal text: '$(printf '%s' "$TB" | tail -n 3 | tr '\n' '|')'; ${CTLEGS})"
   fi
 fi
 
@@ -2200,27 +2230,37 @@ if [ "$DEVROOT" != yes ]; then
 elif [ -z "$SPID" ]; then
   SAMPLE_WHY="the app's pid was not resolved after the restart, so no dump could be aimed at the stream"
 fi
-adb shell monkey -p $PKG -s $ANR_SEED --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
+# stdbuf -oL: monkey's event lines have to reach the file as they happen, because the sampler now counts them
+stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
 MKPID=$!
 if [ -z "$SAMPLE_WHY" ]; then
-  T0=$(date +%s); TOTALS=$(( MONKEY_EVENTS * MONKEY_THROTTLE / 1000 )); SDEAD=$(( TOTALS + 120 ))
-  slog "start: pid $SPID on the device, DEVROOT $DEVROOT, host monkey pid ${MKPID:-none}; $MONKEY_EVENTS events at ${MONKEY_THROTTLE}ms = ${TOTALS}s nominal; points at $(( TOTALS / 5 ))s $(( TOTALS * 2 / 5 ))s $(( TOTALS * 3 / 5 ))s $(( TOTALS * 4 / 5 ))s"
+  T0=$(date +%s); TOTALS=$(( MONKEY_EVENTS * MONKEY_THROTTLE / 1000 )); SDEAD=$(( TOTALS + 300 ))
+  # THE POINTS ARE EVENT COUNTS, NOT SECONDS. The four points were fifths of a nominal duration (events x throttle), which
+  # assumes monkey honours --throttle for the whole stream. Run 48458072681 finished 1000 events in 43s, so the points at
+  # 60/120/180/240s never arrived: the sampler logged "point 1 not taken at 43s: the stream ended first" and took no dump
+  # at all, which is why the ANR is still unmeasured. Monkey's own event lines are counted from the file as they are
+  # written, so each point lands at the same place in the stream whatever pace the runner gives it.
+  inj() { local c; c=$(grep -c -E '^: |Sending ' "$OUT/monkey-seed.txt" 2>/dev/null); echo "${c:-0}"; }
+  slog "start: pid $SPID on the device, DEVROOT $DEVROOT, host monkey pid ${MKPID:-none}; $MONKEY_EVENTS events at ${MONKEY_THROTTLE}ms would be ${TOTALS}s if the throttle held; points at event $(( MONKEY_EVENTS / 5 )) $(( MONKEY_EVENTS * 2 / 5 )) $(( MONKEY_EVENTS * 3 / 5 )) $(( MONKEY_EVENTS * 4 / 5 )), counted from monkey's own event lines as the stream advances"
+  LASTINJ=0; LASTCHG=$(date +%s)
   for n in 1 2 3 4; do
-    # One sample per fifth of the stream the throttle implies, so the four land across the events instead of in a burst.
-    # The stream is longer than the nominal figure (the throttle sleeps between events, each event costs its own time),
-    # so these are approximate positions; anr-sample-log.txt records the elapsed second of each one.
-    tgt=$(( TOTALS * n / 5 )); PWHY=""
+    # One sample per fifth of the events, so the four land across the stream instead of in a burst. The count is what the
+    # stream has actually done: monkey's event lines, not the throttle's promise.
+    tgt=$(( MONKEY_EVENTS * n / 5 )); PWHY=""
     while :; do
       # LIVENESS IS THE APP ON THE DEVICE, NOT THE adb CLIENT ON THE RUNNER. This gate was `kill -0 $MKPID`, the host process
       # behind `adb shell monkey`: when that client was gone the sampler broke out before taking a single point and the log
       # stayed empty, which is what 48445505345 shows. What a dump is aimed at is the app's pid, and the stream's own end is
       # monkey's "Events injected" line, so those two decide now, and the reason is written to the log either way.
       adb shell "test -d /proc/$SPID" >/dev/null 2>&1 || { PWHY="the app's pid $SPID is gone from the device"; break; }
-      grep -q 'Events injected' "$OUT/monkey-seed.txt" 2>/dev/null && { PWHY="the stream ended first ($(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | head -1))"; break; }
-      SEL=$(( $(date +%s) - T0 ))
-      [ "$SEL" -ge "$tgt" ] && break
-      [ "$SEL" -ge "$SDEAD" ] && { PWHY="the ${SDEAD}s deadline passed while waiting for ${tgt}s"; break; }
-      sleep 2
+      INJ=$(inj)
+      [ "$INJ" -gt "$LASTINJ" ] && { LASTINJ=$INJ; LASTCHG=$(date +%s); }
+      [ "$INJ" -ge "$tgt" ] && break
+      grep -q 'Events injected' "$OUT/monkey-seed.txt" 2>/dev/null && { PWHY="the stream ended first ($(grep -o 'Events injected: [0-9]*' "$OUT/monkey-seed.txt" | head -1); $INJ event line(s) counted, target $tgt)"; break; }
+      SEL=$(( $(date +%s) - T0 )); STALL=$(( $(date +%s) - LASTCHG ))
+      [ "$STALL" -ge 180 ] && { PWHY="the stream stopped advancing at $INJ event line(s) for ${STALL}s, target $tgt"; break; }
+      [ "$SEL" -ge "$SDEAD" ] && { PWHY="the ${SDEAD}s deadline passed at $INJ event line(s), target $tgt"; break; }
+      sleep 1
     done
     if [ -n "$PWHY" ]; then
       slog "point $n not taken at $(( $(date +%s) - T0 ))s: $PWHY"
@@ -2249,8 +2289,8 @@ if [ -z "$SAMPLE_WHY" ]; then
       m=$(main_top "$OUT/anr-sample$n/$(basename "${wfile:-$newest}")")
       [ -n "$m" ] && SAMPLE_LAST_MAIN="$m"
     fi
-    printf 'sample %s at %ss of the stream: pid %s; /data/anr newest %s (was %s); dump %s; %s; top -H busiest: %s; kill -3 exit %s; pull exit %s; %s file(s) pulled\n' \
-      "$n" "$(( $(date +%s) - T0 ))" "$SPID" "${newest:-none}" "${prev:-none}" "$dmp" \
+    printf 'sample %s at %ss / %s event line(s) of the stream: pid %s; /data/anr newest %s (was %s); dump %s; %s; top -H busiest: %s; kill -3 exit %s; pull exit %s; %s file(s) pulled\n' \
+      "$n" "$(( $(date +%s) - T0 ))" "$INJ" "$SPID" "${newest:-none}" "${prev:-none}" "$dmp" \
       "${wrote:-no 'Wrote stack traces to' line in the window}" "${top1:-not read}" "${KRC:-?}" "${PRC:-?}" \
       "$(ls "$OUT/anr-sample$n" 2>/dev/null | wc -l | tr -d ' ')" >> "$SAMPLE_LOG"
   done
