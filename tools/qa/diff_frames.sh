@@ -116,12 +116,12 @@ PINOK=no; case "$PIN" in *immersive.status*|*immersive.full*) PINOK=yes;; esac
 
 # --- the app's ssh key, authorized on the throwaway sshd (same path as the r04 rows) ---
 fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
-res KEY "the app generated an ssh key for the demo server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
+res DF-KEY "the app generated an ssh key for the demo server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
 KBOK=1   # from here on the app is up, so a shown keyboard is safe to dismiss
 : # authorized_keys written and read back by sshkey_authorize
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
-res SSH "ssh to the demo server opens a shell (prerequisite for a remote diff)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
+res DF-SSH "ssh to the demo server opens a shell (prerequisite for a remote diff)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
 # Alt+D belongs to the shell while the terminal has focus: the terminal sends ESC d, which readline reads as
 # kill-word forward. The caret goes back to the start of "beta" first (at the end of the line M-d kills nothing),
 # so "beta" never reaches the command line and the shell writes a file that holds only "alpha".

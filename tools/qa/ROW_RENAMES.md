@@ -78,3 +78,14 @@ rename split; the generated counts section at the foot of QA_MATRIX.md keeps the
 stops being true.
 | SP14 (split_rows.sh copy) | split_rows.sh | SPLIT-FOLD-14 |
 | SP15 (split_rows.sh copy) | split_rows.sh | SPLIT-FOLD-15 |
+
+| KEY | diff_frames.sh, r11a_hunk_rows.sh | DF-KEY, R11A-KEY |
+| SSH | diff_frames.sh, r11a_hunk_rows.sh | DF-SSH, R11A-SSH |
+
+## One id declared by two scripts
+
+`KEY` and `SSH` were each declared twice in the tree, once in `diff_frames.sh` (119, 124) against the demo server and
+once in `r11a_hunk_rows.sh` (146, 151) against the test server. Both pairs carry the same sentence, so an aggregated
+ledger could count one id where two rows were claimed, and a PASS from the demo-server row could be read as the
+test-server row's. They are now `DF-KEY`/`DF-SSH` and `R11A-KEY`/`R11A-SSH`, each sentence keeping its own server,
+and `r11a_hunk_rows.sh:303` greps for its own two ids when it counts FAIL rows in a shard.

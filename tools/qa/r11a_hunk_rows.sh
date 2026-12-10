@@ -143,12 +143,12 @@ for ime in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$ime
 
 # --- the app's ssh key, authorized on the throwaway sshd, then the shell the remote git commands ride on
 fresh clear; sshkey_authorize; PUB="$SSHKEY_PUB"   # key generated, authorized and read back by lib/sshkey.inc.sh
-res KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
+res R11A-KEY "the app generated an ssh key for the test server" $([ -n "$PUB" ] && echo 1 || echo 0) "pub key present: $([ -n "$PUB" ] && echo yes || echo no)"
 KBOK=1
 : # authorized_keys written and read back by sshkey_authorize
 markl; palcmd "Terminal: SSH connect"; sleep 1; txt "qa@10.0.2.2"; key enter; sleep 3
 SSHOK=0; logwait_new "KeyPort : ssh: shell open" 30 || SSHOK=1
-res SSH "ssh to the test server opens a shell (prerequisite: every git command here runs over it)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
+res R11A-SSH "ssh to the test server opens a shell (prerequisite: every git command here runs over it)" $([ "$SSHOK" = 0 ] && echo 1 || echo 0) "shell open in logcat: $([ "$SSHOK" = 0 ] && echo yes || echo no)"
 line exit; sleep 2
 palcmd "Terminal: Close Terminal"; sleep 2
 tapt foc '^Welcome$' || adb shell input tap 400 500; sleep 2
@@ -300,7 +300,7 @@ if [ "$EXPECT" = stub ]; then
   # And the route must reach the feature on THIS build too. "Red" is also what a row that never opened the pane
   # produces, so a control row must never be satisfied by a broken route: every row up to and including the pane
   # check has to PASS here, and only the staging outcome may differ between the two builds.
-  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|FIXTURE3|KEY|SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PALETTE-COMMIT-ROW|DISCARD-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
+  ROUTE=$(grep -E '\| (FIXTURE|FIXTURE2|FIXTURE3|R11A-KEY|R11A-SSH|PANEL-ENTRY|PANEL-ROUTE|PALETTE-ENTRY|PALETTE-ROUTE|PANEL-COMMIT-ROW|PALETTE-COMMIT-ROW|DISCARD-ROUTE) \|.*\| FAIL \|' "$OUT/results.md" | wc -l)
   echo "route rows that must have passed on the control build: $ROUTE"
   BAD=$((BAD + ROUTE))
 else
