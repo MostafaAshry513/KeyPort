@@ -76,3 +76,5 @@ duplicated, and an exclusive pair cannot mask a failure, because the branch that
 behind. Every other duplicate in the tree is either a fixture generator or a genuine repeat that the subject-id
 rename split; the generated counts section at the foot of QA_MATRIX.md keeps the per-feature numbers if that ever
 stops being true.
+| SP14 (split_rows.sh copy) | split_rows.sh | SPLIT-FOLD-14 |
+| SP15 (split_rows.sh copy) | split_rows.sh | SPLIT-FOLD-15 |

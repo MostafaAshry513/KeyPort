@@ -108,7 +108,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am force-stop com.google.android.documentsui
 # THE GRANT, AFTER THE CLEAR AND BEFORE THE APP STARTS. `fresh clear` revokes MANAGE_EXTERNAL_STORAGE and the picker is
 # then answered by the app's own "Allow access to manage all files" page - the screen run 48455612919's SP14 measured.
-fresh clear; GRANT=$(storage_grant); fresh
+fresh clear; storage_grant >/dev/null; fresh
 # THE OPEN GATE HAS TO BE ABLE TO FAIL. It grepped openchk.xml for 'kpproj', a string that dump never holds (it is the
 # editor screen, not the picker), so three tries always ran out and the script fell through to rows that assumed a
 # document was open. It now reads the app's own state, and a failure is said once and carried by every row below.
@@ -173,13 +173,16 @@ ctrl 1; goto 32; shot sp9-split-wrapoff; wrapk; goto 32; shot sp9-split-wrapon
 resm SP9 "split x RTL long line (line 32 of sp.py): Arabic glyphs drawn in both panes with wrap off (sp9-split-wrapoff.png) and wrapped on 2+ rows with wrap on (sp9-split-wrapon.png)" 1 "see sp9-*.png"
 wrapk
 
-# SP14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
+# SPLIT-FOLD-14 and SPLIT-FOLD-15 ARE THIS SCRIPT'S OWN IDS. They used to emit SP14/SP15, which fold_mc_rows.sh also emits for
+# the same assertions in a single pane, so one id could red from two scripts and a per-id report could not say which. The
+# assertion here is the fold taken with a split open (Ctrl+B opened it above, ctrl 1/2 pick the pane), and the claim says so.
+# SPLIT-FOLD-14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
 wrapk; sleep 1; unfoldall; goto 4; foldk; sleep 0.5; texts t14 >/dev/null; grep -q 'Turn off word wrap' $OUT/t14.xml && { wrapk; sleep 1; goto 4; foldk; }; sleep 1; shot sp14a; calt down; sleep 1; shot sp14; ST=$(status sp14s)
-res SP14 "fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible line 8 (status '$ST', expect Ln 8)" $([ "$ST" = "Ln 8, Col 1" ] || echo "$ST" | grep -q "Ln 8," && echo 1 || echo 0) "see sp14a.png (folded) sp14.png (after)"
-# SP15 carets on 5 and 6, then fold via the palette command, type Z
+res SPLIT-FOLD-14 "in the split, fold lines 4-7, primary on 4, Ctrl+Alt+Down: caret goes to visible line 8 (status '$ST', expect Ln 8)" $([ "$ST" = "Ln 8, Col 1" ] || echo "$ST" | grep -q "Ln 8," && echo 1 || echo 0) "see sp14a.png (folded) sp14.png (after)"
+# SPLIT-FOLD-15 carets on 5 and 6, then fold via the palette command, type Z
 key esc; unfoldall; goto 5; calt down; shot sp15a; palcmd "Fold: Fold Block At Caret"; sleep 1; shot sp15b; txt "Z"; sleep 1; shot sp15; unfoldall; sleep 1; texts sp15x >/dev/null
 Z=$(grep -o 'Z        item = 1\|Z        b = 2\|Z        return item + b' $OUT/sp15x.xml | wc -l)
-res SP15 "carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
+res SPLIT-FOLD-15 "in the split, carets on 5 and 6, fold block at line 4 via palette, type Z: hidden lines 5-7 unchanged (Z hidden-line nodes $Z, expect 0)" $([ "$Z" = 0 ] && echo 1 || echo 0) "see sp15a/b/sp15.png"
 ctrl z; ctrl z
 # RT-MC RTL x multi-cursor: Arabic line, second caret, Shift+Left x3 on both carets (hardware keys only: no touch, no selection handles)
 goto 33; adb shell input keyevent 122; calt down; adb shell input keyevent 122; sleep 1; shot rtmc-pre; texts rtmc-pre >/dev/null; M0=$(status rtmc-pre)

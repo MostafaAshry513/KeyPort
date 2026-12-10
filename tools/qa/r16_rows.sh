@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -99,7 +100,7 @@ res R16a-COLD-STATUSBAR "cold start to a readable status bar (uiautomator pollin
 # P2: generated 5000-file folder (50 dirs x 100 files), made on the device
 adb shell 'D=/sdcard/Documents/kp5k; rm -rf $D; mkdir -p $D; i=0; while [ $i -lt 50 ]; do d=$D/dir$(printf %02d $i); mkdir -p $d; j=0; while [ $j -lt 100 ]; do echo "x = $i$j" > $d/f$(printf %02d $i)$(printf %02d $j).py; j=$((j+1)); done; i=$((i+1)); done; echo done' >> "$OUT/gen.log" 2>&1
 CNT=$(adb shell 'find /sdcard/Documents/kp5k -type f | wc -l' | tr -d '\r '); echo "generated files: $CNT" >> "$OUT/results.md"
-adb shell am force-stop com.google.android.documentsui; fresh clear
+adb shell am force-stop com.google.android.documentsui; fresh clear; storage_grant >/dev/null; fresh
 T0=$(now_ms); cshift o; sleep 4; tapt k_a '^Documents$'; tapt k_b '^kp5k$'; tapt k_c 'USE THIS FOLDER|Use this folder'; tapt k_d '^ALLOW$|^Allow$'
 FIRST=0; for i in $(seq 1 40); do texts k_tree >/dev/null; grep -qE 'dir[0-9][0-9]' "$OUT/k_tree.xml" && { FIRST=$(( $(now_ms)-T0 )); break; }; done
 shot 400-5k-tree-first; echo "first tree rows visible after ${FIRST} ms (incl. picker taps)" >> "$OUT/results.md"
