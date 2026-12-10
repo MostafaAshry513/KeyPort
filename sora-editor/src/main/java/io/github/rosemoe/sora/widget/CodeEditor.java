@@ -2658,7 +2658,7 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
      * Undo last action
      */
     public void undo() {
-        var range = text.undo();
+        var range = text.undo(cursor);
         if (range != null) {
             try {
                 setSelectionRegion(range.getStart().line, range.getStart().column, range.getEnd().line, range.getEnd().column, true, SelectionChangeEvent.CAUSE_TEXT_MODIFICATION);
@@ -2673,7 +2673,7 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
      * Redo last action
      */
     public void redo() {
-        text.redo();
+        text.redo(cursor);
         notifyIMEExternalCursorChange();
     }
 
@@ -3978,6 +3978,11 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
         if (this.text != null) {
             this.text.removeContentListener(this);
             this.text.resetBatchEdit();
+            // This view owns one cursor on the content. Detaching the old content has to detach the cursor with it,
+            // or a released pane keeps being notified of every edit the surviving pane makes.
+            if (cursor != null) {
+                this.text.releaseCursor(cursor);
+            }
         }
         this.extraArguments = extraArguments == null ? new Bundle() : extraArguments;
         lastInsertion = null;
@@ -3990,7 +3995,7 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
         }
         styleDelegate.reset();
         textStyles = null;
-        cursor = this.text.getCursor();
+        cursor = this.text.newCursor();
         selectionAnchor = cursor.right();
         touchHandler.reset();
         this.text.addContentListener(this);
@@ -4599,6 +4604,9 @@ public class CodeEditor extends View implements ContentListener, Formatter.Forma
         final var text = this.text;
         if (text != null) {
             text.removeContentListener(this);
+            if (cursor != null) {
+                text.releaseCursor(cursor);
+            }
         }
         colorScheme.detachEditor(this);
     }
