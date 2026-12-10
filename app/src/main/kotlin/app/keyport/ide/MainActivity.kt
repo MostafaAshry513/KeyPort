@@ -1043,16 +1043,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             onDispose {
                 settingsLeftPx = Int.MAX_VALUE
                 if (imeWasUp) {
-                    restoreShowPending = true; keyboardUp = true
+                    restoreShowPending = true
                     window.decorView.postDelayed({ restoreShowPending = false }, 1000)
                 }
-                if (imeWasUp && prevFocus == Focus.TERMINAL && term != null) {
-                    goFocus(Focus.TERMINAL)
-                    term?.post { term?.let { t -> t.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(t, 0); keyboardUp = true } }
-                } else if (imeWasUp) {
-                    val v: android.view.View? = editor ?: window.decorView.findFocus()
-                    v?.post { v.requestFocus(); getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0); keyboardUp = true }
-                }
+                restoreFocusAfterSettings(prevFocus, imeWasUp)
             }
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -3494,19 +3488,48 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     }
 
     /**
-     * Close the Settings overlay and hand input back to the pane the person was using. The panel draws over that
-     * pane and its own content is what takes focus; when it is removed Android leaves focus on the window root, so
-     * every key after Esc landed nowhere - the keyboard stayed up, nothing typed reached the shell or the file, and
-     * the next Ctrl+` re-opened the terminal instead of toggling it shut because the app's focus state was still
-     * the editor. Claiming the pane again is what makes the keys work.
+     * Close the Settings overlay. Handing input back is not done here but in the panel's own onDispose, which is the
+     * one place every way out of it goes through - Esc, the Close button, the click-outside layer - so a close path
+     * added later cannot silently drop the person's keyboard.
      */
     private fun closeSettings() {
         showSettingsUi = false
-        when (focus) {
-            Focus.TERMINAL -> term?.claimFocus()
-            Focus.EDITOR -> { editor?.requestFocus(); refocusEditor() }
-            else -> {}
+    }
+
+    /**
+     * Give input back to the owner the panel was opened from. The panel takes focus when it appears, so whatever had
+     * it has to be named and given it back: the terminal, the editor, the tree or the panel. The branch this
+     * replaces knew only two answers - the terminal, or "give the editor the focus and the keyboard" - which made a
+     * person who opened Settings from the tree type into the document behind it; and it restored nothing at all when
+     * the keyboard was already down, so every key landed on the window root. The tree and the panel take their keys
+     * through dispatchKeyEvent, so restoring the state is what makes them work, and neither of them types, so the
+     * keyboard is not raised over them.
+     */
+    private fun restoreFocusAfterSettings(owner: Focus, imeWasUp: Boolean) {
+        val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        // No pane to hand the terminal back to: the old branch fell through to the editor here and so does this one.
+        val target = if (owner == Focus.TERMINAL && term == null) Focus.EDITOR else owner
+        when (target) {
+            Focus.TERMINAL -> {
+                goFocus(Focus.TERMINAL)
+                val t = term
+                t?.post { t.requestFocus(); if (imeWasUp) imm?.showSoftInput(t, 0) }
+                keyboardUp = imeWasUp
+            }
+            Focus.EDITOR -> {
+                goFocus(Focus.EDITOR)
+                val v: android.view.View? = editor
+                v?.post { v.requestFocus(); if (imeWasUp) imm?.showSoftInput(v, 0) }
+                keyboardUp = imeWasUp
+            }
+            else -> {
+                if (focus != target) focus = target
+                keyboardUp = false
+            }
         }
+        // One line, so a row reads the app's own answer instead of inferring it from a marker that may or may not be
+        // in the dump.
+        android.util.Log.i("KeyPort", "settings-return prevFocus=$owner restored=$target imeWasUp=$imeWasUp keyboardUp=$keyboardUp")
     }
 
     private fun openSettings() {
