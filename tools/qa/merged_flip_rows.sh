@@ -5,6 +5,7 @@ APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
+. "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: dev_count/xml_count leave the variable empty and name the file
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -43,6 +44,9 @@ res() { # id feature ok evidence
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+# NO-SIGNAL: the row could not read its subject - the saved file never came back - so it measured nothing. Never a PASS.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
@@ -136,8 +140,15 @@ res ACCEPT-TAB-FLIP "IME up, EOF, A.zz -> popup empty/stale (tabflip-before.png)
 adb shell input keycombination $CTRL 123; sleep 1; key enter; adot; sleep 3; shot pyokflip-before; LB=$(stlnr pfb)
 adb shell input keyevent 66; sleep 1.2; shot pyokflip-after; LA=$(status pfa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-PF1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PF3=$(adb shell grep -c '^A\.two$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
+PFNOSIG=""; dev_count PF1 '^A\.mro$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="$COUNT_WHY"
+dev_count PF2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
+dev_count PF3 '^A\.two$' /sdcard/Documents/kpproj/sp.py || PFNOSIG="${PFNOSIG:-$COUNT_WHY}"
+PFN=$(( ${PF1:-0} + ${PF2:-0} + ${PF3:-0} ))
+if [ -n "$PFNOSIG" ]; then
+  resn ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup -> Enter: still commits the selected member" 0 "$PFNOSIG; the status line read '$LA' (expect Ln $LB, Col 6), so this row measured the status line only; see pyokflip-before.png pyokflip-after.png"
+else
 res ACCEPT-PY-OK-FLIP "IME up, EOF, A. -> fresh FLIPPED popup (pyokflip-before.png) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one/two lines=$PFN, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PFN" = 1 ] && echo 1 || echo 0) "see pyokflip-before.png pyokflip-after.png"
+fi
 
 
 # ACCEPT-SIDE-BELOW (real row, QA on run 47189600960): the BELOW-caret placement with the IME DOWN
