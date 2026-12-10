@@ -400,8 +400,17 @@ fi
 # VALUE did not change, which the bug does not change either. So the old assertion could not go red on the bug.
 # The gate is the app's own restore decision plus a key that has to arrive: settings-return names prevFocus and restored
 # (MainActivity.kt:3535), and dispatchKeyEvent logs focus= for every D-pad up/down it sees (MainActivity.kt:1913), so a
-# D-pad press after the close says which owner the app routed the key to. Both readings are false on the unfixed tree -
-# it restored the EDITOR and the key logged focus=EDITOR - and true on the fixed one.
+# D-pad press after the close says which owner the app routed the key to.
+# WHAT THE D-PAD LEG DOES NOT CATCH, from the red-first arm (run 48495097361 on kp-proof110, product 08403d6): that build
+# logged "dpad-key code=20 action=1 focus=TREE edFocus=true" while the restore line said restored=EDITOR. The old code
+# never changes the app's focus VALUE - it hands the editor real focus and the IME and leaves `focus` alone - so on that
+# build the D-pad still says TREE and the marker still says TREE. The discriminating reading there is `restored`, the
+# app's own record of where it sent input; the D-pad leg catches a different failure, keys routed to another owner while
+# the line claims this one, and it is kept for that.
+# AND THE KEYBOARD LEG IS NOT A FORMALITY. A keyboard raised over an owner that takes its keys from the activity is a real
+# defect in a keyboard-first editor: it covers half the screen and the owner cannot use it. The fixed code sets
+# keyboardUp=false in its else branch, so a fixed tree passes this leg; a tree that restores the right owner and raises
+# the keyboard over it still fails, and that is the app's answer, not the row's opinion.
 TMARK=$(printf '\342\227\200')                                        # U+25C0, the tree-focus marker in the sidebar header
 # THE VERDICT IS A FUNCTION SO THE CONTROL CAN FEED IT. 1 = the app says the owner that had input got it back and a D-pad
 # key reached the activity with that owner; 0 = it says otherwise; 2 = there is no reading to judge (no restore line, the
@@ -444,12 +453,16 @@ TNOSIG=""
 [ -z "$TNOSIG" ] && [ "${TSETT:-0}" -lt 1 ] && TNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${TSETT:-0})"
 [ -z "$TNOSIG" ] && [ "${TESC:-0}" != 0 ] && TNOSIG="Esc did not close Settings (Close settings nodes still ${TESC} in tfesc.xml), so there was no close for this row to judge"
 [ -z "$TNOSIG" ] && [ "$TOK" = 2 ] && TNOSIG="there is no restore reading to judge: the app logged ${TLINE:-no settings-return line}, and the D-pad key logged ${TDKEY:-no dpad-key line}; prevFocus=${TPREV:-none} has to name the tree for this row to have a subject"
+# EVERY FAILED LEG IS NAMED, NOT JUST THE LAST ONE THAT MATCHED. These were independent tests assigning one variable, so
+# the last true one overwrote the rest: on 08403d6 the cell said "keyboardUp=true" and dropped restored=EDITOR, which is
+# the defect the row exists for. A reader was told the lesser half.
 TBAD=""
-[ -z "$TNOSIG" ] && [ "${TREST:-none}" != TREE ] && TBAD="the app's own restore line says restored=${TREST:-none}, so input did not go back to the tree that owned it"
-[ -z "$TNOSIG" ] && [ "${TKB:-none}" != false ] && TBAD="the restore line says keyboardUp=${TKB:-none}: the tree takes its keys from the activity, so closing Settings should not have raised the keyboard over it"
-[ -z "$TNOSIG" ] && [ -n "${TDKF:-}" ] && [ "$TDKF" != TREE ] && TBAD="a D-pad key after the close was routed with focus=${TDKF:-none}, so the tree did not keep the keys"
-[ -z "$TNOSIG" ] && [ "${ZQT:-0}" != 0 ] && TBAD="the characters went into the document: sp.py holds ${ZQT:-0} zqxtree line(s) after Esc"
-[ -z "$TNOSIG" ] && [ "$TOK" = 0 ] && [ -z "$TBAD" ] && TBAD="the restore reading does not hold: prevFocus=${TPREV:-none} restored=${TREST:-none} keyboardUp=${TKB:-none} and the D-pad key saw focus=${TDKF:-none}"
+add_bad() { TBAD="${TBAD:+$TBAD; }$1"; }
+[ -z "$TNOSIG" ] && [ "${TREST:-none}" != TREE ] && add_bad "the app's own restore line says restored=${TREST:-none}, so input did not go back to the tree that owned it"
+[ -z "$TNOSIG" ] && [ "${TKB:-none}" != false ] && add_bad "the restore line says keyboardUp=${TKB:-none}: the tree takes its keys from the activity, so closing Settings should not have raised the keyboard over it"
+[ -z "$TNOSIG" ] && [ -n "${TDKF:-}" ] && [ "$TDKF" != TREE ] && add_bad "a D-pad key after the close was routed with focus=${TDKF:-none}, so the tree did not keep the keys"
+[ -z "$TNOSIG" ] && [ "${ZQT:-0}" != 0 ] && add_bad "the characters went into the document: sp.py holds ${ZQT:-0} zqxtree line(s) after Esc"
+[ -z "$TNOSIG" ] && [ "$TOK" = 0 ] && [ -z "$TBAD" ] && add_bad "the restore reading does not hold: prevFocus=${TPREV:-none} restored=${TREST:-none} keyboardUp=${TKB:-none} and the D-pad key saw focus=${TDKF:-none}"
 if [ -n "$TNOSIG" ]; then
   resn SETTINGS-FOCUS-TREE "closing Settings returns input to the tree that owned it: the app's own restore line names the tree it came from and the tree it went back to, a D-pad key after the close reaches the activity with the tree owning it, and the document does not receive the typing" 0 "$TNOSIG; $TEV"
 else
@@ -490,12 +503,12 @@ PNOSIG=""
 [ -z "$PNOSIG" ] && [ "${PESC:-0}" != 0 ] && PNOSIG="Esc did not close Settings (Close settings nodes still ${PESC} in pnesc.xml), so there was no close for this row to judge"
 [ -z "$PNOSIG" ] && [ "$POK" = 2 ] && PNOSIG="there is no restore reading to judge: the app logged ${PLINE:-no settings-return line}, and the D-pad key logged ${PDKEY:-no dpad-key line}; prevFocus=${PPREV:-none} has to name the panel for this row to have a subject"
 PBAD=""
-[ -z "$PNOSIG" ] && [ "${PREST:-none}" != PANEL ] && PBAD="the app's own restore line says restored=${PREST:-none}, so input did not go back to the panel that owned it"
-[ -z "$PNOSIG" ] && [ "${PIMEW:-none}" != true ] && PBAD="the restore line says imeWasUp=${PIMEW:-none}, but the keyboard was up when Settings opened"
-[ -z "$PNOSIG" ] && [ "${PKB:-none}" != false ] && PBAD="the restore line says keyboardUp=${PKB:-none}: the panel takes no text, so closing Settings should not have raised the keyboard for it"
-[ -z "$PNOSIG" ] && [ -n "${PDKF:-}" ] && [ "$PDKF" != PANEL ] && PBAD="a D-pad key after the close was routed with focus=${PDKF:-none}, so the panel did not keep the keys"
-[ -z "$PNOSIG" ] && [ "${PZQ:-0}" != 0 ] && PBAD="the characters went into the document: sp.py holds ${PZQ:-0} zqxpanel line(s) after Esc, so input was handed to the editor instead of to the panel the user was in"
-[ -z "$PNOSIG" ] && [ "$POK" = 0 ] && [ -z "$PBAD" ] && PBAD="the restore reading does not hold: prevFocus=${PPREV:-none} restored=${PREST:-none} keyboardUp=${PKB:-none} and the D-pad key saw focus=${PDKF:-none}"
+[ -z "$PNOSIG" ] && [ "${PREST:-none}" != PANEL ] && add_bad "the app's own restore line says restored=${PREST:-none}, so input did not go back to the panel that owned it"
+[ -z "$PNOSIG" ] && [ "${PIMEW:-none}" != true ] && add_bad "the restore line says imeWasUp=${PIMEW:-none}, but the keyboard was up when Settings opened"
+[ -z "$PNOSIG" ] && [ "${PKB:-none}" != false ] && add_bad "the restore line says keyboardUp=${PKB:-none}: the panel takes no text, so closing Settings should not have raised the keyboard for it"
+[ -z "$PNOSIG" ] && [ -n "${PDKF:-}" ] && [ "$PDKF" != PANEL ] && add_bad "a D-pad key after the close was routed with focus=${PDKF:-none}, so the panel did not keep the keys"
+[ -z "$PNOSIG" ] && [ "${PZQ:-0}" != 0 ] && add_bad "the characters went into the document: sp.py holds ${PZQ:-0} zqxpanel line(s) after Esc, so input was handed to the editor instead of to the panel the user was in"
+[ -z "$PNOSIG" ] && [ "$POK" = 0 ] && [ -z "$PBAD" ] && add_bad "the restore reading does not hold: prevFocus=${PPREV:-none} restored=${PREST:-none} keyboardUp=${PKB:-none} and the D-pad key saw focus=${PDKF:-none}"
 if [ -n "$PNOSIG" ]; then
   resn SETTINGS-FOCUS-PANEL "closing Settings returns input to the side panel that owned it: the app's own restore line names the panel it came from and the panel it went back to, a D-pad key after the close reaches the activity with the panel owning it, and the document does not receive the typing" 0 "$PNOSIG; $PEV"
 else
@@ -504,7 +517,7 @@ fi
 # THE CONTROL FEEDS BOTH VERDICTS THE CASES THEY MUST REFUSE. Every case here is a reading this row could plausibly get:
 # the unfixed tree's own answers (restored=EDITOR, the key routed to EDITOR), a keyboard raised over an owner that takes
 # no text, keys that reached another owner, and the three ways there is nothing to judge at all.
-res SETTINGS-FOCUS-RESTORE-CTL "the SETTINGS-FOCUS-TREE and SETTINGS-FOCUS-PANEL verdicts refuse a restore that went to the editor, a keyboard raised over an owner that takes no text, and keys routed to another owner, and report nothing to judge without a restore line, without the owner in front and without a D-pad line" $([ "$(sr_focus_ok TREE TREE TREE false TREE)" = 1 ] && [ "$(sr_focus_ok PANEL PANEL PANEL false PANEL)" = 1 ] && [ "$(sr_focus_ok TREE TREE EDITOR false EDITOR)" = 0 ] && [ "$(sr_focus_ok PANEL PANEL EDITOR false EDITOR)" = 0 ] && [ "$(sr_focus_ok TREE TREE TREE true TREE)" = 0 ] && [ "$(sr_focus_ok TREE TREE TREE false EDITOR)" = 0 ] && [ "$(sr_focus_ok TREE '' '' '' '')" = 2 ] && [ "$(sr_focus_ok TREE EDITOR EDITOR false EDITOR)" = 2 ] && [ "$(sr_focus_ok TREE TREE TREE false '')" = 2 ] && echo 1 || echo 0) "tree restored to the tree -> 1; panel restored to the panel -> 1; the unfixed tree (restored=EDITOR, key focus=EDITOR) -> 0; the unfixed panel -> 0; keyboardUp=true over the tree -> 0; the key routed to the editor -> 0; no restore line -> 2; the tree never had focus -> 2; no D-pad line -> 2"
+res SETTINGS-FOCUS-RESTORE-CTL "the SETTINGS-FOCUS-TREE and SETTINGS-FOCUS-PANEL verdicts refuse a restore that went to the editor, a keyboard raised over an owner that takes no text, and keys routed to another owner, and report nothing to judge without a restore line, without the owner in front and without a D-pad line" $([ "$(sr_focus_ok TREE TREE TREE false TREE)" = 1 ] && [ "$(sr_focus_ok PANEL PANEL PANEL false PANEL)" = 1 ] && [ "$(sr_focus_ok TREE TREE EDITOR true TREE)" = 0 ] && [ "$(sr_focus_ok PANEL PANEL EDITOR true PANEL)" = 0 ] && [ "$(sr_focus_ok TREE TREE TREE true TREE)" = 0 ] && [ "$(sr_focus_ok TREE TREE TREE false EDITOR)" = 0 ] && [ "$(sr_focus_ok TREE '' '' '' '')" = 2 ] && [ "$(sr_focus_ok TREE EDITOR EDITOR false EDITOR)" = 2 ] && [ "$(sr_focus_ok TREE TREE TREE false '')" = 2 ] && echo 1 || echo 0) "tree restored to the tree -> 1; panel restored to the panel -> 1; the unfixed tree as run 48495097361 logged it (prevFocus=TREE restored=EDITOR keyboardUp=true, D-pad focus=TREE) -> 0; the unfixed panel as it logged it -> 0; keyboardUp=true over the tree -> 0; the key routed to another owner while the line claims the tree -> 0; no restore line -> 2; the tree never had focus -> 2; no D-pad line -> 2"
 
 # SETTINGS-FOCUS-NOKB: the same close with the KEYBOARD ALREADY DOWN when Settings opened. The fix owner's trace found a
 # second half to the defect here: with imeWasUp false, onDispose restored nothing at all - no state, no focus - and keys
