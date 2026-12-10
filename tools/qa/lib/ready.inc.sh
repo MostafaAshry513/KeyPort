@@ -32,3 +32,10 @@ edready() { # cold-start race: retry until the editor really accepts a char, the
   done
   return 1
 }
+
+# DURATIONS, SO A COLD START'S COST IS A READING AND NOT AN IMPRESSION. A fixture that waits for state still takes
+# minutes, and nothing in the ledger said where they went: the same two cold starts cost ~8.4 minutes a run and no cell
+# carried a number. ms() is the clock and since() turns a start reading into the "12s.4" a cell can print. Neither
+# decides anything - they report - so a row's verdict cannot depend on them.
+ms() { date +%s%3N; }
+since() { local d=$(( $(ms) - ${1:-0} )); printf '%ds.%d' $(( d / 1000 )) $(( (d % 1000) / 100 )); }
