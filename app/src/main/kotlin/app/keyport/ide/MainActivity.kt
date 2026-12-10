@@ -1183,12 +1183,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         applyOrientationBars()
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets ->
             val up = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
-            if (up != imeShown) {
-                imeShown = up
-                // TEMPORARY (run 48436154684): something asked for the keyboard on a tab-less screen and the tap line did not
-                // say so. Four frames name the caller without drowning the log.
-                android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up caller=" + Throwable().stackTrace.drop(1).take(4).joinToString(" <- ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" })
-            }
+            if (up != imeShown) { imeShown = up; android.util.Log.d("KeyPort", "settings-ime dispatch imeShown=$up") }
             androidx.core.view.ViewCompat.onApplyWindowInsets(v, insets)
         }
         androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(window.decorView, object : androidx.core.view.WindowInsetsAnimationCompat.Callback(androidx.core.view.WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
@@ -1458,9 +1453,6 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             // tapped the editor, pressed Ctrl+V and the app never saw the chord (strip empty, buffer empty, the IME
             // shown 0.3 s before the key). The chord has to reach dispatchKeyEvent for a paste with no tab to work.
             val d = docs.getOrNull(active)
-            // One line per tap on the editor: the rows cannot see which document the app thinks is active, and run
-            // 48436154668 showed a keyboard raised by a tap on a screen with no tab in it at all.
-            android.util.Log.d("KeyPort", "editor-tap focus=$focus docs=${docs.size} active=$active doc=${d?.name ?: "none"} editable=${ed.isEditable}")
             if (focus == Focus.EDITOR && d != null && !d.readOnly)
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0); keyboardUp = true } }
         }
@@ -1869,6 +1861,17 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             ed.addCaretLine(k == KeyEvent.KEYCODE_DPAD_DOWN); return true
         }
         if (ctrl && !alt && !shift && k == KeyEvent.KEYCODE_D) { ed.addNextOccurrence(); return true }
+        // Ctrl+V WITH NO TAB OPEN has to be taken above the gate below. That gate is the multi-caret one (KpEditor.active
+        // is extras.isNotEmpty()), so every branch under it is unreachable in a doc-less editor - there are no carets to
+        // extend - and the paste branch down there was dead code in exactly the case it was written for. The editor
+        // refuses input at the door with no document, so Sora never sees the chord either: run 48439700658 tapped a
+        // doc-less editor (docs=0, doc=none, editable=false), pressed Ctrl+V, and the app logged nothing at all. Only the
+        // no-tab case is taken here; with a tab open the ordinary paste stays where it was.
+        if (ctrl && !alt && !shift && k == KeyEvent.KEYCODE_V && docs.isEmpty() && focus == Focus.EDITOR) {
+            val t = clipboardText()
+            if (t.isNotEmpty()) pasteIntoEditor(t)
+            return true
+        }
         if (!ed.active) return false
         if (k == KeyEvent.KEYCODE_ESCAPE) { ed.clearExtras(); return true }
         if (ctrl && !alt && k == KeyEvent.KEYCODE_V && !shift) {
@@ -4515,7 +4518,6 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
      * handler), with the caret at the end of what was pasted. Nothing pasted is lost, so no refusal note is due.
      */
     private fun pasteIntoEditor(text: String) {
-        android.util.Log.d("KeyPort", "paste-in len=${text.length} docs=${docs.size} active=$active focus=$focus")
         if (text.isEmpty()) return
         if (docs.isEmpty() && focus == Focus.EDITOR) {
             val lines = text.count { it == '\n' }
@@ -4611,6 +4613,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 // isEditable is still true (:1528), and the two lines above close the very door it waits on, so whether the
                 // last document's text was wiped depended on which side of a recomposition the close landed. Run 48426146561
                 // landed the other way: strip empty, no tab behind it, and the editor still drawing 'kpPaste7'.
+                // THIS FIX HAS NO RED-FIRST CONTROL, and it is recorded as a race fix, not a proven one: the state that
+                // leaked was the paste row's in 48426146561, and the close row (F01-LASTTAB-EMPTY) passed on a build
+                // without this fix even after its last edit became a paste (run 48438030209), so no row reds on the bug
+                // this closes. The row stays because the property is real and a regression would show there.
                 if (it.tag != null || it.text.isNotEmpty()) { it.tag = null; it.setText("") }
             }
             // And put the keyboard down with it: an IME left up by the tab that just closed swallows the next chord
