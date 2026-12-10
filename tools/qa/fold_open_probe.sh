@@ -18,6 +18,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -64,9 +65,8 @@ adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 0.3
 adb shell am start -n $PKG/.MainActivity >/dev/null
 sleep 4
 # the grant `pm clear` revoked, read back before anything is typed
-adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
-AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+AFG=$(storage_grant | grep -c 'allow')   # put the grant and read it back in one call
 ST0=$(ST)
 
 # THE OPEN, through the palette the Welcome tab advertises. palcmd in fold_rows.sh is the same shape: the chord,
@@ -75,7 +75,7 @@ ctrl p; sleep 1
 texts pal0 >/dev/null 2>&1
 PAL=0; grep -q 'text="&gt; ' "$OUT/pal0.xml" 2>/dev/null && PAL=1
 if [ "$PAL" = 0 ]; then
-  resn FOLD-OPEN-PROBE "Ctrl+P did not open the palette, so the fixture could not be reached this way (foreground before: $(grep -o 'package="[^"]*"' "$OUT/pal0.xml" 2>/dev/null | sort -u | tr '\n' ' '); status before: '${ST0}'; all-files grant reads ${AFG:-0}, expect 1)"
+  resn FOLD-OPEN-PROBE "Ctrl+P did not open the palette, so the fixture could not be reached this way (foreground before: $(grep -o 'package="[^"]*"' "$OUT/pal0.xml" 2>/dev/null | sort -u | tr '\n' ' '); status before: '${ST0}'; all-files grant reads ${AFG:-0}, expect 1)" "pal0.xml"
 else
   txt "fold.py"; sleep 1; shot 300-open-probe-palette; key enter; sleep 3
   shot 300-open-probe

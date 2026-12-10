@@ -4,14 +4,20 @@ package app.keyport.ide
 class Prepared(val text: String, val enc: EncodingInfo, val policy: OpenPolicy, val truncated: Boolean, val statusNote: String? = null)
 
 object LargeOpen {
-    const val VIEW_BYTES = 2 shl 20
+    /**
+     * The window a truncated tab shows, and the only part of an over-cap file that is read at all. It is
+     * NORMAL_MAX_BYTES on purpose: a tab holds one text node, and a 2 MB single node is not something the dump
+     * tool can walk (it dies in AccessibilityNodeInfoDumper.childNafCheck), while four live copies of a 12 MB
+     * file before anything is drawn is wrong whoever survives it.
+     */
+    const val VIEW_BYTES = LargeFileStrategy.NORMAL_MAX_BYTES
 
     /** [bytes] is at most LIGHT_MAX_BYTES+1; [fullSize] is the real size. Null when the file is binary. */
     fun prepare(bytes: ByteArray, fullSize: Long): Prepared? {
         var data = bytes
         var cut = false
         if (fullSize > LargeFileStrategy.LIGHT_MAX_BYTES || bytes.size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-            val n = minOf(bytes.size, VIEW_BYTES)
+            val n = minOf(bytes.size.toLong(), VIEW_BYTES).toInt()
             var end = n
             while (end > 0 && bytes[end - 1].toInt() != 10 && n - end < 200_000) end--
             if (end > 0 && bytes[end - 1].toInt() == 10) data = bytes.copyOf(end)
@@ -59,10 +65,12 @@ object LargeOpen {
     }
 
     /** Read at most LIGHT_MAX_BYTES+1 bytes from a stream. */
-    fun readCapped(input: java.io.InputStream): ByteArray {
+    fun readCapped(input: java.io.InputStream): ByteArray = readWindow(input, LargeFileStrategy.LIGHT_MAX_BYTES + 1)
+
+    /** Read at most [cap] bytes from a stream: the whole file when it fits, else just the window the tab will show. */
+    fun readWindow(input: java.io.InputStream, cap: Long): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         val buf = ByteArray(64 * 1024)
-        val cap = LargeFileStrategy.LIGHT_MAX_BYTES + 1
         while (out.size() < cap) {
             val n = input.read(buf, 0, minOf(buf.size.toLong(), cap - out.size()).toInt())
             if (n < 0) break

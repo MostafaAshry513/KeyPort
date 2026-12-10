@@ -83,21 +83,44 @@ class DeadlineSeq(private val s: CharSequence, private val deadlineNanos: Long) 
 }
 
 object FindIndex {
-    class R(val start: Int, val end: Int, val index: Int, val count: Int)
+    /**
+     * [count] is how many matches the scan enumerated. [truncated] says it stopped at a cap, so [count] is a floor and
+     * not a total: a one-character needle in a large document has hundreds of thousands of matches, and materialising
+     * them all on the UI thread is what the find bar must never do again (12 MB viewer, run 48225957126).
+     */
+    class R(val start: Int, val end: Int, val index: Int, val count: Int, val truncated: Boolean = false)
 
     /** Null when there is no match, the pattern is invalid, or the search takes longer than [budgetMs] (a runaway regex on the UI thread). */
-    fun firstAtOrAfter(text: String, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int, budgetMs: Long = 150): R? = try {
-        scan(DeadlineSeq(text, System.nanoTime() + budgetMs * 1_000_000L), query, regex, ignoreCase, caret)
+    fun firstAtOrAfter(
+        text: String, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int,
+        budgetMs: Long = 150, maxMatches: Int = Int.MAX_VALUE,
+    ): R? = try {
+        scan(DeadlineSeq(text, System.nanoTime() + budgetMs * 1_000_000L), query, regex, ignoreCase, caret, maxMatches)
     } catch (_: DeadlineSeq.Expired) { null }
 
-    private fun scan(text: CharSequence, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int): R? {
+    private fun scan(text: CharSequence, query: String, regex: Boolean, ignoreCase: Boolean, caret: Int, maxMatches: Int): R? {
         if (query.isEmpty()) return null
         val opts = if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet()
         val re = try { if (regex) Regex(query, opts) else Regex(Regex.escape(query), opts) } catch (_: Exception) { return null }
-        val all = re.findAll(text).filter { it.range.last >= it.range.first }.toList()
-        if (all.isEmpty()) return null
-        val i = all.indexOfFirst { it.range.first >= caret }.let { if (it < 0) 0 else it }
-        return R(all[i].range.first, all[i].range.last + 1, i, all.size)
+        // Walked one match at a time, not collected into a list: the list was the cost.
+        var count = 0
+        var hit = -1
+        var hitStart = -1
+        var hitEnd = -1
+        var firstStart = -1
+        var firstEnd = -1
+        var truncated = false
+        for (m in re.findAll(text)) {
+            if (m.range.last < m.range.first) continue
+            // Only a match beyond the cap makes the count a floor: a document with exactly maxMatches is a total.
+            if (count == maxMatches) { truncated = true; break }
+            if (count == 0) { firstStart = m.range.first; firstEnd = m.range.last + 1 }
+            if (hit < 0 && m.range.first >= caret) { hit = count; hitStart = m.range.first; hitEnd = m.range.last + 1 }
+            count++
+        }
+        if (count == 0) return null
+        return if (hit < 0) R(firstStart, firstEnd, 0, count, truncated)
+        else R(hitStart, hitEnd, hit, count, truncated)
     }
 }
 
@@ -174,6 +197,19 @@ object LspOutcome {
     fun save(stage: String, name: String, uri: String, bytes: Int, hash: Int): String =
         "op=save result=" + stage + " file=" + name + " bytes=" + bytes + " hash=" + hash + " uri=" + uri
 
+    /**
+     * The line a truncated tab writes the first time it swallows a keystroke - and only that once.
+     *
+     * The announcement itself is a toast, and a toast is invisible to a uiautomator dump: on run 48261630647 the row
+     * that asserts it counted zero announcement nodes in all four dumps while the status line in the same dumps read
+     * "read-only, first 1 of 14 MB", so the row could not tell "announced once" from "never announced". One line per
+     * visit gives that assertion a channel. [alreadyAnnounced] is the whole subject of it: the second keystroke in the
+     * same visit must return null, or a tab that speaks on every swallowed key would pass the row it should fail.
+     */
+    fun refuse(alreadyAnnounced: Boolean, name: String, line: Int, col: Int, note: String): String? =
+        if (alreadyAnnounced) null else "op=refuse result=announced file=" + name + " caret0=" + line + ':' + col +
+            " detail=" + note.replace('\n', ' ').replace('\r', ' ')
+
     private fun ident(c: Char) = c.isLetterOrDigit() || c == '_'
 
     /** Identifier at [col] on [line] (0-based, as sent to the server), or "" when the caret is on anything else. */
@@ -193,4 +229,12 @@ object LspOutcome {
         while (b < l.length && ident(l[b])) b++
         return l.substring(a, b)
     }
+}
+
+/** What to do with an editor that holds text while no tab is open (Welcome off, or every tab closed). */
+object OrphanText {
+    enum class Act { NONE, CLEAR, ADOPT }
+    /** Typed text with no document behind it must become a document: clearing it is silent data loss. */
+    fun decide(hasDoc: Boolean, editorText: CharSequence): Act =
+        if (hasDoc) Act.NONE else if (editorText.isEmpty()) Act.CLEAR else Act.ADOPT
 }

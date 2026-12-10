@@ -254,6 +254,24 @@ def unsatisfied(declared, written):
     return sorted(missing)
 
 
+def ledger_data_rows(path):
+    """How many rows a ledger holds: the table's data lines, not its header or its separator.
+
+    A file with a header and nothing else is not a short run, it is a run that never wrote a row. The population
+    message used to call that "the run stopped before" the declared ids, which names a cause it has not seen: run
+    48427528884 stopped inside its first arm and the ids it names had not been reached OR written.
+    """
+    n = 0
+    try:
+        with open(path, encoding='utf-8', errors='ignore') as f:
+            for line in f:
+                if line.startswith('| ') and not line.startswith('| Step |') and not line.startswith('| --- |'):
+                    n += 1
+    except OSError:
+        return 0
+    return n
+
+
 def check_index(script, results, excepted=None):
     """The population every runner can name: the row ids the index declares for the script.
 
@@ -294,6 +312,15 @@ def check_index(script, results, excepted=None):
           % (len(declared), len(written - set(declared))))
     if extra:
         print('  note %d row id(s) written that the index does not carry: %s' % (len(extra), ', '.join(extra[:12])))
+    if missing and ledger_data_rows(results) == 0:
+        # THE EMPTY LEDGER IS ITS OWN FINDING. "The run stopped before R12-KT-CTL" is false when the file holds no row at
+        # all: the run stopped before the FIRST row, and naming declared ids as the thing it never reached sends the next
+        # reader looking for a row that was never due.
+        print('  RED the arm stopped before it wrote any row: %s carries its header and nothing else, so none of the %d '
+              'declared id(s) could have a row - this is not a run that reached some ids and stopped before others, it '
+              'stopped before its first row; the arm\'s dumps and logcat are in its artifact'
+              % (results, len(declared)))
+        return 1
     if missing:
         print('  RED %d declared id(s) have no row, so the run stopped before them: %s'
               % (len(missing), ', '.join(missing[:20])))

@@ -1,8 +1,18 @@
 #!/usr/bin/env python3
 """Count unique colours in a pixel band of a PNG screenshot (pure Python, no ImageMagick).
-Usage: band_colors.py FILE X Y W H"""
+Usage: band_colors.py FILE X Y W H
+       band_colors.py FILE --dominant X Y W H   the most frequent colour in the band, as "r,g,b"
+
+--dominant exists for rows that need to know which colour the band is mostly made of: an editor's background
+dominates its band, so a theme cycle changes it while a caret blink, a clock tick or a redraw of the same theme
+does not. A count of unique colours cannot tell those apart, and a screenshot hash cannot either."""
 import sys, zlib, struct
-d = open(sys.argv[1], 'rb').read(); X, Y, W, H = map(int, sys.argv[2:6])
+dominant = len(sys.argv) > 2 and sys.argv[2] == '--dominant'
+if dominant:
+    d = open(sys.argv[1], 'rb').read(); X, Y, W, H = map(int, sys.argv[3:7])
+else:
+    d = open(sys.argv[1], 'rb').read(); X, Y, W, H = map(int, sys.argv[2:6])
+freq = {}
 pos = 8; idat = b''; w = h = 0; ct = 2
 while pos < len(d):
     ln, = struct.unpack('>I', d[pos:pos+4]); t = d[pos+4:pos+8]; b = d[pos+8:pos+8+ln]
@@ -26,5 +36,12 @@ for y in range(min(h, Y + H)):
     prev = line
     if y >= Y:
         for x in range(X, min(w, X + W)):
-            cols.add(bytes(line[x*bpp:x*bpp+3]))
-print(len(cols))
+            px = bytes(line[x*bpp:x*bpp+3])
+            cols.add(px)
+            if dominant: freq[px] = freq.get(px, 0) + 1
+if dominant:
+    if not freq: print(''); raise SystemExit(0)
+    top = max(freq.items(), key=lambda kv: kv[1])[0]
+    print('%d,%d,%d' % (top[0], top[1], top[2]))
+else:
+    print(len(cols))

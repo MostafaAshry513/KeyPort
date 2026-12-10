@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -37,17 +38,27 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+# NO DOCUMENT, NO READING. FIXTURE-OPEN sets DOCW when the project never opened, and the guard lives in the emitter so no
+# row below can write PASS or FAIL about a screen that never held a document: run 48455612919's SP15 PASSed on "0 Z nodes"
+# with nothing open. This is the same shape as precondition.inc.sh in the row scripts - one place, every caller.
 res() { # id feature ok evidence
+  if [ -n "${DOCW:-}" ]; then
+    echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
+  if [ -n "${DOCW:-}" ]; then
+    echo "| $1 | $2 | MANUAL | NO-SIGNAL: no document was open in the fixture ($DOCW), so this row measured nothing; $4 |" >> "$OUT/results.md"; echo "$1 MANUAL NO-SIGNAL"; return
+  fi
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -98,12 +109,30 @@ head -14 /tmp/sp.py > /tmp/zzime.py; adb push /tmp/zzime.py /sdcard/Documents/kp
 seq 1 200 | sed 's/.*/# scroll line &/' > /tmp/zzscroll200.py; adb push /tmp/zzscroll200.py /sdcard/Documents/kpproj/zzscroll200.py >/dev/null
 python3 -c "print('\n'.join('def f%d():\n    return %d' % (i, i) for i in range(60)))" > /tmp/zzfoldlong.py; adb push /tmp/zzfoldlong.py /sdcard/Documents/kpproj/zzfoldlong.py >/dev/null   # pushed BEFORE the project opens so the file index has them
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Documents/kpproj/sp.py >/dev/null 2>&1
-adb shell am force-stop com.google.android.documentsui; fresh clear
-for try in 1 2 3; do
-  cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
-  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kpproj' "$OUT/openchk.xml" && break
-done
-tapt t '^ *sp.py$'; sleep 3; want_close
+adb shell am force-stop com.google.android.documentsui
+# THE GRANT, AFTER THE CLEAR AND BEFORE THE APP STARTS: `fresh clear` revokes MANAGE_EXTERNAL_STORAGE and the picker is
+# then answered by the app's own "Allow access to manage all files" page (run 48455612919 SP14 measured that page).
+fresh clear; fresh
+# THE OPEN GATE HAS TO BE ABLE TO FAIL. It used to grep openchk.xml for 'kpproj', a string that dump never holds (it is
+# the editor screen, not the picker), so the three tries always ran out and the script fell through to rows that assumed a
+# document was open: SP15 then PASSed on "0 Z nodes" with no document at all. The gate now reads the app's own state - the
+# editor status line and the tree root - and when it cannot see them it says so once and every row below reports
+# NO-SIGNAL through the emitter instead of measuring an empty screen.
+open_doc() { # the folder picker -> kpproj -> sp.py, three attempts; leaves sp.py open in the editor
+  for try in 1 2 3; do
+    cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kpproj$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
+    texts openchk >/dev/null 2>&1
+    [ -n "$(status openchk)" ] && grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && break
+  done
+  tapt t '^ *sp.py$'; sleep 3; want_close
+}
+open_doc
+adb shell input keycombination $CTRL 123; sleep 1; texts docchk >/dev/null
+DOCW=""
+[ -n "$(status docchk)" ] || DOCW="the editor status bar is absent after the project open ($(dump_reason))"
+[ -z "$DOCW" ] && ! grep -q 'sp\.py' "$OUT/docchk.xml" && DOCW="no tab or tree node on screen names sp.py after the open"
+# NO FIXTURE ROW OF ITS OWN: the reason travels in every row the guard above turns into NO-SIGNAL, which is where a reader
+# needs it, and a new id would only duplicate the sentence in a table that already names the grant it depends on.
 
 ctrl bsl; sleep 2; ctrl 1
 # SP14 fold lines 4-7 (primary on 4), Ctrl+Alt+Down: new caret on visible line 8, fold stays
@@ -127,20 +156,29 @@ else
   res IME-MC "carets on 5 and 6, type x on the soft keyboard: x at both carets (soft keyboard key not found in dump; check manually)" 0 "see imemc.png (keyboard state)"
 fi
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5   # clean session: untouched 14-line fixture
-# IME-KEYS: two carets, soft keyboard "ab c1", Backspace x2, Enter: identical at both carets (frames judge; editor text is not in the dump)
+# IME-KEYS: two carets, soft keyboard "ab c1", Backspace x2, Enter: identical at both carets. The typed text IS in the
+# dump - the editor buffer is one node and IME-MC above already counts characters in it - so the insert and the two
+# Backspaces are asserted from ikeys1/2.xml and the auto-indented new line is judged from imekeys3.png. The row used to
+# emit PASS with "MANUAL" in its own evidence, which is a row that cannot fail.
 key esc; unfoldall; goto 5; sleep 1
 adb shell settings put secure show_ime_with_hard_keyboard 1
 tapt ik0 'item = 1'; sleep 2
 goto 5; calt down; sleep 1
 sxy() { adb shell input swipe $1 $2 $1 $2 120; sleep 0.6; }
-skey a; skey b; sxy 540 2177; skey c; sxy 58 1575; sleep 1; shot imekeys1
-sxy 992 2025; sxy 992 2025; sleep 1; shot imekeys2
-sxy 993 2178; sleep 1; shot imekeys3
-res IME-KEYS "carets on 5 and 6, soft keyboard 'ab c1' then Backspace x2 then Enter: imekeys1 shows 'ab c1' at both carets, imekeys2 'ab ' at both, imekeys3 a new auto-indented line under each" 1 "MANUAL see imekeys1/2/3.png"
+skey a; skey b; sxy 540 2177; skey c; sxy 58 1575; sleep 1; shot imekeys1; texts ikeys1 >/dev/null
+sxy 992 2025; sxy 992 2025; sleep 1; shot imekeys2; texts ikeys2 >/dev/null
+sxy 993 2178; sleep 1; shot imekeys3; texts ikeys3 >/dev/null
+K1=$(grep -o 'ab c1' "$OUT/ikeys1.xml" 2>/dev/null | wc -l); K2=$(grep -o 'ab c1' "$OUT/ikeys2.xml" 2>/dev/null | wc -l)
+K2B=$(grep -o 'ab ' "$OUT/ikeys2.xml" 2>/dev/null | wc -l); K3=$(grep -o 'ab ' "$OUT/ikeys3.xml" 2>/dev/null | wc -l)
+if [ "$K1" = 0 ]; then
+  resn IME-KEYS "carets on 5 and 6, soft keyboard 'ab c1' then Backspace x2: the insert reaches both carets" 0 "no 'ab c1' reached the editor buffer in ikeys1.xml after the soft-keyboard taps, so the keyboard path was not measured (frames imekeys1/2/3.png)"
+else
+  res IME-KEYS "carets on 5 and 6, soft keyboard 'ab c1' then Backspace x2: the insert reaches both carets and both Backspaces reach them ('ab c1' x$K1 after typing, expect 2; x$K2 after two Backspaces, expect 0; 'ab ' x$K2B, expect 2); the auto-indented new line under each is judged from imekeys3.png ('ab ' nodes $K3)" $([ "$K1" -ge 2 ] && [ "$K2" = 0 ] && [ "$K2B" -ge 2 ] && echo 1 || echo 0) "ikeys1.xml ikeys2.xml ikeys3.xml; frames imekeys1.png (typed), imekeys2.png (after Backspace x2), imekeys3.png (after Enter)"
+fi
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5
 # IME-TAB: two carets, Tab key (BT keyboard path): indent unit (spaces) at both
 key esc; unfoldall; goto 5; sleep 1; calt down; sleep 1; adb shell input keyevent 61; sleep 1; shot imetab
-res IME-TAB "carets on 5 and 6, Tab: 4 spaces at both carets, no literal tab" 1 "MANUAL see imetab.png"
+resm IME-TAB "carets on 5 and 6, Tab: 4 spaces at both carets, no literal tab (screenshot judgement: the caret sits mid-line, so a 4-space delta cannot be counted in the buffer the way IME-KEYS counts its insert)" 1 "see imetab.png"
 fresh; ctrl p; sleep 3; txt "zzime"; sleep 1; key down; key enter; sleep 5
 # IME-MC2: two carets, type teh on the soft keyboard, accept the autocorrect suggestion: both carets get the fix
 key esc; unfoldall; goto 5; sleep 1

@@ -10,13 +10,19 @@ sh = shell/ssh side effects, visual = screenshot judgement only.
 
 ## Counting rows
 
-Two denominators, and a number is ambiguous until it says which one it uses:
+Three denominators, and a number is ambiguous until it says which one it uses:
 
 - **per id** - coverage: how many distinct checks a document names. `ROW_INDEX.md` lists every id once, by
   design, and `doc_rows_check.py` counts this way.
 - **per emission** - how many rows actually ran. A row script can emit one id more than once, and
   `run_f01_f22.sh` did it heavily before the rename: 105 emissions over 33 ids at cde670a (2026-12), with F10
   nine times under the single id the table below named.
+- **per tree** - what the scripts emit at all, whether or not a feature row names it. This one was missing, and
+  its absence made the generated total a count of what somebody remembered to list: run 48192680555 added
+  ANR-REPLAY and the three-emission ALL row and the printed number did not move. The generated section below now
+  reads the tree total from the scripts, prints the feature table's share as a share, and lists, per script, the
+  ids no feature row names. A new row therefore changes that section, and `matrix_counts.py --check` reds and
+  names the id - an omission shows up in a diff instead of moving a total that never counted it.
 
 The gate's verdict does not depend on this: `GATE_STRICT` greps `| FAIL |` lines, so a failing emission reds
 the leg whatever id it carries. What a per-id tally cannot do is tell a passing assertion from a failing one
@@ -28,10 +34,10 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 
 | Feature | What it covers | kbd | touch | sh | Checks |
 | --- | --- | --- | --- | --- | --- |
-| F01 editor, tabs, SAF open/save | start, type, Ctrl+N/W, tab strip, open via picker | y | y | - | F01-CLEAN-START, F01-TYPING, F01-NEWTAB, F01-CLOSETAB, F01-NEWTAB-STATUS, TABS-NINTH, TABS-NEW-IN-VIEW, EF19, EF20, TV1-TV3, GT3, MA01, MA03, MA06 |
+| F01 editor, tabs, SAF open/save | start, type, Ctrl+N/W, tab strip, open via picker | y | y | - | F01-CLEAN-START, F01-TYPING, F01-NEWTAB, F01-CLOSETAB, F01-NEWTAB-STATUS, F01-LASTTAB-REFUSE, F01-LASTTAB-REFUSE-CTL, F01-LASTTAB-NOTE, F01-LASTTAB-NOTE-CTL, F01-LASTTAB-EMPTY, F01-LASTTAB-EMPTY-CTL, F01-LASTTAB-PASTE, F01-LASTTAB-PASTE-CTL, TABS-NINTH, TABS-NEW-IN-VIEW, EF19, EF20, TV1-TV3, GT3, MA01, MA03, MA06 |
 | F02 syntax colours, 4 themes | Ctrl+Alt+T cycle | y | - | - | F17-SETTINGS, F17-THEME, F17-WRAP-ZOOM theme row (MANUAL, visual) |
 | F03 file tree, quick open | folder via picker, Ctrl+P fuzzy, row tap | y | y | - | F03, TREE, MA08 |
-| F04 find / replace / go to line | Ctrl+F, Ctrl+H, Ctrl+Enter, Ctrl+G | y | - | - | F04-GOTO, F04-REPLACE-ALL, F04-FIND, EF05 |
+| F04 find / replace / go to line | Ctrl+F, Ctrl+H, Ctrl+Enter, Ctrl+G | y | - | - | F04-GOTO, F04-GOTO-TAB, F04-GOTO-TAB-CTL, F04-FIND-REQUERY-TAB, F04-FIND-REQUERY-TAB-CTL, F04-REPLACE-ALL, F04-FIND, EF05 |
 | F05 Python completion (jedi) | Ctrl+Space after os.getc | y | - | - | F05 |
 | F06 terminal + SSH, no host-key row yet | key, ssh, focus, scroll, real shell, multi terminal | y | y | y | F06-FOCUS, F06-KEYGEN, F06-SSH, TT0-TT6, TXT0-TXT5 (terminal text off the pane's accessibility node), TXT-OPEN, TXT-ROUTE (the two route rows a build without the node must keep green), GT5-GT8, HF4, R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC, MA02, MA03, MA04 |
 | F07 SFTP browse / edit / save | palette open, edit, save, CRLF kept | y | - | y | F11-UNDEFINED, F11-JSON, F11-BRACKET, F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
@@ -45,30 +51,31 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F15 snippets with tab stops | for<Tab>, stops, Esc | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B |
 | F16 markdown preview | Ctrl+Shift+V renders | y | - | - | F15-PREVIEW, F15-SNIPPET, F15-SNIPPET-B (md preview row) |
 | F17 settings.json live apply | Ctrl+,, autosave, keys | y | - | - | F17-SETTINGS, F17-THEME, F17-WRAP-ZOOM, EF17, EF18 |
+| F17b Settings panel and IME restore | the Settings panel opens from the palette or the rail (its own row: every restore row below is NO-SIGNAL without it); closing it gives the keyboard back to the editor and to the terminal; the completion popup still commits after a Settings visit; the Esc and Tab accept guards | y | y | - | SETTINGS-PANEL-OPEN, KPINSET-IME, KPINSET-IME-VIS, SETTINGS-IME-TERM, SETTINGS-IME-TERM-VIS, ASP-WARMUP, ACCEPT-SETTINGS-POPUP-IMEUP, ACCEPT-SETTINGS-POPUP-IMEUP-MID, ACCEPT-SETTINGS-POPUP-IMEDOWN, ASP-ESC-GUARD, ASP-TAB-GUARD, ASP-FILE |
 | F18 bracket jump, outline | Ctrl+Shift+\ | y | - | - | F18-BRACKET, F18-OUTLINE, BRACKET-JUMP-CHANNEL (PRECONDITION: channel=ready counted from logcat before the four cases, resn so MANUAL with NO-SIGNAL and never a pass - a stale or release build says it measured nothing instead of reporting bracket findings), BRACKET-JUMP-SAME (a '[' jumps to its partner), BRACKET-JUMP-STRING and BRACKET-JUMP-COMMENT (a bracket inside a string or a comment must not jump), BRACKET-JUMP-NONE (the 's' of s$U(p[q]r) must not jump) - all four in one pass, so case 1 is the positive control for cases 2-4 and no mutation build is needed |
 | F19 encoding and CRLF | byte-exact save, windows-1252, Change-line-ending both directions (LF->CRLF, CRLF->LF) | y | - | y | F19-LF, F19-CRLF, F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
-| F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-HOTEXIT, HF2, HF3, MA09 |
+| F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB, F20-ROTATE-RESUME-TAB-CTL, F20-HOTEXIT, F20-HOTEXIT-TAB, F20-HOTEXIT-TAB-CTL, HF2, HF3, MA09 |
 | F21 emulator build, logcat | install, KeyPort tag lines | y | - | - | F21-LOGTAG, F21-ABI |
 | F22 CI and release | every push builds, gate runs | - | - | - | build.yml, qa-gate.yml |
-| R01a large file policy | 2 MB light mode, 12 MB read-only | y | - | - | R01-SAF-2MB, R01-SAF-12MB |
+| R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT, R01-SAF-OPEN |
 | R01b windowed viewer | Ctrl+G in a 12 MB file | y | - | - | R01B-GOTO, R01B-MODE, R01B-TRUNC, R01B-SCROLL, R01B-FIND, R01B-TAIL, R01B-REFUSED |
 | R02 completion popup, signature | signature bar for len( | y | - | - | F16 (signature row) |
-| R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
+| R03 tree file operations | n / Shift+N / F2 / Delete / c / r, recents | y | - | y | TREE (tap); T03-COLLIDE, T03-COPY, T03-DEL, T03-DELCANCEL, T03-DELDIR, T03-NEW, T03-NEWFOLDER, T03-OPEN, T03-RECENT, T03-REFRESH, T03-RENAME, T03-VISUAL (kbd ops asserted on disk + dump; toasts judged in frames) |
 | R04 remote tree in sidebar | Alt+E, remote open/create/rename/delete, focus | y | - | y | F11-UNDEFINED, F11-JSON, F11-BRACKET (Alt+E); T04-COLLIDE, T04-DEL, T04-DELCANCEL, T04-DELDIR, T04-EXPAND, T04-NEW, T04-NEWFOLDER, T04-OPEN, T04-REFRESH, T04-RENAME, T04-TREEFOCUS, T04-VISUAL (open asserts server content; ops asserted on the server; TREEFOCUS keeps the tree focused) |
 | R05 multiple terminals, copy mode | second terminal, switch, copy, search, close | y | - | - | R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC |
-| R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06-SPLIT-MIRROR, R06-CURSOR, R06-UNDO, R06-CLOSE-PANE, R06-ROTATE, R06-TOGGLE-RAPID, R06-TERMINAL, R06-TYPE-AFTER-TOGGLE, R06-CARET, R06-TYPE-RIGHT, R06-TYPE-LEFT, R06-TYPE-AFTER-CLOSE |
+| R06 split editor | Ctrl+\\, Ctrl+1/2, shared doc, rotate | y | - | - | R06-SPLIT-MIRROR, R06-SPLIT-MIRROR-TAB, R06-SPLIT-MIRROR-CTL, R06-CURSOR, R06-UNDO, R06-CLOSE-PANE, R06-ROTATE, R06-TOGGLE-RAPID, R06-TERMINAL, R06-TYPE-AFTER-TOGGLE, R06-CARET, R06-TYPE-RIGHT, R06-TYPE-LEFT, R06-TYPE-AFTER-CLOSE |
 | R07 multi-cursor | Ctrl+Alt+Down, Ctrl+D, undo, Esc | y | - | - | R07-MULTI-TYPE, R07-MULTI-UNDO, R07-BACKSPACE, R07-ESC, R07-CTRL-D, R07-CTRL-D-UNDO, RT-MC (status line says (N selected) [K carets], and the drawn selection is counted in pixels against a one-caret control), RT-MC-LTR (the same model check on LTR lines) |
 | R08 keymap, keybindings.json | user bindings, removal, regression | y | - | - | R08-CTRLK-SHELL, R08-KEYBINDINGS, R08-KEYBINDINGS-PRE, R08-USER-BINDING, R08-REMOVE-DEFAULT, R08-RESTORED |
 | R09 replace in files | plan, apply, undo byte-exact | y | - | - | R09-REPLACE, R09-UNDO |
 | R10 tasks and run configs | run a command in the terminal | - | - | - | none |
 | R11 git depth | stage, gutter, blame, branches | - | - | - | not built |
-| R12 LSP over SSH | TS and Go servers on the runner: diagnostics, definition across server files, member completion, outline, rename, format (TS); diagnostics and definition (Go) | y | - | y | R12PRE R12INSTALL R12-DIAG R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT R12-GO-DIAG R12-GO-DEF R12-HOVER (panel text from the dump, Esc closes) |
-| R13 folding, breadcrumbs | Ctrl+Shift+[ ] | y | - | - | L5 (landscape fold chip), FOLD rows |
+| R12 LSP over SSH | TS and Go servers on the runner: diagnostics, definition across server files, member completion, outline, rename, format (TS); diagnostics and definition (Go); a Kotlin server for diagnostics and definition, behind a control that proves the launch counter can move before an empty log is read as "the app never started one" | y | - | y | R12PRE R12INSTALL R12-DIAG R12-DEF R12-COMP R12-OUTLINE R12-RENAME R12-FORMAT R12-GO-DIAG R12-GO-DEF R12-HOVER R12-KT-PRE R12-KT-CTL R12-KT-DEF R12-KT-DIAG (panel text from the dump, Esc closes) |
+| R13 folding, breadcrumbs | Ctrl+Shift+[ ] | y | - | - | L5 (landscape fold chip), FOLD rows, SPLIT-FOLD-14, SPLIT-FOLD-15 (the same folds with a split open, from split_rows.sh) |
 | R14 debugging | pdb, F9 | - | - | - | not built |
 | R15 Arabic, IME, tablet, foldable | Arabic typing, rotate, landscape, fold | y | y | - | HF2, HF3, L1-L9, R15a-VIEW-TEXT, R15a-VIEW-FILE, R15a-COLD, R15a-WARM, R15a-REOPEN, R15a-PYSTATUS, R15a-BACK, R15a-ARABIC-WRAP, R15a-ARABIC-CARET, R15a-WIDTH, R15a-SPLIT, FOLD0, FOLD1, FOLD2, FOLD3-TYPE, FOLD3-REPLACE, FOLD4, FOLD5, FOLD6, FOLD7, FOLD8, FOLD9, FOLD10, FOLD11, FOLD12-FOLD, FOLD12-UNFOLD, FOLD12-DOWN, FOLD12-MARKER, FOLD12-CARET, FOLD13, FOLD14, MA09, MA10 |
-| R16 performance and stability | cold start, 5000 files, 30 min, memory | y | - | - | R16a-COLD-MEDIAN, R16a-COLD-STATUSBAR, R16a-TREE-5000, R16a-QUICKOPEN, R16a-QUICKOPEN-100, R16a-TREE-SCROLL, R16a-THEME-CYCLE, R16a-THEME-SURVIVE, R16a-SOAK |
+| R16 performance and stability | cold start, 5000 files, 30 min, memory; the ANR stream replayed on the seed it was seen on, and the trace of the first crash the run sees captured in that run | y | - | - | R16a-COLD-MEDIAN, R16a-COLD-STATUSBAR, R16a-TREE-5000, R16a-QUICKOPEN, R16a-QUICKOPEN-100, R16a-TREE-SCROLL, R16a-THEME-CYCLE, R16a-THEME-SURVIVE, R16a-SOAK, ANR-REPLAY, ANR-SAMPLE, ANR-TRACE |
 | R17 final acceptance | the user's own daily checklist | - | - | - | his sign-off, not automatable |
-| UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-BINARY, UX1-SETTINGS, UX1-MENU-BAR (eleven groups and the overflow state from the menu-row log line), MB1 (the same eleven groups counted off the bar itself across its own scroll), UX1-MENU (MANUAL, visual: the dropdown above the nav bar has no signal) |
+| UX1 chrome (link, welcome, binary, settings, menu) | link screen Close, Welcome once + never-show, binary-file prompt, settings apply live, menu dropdowns fit and scroll | y | - | - | UX1-LINK, UX1-WELCOME, UX1-WELCOME2, UX1-WELCOME-UNTITLED, UX1-BINARY, UX1-SETTINGS, UX1-MENU-BAR (eleven groups and the overflow state from the menu-row log line), MB1 (the same eleven groups counted off the bar itself across its own scroll), UX1-MENU (MANUAL, visual: the dropdown above the nav bar has no signal) |
 | UX2 bars and menu bar | palette/find/go-to Close returns to the editor, menu bar follows the open group, chrome budget, settings panel, chevron | y | - | - | UX2-EXITS (Close node present before the tap, gone after, caret moves a line), UX2-MENUSCROLL (the open group's own item nodes after each Right), UX2-MENUSCROLL-PRE (the precondition: F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-FONT, F10-INDENT, F10-OUTDENT opened a menu at all), UX2-SETTINGS (MANUAL, visual), UX2-CHROME, UX2-KBSHIFT, UX2-CLIPARROW (MANUAL, visual) |
 | GAP scroll behaviour (`gap_rows.sh`) | a fast fling moves the view, comes to rest and stays put; a touch during the glide and a slow drag after it do not snap the view back to the caret line | y | - | - | GAP-FLING (frame series: glide, rest frame, and no change after it; setup and no-movement branches write NO-SIGNAL), GAP-FLING-TWICE, GAP-FLING-MIDGLIDE, GAP-FLING-DRAG (positional, each with a setup control) |
 
@@ -96,7 +103,10 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
   them and nothing noticed when one of them was a manual row that could have been measured.
 - R03 keyboard file operations (n, Shift+N, F2, Delete, c, r) are covered by the eleven T03-* rows; R04 remote ops by the twelve T04-* rows. Both counts are in the generated section at the foot of this file, not typed by hand.
 - R10 tasks and R11/R14 are not built.
-- R12's Kotlin leg is unproven (kotlin-language-server release zip, JDK, multi-minute index), backlogged.
+- R12's Kotlin leg has never passed on a device (kotlin-language-server release zip, JDK, multi-minute index). Its rows
+  are named in the feature row above now: the live arm proves the launch counter moves before it reads the log
+  (R12-KT-CTL), and the two feature rows are NO-SIGNAL when no server started, so a run says which of the two it
+  was instead of reporting a red it cannot support.
 - R02 covers the signature bar; the completion popup itself is only covered through F05/F14.
 - The touch rows prove a tap lands and has an effect; they cannot judge whether the result
   looks right (font, spacing, contrast). Those stay MANUAL screenshots.
@@ -105,49 +115,77 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
   characters look: monospace, spacing and legibility stay a MANUAL screenshot judgement.
 
 <!-- BEGIN ROW COUNTS: generated by tools/qa/matrix_counts.py, do not edit by hand -->
-- F01 editor, tabs, SAF open/save: 16 ids, 19 emissions
-- F02 syntax colours, 4 themes: 3 ids, 3 emissions
+- F01 editor, tabs, SAF open/save: 24 ids, 47 emissions
+- F02 syntax colours, 4 themes: 3 ids, 7 emissions
 - F03 file tree, quick open: 3 ids, 4 emissions
-- F04 find / replace / go to line: 4 ids, 5 emissions
+- F04 find / replace / go to line: 8 ids, 13 emissions
 - F05 Python completion (jedi): 1 id, 1 emission
-- F06 terminal + SSH, no host-key row yet: 31 ids, 54 emissions
+- F06 terminal + SSH, no host-key row yet: 31 ids, 63 emissions
 - F07 SFTP browse / edit / save: 6 ids, 9 emissions
-- F08 command palette: 5 ids, 5 emissions
+- F08 command palette: 5 ids, 11 emissions
 - F09 find in files / server grep: 6 ids, 9 emissions
 - F10 line commands, wrap, zoom: 16 ids, 16 emissions
 - F11 diagnostics + Problems: 4 ids, 7 emissions
 - F12 git on the server: 2 ids, 2 emissions
 - F13 extra grammars: 2 ids, 2 emissions
-- F14 Python LSP: 4 ids, 5 emissions
+- F14 Python LSP: 4 ids, 9 emissions
 - F15 snippets with tab stops: 3 ids, 3 emissions
 - F16 markdown preview: 3 ids, 3 emissions
-- F17 settings.json live apply: 5 ids, 5 emissions
+- F17 settings.json live apply: 5 ids, 9 emissions
+- F17b Settings panel and IME restore: 12 ids, 26 emissions
 - F18 bracket jump, outline: 7 ids, 10 emissions
 - F19 encoding and CRLF: 5 ids, 17 emissions
-- F20 hot exit, restore, rotate: 6 ids, 8 emissions
+- F20 hot exit, restore, rotate: 10 ids, 14 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
-- R01a large file policy: 2 ids, 2 emissions
-- R01b windowed viewer: 7 ids, 8 emissions
+- R01a large file policy: 4 ids, 7 emissions
+- R01b windowed viewer: 7 ids, 14 emissions
 - R02 completion popup, signature: 1 id, 1 emission
-- R03 tree file operations: 12 ids, 13 emissions
-- R04 remote tree in sidebar: 15 ids, 18 emissions
-- R05 multiple terminals, copy mode: 5 ids, 5 emissions
-- R06 split editor: 12 ids, 13 emissions
+- R03 tree file operations: 13 ids, 15 emissions
+- R04 remote tree in sidebar: 15 ids, 19 emissions
+- R05 multiple terminals, copy mode: 5 ids, 9 emissions
+- R06 split editor: 14 ids, 33 emissions
 - R07 multi-cursor: 8 ids, 8 emissions
-- R08 keymap, keybindings.json: 6 ids, 6 emissions
+- R08 keymap, keybindings.json: 6 ids, 8 emissions
 - R09 replace in files: 2 ids, 2 emissions
 - R10 tasks and run configs: 0 ids, 0 emissions
 - R11 git depth: 0 ids, 0 emissions
-- R12 LSP over SSH: 11 ids, 11 emissions
-- R13 folding, breadcrumbs: 1 id, 1 emission
+- R12 LSP over SSH: 15 ids, 33 emissions
+- R13 folding, breadcrumbs: 3 ids, 3 emissions
 - R14 debugging: 0 ids, 0 emissions
 - R15 Arabic, IME, tablet, foldable: 44 ids, 44 emissions
-- R16 performance and stability: 9 ids, 9 emissions
+- R16 performance and stability: 12 ids, 17 emissions
 - R17 final acceptance: 0 ids, 0 emissions
-- UX1 chrome (link, welcome, binary, settings, menu): 8 ids, 8 emissions
+- UX1 chrome (link, welcome, binary, settings, menu): 9 ids, 10 emissions
 - UX2 bars and menu bar: 7 ids, 8 emissions
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
-Counted at this tree: 43 feature rows, 288 ids named, 358 emissions. Per-id is coverage; per-emission is how many rows ran.
+- bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
+- f13_grammar_rows.sh: 2 of 4 ids named; unlisted: F13BROKEN, F13CTL
+- f19_pair.inc.sh: 2 of 2 ids named
+- fold_rows.sh: 20 of 20 ids named
+- gap_rows.sh: 4 of 30 ids named; unlisted: GAP-APK-ABI, GAP-FS-BANNER-GRANTED, GAP-FS-DENIED, GAP-FS-DENIED-PORT, GAP-FS-LAND-PANES, GAP-FS-MANIFEST, GAP-FS-PALETTE, GAP-FS-PORT-BANNER-WRAP, GAP-FS-PORT-F13, GAP-FS-PORT-NOTERM, GAP-FS-PORT-OVERLAP, GAP-FS-PROMPT, GAP-FS-PROMPT-ONCE, GAP-FS-PROMPT-PORT, GAP-FS-READ, GAP-FS-REVOKE, GAP-LINE-JOIN, GAP-PTY-IME, GAP-SETTINGS-FULLSCREEN, GAP-SPLIT-NONTEXT, GAP-TERM-BASIC, GAP-THEME-APPWIDE, GAP-WELCOME-CLOSE, GAP-WELCOME-RELAUNCH-CLOSED, GAP-WELCOME-RELAUNCH-NEVER, GAP-WELCOME-RELAUNCH-REENABLE
+- landscape_rows.sh: 9 of 10 ids named; unlisted: L3b
+- maestro/run_maestro.sh: 12 of 16 ids named; unlisted: GT5b, MA04b, MA05, MA06b
+- paste_rows.sh: 4 of 4 ids named
+- pty_rows.sh: 2 of 21 ids named; unlisted: PTY0, PTY0a, PTY0a-hw, PTY0b, PTY0f, PTY1, PTY10, PTY11-CLOSE, PTY11-REOPEN, PTY12-EXPLORER, PTY12-GIT, PTY12-KEEP, PTY12-PALETTE, PTY12-SETTINGS, PTY2, PTY5, PTY6, PTY8, PTY9
+- qa_features.sh: 15 of 32 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF24, EF25, EF26, RT5, RT6
+- qa_touch.sh: 19 of 75 ids named; unlisted: AB1, AB2, AB3, AB4, AB5, CLOSE1, DIRTY1, GT1, GT2, GT4, GT5c, GT5d, GUEST0, GUEST1, HF0, HF1, HF5, HF6, LINK0, LINK0b, LINK0c, LINK1, LINK10, LINK2, LINK3, LINK4, LINK5, LINK6, LINK7, LINK8, LINK9, MB2, MB3-CLOSE, MB3-OPEN, NAV1, NAV2, NAV3, QP1, SB1, SB2, SET1, SET2, SET3, TA1, TA2, TABX1, TERMRESIZE1, TT1b, TV0, TV1d, TV3d, TV4, TV5, TV5d, WEL1, WELROW1
+- r04_rows.sh: 12 of 12 ids named
+- r12_kotlin_rows.sh: 4 of 4 ids named
+- r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
+- r15a_rows.sh: 11 of 11 ids named
+- r16_rows.sh: 9 of 9 ids named
+- run_f01_f22.sh: 115 of 129 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
+- split_rows.sh: 4 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
+- stack_restore_rows.sh: 12 of 12 ids named
+- term_text_rows.sh: 8 of 8 ids named
+- term_text_selftest.sh: 5 of 5 ids named
+- tree_rows.sh: 12 of 12 ids named
+- ux1_rows.sh: 8 of 8 ids named
+- ux2_rows.sh: 7 of 7 ids named
+- 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
+- The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
+
+Counted at this tree: 44 feature rows naming 302 ids in 527 emissions; the scripts emit 721 ids in 1035 emissions, so 419 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->

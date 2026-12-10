@@ -90,6 +90,22 @@ class RemoteFs(private val vault: SshVault) {
         return ch.get(path).use { LargeOpen.readCapped(it) } to size
     }
 
+    /**
+     * Reads at most the large-file cap and reports the real size. Unlike [readBytes], an over-cap file still yields
+     * its prefix: that prefix is what a truncated editor tab shows, and returning nothing here is what made a large
+     * remote source file open as an empty read-only tab with no text in it.
+     */
+    @Synchronized
+    fun readPrefix(path: String): Pair<ByteArray, Long> {
+        val ch = ensure()
+        val size = ch.stat(path).size
+        // A file past the light cap only ever shows its window, so read the window: reading 8 MB to throw 7 of them
+        // away is one of the four live copies of the same file this open used to hold at once.
+        val cap = if (size > LargeFileStrategy.LIGHT_MAX_BYTES) LargeOpen.VIEW_BYTES.toLong()
+                  else LargeFileStrategy.LIGHT_MAX_BYTES + 1
+        return ch.get(path).use { LargeOpen.readWindow(it, cap) } to size
+    }
+
     /** Streams a remote file to [dest] (used for the large-file viewer). */
     fun download(path: String, dest: java.io.File) {
         // A long transfer must not hold the lock that list, save and mtime need: use its own channel on the same session.

@@ -45,8 +45,26 @@ CHECKS = [
     ('focus bound', bash('python3 tools/qa/focus_bound_check.py --self-test && python3 tools/qa/focus_bound_check.py'), {}),
     ('doc citations', bash('python3 tools/qa/doc_citations.py --self-test && python3 tools/qa/doc_citations.py'), {}),
     ('control leg subjects', bash('python3 tools/qa/control_legs_check.py --self-test && python3 tools/qa/control_legs_check.py'), {}),
+    # SIX SELF-TESTS OF CODE THAT DOES RUN, AND NOTHING RAN THEM. Each subject is live - doc_rows_check.py is checked in
+    # this table, menubar_seen.py runs inside qa_touch.sh, sel_band.py inside rt_mc_decide.sh, f19_pair.inc.sh inside
+    # run_f01_f22.sh - and each of these tests was in no CHECKS list and no workflow, so a change to the subject could
+    # break its test and nobody would hear it. All six pass on 1a7dfb4 as they stand (36, 10, 10, 4, 25 checks and 13
+    # tests, 0 failed), so wiring them adds six green rows and no known red.
+    ('doc rows check self-test', bash('bash tools/qa/doc_rows_check_selftest.sh'), {}),
+    ('menu bar geometry self-test', bash('bash tools/qa/menubar_seen_selftest.sh'), {}),
+    ('status band colour self-test', bash('bash tools/qa/sel_band_selftest.sh'), {}),
+    ('F19 dump-failure row self-test', bash('bash tools/qa/f19_dumpfail_selftest.sh'), {}),
+    ('environment precondition self-test', bash('bash tools/qa/env_precondition_selftest.sh'), {}),
+    ('R03 tab assertion self-test', [PY, 'tools/qa/r03_tab_assert_test.py'], {}),
     ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
     ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
+    ('picker walk self-test', [PY, 'tools/qa/picker_selftest.py'], {}),
+    # Two scripts the unreachable baseline listed: term_text_selftest.sh is hermetic (no emulator, no APK), and cell() in
+    # lib_cell.sh is the one table-cell sanitiser diff_frames.sh and preview_scale.sh source. A pipe in evidence must
+    # come out as a slash, or a strict reader sees a short row; the second assertion goes red on a cell() that stops
+    # replacing it.
+    ('terminal-text verdict self-test', bash('bash tools/qa/term_text_selftest.sh'), {}),
+    ('table cell sanitiser', bash('. tools/qa/lib_cell.sh; [ "$(cell "a|b|c")" = "a/b/c" ] && [ "$(cell "no pipe")" = "no pipe" ]'), {}),
     ('dump probe plan', bash('bash tools/qa/dump_probe.sh --plan'), {}),
     ('precommit and push helpers refuse what they should', bash(
         'bash -n tools/qa/precommit_branch.sh\n'
@@ -62,6 +80,14 @@ CHECKS = [
     ('verdicts are not exit statuses', bash(
         'python3 tools/qa/verdict_arg_check.py --self-test\n'
         'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),
+    # THE CHECK EXISTED AND NOTHING RAN IT. emitter_args_check.py reads each script's own emitter definition and reports
+    # every call site that passes fewer arguments than the emitter reads - the class that shipped R01-SAF-12MB-TEXT with a
+    # blank cell in patch 20 and R01B-GOTO and R01B-SCROLL with blank cells in patch 25. It was written for exactly that
+    # and was in no list, so neither red ever reached a gate. It runs here, and it reds until patch 23 clears the two
+    # bracket_rows.sh sites: a known red the host table shows, not a silent one.
+    ('emitter call sites pass the arguments their emitter reads', bash(
+        'python3 tools/qa/emitter_args_check.py --self-test\n'
+        'python3 tools/qa/emitter_args_check.py'), {}),
     ('row population matches what the script declares', bash(
         'python3 tools/qa/row_population_check.py --self-test\n'
         'python3 tools/qa/row_population_check.py --list'), {}),
