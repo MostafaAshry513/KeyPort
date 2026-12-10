@@ -99,13 +99,22 @@ if not m:
 print(m.group(1) + "x" + m.group(2))
 PYW
 }
-r06_undo_ok() { # $1 before, $2 after the right-pane undo, $3 after the left-pane undo : each undo shortened the text
-  # ONE CHARACTER OR A GROUP, THE DOCUMENT HAS TO SHRINK. The editor groups typing into undo steps, so demanding exactly
-  # one character would fail a correct undo; what a dead Ctrl+Z cannot do is leave the text the same length, or put back
-  # text that is not a prefix of what was there.
-  [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo 2; return; }
-  [ "${#2}" -lt "${#1}" ] && [ "${#3}" -lt "${#2}" ] || { echo 0; return; }
-  [ "${1:0:${#2}}" = "$2" ] && [ "${2:0:${#3}}" = "$3" ] && echo 1 || echo 0
+r06_undo_ok() { # $1 before the row typed, $2 after 'y', $3 after 'z', $4 after the first Ctrl+Z, $5 after the second
+  # EACH UNDO HAS TO WALK BACK THROUGH A STATE THIS ROW TYPED, AND NO FURTHER. The rule used to be that each result is a
+  # PREFIX of the one before it, which holds only while the typing appends at the END of the buffer. This row types at the
+  # START of the line - Home, 'y', Ctrl+1, 'z' - so the first undo removes the character at index 1 and the second the one
+  # at index 0: both correct, neither a prefix change. Run 48550500642 redded on exactly that, taking 'yzleftxx' to
+  # 'yleftxx' to 'leftxx' on a product that behaved, while the same row passed on 48476017168 where the typing appended.
+  # The document only ever had three states in this row, so an undo has to land on one of them: the first Ctrl+Z on the
+  # text before the 'z' (or, if the editor grouped the two keystrokes into one step, on the text before the 'y'), the
+  # second on the text before the typing at all. A dead Ctrl+Z leaves the text the typing produced, which is still 0, and
+  # so is an undo that took the wrong character or a second undo that did nothing.
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] && [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo 2; return; }
+  [ "$1" != "$2" ] && [ "$2" != "$3" ] || { echo 2; return; }     # the typing has to have changed the document at all
+  [ "$4" = "$3" ] && { echo 0; return; }                           # the first undo left the text the typing produced
+  { [ "$4" = "$2" ] || [ "$4" = "$1" ]; } || { echo 0; return; }   # it took the 'z', or a grouped step took 'yz'
+  [ "$5" = "$1" ] || { echo 0; return; }                           # the second undo is back at the text before the typing
+  echo 1
 }
 pane_count() { # $1 = dump name : how many editor panes the screen carries (a split is two)
   grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' '
@@ -919,7 +928,8 @@ ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1
 # characters in two places if they do not - but only if the carets were apart to begin with. So the right pane's caret
 # goes to the start of its line first, and the buffer has to begin with this pane's character before the second one is
 # typed. Without that the row would call a Home key that did nothing a shared caret.
-adb shell input keyevent 122; sleep 1; txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(editor_text s21); shot 20-right
+adb shell input keyevent 122; sleep 1; dump s20pre >/dev/null; PREY=$(editor_text s20pre | sed 's/ *|||.*//')
+txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(editor_text s21); shot 20-right
 ctrl 1; sleep 1; dump s22l >/dev/null; S3=$(status s22l)
 txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(editor_text s22z); shot 22-left-back
 # THE COMPARISON IS THE ROW'S OWN WORK. It used to hand the three status strings to a reader with "if equal numbers the
@@ -935,7 +945,12 @@ CV=$(r06_cursor_ok "$BUFY" "$BUFZ")
 if [ "$CV" = 2 ]; then
   resn R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" "these buffers do not separate the carets (the right pane typed into '${BUFY:-nothing}', the left pane after Ctrl+1 into '${BUFZ:-nothing}'; the right pane's character has to begin the buffer, which is what proves the two carets were apart; status left before the split '$SL', right after Ctrl+2 '$SR', right after its typing '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 elif [ "$CV" = 0 ]; then
-  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed on the one typed in the right pane: buffer '${BUFY}' -> '${BUFZ}', so the two views share one caret (status right '$S2', left after Ctrl+1 '$S3')"
+  # WHAT THIS PROVES, AND WHAT IT CANNOT. The buffer says the character typed after Ctrl+1 landed immediately after the one
+  # the right pane typed, so the caret did not move to a different position in the document. It does not say why: one caret
+  # shared by two views and a Ctrl+1 that never returned focus to the left pane both produce this buffer, because both panes
+  # mirror one document. The cell names both instead of picking one. Telling them apart needs the focused editor node read
+  # out of a dump, which this row does not take yet.
+  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed immediately after the one the right pane typed: buffer '${BUFY}' -> '${BUFZ}', so Ctrl+1 did not move the caret to a different position in the document. This row cannot say which of the two it is - one caret shared by both views, or a Ctrl+1 that never returned focus to the left pane - because both panes mirror one document and either produces this buffer (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 else
   res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 1 "buffer '${BUFY}' -> '${BUFZ}': the right pane's character at the start of the line, the character typed after Ctrl+1 at the left pane's own caret (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
 fi
@@ -946,12 +961,17 @@ res R06-CURSOR-CTL "the R06-CURSOR verdict refuses a second character that lande
 dump s22a >/dev/null; UB0=$(editor_text s22a | sed 's/ *|||.*//')
 ctrl z; sleep 1; shot 22-undo-right; dump s22b >/dev/null; UB1=$(editor_text s22b | sed 's/ *|||.*//')
 ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; dump s23b >/dev/null; UB2=$(editor_text s23b | sed 's/ *|||.*//')
-UBV=$(r06_undo_ok "$UB0" "$UB1" "$UB2")
-if [ "$UBV" = 2 ]; then
-  resn R06-UNDO "undo in either pane (no crash)" "a buffer read came back empty (before '$UB0', after the right-pane undo '$UB1', after the left-pane undo '$UB2'), so this row cannot say what either undo did"
+UBV=$(r06_undo_ok "$PREY" "$BUFY" "$BUFZ" "$UB1" "$UB2")
+if [ "$UB0" != "$BUFZ" ]; then
+  # THE UNDO HAS TO START FROM THE TEXT THE TYPING LEFT. Ctrl+1 sits between the two dumps, and if the document changed
+  # there, the first Ctrl+Z is not undoing this row's keystroke and the whole chain is about something else.
+  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "the text changed between the typing and the first Ctrl+Z ('$BUFZ' -> '$UB0'), so the undo cannot be attributed to this row's own keystroke (s22z.xml s22a.xml)"
+elif [ "$UBV" = 2 ]; then
+  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "a buffer read came back empty or the typing changed nothing to undo (before the typing '${PREY:-empty}', after the right pane typed '${BUFY:-empty}', after the left pane typed '${BUFZ:-empty}', after the right-pane undo '${UB1:-empty}', after the left-pane undo '${UB2:-empty}'), so this row cannot say what either undo did"
 else
-  res R06-UNDO "undo in either pane (no crash)" "$UBV" "buffer '${UB0}' -> '${UB1}' after Ctrl+Z in the right pane -> '${UB2}' after Ctrl+Z in the left pane"
+  res R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "$UBV" "buffer '${PREY}' before the typing -> '${BUFY}' after the right pane typed 'y' -> '${BUFZ}' after the left pane typed 'z'; Ctrl+Z in the right pane took it to '$UB1' (expect '$BUFY', or '$PREY' if the editor grouped both keystrokes), Ctrl+Z in the left pane to '$UB2' (expect '$PREY' back) (s20pre.xml s21.xml s22z.xml s22a.xml s22b.xml s23b.xml)"
 fi
+res R06-UNDO-CTL "the R06-UNDO verdict refuses an undo that changed nothing, one that took the wrong character and a second undo that did nothing, and passes one step per undo and a grouped step" $([ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' 'leftxx')" = 1 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'leftxx' 'leftxx')" = 1 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yzleftxx' 'leftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'zleftxx' 'leftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' 'yleftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' '')" = 2 ] && [ "$(r06_undo_ok 'leftxx' 'leftxx' 'yzleftxx' 'yleftxx' 'leftxx')" = 2 ] && echo 1 || echo 0) "one step per undo -> 1; both keystrokes in one undo step -> 1; first undo changed nothing -> 0; first undo took the wrong character -> 0; second undo did nothing -> 0; an empty reading -> 2; typing that did not change the document -> 2"
 # THE TAB HAS TO GO. The row pressed Ctrl+W in the right pane and hardcoded 1, so a key that closed nothing passed as
 # long as the process lived. It counts the strip before and after: the tabs it opens with Ctrl+N are empty, so the close
 # is not armed and one press has to remove exactly one title.
