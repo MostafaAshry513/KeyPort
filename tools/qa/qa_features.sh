@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # the one copy of the cold-start wait: the editor took a character, document empty
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -70,9 +71,6 @@ resn() { # id feature why : the row could not reach its subject, so it judges no
 }
 pal() { cshift p; sleep 1.2; txt "$1"; sleep 0.8; key enter; sleep 1.5; }          # run a command through the command palette
 ln()  { status "$1" | sed -E 's/Ln ([0-9]+).*/\1/'; }
-col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
-edready() { # cold-start race: retry until the editor really accepts a char, then reset to an empty doc
-  local i; for i in $(seq 1 12); do txt "a"; [ "$(col edr)" = 2 ] && { ctrl a; adb shell input keyevent 67; sleep 0.5; return 0; }; sleep 1; done; return 1; }
 three() { fresh clear; line "aaa"; line "bbb"; txt "ccc"; }   # 3 lines, caret at Ln 3 Col 4
 # --- editing ---
 three; adb shell input keycombination $SHIFT $ALT 20; sleep 1; ctrl end; sleep 1
