@@ -7,6 +7,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
+. "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: dev_count/xml_count leave the variable empty and name the file
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -334,8 +335,16 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input ke
 shot accept-py-before; LB=$(stln apb)
 adb shell input keyevent 66; sleep 1.2; shot accept-py-after; LA=$(status apa)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-PYL1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYL=$(( ${PYL1:-0} + ${PYL2:-0} ))
+# THE SAVED FILE IS READ, NOT GUESSED AT: dev_count leaves PYL empty and names the file when the read fails, so a failed
+# read cannot arrive as 0 matching lines and turn "the commit never landed" into a verdict on the product.
+PYNOSIG=""; dev_count PYL1 '^A\.mro$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="$COUNT_WHY"
+dev_count PYL2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="${PYNOSIG:-$COUNT_WHY}"
+PYL=$(( ${PYL1:-0} + ${PYL2:-0} ))
+if [ -n "$PYNOSIG" ]; then
+  resn ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s -> Enter: commits the selected member, line reads A.mro or A.one" "$PYNOSIG; the status line read '$LA' (expect Ln $LB, Col 6), so this row measured the status line only; see accept-py-before.png accept-py-after.png"
+else
 res ACCEPT-PY "python control, keys Ctrl+End Enter A period -> wait 2s (accept-py-before.png: popup lists class members in jedi order) -> Enter: commits the selected member, line reads A.mro or A.one (status '$LA', expect Ln $LB, Col 6; saved-file A.mro|A.one lines=$PYL, expect 1)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYL" = 1 ] && echo 1 || echo 0) "see accept-py-before.png accept-py-after.png"
+fi
 fi
 if want PYOK && [ "$PYREADY" = 1 ]; then
 # ACCEPT-PY-OK: positive control for the Enter guard - a fresh matching popup must still commit.
@@ -344,9 +353,15 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input ke
 shot accept-pyok-before; LB=$(stln apokb)
 adb shell input keyevent 66; sleep 1.2; shot accept-pyok-after; LA=$(status apoka)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-PYK1=$(adb shell grep -c '^A\.mro$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK2=$(adb shell grep -c '^A\.one$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true); PYK=$(( ${PYK1:-0} + ${PYK2:-0} ))
+PYNOSIG=""; dev_count PYK1 '^A\.mro$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="$COUNT_WHY"
+dev_count PYK2 '^A\.one$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="${PYNOSIG:-$COUNT_WHY}"
+PYK=$(( ${PYK1:-0} + ${PYK2:-0} ))
 PYKE=0; want PY && PYKE=$((PYKE+1)); want PYOK && PYKE=$((PYKE+1))   # saved A.mro|A.one lines = the PY rows this shard ran
+if [ -n "$PYNOSIG" ]; then
+  resn ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s -> Enter: still commits the selected member" "$PYNOSIG; the status line read '$LA' (expect Ln $LB, Col 6), so this row measured the status line only; see accept-pyok-before.png accept-pyok-after.png"
+else
 res ACCEPT-PY-OK "guard positive control, keys Ctrl+End Enter A period -> wait 2s (accept-pyok-before.png: fresh jedi list) -> Enter: still commits the selected member (status '$LA', expect Ln $LB, Col 6; saved-file mro/one lines=$PYK, expect $PYKE)" $(echo "$LA" | grep -q "Ln $LB, Col 6" && [ "$PYK" = "$PYKE" ] && echo 1 || echo 0) "see accept-pyok-before.png accept-pyok-after.png"
+fi
 fi
 if want PYZ && [ "$PYREADY" = 1 ]; then
 # keys: Ctrl+End, Enter, A, period, z, [wait 2s, frame], Enter, [frame]
@@ -354,8 +369,12 @@ adb shell input keycombination $CTRL 123; sleep 1; key enter; adb shell input ke
 shot accept-pyz-before; LB=$(stln apzb)
 adb shell input keyevent 66; sleep 1.2; shot accept-pyz-after; LA=$(status apza)
 adb shell input keyevent 111; sleep 1; ctrl s; sleep 3
-PZL=$(adb shell grep -cE '^A\.z$' /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+PYNOSIG=""; dev_count PZL '^A\.z$' /sdcard/Documents/kpproj/sp.py || PYNOSIG="$COUNT_WHY"
+if [ -n "$PYNOSIG" ]; then
+  resn ACCEPT-PY-Z "python control, keys Ctrl+End Enter A period z -> wait 0.15s -> Enter: plain newline, the A.z line untouched" "$PYNOSIG; the status line read '$LA' (expect Ln $((LB+1)), Col 1), so this row measured the status line only; see accept-pyz-before.png accept-pyz-after.png"
+else
 res ACCEPT-PY-Z "python control, keys Ctrl+End Enter A period z -> wait 0.15s (accept-pyz-before.png: stale A. list or still-loading popup) -> Enter: plain newline, the A.z line untouched (status '$LA', expect Ln $((LB+1)), Col 1; saved-file A.z lines=$PZL, expect 1)" $(echo "$LA" | grep -q "Ln $((LB+1)), Col 1" && [ "$PZL" = 1 ] && echo 1 || echo 0) "see accept-pyz-before.png accept-pyz-after.png"
+fi
 fi
 
 fi
