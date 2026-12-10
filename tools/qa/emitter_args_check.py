@@ -8,7 +8,13 @@ WHY THIS EXISTS
   empty cell for the row that stands behind the 12 MB claim. Patch 20 fixed that instance; this check is the class.
   The arity is not assumed: it is read from each script's own definition of the emitter (the highest $N the body uses),
   so a script that changes its emitter's shape moves the check with it, and a call site that drops an argument is
-  reported at the line that dropped it.
+  reported at the line that dropped it. Two scripts define resn differently - pty_resize_rows.sh reads three arguments,
+  qa_touch.sh reads four - and that is not a special case here, because nothing in this file holds a number for it.
+
+  Every emitter the tree writes rows with is checked: res, resn, resm, and the two NO-SIGNAL and guarded emitters resnc
+  and resq. And every command position in a line is a call site, not only the first word: a row written after a `&&`, a
+  `;` chain, an `if ...; then`, a `for ...; do` or an env assignment is checked the same way. Before that, about a
+  hundred sites in this tree were invisible to the checker, including all five resnc/resq calls.
 
 WHAT IT CATCHES BESIDES THE COUNT
   A call that passes the right COUNT with the ok flag in the feature slot. Patch 23 made exactly that call -
@@ -29,7 +35,7 @@ import os
 import re
 import sys
 
-EMITTERS = ("res", "resn", "resm")
+EMITTERS = ("res", "resn", "resm", "resnc", "resq")
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -189,8 +195,22 @@ def split_args(text):
     return args
 
 
+SEPARATORS = (";", "&&", "||", "|", "&", "(", ")", "{", "}", ";;")
+LEAD_WORDS = ("if", "then", "else", "elif", "do", "while", "until", "!", "time")
+ENV_PREFIX = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
 def call_sites(src):
-    """(line number, emitter, argument count) for every call site, with continuations joined and comments skipped."""
+    """(line number, emitter, argument count) for every call site, with continuations joined and comments skipped.
+
+    EVERY COMMAND POSITION IN THE LINE, NOT ONLY THE FIRST. A call is a call whether it opens the line, follows an
+    `if ...; then`, a `&&`, a `;` chain, a `for ...; do` or an env assignment: the shell does not care where it sits, and
+    a checker that only reads the first word of a line silently skips most of this tree's rows. Before this, the scan
+    matched `res|resn|resm` at the start of a line or after a bare `if|then|else|elif` word, which missed every
+    `want X && res ...`, every `elif [ ... ]; then res ...` and every `ok=0; ...; res ...` - about a hundred sites,
+    including all five resnc/resq calls in qa_touch.sh. The line is split into top-level command segments with the same
+    quote-aware tokenizer the arguments use, so a `;` inside a quoted string is still not a separator.
+    """
     lines = src.split("\n")
     out = []
     i = 0
@@ -204,18 +224,35 @@ def call_sites(src):
         while text.rstrip().endswith("\\") and i + 1 < len(lines):
             text = text.rstrip()[:-1] + " " + lines[i + 1]
             i += 1
-        m = re.match(r"\s*(?:if\s+|then\s+|else\s+|elif\s+)?(%s)\s+(.*)$" % "|".join(EMITTERS), text)
-        if m:
-            args = split_args(m.group(2))
-            # a trailing `|| return` / `&& ...` / `;` chain is not an argument of the emitter
+        for seg in _segments(text):
+            words = split_args(seg)
+            # drop the leading keywords and env assignments a command may carry: `if x; then FOO=1 res ...`
+            k = 0
+            while k < len(words) and (words[k] in LEAD_WORDS or ENV_PREFIX.match(words[k])):
+                k += 1
+            if k >= len(words) or words[k] not in EMITTERS:
+                continue
+            args = words[k + 1:]
             cut = len(args)
-            for k, a in enumerate(args):
-                if a in (";", "|", "&", "<", ">", "||", "&&"):
-                    cut = k
+            for j, a in enumerate(args):
+                if a in SEPARATORS:
+                    cut = j
                     break
-            out.append((start, m.group(1), cut, args[0] if args else "", args[:cut]))
+            out.append((start, words[k], cut, args[0] if args else "", args[:cut]))
         i += 1
     return out
+
+
+def _segments(text):
+    """The line split at top-level command separators, quote-aware, one string per segment."""
+    segs, cur = [], []
+    for tok in split_args(text):
+        if tok in SEPARATORS:
+            segs.append(" ".join(cur)); cur = []
+        else:
+            cur.append(tok)
+    segs.append(" ".join(cur))
+    return [s for s in segs if s.strip()]
 
 
 def scan(root):
@@ -297,7 +334,8 @@ if res G-CONT "a call continued onto the next line" \\
     else:
         print("PASS a short res/resm call is red and the full, multi-argument and continued calls are not")
     # the arity comes from the definition, so a script that changes its emitter moves the check with it
-    if arity != {"res": 4, "resn": 3, "resm": 4}:
+    defined = {k: v for k, v in arity.items() if v is not None}
+    if defined != {"res": 4, "resn": 3, "resm": 4}:
         print("FAIL arity read from the definitions: %s" % arity)
         ok = False
     else:
@@ -336,7 +374,7 @@ resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || e
         ok = False
     else:
         print("PASS a bare 0/1 in the feature slot is red even when the argument count is right (patch 23 as written)")
-    if slot2 != {"resm": 2, "resn": 2, "res": None}:
+    if {k: v for k, v in slot2.items() if v is not None} != {"resm": 2, "resn": 2}:
         print("FAIL feature slot read from the definitions: %s" % slot2)
         ok = False
     else:
@@ -346,6 +384,40 @@ resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || e
         ok = False
     else:
         print("PASS a variable or a substitution in the feature slot is not red")
+    # EVERY COMMAND POSITION IS A CALL SITE. A row written after a &&, in a ; chain, inside a then, inside a for and
+    # behind an env assignment is a row like any other, and the scan that only read the first word of a line skipped it.
+    sample3 = """res() { # id feature ok evidence
+  echo "| $1 | $2 | $3 | $4 |"
+}
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |"; }
+want X && res AMP-OK "after a &&" 1 "evidence"
+ok=0; echo x | grep -q y && ok=1; res SEMI-OK "after a ; chain" $ok "evidence"
+if [ 1 = 1 ]; then resn THEN-OK "inside a then" "why"; fi
+for t in A B; do res LOOP-OK "inside a for" 1 "evidence"; done
+FOO=1 res ENV-OK "behind an env assignment" 1 "evidence"
+want Y && res AMP-SHORT "a short call after a &&" "this went to \$3"
+printf 'note: ; res FAKE "not a call" 1 "no"\n'
+"""
+    rows3 = call_sites(sample3)
+    ids3 = {r[3] for r in rows3}
+    want3 = {"AMP-OK", "SEMI-OK", "THEN-OK", "LOOP-OK", "ENV-OK", "AMP-SHORT"}
+    if ids3 != want3:
+        print("FAIL every command position: expected %s, got %s" % (sorted(want3), sorted(ids3)))
+        ok = False
+    else:
+        print("PASS a call is found after &&, in a ; chain, in a then, in a for and behind an env assignment")
+    if "FAKE" in ids3:
+        print("FAIL a `; res ...` inside a quoted string was read as a call site")
+        ok = False
+    else:
+        print("PASS a `; res ...` inside a quoted string is not a call site")
+    arity3 = arity_of(sample3, "res")
+    short3 = {r[3] for r in rows3 if r[1] == "res" and arity3 is not None and r[2] < arity3}
+    if short3 != {"AMP-SHORT"}:
+        print("FAIL a short call after a && : expected AMP-SHORT red, got %s" % sorted(short3))
+        ok = False
+    else:
+        print("PASS a short call after a && is red, so the wider scan finds defects and not only sites")
     return 0 if ok else 1
 
 
