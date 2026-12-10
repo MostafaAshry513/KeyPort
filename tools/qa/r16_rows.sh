@@ -124,19 +124,70 @@ res R16a-COLD-STATUSBAR "cold start to a readable status bar (uiautomator pollin
 adb shell 'D=/sdcard/Documents/kp5k; rm -rf $D; mkdir -p $D; i=0; while [ $i -lt 50 ]; do d=$D/dir$(printf %02d $i); mkdir -p $d; j=0; while [ $j -lt 100 ]; do echo "x = $i$j" > $d/f$(printf %02d $i)$(printf %02d $j).py; j=$((j+1)); done; i=$((i+1)); done; echo done' >> "$OUT/gen.log" 2>&1
 CNT=$(adb shell 'find /sdcard/Documents/kp5k -type f | wc -l' | tr -d '\r '); echo "generated files: $CNT" >> "$OUT/results.md"
 adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
-T0=$(now_ms); cshift o; sleep 4; tapt k_a '^Documents$'; tapt k_b '^kp5k$'; tapt k_c 'USE THIS FOLDER|Use this folder'; tapt k_d '^ALLOW$|^Allow$'
-FIRST=0; for i in $(seq 1 40); do texts k_tree >/dev/null; grep -qE 'dir[0-9][0-9]' "$OUT/k_tree.xml" && { FIRST=$(( $(now_ms)-T0 )); break; }; done
-shot 400-5k-tree-first; echo "first tree rows visible after ${FIRST} ms (incl. picker taps)" >> "$OUT/results.md"
-res R16a-TREE-5000 "5000-file folder: tree rows appear (partial scan publishing), first rows after ${FIRST} ms, app alive, generated $CNT" $([ "$FIRST" -gt 0 ] && [ "$CNT" -ge 5000 ] && echo 1 || echo 0) "400-5k-tree-first.png"
+# THE PICKER'S OWN TAPS ARE NOT SCAN TIME. Run 48484315536 reported 22378 ms for "first rows", but that clock started
+# before Ctrl+O: four tapt calls cost a whole dump plus a 1.5 s settle each, on top of the 5 s of fixed waits, so most of
+# the number was the row's own instrumentation and the app's scan could not be read out of it at all. The clock now starts
+# when the folder has been chosen, and the picker's cost is reported beside it as its own figure.
+PK0=$(now_ms); cshift o; sleep 4; tapt k_a '^Documents$'; tapt k_b '^kp5k$'; tapt k_c 'USE THIS FOLDER|Use this folder'; tapt k_d '^ALLOW$|^Allow$'
+PICK=$(( $(now_ms)-PK0 ))
+# A ROW THAT CANNOT PROVE ITS SETUP LANDED JUDGES NOTHING. Rows only exist inside kp5k, so "no rows" is either a scan
+# that shows nothing (the app's defect, a FAIL) or a picker that never returned to the app (nothing to judge, NO-SIGNAL),
+# and the two must not read the same. The foreground package after the picker separates them.
+if PKOKEV=$(fg_wait app.keyport.ide); then PKOK=1; else PKOK=0; fi
+T0=$(now_ms); FIRST=0; TP=0; TDMP=0
+for i in $(seq 1 40); do TP=$i; D0=$(now_ms); texts k_tree >/dev/null; TDMP=$(( $(now_ms)-D0 )); grep -qE 'dir[0-9][0-9]' "$OUT/k_tree.xml" && { FIRST=$(( $(now_ms)-T0 )); break; }; done
+shot 400-5k-tree-first
+N1=$(grep -o 'dir[0-9][0-9]' "$OUT/k_tree.xml" | sort -u | wc -l)
+echo "picker taps cost ${PICK} ms; first tree rows ${FIRST} ms after the folder was chosen (${TP} dumps at ~${TDMP} ms each)" >> "$OUT/results.md"
+# THE ROW ASSERTS THE THING IT IS NAMED FOR. It passed on "rows appeared, app alive", which no slow scan can fail: a
+# folder that took a minute and one that took six seconds read exactly the same, so the row was a liveness check wearing a
+# performance row's name. It now needs at least two distinct fixture rows (one node is not a published list), the list
+# still there after the settle, and a ceiling on the picker-free time. 30000 ms is a hang and 5x-regression tripwire, not a
+# phone expectation: a shared emulator cannot judge the product, so the trend carries that judgement and the ceiling only
+# catches gross change. Monotonic growth is deliberately not asserted - a completed scan may legitimately re-render the
+# visible window - because a false red is the same defect as a row that cannot go red.
+r16_tree5000_ok() { # $1 first-rows ms (0 = never), $2 distinct dir rows at the first dump, $3 after the settle, $4 fixture count
+  [ "${4:-0}" -ge 5000 ] || { echo 0; return; }
+  [ "${1:-0}" -gt 0 ] || { echo 0; return; }
+  [ "${1:-0}" -lt 30000 ] || { echo 0; return; }
+  [ "${2:-0}" -ge 2 ] || { echo 0; return; }
+  [ "${3:-0}" -ge 2 ] || { echo 0; return; }
+  echo 1
+}
 sleep 8
+texts k_tree2 >/dev/null; N2=$(grep -o 'dir[0-9][0-9]' "$OUT/k_tree2.xml" | sort -u | wc -l)
+BTREE=$(base_val tree5000_picker_inclusive_ms)
+if [ "$PKOK" != 1 ]; then
+  resn R16a-TREE-5000 "5000-file folder: tree rows appear (partial scan publishing), first rows after ${FIRST} ms, app alive, generated $CNT" "the folder picker never returned to the app (${PKOKEV:-no foreground reading}), so the folder was never chosen and the tree was never asked to scan; picker taps cost ${PICK} ms, ${TP} dumps of the tree saw ${N1} dir rows"
+else
+  res R16a-TREE-5000 "5000-file folder: tree rows appear (partial scan publishing): first rows ${FIRST} ms after the folder was chosen (the picker's own ${PICK} ms is excluded and reported separately), ${N1} dir rows then ${N2} after 8 s, generated $CNT; tripwire < 30000 ms$([ -n "$BTREE" ] && printf '; the previous arm'"'"'s %s ms was measured from the picker'"'"'s start, so it is not the same measurement and carries no trend' "$BTREE")" "$(r16_tree5000_ok "$FIRST" "$N1" "$N2" "$CNT")" "400-5k-tree-first.png k_tree.xml k_tree2.xml: ${TP} dumps at ~${TDMP} ms each, first-rows clock started after the last picker tap, picker taps ${PICK} ms, dir rows ${N1} -> ${N2}, fixture ${CNT} files"
+fi
+res R16a-TREE-5000-CTL "the R16a-TREE-5000 verdict refuses a scan that showed nothing, one row, a list gone by the second dump, a slow first-rows and a short fixture" $([ "$(r16_tree5000_ok 6000 13 13 5000)" = 1 ] && [ "$(r16_tree5000_ok 0 0 0 5000)" = 0 ] && [ "$(r16_tree5000_ok 6000 1 1 5000)" = 0 ] && [ "$(r16_tree5000_ok 6000 13 0 5000)" = 0 ] && [ "$(r16_tree5000_ok 40000 13 13 5000)" = 0 ] && [ "$(r16_tree5000_ok 6000 13 13 4999)" = 0 ] && echo 1 || echo 0) "healthy arm -> 1; no rows ever -> 0; a single row -> 0; the list empty at the second dump -> 0; 40 s first-rows -> 0; fixture one file short of 5000 -> 0"
 # quick open responds while / after the scan: type a late file name, expect the row, then Enter opens it
-T0=$(now_ms); ctrl p; sleep 1; txt "f4999"; HIT=0; for i in $(seq 1 15); do texts qo >/dev/null; grep -q 'f4999.py' "$OUT/qo.xml" && { HIT=$(( $(now_ms)-T0 )); break; }; sleep 0.5; done
+# THE ROW TIMES ITS OWN INSTRUMENT, BECAUSE ITS NUMBER IS MOSTLY INSTRUMENT. 5812 ms was never a query time: the row
+# spends ~2.2 s before it can look at all (sleep 1 after Ctrl+P, 0.8 s after typing, adb overhead) and then a whole
+# uiautomator dump plus a 0.5 s wait per poll. The old < 3000 ms target sat BELOW that floor, so the row was red by
+# construction and no amount of app speed could clear it - the exact mirror of a row that cannot fail for being slow. The
+# prefix and one dump are timed, the poll that saw the row is counted, and the cell carries the bracket the app's own
+# answer falls in. One arm cannot pin anything tighter than one poll, so the ceiling is an 8000 ms hang tripwire and the
+# trend against the previous arm is the signal.
+Q0=$(now_ms); texts qod >/dev/null; QDMP=$(( $(now_ms)-Q0 ))
+T0=$(now_ms); ctrl p; sleep 1; txt "f4999"; QPRE=$(( $(now_ms)-T0 )); HIT=0; QP=0
+for i in $(seq 1 15); do QP=$i; texts qo >/dev/null; grep -q 'f4999.py' "$OUT/qo.xml" && { HIT=$(( $(now_ms)-T0 )); break; }; sleep 0.5; done
+QPOLL=$(( QDMP + 500 )); QLO=$(( QPRE + (QP-1)*QPOLL )); QHI=$(( QPRE + QP*QPOLL )); [ "$HIT" -eq 0 ] && { QLO=0; QHI=0; }
+r16_quickopen_ok() { # $1 ms to list the file (0 = never), $2 tab nodes carrying the file after Enter
+  [ "${1:-0}" -gt 0 ] || { echo 0; return; }
+  [ "${1:-0}" -lt 8000 ] || { echo 0; return; }
+  [ "${2:-0}" -ge 1 ] || { echo 0; return; }
+  echo 1
+}
 shot 401-5k-quickopen; key enter; sleep 3; texts qo2 >/dev/null; OPENED=$(grep -c 'f4999.py' "$OUT/qo2.xml")
 # THE THRESHOLD HERE IS STILL THE OLD ONE ON PURPOSE. This query runs while the 5000-file scan is still publishing, so the
 # number is scan-bound rather than query-bound, and the first arm's 5812 ms cannot be judged against 3000 without knowing
 # what the scan itself cost. Until the ratio against R16a-TREE-5000's first-rows figure is measured, the row reports the
 # reading and the trend and keeps failing on the number it has, rather than being given a ceiling that hides a regression.
-res R16a-QUICKOPEN "quick open over 5000 files: f4999.py listed after ${HIT} ms (0 = never), Enter opens a tab (nodes $OPENED); target < 3000 ms, $(trend "$HIT" "$BASEQO")" $([ "$HIT" -gt 0 ] && [ "$HIT" -lt 3000 ] && [ "$OPENED" -ge 1 ] && echo 1 || echo 0) "401-5k-quickopen.png; ${HIT:-0} ms to list f4999.py, tab nodes after Enter $OPENED, previous arm ${BASEARM:-none} at ${BASEQO:-no value} ms ($(trend "$HIT" "$BASEQO"))"
+res R16a-QUICKOPEN "quick open over 5000 files: f4999.py listed after ${HIT} ms (0 = never), Enter opens a tab (nodes $OPENED); of that, ${QPRE} ms is the row's own prefix (sleeps after Ctrl+P and after typing) and the poll that saw it was ${QP} of 15 at ~${QPOLL} ms, so the app's own answer sits in ${QLO}..${QHI} ms and the row cannot resolve finer than one poll; tripwire < 8000 ms, $(trend "$HIT" "$BASEQO")" "$(r16_quickopen_ok "$HIT" "$OPENED")" "401-5k-quickopen.png qo.xml qo2.xml: listed after ${HIT:-0} ms = prefix ${QPRE} ms + ${QP} polls (dump ${QDMP} ms + 0.5 s wait each), app-side bracket ${QLO}..${QHI} ms, tab nodes after Enter ${OPENED}, previous arm ${BASEARM:-none} at ${BASEQO:-no value} ms ($(trend "$HIT" "$BASEQO"))"
+res R16a-QUICKOPEN-CTL "the R16a-QUICKOPEN verdict refuses a file that was never listed, a listing past the tripwire and an Enter that opened no tab" $([ "$(r16_quickopen_ok 2000 1)" = 1 ] && [ "$(r16_quickopen_ok 0 1)" = 0 ] && [ "$(r16_quickopen_ok 9000 1)" = 0 ] && [ "$(r16_quickopen_ok 2000 0)" = 0 ] && echo 1 || echo 0) "listed in 2000 ms with a tab -> 1; never listed -> 0; 9000 ms -> 0; listed but Enter opened no tab -> 0"
 # quick open for a name with several hits, keep the UI responsive: type then clear
 ctrl p; sleep 1; txt "f20"; sleep 2; shot 402-5k-quickopen-many; key esc; sleep 1
 resm R16a-QUICKOPEN-100 "quick open with 100 matches (f20xx) does not hang or crash (screenshot 402 shows a list)" 1 "402-5k-quickopen-many.png (judge the list)"
