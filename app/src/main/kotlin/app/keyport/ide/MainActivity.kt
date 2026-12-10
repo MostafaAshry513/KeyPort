@@ -3142,13 +3142,33 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 palRows = matches.map { e -> PRow(e.path) { openUri(e.uri) } }
             }
             PalMode.COMMANDS -> {
+                // THE FIELD RANKS, AND A GROUP PREFIX CANNOT DECIDE THE TOP ROW. This filter was a bare subsequence test
+                // in declaration order, and the query had its spaces stripped while the name did not: 'wrap' matched
+                // "View: Show / Hide Terminal Panel" (the w in "View", r in "Terminal", a and p in "Panel") and that
+                // command, declared above "View: Toggle Word Wrap", sat on top, so Enter ran it (run 48659090959's
+                // F08-RUN, two dumps a second apart carrying the same list). Three tiers now, strongest first, with the
+                // scorer the file list already uses as the tiebreaker inside a tier:
+                //   0  the query is a whole word of the name ("Wrap")
+                //   1  the query occurs consecutively in the name, case and spaces ignored ("gotoline")
+                //   2  a loose subsequence, ordered by FuzzySearch's score
+                // Both substring tiers compare stripped query against stripped name. Tier 2 still lets a prefix supply a
+                // letter, which is right - a query naming the group ("view", "file") must find those commands - but it
+                // can no longer outrank a command whose own words carry the query. An empty field keeps declaration
+                // order: the list the palette opens with is not a ranking question.
                 val q = query.lowercase().replace(" ", "")
-                palRows = commands.filter { c ->
-                    var i = 0
-                    val n = c.name.lowercase()
-                    for (ch in n) if (i < q.length && ch == q[i]) i++
-                    i == q.length
-                }.take(10).map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
+                val ranked = if (q.isEmpty()) commands.take(10) else
+                    commands.mapIndexedNotNull { i, c ->
+                        val n = c.name.lowercase()
+                        val score = FuzzySearch.score(q, n) ?: return@mapIndexedNotNull null
+                        val tier = when {
+                            n.split(' ', ':', '/', '-', '_').any { it == q } -> 0
+                            n.replace(" ", "").contains(q) -> 1
+                            else -> 2
+                        }
+                        Triple(tier, -score, i)
+                    }.sortedWith(compareBy({ it.first }, { it.second }, { it.third }))
+                        .take(10).map { commands[it.third] }
+                palRows = ranked.map { c -> PRow(c.name + "    " + c.keys) { c.run() } }
             }
             PalMode.SEARCH -> {}
             PalMode.PROBLEMS -> palRows = problems.map { d ->
