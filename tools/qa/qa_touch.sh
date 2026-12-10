@@ -160,6 +160,7 @@ barmenu() { # barmenu <group> <dump-prefix>: leave the bar scrolled so <group> i
 }
 bar_home() { [ -n "${1:-}" ] && { adb shell input swipe 200 "$1" 1000 "$1" 300; sleep 1; }; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -254,7 +255,7 @@ PYX
 resolves=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW -d "$(cu ta.txt)" -t text/plain 2>&1 | grep -c $PKG)
 resq TV0 "implicit VIEW text/plain content:// resolves to KeyPort ($resolves)" $([ "$resolves" -ge 1 ] && echo 1 || echo 0) "cmd package query-activities"
 # TV1: cold VIEW with NO saved session
-adb shell pm clear $PKG >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
+adb shell pm clear $PKG >/dev/null; storage_grant >/dev/null; adb shell am force-stop $PKG; sleep 1; viewi ta.txt; sleep 6; texts tv1 >/dev/null; shot TV1
 grep -E " KeyPort" "$OUT/logcat-full.txt" > "$OUT/tv1-keyport-logcat.txt"; grep -o 'text="[^"]*\(Cannot open\|reason\|denied\|Permission\)[^"]*"' "$OUT/tv1.xml" > "$OUT/tv1-dialog-text.txt"; S=$(selected tv1 ta.txt)
 V=$(chooser_verdict "$S" "${CHOOSER_STUCK:-0}" "${LAUNCHED:-0}")
 if [ "$V" = PASS ]; then res TV1 "cold implicit VIEW opens ta.txt as the ACTIVE tab (editor shows its content=$S)" 1 "TV1.png"
@@ -646,7 +647,7 @@ for i in $(seq 1 20); do sleep 1; texts dy2 >/dev/null; grep -q 'keybindings.jso
 sleep 2; texts dy2 >/dev/null; K2=$(grep -c 'keybindings.json' "$OUT/dy2.xml"); D2=$(grep -c '●' "$OUT/dy2.xml"); shot DIRTY1-restored
 res DIRTY1 "hot-exit restore: keybindings.json reopened after a restart with no edits shows no unsaved dot (tab before $K1 / after $K2, dots after restart $D2, expect 0; dots before $D1)" $([ "$K1" -ge 1 ] && [ "$K2" -ge 1 ] && [ "$D2" = 0 ] && echo 1 || echo 0) "DIRTY1-opened.png DIRTY1-restored.png dy2.xml"
 # ===== AB: VS Code-style activity bar and side panels =====
-fresh clear; storage_grant >/dev/null; fresh; sleep 1
+fresh clear; fresh; sleep 1
 adb shell input keycombination $CTRL 30; sleep 1.5   # Ctrl+B
 texts ab1 >/dev/null; shot AB-bar
 res AB1 "Ctrl+B opens the sidebar with the activity bar (Files, Search, Git, Run, Devices, Settings)" $(grep -q 'text="Files"' "$OUT/ab1.xml" && grep -q 'text="Search"' "$OUT/ab1.xml" && grep -q 'text="Git"' "$OUT/ab1.xml" && grep -q 'text="Run"' "$OUT/ab1.xml" && grep -q 'text="Devices"' "$OUT/ab1.xml" && echo 1 || echo 0) "AB-bar.png"

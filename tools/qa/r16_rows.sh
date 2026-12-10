@@ -44,6 +44,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -100,7 +101,7 @@ res R16a-COLD-STATUSBAR "cold start to a readable status bar (uiautomator pollin
 # P2: generated 5000-file folder (50 dirs x 100 files), made on the device
 adb shell 'D=/sdcard/Documents/kp5k; rm -rf $D; mkdir -p $D; i=0; while [ $i -lt 50 ]; do d=$D/dir$(printf %02d $i); mkdir -p $d; j=0; while [ $j -lt 100 ]; do echo "x = $i$j" > $d/f$(printf %02d $i)$(printf %02d $j).py; j=$((j+1)); done; i=$((i+1)); done; echo done' >> "$OUT/gen.log" 2>&1
 CNT=$(adb shell 'find /sdcard/Documents/kp5k -type f | wc -l' | tr -d '\r '); echo "generated files: $CNT" >> "$OUT/results.md"
-adb shell am force-stop com.google.android.documentsui; fresh clear; storage_grant >/dev/null; fresh
+adb shell am force-stop com.google.android.documentsui; fresh clear; fresh
 T0=$(now_ms); cshift o; sleep 4; tapt k_a '^Documents$'; tapt k_b '^kp5k$'; tapt k_c 'USE THIS FOLDER|Use this folder'; tapt k_d '^ALLOW$|^Allow$'
 FIRST=0; for i in $(seq 1 40); do texts k_tree >/dev/null; grep -qE 'dir[0-9][0-9]' "$OUT/k_tree.xml" && { FIRST=$(( $(now_ms)-T0 )); break; }; done
 shot 400-5k-tree-first; echo "first tree rows visible after ${FIRST} ms (incl. picker taps)" >> "$OUT/results.md"
