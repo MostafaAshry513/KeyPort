@@ -47,6 +47,7 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 # older than the request, retries DUMP_ATTEMPTS times, and on failure prints nothing, leaves $OUT/NAME.xml empty, and
 # names why in dump_reason. A caller that ignores its exit status gets an empty file, never a stale one.
 . "$(dirname "${BASH_SOURCE[0]}")/lib/dump.inc.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/lib/count.inc.sh"   # a read that failed is not a 0: dev_count/xml_count leave the variable empty and name the file
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 # A ROW THAT COULD NOT READ ITS SCREEN HAS NO READING OF THE FEATURE. Every count in this script comes from a dump taken in a
 # command substitution, so the failure cannot travel back in a variable; lib/dump.inc.sh writes the last dump's outcome to
@@ -1496,8 +1497,14 @@ key enter; sleep 5; shot 96c-rgrep-open; texts s96c >/dev/null; RS=$(status s96c
 
 # The status line alone was not evidence: the editor was already on line 3 of crlfl.txt, so "Ln 3," was true before the
 # keystroke and the row passed while the palette had never opened. The opened document has to be named.
-GT=$(grep -c 'greptarget.txt' "$OUT/s96c.xml" || true)
+# THE COUNT NAMES ITS DUMP WHEN IT CANNOT BE TAKEN. s96c.xml is the screen after Enter on the grep row, which is the only
+# thing that can say whether the tab opened; a dump that failed used to arrive here as 0 nodes and read as "no tab".
+GTNOSIG=""; xml_count GT 'greptarget.txt' "$OUT/s96c.xml" || GTNOSIG="$COUNT_WHY"
+if [ -n "$GTNOSIG" ]; then
+  resn F09-GREP-ROW "selecting the grep row opens the server file at that line" 0 "$GTNOSIG; that dump is the screen after Enter on the grep row, so the opened tab was never read (status '$RS' was, and it does not name a file)"
+else
 res F09-GREP-ROW "selecting the grep row opens the server file at that line (greptarget.txt tab nodes ${GT:-0}, status '$RS', expect Ln 3)" $([ "${GT:-0}" -ge 1 ] && case "$RS" in "Ln 3,"*) echo 1;; *) echo 0;; esac || echo 0) "see 96c-rgrep-open.png"
+fi
 
 # F09-FROM-TREE: the same chord, from the state the app itself leaves you in. Alt+E opens the server folder and moves the
 # focus into the tree (toggleRemoteTree ends with goFocus(Focus.TREE)), so this is the very next keystroke a user makes
@@ -1505,11 +1512,15 @@ res F09-GREP-ROW "selecting the grep row opens the server file at that line (gre
 # The tree has to be CLOSED before the keystroke below, so that the Alt+E that opens it is the one that moves the focus
 # into it; a tree that was already on screen would leave the focus in the editor and this row would pass on the editor
 # path, which is the path that already worked.
-for _i in 1 2 3; do texts s96t >/dev/null; TR=$(grep -c 'SFTP' "$OUT/s96t.xml" || true); [ "${TR:-0}" -eq 0 ] && break; alt e; sleep 3; done
-alt e; sleep 4; texts s96t >/dev/null; TR=$(grep -c 'SFTP' "$OUT/s96t.xml" || true); SR0=$(status s96t)
-alt g; sleep 3; texts s96t2 >/dev/null; PG=$(grep -c 'Search in Files\|grep\|Type, Enter to search\|rgrep' "$OUT/s96t2.xml" || true)
+TR=0; for _i in 1 2 3; do texts s96t >/dev/null; xml_count TR 'SFTP' "$OUT/s96t.xml" || { sleep 2; continue; }; [ "$TR" -eq 0 ] && break; alt e; sleep 3; done
+TRNOSIG=""; alt e; sleep 4; texts s96t >/dev/null; xml_count TR 'SFTP' "$OUT/s96t.xml" || TRNOSIG="$COUNT_WHY"; SR0=$(status s96t)
+PGNOSIG=""; alt g; sleep 3; texts s96t2 >/dev/null; xml_count PG 'Search in Files|grep|Type, Enter to search|rgrep' "$OUT/s96t2.xml" || PGNOSIG="$COUNT_WHY"
 key esc; sleep 2; texts s96t3 >/dev/null; SR1=$(status s96t3); adb shell input tap 400 600; sleep 1
+if [ -n "$PGNOSIG" ] || [ -n "$TRNOSIG" ]; then
+  resn F09-FROM-TREE "Alt+G opens the server grep palette from the tree that Alt+E just opened" 0 "${PGNOSIG:-$TRNOSIG}; s96t2.xml is the screen after Alt+G from the tree and s96t.xml the tree the chord was pressed in, so the palette (or the tree) was never read"
+else
 res F09-FROM-TREE "Alt+G opens the server grep palette from the tree that Alt+E just opened (server tree nodes ${TR:-0})" $([ "${PG:-0}" -gt 0 ] && echo 1 || echo 0) "palette nodes after Alt+G from the tree: ${PG:-0}; server tree nodes before the keystroke: ${TR:-0}; see s96t2 dump"
+fi
 # The chord firing is half of what a user feels. The other half is getting back: a palette opened from the tree must
 # return the caret to the editor it was in, not leave the keyboard in the tree. openPalette sets
 # palReturn = if (focus == Focus.TERMINAL) Focus.TERMINAL else Focus.EDITOR, so this is the assertion that would red if
@@ -1583,7 +1594,7 @@ while [ "$ATT" -lt 3 ]; do
   shot "81-problems-$ATT"; texts "s81-$ATT" >/dev/null
   [ -s "$OUT/s81-$ATT.xml" ] || { sleep 4; continue; }
   grep -q 'No problems' "$OUT/s81-$ATT.xml" && PANEL=1
-  P=$(grep -cE 'text="[EW] [0-9]+:[0-9]+' "$OUT/s81-$ATT.xml" || true)
+  P=0; xml_count P 'text="[EW] [0-9]+:[0-9]+' "$OUT/s81-$ATT.xml" || continue   # a dump that did not land is an attempt, not a panel with no rows
   [ "${P:-0}" -gt 0 ] && { PANEL=1; break; }
   sleep 4
 done
@@ -1669,10 +1680,12 @@ dl fmt.py 'x=1\ny  =  2\n'; saf_open fmt.py 4; adb shell input tap 400 700; slee
 # product bytes - a row that flips on unchanged bytes is worse than a red one. The formatter is in-process and the
 # emulator's speed is not a property of the product, so the observation gets a deadline instead of one look, and the
 # unformatted source has to be on screen before the keystroke or the row was never looking at the file it names.
-texts s87pre >/dev/null; FB=$(grep -c 'x=1' "$OUT/s87pre.xml" || true)
+texts s87pre >/dev/null; FBNOSIG=""; xml_count FB 'x=1' "$OUT/s87pre.xml" || FBNOSIG="$COUNT_WHY"
 adb shell input keycombination $ALT $SHIFT 34
-FM=0; for _i in $(seq 1 12); do sleep 2; texts s87 >/dev/null; FM=$(grep -c 'x = 1' "$OUT/s87.xml" || true); [ "${FM:-0}" -gt 0 ] && break; done; shot 87-format
-if [ "${FB:-0}" -lt 1 ]; then
+FM=0; for _i in $(seq 1 12); do sleep 2; texts s87 >/dev/null; xml_count FM 'x = 1' "$OUT/s87.xml" || continue; [ "${FM:-0}" -gt 0 ] && break; done; shot 87-format
+if [ -n "$FBNOSIG" ]; then
+  resn F14-FORMAT "Alt+Shift+F formats x=1 to x = 1 (in-process formatter)" "$FBNOSIG; s87pre.xml is the screen the keystroke was aimed at, so whether the source was on screen was never read"
+elif [ "${FB:-0}" -lt 1 ]; then
   resn F14-FORMAT "Alt+Shift+F formats x=1 to x = 1 (in-process formatter)" "the fmt.py source was not on screen before the keystroke (x=1 nodes ${FB:-0} in s87pre), so the formatter was not exercised"
 else
   res F14-FORMAT "Alt+Shift+F formats x=1 to x = 1 (in-process formatter)" $([ "${FM:-0}" -gt 0 ] && echo 1 || echo 0) "formatted nodes: ${FM:-0}; the unformatted source was on screen before the keystroke: ${FB:-0}; waited up to 24s"
@@ -1777,9 +1790,11 @@ saf_open f.py 4; adb shell input tap 400 700; sleep 1; texts s91cpre >/dev/null
 # an outline entry ("Function <name>"), not merely contain the word, because the buffer node behind the palette holds
 # it too and a plain count passes with the outline closed.
 OSYM=$(grep -oE 'def [A-Za-z_][A-Za-z0-9_]*' "$OUT/s91cpre.xml" 2>/dev/null | head -1 | awk '{print $2}')
-OFP=$(grep -c 'f\.py' "$OUT/s91cpre.xml" 2>/dev/null || true)
+OFPNOSIG=""; xml_count OFP 'f\.py' "$OUT/s91cpre.xml" || OFPNOSIG="$COUNT_WHY"
 adb shell input keycombination $ALT 43; sleep 3; shot 91c-outline; texts s91d >/dev/null
-if [ -z "${OSYM:-}" ] || [ "${OFP:-0}" -eq 0 ]; then
+if [ -n "$OFPNOSIG" ]; then
+  resn F18-OUTLINE "Alt+O lists the outline: a symbol of f.py's buffer appears as an outline entry" "$OFPNOSIG; s91cpre.xml is the buffer before the chord, so the symbol the outline should list was never read"
+elif [ -z "${OSYM:-}" ] || [ "${OFP:-0}" -eq 0 ]; then
   resn F18-OUTLINE "Alt+O lists the outline: a symbol of f.py's buffer appears as an outline entry" "no f.py tab or no 'def' in the buffer before the chord (s91cpre: f.py nodes ${OFP:-0}, symbol '${OSYM:-none}'), so the outline had no symbol of its to list"
 else
   OL=$(texts s91d | grep -c -E "Function.*\b$OSYM\b")
@@ -2177,15 +2192,15 @@ fresh; adb shell input tap 400 600; sleep 1; for i in 1 2 3 4 5 6 7 8; do ctrl n
 # happened, and the two rows below reported the tab strip as broken. Dump the screen the tap will land on, open the
 # sidebar once if the tree is closed, and say NO-SIGNAL when the tree does not show the file at all.
 TREE_ROW=0
-for _t in 1 2; do texts tp_a >/dev/null; TREE_ROW=$(grep -c 'text="p5.py"' "$OUT/tp_a.xml" 2>/dev/null || true); [ "${TREE_ROW:-0}" -ge 1 ] && break; ctrl b; sleep 2; done
+TREE_ROW=0; TRWHY=""; for _t in 1 2; do texts tp_a >/dev/null; xml_count TREE_ROW 'text="p5.py"' "$OUT/tp_a.xml" || { TREE_ROW=0; TRWHY="$COUNT_WHY"; }; [ "${TREE_ROW:-0}" -ge 1 ] && break; ctrl b; sleep 2; done
 if [ ! -s "$OUT/tp_a.xml" ] || [ "${TREE_ROW:-0}" -lt 1 ]; then
   # ONE ROW PER ID, WHATEVER THE PATH. These two ids used to be emitted twice when the project was not open as well:
   # once by the folder gate and once here, with two different reasons in the same run, so a reader counting rows got a
   # population that matched no script (run 48192680555: 115 emissions, 113 unique ids). The gate's diagnosis is folded
   # into the single row instead of being written as a row of its own.
   FW=$(folder_why)
-  resn TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap and the tab strip was not measured$([ -n "$FW" ] && printf '; the project never opened either - %s' "$FW"); see 105-many-tabs.png"
-  resn TREE "touch on a tree file row opens it" "the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap$([ -n "$FW" ] && printf '; the project never opened either - %s' "$FW"); see 105-many-tabs.png"
+  resn TABS-NINTH "tab strip: opening p5.py as the 9th+ tab shows its tab" "${TRWHY:+$TRWHY; }the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap and the tab strip was not measured$([ -n "$FW" ] && printf '; the project never opened either - %s' "$FW"); see 105-many-tabs.png"
+  resn TREE "touch on a tree file row opens it" "${TRWHY:+$TRWHY; }the tree does not show p5.py (nodes ${TREE_ROW:-0} in tp_a), so there was no row to tap$([ -n "$FW" ] && printf '; the project never opened either - %s' "$FW"); see 105-many-tabs.png"
 else
 tapt tp_a '^ *p5.py$'; sleep 3; sleep 1; shot 106-p5-tab; texts s106 >/dev/null; P5=$(grep -c "p5.py" $OUT/s106.xml || true); PY=$(grep -c "Python" $OUT/s106.xml || true)
 # THE TAB IS A NODE IN THE STRIP, AND THE TREE IS GONE BY THEN. Tapping a tree row closes the drawer, so the dump after the

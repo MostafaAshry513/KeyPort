@@ -173,8 +173,8 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   if [ "$FCHORD" != EDITOR ]; then tapup; FCHORD=$(dpadfocus); fi
   tapup; goto 3; rights 18
   texts source-before > "$OUT/source-text.txt"
-  SRC=$(grep -cE 'text="(● )?KpR12Main\.kt"' "$OUT/source-before.xml" || true)
-  TARGET0=$(grep -cE 'text="(● )?KpR12Target\.kt"' "$OUT/source-before.xml" || true)
+  KTNOSIG=""; xml_count SRC 'text="(● )?KpR12Main\.kt"' "$OUT/source-before.xml" || KTNOSIG="$COUNT_WHY"
+  xml_count TARGET0 'text="(● )?KpR12Target\.kt"' "$OUT/source-before.xml" || KTNOSIG="${KTNOSIG:-$COUNT_WHY}"
   REMOTE=$(status_remote source-before); STAT=$(status_line_text source-before)
   if [ "$REMOTE" != 1 ]; then
     # THE TAB HAS TO BE A REMOTE DOCUMENT, AND THE APP SAYS SO ITSELF. hasLspFor (MainActivity.kt) needs doc.remote != null
@@ -191,7 +191,7 @@ printf "fun main() {\n    val broken: Int = \"kp-r12-type-error\"\n    val total
   DEF=0; DL=''; DH=0
   for i in $(seq 1 18); do
     texts definition > /dev/null
-    DH=$(grep -cE 'text="(● )?KpR12Target\.kt"' "$OUT/definition.xml" || true)
+    DH=0; xml_count DH 'text="(● )?KpR12Target\.kt"' "$OUT/definition.xml" || { sleep 2; continue; }   # a dump that did not land is an attempt, not a tab that did not open
     DL=$(grep -oE 'Ln [0-9]+, Col [0-9]+' "$OUT/definition.xml" | head -1 | sed -E 's/Ln ([0-9]+),.*/\1/')
     if [ "$DH" -ge 1 ] && [ "$DL" = 1 ]; then DEF=1; break; fi
     sleep 2
