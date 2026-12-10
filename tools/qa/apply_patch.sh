@@ -222,6 +222,48 @@ if [ "$fail" = 1 ]; then
   exit 1
 fi
 
+# EVERY PATH THE PATCH TOUCHES HAS TO REACH THE COMMIT, AND THAT IS CHECKED RATHER THAN REMEMBERED. `git add -A` stages
+# tracked files and the untracked files that are not ignored, so a patch that creates a path under an ignored directory
+# lands as callers with no definition behind them - and so does any landing that stages a subset instead. 114 adds
+# tools/qa/lib/count.inc.sh as a new file; committed with `git commit -a` it left four commits whose rows source a library
+# that is not in the tree, and every one of those rows would have died at runtime with an error that says nothing about
+# the patch. The check below refuses the landing before anything is committed, so the next patch that creates a file
+# cannot repeat it.
+# THE OTHER SIDE OF THE SAME GUARD: A CALL WITH NO DEFINITION BEHIND IT. A patch can add a call to a helper that the
+# file neither defines nor sources, and that does not red a row - bash prints "command not found", the row is never
+# written, and the run looks shorter instead of wrong. 114b wired xml_count into r12_kotlin_rows.sh without sourcing
+# lib/count.inc.sh, which would have cost R12-KT-PRE its row and read R12-KT-DEF as a false red through 18 attempts.
+# helper_defs_check.py already states this rule, so the landing runs it on the patched tree and on the base tree and
+# refuses any defect the patch adds. The tree carries one already (fold_mc_rows.sh's resn), and refusing on that would
+# block every landing rather than the patch in front of it, so the comparison is against the base rather than against
+# empty.
+base_tree=$(mktemp -d)
+git archive "$base" | tar -x -C "$base_tree" || { rollback; echo "apply_patch: REFUSED - could not read the base tree $base to compare helper definitions; rolled back" >&2; exit 1; }
+defects() { python3 tools/qa/helper_defs_check.py --scripts tools/qa 2>/dev/null | grep ' calls ' | sort; }
+before=$(mktemp); after=$(mktemp)
+( cd "$base_tree" && defects ) > "$before"
+defects > "$after"
+new_defects=$(comm -13 "$before" "$after")
+rm -rf "$base_tree"
+if [ -n "$new_defects" ]; then
+  rollback
+  echo "apply_patch: REFUSED - this patch adds a call with no definition in the file or in anything it sources; rolled back to $base" >&2
+  echo "$new_defects" | sed 's/^/apply_patch:   /' >&2
+  exit 1
+fi
+echo "apply_patch: helper_defs_check adds no undefined call against $base"
+
+missing=""
+for p in $paths; do
+  git ls-files --error-unmatch "$p" >/dev/null 2>&1 || missing="$missing $p"
+done
+if [ -n "$missing" ]; then
+  rollback
+  echo "apply_patch: REFUSED - the patch touches these paths and they are not in the index after it applied:$missing" >&2
+  echo "apply_patch: a path git does not track (ignored, or outside the tree) would commit the patch's callers without the file; rolled back to $base" >&2
+  exit 1
+fi
+
 git add -A
 if git diff --cached --quiet; then
   rollback
@@ -242,6 +284,10 @@ GIT_AUTHOR_NAME="$author" GIT_AUTHOR_EMAIL="$email" GIT_AUTHOR_DATE="$date" \
 GIT_COMMITTER_NAME="Mostafa Ashry" GIT_COMMITTER_EMAIL="MostafaAshry513@users.noreply.github.com" \
   git commit -q -F "$full" || { echo "apply_patch: commit failed" >&2; exit 1; }
 
+for p in $paths; do
+  git cat-file -e "HEAD:$p" 2>/dev/null || { echo "apply_patch: REFUSED - $p is not in the commit just made" >&2; exit 1; }
+done
+echo "apply_patch: every one of the $(echo "$paths" | wc -l | tr -d ' ') path(s) this patch touches is in the commit"
 echo "apply_patch: landed $(git rev-parse --short HEAD) - $subject"
 echo "apply_patch: author $(git log -1 --format='%an <%ae>') | committer $(git log -1 --format='%cn <%ce>')"
 echo "apply_patch: regenerated ROW_INDEX, the doc coordinate blocks and the QA_MATRIX counts from this tree"
