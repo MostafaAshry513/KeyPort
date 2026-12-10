@@ -253,6 +253,11 @@ if [ -n "$new_defects" ]; then
 fi
 echo "apply_patch: helper_defs_check adds no undefined call against $base"
 
+git add -A
+# THE CHECK FOLLOWS THE STAGING STEP, NOT THE APPLY. A newly created path is in the working tree after git apply and not in
+# the index until it is staged, so checking before "git add -A" refused every patch that adds a file - the first version
+# of this guard refused 116b, which adds tools/qa/lib/rows.inc.sh, for exactly that reason. After staging, a path the
+# patch touches that is still not in the index is one git will not commit: ignored, or outside the tree.
 missing=""
 for p in $paths; do
   git ls-files --error-unmatch "$p" >/dev/null 2>&1 || missing="$missing $p"
@@ -263,8 +268,6 @@ if [ -n "$missing" ]; then
   echo "apply_patch: a path git does not track (ignored, or outside the tree) would commit the patch's callers without the file; rolled back to $base" >&2
   exit 1
 fi
-
-git add -A
 if git diff --cached --quiet; then
   rollback
   echo "apply_patch: nothing to land - this tree already carries the patch" >&2
