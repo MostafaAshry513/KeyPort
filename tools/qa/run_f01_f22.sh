@@ -2276,7 +2276,7 @@ elif [ -z "$SPID" ]; then
   SAMPLE_WHY="the app's pid was not resolved after the restart, so no dump could be aimed at the stream"
 fi
 # stdbuf -oL: monkey's event lines have to reach the file as they happen, because the sampler now counts them
-stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
+stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$OUT/monkey-seed.txt" 2>&1 &
 MKPID=$!
 if [ -z "$SAMPLE_WHY" ]; then
   T0=$(date +%s); TOTALS=$(( MONKEY_EVENTS * MONKEY_THROTTLE / 1000 )); SDEAD=$(( TOTALS + 300 ))
@@ -2288,6 +2288,20 @@ if [ -z "$SAMPLE_WHY" ]; then
   inj() { local c; c=$(grep -c -E '^: |Sending ' "$OUT/monkey-seed.txt" 2>/dev/null); echo "${c:-0}"; }
   slog "start: pid $SPID on the device, DEVROOT $DEVROOT, host monkey pid ${MKPID:-none}; $MONKEY_EVENTS events at ${MONKEY_THROTTLE}ms would be ${TOTALS}s if the throttle held; points at event $(( MONKEY_EVENTS / 5 )) $(( MONKEY_EVENTS * 2 / 5 )) $(( MONKEY_EVENTS * 3 / 5 )) $(( MONKEY_EVENTS * 4 / 5 )), counted from monkey's own event lines as the stream advances"
   LASTINJ=0; LASTCHG=$(date +%s)
+  # THE COUNTER HAS TO BE PROVED TO MOVE BEFORE A POINT WAITS ON IT. Merge solo 48476017168 counted 0 event lines on a
+  # stream that injected all 1000 events: monkey prints its per-event lines only with -v, and that pass did not have it,
+  # so inj() read 0 for the whole replay, point 1 broke out with "the stream ended first" and the sampler took no dump
+  # at all. A gate that cannot move is not a gate, so the first 20 s decide whether this row can count events here: if
+  # nothing arrives, the row says the counter never moved instead of spending the stream on a point it cannot reach.
+  for w in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [ "$(inj)" -gt 0 ] && break
+    grep -q 'Events injected' "$OUT/monkey-seed.txt" 2>/dev/null && break
+    sleep 1
+  done
+  if [ "$(inj)" -eq 0 ]; then
+    SAMPLE_WHY="monkey emitted no per-event lines, so the sampler's event counter could not move and no point was taken ($(wc -l < "$OUT/monkey-seed.txt" 2>/dev/null | tr -d ' ') line(s) in monkey-seed.txt, none matching 'Sending '; the sampled pass runs monkey -v for exactly this reason)"
+  fi
+  if [ -z "$SAMPLE_WHY" ]; then
   for n in 1 2 3 4; do
     # One sample per fifth of the events, so the four land across the stream instead of in a burst. The count is what the
     # stream has actually done: monkey's event lines, not the throttle's promise.
@@ -2339,6 +2353,7 @@ if [ -z "$SAMPLE_WHY" ]; then
       "${wrote:-no 'Wrote stack traces to' line in the window}" "${top1:-not read}" "${KRC:-?}" "${PRC:-?}" \
       "$(ls "$OUT/anr-sample$n" 2>/dev/null | wc -l | tr -d ' ')" >> "$SAMPLE_LOG"
   done
+  fi
   slog "end: $SAMPLES dump(s) at $SAMPLE_PTS of 4 points"
 fi
 wait $MKPID 2>/dev/null || true
@@ -2386,7 +2401,7 @@ ANRROW=1
 if [ -n "$SAMPLE_WHY" ]; then
   resn ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" "$SAMPLE_WHY (seed ${SEEDS:-$ANR_SEED}, ${INJS:-0} of $MONKEY_EVENTS events injected)"
 else
-  res ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" 1 "the sampler took $SAMPLES dumps of pid $SPID at $SAMPLE_PTS points across the second, sampled pass (${INJS:-0} of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}), after an unperturbed pass that raised ${ANR_C:-0} ANR(s) of this app (anr-sample*/ and top-sample*.txt in the arm directory, per-point log in anr-sample-log.txt); last main frame: ${SAMPLE_LAST_MAIN:-not read}; busiest thread at the last point: ${SAMPLE_TOP:-not read}; each dump stops the world, so this stream's timing is not an unperturbed replay's"
+  res ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" 1 "the sampler took $SAMPLES dumps of pid $SPID at $SAMPLE_PTS points across the second, sampled pass, run with monkey -v so its event lines exist (${INJS:-0} of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}), after an unperturbed pass that raised ${ANR_C:-0} ANR(s) of this app (anr-sample*/ and top-sample*.txt in the arm directory, per-point log in anr-sample-log.txt); last main frame: ${SAMPLE_LAST_MAIN:-not read}; busiest thread at the last point: ${SAMPLE_TOP:-not read}; each dump stops the world, so this stream's timing is not an unperturbed replay's"
 fi
 ANRROW=0
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
