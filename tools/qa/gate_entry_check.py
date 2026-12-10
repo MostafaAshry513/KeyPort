@@ -167,6 +167,54 @@ def row_ids_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
     return row_ids_digest(r.stdout.decode("utf-8", "replace"))
 
 
+def sources_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
+    """[(path, blob sha)] for the script and every file it sources at one commit, sorted by path, or None.
+
+    WHY IT IS A FIELD. script_sha256 pins one file. run_f01_f22.sh sources eleven lib/*.inc.sh files and qa_touch.sh
+    sources four, so the bytes a row ran are the script plus its closure, and the closure can change under a script
+    whose own hash never moves: patch 123 moved edready and col out of qa_features.sh into lib/ready.inc.sh while every
+    caller kept its hash. None of the twelve certified scripts sources that file, so no entry was void - but nothing in
+    the file could have said so, and that is the gap this closes.
+
+    A MISSING FILE IS NOT A SHORT LIST. When a sourced file cannot be resolved at the commit this returns None and the
+    check refuses the entry: a closure that quietly loses a member certifies a shorter program than the one that ran.
+    """
+    def blob(path):
+        r = subprocess.run(["git", "-C", root, "rev-parse", "%s:%s" % (commit, path)],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return r.stdout.decode().strip() if r.returncode == 0 else None
+
+    def body(path):
+        r = subprocess.run(["git", "-C", root, "show", "%s:%s" % (commit, path)],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+
+    seen = {}
+
+    def walk(path, depth=0):
+        if path in seen:
+            return True
+        b = blob(path)
+        if b is None:
+            return False
+        seen[path] = b
+        for line in (body(path) or "").splitlines():
+            if re.match(r"^\s*#", line) or not re.match(r"^\s*(?:\.|source)\s", line):
+                continue
+            for f in re.findall(r"([A-Za-z0-9_./-]+\.(?:sh|inc\.sh))", line):
+                q = os.path.normpath(os.path.join(os.path.dirname(path), f.lstrip("/")))
+                if depth < 4 and not walk(q, depth + 1):
+                    return False
+        return True
+
+    return sorted(seen.items()) if walk("%s/%s" % (prefix, script)) else None
+
+
+def sources_hash(pairs):
+    """One hash over the closure: "path blob" per file, in the list's own sorted order, so it is stable."""
+    return hashlib.sha256("".join("%s %s\n" % (p, b) for p, b in pairs).encode("utf-8")).hexdigest()
+
+
 def load_entries(path):
     if not os.path.exists(path):
         return None, "gate entry: %s does not exist, so no gate member has an entry" % path
@@ -182,9 +230,10 @@ def load_entries(path):
 
 
 def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, product_at=None,
-          legacy=LEGACY_GATE_BASIS, digest_at=None):
+          legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None):
     at_commit = at_commit or hash_at_commit
     digest_at = digest_at or row_ids_at_commit
+    sources_at = sources_at or sources_at_commit
     scripts = gate_scripts(workflow)
     entries, err = load_entries(path)
     if err:
@@ -220,7 +269,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
             continue
         # A PASSED ENTRY: every field has to hold, and the row's own text is the evidence, not the run's colour.
         for field in ("passing_run", "build_run", "run_commit", "date", "basis", "row", "script_sha256",
-                     "product_tree"):
+                     "product_tree", "sources", "sources_sha256"):
             if not e.get(field):
                 problems.append("%s has no %s, so its pass cannot be traced to a row on a build" % (s, field))
         if e.get("row") and e["row"] != "PASS":
@@ -326,6 +375,39 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if pt and ran_tree and str(pt) != ran_tree:
             problems.append("%s records product tree %s but app/ at run_commit %s is %s: the row was measured against "
                             "different product bytes" % (s, str(pt)[:12], str(commit)[:12], ran_tree[:12]))
+        # WHAT ACTUALLY RAN IS THE SCRIPT AND EVERYTHING IT SOURCES. The list is the claim; the hash over it is what the
+        # check can compare, and it is compared against the closure at run_commit so a later tree cannot satisfy it.
+        src = e.get("sources")
+        if src is not None and not isinstance(src, list):
+            problems.append("%s records sources as %r, which is not a list of {path, blob}" % (s, src))
+        elif src:
+            pairs = []
+            bad = None
+            for item in src:
+                if not isinstance(item, dict) or not item.get("path") or not item.get("blob"):
+                    bad = item
+                    break
+                pairs.append((item["path"], item["blob"]))
+            if bad is not None:
+                problems.append("%s has a sources member that is not {path, blob}: %r" % (s, bad))
+            else:
+                if not any(p.endswith("/" + s) for p, _b in pairs):
+                    problems.append("%s's sources list does not contain %s itself" % (s, s))
+                if e.get("sources_sha256") and sources_hash(pairs) != e.get("sources_sha256"):
+                    problems.append("%s records sources_sha256 %s but its own sources list hashes to %s: the list and "
+                                    "the hash disagree about what ran"
+                                    % (s, str(e.get("sources_sha256"))[:12], sources_hash(pairs)[:12]))
+                ran_src = sources_at(commit, s) if commit else None
+                if commit and ran_src is None:
+                    problems.append("%s records a sources list but its closure cannot be resolved at run_commit %s - a "
+                                    "file it sources is not there, so the entry cannot say what ran"
+                                    % (s, str(commit)[:12]))
+                elif ran_src is not None and e.get("sources_sha256") and \
+                        sources_hash(ran_src) != e.get("sources_sha256"):
+                    problems.append("%s records sources_sha256 %s but the closure at run_commit %s hashes to %s: the "
+                                    "files it certifies are not the files that ran"
+                                    % (s, str(e.get("sources_sha256"))[:12], str(commit)[:12],
+                                       sources_hash(ran_src)[:12]))
     missing = [s for s in scripts if s not in by_script]
     stale = [s for s in by_script if s not in scripts]
     for s in missing:
@@ -404,10 +486,20 @@ def self_test():
     def product_at(commit):
         return trees.get(str(commit))
 
+    # The closure each fixture script carries. c1 resolves it; cgone2 is a commit where a sourced file is not there, so
+    # the closure cannot be resolved and the entry must be refused rather than pass with a short list.
+    def src_of(script):
+        return [("tools/qa/%s" % script, "d" * 40)]
+
+    def sources_at(commit, script):
+        return None if str(commit) == "cgone2" else src_of(script)
+
     def entry(script, **kw):
         base = {"script": script, "passing_run": 1, "build_run": 2, "run_commit": "c1", "date": "2026-12-08",
                 "basis": "solo", "solo_jobs": 1, "row": "PASS", "script_sha256": sha[script],
-                "product_tree": trees["c1"]}
+                "product_tree": trees["c1"],
+                "sources": [{"path": q, "blob": b} for q, b in src_of(script)],
+                "sources_sha256": sources_hash(src_of(script))}
         base.update(kw)
         return base
 
@@ -488,6 +580,24 @@ def self_test():
         ("gate-same-rows no digest", write("gsr_nodigest.json", [gsr(row_ids_sha256=None), entry("b_rows.sh")]),
          {}, 1),
         ("gate-same-rows no rows summary", write("gsr_norows.json", [gsr(rows=None), entry("b_rows.sh")]), {}, 1),
+        # WHAT RAN IS THE SCRIPT AND ITS CLOSURE. An entry that omits the list, one whose hash disagrees with its own
+        # list, one whose list leaves the script out, and one whose closure cannot be resolved at run_commit.
+        ("no sources", write("nosrc.json", [entry("a_rows.sh", sources=None, sources_sha256=None),
+                                            entry("b_rows.sh")]), {}, 1),
+        ("sources hash disagrees", write("srcbad.json", [entry("a_rows.sh", sources_sha256="0" * 64),
+                                                         entry("b_rows.sh")]), {}, 1),
+        ("sources list without the script",
+         write("srcnoself.json", [entry("a_rows.sh", sources=[{"path": "tools/qa/lib/x.inc.sh", "blob": "e" * 40}],
+                                       sources_sha256=sources_hash([("tools/qa/lib/x.inc.sh", "e" * 40)])),
+                                  entry("b_rows.sh")]), {}, 1),
+        ("closure cannot be resolved", write("srcgone.json", [entry("a_rows.sh", run_commit="cgone2"),
+                                                              entry("b_rows.sh")]), {}, 1),
+        # The closure at run_commit is what the hash has to match: an entry whose list is well formed and internally
+        # consistent but names files the run did not have is refused.
+        ("sources are not the run's",
+         write("srcwrong.json", [entry("a_rows.sh", sources=[{"path": "tools/qa/a_rows.sh", "blob": "f" * 40}],
+                                       sources_sha256=sources_hash([("tools/qa/a_rows.sh", "f" * 40)])),
+                                 entry("b_rows.sh")]), {}, 1),
     ]
     # Cases where exactly one of the two gate scripts is the accused one, so the header must say 1 of 2 and not 2 of 2.
     ACCUSED_ONE_OF_TWO = frozenset([
@@ -500,7 +610,7 @@ def self_test():
     for name, path, kw, want in cases:
         buf = io.StringIO()
         got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
-                    product_at=product_at, legacy=kw.get("legacy", LEGACY_GATE_BASIS))
+                    product_at=product_at, sources_at=sources_at, legacy=kw.get("legacy", LEGACY_GATE_BASIS))
         ok = got == want
         # THE HEADER IS PART OF THE VERDICT. A green header over a red list is what this check did until 2026-12-10:
         # "12 of 12 ... have an entry that checks out" printed above seven scripts that had never passed. So the words
