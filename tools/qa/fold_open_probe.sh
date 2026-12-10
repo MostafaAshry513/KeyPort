@@ -18,6 +18,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -64,9 +65,8 @@ adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 0.3
 adb shell am start -n $PKG/.MainActivity >/dev/null
 sleep 4
 # the grant `pm clear` revoked, read back before anything is typed
-adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1
 adb shell pm grant $PKG android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1
-AFG=$(adb shell appops get $PKG MANAGE_EXTERNAL_STORAGE 2>/dev/null | tr -d '\r' | grep -c 'MANAGE_EXTERNAL_STORAGE: allow')
+AFG=$(storage_grant | grep -c 'allow')   # put the grant and read it back in one call
 ST0=$(ST)
 
 # THE OPEN, through the palette the Welcome tab advertises. palcmd in fold_rows.sh is the same shape: the chord,
