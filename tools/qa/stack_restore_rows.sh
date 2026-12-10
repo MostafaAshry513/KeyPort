@@ -53,6 +53,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -121,7 +122,7 @@ FOREIGN=$(front_clear); [ -n "$FOREIGN" ] && adb shell am force-stop "$FOREIGN" 
 # THE GRANT, AFTER THE CLEAR AND BEFORE THE APP STARTS. `fresh clear` revokes MANAGE_EXTERNAL_STORAGE, and without it the
 # picker is answered by the app's own "Allow access to manage all files" page - the screen run 48455612919's SP14 and run
 # 48453805820's IME rows measured. The grant is put here and the app restarted so it starts with it, not after it.
-fresh clear; storage_grant >/dev/null; fresh
+fresh clear; fresh
 # THE WELCOME TAB IS DISMISSED BEFORE THE FOLDER IS PICKED. Run 48368408618 never did: the overlay swallowed the
 # folder-picker taps so sp.py never opened, and the first row's Ctrl+S went to the still-active Welcome tab and opened
 # the system Save dialog - kis.xml, kisp.xml and tis.xml are all com.google.android.documentsui with "Welcome" in the

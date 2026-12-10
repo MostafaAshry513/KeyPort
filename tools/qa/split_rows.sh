@@ -66,6 +66,7 @@ resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
 yn() { if "$@"; then echo 1; else echo 0; fi; }
 . "$(dirname "$0")/rt_mc_status_pred.sh"   # the RT-MC status-line verdict, tested in rt_mc_status_selftest.sh
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
   for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
@@ -108,7 +109,7 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 adb shell am force-stop com.google.android.documentsui
 # THE GRANT, AFTER THE CLEAR AND BEFORE THE APP STARTS. `fresh clear` revokes MANAGE_EXTERNAL_STORAGE and the picker is
 # then answered by the app's own "Allow access to manage all files" page - the screen run 48455612919's SP14 measured.
-fresh clear; storage_grant >/dev/null; fresh
+fresh clear; fresh
 # THE OPEN GATE HAS TO BE ABLE TO FAIL. It grepped openchk.xml for 'kpproj', a string that dump never holds (it is the
 # editor screen, not the picker), so three tries always ran out and the script fell through to rows that assumed a
 # document was open. It now reads the app's own state, and a failure is said once and carried by every row below.
