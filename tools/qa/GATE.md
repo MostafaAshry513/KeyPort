@@ -479,12 +479,12 @@ nothing, and it was the reason the two columns disagreed in the first place.
 - F12-REMOTE-CRLF: run_f01_f22.sh:1475
 - F12-REMOTE-END: run_f01_f22.sh:1465
 - F12-REMOTE-TYPE: run_f01_f22.sh:1471
-- F19-WIN1252: run_f01_f22.sh:1781
+- F19-WIN1252: run_f01_f22.sh:1798
 - GIT-WRAP-PERF: split_rows.sh:282, split_rows.sh:284
 - PY4: python_lsp_rows.sh:502
 - PY6: python_lsp_rows.sh:532
 - PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:146, python_lsp_selftest.sh:150
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:424, restore_enc_rows.sh:429, restore_enc_rows.sh:435, restore_enc_rows.sh:438, restore_enc_rows.sh:457, restore_enc_rows.sh:460, restore_enc_rows.sh:463, restore_enc_rows.sh:466, restore_enc_rows.sh:490, restore_enc_rows.sh:494, restore_enc_rows.sh:496
-- R09-REPLACE: run_f01_f22.sh:2109
+- R09-REPLACE: run_f01_f22.sh:2126
 - W14-REGRESSION: gate_walk.sh:267
 <!-- END ROW COORDINATES -->
