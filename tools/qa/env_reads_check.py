@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Every environment variable a check reads is mapped where that check runs.
+
+WHY THIS EXISTS
+    132 made gate_entry_check.py read a new input - each entry's results artifact, fetched from the run - and nothing
+    put the credential that read needs into the job that runs the check. From 499516d the gate reds every entry in 26
+    seconds with "no GITHUB_TOKEN or GH_TOKEN here" and dies before it spends an emulator. The self-test could not see
+    it: a self-test runs where its author runs it, with that environment, and the gate step runs where the workflow puts
+    it. A change to what a check reads is a change to the check's environment, and that is a change to test where the
+    check actually runs.
+
+WHAT IT DOES
+    Takes every python script a workflow invokes with `python3`, collects the environment variables that script reads
+    without a fallback, and requires each one to be reachable from the step that invokes it: the step's own env, its
+    job's env, the workflow's env, or a name written to $GITHUB_ENV by an earlier step of the same job. Anything else is
+    a defect naming the variable, the script, the step and the job.
+
+WHAT IT ACCEPTS, AND WHY EACH IS NAMED HERE RATHER THAN INFERRED
+    - PROVIDED_BY_ACTIONS: set by the runner for every step, so a workflow has nothing to map. GITHUB_TOKEN is
+      deliberately NOT among them: it is not in the environment unless a step maps it, and forgetting that mapping is
+      the defect this check exists for.
+    - ALTERNATIVES: a script that takes whichever of a group it finds needs one of them mapped, not all of them.
+    - DECLARED_OPTIONAL: a read the workflow must NOT satisfy, with the reason written beside it.
+    A read with a fallback (`os.environ.get("X", default)`) is not a requirement, and a variable the script assigns
+    itself is not one either; both are accepted silently because neither can break a step.
+
+WHAT IT DOES NOT DO
+    It does not follow a script's control flow: a read inside a branch this workflow never takes still counts, which is
+    why the two declarations above exist. It does not read shell scripts, whose environment and whose reads are a
+    different problem.
+
+WHAT IT WOULD NOT HAVE CAUGHT, AND THE RULE THAT DOES
+    Every gate failure in one night lived inside one HTTP call: no token in the step, an artifact name inferred from the
+    kind of run instead of read from the run, and an archive redirect that answered 401 because the credential followed
+    it. None of those is an environment-mapping problem, so this check is silent on all three and was green on every
+    tree that carried them. What catches that class is not a static check: a check that goes and fetches something is
+    proved by a run, and only by a run. Read this one as the guard on the mapping, and read every fetching check's
+    evidence as "proved against a stub" until a dispatch says otherwise.
+
+USAGE
+    tools/qa/env_reads_check.py                lint every .github/workflows/*.yml
+    tools/qa/env_reads_check.py FILE...        lint the named workflows
+    tools/qa/env_reads_check.py --self-test    prove it reds on each defect it claims to catch
+
+    Exit 0 clean, 1 on any defect, 2 on a self-test failure. Needs PyYAML, like wf_lint.py; without it this check says
+    so and exits 1 rather than reporting a clean tree it never read.
+"""
+import ast
+import glob
+import os
+import re
+import sys
+
+try:
+    import yaml
+except ImportError:  # the tools box has no PyYAML; CI and the workspace box do
+    yaml = None
+
+WORKFLOW_GLOB = os.path.join(".github", "workflows", "*.yml")
+WORKFLOW_GLOB_YAML = os.path.join(".github", "workflows", "*.yaml")
+
+# Set by the runner for every step. Kept as an explicit list rather than a GITHUB_* prefix, because GITHUB_TOKEN
+# matches that prefix and is the one variable that is not there unless a step maps it.
+PROVIDED_BY_ACTIONS = frozenset([
+    "CI", "HOME", "PATH", "TMPDIR",
+    "GITHUB_ACTOR", "GITHUB_API_URL", "GITHUB_BASE_REF", "GITHUB_ENV", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH",
+    "GITHUB_HEAD_REF", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_REF", "GITHUB_REF_NAME", "GITHUB_REPOSITORY",
+    "GITHUB_RUN_ID", "GITHUB_RUN_NUMBER", "GITHUB_SERVER_URL", "GITHUB_SHA", "GITHUB_STEP_SUMMARY", "GITHUB_WORKSPACE",
+    "RUNNER_ARCH", "RUNNER_NAME", "RUNNER_OS", "RUNNER_TEMP", "RUNNER_TOOL_CACHE", "RUNNER_WORKSPACE",
+])
+
+# One mapping satisfies a read of any member. gate_entry_check.py takes whichever it finds:
+# `os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")`.
+ALTERNATIVES = (
+    ("GITHUB_TOKEN", "GH_TOKEN"),
+)
+
+# (script, variable) -> why the workflow must not map it. Every entry is printed when it is relied on.
+DECLARED_OPTIONAL = {
+    ("ledger_collect.py", "SABOTAGE"): (
+        "a switch for the collector's own redcheck, compared against '1'; a workflow that set it would turn a real "
+        "collection run into a deliberate failure"),
+}
+
+
+def _literal(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _is_environ(node):
+    return isinstance(node, ast.Attribute) and node.attr == "environ"
+
+
+def env_reads(path):
+    """(required, optional, blind) for one python file.
+
+    required maps each variable read without a fallback to the line that reads it; optional holds the ones read with
+    one; blind lists the reads whose variable cannot be decided from the source.
+    """
+    try:
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError) as e:
+        return None, None, ["cannot be parsed (%s)" % e]
+
+    required, optional, blind, self_set = {}, set(), [], set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Subscript) and _is_environ(target.value):
+                    k = _literal(target.slice)
+                    if k:
+                        self_set.add(k)
+        if isinstance(node, ast.Call):
+            f = node.func
+            if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Attribute) and f.value.attr == "environ":
+                if f.attr == "setdefault" and node.args:
+                    k = _literal(node.args[0])
+                    if k:
+                        self_set.add(k)
+                elif f.attr == "update" and node.args and isinstance(node.args[0], ast.Dict):
+                    for kk in node.args[0].keys:
+                        k = _literal(kk)
+                        if k:
+                            self_set.add(k)
+                elif f.attr in ("items", "keys", "values"):
+                    blind.append("iterates os.environ at line %d" % node.lineno)
+            if isinstance(f, ast.Attribute) and f.attr == "putenv" and isinstance(f.value, ast.Name) \
+                    and f.value.id == "os" and node.args:
+                k = _literal(node.args[0])
+                if k:
+                    self_set.add(k)
+            getter = (isinstance(f, ast.Attribute) and f.attr == "get" and _is_environ(f.value)) or \
+                     (isinstance(f, ast.Attribute) and f.attr == "getenv" and isinstance(f.value, ast.Name)
+                      and f.value.id == "os")
+            if getter:
+                if not node.args:
+                    blind.append("reads the environment with no key at line %d" % node.lineno)
+                else:
+                    k = _literal(node.args[0])
+                    if k is None:
+                        blind.append("reads the environment through a key it computes, at line %d" % node.lineno)
+                    elif len(node.args) > 1:
+                        optional.add(k)
+                    else:
+                        required.setdefault(k, node.lineno)
+        if isinstance(node, ast.Subscript) and _is_environ(node.value) and isinstance(node.ctx, ast.Load):
+            k = _literal(node.slice)
+            if k is None:
+                blind.append("reads the environment through a key it computes, at line %d" % node.lineno)
+            else:
+                required.setdefault(k, node.lineno)
+    for k in self_set:
+        required.pop(k, None)
+    return required, optional, blind
+
+
+def invoked_python(run):
+    return re.findall(r"python3\s+(?:\./)?([\w./-]+\.py)", run or "")
+
+
+def gh_env_writes(run):
+    return set(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=[^\n]*>>\s*\"?\$GITHUB_ENV\"?", run or ""))
+
+
+def resolve_script(token, root="."):
+    if "/" in token:
+        p = os.path.join(root, token)
+        return p if os.path.exists(p) else None
+    p = os.path.join(root, "tools", "qa", token)
+    return p if os.path.exists(p) else None
+
+
+def check_workflow(path, root=".", out=sys.stdout):
+    """(problems, notes) for one workflow file."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = yaml.safe_load(f.read())
+    except (OSError, yaml.YAMLError) as e:
+        return ["%s: cannot be read as YAML (%s)" % (path, e)], []
+    if not isinstance(doc, dict):
+        return ["%s: is not a workflow document" % path], []
+
+    problems, notes = [], []
+    base = set((doc.get("env") or {}).keys())
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        job_env = set((job.get("env") or {}).keys())
+        written = set()
+        reported_groups = set()
+        for step in job.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            run = step.get("run") or ""
+            step_name = step.get("name") or "(unnamed step)"
+            reachable = base | job_env | set((step.get("env") or {}).keys()) | written
+            for token in invoked_python(run):
+                script = resolve_script(token, root)
+                if script is None:
+                    problems.append("%s: job %s, step %r invokes %s, which is not in tools/qa"
+                                    % (path, job_name, step_name, token))
+                    continue
+                required, _optional, blind = env_reads(script)
+                if required is None:
+                    problems.append("%s: job %s runs %s, which %s" % (path, job_name, script, "; ".join(blind)))
+                    continue
+                for b in blind:
+                    problems.append("%s: %s %s, so whether the step that runs it satisfies that read cannot be "
+                                    "decided here" % (path, os.path.basename(script), b))
+                for var in sorted(required):
+                    if var in PROVIDED_BY_ACTIONS or var in reachable:
+                        continue
+                    group = next((g for g in ALTERNATIVES if var in g), None)
+                    if group is not None:
+                        hit = sorted(set(group) & reachable)
+                        if hit:
+                            notes.append("%s: %s reads %s, satisfied by the %s mapped in job %s"
+                                         % (path, os.path.basename(script), var, hit[0], job_name))
+                            continue
+                        # One line per group per step: the second member of the group is the same defect.
+                        if (job_name, step_name, os.path.basename(script), group) in reported_groups:
+                            continue
+                        reported_groups.add((job_name, step_name, os.path.basename(script), group))
+                        neither = " nor ".join(group)
+                        problems.append("%s: job %s, step %r runs %s, which reads %s, and neither %s is mapped there"
+                                        % (path, job_name, step_name, os.path.basename(script), var, neither))
+                        continue
+                    declared = DECLARED_OPTIONAL.get((os.path.basename(script), var))
+                    if declared:
+                        notes.append("%s: %s reads %s, declared optional here: %s"
+                                     % (path, os.path.basename(script), var, declared))
+                        continue
+                    problems.append("%s: job %s, step %r runs %s, which reads %s, and nothing maps it there (the "
+                                    "step's env, its job's env, the workflow's env and $GITHUB_ENV were all checked)"
+                                    % (path, job_name, step_name, os.path.basename(script), var))
+            written |= gh_env_writes(run)
+    # A step that invokes the same script twice (its self-test, then the check) is one requirement, not two.
+    return list(dict.fromkeys(problems)), list(dict.fromkeys(notes))
+
+
+# ---------------------------------------------------------------- self-test
+
+_SELF_TEST_CASES = []
+
+
+def _case(name, workflow, script, want_problems, want_substrings, want_notes=0, script_name="probe.py"):
+    _SELF_TEST_CASES.append((name, workflow, script, want_problems, want_substrings, want_notes, script_name))
+
+
+def _wf(steps, job_env=None, wf_env=None):
+    import json
+    lines = ["name: t", "on: workflow_dispatch"]
+    if wf_env:
+        lines.append("env:")
+        lines.append("  %s: x" % wf_env)
+    lines.append("jobs:")
+    lines.append("  a:")
+    lines.append("    runs-on: ubuntu-latest")
+    if job_env:
+        lines.append("    env:")
+        lines.append("      %s: x" % job_env)
+    lines.append("    steps:")
+    for i, (name, run, env) in enumerate(steps):
+        lines.append("      - name: %s" % json.dumps(name))
+        if env:
+            lines.append("        env:")
+            lines.append("          %s: x" % env)
+        lines.append("        run: |")
+        for ln in run.split("\n"):
+            lines.append("          " + ln)
+    return "\n".join(lines) + "\n"
+
+
+_READS_TOKEN = 'import os\nT = os.environ.get("GITHUB_TOKEN")\n'
+_RUN = "python3 tools/qa/probe.py"
+
+_case("mapped in the step", _wf([("check", _RUN, "GITHUB_TOKEN")]), _READS_TOKEN, 0, [])
+_case("mapped in the job", _wf([("check", _RUN, None)], job_env="GITHUB_TOKEN"), _READS_TOKEN, 0, [])
+_case("mapped in the workflow", _wf([("check", _RUN, None)], wf_env="GITHUB_TOKEN"), _READS_TOKEN, 0, [])
+_case("written to GITHUB_ENV by an earlier step",
+      _wf([("setup", 'echo "GITHUB_TOKEN=x" >> "$GITHUB_ENV"', None), ("check", _RUN, None)]),
+      _READS_TOKEN, 0, [])
+_case("nothing maps it", _wf([("check", _RUN, None)]), _READS_TOKEN, 1,
+      ["reads GITHUB_TOKEN", "probe.py", "neither GITHUB_TOKEN nor GH_TOKEN is mapped there"])
+_case("mapped in another step of the same job only",
+      _wf([("first", _RUN, "GITHUB_TOKEN"), ("second", _RUN, None)]), _READS_TOKEN, 1, ["step 'second'"])
+_case("read with a fallback", _wf([("check", _RUN, None)]),
+      'import os\nT = os.environ.get("GITHUB_TOKEN", "")\n', 0, [])
+_case("assigned by the script itself", _wf([("check", _RUN, None)]),
+      'import os\nos.environ["SELF"] = "1"\nT = os.environ["SELF"]\n', 0, [])
+_case("GITHUB_TOKEN is not provided by the runner", _wf([("check", _RUN, None)]), _READS_TOKEN, 1,
+      ["GITHUB_TOKEN"])
+_case("GITHUB_REPOSITORY is provided by the runner", _wf([("check", _RUN, None)]),
+      'import os\nR = os.environ["GITHUB_REPOSITORY"]\n', 0, [])
+_case("GH_TOKEN satisfied by the GITHUB_TOKEN mapping", _wf([("check", _RUN, "GITHUB_TOKEN")]),
+      'import os\nT = os.environ.get("GH_TOKEN")\n', 0, [], want_notes=1)
+_case("GH_TOKEN with neither mapped", _wf([("check", _RUN, None)]),
+      'import os\nT = os.environ.get("GH_TOKEN")\n', 1, ["reads GH_TOKEN", "neither GITHUB_TOKEN nor GH_TOKEN"])
+_case("a computed key", _wf([("check", _RUN, None)]),
+      'import os\nk = "GITHUB_" + "TOKEN"\nT = os.environ.get(k)\n', 1, ["through a key it computes"])
+_case("iterating the environment", _wf([("check", _RUN, None)]),
+      'import os\nfor k in os.environ.items():\n    pass\n', 1, ["iterates os.environ"])
+_case("a declared optional read", _wf([("check", "python3 tools/qa/ledger_collect.py", None)]),
+      'import os\nS = os.environ.get("SABOTAGE")\n', 0, [], want_notes=1, script_name="ledger_collect.py")
+_case("a script that is not there", _wf([("check", "python3 tools/qa/missing.py", None)]), _READS_TOKEN, 1,
+      ["is not in tools/qa"])
+
+
+def self_test(out=sys.stdout):
+    import tempfile
+    if yaml is None:
+        print("env_reads_check self-test: PyYAML is not installed, so the fixtures cannot be parsed", file=out)
+        return 2
+    failed = 0
+    for name, workflow, script, want_problems, want_subs, want_notes, script_name in _SELF_TEST_CASES:
+        tmp = tempfile.mkdtemp(prefix="envreads-")
+        try:
+            os.makedirs(os.path.join(tmp, ".github", "workflows"))
+            os.makedirs(os.path.join(tmp, "tools", "qa"))
+            with open(os.path.join(tmp, "tools", "qa", script_name), "w", encoding="utf-8") as f:
+                f.write(script)
+            with open(os.path.join(tmp, ".github", "workflows", "w.yml"), "w", encoding="utf-8") as f:
+                f.write(workflow)
+            problems, notes = check_workflow(os.path.join(tmp, ".github", "workflows", "w.yml"), root=tmp, out=out)
+        finally:
+            import shutil
+            shutil.rmtree(tmp, ignore_errors=True)
+        blob = " | ".join(problems)
+        ok = len(problems) == want_problems and all(s in blob for s in want_subs) and len(notes) >= want_notes
+        print("%-58s %s (%d problem(s), want %d)" % (name[:58], "ok" if ok else "WRONG", len(problems),
+                                                      want_problems), file=out)
+        if not ok:
+            failed += 1
+            for p in problems:
+                print("    %s" % p, file=out)
+    print("env_reads_check self-test: %d of %d cases as expected" % (len(_SELF_TEST_CASES) - failed,
+                                                                     len(_SELF_TEST_CASES)), file=out)
+    return 0 if failed == 0 else 2
+
+
+def main(argv):
+    if "--self-test" in argv:
+        return self_test()
+    if yaml is None:
+        print("env reads: PyYAML is not installed, so no workflow could be read and nothing was checked",
+              file=sys.stderr)
+        return 1
+    paths = [a for a in argv[1:] if not a.startswith("-")]
+    if not paths:
+        paths = sorted(glob.glob(WORKFLOW_GLOB) + glob.glob(WORKFLOW_GLOB_YAML))
+    if not paths:
+        print("env reads: no workflow files here, so nothing was checked", file=sys.stderr)
+        return 1
+    bad = 0
+    for path in paths:
+        problems, notes = check_workflow(path)
+        for n in notes:
+            print("note: %s" % n)
+        for p in problems:
+            print("DEFECT: %s" % p)
+        bad += len(problems)
+    print("env reads: %d workflow(s) read, %d defect(s)" % (len(paths), bad))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
