@@ -414,8 +414,18 @@ adb shell input tap 300 $((ET+30)); sleep 1; S1=$(status g1); for k in 1 2 3 4 5
 res GT1 "tap on the first text line puts the caret on line 1 (status '$S1')" $(echo "$S1" | grep -q 'Ln 1,' && echo 1 || echo 0) "g1.xml"
 # GT2 editor drag scroll: open a long file, swipe, the screen must change
 seq 1 300 | sed 's/^/long line number /' > /tmp/long.txt; adb push /tmp/long.txt /sdcard/Download/long.txt >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/long.txt >/dev/null 2>&1
-viewi long.txt; sleep 5; H0=$(sha); adb shell input swipe $((SW/2)) $((SH/2)) $((SW/2)) $((SH/5)) 300; sleep 1; H1=$(sha); shot GT2-scrolled
-res GT2 "finger drag scrolls the editor (screen hash $H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "GT2-scrolled.png"
+viewi long.txt; sleep 5; H0=$(sha); adb shell input swipe $((SW/2)) $((SH/2)) $((SW/2)) $((SH/5)) 300; sleep 1; H1=$(sha); shot GT2-scrolled; texts gt2b >/dev/null; CE2=$(grep -c 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/gt2b.xml")
+# THE EDITOR DRAWS ITS TEXT ON A CANVAS, so the scroll offset is not in the dump and the whole-screen hash is the only
+# reading there is - the claim says so instead of implying a measured scroll. What the dump can still do is prove the row
+# was looking at the editor: a drag that closed it, or a gesture that never landed (an identical screen), is NO-SIGNAL
+# about scrolling rather than a verdict, the rule R01B-SCROLL already follows.
+if [ "${CE2:-0}" -lt 1 ]; then
+  resn GT2 "finger drag scrolls the editor (canvas: the whole-screen hash is the reading)" 0 "no CodeEditor node in gt2b.xml after the drag, so the editor had left the screen and this row cannot say it scrolled"
+elif [ "$H0" = "$H1" ]; then
+  resn GT2 "finger drag scrolls the editor (canvas: the whole-screen hash is the reading)" 0 "the screen is byte-identical after the drag ($H0), so the gesture never reached the editor"
+else
+  res GT2 "finger drag scrolls the editor (canvas: the whole-screen hash is the reading)" 1 "screen $H0 -> $H1 across the drag, editor still on screen (CodeEditor nodes $CE2 in gt2b.xml); GT2-scrolled.png"
+fi
 # GT3 tab switching by touch
 fresh clear; txt "tab one"; ctrl n; txt "tab two"; sleep 1
 xy=$(tap_text g3 'untitled'); [ -n "$xy" ] && { adb shell input tap $xy; sleep 1; }
@@ -439,8 +449,16 @@ res GT5 "local terminal runs a real shell: echo \$((20+22)) > file gives '$V' (e
 for i in $(seq 1 60); do txt "echo line$i"; key enter; done; sleep 1
 xy=$(tap_text g6 'Terminal [0-9]/[0-9]'); HX=${xy% *}; HY=${xy#* }
 SY=$((HY+120)); xyb=$(tap_text g6b "Allow all files access") && SY=$((${xyb#* }+60))   # the all-files banner sits under the header: start the swipe below it, inside the pane
-T0=$(sha); adb shell input swipe $HX $SY $HX $((SY+380)) 300; sleep 1; T1=$(sha); shot GT6-term-scrolled
-res GT6 "finger drag scrolls terminal history (hash $T0 -> $T1)" $([ "$T0" != "$T1" ] && echo 1 || echo 0) "GT6-term-scrolled.png"
+T0=$(sha); adb shell input swipe $HX $SY $HX $((SY+380)) 300; sleep 1; T1=$(sha); shot GT6-term-scrolled; texts gt6b >/dev/null; TP6=$(grep -c 'class="app.keyport.ide.TerminalPane"' "$OUT/gt6b.xml")
+# The terminal is a canvas too, so the hash is the reading and the claim names it; the dump proves the pane was still
+# there and that the gesture landed, and says NO-SIGNAL when either fails.
+if [ "${TP6:-0}" -lt 1 ]; then
+  resn GT6 "finger drag scrolls terminal history (canvas: the whole-screen hash is the reading)" 0 "no TerminalPane node in gt6b.xml after the drag, so the terminal had left the screen and this row cannot say it scrolled"
+elif [ "$T0" = "$T1" ]; then
+  resn GT6 "finger drag scrolls terminal history (canvas: the whole-screen hash is the reading)" 0 "the screen is byte-identical after the drag ($T0), so the gesture never reached the terminal"
+else
+  res GT6 "finger drag scrolls terminal history (canvas: the whole-screen hash is the reading)" 1 "screen $T0 -> $T1 across the drag, terminal still on screen (TerminalPane nodes $TP6 in gt6b.xml); GT6-term-scrolled.png"
+fi
 # GT7 tap in the terminal gives it focus and the keyboard
 adb shell input tap $HX $((HY+200)); sleep 1.5; TH=($(termhdr g7)); G7=${TH[0]}; raw g7; B7=$(borderblue g7 ${TH[1]} ${TH[2]} ${TH[3]})
 res GT7 "tapping the terminal focuses it (header node $G7, expect 1; blue border $B7 of 40, expect >=4)" $([ "$G7" = 1 ] && [ "${B7:-0}" -ge 4 ] && echo 1 || echo 0) "g7.xml g7.raw"

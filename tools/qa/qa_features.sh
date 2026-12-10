@@ -64,6 +64,10 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
+resn() { # id feature why : the row could not reach its subject, so it judges nothing. Never a PASS, never a FAIL.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
+}
 pal() { cshift p; sleep 1.2; txt "$1"; sleep 0.8; key enter; sleep 1.5; }          # run a command through the command palette
 ln()  { status "$1" | sed -E 's/Ln ([0-9]+).*/\1/'; }
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
@@ -151,8 +155,18 @@ adb shell input swipe 100 900 950 900 300; sleep 1; adb shell input swipe 100 90
 uc=$(rtl_band RT-scroll-right)
 res RT6 "Arabic file, wrap false: after scrolling back the other way past the start it still draws glyphs ($uc colours in its band, expect > 4)" $([ "${uc:-0}" -gt 4 ] && echo 1 || echo 0) "RT-scroll-right.png"
 # --- view ---
-three; H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom
-res EF09 "Zoom in (Ctrl+=) changes the screen ($H0 -> $H1)" $([ "$H0" != "$H1" ] && echo 1 || echo 0) "EF09-zoom.png"
+# ZOOM IS READ FROM THE APP'S OWN PREFS, NOT FROM THE SCREEN. Ctrl+= runs zoom(2f) (MainActivity.kt:440 and the
+# dispatchKeyEvent branch at :2038), and zoom() writes prefs "font" on every press (:3059-3063), so the font size the
+# chord produced is a number in shared_prefs/keyport.xml. A whole-screen hash also changes when a caret blinks or the
+# clock ticks, which is why a hash could not say the font changed. three() clears the app, and the row reads its own
+# baseline after the fixture rather than assuming the default.
+FONT() { adb shell run-as $PKG cat shared_prefs/keyport.xml 2>/dev/null | grep -o 'name="font" value="[0-9.]*"' | grep -o '[0-9.]*' | tail -1; }
+three; F0=$(FONT); H0=$(sha); ctrl equals; ctrl equals; sleep 1; H1=$(sha); shot EF09-zoom; F1=$(FONT)
+if [ -z "$F0" ] || [ -z "$F1" ]; then
+  resn EF09 "Zoom in (Ctrl+= x2) raises the editor font size by 4 in the app's own prefs" "shared_prefs/keyport.xml carried no font value before ('${F0:-none}') or after ('${F1:-none}') the chord, so this row cannot say the font changed"
+else
+  res EF09 "Zoom in (Ctrl+= x2) raises the editor font size by 4 in the app's own prefs" $(awk -v a="$F0" -v b="$F1" 'BEGIN{print (b==a+4)?1:0}') "prefs font ${F0} -> ${F1} across two presses of Ctrl+= (zoom(2f) writes it, MainActivity.kt:3059); screen ${H0} -> ${H1} as the second reading (EF09-zoom.png)"
+fi
 H0=$(sha); alt z; sleep 1; H1=$(sha)
 shot EF10-wrap
 resm EF10 "Toggle word wrap (Alt+Z): the wrap layout itself is a screenshot judgement ($H0 -> $H1; a crash already reds this row through the emitter)" 1 "EF10-wrap.png"
