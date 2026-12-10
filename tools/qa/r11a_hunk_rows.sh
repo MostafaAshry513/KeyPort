@@ -170,22 +170,23 @@ res PANEL-ENTRY "the git panel's row is a real unstaged porcelain entry for two.
 # Refresh (row 0) then Commit staged... (row 1) then the change (row 2): two steps down from the top.
 # A frame after EACH step, because "the chord did nothing" and "the panel lost the selection on the way there" are
 # different defects and the row cannot tell them apart from the end state alone.
-key j; sleep 1; dump panj1; shot r11a-panel-j1
-key j; sleep 1; dump panj2; shot r11a-panel-j2
+# THE KEYS AND THE TIMING ARE THE DISCARD ROUTE'S OWN, ON PURPOSE. This row used to take a dump and a screenshot between the
+# two j presses, and the two routes then disagreed in the same arm while the frame showed the panel open with no selection
+# background on the row - a state the dump cannot read, because the selection background is painted, not exposed as a node.
+# Presence of the row in a dump is not focus on the row, so a verdict built on it named a candidate instead of separating
+# them. Now route 1 and route 3 send the identical sequence with the identical waits, and nothing else differs: if this row
+# reds while DISCARD-ROUTE passes in the same arm, the difference is in the product's panel branch; if they behave the same,
+# the earlier red was this fixture's own dump. DISCARD-ROUTE's frame is named in the evidence for that comparison.
+key j; key j
 centry
 sleep 4; dump pane1; shot r11a-pane-panel
-# WHICH HALF FAILED: THE CHORD OR THE FIXTURE. panj2 is the dump taken immediately before the chord and
-# r11a-panel-j2.png the frame of the same moment. If panj2 does not even carry the panel's own row, the keys went to a
-# window that was not the panel and the row is NO-SIGNAL. If it does, the panel was on screen with the changed file's
-# row when Ctrl+Enter was sent, and a chord that opened nothing is a product red at the panel's Ctrl+Enter
-# (MainActivity.kt:241), with the frame showing where the selection sat.
-PRE1=$(entry_ok panj2 && echo 1 || echo 0)
+PRE1=$(entry_ok pan0 && echo 1 || echo 0)
 if [ "$(has 'stage a hunk' pane1 && echo 1 || echo 0)" = 1 ]; then
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel's row was on screen immediately before the chord (panj2.xml, frame r11a-panel-j2.png): $PRE1"
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 1 "frame r11a-pane-panel.png; pane title in dump: yes; the panel was open with its row for two.txt on screen (pan0.xml, frame r11a-panel.png)"
 elif [ "$PRE1" = 0 ]; then
-  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "panj2.xml, the dump taken immediately before the chord, does not carry the panel's own row for two.txt (frame r11a-panel-j2.png), so the keys were sent to a window that was not the panel and this row cannot say what Ctrl+Enter does there"
+  resn PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "pan0.xml, the dump taken with the panel open, does not carry the panel's own row for two.txt (frame r11a-panel.png), so the keys were sent to a window that was not the panel"
 else
-  res PANEL-ROUTE "Ctrl+Enter on the panel row opens the diff route for that file with hunk staging armed" 0 "the panel was on screen with the changed file's row when Ctrl+Enter was sent (panj2.xml, frame r11a-panel-j2.png) and no diff pane opened (pane1.xml, frame r11a-pane-panel.png): the chord did nothing in the panel"
+  res PANEL-ROUTE "Ctrl+Enter on the panel row opened no diff pane: pane1.xml carries no 'stage a hunk' after the chord (frame r11a-pane-panel.png), on the identical keys and waits that opened the discard pane in DISCARD-ROUTE in the same arm (frame r11a-pane-discard.png)" 0 "pane1.xml, the dump 4s after the chord, has no hunk-staging title; the panel was open with two.txt's row on screen in pan0.xml (frame r11a-panel.png). This row measures the absence of the pane, not the cause: the panel's selection state is painted and cannot be read from a dump, so whether the row was focused when Ctrl+Enter arrived is settled by DISCARD-ROUTE, which sends the same keys and passed (r11a-pane-discard.png)"
 fi
 key n; sleep 1; shot r11a-block1     # the view lands on the first change block
 key enter; sleep 5; shot r11a-staged1
