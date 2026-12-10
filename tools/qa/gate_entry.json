@@ -14,6 +14,10 @@
       "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
       "sources": [
         {
+          "path": "tools/qa/bracket_rows.sh",
+          "blob": "58d4aca9463c35c9402ec9be01107ad8e3aebfe2"
+        },
+        {
           "path": "tools/qa/gate_walk.sh",
           "blob": "ed37e955e34aa47242d1309818406734ca3a53b2"
         },
@@ -24,9 +28,21 @@
         {
           "path": "tools/qa/lib/welcome.sh",
           "blob": "647de124703bfab2721450def072c652cd8e1914"
+        },
+        {
+          "path": "tools/qa/pal_rail_rows.sh",
+          "blob": "97d63c2342d4cb54830f4843166e59ffd01e5085"
+        },
+        {
+          "path": "tools/qa/pty_rows.sh",
+          "blob": "abc68a3f2befd8a9be8ce22d93c14f79426ada91"
+        },
+        {
+          "path": "tools/qa/tablet_rows.sh",
+          "blob": "125c0dc8f39dfccfdb89200f7b27306260042735"
         }
       ],
-      "sources_sha256": "08a045eebcf30d24ef51d6b8907cb864ed157c66fbab07d7cc01edd94a2dc65c"
+      "sources_sha256": "0bc1837ea3f279effa4f9ed86972678dff7c72ab4edda7e45d8cad8515378487"
     },
     {
       "script": "gap_rows.sh",
@@ -288,6 +304,10 @@
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         },
         {
+          "path": "tools/qa/menubar_seen.py",
+          "blob": "01c6a1be1cf55c4d3036abe29359466028cd5f7f"
+        },
+        {
           "path": "tools/qa/qa_touch.sh",
           "blob": "d86e40a9b6f3a6931c2db2c1592e65cad38b2d32"
         },
@@ -300,7 +320,7 @@
           "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
         }
       ],
-      "sources_sha256": "3c83ddfcdf5bae281c10597dcdbbcb5a410ffe2f972550e4bde681c648bf790b"
+      "sources_sha256": "8d4a94047fcc5fc7e5947bb9c7350568f60c97e0de5db7f5accc0ae49a6d9811"
     },
     {
       "script": "ime_overlay_rows.sh",
