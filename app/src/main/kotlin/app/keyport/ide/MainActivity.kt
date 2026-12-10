@@ -443,7 +443,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         Cmd("Edit: Redo", "Ctrl+Shift+Z") { editor?.redo() },
         Cmd("Edit: Cut", "Ctrl+X") { editor?.cutText() },
         Cmd("Edit: Copy", "Ctrl+C") { editor?.copyText() },
-        Cmd("Edit: Paste", "Ctrl+V") { editor?.pasteText() },
+        Cmd("Edit: Paste", "Ctrl+V") { pasteIntoEditor(clipboardText()) },
         Cmd("Edit: Select All", "Ctrl+A") { editor?.selectAll() },
         Cmd("Edit: Copy Line Up", "Shift+Alt+Up") { editOp { EditOps.duplicateUp(it) } },
         Cmd("Edit: Insert Line Below", "Ctrl+Enter") { editOp { EditOps.insertLine(it, true) } },
@@ -474,7 +474,7 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         "find.open" to { openFind(false) }, "find.replace" to { openFind(true) },
         "search.project" to { openPalette(PalMode.SEARCH) }, "run.start" to { runCurrentFile() }, "debug.toggleBreakpoint" to { toggleBreakpoint() }, "debug.start" to { debugCurrentFile() }, "debug.next" to { pdbKey("n") }, "debug.step" to { pdbKey("s") }, "debug.return" to { pdbKey("r") }, "debug.continue" to { pdbKey("c") }, "debug.quit" to { pdbKey("q") }, "run.rerun" to { rerunLast() }, "task.run" to { showTasks() }, "task.edit" to { openTasksFile() }, "terminal.errors" to { showTerminalErrors() }, "search.replaceInFiles" to { startReplace(false) }, "search.undoReplace" to { undoReplace() }, "remote.replaceInFiles" to { startReplace(true) }, "goto.line" to { gotoText = ""; focus = Focus.GOTO },
         "edit.undo" to { editor?.undo() }, "edit.redo" to { editor?.redo() },
-        "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { editor?.pasteText() },
+        "edit.cut" to { editor?.cutText() }, "edit.copy" to { editor?.copyText() }, "edit.paste" to { pasteIntoEditor(clipboardText()) },
         "edit.selectAll" to { editor?.selectAll() },
         "edit.selectNext" to { (editor as? KpEditor)?.addNextOccurrence() },
         "edit.addNextOccurrence" to { (editor as? KpEditor)?.addNextOccurrence() },
@@ -797,6 +797,15 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
     private var caseSens by mutableStateOf(false)
     private var useRegex by mutableStateOf(false)
     private var findInfo by mutableStateOf("")
+    /**
+     * A search over a document this large costs the whole buffer per keystroke: the searcher copies it, enumerates
+     * every match, and openJump copies it again for a regex pass, all on the main thread. On the 12 MB viewer (a
+     * 1 MB read-only window of 400,000 lines) one keystroke in the find bar produced an ANR - input dispatching
+     * timed out after 5000 ms on KeyEvent SPACE (run 48225957126). Above this size a search stops at [findMatchCap]
+     * matches and the bar prints the count as a floor, "1/2000+".
+     */
+    private val largeFindChars = 262_144
+    private val findMatchCap = 2_000
     private var gotoText by mutableStateOf("")
     /** The whole go-to-line field is selected (Ctrl+A). */
     private var gotoSelected by mutableStateOf(false)
@@ -1439,7 +1448,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         ed.onTouched = { if (focus == Focus.TERMINAL || focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR }
         ed.onTapped = {
             if (focus == Focus.TREE || focus == Focus.PANEL) focus = Focus.EDITOR
-            if (focus == Focus.EDITOR && !(ed.tag as? Doc)?.readOnly.let { it == true })
+            // NO DOCUMENT, NO KEYBOARD. A tap on a doc-less editor used to raise the IME even though there was no input
+            // connection behind it, and the IME then took the next Ctrl+V with it: run 48431351208 closed the last tab,
+            // tapped the editor, pressed Ctrl+V and the app never saw the chord (strip empty, buffer empty, the IME
+            // shown 0.3 s before the key). The chord has to reach dispatchKeyEvent for a paste with no tab to work.
+            val d = docs.getOrNull(active)
+            if (focus == Focus.EDITOR && d != null && !d.readOnly)
                 getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.let { imm -> ed.post { imm.showSoftInput(ed, 0); keyboardUp = true } }
         }
         ed.bracketScope = { docs.getOrNull(active)?.scope }
@@ -1452,6 +1466,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             ed.breakpointProvider = { (ed.tag as? Doc)?.breakpoints ?: emptySet() }
             (ed.layout as? FoldingLayout)?.onChange = { snap -> (ed.tag as? Doc)?.setFolds(primary, snap) }
         ed.isFocusableInTouchMode = true
+        // No tab, no typing: a doc-less editor refuses input at the door and says so. It used to stay editable until the next
+        // recomposition, took the first characters of a burst, and lost them at adoption (F20DIAG, run 48340840561).
+        if (docs.isEmpty()) { ed.isEditable = false; ed.setOnKeyListener { _, _, ev -> refuseDoclessTyping(ev) } }
         ed.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
                 v.post { if (focus == Focus.EDITOR && v === editor && !v.hasFocus()) v.requestFocus() }
@@ -1474,6 +1491,16 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             if (ed === editor) { cursorText = statusText(ed); updateCrumbs(ev.left.line); scheduleSignature() }
         }
         ed.subscribeAlways(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { ev ->
+            if (ed.tag == null && ed === editor && docs.isEmpty() && OrphanText.decide(false, ed.text) == OrphanText.Act.ADOPT) ed.post {
+                if (ed.tag == null && docs.isEmpty() && ed.text.isNotEmpty()) {
+                    val t = ed.text.toString()
+                    android.util.Log.i("KeyPortLsp", "orphan: adopting ${t.length} chars typed with no tab open")
+                    val cl = ed.cursor.leftLine; val cc = ed.cursor.leftColumn
+                    docs.add(Doc(null, "untitled.txt", t).also { it.dirty = true; it.caretLine = cl; it.caretCol = cc })
+                    active = docs.size - 1
+                    editor?.tag = null
+                }
+            }
             scheduleGitMarks(ed)
             if (ev.action == io.github.rosemoe.sora.event.ContentChangeEvent.ACTION_INSERT && ev.changedText.indexOf('\u0000') >= 0) {
                 // A NUL must never reach the document (it corrupts saves). Remove it once this event is done.
@@ -1502,11 +1529,13 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             },
             update = { ed ->
             if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.post { if (focus == Focus.EDITOR && ed === editor && !ed.hasFocus()) ed.requestFocus() }
+            // A doc-less editor is emptied here, so text typed into it is adopted as a tab on its ContentChange event first (see there).
             if (doc == null && (ed.tag != null || ed.isEditable)) {
                 // No file open: an empty, read-only editor (Ctrl+N or opening a file starts a tab).
                 ed.tag = null
                 ed.setText("")
                 ed.isEditable = false
+                if (ed === editor) cursorText = ""
             }
             if (doc != null && ed.tag !== doc) {
                 ed.tag = doc
@@ -1523,6 +1552,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                     ed.post { if (ed.tag === doc && ed === editor) cursorText = "Ln ${ed.cursor.leftLine + 1}, Col ${ed.cursor.leftColumn + 1}" }
                 }
                 ed.isEditable = !doc.readOnly
+                // A read-only editor drops every keystroke without a word. On a truncated tab that silence is the whole
+                // problem: the file is cut and the user's typing disappears for a reason nothing on screen explains.
+                // The first swallowed keystroke says it (the note carries both numbers), later ones say nothing, and a
+                // writable tab never reaches this listener at all.
+                ed.setOnKeyListener { _, _, ev -> refuseTyping(doc, ev) }
                 ed.setEditorLanguage(editorLanguage(doc))
                 if (focus == Focus.EDITOR && focused) ed.requestFocus()
                 scheduleLint()
@@ -1827,12 +1861,23 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             ed.addCaretLine(k == KeyEvent.KEYCODE_DPAD_DOWN); return true
         }
         if (ctrl && !alt && !shift && k == KeyEvent.KEYCODE_D) { ed.addNextOccurrence(); return true }
+        // Ctrl+V WITH NO TAB OPEN has to be taken above the gate below. That gate is the multi-caret one (KpEditor.active
+        // is extras.isNotEmpty()), so every branch under it is unreachable in a doc-less editor - there are no carets to
+        // extend - and the paste branch down there was dead code in exactly the case it was written for. The editor
+        // refuses input at the door with no document, so Sora never sees the chord either: run 48439700658 tapped a
+        // doc-less editor (docs=0, doc=none, editable=false), pressed Ctrl+V, and the app logged nothing at all. Only the
+        // no-tab case is taken here; with a tab open the ordinary paste stays where it was.
+        if (ctrl && !alt && !shift && k == KeyEvent.KEYCODE_V && docs.isEmpty() && focus == Focus.EDITOR) {
+            val t = clipboardText()
+            if (t.isNotEmpty()) pasteIntoEditor(t)
+            return true
+        }
         if (!ed.active) return false
         if (k == KeyEvent.KEYCODE_ESCAPE) { ed.clearExtras(); return true }
         if (ctrl && !alt && k == KeyEvent.KEYCODE_V && !shift) {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
             val t = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-            if (t.isNotEmpty()) ed.paste(t)
+            if (t.isNotEmpty()) pasteIntoEditor(t)
             return true
         }
         if (ctrl || alt || event.isMetaPressed) return false
@@ -2859,6 +2904,21 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         goFocus(Focus.EDITOR)
     }
 
+    /** The cap for one search: unbounded on a normal document, bounded on a large one. */
+    private fun findLimit(ed: CodeEditor): Int = if (ed.text.length > largeFindChars) findMatchCap else Int.MAX_VALUE
+
+    /**
+     * The typing path. One search after the keystrokes settle, instead of one search, one buffer copy and one match
+     * index per keystroke: every keystroke used to cancel the previous search thread and start a new one over the
+     * whole document.
+     */
+    private fun searchSoon() {
+        handler.removeCallbacks(findSearchSoon)
+        handler.postDelayed(findSearchSoon, 120)
+    }
+
+    private val findSearchSoon = Runnable { runSearch(true) }
+
     private fun runSearch(jump: Boolean) {
         val ed = editor ?: return
         if (findText.isEmpty()) {
@@ -2869,7 +2929,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         try {
             val type = if (useRegex) EditorSearcher.SearchOptions.TYPE_REGULAR_EXPRESSION
             else EditorSearcher.SearchOptions.TYPE_NORMAL
-            ed.searcher.search(findText, EditorSearcher.SearchOptions(type, !caseSens))
+            val opts = EditorSearcher.SearchOptions(type, !caseSens)
+            opts.maxResults = findLimit(ed)
+            ed.searcher.search(findText, opts)
         } catch (e: Exception) {
             findInfo = "bad pattern"
             return
@@ -2884,6 +2946,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
 
     /** Select the first match at or after the caret, so a fresh search reads 1/n. False when it could not (Sora's own jump is used). */
     private fun openJump(ed: CodeEditor): Boolean = runCatching {
+        // On a large document this path costs a full copy of the buffer plus a regex pass over it, on the main thread,
+        // on every keystroke. The searcher has already found the matches off the main thread, so gotoNext places the
+        // caret from those instead and the copy never happens.
+        if (ed.text.length > largeFindChars || ed.searcher.isResultTruncated) return false
         val r = FindIndex.firstAtOrAfter(ed.text.toString(), findText, useRegex, !caseSens, ed.cursor.left) ?: return false
         if (ed.searcher.matchedPositionCount != r.count) return false
         val p1 = ed.text.indexer.getCharPosition(r.start); val p2 = ed.text.indexer.getCharPosition(r.end)
@@ -2896,7 +2962,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         val ed = editor ?: return
         findInfo = runCatching {
             val n = ed.searcher.matchedPositionCount
-            if (n == 0) "no matches" else "${ed.searcher.currentMatchedPositionIndex + 1}/$n"
+            // A count the finder stopped counting is a floor: "1/2000+" never reads as a total it did not compute.
+            val more = if (ed.searcher.isResultTruncated) "+" else ""
+            if (n == 0) "no matches" else "${ed.searcher.currentMatchedPositionIndex + 1}/$n$more"
         }.getOrDefault("")
     }
 
@@ -2947,18 +3015,20 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             KeyEvent.KEYCODE_C -> { setClipboard(if (inReplField) replText else findText); true }
             KeyEvent.KEYCODE_X -> {
                 setClipboard(if (inReplField) replText else findText)
-                if (inReplField) { replText = ""; replSel = false } else { findApply(findField().also { it.cut() }); runSearch(true) }
+                if (inReplField) { replText = ""; replSel = false } else { findApply(findField().also { it.cut() }); searchSoon() }
                 true
             }
             KeyEvent.KEYCODE_V -> {
                 val t = clipboardText().replace("\n", " ")
                 if (t.isNotEmpty()) {
                     if (inReplField) { replText = (if (replSel) "" else replText) + t; replSel = false }
-                    else { findApply(findField().also { it.paste(t) }); runSearch(true) }
+                    else { findApply(findField().also { it.paste(t) }); searchSoon() }
                 }
                 true
             }
-            KeyEvent.KEYCODE_F -> { replMode = false; inReplField = false; true }
+            // Ctrl+F on a bar that is already open selects the query again, as it does from the editor (and in VS Code):
+            // without it the next typing is appended to the old query ('l' + 'line of text 9000' read 'lline of text 9000').
+            KeyEvent.KEYCODE_F -> { replMode = false; inReplField = false; findApply(findField().also { it.selectAll() }); true }
             KeyEvent.KEYCODE_H -> { replMode = true; true }
             else -> false // other shortcuts (save, tabs, ...) keep working
         }
@@ -2974,12 +3044,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
                 handler.postDelayed({ refreshInfo() }, 100)
             }
             KeyEvent.KEYCODE_DEL -> {
-                if (inReplField) { replText = if (replSel) "" else TextOps.dropLastCodePoint(replText); replSel = false } else { findApply(findField().also { it.backspace() }); runSearch(true) }
+                if (inReplField) { replText = if (replSel) "" else TextOps.dropLastCodePoint(replText); replSel = false } else { findApply(findField().also { it.backspace() }); searchSoon() }
             }
             else -> if (!alt) {
                 val c = event.unicodeChar
                 if (c > 31 && c != 127) {
-                    if (inReplField) { replText = (if (replSel) "" else replText) + c.toChar(); replSel = false } else { findApply(findField().also { it.type(c.toChar()) }); runSearch(true) }
+                    if (inReplField) { replText = (if (replSel) "" else replText) + c.toChar(); replSel = false } else { findApply(findField().also { it.type(c.toChar()) }); searchSoon() }
                 }
             }
         }
@@ -3133,13 +3203,9 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         toast("Downloading...")
         Thread {
             try {
-                val (raw, size) = remoteFs.readBytes(path)
-                if (size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-                    val nm = path.substringAfterLast('/')
-                    val view = { showBigViewer(nm) { remoteFs.download(path, it) } }
-                    if (LargeOpen.looksBinary(raw)) askBinary(nm, view) else view()
-                    return@Thread
-                }
+                // The prefix, not nothing: an over-cap remote file is a truncated editor tab with its note, the same
+                // rule as the local path, and the viewer stays the destination for binary only.
+                val (raw, size) = remoteFs.readPrefix(path)
                 val pr = LargeOpen.prepare(raw, size)
                 if (pr == null) { val nm = path.substringAfterLast('/'); askBinary(nm) { showBigViewer(nm) { remoteFs.download(path, it) } }; return@Thread }
                 val text = pr.text
@@ -4445,15 +4511,49 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         return cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
     }
 
+    /**
+     * Paste lands in a tab. With no tab open the editor refuses input at the door (see the doc-less editor), so a
+     * paste used to go nowhere and say nothing: the clipboard text was dropped in silence. It becomes an untitled
+     * tab holding that text instead, the same way typed characters are adopted (see the ContentChangeEvent
+     * handler), with the caret at the end of what was pasted. Nothing pasted is lost, so no refusal note is due.
+     */
+    private fun pasteIntoEditor(text: String) {
+        if (text.isEmpty()) return
+        if (docs.isEmpty() && focus == Focus.EDITOR) {
+            val lines = text.count { it == '\n' }
+            val col = text.length - (text.lastIndexOf('\n') + 1)
+            docs.add(Doc(null, "untitled.txt", text).also { it.dirty = true; it.caretLine = lines; it.caretCol = col })
+            active = docs.size - 1
+            cursorText = "Ln ${lines + 1}, Col ${col + 1}"
+            crumbs = ""
+            editor?.tag = null
+            return
+        }
+        editor?.pasteText(text)
+    }
+
     /** The first tab of a start with nothing to restore: Welcome on every such start unless "Don't show this again" turned it off (showWelcome=false). Closing it never persists anything. */
     private fun startDoc() {
-        if (showWelcomeOn) newDoc(true)
-        // Otherwise nothing opens: an empty editor, like any editor with no files.
+        // Welcome when it is on, otherwise an empty untitled tab: an editor with no tab behind it took the first
+        // characters of typing and lost them (F20DIAG, run 48340840561), so a start never leaves it that way.
+        newDoc(showWelcomeOn)
+    }
+
+    private var doclessNoteAt = 0L
+    /** A printable key with no tab open is refused with one visible note (at most every 4 s); everything else (shortcuts, Ctrl+N) passes. */
+    private fun refuseDoclessTyping(ev: KeyEvent): Boolean {
+        if (docs.isNotEmpty() || ev.action != KeyEvent.ACTION_DOWN || ev.isCtrlPressed || ev.isAltPressed || ev.isMetaPressed) return false
+        if (ev.unicodeChar == 0 && ev.keyCode != KeyEvent.KEYCODE_ENTER && ev.keyCode != KeyEvent.KEYCODE_DEL) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - doclessNoteAt > 4000) { doclessNoteAt = now; toast("No tab is open. Press Ctrl+N for a new one.") }
+        return true
     }
 
     private fun closeWelcomeTabs() {
         var i = docs.indexOfFirst { it.isWelcome && !it.dirty }
         while (i >= 0) { if (i != active) active = i; closeActive(); i = docs.indexOfFirst { it.isWelcome && !it.dirty } }
+        // "Don't show this again" must not strand the user in a tab-less editor: the next thing they do is type.
+        if (docs.isEmpty()) newDoc(false)
     }
 
     private fun persistSettingsFile() { runCatching { settingsFile.writeText(settingsFromPrefs().toJson()) } }
@@ -4504,7 +4604,29 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         tabClosedByUser = true
         // Closing Welcome (or the last tab) leaves an empty editor: no tab is created and none comes back.
         active = active.coerceAtMost(docs.size - 1).coerceAtLeast(0)
-        if (docs.isEmpty()) { cursorText = ""; crumbs = "" }
+        if (docs.isEmpty()) {
+            cursorText = ""; crumbs = ""
+            // Refuse typing now, not at the next recomposition: until then the editor kept accepting characters with no tab behind them.
+            editor?.let {
+                it.isEditable = false
+                it.setOnKeyListener { _, _, ev -> refuseDoclessTyping(ev) }
+                // AND EMPTY IT HERE, NOT IN THE PANE UPDATE. That block empties a doc-less editor only while tag != null or
+                // isEditable is still true (:1528), and the two lines above close the very door it waits on, so whether the
+                // last document's text was wiped depended on which side of a recomposition the close landed. Run 48426146561
+                // landed the other way: strip empty, no tab behind it, and the editor still drawing 'kpPaste7'.
+                // THIS FIX HAS NO RED-FIRST CONTROL, and it is recorded as a race fix, not a proven one: the state that
+                // leaked was the paste row's in 48426146561, and the close row (F01-LASTTAB-EMPTY) passed on a build
+                // without this fix even after its last edit became a paste (run 48438030209), so no row reds on the bug
+                // this closes. The row stays because the property is real and a regression would show there.
+                if (it.tag != null || it.text.isNotEmpty()) { it.tag = null; it.setText("") }
+            }
+            // And put the keyboard down with it: an IME left up by the tab that just closed swallows the next chord
+            // (run 48431351208), and there is nothing here for it to type into. The terminal keeps its own keyboard.
+            if (focus != Focus.TERMINAL) {
+                androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+                keyboardUp = false
+            }
+        }
         editor?.tag = null // force reload of the new active doc
     }
 
@@ -4566,15 +4688,21 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         }
         Thread {
             try {
-                val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readCapped(it) }
+                // Size first, so an over-cap file is read only as far as its window: the rest is thrown away anyway.
+                val knownSize = runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }
+                // Only a known over-cap size buys the small read; with no size the cap has to stay the light cap, or a
+                // provider that hides its length would silently show one window of a file that would have fit.
+                val cap = if (knownSize != null && knownSize > LargeFileStrategy.LIGHT_MAX_BYTES) LargeOpen.VIEW_BYTES.toLong()
+                          else LargeFileStrategy.LIGHT_MAX_BYTES + 1
+                val bytes = contentResolver.openInputStream(uri)?.use { LargeOpen.readWindow(it, cap) }
                 if (bytes == null) { runOnUiThread { openFailed("The file provider returned no data.", uri, IllegalStateException("null stream")) }; return@Thread }
                 val name = displayName(uri)
-                if (bytes.size > LargeFileStrategy.LIGHT_MAX_BYTES) {
-                    val view = { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }
-                    if (LargeOpen.looksBinary(bytes)) askBinary(name, view) else view()
-                    return@Thread
-                }
-                val size = (runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } }.getOrNull()?.takeIf { it > 0 }) ?: bytes.size.toLong()
+                // A TEXT FILE OVER THE CAP BELONGS IN THE EDITOR, TRUNCATED, WITH ITS NOTE. This branch used to send
+                // anything past the cap to the big viewer and return, so LargeOpen.prepare never ran on that path: the
+                // "read-only, first 2 of N MB" note was never produced, and typing was "refused" by a surface that has
+                // no typing to refuse. The viewer is the destination for a BINARY file - which is exactly what a null
+                // from prepare below means - not for source that is merely large.
+                val size = knownSize ?: bytes.size.toLong()
                 val pr = LargeOpen.prepare(bytes, size)
                 if (pr == null) { askBinary(name) { showBigViewer(name) { f -> contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { o -> i.copyTo(o) } } ?: error("cannot read") } }; return@Thread }
                 val text = pr.text
@@ -4899,6 +5027,29 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         } ?: (uri.lastPathSegment ?: "file")
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    /**
+     * True when this keystroke was swallowed by a truncated tab, after announcing the truncation the first time.
+     *
+     * Only a tab whose note says the file is cut speaks: a read-only tab with no note has nothing to explain, and a
+     * writable tab is not read-only at all. A shortcut is not a swallowed keystroke - Ctrl+S and Ctrl+F work in a
+     * truncated tab - so only a key that would have inserted text counts, and the announcement is not spent on one.
+     */
+    private fun refuseTyping(doc: Doc, ev: android.view.KeyEvent): Boolean {
+        if (ev.action != android.view.KeyEvent.ACTION_DOWN) return false
+        if (!doc.readOnly) return false
+        val note = doc.statusNote ?: return false
+        if (ev.isCtrlPressed || ev.isAltPressed || ev.unicodeChar == 0) return false
+        // The toast is for the person at the screen; the log line is for the row that has to count the announcement,
+        // because a toast never reaches a uiautomator dump. Both are spent on the same first keystroke and on no other.
+        val refusal = LspOutcome.refuse(doc.refusalAnnounced, doc.name, doc.caretLine, doc.caretCol, note)
+        if (!doc.refusalAnnounced) {
+            doc.refusalAnnounced = true
+            toast(note)
+            if (lspLogEnabled && refusal != null) android.util.Log.i(LspOutcome.TAG, refusal)
+        }
+        return true
+    }
     /**
      * A git action the user asked for says something when it did not happen: git's own refusal, or the exception.
      * A tap that did nothing and said nothing reads exactly like a tap that worked.

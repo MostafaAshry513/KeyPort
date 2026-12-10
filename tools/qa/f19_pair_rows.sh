@@ -45,6 +45,14 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 res() { # id feature ok evidence
+  # A row that could not read its screen has no reading of the feature: dump.inc.sh records the last dump's outcome, and
+  # counting zero nodes off an empty file is not the product's answer (run 48167159951: the dumper died walking a 2 MB
+  # text node and rows reported "app not running" over a live app).
+  local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
+  if ! dump_last_ok; then
+    resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
+    dump_last_consume; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -57,7 +65,7 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
 resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
   # The app's state goes into the evidence: a NO-SIGNAL that ends with the app gone is a different finding from one that
   # ends with it running, and without the reading nobody can tell which one they are looking at.
-  local r=MANUAL a=yes; alive || { a=no; r=FAIL; }; crashed && r=FAIL
+  local r=MANUAL a=yes; if ! alive; then a=no; if dump_last_ok; then r=FAIL; else a="unknown (pidof failed while the dump was failing)"; fi; fi; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1

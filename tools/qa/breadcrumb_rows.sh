@@ -17,6 +17,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -56,6 +57,7 @@ tapt() { local xy i w; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2")
     if grep -q "isn't responding\|has stopped" "$OUT/$1.xml" 2>/dev/null; then w=$(tap_text "$1w" '^Wait$') && adb shell input tap $w; sleep 1; continue; fi
     [ -n "$xy" ] && { adb shell input tap $xy; return 0; }; sleep 0.3; done; return 1; }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 0.3
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
   adb shell am start -n $PKG/.MainActivity >/dev/null
   local anr=0 i xy
   for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && { [ "$anr" = 0 ] && return 0; break; }
@@ -93,7 +95,7 @@ adb shell mkdir -p /sdcard/Documents/kpproj
 adb push /tmp/bc_nested.md /sdcard/Documents/kpproj/nested.md >/dev/null
 adb push /tmp/bc_notes.txt /sdcard/Documents/kpproj/notes.txt >/dev/null
 adb shell am force-stop com.google.android.documentsui
-fresh clear
+fresh clear; fresh
 
 openfile() { # $1 = file name pattern; walks the picker down only as far as each pass needs
   local i xy; cshift o

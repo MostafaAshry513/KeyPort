@@ -37,6 +37,10 @@
 #   dump_to NAME     the same, without printing: for callers that only want the file
 #   dump_reason      why the last dump failed, empty after a success
 #   dump_stats       "dumps=N retries=R failures=F" for the run summary
+#   $OUT/last-dump.txt  the last dump's outcome, as outcome<TAB>name<TAB>reason. For an emitter that writes a verdict from
+#                    a count the row took in a subshell and cannot ask the caller whether the screen was read.
+#   dump_last_ok     false when that last dump failed; dump_last_name / dump_last_reason name it and say why;
+#                    dump_last_consume clears it once a row has reported it.
 #   dump_row ID      names the row the following dumps belong to. $OUT/dump-stats.txt carries one line per dump -
 #                    row=... dump=... outcome=ok|FAIL attempts=N retries=R reason=... - so a failure is attributed to the
 #                    row that broke, not to the run. Defaults to the dump's own name, which in this tree is usually the row id.
@@ -74,6 +78,29 @@ dump_stats()  { printf 'dumps=%d retries=%d failures=%d\n' "$DUMP_TOTAL" "$DUMP_
 
 dump_row() { DUMP_ROW=$1; }
 
+# THE LAST DUMP'S OUTCOME, IN A FILE. A row reads its screen through a command substitution - `n=$(texts s57 | grep -c x)` -
+# and a variable set inside that subshell never reaches the emitter that writes the verdict, so the emitter cannot ask the
+# caller whether the screen it counted was ever read. It reads this file instead. Written in dump(), the one place that
+# knows the outcome, so every caller of the helper gets it without doing anything, and a script that judges from a dump
+# can no longer turn a failed one into a verdict about the product (run 48167159951: uiautomator died walking a 2 MB text
+# node, every dump came back empty, and rows reported "app not running" and "first-line nodes 0" about a live app).
+# One line, tab-separated: outcome<TAB>dump name<TAB>reason. A caller with no OUT has no evidence and writes nothing.
+_dump_mark() { # name outcome reason
+  [ -n "${OUT:-}" ] || return 0
+  printf '%s\t%s\t%s\n' "$2" "$1" "$(printf '%s' "$3" | tr '\t\n' '  ')" > "${DUMP_LAST:-$OUT/last-dump.txt}" 2>/dev/null || true
+}
+
+# The same fact, in the shape an emitter asks for it: `dump_last_ok || resn ID WHAT "..."` reads as a sentence. No marker
+# file yet (a row that never dumped) is ok, because there is nothing to overrule.
+dump_last_ok()     { [ "$(cut -f1 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null)" != FAIL ]; }
+dump_last_name()   { cut -f2 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
+dump_last_reason() { cut -f3 "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
+# The failure belongs to the row that took the dump, so it is reported once and cleared. Without this a later row that
+# judges from a log line and takes no dump of its own inherits the previous row's failure and reads as unmeasured
+# (fix owner's review of patch 08). The direction was safe - it could only turn a PASS into NO-SIGNAL - but a row that
+# was never broken should not look it.
+dump_last_consume() { : > "${DUMP_LAST:-${OUT:-}/last-dump.txt}" 2>/dev/null; }
+
 _dump_log() { # name outcome attempts
   [ -n "${OUT:-}" ] || return 0
   local f=${DUMP_STATS:-$OUT/dump-stats.txt} why
@@ -95,7 +122,7 @@ _dump_log() { # name outcome attempts
 }
 
 dump() { # NAME [DEVICE_PATH]
-  local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg
+  local name=$1 dev=${2:-$DUMP_DEVICE_PATH} f=${OUT:-}/$1.xml attempt=0 t0 t1 msg rc=0 COMP="" t0s=$SECONDS
   local A=${DUMP_ADB:-${ADB:-adb}}
   DUMP_REASON=
   if [ -z "${OUT:-}" ]; then
@@ -112,9 +139,23 @@ dump() { # NAME [DEVICE_PATH]
     # existence check below is a freshness proof rather than a guess.
     $A shell rm -f "$dev" >/dev/null 2>&1
     t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
-    if ! msg=$($A shell uiautomator dump "$dev" 2>&1); then
-      DUMP_REASON="the dump command failed: $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+    t0s=$SECONDS
+    msg=$($A shell uiautomator dump $COMP "$dev" 2>&1); rc=$?
+    if [ "$rc" -ne 0 ]; then
+      local out; out=$(printf '%s' "$msg" | tr -d '\r' | head -1)
+      # THE REASON NAMES ITSELF. Run 48237489497 wrote "the dump command failed: " fourteen times with nothing after the
+      # colon - no exit status, no output, no attempt count - and it cost the whole R01B block: every row after it was
+      # NO-SIGNAL and the 12 MB tab never opened. The exit status and whether uiautomator said anything at all are the two
+      # facts that separate a timeout (it prints "could not get idle state") from a kill (it prints nothing).
+      DUMP_REASON="the dump command failed (exit $rc after $((SECONDS-t0s))s, attempt $attempt of $DUMP_ATTEMPTS${COMP:+, compressed}): ${out:-no output at all from uiautomator}"
       DUMP_LASTFAIL=$DUMP_REASON
+      # ASK FOR A SMALLER TREE ONCE. Empty output with a non-zero exit is what a killed uiautomator looks like, and
+      # --compressed is the same screen with the per-node attributes dropped: on the 12 MB screen that is the difference
+      # between a dump and no dump. One named attempt, not a silent retry loop.
+      if [ -z "$out" ] && [ -z "$COMP" ]; then
+        COMP="--compressed"; DUMP_REASON="$DUMP_REASON; asking again with --compressed"
+        DUMP_LASTFAIL=$DUMP_REASON; continue
+      fi
       sleep "$DUMP_SETTLE"; continue
     fi
     if ! $A shell test -s "$dev" >/dev/null 2>&1; then
@@ -142,12 +183,14 @@ dump() { # NAME [DEVICE_PATH]
       sleep "$DUMP_SETTLE"; continue
     fi
     _dump_log "$name" ok "$attempt"
+    _dump_mark "$name" ok ""
     cat "$f"
     return 0
   done
   : > "$f"
   DUMP_FAILURES=$((DUMP_FAILURES + 1))
   _dump_log "$name" FAIL "$attempt"
+  _dump_mark "$name" FAIL "$DUMP_REASON"
   return 1
 }
 

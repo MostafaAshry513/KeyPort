@@ -91,8 +91,6 @@ jobs:
     #                        stays held until it has been run once here.
     #   breadcrumb_rows.sh   held: its real head is a tarball dev D had not pushed, and the remote branch under
     #                        that name predates tonight and was written against a different base.
-    #   f13_grammar_rows.sh  held until the grammar-load signal exists: its rows assert on logcat lines the app
-    #                        has never emitted.
     #   kp-r03-tab-rows      held: its three rows have no mutation patch yet, so their precondition is doing a
     #                        control's work. They are precondition-checked, not control-proven, and the matrix
     #                        records that distinction per entry rather than letting it blur.

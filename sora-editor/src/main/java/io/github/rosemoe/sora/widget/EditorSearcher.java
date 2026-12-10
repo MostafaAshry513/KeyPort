@@ -72,6 +72,8 @@ public class EditorSearcher {
      * No overlapping region is permitted.
      */
     protected LongArrayList lastResults;
+    /** True when the last search stopped at its cap, so {@link #getMatchedPositionCount()} is a floor, not a total. */
+    protected boolean resultTruncated;
     private boolean cyclicJumping = true;
 
     EditorSearcher(@NonNull CodeEditor editor) {
@@ -147,6 +149,7 @@ public class EditorSearcher {
         }
         currentThread = null;
         lastResults = null;
+        resultTruncated = false;
         currentPattern = null;
         searchOptions = null;
         editor.dispatchEvent(new PublishSearchResultEvent(editor));
@@ -204,6 +207,14 @@ public class EditorSearcher {
         }
         var result = lastResults;
         return result == null ? 0 : result.size();
+    }
+
+    /**
+     * True when the last search stopped at {@link SearchOptions#maxResults}, so {@link #getMatchedPositionCount()}
+     * is a floor rather than a total. False when no search is in progress.
+     */
+    public boolean isResultTruncated() {
+        return hasQuery() && resultTruncated;
     }
 
     /**
@@ -433,6 +444,13 @@ public class EditorSearcher {
         public final int type;
         public final RegexBackrefGrammar regexBackrefGrammar;
         /**
+         * Stop enumerating matches after this many. One keystroke in the find bar runs a search over the whole
+         * document, so an unbounded search over a large buffer costs the whole buffer on every keystroke; with a
+         * cap the cost is bounded and the match count becomes a floor rather than a total, which
+         * {@link EditorSearcher#isResultTruncated()} reports. {@link Integer#MAX_VALUE} means no cap.
+         */
+        public int maxResults = Integer.MAX_VALUE;
+        /**
          * Normal text searching
          */
         public final static int TYPE_NORMAL = 1;
@@ -487,13 +505,15 @@ public class EditorSearcher {
      */
     private final class SearchRunnable implements Runnable {
 
-        private final StringBuilder text;
+        private final Content content;
         private final String pattern;
         private final SearchOptions options;
         private Thread localThread;
 
         public SearchRunnable(@NonNull Content content, @NonNull SearchOptions options, @NonNull String pattern) {
-            this.text = content.toStringBuilder();
+            // The buffer copy is made inside run(), on this runnable's own thread. Building it here copied the whole
+            // document on the caller's thread, and the caller is the find bar's key handler on the main thread.
+            this.content = content;
             this.options = options;
             this.pattern = pattern;
         }
@@ -505,10 +525,15 @@ public class EditorSearcher {
         @Override
         public void run() {
             localThread = Thread.currentThread();
+            var text = content.toStringBuilder();
             var results = new LongArrayList();
             var textLength = text.length();
             var ignoreCase = options.caseInsensitive;
             var pattern = this.pattern;
+            var cap = options.maxResults;
+            // Only set when a match existed beyond the cap: a document with exactly `cap` matches is a total, and
+            // saying otherwise would make the find bar print "N+" over a number it did count in full.
+            boolean truncated = false;
             switch (options.type) {
                 case SearchOptions.TYPE_NORMAL: {
                     int nextStart = 0;
@@ -516,6 +541,10 @@ public class EditorSearcher {
                     while (nextStart != -1 && nextStart < textLength && checkNotCancelled()) {
                         nextStart = TextUtils.indexOf(text, pattern, ignoreCase, nextStart);
                         if (nextStart != -1) {
+                            if (results.size() >= cap) {
+                                truncated = true;
+                                break;
+                            }
                             results.add(IntPair.pack(nextStart, nextStart + patternLength));
                             nextStart += patternLength;
                         }
@@ -530,16 +559,22 @@ public class EditorSearcher {
                     var string = text.toString();
                     var matcher = regex.matcher(string);
                     while (matcher.find() && checkNotCancelled()) {
+                        if (results.size() >= cap) {
+                            truncated = true;
+                            break;
+                        }
                         results.add(IntPair.pack(matcher.start(), matcher.end()));
                         if (matcher.end() == string.length()) {
                             break;
                         }
                     }
             }
+            final boolean trunc = truncated;
             if (checkNotCancelled()) {
                 editor.postInLifecycle(() -> {
                     if (currentThread == localThread) {
                         lastResults = results;
+                        resultTruncated = trunc;
                         editor.invalidate();
                         editor.dispatchEvent(new PublishSearchResultEvent(editor));
                         currentThread = null;

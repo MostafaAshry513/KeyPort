@@ -415,7 +415,7 @@ jobs:
           # the status line's name for a document as strings because the device row can only see the rendered line.
           # Population: main's numbers are the ones this file already states, and the eight is the @Test count in
           # app/src/test/kotlin/app/keyport/ide/LanguageNameTest.kt. The first build on this tree is the check on both.
-          EXPECTED_CLASSES = 81
+          EXPECTED_CLASSES = 82
           # THE SAME ARGUMENT ONE LEVEL DOWN. A class count cannot see a method deleted or skipped inside a class that
           # is still green. 468 IS MEASURED TOO, by the same run: it reported 468 tests. The number this line carried
           # before the rebase, 465, was derived as 460 plus the five methods HotMetaEncTest declared, and it went stale
@@ -445,7 +445,22 @@ jobs:
           # run's unit-test-reports artifact is 482. Classes unchanged at 80: S8Test.kt still exists.
           # 492 IS 490 PLUS THE TWO METHODS THAT PIN THE TRUNCATED TAB'S STATUS LINE: the full form and the compact form,
           # both asserted exactly, so an edit that drops one of the two numbers fails the build rather than the row.
-          EXPECTED_TESTS = 493   # +1: the truncated-open seam test (statusNote reaches the status line)
+          # 496 IS 493 PLUS THE THREE METHODS PATCH 10 ADDED TO BracketToolsTest: the jump's round trip back to the start,
+          # the same from before the opener, and the null case where the caret is inside a pair. jumpTarget had no test
+          # before them, which is how the one-column miss reached a device row instead of a unit red. Classes unchanged at
+          # 81: BracketToolsTest already existed.
+          # 500 IS 496 PLUS THE FOUR METHODS THAT PIN THE FIND CAP: the floor a capped search reports, the exact-at-cap
+          # case where the count is a total and not a floor, the caret landing inside a capped result, and a 1 MB
+          # one-character search finishing inside the deadline. They are the unit half of the find-bar ANR fix, and the
+          # classes stay at 81 because FindAuditTest already existed. The number is measured, not derived: build
+          # 48235061937 on 8edef0e reported tests_reported=500 in 81 classes with 0 failing, and its own CENSUS.txt
+          # carries tests_expected=496 with detail "tests reported 500 of 496" - this constant going stale on the first
+          # tree that carried the four methods, which is the check doing its job.
+          # 501 = 500 + PureLogicTest.refusalLineIsWrittenOncePerVisitAndStaysOneLine (commit 492f053). Measured, not derived:
+          # build 48272827438 on 9551026 reported tests_reported=501 in 81 classes with 0 failing, and its CENSUS.txt carries
+          # tests_expected=500 with verdict=incomplete, this constant going stale on the first tree with the new method.
+          # 502 = 501 + PureLogicTest.ctrlFOnAnOpenBarSelectsTheQuerySoTheNextTypingReplacesIt (the Ctrl+F re-select commit).
+          EXPECTED_TESTS = 505   # +3 text typed with no tab (adopt, empty clear, tab left alone); +4 the find cap's floor, its exact-at-cap case, the caret inside a capped result, the 1 MB budget; +1 the refuse log line; +1 Ctrl+F re-select
           # THE CENSUS STATES ITS OWN POPULATION, IN A FILE THAT TRAVELS WITH THE XMLs IT DESCRIBES. The step's stdout
           # goes to $GITHUB_STEP_SUMMARY, so the numbers a reader needs are not in the job log at all - they are on the run
           # page and nowhere a script can reach them, and the log archive of run 47715354826 shows a green step whose

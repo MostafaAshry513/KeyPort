@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -60,12 +61,38 @@ adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
 for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done
 
+resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL $3"; }   # PRECONDITION: the row could not reach its subject; never a PASS, never a FAIL on the feature
+# THE APP'S OWN PROMPT AND THE SYSTEM SETTINGS PAGE ARE NOT THE PICKER. After the grant KeyPort raises "Allow all files access?"
+# over the opened folder; the 'ALLOW' tap this loop makes for the picker's own dialog is the same label, and on the next try it
+# opens the system All files access page and the script sat there (run 48313065421: "folder never opened"). The prompt is answered
+# with NOT NOW and a settings page in front is left with Back, then the folder is checked; a folder that is still not open is a
+# NO-SIGNAL naming the screen that was in front, not a FAIL of the tree.
+settle() { local i; for i in 1 2 3; do texts stl >/dev/null 2>&1
+    if grep -q 'Allow all files access?' "$OUT/stl.xml"; then tapt stn '^[Nn][Oo][Tt] [Nn][Oo][Ww]$' || true; sleep 2
+    elif grep -q 'package="com.android.settings"' "$OUT/stl.xml"; then adb shell input keyevent 4; sleep 2
+    else return 0; fi; done; }
 # open kptree via the SAF picker (retry: the picker sometimes lands on the locked root)
+OPEN_TRIES=0; OPEN_OK=0
 for try in 1 2 3; do
+  OPEN_TRIES=$try
+  storage_grant >/dev/null   # the picker needs MANAGE_EXTERNAL_STORAGE; without it the app answers with its own page
   cshift o; sleep 12; for k in 1 2 3; do tapt anrw '^Wait$' || break; sleep 4; done; tapt a '^Documents$'; sleep 2; tapt b '^kptree$'; sleep 2; tapt c 'USE THIS FOLDER|Use this folder'; sleep 2; tapt d '^ALLOW$|^Allow$'; sleep 5
-  texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kptree' "$OUT/openchk.xml" && break
+  settle; texts openchk >/dev/null 2>&1; grep -q 'package="app.keyport.ide"' "$OUT/openchk.xml" && grep -q 'kptree' "$OUT/openchk.xml" && { OPEN_OK=1; break; }
 done
-grep -q 'kptree' "$OUT/openchk.xml" || { echo '| T03-OPEN | open kptree via SAF picker | FAIL | folder never opened |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
+# THE ROW IS WRITTEN WHEN THE FOLDER OPENS, NOT ONLY WHEN IT DOES NOT. The id was emitted from the failure branch alone -
+# a FAIL before patch 45, a NO-SIGNAL after it - so a run in which the folder opened left T03-OPEN unwritten while
+# ROW_INDEX declares it: run 48359423868 wrote 11 of the 12 tree ids with every row green and the population gate redded
+# the job. A row that exists only when it fails is a row the index can never match. The verdict is not "we got here": it
+# also requires that neither the all-files prompt nor the system settings page is still in front, which is the state
+# patch 45 settle() exists to clear, so a folder that opened under a prompt reds here instead of passing.
+if [ "$OPEN_OK" != 1 ]; then
+  FGPKG=$(grep -o 'package="[^"]*"' "$OUT/openchk.xml" | sort | uniq -c | sort -rn | head -1 | sed 's/.*package=//')
+  resn T03-OPEN "open kptree via SAF picker" "the folder did not open after 3 tries (openchk.xml; most frequent package on screen $FGPKG, 'Allow all files access?' on screen: $(grep -c 'Allow all files access?' "$OUT/openchk.xml")), so no tree row was measured"
+  kill $LCPID; exit 2
+fi
+KPN=$(grep -c 'kptree' "$OUT/openchk.xml"); OPKG=$(grep -c 'package="app.keyport.ide"' "$OUT/openchk.xml")
+OALL=$(grep -c 'Allow all files access?' "$OUT/openchk.xml"); OSET=$(grep -c 'package="com.android.settings"' "$OUT/openchk.xml")
+res T03-OPEN "open kptree via SAF picker" $([ "${KPN:-0}" -ge 1 ] && [ "${OPKG:-0}" -ge 1 ] && [ "${OALL:-1}" = 0 ] && [ "${OSET:-1}" = 0 ] && echo 1 || echo 0) "the app is in front with the folder open (kptree nodes ${KPN:-?}, app package nodes ${OPKG:-?}, all-files prompt nodes ${OALL:-?}, settings page nodes ${OSET:-?} in openchk.xml) after $OPEN_TRIES of 3 tries"
 
 focus_tree() { cshift e; sleep 2; }          # Ctrl+Shift+E: sidebar + Focus.TREE
 clearq()    { for i in $(seq 1 30); do adb shell input keyevent 67; done; sleep 0.5; }  # INPUT mode has no select-all: backspace the preset away

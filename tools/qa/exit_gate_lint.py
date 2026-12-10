@@ -39,6 +39,7 @@ DECLARED = [
     'fold_rows.sh',
     'landscape_rows.sh',
     'pal_rail_rows.sh',
+    'paste_rows.sh',
     'pty_rows.sh',
     'python_lsp_rows.sh',
     'qa_features.sh',

@@ -66,6 +66,23 @@ class BracketToolsTest {
         assertNull(BracketTools.selectEnclosing(t, 1, 8))
     }
 
+    // The jump keeps the caret's side of the bracket, so a second jump returns to where the first one started. Keying
+    // the target on the direction of the match made the round trip land one column left: 2 -> 5 -> 1 on "x(ab)".
+    @Test fun jumpTargetRoundTripReturnsToTheStart() {
+        assertEquals(5, BracketTools.jumpTarget("x(ab)", 2))
+        assertEquals(2, BracketTools.jumpTarget("x(ab)", 5))
+    }
+
+    @Test fun jumpTargetFromBeforeTheOpenerIsSymmetric() {
+        assertEquals(4, BracketTools.jumpTarget("x(ab)", 1))
+        assertEquals(1, BracketTools.jumpTarget("x(ab)", 4))
+    }
+
+    @Test fun jumpTargetNullWhenNoBracket() {
+        assertNull(BracketTools.jumpTarget("x(ab)", 3))
+        assertNull(BracketTools.jumpTarget("abc", 1))
+    }
+
     @Test fun bracketInStringOrCommentIsIgnored() {
         val t = "x(\")\" /* ) */ y)"
         val m = BracketTools.codeMask(t)

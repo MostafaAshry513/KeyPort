@@ -61,6 +61,12 @@ class Doc(uri: Uri?, name: String, text: String) {
     var note: String? = null
     /** Persistent status-line text for a truncated tab, e.g. "read-only, first 2 of 13 MB". */
     var statusNote: String? = null
+    /**
+     * Set once this tab has announced why it takes no typing. The refusal is silent by construction - the editor is not
+     * editable, so the framework drops the keystroke and says nothing - and a tab that announced on every key would be
+     * worse than one that says nothing at all. Once per visit: a reopened file is a new Doc.
+     */
+    var refusalAnnounced = false
     /** 0-based breakpoint lines for pdb (R14). In memory only; not shifted by edits. */
     /** Saved fold ranges [s0,e0,s1,e1,...], kept so folds survive tab switches and pane rebuilds. */
     var foldsPrimary = IntArray(0)

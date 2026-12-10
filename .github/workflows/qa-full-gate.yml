@@ -43,6 +43,21 @@ jobs:
         run: |
           python3 tools/qa/aggregate_expected_check.py --self-test
           python3 tools/qa/aggregate_expected_check.py
+      # THE REDCHECK IS PART OF THE GATE OR IT IS DEAD WEIGHT. closure_redcheck.sh certifies that each row's assertion can
+      # fail - it re-evaluates the row's own expression against a mutated and a correct observation - and it checks that
+      # the row text it mirrors is still in run_f01_f22.sh. Nothing ran it, so three of its drift legs had been naming
+      # text the script stopped carrying and nobody saw it. A step here rather than a rows-matrix member: it needs no
+      # device and it is not a row, so it does not belong in the gate-entry ledger's script list.
+      - name: The mutation redcheck still names the rows the scripts carry
+        run: bash tools/qa/closure_redcheck.sh
+      # THE GATE MUST NOT CERTIFY A TREE ITS GENERATED INDEX DOES NOT MATCH. Host checks found main red at f93ecdc2 for
+      # exactly this - 849b576 moved gap_rows' rows and ROW_INDEX was never regenerated - while a full gate on the same
+      # sha was green, because gate-entry only checked the entry list and the aggregate pin. The two commands Host checks
+      # runs for it, in the job that already decides whether a member may run at all.
+      - name: The generated index matches the scripts it indexes
+        run: |
+          bash tools/qa/index_stage.sh --check
+          cd tools/qa && python3 doc_rows_check.py
 
   # THE APK IS THE COMMIT THIS GATE RUNS. Run 47963927077 on main 2d8989a pulled APK build 47912355394, whose
   # head_sha is 5d10b5b, eighteen commits behind: the scripts came from 2d8989a and the product from 5d10b5b, and
