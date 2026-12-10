@@ -1,0 +1,21 @@
+# rows.inc.sh - the NO-SIGNAL emitter, for a script that writes rows and cannot fail on the ones it could not measure.
+#
+# WHY THIS FILE EXISTS
+#   fold_mc_rows.sh calls resn in its IME-KEYS row and never defines it: nothing in the file or in anything it sources
+#   does, so the shell printed command not found, the row was never written, and IME-KEYS has not appeared in a run since
+#   a5a2e87 on 8 December. A script cannot borrow a function from a sibling by calling it, and 32 scripts in this tree
+#   carry their own copy of this one.
+#
+# WHERE THE TEXT CAME FROM
+#   Verbatim from fling_probe.sh's copy, which is the same four-argument body as the others. fling_probe.sh is the donor
+#   because it holds no gate entry, appears in no workflow, and is not in the population the row-only arm is running -
+#   the arm's evidence has to describe files that do not change underneath it. stack_restore_rows.sh and
+#   merged_flip_rows.sh are deliberately untouched: moving resn out of them would move their hashes and invalidate their
+#   gate entries, and the consolidation of all 32 copies is its own batch.
+#
+# CONTRACT
+#   resn ID FEATURE OK EVIDENCE   writes the row with status MANUAL and the evidence prefixed "NO-SIGNAL: ". MANUAL is
+#   never a PASS and control_assert does not count it; OK is ignored so a row can swap res and resn without rewriting its
+#   argument list. A dead or crashed app is still a FAIL, because that is a measurement.
+resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
