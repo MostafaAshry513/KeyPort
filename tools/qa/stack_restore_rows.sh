@@ -75,6 +75,21 @@ fgsnap() { { adb shell dumpsys window | grep -m1 mCurrentFocus; adb shell dumpsy
 fg_wait() { # $1 = package or class fragment expected in foreground; retries up to 6x1s; echoes the evidence, returns 0 if seen
   local i out; for i in 1 2 3 4 5 6; do out=$(fgsnap); echo "$out" | grep -q "$1" && { echo "$out" | tr '\n' ' '; return 0; }; sleep 1; done; echo "$out" | tr '\n' ' '; return 1; }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
+# THE PANE'S OWN FOCUS STATE, FROM THE DUMP, FOR THE ROW THAT HAS TO TAP IT. tap_text only ever matches a node's text= or
+# content-desc=, so a tap aimed at the terminal has to name the pane's content-desc ('KeyPort shell: ...') and there is no
+# way to ask that helper whether the tap it sent actually landed on the pane. This reads the attribute the tap is supposed
+# to change: requestFocus on ACTION_DOWN (TerminalPane.kt:75-82) leaves focused=true on the TerminalPane node.
+pane_focus() { # $1 dump name; echoes the TerminalPane node's focused attribute, or 'absent'
+  python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys
+x=open(sys.argv[1],errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0)
+    if 'app.keyport.ide.TerminalPane' not in n: continue
+    v=re.search(r' focused="([^"]*)"',n); print(v.group(1) if v else 'absent'); sys.exit(0)
+print('absent')
+PYX
+}
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
@@ -558,6 +573,17 @@ sr_type_ok() { # $1 the IME after the raise (yes/no), $2 the marker file's conte
   [ "${4:-0}" = 0 ] || { echo 0; return; }
   echo 1
 }
+# THE TAP LEG HAS ITS OWN VERDICT, BECAUSE THE TWO WAYS IT CAN FAIL ARE NOT THE SAME FINDING. The app is supposed to raise
+# the IME when the pane is tapped: TerminalPane.kt:75-82 handles ACTION_DOWN over the whole view rect with requestFocus plus
+# onTapped, and MainActivity.kt:2595-2601 sets focus TERMINAL and calls showSoftInput. So a tap that landed on the pane with
+# the keyboard staying down is a product failure naming the keyboard (0), while a tap the row never sent is NO-SIGNAL (2) -
+# it says nothing about the app at all. Run 3's cell reported the second as the first.
+# 1 = the keyboard is up, 0 = a tap reached the pane and the keyboard stayed down, 2 = no tap ever reached the pane.
+sr_tap_ok() { # $1 the IME after the taps (yes/no), $2 how many taps were actually sent
+  [ "${1:-}" = yes ] && { echo 1; return; }
+  [ "${2:-0}" -ge 1 ] 2>/dev/null && { echo 0; return; }
+  echo 2
+}
 NMARK=nokb
 adb shell input keycombination $CTRL 68; sleep 3
 adb shell input tap 400 1300; sleep 1
@@ -574,21 +600,54 @@ NREST=$(printf '%s' "$NLINE" | sed -n 's/.*restored=\([A-Za-z]*\).*/\1/p')
 NIMEW=$(printf '%s' "$NLINE" | sed -n 's/.*imeWasUp=\([a-z]*\).*/\1/p')
 NKB=$(printf '%s' "$NLINE" | sed -n 's/.*keyboardUp=\([a-z]*\).*/\1/p')
 NROK=$(sr_nokb_ok "$NPREV" "$NREST" "$NIMEW" "$NKB")
-# The typing leg, on a keyboard the row raises itself. The tap is aimed at the pane's own bounds in the dump taken after
-# the close, not at a guessed coordinate: with the keyboard down the pane is taller than it is in every other row.
-NIMTR=no; NMK=""
+# THE TAP THAT RAISES THE KEYBOARD IS AIMED AT THE PANE'S OWN CONTENT-DESC, AND ITS FAILURE IS NOT SWALLOWED.
+# This block used to read `tapt nkesc 'class="app.keyport.ide.TerminalPane"' || true`. tap_text matches a node's text= or
+# content-desc= only, so a selector spelling a class attribute can never match either: tap_text exited 1, the "|| true"
+# turned that into a silent no-op, and NO TAP WAS EVER SENT. Run 3's cell then reported NO-SIGNAL naming the keyboard when
+# the truth was that the row never touched the screen. The pane's content-desc is 'KeyPort shell: ...' (nkesc.xml: one
+# TerminalPane node, focused=true, bounds [121,453][1080,2334]), which is what the selector names now, and a tap that cannot
+# be aimed is NO-SIGNAL naming the selector, never a quiet no-op. Two attempts are reported because Android can refuse
+# showSoftInput from a view focused before the user pressed BACK: if the second tap also leaves the keyboard down, the cell
+# says where each attempt landed, and that refusal is a product question rather than a row artefact. There is deliberately
+# no fallback to raising the keyboard by chord - the row would then stop testing the tap.
+NOKB_SEL='KeyPort shell'
+NIMTR=no; NMK=""; NTAP1=unaimed; NTAP2=not-tried; NFOC1=absent; NFOC2=absent; NTAPWHY=""
 if [ "$NROK" = 1 ]; then
-  tapt nkesc 'class="app.keyport.ide.TerminalPane"' || true
-  NIMTR=$(imeup_wait)
+  if ! dump nkaim >/dev/null; then
+    NTAPWHY="the dump of the terminal after the close could not be read ($(dump_reason)), so the tap could not be aimed"
+  elif ! grep -q "content-desc=\"[^\"]*$NOKB_SEL" "$OUT/nkaim.xml"; then
+    NTAPWHY="no tap was sent: the selector '$NOKB_SEL' matches no node's content-desc in nkaim.xml ($(grep -c '<node ' "$OUT/nkaim.xml") nodes, $(grep -c 'app.keyport.ide.TerminalPane' "$OUT/nkaim.xml") TerminalPane)"
+  elif tapt nkaim "$NOKB_SEL"; then
+    NTAP1=sent; if dump nkaim2 >/dev/null; then NFOC1=$(pane_focus nkaim2); else NFOC1=unreadable; fi
+    NIMTR=$(imeup_wait)
+    if [ "$NIMTR" != yes ]; then
+      if tapt nkaim2 "$NOKB_SEL"; then
+        NTAP2=sent; if dump nkaim3 >/dev/null; then NFOC2=$(pane_focus nkaim3); else NFOC2=unreadable; fi
+        NIMTR=$(imeup_wait)
+      else
+        NTAP2=unaimed
+      fi
+    fi
+  else
+    NTAPWHY="no tap was sent: '$NOKB_SEL' matched the pane in nkaim.xml but the tap could not be aimed from the dump it took for itself (see $OUT/dump-stats.txt)"
+  fi
   if [ "$NIMTR" = yes ]; then
     txt "echo $NMARK > /sdcard/Download/kpnokb.txt"; sleep 1; key enter; sleep 2
     NMK=$(adb shell cat /sdcard/Download/kpnokb.txt 2>/dev/null | tr -d '\r')
   fi
 fi
 adb shell input tap 400 600; sleep 1; ctrl s; sleep 2
-NZQ=$(adb shell grep -c "$NMARK" /sdcard/Documents/kpproj/sp.py 2>/dev/null | tr -d '\r' || true)
+# THE DOCUMENT READ IS A READ, NOT A GUESS. `adb shell grep -c ... || true` printed nothing when the read itself failed -
+# a missing file, a dead adb - and an empty NZQ reads as 0, which is this row's PASS condition for the document. The file
+# is pulled and counted here instead, so a read that did not happen is NO-SIGNAL rather than evidence the document was clean.
+NZQ=0; NZDOC=no
+if adb exec-out cat /sdcard/Documents/kpproj/sp.py > "$OUT/nkdoc.py" 2>/dev/null && [ -s "$OUT/nkdoc.py" ]; then
+  NZDOC=yes; NZQ=$(awk -v m="$NMARK" 'index($0,m){n++} END{print n+0}' "$OUT/nkdoc.py")
+fi
+NTAPN=0; [ "$NTAP1" = sent ] && NTAPN=$((NTAPN+1)); [ "$NTAP2" = sent ] && NTAPN=$((NTAPN+1))
+NTAPOK=$(sr_tap_ok "$NIMTR" "$NTAPN")
 NTYP=$(sr_type_ok "$NIMTR" "$NMK" "$NMARK" "$NZQ")
-NEV="keyboard down after BACK: ${IMTN1:-none} (TerminalPane nodes ${NKBTP:-0}); Close settings nodes when asked for: ${NSET:-0}; after Esc: Close settings ${NESC:-0}, IME up ${NIMT:-none}; settings-return line: ${NLINE:-absent}; keyboard raised by tapping the pane: ${NIMTR:-no}; the command typed after that: marker file '${NMK:-absent}'; sp.py ${NMARK} lines ${NZQ:-0}"
+NEV="keyboard down after BACK: ${IMTN1:-none} (TerminalPane nodes ${NKBTP:-0}); Close settings nodes when asked for: ${NSET:-0}; after Esc: Close settings ${NESC:-0}, IME up ${NIMT:-none}; settings-return line: ${NLINE:-absent}; tap on the pane by content-desc '$NOKB_SEL': attempt 1 ${NTAP1} (pane focused ${NFOC1}), attempt 2 ${NTAP2} (pane focused ${NFOC2}), keyboard raised: ${NIMTR:-no}${NTAPWHY:+; $NTAPWHY}; the command typed after that: marker file '${NMK:-absent}'; sp.py read back: ${NZDOC}, ${NMARK} lines ${NZQ:-0}"
 NNOSIG=""
 [ -z "$DOCW" ] || NNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
 [ -z "$NNOSIG" ] && [ "${IMTN1:-yes}" != no ] && NNOSIG="the keyboard was still up after BACK (IME up: ${IMTN1:-none}), so this row never reached the no-keyboard case"
@@ -603,21 +662,31 @@ NBAD=""
 NTYBAD=""
 [ -z "$NBAD" ] && [ -z "$NNOSIG" ] && [ "$NTYP" = 0 ] && [ "${NMK:-}" != "$NMARK" ] && NTYBAD="the restore is right but the typing did not reach the terminal: with the keyboard up the marker file reads '${NMK:-absent}' after the command"
 [ -z "$NTYBAD" ] && [ -z "$NBAD" ] && [ -z "$NNOSIG" ] && [ "$NTYP" = 0 ] && [ "${NZQ:-0}" != 0 ] && NTYBAD="the restore is right but the characters went into the document: sp.py holds ${NZQ:-0} ${NMARK} line(s)"
+# A TAP THAT LANDED ON THE PANE AND LEFT THE KEYBOARD DOWN IS THE APP FAILING, so it is a FAIL naming the keyboard - not the
+# NO-SIGNAL this row reported for it in run 3, when in fact no tap had been sent. A tap the row never sent is the other
+# case, and that one stays NO-SIGNAL naming the selector.
+NTAPBAD=""
+[ -z "$NBAD" ] && [ -z "$NNOSIG" ] && [ "$NTAPOK" = 0 ] && NTAPBAD="a tap landed on the terminal pane and the keyboard stayed down: attempt 1 ${NTAP1} (pane focused ${NFOC1}), attempt 2 ${NTAP2} (pane focused ${NFOC2}), IME up ${NIMTR:-no} after both. The app is supposed to raise it on ACTION_DOWN over the pane's own rect (TerminalPane.kt:75-82 requestFocus + onTapped, MainActivity.kt:2595-2601 showSoftInput); if Android is refusing showSoftInput because the IME was hidden by the user's BACK, that is the product question the fix owner named, not a row artefact"
 if [ -n "$NNOSIG" ]; then
   resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "$NNOSIG; $NEV"
 elif [ -n "$NBAD" ]; then
   res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "$NBAD; $NEV"
+elif [ -n "$NTAPBAD" ]; then
+  res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "$NTAPBAD; $NEV"
 elif [ -n "$NTYBAD" ]; then
   res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "$NTYBAD; $NEV"
-elif [ "$NTYP" = 2 ]; then
-  resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "the keyboard could not be raised after the close (IME up: ${NIMTR:-no} after tapping the terminal's own bounds in nkesc.xml), so the typing leg did not run; the restore leg passed on the app's own line; $NEV"
+elif [ "$NTAPOK" = 2 ]; then
+  resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "the typing leg did not run because no tap reached the terminal pane (${NTAPWHY:-the tap could not be aimed}); the restore leg passed on the app's own line; $NEV"
+elif [ "$NZDOC" != yes ]; then
+  resn SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 0 "the document could not be read back after the typing (sp.py pulled to nkdoc.py: ${NZDOC}), so there is no reading of whether the characters went into the document; the restore leg passed on the app's own line; $NEV"
 else
   res SETTINGS-FOCUS-NOKB "closing Settings with the keyboard already down restores the prior owner instead of nothing (the app's own restore line, imeWasUp=false), and once the keyboard is raised the typing reaches that owner and not the document" 1 "$NEV"
 fi
 # THE CONTROL FEEDS BOTH LEGS THE CASES THEY MUST REFUSE, including the two that made this row red on a correct app: the
-# restore line right and the typing still failing, and a keyboard that will not come up, which is NO-SIGNAL naming the
-# keyboard rather than a FAIL.
-res SETTINGS-FOCUS-NOKB-CTL "the SETTINGS-FOCUS-NOKB verdicts refuse a restore that went nowhere, a keyboard raised by the close, a restore with no typing behind it, and report nothing to judge without a restore line or without a keyboard that can be raised" $([ "$(sr_nokb_ok TERMINAL TERMINAL false false)" = 1 ] && [ "$(sr_nokb_ok TERMINAL none false false)" = 0 ] && [ "$(sr_nokb_ok TERMINAL TERMINAL true false)" = 0 ] && [ "$(sr_nokb_ok TERMINAL TERMINAL false true)" = 0 ] && [ "$(sr_nokb_ok EDITOR EDITOR false false)" = 2 ] && [ "$(sr_nokb_ok '' '' '' '')" = 2 ] && [ "$(sr_type_ok yes nokb nokb 0)" = 1 ] && [ "$(sr_type_ok yes absent nokb 0)" = 0 ] && [ "$(sr_type_ok yes nokb nokb 1)" = 0 ] && [ "$(sr_type_ok no absent nokb 0)" = 2 ] && echo 1 || echo 0) "restored to the terminal with the keyboard down -> 1; restored=none -> 0; imeWasUp=true -> 0; keyboardUp=true -> 0; the terminal never owned input -> 2; no restore line -> 2; keyboard up and the marker written -> 1; restore right but no marker -> 0; restore right but the document took it -> 0; the keyboard never came up -> 2"
+# restore line right and the typing still failing, and a keyboard that will not come up. Those two are not the same any
+# more: a tap that landed on the pane and left the keyboard down is the app failing (0), and a keyboard the row never
+# managed to tap for is NO-SIGNAL (2).
+res SETTINGS-FOCUS-NOKB-CTL "the SETTINGS-FOCUS-NOKB verdicts refuse a restore that went nowhere, a keyboard raised by the close, a tap that landed on the pane with the keyboard staying down, a restore with no typing behind it, and report nothing to judge without a restore line, without a tap that reached the pane, or without a keyboard that can be raised" $([ "$(sr_nokb_ok TERMINAL TERMINAL false false)" = 1 ] && [ "$(sr_nokb_ok TERMINAL none false false)" = 0 ] && [ "$(sr_nokb_ok TERMINAL TERMINAL true false)" = 0 ] && [ "$(sr_nokb_ok TERMINAL TERMINAL false true)" = 0 ] && [ "$(sr_nokb_ok EDITOR EDITOR false false)" = 2 ] && [ "$(sr_nokb_ok '' '' '' '')" = 2 ] && [ "$(sr_tap_ok yes 1)" = 1 ] && [ "$(sr_tap_ok yes 0)" = 1 ] && [ "$(sr_tap_ok no 1)" = 0 ] && [ "$(sr_tap_ok no 2)" = 0 ] && [ "$(sr_tap_ok no 0)" = 2 ] && [ "$(sr_type_ok yes nokb nokb 0)" = 1 ] && [ "$(sr_type_ok yes absent nokb 0)" = 0 ] && [ "$(sr_type_ok yes nokb nokb 1)" = 0 ] && [ "$(sr_type_ok no absent nokb 0)" = 2 ] && echo 1 || echo 0) "restored to the terminal with the keyboard down -> 1; restored=none -> 0; imeWasUp=true -> 0; keyboardUp=true -> 0; the terminal never owned input -> 2; no restore line -> 2; a tap landed and the keyboard came up -> 1; the keyboard was already up so no tap was needed -> 1; a tap landed and the keyboard stayed down -> 0; two taps landed and the keyboard stayed down -> 0; no tap ever reached the pane -> 2; keyboard up and the marker written -> 1; restore right but no marker -> 0; restore right but the document took it -> 0; the keyboard never came up -> 2"
 
 # SETTINGS-PANEL-OPEN: the panel itself, from both entry paths. Every restore row above is NO-SIGNAL when the panel is
 # not in the dump, and nothing said whether the panel opens at all: run 48368408618 found 0 'Close settings' nodes from
