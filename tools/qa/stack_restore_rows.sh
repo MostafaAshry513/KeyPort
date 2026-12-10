@@ -388,6 +388,9 @@ adb shell input keycombination $CTRL 68; sleep 2                       # back to
 ST1=$(stlnr tia1)
 adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
 ZQNOSIG=""; dev_count ZQ zqx /sdcard/Documents/kpproj/sp.py || ZQNOSIG="$COUNT_WHY"
+# A CELL MUST NOT REPORT A FAILED READ AND A VALUE FOR IT IN THE SAME BREATH: when the read is the thing that failed, the
+# leg is dropped from the leg list and the NO-SIGNAL reason carries it, instead of printing the 0 a failed read looks like.
+ZQLEG="sp.py zqx lines ${ZQ:-0}"; [ -z "$ZQNOSIG" ] || ZQLEG="sp.py zqx not read"
 BADSET=""
 [ "$IMT0" = yes ] || BADSET="the terminal did not have the IME up before Settings opened (IME up: ${IMT0:-none})"
 [ -z "$BADSET" ] && [ "${TESC:-0}" != 0 ] && BADSET="Esc did not close Settings (Close settings nodes still ${TESC} in tiaEsc.xml)"
@@ -396,7 +399,7 @@ BADSET=""
 [ -z "$BADSET" ] && [ "${FOK:-0}" -lt 1 ] && BADSET="focus was handed back ('term: handoff start' ${HS:-0}) but the pane never claimed it: 0 'term: focus ok' lines since Esc"
 [ -z "$BADSET" ] && [ "$MK" != zqx ] && BADSET="the typed command never ran in the shell: the marker file reads '${MK:-absent}' after Esc, with ${FIRSTIN:-0} 'term: first input' and ${DROP:-0} 'term: dropped' line(s) since Esc"
 [ -z "$BADSET" ] && [ "${ZQ:-0}" != 0 ] && BADSET="the characters went into the document instead: sp.py holds ${ZQ:-0} zqx line(s)"
-LEGEV="IME up before Settings: ${IMT0:-none}; Close settings nodes when it was asked for: ${TSET:-0}; after Esc (tiaEsc.xml, taken before anything was typed): Close settings ${TESC:-0}, TerminalPane nodes ${TPESC:-0}, IME up ${IMT1:-none}; the command 'echo zqx > /sdcard/Download/kpzqx.txt' typed after Esc: marker file '${MK:-absent}', zqx nodes in the pane's dump ${TQT:-0}; app log since Esc: 'term: handoff start' ${HS:-0}, 'term: focus ok' ${FOK:-0}, 'term: first input' ${FIRSTIN:-0}, 'term: dropped' ${DROP:-0} (focus was ${SFOC:-unread} when Settings opened); sp.py zqx lines ${ZQ:-0}; editor status ${ST0:-none} -> ${ST1:-none} (recorded, not gated: the pane covers the status line)"
+LEGEV="IME up before Settings: ${IMT0:-none}; Close settings nodes when it was asked for: ${TSET:-0}; after Esc (tiaEsc.xml, taken before anything was typed): Close settings ${TESC:-0}, TerminalPane nodes ${TPESC:-0}, IME up ${IMT1:-none}; the command 'echo zqx > /sdcard/Download/kpzqx.txt' typed after Esc: marker file '${MK:-absent}', zqx nodes in the pane's dump ${TQT:-0}; app log since Esc: 'term: handoff start' ${HS:-0}, 'term: focus ok' ${FOK:-0}, 'term: first input' ${FIRSTIN:-0}, 'term: dropped' ${DROP:-0} (focus was ${SFOC:-unread} when Settings opened); ${ZQLEG}; editor status ${ST0:-none} -> ${ST1:-none} (recorded, not gated: the pane covers the status line)"
 if [ -n "$DOCW" ]; then
   resn SETTINGS-IME-TERM "terminal focused with the IME up -> Settings -> Esc: the terminal owns input again (the app's own focus log), the typed command runs in the shell (marker file), and the document does not receive it" 0 "the fixture never got sp.py in front ($DOCW), so this row measured nothing; $LEGEV"
 elif [ -n "$ZQNOSIG" ]; then
@@ -464,9 +467,10 @@ TDKEY=$(awk -v n="$TD0" 'NR>n && /dpad-key/' "$OUT/logcat-full.txt" | tail -1)
 TDKF=$(printf '%s' "$TDKEY" | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 txt "zqxtree"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 3
 ZQTNOSIG=""; dev_count ZQT zqxtree /sdcard/Documents/kpproj/sp.py || ZQTNOSIG="$COUNT_WHY"
+TZQLEG="sp.py zqxtree lines ${ZQT:-0}"; [ -z "$ZQTNOSIG" ] || TZQLEG="sp.py zqxtree not read"
 TFIRST=$(awk -v n="$TLOG0" 'NR>n && /term: first input/' "$OUT/logcat-full.txt" | wc -l)
 TOK=$(sr_focus_ok TREE "$TPREV" "$TREST" "$TKB" "$TDKF")
-TEV="IME up before Settings: ${IMTT0:-none}; tree focus marker (U+25C0) before Settings: ${TFOC1:-0} node(s), after the close ${TFOC2:-0}; Close settings nodes when asked for: ${TSETT:-0}, after Esc ${TESC:-0}; IME up after: ${IMTT1:-none}; settings-return line: ${TLINE:-absent}; D-pad key after the close: ${TDKEY:-absent}; typed zqxtree then saved: sp.py zqxtree lines ${ZQT:-0}; 'term: first input' lines since Settings opened ${TFIRST:-0}"
+TEV="IME up before Settings: ${IMTT0:-none}; tree focus marker (U+25C0) before Settings: ${TFOC1:-0} node(s), after the close ${TFOC2:-0}; Close settings nodes when asked for: ${TSETT:-0}, after Esc ${TESC:-0}; IME up after: ${IMTT1:-none}; settings-return line: ${TLINE:-absent}; D-pad key after the close: ${TDKEY:-absent}; typed zqxtree then saved: ${TZQLEG}; 'term: first input' lines since Settings opened ${TFIRST:-0}"
 # THE FIXTURE HAS TO HAVE REACHED THE STATE BEFORE THE ROW JUDGES ANYTHING, and Esc failing to close Settings leaves no
 # close to judge, so those are NO-SIGNAL with the leg named - not a FAIL and not a PASS.
 TNOSIG=""
@@ -518,8 +522,9 @@ PDKEY=$(awk -v n="$PD0" 'NR>n && /dpad-key/' "$OUT/logcat-full.txt" | tail -1)
 PDKF=$(printf '%s' "$PDKEY" | sed -n 's/.*focus=\([A-Za-z]*\).*/\1/p')
 txt "zqxpanel"; sleep 1; adb shell input tap 400 600; sleep 1; ctrl s; sleep 2
 PZQNOSIG=""; dev_count PZQ zqxpanel /sdcard/Documents/kpproj/sp.py || PZQNOSIG="$COUNT_WHY"
+PZQLEG="sp.py zqxpanel lines ${PZQ:-0}"; [ -z "$PZQNOSIG" ] || PZQLEG="sp.py zqxpanel not read"
 POK=$(sr_focus_ok PANEL "$PPREV" "$PREST" "$PKB" "$PDKF")
-PEV="IME up before Settings: ${IMTP0:-none}; panel header 'Search'+U+25C0 before Settings: ${PHDR1:-0} node(s), after the close ${PHDR2:-0}; Close settings nodes when asked for: ${PSET:-0}, after Esc ${PESC:-0}, IME up ${PIMT:-none}; settings-return line: ${PLINE:-absent}; D-pad key after the close: ${PDKEY:-absent}; typed zqxpanel then saved: sp.py zqxpanel lines ${PZQ:-0}"
+PEV="IME up before Settings: ${IMTP0:-none}; panel header 'Search'+U+25C0 before Settings: ${PHDR1:-0} node(s), after the close ${PHDR2:-0}; Close settings nodes when asked for: ${PSET:-0}, after Esc ${PESC:-0}, IME up ${PIMT:-none}; settings-return line: ${PLINE:-absent}; D-pad key after the close: ${PDKEY:-absent}; typed zqxpanel then saved: ${PZQLEG}"
 PNOSIG=""
 [ -z "$DOCW" ] || PNOSIG="the fixture never got sp.py in front ($DOCW), so this row measured nothing"
 [ -z "$PNOSIG" ] && [ "${PSET:-0}" -lt 1 ] && PNOSIG="the Settings panel never opened from the rail (Close settings nodes: ${PSET:-0})"
