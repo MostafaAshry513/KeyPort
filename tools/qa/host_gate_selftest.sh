@@ -78,10 +78,12 @@ printf '%s\n| A1 | x | PASS | e |\n| A2 | x | PASS | e |\n| A3 | x | PASS | e |\
 | --- | --- | --- | --- |' > "$tmp/res/results-aa_rows.sh/results.md"
 
 run_block() { # $1 = the HOST value, or the word unset ; sets RC, leaves $tmp/aggregate.md and $tmp/step.log
+  # SELFTEST and CANDIDATE are the instrument's own two verdicts, which the aggregate carries beside HOST. They are
+  # passed as success here so each case is a reading about the branch it names; the two cases at the end drive them.
   if [ "$1" = unset ]; then
-    ( cd "$tmp" && BUILD_RUN=42 GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   else
-    ( cd "$tmp" && BUILD_RUN=42 HOST="$1" GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 HOST="$1" SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   fi
   RC=$?
 }
@@ -117,6 +119,26 @@ case "$(w14)" in
   *host-checks:missing*) ok "case 3: the W14 line names host-checks:missing" ;;
   *) nok "case 3: the W14 line does not name host-checks:missing: $(w14 | cut -c1-160)" ;;
 esac
+
+# Case 4 and 5: the instrument's own two verdicts, each its own token in the same line. A red has to name which one, and
+# a missing value is not a pass - the same three-way reading the host branch gets.
+for pair in "SELFTEST self-tests-can-fail" "CANDIDATE one-candidate-or-refusal"; do
+  var=${pair%% *}; tok=${pair##* }
+  ( cd "$tmp" && BUILD_RUN=42 HOST=success SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  rc_ok=$?
+  [ "$rc_ok" -eq 0 ] && ok "case $tok: all three instrument verdicts success exits 0" || nok "case $tok: all success exited $rc_ok"
+  if [ "$var" = SELFTEST ]; then
+    ( cd "$tmp" && BUILD_RUN=42 HOST=success SELFTEST=failure CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  else
+    ( cd "$tmp" && BUILD_RUN=42 HOST=success SELFTEST=success CANDIDATE=failure GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  fi
+  rc_bad=$?
+  [ "$rc_bad" -ne 0 ] && ok "case $tok: $var=failure exits non-zero ($rc_bad)" || nok "case $tok: $var=failure exited 0"
+  case "$(w14)" in
+    *"$tok:failed"*) ok "case $tok: the W14 line names $tok:failed" ;;
+    *) nok "case $tok: the W14 line does not name $tok:failed: $(w14 | cut -c1-160)" ;;
+  esac
+done
 
 if [ "$bad" = 0 ]; then
   echo "host_gate_selftest: all cases behaved"
