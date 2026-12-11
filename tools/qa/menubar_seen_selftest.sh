@@ -24,7 +24,9 @@ mk "$T/right.xml" "${RIGHT[@]}"
 mk "$T/short.xml" File Settings Edit Search View Go Code        # Run missing, nothing off screen to supply it
 
 out=$(python3 "$HERE/menubar_seen.py" --expect "$EXP" "$T/left.xml" "$T/left2.xml"); rc=$?
-ck "two identical dumps red: the bar's right-hand groups were never reached" 1 "$rc"
+# SABOTAGE=1 flips this case's expectation: mutation_harness.py requires every self-test to be able to fail.
+WANT_MENU=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_MENU=9; fi
+ck "two identical dumps red: the bar's right-hand groups were never reached" "$WANT_MENU" "$rc"
 ck "and the red names them" "missing: Terminal Git Remote" "$(printf '%s' "$out" | sed 's/.*; //')"
 
 out=$(python3 "$HERE/menubar_seen.py" --expect "$EXP" "$T/left.xml" "$T/right.xml"); rc=$?

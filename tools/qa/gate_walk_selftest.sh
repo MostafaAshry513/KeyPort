@@ -24,7 +24,9 @@ check() { if [ "$2" = "$3" ]; then echo "  ok   $1"; else echo "  FAIL $1 (want 
 v() { reg_verdict "$1" "$2" && echo green || echo red; }
 
 echo "a clean script:"
-check "no FAIL row and rc 0 -> green" "$(v 0 0)" green
+# SABOTAGE=1 flips this case's expectation: mutation_harness.py requires every self-test to be able to fail.
+WANT_GW=green; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_GW=__sabotaged__; fi
+check "no FAIL row and rc 0 -> green" "$(v 0 0)" "$WANT_GW"
 echo "the case that used to be silent:"
 check "a FAIL row on a script that exited 0 -> red" "$(v 1 0)" red
 echo "a script that died:"

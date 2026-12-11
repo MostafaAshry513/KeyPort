@@ -128,7 +128,9 @@ d="$tmp/d_shared"; mkdir -p "$d"; : > "$d/results.md"
 ( cd "$d" && PIPE="$PIPE" NL="$NL" bash run.sh "$d" >/dev/null 2>&1 )
 shared_bad=$(awk -F'|' '/^\| T[12] /{ if (NF != 6) print NR": "NF }' "$d/results.md" | tr '\n' ' ')
 shared_lines=$(grep -c '' "$d/results.md" 2>/dev/null || true)
-check "the shared writers keep a piped cell at six fields" '[ -z "$shared_bad" ]'
+# SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
+SAB=0; if [ "${SABOTAGE:-0}" = 1 ]; then SAB=1; fi
+check "the shared writers keep a piped cell at six fields" '[ "$SAB" = 0 ] && [ -z "$shared_bad" ]'
 check "and a newline in a cell adds no line (3 calls wrote ${shared_lines:-0} line(s))" '[ "${shared_lines:-0}" = 3 ]'
 
 # THE CONTROL. The pre-patch writer, word for word: the same pipe must add a field and the same newline a line.

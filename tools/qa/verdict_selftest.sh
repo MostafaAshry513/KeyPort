@@ -121,7 +121,9 @@ check() { # name condition
 }
 
 case_dir pass;     row pass t_pass;     gate pass
-check 'a run with a PASS row exits 0' '[ "$rc" = 0 ]' pass
+# SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
+SAB=0; if [ "${SABOTAGE:-0}" = 1 ]; then SAB=1; fi
+check 'a run with a PASS row exits 0' '[ "$SAB" = 0 ] && [ "$rc" = 0 ]' pass
 
 # A FAIL row is a result, not an exit code (GATE 20): a mutation leg asks for one, and a script that exits 1 here kills
 # its own job before the assert can rule. What must still hold is the pair, on the SAME ledger: red for a green leg,

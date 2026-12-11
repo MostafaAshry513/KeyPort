@@ -86,8 +86,9 @@ check() { # name condition
 }
 
 prep ok; run ok ok "" SB1a
+# SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
 check 'a real dump succeeds, prints the screen and writes it' \
-  '[ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -z "$REASON" ] && grep -q "dumps=1 retries=0 failures=0" <<< "$STATS"'
+  '[ "${SABOTAGE:-0}" != 1 ] && [ "$rc" = 0 ] && grep -q fresh <<< "$PRINTED" && grep -q fresh "$OUTDIR/probe.xml" && [ -z "$REASON" ] && grep -q "dumps=1 retries=0 failures=0" <<< "$STATS"'
 check 'the stats line names the row, so a failure is attributable' \
   'grep -q "^row=SB1a dump=probe outcome=ok attempts=1 retries=0 reason=ok$" "$OUTDIR/dump-stats.txt" && ! grep -q recovered_from "$OUTDIR/dump-stats.txt"'
 

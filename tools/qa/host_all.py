@@ -193,6 +193,12 @@ CHECKS = [
         'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
     ('no-signal allowances are declared by id and in date', bash(
         'python3 tools/qa/allowance_check.py --self-test'), {}),
+    # A SELF-TEST THAT CANNOT FAIL IS A SIGNATURE ON WORK NOBODY DID. gate_entry_check.py printed "45 of 45 cases as
+    # expected" over three lines that read WRONG and exited 0, and nothing ever asked it to fail. This flips one case in
+    # every subject and requires a non-zero exit: 29 python modules with a self_test and 25 *_selftest.sh.
+    ('every self-test can fail', bash(
+        'python3 tools/qa/mutation_harness.py --self-test\n'
+        'python3 tools/qa/mutation_harness.py'), {}),
     # ONE crashed(), IN THE LIB. The gate members and the runner lost their copies in kp-170; forty-one other scripts
     # still carry one and are listed as debt. The check reds both ways, so the list can only shrink.
     ('one anr reader', bash(

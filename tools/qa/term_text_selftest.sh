@@ -41,7 +41,9 @@ VISIBLE=$(python3 -c "print('\n'.join('keyport$ echo L%03d\nL%03d' % (i, i) for 
 TRANSCRIPT=$(python3 -c "print('\n'.join('L%03d' % i for i in range(1,201)))")
 
 echo "== node present: every row must pass =="
-chk "TXT0 the node carries the row's marker"      1 "$(tt0_ok "$SCREEN" TXT1OK1)"
+# SABOTAGE=1 flips this case's expectation: mutation_harness.py requires every self-test to be able to fail.
+WANT_TT=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_TT=9; fi
+chk "TXT0 the node carries the row's marker"      "$WANT_TT" "$(tt0_ok "$SCREEN" TXT1OK1)"
 chk "TXT0 text but not this row's marker"        0 "$(tt0_ok "$SCREEN" TXT0OK9)"
 chk "TXT0 the marker only echoed, never printed" 0 "$(tt0_ok "$'keyport$ echo TXT0OK9'" TXT0OK9)"
 chk "TXT1 the marker appears as exactly one line" 1 "$(tt1_ok "$SCREEN" TXT1OK1)"

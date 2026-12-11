@@ -19,7 +19,10 @@ J=$(L 'op=bracket result=jumped caret0=8:5 word=- uri=file:///sdcard/Documents/k
 N=$(L 'op=bracket result=none caret0=9:6 word=- uri=file:///sdcard/Documents/kpproj/br.js')
 
 # 1. a build that jumps: the row passes
-ok "same-line match passes" ok "$(f18_verdict 0 1 "$J" jumped at=9:9)"
+# SABOTAGE=1 flips this case's expectation, so mutation_harness.py can prove the file is able to fail. A self-test
+# that cannot be made to fail is not testing anything, and this file is asked the question on every host run.
+WANT_BRACKET=ok; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_BRACKET=__sabotaged__; fi
+ok "same-line match passes" "$WANT_BRACKET" "$(f18_verdict 0 1 "$J" jumped at=9:9)"
 # 2. no bracket at the caret: result=none is a pass for cases 2, 3 and 4
 ok "none is a pass where none is wanted" ok "$(f18_verdict 4 5 "$N" none -)"
 # 3. the chord never reached the editor: no new line, so no verdict can be read
