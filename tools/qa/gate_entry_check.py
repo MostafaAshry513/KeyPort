@@ -410,6 +410,30 @@ def parse_results(text):
     return out
 
 
+def pick_ledger_name(names):
+    """The archive's OWN results.md, not a nested run's.
+
+    WHY THIS IS NOT namelist()[0]. A gate artifact holds one results.md, and so does a solo qa-multi run. A qa-multi run
+    of gate_walk holds ten: the walk's own at the root, plus gap/results.md and reg-<script>/results.md for every script
+    it runs nested. Taking the first name in the archive read gap/results.md and judged gate_walk against gap_rows'
+    counts - run 48750248101 gave 24 pass / 5 manual / 0 fail / 1 no-signal for a script whose own ledger reads 17 / 11 /
+    0 / 0 - which is a verdict about the wrong script, and it looked like a stale entry rather than a reader defect.
+
+    The archive's own ledger is the one at the root. Several at the root, or none, is refused rather than guessed: an
+    entry whose evidence cannot be identified is not evidence.
+    """
+    root = [n for n in names if os.path.basename(n) == "results.md" and os.path.dirname(n) == ""]
+    if len(root) == 1:
+        return root[0]
+    nested = [n for n in names if os.path.basename(n) == "results.md"]
+    if not root:
+        raise LedgerUnavailable("the artifact holds no results.md at its root, only nested ones (%s), so which ledger "
+                                "the run recorded for its own script cannot be told from the archive"
+                                % (", ".join(nested[:6]) or "none"))
+    raise LedgerUnavailable("the artifact holds %d results.md files at its root (%s), so which one the run recorded "
+                            "for its own script cannot be told" % (len(root), ", ".join(root)))
+
+
 class _StripAuthOnRedirect(urllib.request.HTTPRedirectHandler):
     """The artifact archive URL redirects to signed storage that rejects a forwarded Authorization header.
 
@@ -489,7 +513,7 @@ def github_ledger(run, script, repo=None, token=None, timeout=60):
     if not names:
         raise LedgerUnavailable("the %s artifact of run %s holds no results.md (it holds: %s)"
                                 % (want, run, ", ".join(zf.namelist()[:8]) or "nothing"))
-    rows = parse_results(zf.read(names[0]).decode("utf-8", "replace"))
+    rows = parse_results(zf.read(pick_ledger_name(names)).decode("utf-8", "replace"))
     _LEDGER_CACHE[key] = rows
     return rows
 
@@ -1265,6 +1289,30 @@ def self_test():
     else:
         print("PASS an interpreter argument resolves to a repo path, $HERE resolves, a variable that cannot be "
               "resolved is None, and a commented call is not a call")
+    # THE LEDGER THE READER PICKS. A gate artifact holds one results.md; a qa-multi gate_walk artifact holds ten, and
+    # namelist()[0] read the nested gap ledger and judged the walk against gap_rows' counts. Both directions matter:
+    # the root has to win over the nested ones, and an archive with no root ledger has to be refused rather than
+    # guessed at.
+    pick_cases = [
+        ("root wins over nested", ["gap/results.md", "reg-x/results.md", "results.md"], "results.md"),
+        ("nested only is refused", ["gap/results.md", "reg-x/results.md"], None),
+        ("two roots are refused", ["results.md", "other/results.md", "results.md"], None),
+        ("one root alone", ["results.md"], "results.md"),
+    ]
+    pick_bad = 0
+    for name, names, want in pick_cases:
+        try:
+            got = pick_ledger_name(names)
+        except LedgerUnavailable:
+            got = None
+        if got != want:
+            print("FAIL ledger pick (%s): expected %r, got %r" % (name, want, got))
+            pick_bad += 1
+    if pick_bad:
+        fails += pick_bad
+    else:
+        print("PASS the ledger reader takes the archive's own results.md over a nested run's, and refuses an archive "
+              "with no root ledger or two of them")
     if fails:
         print("gate_entry_check self-test: %d of %d case(s) wrong" % (fails, len(cases)))
         return 1

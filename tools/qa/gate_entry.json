@@ -6,24 +6,32 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48150597822,
-      "build_run": 48149717713,
-      "date": "2026-12-08",
-      "script_sha256": "5d3d0354ca09784b527b42171b543134b974d4bb7ac55d33adee668d2e95fbb2",
-      "run_commit": "2303b1a93d4007170dd839799a07e7a6e7149e32",
-      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
+      "passing_run": 48750248101,
+      "build_run": 48747981522,
+      "date": "2026-12-11",
+      "script_sha256": "b386eac38458f8db705c7e0a475c13d1e0db88996cb8c6cf0110329c3e4de3bd",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/bracket_rows.sh",
-          "blob": "58d4aca9463c35c9402ec9be01107ad8e3aebfe2"
+          "blob": "36bcd899948652915648c19b2ccafe74b239b131"
         },
         {
           "path": "tools/qa/gate_walk.sh",
-          "blob": "ed37e955e34aa47242d1309818406734ca3a53b2"
+          "blob": "a4f6decf6eb1ec34d945b51f26a7b8a7e87133ae"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         },
         {
           "path": "tools/qa/lib/welcome.sh",
@@ -31,41 +39,55 @@
         },
         {
           "path": "tools/qa/pal_rail_rows.sh",
-          "blob": "97d63c2342d4cb54830f4843166e59ffd01e5085"
+          "blob": "8576576aae116d7d1d7309c70e3fcaa611b91afb"
         },
         {
           "path": "tools/qa/pty_rows.sh",
-          "blob": "abc68a3f2befd8a9be8ce22d93c14f79426ada91"
+          "blob": "98fae79d15f7592003d8d2563a91865f9aed22af"
         },
         {
           "path": "tools/qa/tablet_rows.sh",
-          "blob": "125c0dc8f39dfccfdb89200f7b27306260042735"
+          "blob": "7a0e34ffced28793e83ebc4aa7f45a43e40dacdb"
         }
       ],
-      "sources_sha256": "0bc1837ea3f279effa4f9ed86972678dff7c72ab4edda7e45d8cad8515378487"
+      "sources_sha256": "ec39579261b3ea0e3591133e9168167a20266cacdda855ef7aacb40b43f1ba27",
+      "rows": {
+        "pass": 17,
+        "manual": 11,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "gap_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48725838529,
-      "build_run": 48725328445,
+      "passing_run": 48750248101,
+      "build_run": 48747981522,
       "date": "2026-12-11",
-      "script_sha256": "8bf981d1d9d2137b25e9eda169c892c0406e1eba582898f43b0081b935716d72",
-      "run_commit": "454ae7e071f70a229d37aa297ac6f910813217bc",
+      "script_sha256": "fe99c8d743fb8806c7cc0aaf09e051223af1e65deb48945203d9b7ed2620e681",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/gap_rows.sh",
-          "blob": "02ae7ac2ee294350d3cea325c5cc3267f2689e59"
+          "blob": "265bd7b96f1f52209c5ebd3a87bd509237d5827d"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
         }
       ],
-      "sources_sha256": "a9febd746a49e9058de5a6a00d2cd66485304e0fa75b66fc589da39c4af44b73",
+      "sources_sha256": "e2c73d5444c841301d7cdd18e63b684af41c07450633c5b66d46120cd41da6ec",
       "rows": {
         "pass": 24,
         "manual": 5,
@@ -86,88 +108,130 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48495101179,
-      "build_run": 48493542895,
-      "date": "2026-12-10",
-      "script_sha256": "090b81dea3e70d0b9daa15c17f4a1c853452cfa0fadd26c8419f517c478bf661",
-      "run_commit": "53ee992474e3d9182aedd46a3679a009d8b1b21d",
-      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "passing_run": 48750248101,
+      "build_run": 48747981522,
+      "date": "2026-12-11",
+      "script_sha256": "8cf6b2e736f9d1316f32c8c0ab9bd2a4958a52d82168f678f8e7f74ff9814e0b",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/bracket_rows.sh",
-          "blob": "9c0997cc903c9bc6b5c153ba8539d74ef9f15d57"
+          "blob": "36bcd899948652915648c19b2ccafe74b239b131"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
         },
         {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
+        },
+        {
           "path": "tools/qa/lib/storage.inc.sh",
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         }
       ],
-      "sources_sha256": "da6620cf6527e1c2fbc4a9c68eeac6030509c5baf8e8b094f82b9e89e02a081c"
+      "sources_sha256": "48a82598dd06b7e607b00666fc6059608adb64529fefc66a2bfcfb9b55f7be71",
+      "rows": {
+        "pass": 12,
+        "manual": 2,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "bar_clipboard_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48694884268,
-      "build_run": 48689379670,
+      "passing_run": 48750248101,
+      "build_run": 48747981522,
       "date": "2026-12-11",
-      "script_sha256": "2ceda517107f888e65a1a9ad31a8fd191b55b6dc02d280f16dc753c296677fb3",
-      "run_commit": "ef9d55bace86b41c7795ea4f78d6aa5f4e0dc1fa",
+      "script_sha256": "f8cced7e600c79451adecf8aca0fc9c2d2c833ad95d929551be6059504ae3769",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/bar_clipboard_rows.sh",
-          "blob": "5789324b84e0b3cec5905af17ae5ccb409dce9be"
+          "blob": "d98419605ff90243fe35bcbad136d2aa5c16dae5"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
         },
         {
           "path": "tools/qa/lib/storage.inc.sh",
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         }
       ],
-      "sources_sha256": "200fafcf395cfe5a8e0737ccff234be68d7a5f9744877ec8e59881d69b32b2e9"
+      "sources_sha256": "6300c56efc2c3f8f7c99d2f009a5f230276e4891058dcd323de9b514d34f46e0",
+      "rows": {
+        "pass": 10,
+        "manual": 1,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "pal_rail_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48139974036,
-      "build_run": 48138740583,
-      "date": "2026-12-08",
-      "script_sha256": "31276a478eca3859a6804ab8c5479d3f8fd6a99e7e4a2662be155d8ad76c22de",
-      "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
+      "passing_run": 48750260456,
+      "build_run": 48747981522,
+      "date": "2026-12-11",
+      "script_sha256": "af26b9a32289668b65455bcf8b8f897bb8427fa61ca29594a29fe16b5b484fb5",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
         },
         {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
+        },
+        {
           "path": "tools/qa/pal_rail_rows.sh",
-          "blob": "97d63c2342d4cb54830f4843166e59ffd01e5085"
+          "blob": "8576576aae116d7d1d7309c70e3fcaa611b91afb"
         }
       ],
-      "sources_sha256": "74373dcf85398537c6ef804a735fa0e567f810d1dbd3a7187b080beb3cfa7297"
+      "sources_sha256": "bdba600b56a7f202f7558e049586908d5bbb437c6dfc3adcdcaa462c81d258c5",
+      "rows": {
+        "pass": 3,
+        "manual": 0,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "merged_flip_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48694893151,
-      "build_run": 48689379670,
+      "passing_run": 48750260456,
+      "build_run": 48747981522,
       "date": "2026-12-11",
-      "script_sha256": "0cc3a2f0401114b58f1efee6845042c1db520f9f63fdb2d9c127914db6cc1bea",
-      "run_commit": "ef9d55bace86b41c7795ea4f78d6aa5f4e0dc1fa",
+      "script_sha256": "a93e5a95bf0e9d55c6b0488f59ce4ff281ad37366822fb1d99fe4b0405f8f25a",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
@@ -179,53 +243,81 @@
           "blob": "0e71e7226129cad6243fe53e6f84b944d4a4f266"
         },
         {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
+        },
+        {
           "path": "tools/qa/lib/storage.inc.sh",
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         },
         {
           "path": "tools/qa/merged_flip_rows.sh",
-          "blob": "383aa9ebf205ee8709c1f8c441875a6e798db39a"
+          "blob": "52eb235ebd75431a749a26d8493442cb8f02a127"
         }
       ],
-      "sources_sha256": "51355bc54e61a97ed3f5cf381cb891259827f7f47267026a9833af20390820b7"
+      "sources_sha256": "7688d7483e3fe6330bc920bf9dd70e23bf3b14bcccf3af5fa2a209033701cae6",
+      "rows": {
+        "pass": 8,
+        "manual": 1,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "completion_ime_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48694900352,
-      "build_run": 48689379670,
+      "passing_run": 48750260456,
+      "build_run": 48747981522,
       "date": "2026-12-11",
-      "script_sha256": "7309682ed2646e1762d52bab42c43bf6f07c0e26aef5670ff2c1c4d2df51381c",
-      "run_commit": "ef9d55bace86b41c7795ea4f78d6aa5f4e0dc1fa",
+      "script_sha256": "c0270c446e18d7acb3c6c79f3b7436cb3b1564c3b6ce31d7c46cb8de4d07884c",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/completion_ime_rows.sh",
-          "blob": "fa90eea818f4c4e48ca412d32bbad6a09243b542"
+          "blob": "d633246e54510edfe584bfd07157766f2c4b8ee6"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
         },
         {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
+        },
+        {
           "path": "tools/qa/lib/storage.inc.sh",
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         }
       ],
-      "sources_sha256": "55246afe9fa220dd9a48186b7d3af62e61e5e80043e5ae9357af065b3cf3048f"
+      "sources_sha256": "4b502d8114932324279bae75a02e3af26a54c4e0ea8844c68601c496a8a956aa",
+      "rows": {
+        "pass": 8,
+        "manual": 2,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "pty_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48702953842,
-      "build_run": 48702253453,
+      "passing_run": 48750260456,
+      "build_run": 48747981522,
       "date": "2026-12-11",
-      "script_sha256": "8b3bdff0ab225e0e3a9f4f6d321f7ce26a1834eeadfc9e753069d76ab2d4833a",
-      "run_commit": "3e2039674ea1d92ba3a9c43274cf6fa7a8b05be4",
+      "script_sha256": "9ef91cfbb4e69158b4a2010c94e34d950e9fd3626d6e9c44e5c9b4d2de170133",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
@@ -233,55 +325,87 @@
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
         },
         {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
+        },
+        {
           "path": "tools/qa/pty_rows.sh",
-          "blob": "7570baeca79b40897876fbad2b1a4b839e12258d"
+          "blob": "98fae79d15f7592003d8d2563a91865f9aed22af"
         }
       ],
-      "sources_sha256": "a67e08ba3c87c699dd65df1efffbf7fc0ed3b60c0a810b5c43f2ce3a9cbcbb78",
-      "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change."
+      "sources_sha256": "c40d34a30d43def99fc71b0be0301ab2d831ca7887a7a402e219b47856255578",
+      "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change.",
+      "rows": {
+        "pass": 16,
+        "manual": 5,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "arabic_ime_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48694907708,
-      "build_run": 48689379670,
+      "passing_run": 48750271296,
+      "build_run": 48747981522,
       "date": "2026-12-11",
-      "script_sha256": "5ac169f2304a550a1211279f4ee1f535055c43d1a0e6031cea1e92f0a7a391c2",
-      "run_commit": "ef9d55bace86b41c7795ea4f78d6aa5f4e0dc1fa",
+      "script_sha256": "c74cdf10bf1eabd50a3413c55e0280f28b42531bcda3bbbaac2ae90419f972dd",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/arabic_ime_rows.sh",
-          "blob": "688aa14ca7ce32ed1fb0b14fed3d5557a451469a"
+          "blob": "1b06ee7b740eed196ffeaa5649455a624ecbc6af"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
         },
         {
           "path": "tools/qa/lib/storage.inc.sh",
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         }
       ],
-      "sources_sha256": "cca97e11f46aa90f1ac0e95377e0bdd2cb7597ae8f76b0f277edb9f7b4031326"
+      "sources_sha256": "35abcb0ac52cf96c8614931ecfbb93d3f9497be53239b5a34dcbdf37e54c84e3",
+      "rows": {
+        "pass": 4,
+        "manual": 2,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "tablet_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48499644643,
-      "build_run": 48495524617,
-      "date": "2026-12-10",
-      "script_sha256": "af90d81416632f929fcbaadbcf70e7c79d7f947852a8b1dd7df244e518d6e6bc",
-      "run_commit": "c2534eec8fca3f53305287ea6df55b536deadc3e",
-      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "passing_run": 48750271296,
+      "build_run": 48747981522,
+      "date": "2026-12-11",
+      "script_sha256": "44f43a6f316abf82464887ada646940ff5e3204f834b62619a236a9aaa39c1a9",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
         },
         {
           "path": "tools/qa/lib/storage.inc.sh",
@@ -289,22 +413,32 @@
         },
         {
           "path": "tools/qa/tablet_rows.sh",
-          "blob": "8912f453ee6c2c08a0270074db26735ba1feec6c"
+          "blob": "7a0e34ffced28793e83ebc4aa7f45a43e40dacdb"
         }
       ],
-      "sources_sha256": "f727634d98e3c76c4cd4e8d513d357a29ed8d7680e7017d362634b4478868eb6"
+      "sources_sha256": "1167c8d90a502ecf225068df064e5065f4021ba52b37d85c51ac707e67367514",
+      "rows": {
+        "pass": 11,
+        "manual": 4,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "qa_touch.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48564770707,
-      "build_run": 48530094101,
-      "date": "2026-12-10",
-      "script_sha256": "b74fea8886c2eb2056b9e49d481c6e1d5d38e0d2539f7f78e8802fb49454a51a",
-      "run_commit": "ada22f36c1a14ced6adf19351def51775d8db1d8",
-      "product_tree": "bb48f84d98c05d06b1ef7e56c564f52256303137",
+      "passing_run": 48750271296,
+      "build_run": 48747981522,
+      "date": "2026-12-11",
+      "script_sha256": "d7348c46ec7e35f23026fd7dcfa5f1c0c1390b8782cffd69a73ec359c2241242",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/lib/anr.inc.sh",
@@ -313,6 +447,10 @@
         {
           "path": "tools/qa/lib/logcount.inc.sh",
           "blob": "99501efcd815b73db19a0c6215d90da1551d519b"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
         },
         {
           "path": "tools/qa/lib/storage.inc.sh",
@@ -324,7 +462,7 @@
         },
         {
           "path": "tools/qa/qa_touch.sh",
-          "blob": "d86e40a9b6f3a6931c2db2c1592e65cad38b2d32"
+          "blob": "ec0b6bf24b1987a3fbf7b3302872a5fefc5cbc11"
         },
         {
           "path": "tools/qa/qatouch_nocontrol_selftest.sh",
@@ -335,46 +473,70 @@
           "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
         }
       ],
-      "sources_sha256": "8d4a94047fcc5fc7e5947bb9c7350568f60c97e0de5db7f5accc0ae49a6d9811"
+      "sources_sha256": "bc969c1a823470a0be65ad5d552462e5f9ef2bae22c34bcba5fcc2a77bf62be5",
+      "rows": {
+        "pass": 72,
+        "manual": 4,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "ime_overlay_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48140015495,
-      "build_run": 48138740583,
-      "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
-      "date": "2026-12-08",
-      "script_sha256": "d23a7f28a4b392c0d094aa3ccd03910920606c059b65c4d1cf1b2d2f756d27ff",
+      "passing_run": 48750271296,
+      "build_run": 48747981522,
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+      "date": "2026-12-11",
+      "script_sha256": "a910e8576ec2feeb62ce5530be67ef8196c0b8bb8100f8ec582ea76710100dd9",
       "sources": [
         {
           "path": "tools/qa/ime_overlay_rows.sh",
-          "blob": "337d0abdf4a48113cbc8f9e211da3f01acd1f594"
+          "blob": "edebc66cd6ec5fe22a1009b25ea44312b24dfc22"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
         }
       ],
-      "sources_sha256": "fcafe713e38ba9c5241aeaaf9fef13c3775f5e232954171b0171ed56ee279460"
+      "sources_sha256": "2a2cd2cbd9c853dfaa48ec990d10e217603d853fc0e2e1701c576048919436f1",
+      "rows": {
+        "pass": 1,
+        "manual": 0,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      }
     },
     {
       "script": "caret_rows.sh",
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48741330878,
-      "build_run": 48739971896,
+      "passing_run": 48750283637,
+      "build_run": 48747981522,
       "date": "2026-12-11",
-      "script_sha256": "e015f15e4227b360d79539702cdc40ba6ab88016da6d846f134ff250952e3cc6",
-      "run_commit": "a0c822bd9356a993c6907d908f8e8c12fbc8b291",
+      "script_sha256": "9056738704982804dcebfd40d5fcc5ffb13500ae33c151acf07f07e4c3e86e45",
+      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/caret_rows.sh",
-          "blob": "e589621905d5eafb707b4d3e5090c04673f092e8"
+          "blob": "8cdf3a1067efcb5b465ef8afb50813be080b034d"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
@@ -397,6 +559,10 @@
           "blob": "4e9248cc0fb412516de4ba4ef6c68106cd1ce69d"
         },
         {
+          "path": "tools/qa/lib/row_cells.inc.sh",
+          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
+        },
+        {
           "path": "tools/qa/lib/split.inc.sh",
           "blob": "23f2eaeba75fc95e94abdc0c4e8cf1672f63a04d"
         },
@@ -405,7 +571,7 @@
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         }
       ],
-      "sources_sha256": "8b3a9cf30cda7c812d47d99d9da866d44ae9858820555cfc362e02241074b873",
+      "sources_sha256": "022e7e5d928936e1c37a6e25d88469f65dccabd4d3c09c80fbfb3665d04fd971",
       "rows": {
         "pass": 29,
         "manual": 0,
