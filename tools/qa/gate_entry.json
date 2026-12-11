@@ -365,16 +365,16 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48715581093,
-      "build_run": 48715028035,
+      "passing_run": 48731003158,
+      "build_run": 48729695675,
       "date": "2026-12-11",
-      "script_sha256": "7755de4cf04778f479a13988958c21727854805f252725b31362be8c2b97d76f",
-      "run_commit": "7c0bb6687decb180db3a4c0369880017180ef4ac",
+      "script_sha256": "4c15c5e8856c5cce7fb1e71b0a7291d563d5c3fe1561a5f349fda1d0f25bf9f9",
+      "run_commit": "4d27e86d8578d110aaf9744c21806077200480b8",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/caret_rows.sh",
-          "blob": "0eb28849a2ca82757168a0f009485e1d55fd8508"
+          "blob": "05a3fdd30e7a90172058dbe53a0626cf1380d172"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
@@ -398,16 +398,16 @@
         },
         {
           "path": "tools/qa/lib/split.inc.sh",
-          "blob": "2109a534b27b5d421221e8234768bd1530493938"
+          "blob": "23f2eaeba75fc95e94abdc0c4e8cf1672f63a04d"
         },
         {
           "path": "tools/qa/lib/storage.inc.sh",
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         }
       ],
-      "sources_sha256": "7ab1e5a47ae592a4232086b1a72d0441548ed095ed6177b60253e28bebbe88f8",
+      "sources_sha256": "323a43ec5e5fee1839b2c514277912d588ab0338ad45896b5e7100be214282d2",
       "rows": {
-        "pass": 27,
+        "pass": 28,
         "manual": 0,
         "fail": 0,
         "no_signal": 0,
@@ -417,7 +417,7 @@
         "precondition_ids": []
       },
       "scope_note": "These rows do not answer the ANR family. ANR-SAMPLE lives in run_f01_f22.sh, which is still outside this gate, so nothing here speaks for it. The crash/ANR capture at caret_rows.sh:301-320 was not exercised in this run either: no row saw an ANR, so that branch never ran. What the run does record is the line at the top of its ledger - 'anr capture: device root=yes (ro.kernel.qemu=1, adb root=ok)' - so a pull would have been available had a row needed one; the absence of an ANR is the product's, not the harness's.",
-      "debt_note": "Two thresholds in this script are looser than the rows they judge, and this entry does not claim otherwise. lib/split.inc.sh:22, r06_mirror_ok, counts 'leftxx' in the split dump with -ge 1, so one occurrence reads as mirrored when a real split shows two (this run read 2). caret_rows.sh:915-928, R06-TOGGLE-RAPID, accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity."
+      "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh:915-928, R06-TOGGLE-RAPID, accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence that used to sit here is gone: kp-154 made it false by requiring two occurrences with its control moved to 1 -> 0 and 2 -> 1, and this run's R06-SPLIT-MIRROR-CTL reads 'one pane (1 occurrence) -> 0, both panes (2) -> 1'."
     }
   ]
 }
