@@ -9,8 +9,6 @@ diff_frames.sh
 fling_probe.sh
 ime_dbg.sh
 preview_scale.sh
-qa_touch_land.sh
-qa_touch_port.sh
 r11a_hunk_control_rows.sh
 term_probe_rows.sh
 viewer_fit.sh

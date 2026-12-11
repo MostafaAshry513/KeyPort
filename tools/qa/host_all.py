@@ -71,6 +71,11 @@ CHECKS = [
     ('F19 dump-failure row self-test', bash('bash tools/qa/f19_dumpfail_selftest.sh'), {}),
     ('environment precondition self-test', bash('bash tools/qa/env_precondition_selftest.sh'), {}),
     ('R03 tab assertion self-test', [PY, 'tools/qa/r03_tab_assert_test.py'], {}),
+    # THE DBG1 PREDICATE IS THE WHOLE ROW, AND NOTHING RAN ITS TEST. debug_rows.sh asks one question - did the step key
+    # reach pdb - and the answer comes from a marker test that has to tell three states apart. This proves all three
+    # against a real pdb with no device, and it was in no list and no workflow: the same hole the six self-tests above
+    # were in. It passes as it stands, so wiring it adds a green row and no known red.
+    ('debug row selftest', bash('bash tools/qa/debug_row_selftest.sh'), {}),
     ('ROW_INDEX is fresh', bash('bash tools/qa/index_stage.sh --check'), {}),
     ('dump helper self-test', bash('bash tools/qa/dump_selftest.sh'), {}),
     ('picker walk self-test', [PY, 'tools/qa/picker_selftest.py'], {}),
