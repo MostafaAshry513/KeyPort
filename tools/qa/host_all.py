@@ -128,6 +128,13 @@ CHECKS = [
         'python3 tools/qa/unassigned_reads_check.py --self-test\n'
         'python3 tools/qa/unassigned_reads_check.py --scripts tools/qa '
         '--baseline tools/qa/unassigned_reads_baseline.txt'), {}),
+    # THE TWO RECORDS OF ONE GAP. A script's `# no-signal allowed:` line is what the aggregate reads and what
+    # control_assert reads in a leg; gate_entry.json's rows.no_signal_ids plus review_by is what a person reads.
+    # Run 48718186345 red the gate on gap_rows.sh because the entry named GAP-FS-REVOKE and the script declared
+    # nothing, and neither reader could see the other. Its self-test flips a date and an id and requires a red.
+    ('an entry gap and its script's allowance agree', bash(
+        'python3 tools/qa/allowance_entry_check.py --self-test\n'
+        'python3 tools/qa/allowance_entry_check.py'), {}),
     ('verdicts are not exit statuses', bash(
         'python3 tools/qa/verdict_arg_check.py --self-test\n'
         'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),

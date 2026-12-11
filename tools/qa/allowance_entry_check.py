@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""The script's allowance line and the entry's gap are two records of one fact. This reds when they disagree.
+
+WHY THIS EXISTS
+  A NO-SIGNAL row is tolerated in two places at once, and until now nothing compared them.
+
+  The script carries `# no-signal allowed: <ID> - <reason>. Allowance until <YYYY-MM-DD>`, which is what the
+  aggregate in qa-full-gate.yml reads (the ALLOW column, and the NS>0/AL=0 red at :437) and what control_assert
+  reads in a leg. gate_entry.json carries the same gap as rows.no_signal_ids plus review_by, which is what
+  gate_entry_check reads and what a person reads when they ask what is uncovered.
+
+  Run 48718186345 showed what the split costs. The entry named GAP-FS-REVOKE with review_by 2026-12-18 and passed
+  gate_entry_check; gap_rows.sh declared no allowance; the aggregate printed `gap_rows.sh | FAIL (NO-SIGNAL row with
+  no allowance)` and the gate went red over a gap the entry had already recorded and dated. One fact, two files, one
+  of them empty.
+
+  The fix for that run is the declaration in the script. This is the reader that keeps the two from separating: when a
+  script has a gap, the ids and the date have to be the same on both sides, and a difference is named on both sides.
+
+WHAT IT ENFORCES, and one direction it deliberately does not
+  Red:
+    - the entry records a gap id the script does not declare (the aggregate reds, so the two disagree);
+    - the script declares ids the entry's gap does not name, while the entry has a gap (which of them is the gap?);
+    - the declaration's `until` and the entry's review_by are not the same date;
+    - an entry gap whose declaration carries no `until`, or whose entry carries no review_by;
+    - a declaration with no reason, or an entry gap recorded with no id at all.
+  Not a red, and named in the output instead:
+    - a script that declares an allowance and whose entry records no gap. That is the ordinary healthy shape, not a
+      disagreement: a declaration is a standing tolerance, and an entry's gap is what one certifying run measured. A
+      row that was exercised and passed leaves a declaration with nothing in the entry to match it. pal_rail_rows.sh
+      (PALRAIL-ESC, PALRAIL-IME411) and ime_overlay_rows.sh (IM-OVERLAY) are exactly that on 2026-12-11, and a reader
+      that red them would red a green tree - the defect this whole suite exists to refuse.
+
+USAGE
+  allowance_entry_check.py [--entry tools/qa/gate_entry.json] [--scripts tools/qa]
+  allowance_entry_check.py --self-test
+"""
+import argparse
+import json
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+from control_assert import ALLOWED_RE, allowance_until  # noqa: E402  (one grammar, not a second copy)
+
+DEFAULT_ENTRY = os.path.join(HERE, 'gate_entry.json')
+DEFAULT_SCRIPTS = HERE
+
+
+def declarations(path):
+    """({id: until-or-None}, [ids declared with no reason]) from a script's own comments."""
+    out, unexplained = {}, []
+    if not os.path.isfile(path):
+        return out, unexplained
+    with open(path, encoding='utf-8', errors='replace') as f:
+        for line in f:
+            m = ALLOWED_RE.match(line)
+            if not m:
+                continue
+            reason = (m.group(2) or '').strip()
+            if reason:
+                out[m.group(1)] = allowance_until(reason)
+            else:
+                unexplained.append(m.group(1))
+    return out, unexplained
+
+
+def entry_gap(entry):
+    """(ids, review_by) the entry records for one script."""
+    rows = entry.get('rows') or {}
+    ids = [str(i) for i in (rows.get('no_signal_ids') or [])]
+    return ids, entry.get('review_by')
+
+
+def check(entry_path=DEFAULT_ENTRY, scripts_dir=DEFAULT_SCRIPTS):
+    """(problems, notes). An empty problems list is the only green."""
+    problems, notes = [], []
+    if not os.path.isfile(entry_path):
+        return ['cannot read %s: with no entry there is nothing to compare a declaration with' % entry_path], notes
+    try:
+        with open(entry_path, encoding='utf-8') as f:
+            doc = json.load(f)
+    except ValueError as e:
+        return ['%s is not JSON (%s)' % (entry_path, e)], notes
+    entries = doc.get('entries')
+    if not isinstance(entries, list):
+        return ['%s has no entries list' % entry_path], notes
+
+    dormant = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        script = e.get('script')
+        if not script:
+            continue
+        if e.get('deferred') is not None:
+            notes.append('%s is deferred, so it has no pass for a declaration to agree with' % script)
+            continue
+        ids, review_by = entry_gap(e)
+        decl, unexplained = declarations(os.path.join(scripts_dir, script))
+        for d in unexplained:
+            problems.append('%s declares an allowance for %s with no reason: an exception has to say why'
+                            % (script, d))
+        if not ids and not decl:
+            continue
+        if ids and not decl:
+            problems.append('gate_entry.json records gap %s for %s with review_by %s and %s declares no '
+                            '"# no-signal allowed:" line for it: the aggregate reads the script, so the entry\'s gap '
+                            'is invisible to the gate and the run reds over a gap that is already recorded'
+                            % (', '.join(sorted(ids)), script, review_by or 'unset', script))
+            continue
+        if decl and not ids:
+            dormant.append('%s declares %s and its entry records no gap, so the tolerance was not needed by the '
+                           'certifying run' % (script, ', '.join(sorted(decl))))
+            continue
+        only_entry = sorted(set(ids) - set(decl))
+        only_script = sorted(set(decl) - set(ids))
+        if only_entry or only_script:
+            problems.append('%s and gate_entry.json disagree about which rows are the gap: the entry names %s, the '
+                            'script declares %s%s%s'
+                            % (script, ', '.join(sorted(ids)) or 'none', ', '.join(sorted(decl)) or 'none',
+                               '; the entry names %s and the script does not declare it' % ', '.join(only_entry)
+                               if only_entry else '',
+                               '; the script declares %s and the entry does not name it' % ', '.join(only_script)
+                               if only_script else ''))
+            continue
+        if not review_by:
+            problems.append('%s records gap %s with no review_by while the script dates its allowance: one side has '
+                            'an expiry and the other has none' % (script, ', '.join(sorted(ids))))
+            continue
+        for rid in sorted(ids):
+            until = decl[rid]
+            if until is None:
+                problems.append('%s declares its allowance for %s with no "until" and the entry reviews that gap on '
+                                '%s: an undated exemption outlives the date a person set' % (script, rid, review_by))
+            elif until != review_by:
+                problems.append('%s declares its allowance for %s until %s and gate_entry.json reviews that gap on '
+                                '%s: one gap, two dates, and whichever file a reader opens tells them a different '
+                                'story' % (script, rid, until, review_by))
+        if all(decl.get(r) == review_by for r in ids):
+            notes.append('%s: %s, declared until %s and reviewed on %s - the same date on both sides'
+                         % (script, ', '.join(sorted(ids)), review_by, review_by))
+    for n in dormant:
+        notes.append('dormant: %s' % n)
+    return problems, notes
+
+
+# ---------------------------------------------------------------- self-test
+
+# name, entry script, entry rows.no_signal_ids, entry review_by, the script's declaration text, want, why
+SELF_TEST_CASES = [
+    ('one gap, declared with the same date', 'a_rows.sh', ['AAA-ONE'], '2026-12-18',
+     '# no-signal allowed: AAA-ONE - the revoke was not measured until 2026-12-18\n', 0,
+     'the ordinary case: one gap, one declaration, one date'),
+    ('the entry reviewed a day later than the script allows', 'a_rows.sh', ['AAA-ONE'], '2026-12-19',
+     '# no-signal allowed: AAA-ONE - the revoke was not measured until 2026-12-18\n', 1,
+     'MUTATION: the entry moved forward and the script did not'),
+    ('the entry reviewed a day earlier than the script allows', 'a_rows.sh', ['AAA-ONE'], '2026-12-17',
+     '# no-signal allowed: AAA-ONE - the revoke was not measured until 2026-12-18\n', 1,
+     'MUTATION: the script moved forward and the entry did not'),
+    ('the declared id flipped', 'a_rows.sh', ['AAA-ONE'], '2026-12-18',
+     '# no-signal allowed: AAA-TWO - the revoke was not measured until 2026-12-18\n', 1,
+     'MUTATION: a declared id that is not the entry\'s gap'),
+    ('the entry gap id flipped', 'a_rows.sh', ['AAA-TWO'], '2026-12-18',
+     '# no-signal allowed: AAA-ONE - the revoke was not measured until 2026-12-18\n', 1,
+     'MUTATION: an entry gap the script does not declare'),
+    ('the entry records a gap and the script is silent', 'a_rows.sh', ['AAA-ONE'], '2026-12-18',
+     '# nothing declared here\n', 1,
+     'run 48718186345: the entry names a gap the aggregate cannot see'),
+    ('the script declares and the entry records no gap', 'a_rows.sh', [], None,
+     '# no-signal allowed: AAA-ONE - the revoke was not measured until 2026-12-18\n', 0,
+     'CONTROL: a standing tolerance the certifying run did not need is not a disagreement (pal_rail, ime_overlay)'),
+    ('an undated declaration against a dated entry', 'a_rows.sh', ['AAA-ONE'], '2026-12-18',
+     '# no-signal allowed: AAA-ONE - the revoke was not measured\n', 1,
+     'an undated exemption doing work next to a date a person set'),
+    ('a dated declaration against an entry with no review_by', 'a_rows.sh', ['AAA-ONE'], None,
+     '# no-signal allowed: AAA-ONE - the revoke was not measured until 2026-12-18\n', 1,
+     'the other half of the same disagreement'),
+    ('two gaps, one declared', 'a_rows.sh', ['AAA-ONE', 'AAA-TWO'], '2026-12-18',
+     '# no-signal allowed: AAA-ONE - one until 2026-12-18\n', 1,
+     'the entry counts two and the script tolerates one'),
+    ('a declaration with no reason', 'a_rows.sh', [], None,
+     '# no-signal allowed: AAA-ONE\n', 1,
+     'an exception nobody had to explain is not an allowance'),
+]
+
+
+def self_test():
+    d = tempfile.mkdtemp(prefix='allowance-entry-selftest-')
+    fails = 0
+    for i, (name, script, ids, review_by, body, want, why) in enumerate(SELF_TEST_CASES):
+        sp = os.path.join(d, script)
+        with open(sp, 'w', encoding='utf-8') as f:
+            f.write('#!/usr/bin/env bash\nres() { :; }\nres AAA-ONE "feature" 1 "evidence"\n'
+                    'res AAA-TWO "feature" 1 "evidence"\n' + body)
+        entry = {'script': script, 'rows': {'pass': 1, 'manual': 0, 'fail': 0, 'no_signal': len(ids),
+                                            'no_signal_ids': ids}}
+        if review_by:
+            entry['review_by'] = review_by
+        ep = os.path.join(d, 'gate_entry_%d.json' % i)
+        with open(ep, 'w', encoding='utf-8') as f:
+            json.dump({'entries': [entry]}, f)
+        problems, _notes = check(ep, d)
+        got = 1 if problems else 0
+        ok = got == want
+        print('%-58s %s (exit %d, want %d)  %s' % (name[:58], 'ok' if ok else 'WRONG', got, want, why))
+        if not ok:
+            fails += 1
+            for p in problems:
+                print('    %s' % p)
+    # THE SUBJECT THAT IS NOT THERE. A judge with no entry to read must name the path it could not read, not raise.
+    problems, _notes = check(os.path.join(d, 'no-such-entry.json'), d)
+    named = len(problems) == 1 and 'no-such-entry.json' in problems[0]
+    print('%-58s %s  %s' % ('entry that does not exist names itself', 'ok' if named else 'WRONG',
+                            'a red that cannot say what it read is not a verdict'))
+    if not named:
+        fails += 1
+        for p in problems:
+            print('    %s' % p)
+    # PARITY WITH THE GRAMMAR THE LEG USES, so this reader and control_assert cannot drift either.
+    for line, want_id, want_until in [
+            ('# no-signal allowed: AAA-ONE - a reason until 2099-01-01', 'AAA-ONE', '2099-01-01'),
+            ('  #   no-signal allowed: PALRAIL-ESC - no rail node to tap', 'PALRAIL-ESC', None)]:
+        m = ALLOWED_RE.match(line)
+        got_id = m.group(1) if m else None
+        got_until = allowance_until(m.group(2) if m else '')
+        ok = (got_id, got_until) == (want_id, want_until)
+        print('%-58s %s (%r, %r)' % ('parity with control_assert.ALLOWED_RE', 'ok' if ok else 'WRONG',
+                                     got_id, got_until))
+        if not ok:
+            fails += 1
+    if fails:
+        print('allowance_entry_check self-test: %d case(s) wrong' % fails)
+        return 1
+    total = len(SELF_TEST_CASES) + 3
+    print('allowance_entry_check self-test: %d of %d cases as expected' % (total, total))
+    return 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--entry', default=DEFAULT_ENTRY)
+    ap.add_argument('--scripts', default=DEFAULT_SCRIPTS)
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args(argv)
+    if a.self_test:
+        return self_test()
+    try:
+        problems, notes = check(a.entry, a.scripts)
+    except OSError as e:
+        print('allowance_entry_check: cannot read what it was handed: %s' % e)
+        return 1
+    for n in notes:
+        print('note: %s' % n)
+    for p in problems:
+        print('allowance_entry_check: %s' % p)
+    if problems:
+        return 1
+    gaps = [n for n in notes if not n.startswith('dormant:')]
+    print('allowance_entry_check: %d gap(s) recorded by an entry, each declared by its own script with the same date; '
+          '%d declaration(s) dormant' % (len(gaps), len(notes) - len(gaps)))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

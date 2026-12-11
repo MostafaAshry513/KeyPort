@@ -70,7 +70,13 @@
         "pass": 24,
         "manual": 5,
         "fail": 0,
-        "no_signal": 1
+        "no_signal": 1,
+        "no_signal_ids": [
+          "GAP-FS-REVOKE"
+        ],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
       },
       "review_by": "2026-12-18",
       "gap_note": "GAP-FS-REVOKE is the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered."
