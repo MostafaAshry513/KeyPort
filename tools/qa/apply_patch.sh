@@ -252,7 +252,6 @@ before=$(mktemp); after=$(mktemp)
 ( cd "$base_tree" && defects ) > "$before"
 defects > "$after"
 new_defects=$(comm -13 "$before" "$after")
-rm -rf "$base_tree"
 if [ -n "$new_defects" ]; then
   rollback
   echo "apply_patch: REFUSED - this patch adds a call with no definition in the file or in anything it sources; rolled back to $base" >&2
@@ -260,6 +259,37 @@ if [ -n "$new_defects" ]; then
   exit 1
 fi
 echo "apply_patch: helper_defs_check adds no undefined call against $base"
+
+# THE THIRD SHAPE A CUT CAN DROP: A NAME THAT IS READ AND NEVER ASSIGNED. 48709053555 lost caret_rows.sh's key table in a
+# cut, so every chord went to the device as a modifier-only keycombination and seven rows reddened while three more
+# passed on a chord that never arrived. The same cut dropped the qemu guard, leaving an adb root with nothing behind it.
+# unassigned_reads_check.py states that rule, and the landing refuses any read a patch adds that nothing in the script or
+# its libs assigns. The tree carries reviewed ones already (the baseline names each), so like helper_defs the comparison
+# is against the base tree rather than against empty, and it reads the raw hits so the baseline cannot hide a new one.
+reads_defects() { python3 tools/qa/unassigned_reads_check.py --scripts "$1" --list 2>/dev/null | sort; }
+base_reads=$(mktemp); after_reads=$(mktemp)
+reads_defects "$base_tree/tools/qa" > "$base_reads"
+reads_defects tools/qa > "$after_reads"
+new_reads=$(comm -13 "$base_reads" "$after_reads")
+rm -f "$base_reads" "$after_reads"
+rm -rf "$base_tree"
+if [ -n "$new_reads" ]; then
+  # The refusal is read by whoever wrote the patch, so it carries what they need to act: the file, the name, the lines
+  # that read it, and the two ways out. A refusal that only says "refused" sends them to read this script.
+  detail=$(python3 tools/qa/unassigned_reads_check.py --scripts tools/qa 2>/dev/null | grep ' reads ' || true)
+  rollback
+  echo "apply_patch: REFUSED - this patch adds a read of a name that neither the script nor anything it sources assigns; rolled back to $base" >&2
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    key=$(printf '%s\n' "$line" | sed 's|^tools/qa/||; s| reads \$\([A-Za-z_][A-Za-z0-9_]*\).*|\|\1|')
+    printf '%s\n' "$new_reads" | grep -qxF "$key" && echo "apply_patch:   $line" >&2
+  done <<< "$detail"
+  echo "apply_patch: a name that expands to nothing makes a row measure an empty string, not a feature." >&2
+  echo "apply_patch: declare it in the script or in a lib it sources, or - if it is supplied some other way - add it to" >&2
+  echo "apply_patch: tools/qa/unassigned_reads_baseline.txt with a classification and the reason it is not a defect." >&2
+  exit 1
+fi
+echo "apply_patch: unassigned_reads_check adds no unassigned read against $base"
 
 git add -A
 # THE CHECK FOLLOWS THE STAGING STEP, NOT THE APPLY. A newly created path is in the working tree after git apply and not in

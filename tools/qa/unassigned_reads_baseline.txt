@@ -1,0 +1,23 @@
+# Names a QA script reads and neither it nor any file it sources assigns, as they stood when this check was added.
+#
+# Format: <script>|<name>|<lines>   # classification - one reviewed statement per name, and a stale one is red.
+#   real:     the read expands to nothing where it is used, so a command, an evidence cell or a comparison is
+#             measuring an empty string. This is the class the check exists for: caret_rows.sh's key table was one of
+#             these and it reddened seven chord rows on run 48709053555 while three more passed hollow. Fix it, then
+#             delete the line - the summary prints the count of these every run until it is 0.
+#
+# This baseline is the tree AFTER kp-151, which is the order the two land in: kp-151 restores caret_rows.sh's key table
+# (K) and the qemu guard that sets DEVROOT, so those two are fixed rather than accepted, and they are deliberately not
+# listed here. On the tree before kp-151 this check reds on both by name, which is the control for this file.
+#   helper:   assigned through a helper that writes a variable named by its argument, in a form this scanner cannot
+#             follow. Not a defect; if the helper is ever renamed, this becomes real.
+#   env:      supplied by the environment (the workflow, the SDK), not by the script.
+#   guarded:  every read sits inside a [ -n "$X" ] / [ -z "$X" ] test, so empty is the intended "not set" state.
+tools/qa/caret_rows.sh|OVERLAY_UP|ready.inc.sh:50   # real: lib/ready.inc.sh reads it in dismiss_welcome and only one of its three callers sets it
+tools/qa/gap_rows.sh|ANDROID_HOME|gap_rows.sh:388   # env: read by os.path.expandvars inside the python heredoc
+tools/qa/gap_rows.sh|ANDROID_SDK_ROOT|gap_rows.sh:388   # env: same heredoc
+tools/qa/qa_features.sh|OVERLAY_UP|ready.inc.sh:50   # real: same lib read, same missing assignment
+tools/qa/qa_guest2.sh|ANDROID_HOME|qa_guest2.sh:69   # env: the SDK path the emulator is run from
+tools/qa/qa_touch.sh|QA_GEOM|qa_touch.sh:13,qa_touch.sh:13   # guarded: [ -n "$QA_GEOM" ] then used, so empty keeps the default geometry
+tools/qa/r12_kotlin_rows.sh|SSHKEY_PUB|r12_kotlin_rows.sh:155   # helper: set by the key step this script calls; flagged for review, not called a defect
+tools/qa/rt_mc_decide.sh|SEL_RGB|rt_mc_decide.sh:21,rt_mc_decide.sh:21   # guarded: [ -n "$SEL_RGB" ] picks the colour or falls through to the default
