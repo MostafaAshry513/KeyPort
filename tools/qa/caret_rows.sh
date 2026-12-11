@@ -401,9 +401,16 @@ PYR
 # state it ran in.
 # The verdicts are functions so the CTL rows can feed them evidence that is WRONG and require a 0: a check that returns 1
 # for the state it should reject cannot tell the states it is meant to tell apart.
-f4nodoc_ok() { # $1 words in the buffer before the chord, $2 after it, $3 tab strip before, $4 after
+f4nodoc_ok() { # $1 words in the buffer before the chord, $2 after it, $3 tab strip before, $4 after, $5 find bar on screen
   # 1 = the typing survived Ctrl+F, the query, Esc and Ctrl+G 2, and the chord opened no tab behind it; 0 = it did not;
-  # 2 = fewer than two words were typed, so there is no text whose survival this row could judge
+  # 2 = this row has no reading at all.
+  #
+  # THE BAR READING IS HERE BECAUSE NOTHING ELSE IN THIS ROW DEPENDS ON THE CHORD HAVING HAPPENED. Every other field is
+  # invariant across the two worlds: the text the row typed is in the buffer whether Ctrl+F fired or not, and the strip
+  # reads the same in both, so a build where the chord did nothing produced exactly the cell a build where it worked
+  # produced. 'Enter next' is the find bar's own hint line, so it is on screen only if Ctrl+F raised the bar - that is
+  # the one field that would differ, and when it is absent the row has no reading rather than a pass.
+  [ "${5:-0}" -ge 1 ] || { echo 2; return; }
   [ "${1:-0}" -ge 2 ] || { echo 2; return; }
   [ "${2:-0}" -ge "${1:-0}" ] && [ "${3:-}" = "${4:-}" ] && echo 1 || echo 0; }
 
@@ -442,6 +449,21 @@ r06_caret_cols() { # $1 = the log line, $2 = L or R -> that pane's column, or no
   printf '%s' "${1:-}" | grep -o "pane=$2 ln=[0-9]* col=[0-9]*" | sed 's/.*col=//'
 }
 
+r06_type_pane_ok() { # $1 caret line before the typing, $2 after it, $3 the pane typed into (R or L), $4 characters typed
+  # 1 = that pane's own column advanced by exactly what was typed; 0 = it did not; 2 = one of the two lines cannot carry
+  # the claim.
+  #
+  # WHY THE TYPED PANE'S OWN COLUMN IS THE WITNESS, AND THE OTHER PANE'S IS NOT. Both panes mirror one document, so a
+  # character inserted at the right pane's caret also moves the left pane's column when the left caret sits after it -
+  # 'bb' typed at the right pane takes the left column from 7 to 9 exactly as 'cc' typed at the left does. The column that
+  # tells the two worlds apart is the one belonging to the pane the chord was supposed to focus: it advances by the typed
+  # count if the chord moved focus there, and does not move at all if it did not. Counting 'bb' nodes in a mirrored split
+  # cannot see this, because the word is on screen in both panes either way.
+  local b a
+  b=$(r06_caret_cols "${1:-}" "$3"); a=$(r06_caret_cols "${2:-}" "$3")
+  [ -n "$b" ] && [ -n "$a" ] || { echo 2; return; }
+  [ "$a" -eq $(( b + ${4:-0} )) ] 2>/dev/null && echo 1 || echo 0
+}
 r06_caret_ok() { # $1 = the caret line, $2 = the left column the settle should report, $3 = the right pane's column
   # 1 = each pane reports the column its own typing put it at; 0 = it does not, and two equal columns mean one caret for
   # both views; 2 = this line cannot carry the claim at all
@@ -758,37 +780,6 @@ PYX
 fi
 
 # --------------------------------------------------------------------------------------------------------
-# F04-GOTO-TAB: the verdict function and the tab-strip read it needs  (run_f01_f22.sh 746-773)
-# --------------------------------------------------------------------------------------------------------
-# F04-GOTO-TAB IS THE DOC-LESS ROW, AND F04-FIND-REQUERY-TAB IS THE WITH-TAB TWIN OF THE ROW ABOVE IT. Run 48301157742's
-# F04DIAG lines show a window with NO document (openFind doc=null/null docs=0, branch=nodoc) where Ctrl+F wipes the typed
-# text: a product defect. This row used to open a tab with Ctrl+N and ask F04-GOTO's question again, which made two rows
-# measure one thing; it now stays in the state the defect is in and asks the question that state can answer - the chord
-# must not eat the text the row typed, and must not open a tab behind it. It reds if that is what the build does, and a
-# red here is the defect named rather than hidden behind a row that would have passed. The claim holds whether or not the
-# start is doc-less, so the row keeps measuring if the doc-less start is ever fixed; the strip in the cell says which
-# state it ran in.
-# The verdicts are functions so the CTL rows can feed them evidence that is WRONG and require a 0: a check that returns 1
-# for the state it should reject cannot tell the states it is meant to tell apart.
-f4nodoc_ok() { # $1 words in the buffer before the chord, $2 after it, $3 tab strip before, $4 after
-  # 1 = the typing survived Ctrl+F, the query, Esc and Ctrl+G 2, and the chord opened no tab behind it; 0 = it did not;
-  # 2 = fewer than two words were typed, so there is no text whose survival this row could judge
-  [ "${1:-0}" -ge 2 ] || { echo 2; return; }
-  [ "${2:-0}" -ge "${1:-0}" ] && [ "${3:-}" = "${4:-}" ] && echo 1 || echo 0; }
-f4tabs() { python3 - "$OUT/$1.xml" <<'PYX'
-import html,re,sys
-try: x=open(sys.argv[1],errors='ignore').read()
-except OSError: print('tabs=[]'); raise SystemExit(0)
-t=[]
-for m in re.finditer(r'<node\b[^>]*>',x):
-    s=m.group(0); tx=re.search(r'\btext="([^"]*)"',s); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
-    if not tx or not b: continue
-    v=html.unescape(tx.group(1))
-    if int(b.group(2))<250 and re.search(r'\.[A-Za-z0-9]+$|untitled|Untitled',v): t.append(v)
-print('tabs=['+'|'.join(t)+']')
-PYX
-}
-
 # --------------------------------------------------------------------------------------------------------
 # F04-GOTO-TAB: the doc-less go-to, and its control  (run_f01_f22.sh 776-788)
 # --------------------------------------------------------------------------------------------------------
@@ -798,13 +789,25 @@ TPRE=$(status s06tpre); TSPRE=$(f4tabs s06tpre)
 if [ "$TW" -lt 2 ]; then
   resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so this row has no text whose survival it could judge"
 else
-  ctrl f; sleep 1; txt "alpha"; sleep 1; key esc; sleep 1
+  ctrl f; sleep 1; texts s06tfind >/dev/null; TFB=$(grep -c 'Enter next' "$OUT/s06tfind.xml" 2>/dev/null) || TFB=0
+  txt "alpha"; sleep 1; key esc; sleep 1
   ctrl g; txt "2"; key enter; sleep 2; shot 06t-goto-tab; texts s06t >/dev/null
   TPOST=$(status s06t); TSPOST=$(f4tabs s06t)
   TA=0; for w in alpha beta; do grep -q "$w" "$OUT/s06t.xml" && TA=$((TA+1)); done
-  res F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" $(f4nodoc_ok "$TW" "$TA" "$TSPRE" "$TSPOST") "words in the buffer before: $TW of 2, after Ctrl+F, the query, Esc and Ctrl+G 2: $TA of 2; tab strip before '$TSPRE', after '$TSPOST'; status before '${TPRE:-none}', after '${TPOST:-none}' (s06tpre.xml s06t.xml 06t-goto-tab.png)"
+  F4V=$(f4nodoc_ok "$TW" "$TA" "$TSPRE" "$TSPOST" "$TFB")
+  # THE FIELD THAT WOULD DIFFER, NAMED AS SUCH. The strip and the words read the same in a world where Ctrl+F never fired,
+  # so the cell says which field moves between the two worlds and that it is the only one - otherwise a reader has to work
+  # out for himself whether this cell could have been written by a build that did nothing.
+  F4BAR="find bar on screen after Ctrl+F: 'Enter next' nodes $TFB in s06tfind.xml - the field that would differ if the chord had not fired, and the only one in this cell that does"
+  if [ "$F4V" = 2 ] && [ "${TFB:-0}" -lt 1 ]; then
+    resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "Ctrl+F raised no find bar: $TFB nodes carrying the bar's own 'Enter next' hint in s06tfind.xml, taken after the chord, so the query and the Ctrl+G that follow went to a state this row cannot name and nothing here is a reading of the chord (words before $TW of 2, status before '${TPRE:-none}')"
+  elif [ "$F4V" = 2 ]; then
+    resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so this row has no text whose survival it could judge ($F4BAR)"
+  else
+    res F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "$F4V" "words in the buffer before: $TW of 2, after Ctrl+F, the query, Esc and Ctrl+G 2: $TA of 2; tab strip before '$TSPRE', after '$TSPOST'; status before '${TPRE:-none}', after '${TPOST:-none}'; $F4BAR (s06tpre.xml s06tfind.xml s06t.xml 06t-goto-tab.png)"
+  fi
 fi
-res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a chord that ate a word and one that opened a tab, and passes text that survived with the strip unchanged" $([ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[]')" = 1 ] && [ "$(f4nodoc_ok 2 1 'tabs=[]' 'tabs=[]')" = 0 ] && [ "$(f4nodoc_ok 2 0 'tabs=[]' 'tabs=[]')" = 0 ] && [ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[untitled.txt]')" = 0 ] && [ "$(f4nodoc_ok 1 1 'tabs=[]' 'tabs=[]')" = 2 ] && [ "$(f4nodoc_ok 0 0 'tabs=[]' 'tabs=[]')" = 2 ] && echo 1 || echo 0) "survived with the strip unchanged -> 1; one word lost -> 0; both lost -> 0; the chord opened a tab -> 0; one word typed -> 2; nothing typed -> 2"
+res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a chord that ate a word and one that opened a tab, passes text that survived with the strip unchanged, and refuses a world where the chord never raised the bar" $([ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[]' 1)" = 1 ] && [ "$(f4nodoc_ok 2 1 'tabs=[]' 'tabs=[]' 1)" = 0 ] && [ "$(f4nodoc_ok 2 0 'tabs=[]' 'tabs=[]' 1)" = 0 ] && [ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[untitled.txt]' 1)" = 0 ] && [ "$(f4nodoc_ok 1 1 'tabs=[]' 'tabs=[]' 1)" = 2 ] && [ "$(f4nodoc_ok 0 0 'tabs=[]' 'tabs=[]' 1)" = 2 ] && [ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[]' 0)" = 2 ] && [ "$(f4nodoc_ok 2 1 'tabs=[]' 'tabs=[]' 0)" = 2 ] && echo 1 || echo 0) "survived with the strip unchanged and the bar on screen -> 1; one word lost -> 0; both lost -> 0; the chord opened a tab -> 0; one word typed -> 2; nothing typed -> 2; the same two worlds that would pass, with no bar on screen -> 2 and 2 (the chord never fired, so there is nothing to judge)"
 
 # --------------------------------------------------------------------------------------------------------
 # the split fixture and the eight rows it feeds, the per-pane caret among them  (run_f01_f22.sh 1027-1245)
@@ -1104,16 +1107,40 @@ elif [ "$B40" != 'base' ]; then
   resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer before the toggle is '${B40:-empty}', not 'base', so a status line that did not move says nothing about where the typing landed (artifact s40pre.xml)"
 else
 ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa' $OUT/s40.xml); S40=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' $OUT/s40.xml | head -1); [ "$S40" = 'Ln 1, Col 7' ] && T1=$((T1+1))
-ctrl 2; sleep 2; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
-ctrl 1; sleep 2; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
+ctrl 2; sleep 2
+# THE CARET LINE IS THE READING, AND IT IS TAKEN ON BOTH SIDES OF THE TYPING. Before: the last settle in the log, which is
+# the one Ctrl+2 caused. After: only lines written past this mark, so a leftover settle from the toggle or from Ctrl+1
+# cannot stand in for the one this typing caused.
+CAREL0R=$(grep -E 'KeyPort.*caret pane=L' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+tmark; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
+CAREL1R=$(tlines | grep -E 'KeyPort.*caret pane=L' | tail -1)
+ctrl 1; sleep 2
+CAREL0L=$(grep -E 'KeyPort.*caret pane=L' "$OUT/logcat-full.txt" 2>/dev/null | tail -1)
+tmark; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
+CAREL1L=$(tlines | grep -E 'KeyPort.*caret pane=L' | tail -1)
 res R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" $([ -n "$S40" ] && [ "$S40" != 'Ln 1, Col 5' ] && echo 1 || echo 0) "status after typing aa: $S40 (changed from Col 5 = typing reached an editor; see 40-notap.png)"
 # WHAT AN OLDER BUILD DID IS HISTORY, NOT EVIDENCE. This cell used to end "v0.28.5 screenshot showed aabbccbase = caret
 # jumps to column 1 on split (product)" - a note about a version the run never touched, in the evidence field of a row
 # that passed at Col 7. On a later reader that reads as a product defect the current build does not have, which is the
 # same defect as a cell that names no artifact: it says something the run did not measure. The history lives here.
 res R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40 after the typing reached the editor, which is the end of the typed text"
-res R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "bb nodes: $T2"
-res R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" $([ "$T3" -gt 0 ] && echo 1 || echo 0) "cc nodes: $T3"
+TPR=$(r06_type_pane_ok "$CAREL0R" "$CAREL1R" R 2)
+if [ "$TPR" = 2 ]; then
+  resn R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" "no caret line on one side of the typing: before it '${CAREL0R:-none}', after it '${CAREL1R:-none}', so this row cannot say which pane took the two characters ('bb' nodes on screen: $T2; s41.xml). The count alone cannot answer it - both panes mirror one document, so the word is in the dump whichever pane received it"
+elif [ "$TPR" = 0 ]; then
+  res R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" 0 "the right pane's own column did not advance by the two characters typed: pane=R col $(r06_caret_cols "$CAREL0R" R) before the typing, $(r06_caret_cols "$CAREL1R" R) after it, while the row typed 'bb'. The 'bb' nodes are on screen ($T2 in s41.xml) either way, which is exactly why the count could not decide: a Ctrl+2 that moved focus and one that did nothing both leave the word in a mirrored split"
+else
+  res R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" 1 "pane=R col $(r06_caret_cols "$CAREL0R" R) -> $(r06_caret_cols "$CAREL1R" R), which is the two characters typed, so the keystrokes reached the right pane's own caret; pane=L col $(r06_caret_cols "$CAREL1R" L) on the same settle ('bb' nodes $T2 in s41.xml, which the other pane would also show, so the column is the witness and the count is corroboration)"
+fi
+TPL=$(r06_type_pane_ok "$CAREL0L" "$CAREL1L" L 2)
+if [ "$TPL" = 2 ]; then
+  resn R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" "no caret line on one side of the typing: before it '${CAREL0L:-none}', after it '${CAREL1L:-none}', so this row cannot say which pane took the two characters ('cc' nodes on screen: $T3; s42.xml)"
+elif [ "$TPL" = 0 ]; then
+  res R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" 0 "the left pane's own column did not advance by the two characters typed: pane=L col $(r06_caret_cols "$CAREL0L" L) before the typing, $(r06_caret_cols "$CAREL1L" L) after it, while the row typed 'cc' after Ctrl+1. The 'cc' nodes are on screen ($T3 in s42.xml) either way, so a Ctrl+1 that returned focus and one that did not both leave the word in a mirrored split"
+else
+  res R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" 1 "pane=L col $(r06_caret_cols "$CAREL0L" L) -> $(r06_caret_cols "$CAREL1L" L), which is the two characters typed, so the keystrokes reached the left pane's own caret after Ctrl+1; pane=R col $(r06_caret_cols "$CAREL1L" R) on the same settle ('cc' nodes $T3 in s42.xml)"
+fi
+res R06-TYPE-PANE-CTL "the R06-TYPE pane verdict passes a pane whose own column advanced by the typing, and reds the world where the chord did nothing, a half-delivered typing, and a line with no panes in it" $([ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' R 2)" = 1 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' R 2)" = 0 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=8 sel=7-7 | pane=R ln=1 col=3 sel=2-2' R 2)" = 0 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' L 2)" = 1 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=4 sel=3-3' L 2)" = 0 ] && [ "$(r06_type_pane_ok '' 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=4 sel=3-3' R 2)" = 2 ] && [ "$(r06_type_pane_ok 'caret pane=L ln=1 col=7 sel=6-6 | pane=R ln=1 col=2 sel=1-1' 'caret ' R 2)" = 2 ] && echo 1 || echo 0) "right pane advanced 2 -> 4 -> 1; the same left column movement with the right column static -> 0 (this is the world where Ctrl+2 did nothing: the left pane took the typing, and the 'bb' count would have passed it); right advanced by 1 of 2 -> 0; left pane advanced 7 -> 9 -> 1 (judged on its own pane); left static while the right advanced -> 0 (the world where Ctrl+1 did nothing); no line before the typing -> 2; a line with no pane fields after it -> 2"
 ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)
 res R06-TYPE-AFTER-CLOSE "typing right after closing split with Ctrl+backslash (no tap)" $([ "$T4" -gt 0 ] && echo 1 || echo 0) "dd nodes: $T4"
 fi
