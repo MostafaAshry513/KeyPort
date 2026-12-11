@@ -388,10 +388,12 @@ jobs:
           # difference between a green gate and a red one. A job whose work is inline gets the file it actually runs;
           # a job with no script at all is skipped with its reason written into the row, never handed a path.
           judge_subject() { case "$1" in apk-static) echo apk_check.py ;; *) echo "$1" ;; esac; }
-          printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | NO-SIGNAL | ALLOW | Tested build |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n' > $out
+          printf '| Job | Verdict | PASS | MANUAL | FAIL | NO-CONTROL | NO-SIGNAL | ALLOW | POP | Tested build |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n' > $out
+          : > /tmp/pop-detail.md
+          POPBAD=0; POPSUM=""
           for j in $EXPECTED; do
             f="res/results-$j/results.md"
-            if [ ! -s "$f" ]; then printf '| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - | - | - |\n' "$j" >> $out; BAD=1; continue; fi
+            if [ ! -s "$f" ]; then printf '| %s | FAIL (results.md missing, empty or job cancelled) | - | - | - | - | - | - | no ledger | - |\n' "$j" >> $out; BAD=1; continue; fi
             # Every one of these is `|| true`: a job with no MANUAL rows, or a results.md with no tested-build
             # line, is a verdict this step has to report, not a reason to abort before reporting anything.
             P=$(grep -c '| PASS |' "$f" || true); M=$(grep -c '| MANUAL |' "$f" || true); F=$(grep -c '| FAIL |' "$f" || true)
@@ -443,7 +445,29 @@ jobs:
             # `# no-signal allowed: <ID> - <reason>`, the same line control_assert reads, so the aggregate and the
             # leg agree about what an allowance is.
             if [ "$NS" != 0 ] && [ "$AL" = 0 ]; then V="FAIL (NO-SIGNAL row with no allowance)"; BAD=1; fi
-            printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$NS" "$AL" "$TB" >> $out
+            # THE POPULATION VERDICT BELONGS IN THE ROW IT IS ABOUT. qa-multi.yml uploads a member's ledger at :249
+            # with `if: always()` and runs the row gate and the population check at :261-286 afterwards, so a member
+            # that wrote 24 of its 27 declared rows arrives here with a complete-looking ledger and no FAIL among its
+            # rows. This comparison ran in a second pass over EXPECTED and printed its verdict in a section under the
+            # table, which let the row above it say OK about a member the same step had just called short. It is made
+            # once, here, and its verdict is the POP cell; a short member's checker output still follows the table, in
+            # the same place it was before, so the artifact reads the way it did.
+            POP="inline job (no script to count)"
+            if [ "$j" != apk-static ]; then
+              EX=""; [ "$j" = gate_walk.sh ] && EX="--except W13-GAP-ROWS,W14-REGRESSION"
+              if python3 tools/qa/row_population_check.py --index --script "tools/qa/$j" --results "$f" $EX > "/tmp/pop-$j.txt" 2>&1; then
+                POP=$(sed -n 's/^row population: \([0-9][0-9]*\) of \([0-9][0-9]*\) .*/OK \1 of \2/p' "/tmp/pop-$j.txt" | tail -1)
+                [ -n "$POP" ] || POP="OK"
+              else
+                POP=$(sed -n 's/^row population: \([0-9][0-9]*\) of \([0-9][0-9]*\) .*/SHORT \1 of \2/p' "/tmp/pop-$j.txt" | tail -1)
+                [ -n "$POP" ] || POP="SHORT (the comparison did not run)"
+                POPBAD=1
+                { printf '\n%s population:\n\n' "$j"; cat "/tmp/pop-$j.txt"; } >> /tmp/pop-detail.md
+                [ "$V" = OK ] && V="FAIL (population $POP)" || V="$V; population $POP"
+              fi
+            fi
+            POPSUM="$POPSUM $j:$POP"
+            printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' "$j" "$V" "$P" "$M" "$F" "$NC" "$NS" "$AL" "$POP" "$TB" >> $out
             # A FAIL row inside a green leg does not show up in the counts alone - six of the row scripts exit 0 by
             # design, so the aggregate's FAIL column is the only place it surfaces. Print the row itself, with its
             # evidence, so this artifact is enough to diagnose the red without a second download.
@@ -456,18 +480,7 @@ jobs:
           # THE NESTED POPULATION. gate_walk's inline mode compares each nested ledger to its script's declared rows;
           # this is the same comparison for the gate's mode, where the "nested" runs are these pinned jobs. A job that
           # wrote 2 rows of its 41 cannot be green here either.
-          POPBAD=0; POPSUM=""
-          for j in $EXPECTED; do
-            case "$j" in apk-static) continue ;; esac
-            f="res/results-$j/results.md"
-            [ -s "$f" ] || { POPBAD=1; POPSUM="$POPSUM $j:NO-LEDGER"; continue; }
-            EX=""; [ "$j" = gate_walk.sh ] && EX="--except W13-GAP-ROWS,W14-REGRESSION"
-            if python3 tools/qa/row_population_check.py --index --script "tools/qa/$j" --results "$f" $EX > /tmp/pop-$j.txt 2>&1; then
-              POPSUM="$POPSUM $j:ok"
-            else
-              POPSUM="$POPSUM $j:SHORT"; POPBAD=1; printf '\n%s population:\n\n' "$j" >> $out; cat /tmp/pop-$j.txt >> $out
-            fi
-          done
+          cat /tmp/pop-detail.md >> $out
           [ "$POPBAD" = 0 ] || BAD=1
           printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
