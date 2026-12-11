@@ -193,6 +193,12 @@ CHECKS = [
         'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
     ('no-signal allowances are declared by id and in date', bash(
         'python3 tools/qa/allowance_check.py --self-test'), {}),
+    # EVERY FIXTURE MUST BE LOOKING AT THE THING IT CLAIMS. The per-case rule proves a case can fail; this breaks the
+    # helper the subject DECLARES in helper_targets.py and requires the subject to red. A subject that declares nothing
+    # is a finding, and so is a declared target whose break leaves the subject green.
+    ('every helper can be broken', bash(
+        'python3 tools/qa/mutation_harness.py --self-test\n'
+        'python3 tools/qa/mutation_harness.py --helper'), {}),
     # A READER THAT TAKES "THE FIRST" OF SOMETHING MUST REFUSE WHEN THERE IS MORE THAN ONE. gate_entry_check read a run
     # ledger with namelist()[0]; a qa-multi artifact holds ten, so it opened gap/results.md and judged gate_walk against
     # gap_rows' counts while every check stayed green. Narrow class only - a reader that chooses WHICH file to read - and

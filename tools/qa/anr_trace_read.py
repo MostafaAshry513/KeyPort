@@ -41,11 +41,17 @@ LOCK = re.compile(r'(waiting to lock|waiting on|held by|held mutator lock|locked
 
 
 def read_sections(path):
-    """[{pid, at, lines, cmd}] for every process section in one trace file."""
+    """([{pid, at, lines, cmd}], error) for one trace file: sections, and why it could not be read when it could not.
+
+    AN UNREADABLE FILE IS NOT AN EMPTY ONE. This returned [] on OSError, so a trace that existed and could not be opened
+    read exactly like a trace with no section for the app: rc 2, NO-SIGNAL, "pids present: none". "I could not look" and
+    "I looked and it is not there" printing the same word is the defect this whole reader exists to remove, and it was
+    living one level below it.
+    """
     try:
         lines = open(path, errors='replace').read().splitlines()
-    except OSError:
-        return []
+    except OSError as e:
+        return [], '%s: %s' % (os.path.basename(path), e.strerror or e)
     out, cur = [], None
     for line in lines:
         m = SECTION.match(line)
@@ -63,7 +69,7 @@ def read_sections(path):
             if c:
                 cur['cmd'] = c.group(1)
         cur['lines'].append(line)
-    return out
+    return out, None
 
 
 def main_block(section):
@@ -101,28 +107,40 @@ def pick(sections, pkg, pid=None):
 
 def summarise(directory, pkg, pid=None, frames=12):
     files = sorted(f for f in os.listdir(directory) if not f.startswith('.')) if os.path.isdir(directory) else []
-    seen_pids, chosen, scanned = [], None, []
+    seen_pids, chosen, scanned, unreadable = [], None, [], []
     for f in files:
         path = os.path.join(directory, f)
-        secs = read_sections(path)
+        secs, err = read_sections(path)
+        if err:
+            unreadable.append(err)
+            scanned.append((f, []))
+            continue
         scanned.append((f, [s['pid'] for s in secs]))
         for s in secs:
             if s['pid'] not in seen_pids:
                 seen_pids.append(s['pid'])
         got = pick(secs, pkg, pid)
-        if got:
-            chosen = (f, got)
-            break
+        if got and chosen is None:
+            chosen = (f, got)      # keep scanning: a file that cannot be read later still has to be named in the sentence
     if chosen is None:
-        return 2, ('no trace section for %s in %d file(s); pids present: %s'
-                   % (pid and 'pid %s' % pid or pkg, len(files),
-                      ', '.join('%s(%s)' % (f, ' '.join(p) or '-') for f, p in scanned) or 'none')), None
+        readable = len(files) - len(unreadable)
+        said = ('no trace section for %s in the %d file(s) that could be read; pids present: %s'
+                % (pid and 'pid %s' % pid or pkg, readable,
+                   ', '.join('%s(%s)' % (f, ' '.join(p) or '-') for f, p in scanned) or 'none'))
+        if unreadable:
+            # NOT A BARE NO-SIGNAL. The app may have left a trace in one of these, so the sentence says which files were
+            # closed to us and how many were open, rather than reporting the app's absence as a finding about the app.
+            said += ("; %d file(s) could not be read, so the app's section may be in one of them: %s"
+                     % (len(unreadable), ", ".join(unreadable)))
+        return 2, said, None
     f, sec = chosen
     state, fr = main_block(sec)
     if state is None:
         return 1, ('the section for pid %s in %s has no "main" thread block' % (sec['pid'], f)), None
     lk = locks(sec)
     head = 'pid %s, written %s, from %s' % (sec['pid'], sec['at'], f)
+    if unreadable:
+        head += ' (%d other file(s) could not be read: %s)' % (len(unreadable), ', '.join(unreadable))
     detail = 'main: %s' % state
     if fr:
         detail += ' | frames: ' + ' <- '.join(fr[:frames])
@@ -168,6 +186,25 @@ def self_test():
 
     rc, why, _ = summarise(tempfile.mkdtemp(), 'app.keyport.ide')
     cases.append((rc == 2 and 'none' in why, 'an empty directory says so (%s)' % why))
+
+    # AN UNREADABLE FILE IS NOT AN EMPTY ONE, in both directions.
+    d4 = tempfile.mkdtemp()
+    closed = os.path.join(d4, 'locked.txt')
+    open(closed, 'w').write(other)
+    os.chmod(closed, 0)
+    if os.access(closed, os.R_OK):      # running as root: the permission cannot be withheld, so say so rather than pass
+        print('  skip  an unreadable file: this user can read a 000 file, so the case cannot be built here')
+    else:
+        rc, why, _ = summarise(d4, 'app.keyport.ide')
+        cases.append((rc == 2 and 'could not be read' in why and 'locked.txt' in why,
+                      'an unreadable file is named, not reported as the app leaving no trace (%s)' % why[:110]))
+        d5 = tempfile.mkdtemp()
+        open(os.path.join(d5, 'locked.txt'), 'w').write(other)
+        os.chmod(os.path.join(d5, 'locked.txt'), 0)
+        open(os.path.join(d5, 'good.txt'), 'w').write(good)
+        rc, head, _ = summarise(d5, 'app.keyport.ide')
+        cases.append((rc == 0 and 'could not be read' in head,
+                      'a readable section is still read, and the unreadable file is named beside it (%s)' % head[:110]))
 
     bad = 0
     for ok, label in cases:
