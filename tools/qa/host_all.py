@@ -47,6 +47,12 @@ CHECKS = [
     # This runs the real aggregate block with the host result as its only variable, so a gate that ignored it would red
     # here on every push instead of on the run that happens to have a broken host check.
     ('host-checks verdict self-test', bash('bash tools/qa/host_gate_selftest.sh'), {}),
+    # THE TYPING HELPER'S FOUR WORLDS, on a fake fixture instead of a device. `adb shell input text` loses characters under
+    # a full gate (184 of 200 in caret's F08-RUN, the leading e of pty's PTY0b), so the helper that separates "arrived" from
+    # "partly arrived" has to be able to go both ways; its self-test drives arrival, arrival-on-the-third-pass, never, a
+    # partial delivery that must not be doubled, foreign text it must not type into, and a reading still moving between the
+    # two reads of a pass.
+    ('typing helper self-test', bash('bash tools/qa/type_verified_selftest.sh'), {}),
     # A DUMP IS ONE LINE. An anchored pattern (^...$) against it can never match on any screen, and the branch it guards
     # simply never runs - which looks exactly like a branch nobody needed. The lint reds on a new one and on a baseline
     # entry that stopped applying, so the list of known ones can only shrink.
