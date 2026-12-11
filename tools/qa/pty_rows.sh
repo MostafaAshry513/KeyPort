@@ -46,7 +46,20 @@ sys.exit(1)
 PYX
 }
 tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy; sleep 1.5; return 0; }
-rd()    { adb shell cat "/sdcard/Download/$1" 2>/dev/null | tr -d '\r'; }
+# A read that FAILED and a command that wrote NOTHING must not look the same in the artifact: the content file is
+# pure content on a successful read (empty means the command returned nothing), a failed read writes a sentinel line
+# into it, and its companion records the adb exit status and the byte count either way (GATE.md:186).
+# THE COPY IS NAMED dev-<name>.txt, NOT <name>.txt. PTY0b's own printf below writes $OUT/pty0b.txt, so a function
+# writing that path would leave the companion's byte count describing a file the row had already overwritten.
+# AND A FAILED READ PRINTS NOTHING TO THE ROW. PTY5 and PTY8 judge their read with a bare -n, so a sentinel on stdout
+# would turn a transport failure into a PASS; the sentinel belongs in the file the cell cites, not in the value the
+# row judges. On a failure the row reds exactly as it did before, and the file it cites says why.
+rd()    { local raw rc n f="$OUT/dev-${1%.txt}.txt"; raw=$(adb shell cat "/sdcard/Download/$1" 2>/dev/null); rc=$?
+          if [ "$rc" -eq 0 ]; then printf '%s' "$raw" | tr -d '\r' > "$f"
+          else printf '# READ FAILED: adb shell cat /sdcard/Download/%s exited %s\n' "$1" "$rc" > "$f"; fi
+          n=$(wc -c < "$f" | tr -d ' ')
+          printf 'path=/sdcard/Download/%s exit=%s bytes=%s\n' "$1" "$rc" "$n" > "$f.read.txt"
+          if [ "$rc" -eq 0 ]; then cat "$f"; fi; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
@@ -119,33 +132,33 @@ fresh clear; ctrl j; sleep 3
 rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
 shot PTY0b; dump PTY0b
 F=$(rd pty0b.txt); printf '%s\n' "${F:-<absent>}" > "$OUT/pty0b.txt"
-res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "/sdcard/Download/pty0b.txt; screen PTY0b.png; dump PTY0b.xml; content in pty0b.txt"
+res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "dev-pty0b.txt dev-pty0b.txt.read.txt; screen PTY0b.png; dump PTY0b.xml"
 line "true"; sleep 1
 # PTY1: is it a tty at all
 rmf pty1.txt; line "tty > /sdcard/Download/pty1.txt"; sleep 2
-T=$(rd pty1.txt); res PTY1 "the local terminal is a tty ('${T:-nothing}')" $(echo "$T" | grep -q '/dev/' && echo 1 || echo 0) "/sdcard/Download/pty1.txt"
+T=$(rd pty1.txt); res PTY1 "the local terminal is a tty ('${T:-nothing}')" $(echo "$T" | grep -q '/dev/' && echo 1 || echo 0) "dev-pty1.txt dev-pty1.txt.read.txt"
 
 # PTY2: a real window size, which only a PTY reports
 rmf pty2.txt; line "stty size > /sdcard/Download/pty2.txt"; sleep 2
 SZ=$(rd pty2.txt); ROWS=$(echo "$SZ" | awk '{print $1}')
-res PTY2 "the terminal has a real window size (stty size: '${SZ:-nothing}')" $([ -n "$ROWS" ] && [ "$ROWS" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty2.txt"
+res PTY2 "the terminal has a real window size (stty size: '${SZ:-nothing}')" $([ -n "$ROWS" ] && [ "$ROWS" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "dev-pty2.txt dev-pty2.txt.read.txt"
 
 # PTY3: arithmetic and redirection (GT5)
 rmf pty3.txt; line 'echo $((20+22)) > /sdcard/Download/pty3.txt'; sleep 2
-A=$(rd pty3.txt); res GT5 "arithmetic and redirection: echo \$((20+22)) gives '${A:-nothing}' (expect 42)" $([ "$A" = 42 ] && echo 1 || echo 0) "/sdcard/Download/pty3.txt"
+A=$(rd pty3.txt); res GT5 "arithmetic and redirection: echo \$((20+22)) gives '${A:-nothing}' (expect 42)" $([ "$A" = 42 ] && echo 1 || echo 0) "dev-pty3.txt dev-pty3.txt.read.txt"
 
 # PTY4: ls and a pipeline (HF4)
 rmf pty4.txt; line 'ls /system | wc -l > /sdcard/Download/pty4.txt'; sleep 3
-L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system' piped to 'wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "/sdcard/Download/pty4.txt"
+L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system' piped to 'wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "dev-pty4.txt dev-pty4.txt.read.txt"
 
 # PTY5: environment variables
 rmf pty5.txt; line 'echo $HOME > /sdcard/Download/pty5.txt'; sleep 2
-HM=$(rd pty5.txt); res PTY5 "the shell has an environment ('\$HOME' = '${HM:-nothing}')" $([ -n "$HM" ] && echo 1 || echo 0) "/sdcard/Download/pty5.txt"
+HM=$(rd pty5.txt); res PTY5 "the shell has an environment ('\$HOME' = '${HM:-nothing}')" $([ -n "$HM" ] && echo 1 || echo 0) "dev-pty5.txt dev-pty5.txt.read.txt"
 
 # PTY6: Ctrl+C interrupts a running command (needs a real signal path)
 rmf pty6.txt; line "sleep 30"; sleep 2; ctrl c; sleep 1
 line 'echo INT_OK > /sdcard/Download/pty6.txt'; sleep 3
-I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again ('${I:-nothing}')" $([ "$I" = INT_OK ] && echo 1 || echo 0) "/sdcard/Download/pty6.txt"
+I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again ('${I:-nothing}')" $([ "$I" = INT_OK ] && echo 1 || echo 0) "dev-pty6.txt dev-pty6.txt.read.txt"
 
 # HF5 used to sit here and is deleted rather than repaired in place. It grepped a uiautomator dump for
 # 'unknown'/'not found', and that dump has no terminal text in it at all - the terminal draws on a canvas - so the
@@ -158,7 +171,7 @@ I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers ag
 rmf pty8.txt; line "vi /sdcard/Download/pty8.txt"; sleep 4; shot PTY8-vi-open
 adb shell input keyevent ${K[i]}; sleep 1; txt "vi works"; sleep 1; adb shell input keyevent ${K[esc]}; sleep 1
 line ":wq"; sleep 3; V=$(rd pty8.txt)
-res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ -n "$V" ] && echo 1 || echo 0) "PTY8-vi-open.png /sdcard/Download/pty8.txt"
+res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ -n "$V" ] && echo 1 || echo 0) "PTY8-vi-open.png dev-pty8.txt dev-pty8.txt.read.txt"
 
 # PTY9: exit ends the session and the app stays alive
 line "exit"; sleep 3; shot PTY9-exit; texts t9 >/dev/null; dump t9b >/dev/null
@@ -173,7 +186,7 @@ dump t11b >/dev/null; H1=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11b.xml" | head
 res PTY11-CLOSE "Ctrl+Shift+W closes the last terminal and hides the panel (header before '${H0:-none}', after '${H1:-none}')" $([ -n "$H0" ] && [ -z "$H1" ] && echo 1 || echo 0) "PTY11-closed.png"
 ctrl j; sleep 3; dump t11c >/dev/null; H2=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/t11c.xml" | head -1)
 rmf pty11.txt; txt "echo pty11ok > /sdcard/Download/pty11.txt"; key enter; sleep 2; R11=$(rd pty11.txt)
-res PTY11-REOPEN "Ctrl+J after closing reopens a fresh shell that runs commands (header '${H2:-none}', file says '${R11:-nothing}')" $([ -n "$H2" ] && [ "$R11" = pty11ok ] && echo 1 || echo 0) "t11c.xml /sdcard/Download/pty11.txt"; rmf pty11.txt
+res PTY11-REOPEN "Ctrl+J after closing reopens a fresh shell that runs commands (header '${H2:-none}', file says '${R11:-nothing}')" $([ -n "$H2" ] && [ "$R11" = pty11ok ] && echo 1 || echo 0) "t11c.xml dev-pty11.txt dev-pty11.txt.read.txt"; rmf pty11.txt
 
 # PTY12: app chords reach the app while the terminal has focus (Ctrl+Shift+P/G/E, Ctrl+,); shell chords stay the terminal's
 # A leak shows as stray text in the shell: "zqx" typed while the overlay is open must not prefix the next command.
@@ -183,12 +196,12 @@ cshift p; sleep 1; shot PTY12-palette; texts a1 > "$OUT/a1.txt"
 grep -q 'View: Toggle Sidebar' "$OUT/a1.txt" && P1=1 || P1=0
 txt zqx; key esc; sleep 1
 rmf pty12a.txt; line 'echo APPCHORD_OK > /sdcard/Download/pty12a.txt'; sleep 3; Z=$(rd pty12a.txt)
-res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0; after: $P1, expect 1), Esc returns to the shell and nothing leaked ('${Z:-nothing}')" $([ "$P0" = 0 ] && [ "$P1" = 1 ] && [ "$Z" = APPCHORD_OK ] && echo 1 || echo 0) "PTY12-palette.png a1.txt /sdcard/Download/pty12a.txt"
+res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0; after: $P1, expect 1), Esc returns to the shell and nothing leaked ('${Z:-nothing}')" $([ "$P0" = 0 ] && [ "$P1" = 1 ] && [ "$Z" = APPCHORD_OK ] && echo 1 || echo 0) "PTY12-palette.png a1.txt dev-pty12a.txt dev-pty12a.txt.read.txt"
 cshift g; sleep 1; shot PTY12-git; texts a2 > "$OUT/a2.txt"
 grep -q 'View: Toggle Sidebar' "$OUT/a2.txt" && G1=1 || G1=0
 txt zqx; key esc; sleep 1
 rmf pty12b.txt; line 'echo GIT_OK > /sdcard/Download/pty12b.txt'; sleep 3; Z=$(rd pty12b.txt)
-res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; screen differs from the shell: judge PTY12-git.png), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png /sdcard/Download/pty12b.txt"
+res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; screen differs from the shell: judge PTY12-git.png), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png dev-pty12b.txt dev-pty12b.txt.read.txt"
 ctrl comma; sleep 2; shot PTY12-settings; texts a3 > "$OUT/a3.txt"
 grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
 res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
