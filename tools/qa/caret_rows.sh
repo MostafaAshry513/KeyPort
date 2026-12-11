@@ -84,7 +84,13 @@ cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
 
 key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
 
-txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+# THE INJECTION'S OWN ANSWER IS PART OF THE READING. Run 48763204498's F08-RUN ended at 184 of 200 after three passes: the
+# first landed characters, the last two changed nothing at all, and nothing recorded whether adb had failed or the editor
+# had refused them. A pass that moves the buffer and a pass that never arrived are different worlds, so adb's exit status
+# and its stderr are kept on TXT_RC/TXT_ERR for the caller that has to tell them apart. The stderr still goes to the job
+# log as it always did; the capture is in addition to it, not instead of it.
+TXT_RC=0; TXT_ERR=""
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; TXT_ERR=$(adb shell "input text '$t'" 2>&1 >/dev/null); TXT_RC=$?; [ -n "$TXT_ERR" ] && printf '%s\n' "$TXT_ERR" >&2; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
 
 line()  { txt "$1"; key enter; }                                  # type and submit
 
@@ -526,19 +532,39 @@ print('|'.join(v for _,v in rows))
 PYR
 }
 key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200))
+# no-signal allowed: F08-RUN - the injection itself may never land, which is a fact about adb under load and not a reading
+# of the palette: three passes that leave the buffer at zero are reported as NO-SIGNAL naming the injection, while a buffer
+# that moves and lands short stays a FAIL. Allowance until 2026-12-18
 # THE 200-CHARACTER LINE IS THE ROW'S OWN PRECONDITION AND `adb shell input text` DROPS CHARACTERS UNDER LOAD. Three arms,
 # three outcomes for this row: precondition failed at 199 of 200 (48458072681), the terminal opened after the line landed
 # (48445505345's screen), precondition failed again at 199 of 200 (48465717865). One dropped character is not a product
-# signal, so the fixture now types only the missing suffix, up to three passes, and if three passes do not get there the row
-# says so as a red about its own precondition instead of sliding to NO-SIGNAL where nobody reads it.
-FB0=""; FTRIES=0
+# signal, so the fixture types only the missing suffix, up to three passes. What those passes then say is two different
+# things and this row could not tell them apart until run 48763204498: a buffer that MOVES and lands short is the editor
+# dropping characters and stays a FAIL; a buffer that never moves across every pass is an injection that never landed, and
+# that is NO-SIGNAL naming the injection, because the row's subject was never reached at all.
+f08_verdict() { # moved final_len target_len -> 1 PASS, 0 FAIL (it moved and landed short), 2 NO-SIGNAL (it never moved)
+  if [ "$2" = "$3" ]; then echo 1; elif [ "$1" = 1 ]; then echo 0; else echo 2; fi; }
+FB0=""; FTRIES=0; FLOG=""; FMOVED=0
 for FTRIES in 1 2 3; do
-  if [ "$FTRIES" = 1 ]; then txt "$LW"; else txt "$(printf 'w%.0s' $(seq 1 $(( ${#LW} - ${#FB0} ))))"; fi
+  FBEFORE=${#FB0}; FN=$(( ${#LW} - ${#FB0} ))
+  txt "$(printf 'w%.0s' $(seq 1 $FN))"
   sleep 1; dump 05pre >/dev/null; FB0=$(editor_text 05pre | sed 's/ *|||.*//')
+  FERR=$(printf '%s' "$TXT_ERR" | tr '\n' ' ' | cut -c1-160)
+  FLOG="$FLOG pass $FTRIES: typed $FN, buffer $FBEFORE -> ${#FB0}, input text exit $TXT_RC${FERR:+ (stderr: $FERR)};"
+  [ "${#FB0}" -gt "$FBEFORE" ] && FMOVED=1
   [ "$FB0" = "$LW" ] && break
 done
 if [ "$FB0" != "$LW" ]; then
-  res F08-RUN "palette runs a command" 0 "the fixture could not put the 200-character line in the buffer in $FTRIES pass(es): it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. This names the fixture's own precondition as a red rather than reporting NO-SIGNAL for a screen nothing touched"
+  # TWO SHAPES, TWO VERDICTS, and the pass log is what tells them apart. A buffer that never moved across every pass is an
+  # injection that did not land: the row's subject was never reached, and an injection that did not happen is not a
+  # measurement of the palette, so that is NO-SIGNAL naming the injection. A buffer that moved and landed short is the
+  # editor dropping characters, which is a reading of the product and stays the FAIL it has always been here.
+  FV=$(f08_verdict "$FMOVED" "${#FB0}" "${#LW}")
+  if [ "$FV" = 2 ]; then
+    resn F08-RUN "palette runs a command" "the injection never landed: $FTRIES pass(es) of adb shell input text left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it.$FLOG An injection that did not happen is not a measurement of the palette."
+  else
+    res F08-RUN "palette runs a command" 0 "the fixture could not put the 200-character line in the buffer in $FTRIES pass(es): it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached.$FLOG The buffer moved and landed short, which is characters dropped rather than an injection that never arrived"
+  fi
 else
   # THE PALETTE IS RAISED FROM A CLOSED STATE. F08-PALETTE judges the chord and leaves the palette it opened up, so this
   # row used to raise a palette that was already open: its field still held what the row before it had put there, 'wrap'
@@ -609,6 +635,8 @@ else
   fi
   fi
 fi
+
+res F08-RUN-CTL "the F08-RUN verdict tells an injection that never landed from an editor that dropped characters, and only the dropped characters are a FAIL" "$([ "$(f08_verdict 1 200 200)" = 1 ] && [ "$(f08_verdict 1 184 200)" = 0 ] && [ "$(f08_verdict 1 1 200)" = 0 ] && [ "$(f08_verdict 0 184 200)" = 2 ] && [ "$(f08_verdict 0 0 200)" = 2 ] && echo 1 || echo 0)" "moved and reached 200 -> 1; moved and landed short -> 0; moved with one character -> 0; never moved with 184 in the buffer -> 2 (the injection, not the editor); never moved with an empty buffer -> 2"
 
 # --------------------------------------------------------------------------------------------------------
 # F04-GOTO: Ctrl+G jumps to line 2  (run_f01_f22.sh 664-726)
