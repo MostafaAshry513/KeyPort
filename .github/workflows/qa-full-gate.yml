@@ -482,7 +482,7 @@ jobs:
           # wrote 2 rows of its 41 cannot be green here either.
           cat /tmp/pop-detail.md >> $out
           [ "$POPBAD" = 0 ] || BAD=1
-          printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
+          printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above. The MANUAL column counts a NO-SIGNAL row as well - resn() writes one as MANUAL and puts "NO-SIGNAL: " at the front of its evidence, so that row is counted in both that column and the NO-SIGNAL one - and an entry that counts manual and no_signal separately adds up to this MANUAL column, not to the one beside it.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
           [ $BAD = 0 ]
       # THE TABLE'S NUMBER, READ BY A FILE THAT DOES NOT TRUST IT. Every number in this gate's cert line comes from the
