@@ -133,24 +133,6 @@ print(' ||| '.join(v.replace('\n', '\u23ce') for v in t))
 PYX
 }
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
-crashed(){ # v4.7: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG), and only inside THIS ROW'S WINDOW of the log
-  # THE LOG IS THE RUN'S; A ROW'S IS A WINDOW. This grepped the whole accumulated logcat, so the ANR at 04:59:53 in run
-  # 48225957126 marked every row after it FAIL: ALL was failed for a crash while its own evidence reads "no crash, no new
-  # ANR", ANR-REPLAY was failed while its evidence reads "no ANR of this app across 1000 of 1000 events", and four more
-  # rows that measured and passed were failed by a crash that happened before they ran. Six good readings became FAILs and
-  # the count stopped being readable. ROWLOG is the log's length when the previous row ended, so the window holds exactly
-  # what happened while this row was running; a row that needs a longer window marks it itself (markl).
-  local from=$(( ${ROWLOG:-0} + 1 )) w
-  w=$(tail -n +"$from" "$OUT/logcat-full.txt" 2>/dev/null)
-  if printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" \
-     || printf '%s\n' "$w" | grep -q "ANR in $PKG" \
-     || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then
-    CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|ANR in $PKG|Cmdline: $PKG\$" | awk '{print $1" "$2}')
-    WIN_AT=$(printf '%s\n' "$w" | head -1 | awk '{print $1" "$2}')
-    anr_capture_once "$from"
-    return 0
-  fi
-  return 1; }
 ROWLOG=0    # the log's length at the end of the previous row: the start of this row's own window
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
@@ -499,7 +481,6 @@ res F01-LASTTAB-NOTE-CTL "the F01-LASTTAB-NOTE verdict refuses a missing note an
 # every arm of their red/green control paid a full run here. They live in tools/qa/paste_rows.sh now, dispatched by the
 # named group 'paste' in qa-multi.yml, with the row id and the verdict function unchanged.
 
-
 # F04-FIND-REQUERY: Ctrl+F on a find bar that is already open and holding a query selects that query again, so the next
 # thing typed REPLACES it. Before a1728db it left the caret after the query and the new text was appended
 # ("lline of text 9000" in run 48276783549's 92c-find.png is that append, from a one-character query). The row opens the bar,
@@ -687,7 +668,6 @@ if [ "${HT:-0}" -eq 0 ]; then
 else
   ok=0; texts s17t | grep -q "unsaved_text" && ok=1; res F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" $ok "$S text nodes: $(texts s17t | grep -c unsaved_text); untitled tab nodes before the kill: ${T17:-?}"
 fi
-
 
 # THE WITH-TAB TWINS OF THE TWO F20 ROWS ABOVE. Run 48317012534's s15pre is an editor that holds focus and is EMPTY (Ln 1, Col 1, no tab
 # strip) after "fresh clear; tap; txt keep", while logcat says "KeyPortLsp: orphan: adopting 1 chars typed with no tab open" at each
@@ -1245,7 +1225,6 @@ fi
 # that ever stopped being true - and it needs the palette to have OPENED to count, or a dead chord would pass it.
 res F09-TREE-RESTORE "closing the palette opened from the tree puts the caret back in the editor where it was (status before '${SR0:-none}', after Esc '${SR1:-none}'; palette had opened: ${PG:-0} nodes)" $([ "${PG:-0}" -gt 0 ] && [ -n "$SR0" ] && [ "$SR0" = "$SR1" ] && echo 1 || echo 0) "see s96t/s96t3 dumps"
 
-
 # R06-CARET AND THE NO-TAP TYPING ROWS MOVED OUT to tools/qa/caret_rows.sh (group 'caret'): the split toggle and
 # the caret it has to keep are the same question the split block above answers, and the four typing rows share
 # their fixture.
@@ -1273,7 +1252,6 @@ adb shell input keycombination $CTRL 122; ctrl d; ctrl d; ctrl d; txt "q"; sleep
 D=$(grep -c 'q bar q baz q' $OUT/s74.xml); res R07-CTRL-D "Ctrl+D x3 on a word then type replaces all 3 occurrences" $([ "$D" -gt 0 ] && echo 1 || echo 0) "nodes: $D"
 ctrl z; sleep 1; texts s75 >/dev/null; D2=$(grep -c 'foo bar foo baz foo' $OUT/s75.xml)
 res R07-CTRL-D-UNDO "Ctrl+Z after Ctrl+D replace restores in one step" $([ "$D2" -gt 0 ] && echo 1 || echo 0) "nodes: $D2"
-
 
 # F10 SAF picker: Ctrl+O, pick saf_test.txt
 printf 'saf hello\n' > /tmp/saf_test.txt; adb push /tmp/saf_test.txt /sdcard/Download/saf_test.txt >/dev/null

@@ -115,3 +115,36 @@ anr_suppress() { # <out-dir> [tag]
   [ "$action" != "kept-app-anr" ] || return 1
   return 0
 }
+
+# ---------------------------------------------------------------------------------------------------------------------
+# crashed(): DID THE APP UNDER TEST DIE, IN THE ROW THAT IS ASKING?
+#
+# THE LOG IS THE RUN'S; A ROW'S IS A WINDOW. This grepped the whole accumulated logcat, so the ANR at 04:59:53 in run
+# 48225957126 marked every row after it FAIL: ALL was failed for a crash while its own evidence read "no crash, no new
+# ANR", ANR-REPLAY was failed while its evidence reads "no ANR of this app across 1000 of 1000 events", and four more
+# rows that measured and passed were failed by a crash that happened before they ran. Six good readings became FAILs and
+# the count stopped being readable. ROWLOG is the log's length when the previous row ended (lib/row_window.inc.sh closes
+# it in the emitter), so the window holds exactly what happened while this row was running.
+#
+# ONE COPY, AND IT IS HERE. Every row script carried its own, in seven slightly different shapes: three of them also
+# looked for a native crash ("Cmdline: PKG"), four did not, one read a file named for its phase, one windowed on its own
+# marker. The union is below, so a script that had the shorter copy now catches a native crash as well - a stricter
+# reader, never a looser one. Nothing that any copy did is dropped.
+#
+# WHY THE CAPTURE IS CALLED FROM HERE. The first crash of a run is when the ANR trace has to be pulled, and the row that
+# saw it is the only place that knows the window it began in. A script that carries no anr_capture_once gets the verdict
+# and no capture, which is the old behaviour for every script that had none.
+crashed() { # 0 when the app under test died inside THIS ROW'S window
+  local from=$(( ${ROWLOG:-0} + 1 )) w
+  w=$(tail -n +"$from" "${OUT:-}/logcat-full.txt" 2>/dev/null)
+  [ -n "$w" ] || return 1
+  if printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" \
+     || printf '%s\n' "$w" | grep -q "ANR in $PKG" \
+     || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then
+    CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|ANR in $PKG|Cmdline: $PKG\$" | awk '{print $1" "$2}')
+    WIN_AT=$(printf '%s\n' "$w" | head -1 | awk '{print $1" "$2}')
+    if [ "$(type -t anr_capture_once 2>/dev/null)" = function ]; then anr_capture_once "$from"; fi
+    return 0
+  fi
+  return 1
+}
