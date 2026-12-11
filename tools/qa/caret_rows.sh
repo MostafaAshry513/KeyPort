@@ -768,7 +768,7 @@ elif [ "$TV" = 0 ]; then
 else
   res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml; the editor accepted its first character after ${READY_ATTEMPTS:-1} attempt(s); $TCOST)"
 fi
-res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
+res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump that shows the word in one pane only, and passes one that shows it in both" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 0 ] && [ "$(r06_mirror_ok 2)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, one pane (1 occurrence) -> 0, both panes (2) -> 1"
 res R06-TYPED-CTL "the R06-SPLIT-MIRROR typing verdict refuses to blame the product when the probe never landed, and reds a word that lost characters after it did" $([ "$(r06_typed_ok 1 'left' 'left')" = 1 ] && [ "$(r06_typed_ok 1 'ft' 'left')" = 0 ] && [ "$(r06_typed_ok 1 'lef' 'left')" = 0 ] && [ "$(r06_typed_ok 0 'ft' 'left')" = 2 ] && [ "$(r06_typed_ok 0 '' 'left')" = 2 ] && [ "$(r06_typed_ok 1 '' 'left')" = 2 ] && echo 1 || echo 0) "probe landed and the word is whole -> 1; probe landed and two characters were lost -> 0; one character short -> 0; probe never landed -> 2 (the fixture, not the product); an empty buffer with no probe -> 2; an empty buffer after a probe -> 2 (the dump, not the typing)"
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1
 # THE RIGHT PANE'S CARET IS MOVED OFF THE LEFT'S BEFORE ANYTHING IS JUDGED, and the row proves it arrived. One character
@@ -887,6 +887,14 @@ elif [ "${TC1:-0}" -ne $(( TC0 - 1 )) ]; then
 else
   res R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 1 "untitled tab titles $TC0 -> $TC1 across Ctrl+W in the right pane, no crash in logcat"
 fi
+# THE PANE COUNT IS PART OF THE ROW'S CLAIM, AND THE CLAIM IS TWO. R06-ROTATE redded only on a landscape dump with no
+# editor pane at all, so a rotation that collapsed the split to a single pane fell through to the pass and its evidence
+# read "1 editor pane(s)" - the row could not tell a surviving split from a lost one, which is the thing the comment below
+# says it exists to catch. A split is two panes; one is a lost split. The predicate is separate so the CTL row after the
+# block can feed it a one-pane reading and require a 0.
+r06_rotate_ok() { # $1 = editor panes in the landscape dump : 1 the split survived the rotation, 0 it did not
+  [ "${1:-0}" -ge 2 ] && echo 1 || echo 0; }
+
 # THE ROTATION IS THE SUBJECT, AND THE WINDOW SAYS WHETHER IT HAPPENED. The row set user_rotation and then asserted
 # nothing: a device that ignored the setting, and an app that lost its split when the window changed shape, both passed.
 # screen_wh reads the root bounds, so the row proves the window really became landscape before judging what the split
@@ -905,13 +913,14 @@ if [ -z "$RWH" ] || [ -z "$RWH0" ]; then
   resn R06-ROTATE "rotate with split on" "neither the dump nor the device named the display's size ('${RWH:-none}' after user_rotation=1, '${RWH0:-none}' back in portrait; dumpsys cur= '${RWD:-none}' / '${RWD0:-none}'), so this row cannot say the window turned"
 elif [ "${RWH%%x*}" -le "${RWH##*x}" ]; then
   resn R06-ROTATE "rotate with split on" "the window was still ${RWH} after user_rotation=1, so the rotation never reached the app and nothing here is a reading of the split under rotation"
-elif [ -z "$PN25" ] || [ "$PN25" -lt 1 ]; then
-  res R06-ROTATE "rotate with split on" 0 "no editor pane in the landscape dump (${RWH}), so the split did not survive the rotation"
+elif [ "$(r06_rotate_ok "$PN25")" = 0 ]; then
+  res R06-ROTATE "rotate with split on" 0 "$PN25 editor pane(s) in the landscape dump (${RWH}), so the split did not survive the rotation"
 elif [ -z "$S25" ]; then
   res R06-ROTATE "rotate with split on" 0 "landscape ${RWH} kept $PN25 editor pane(s) but no status line, so no pane holds focus"
 else
   res R06-ROTATE "rotate with split on" 1 "portrait ${RWH0} -> landscape ${RWH} (read from ${RWFROM}), $PN25 editor pane(s), status $S25"
 fi
+res R06-ROTATE-CTL "the R06-ROTATE verdict passes a landscape dump with two panes and reds one with a single pane" $([ "$(r06_rotate_ok 2)" = 1 ] && [ "$(r06_rotate_ok 1)" = 0 ] && [ "$(r06_rotate_ok 0)" = 0 ] && echo 1 || echo 0) "two panes -> 1; one pane, the split lost -> 0; no pane -> 0"
 for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keycombination $CTRL ${K[bsl]}; sleep 0.2; done; sleep 2; shot 26-split10
 dump s26 >/dev/null; PN=$(pane_count s26); S26=$(status s26)
 # TEN TOGGLES MUST LAND ON A SPLIT THAT STILL MAKES SENSE. "alive check applied" passed a build where the key toggled
