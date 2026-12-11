@@ -39,6 +39,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/split.inc.sh"
+. "$(dirname "$0")/lib/type_verified.inc.sh"   # F08-RUN types 200 characters; the helper proves they arrived before the row judges the palette
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -538,52 +539,57 @@ print('|'.join(v for _,v in rows))
 PYR
 }
 key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200))
-# no-signal allowed: F08-RUN - the injection itself may never land, which is a fact about adb under load and not a reading of
+# no-signal allowed: F08-RUN - the typing transport itself may fail, which is a fact about adb under load and not a reading of
 # the palette. The allowance is scoped to evidence and covers nothing else: NO-SIGNAL needs a non-zero `input text` exit, its
-# stderr, or a dump in which the editor was not focused. A focused editor with clean exits that commits none of the 200
-# characters is a FAIL about the product, and a buffer that moves and lands short stays a FAIL too. Allowance until 2026-12-18
+# stderr, or a dump in which the editor was not focused. A focused editor whose every injection exited 0 with empty stderr and
+# which still committed none of the 200 characters is a FAIL about the product - that is the reading this row exists for, and
+# the declaration must not reach it. Allowance until 2026-12-18
 # THE 200-CHARACTER LINE IS THE ROW'S OWN PRECONDITION AND `adb shell input text` DROPS CHARACTERS UNDER LOAD. Three arms,
 # three outcomes for this row: precondition failed at 199 of 200 (48458072681), the terminal opened after the line landed
-# (48445505345's screen), precondition failed again at 199 of 200 (48465717865). One dropped character is not a product
-# signal, so the fixture types only the missing suffix, up to three passes. What those passes then say is two different
-# things and this row could not tell them apart until run 48763204498: a buffer that MOVES and lands short is the editor
-# dropping characters and stays a FAIL; a buffer that never moves across every pass is an injection that never landed, and
-# that is NO-SIGNAL naming the injection, because the row's subject was never reached at all.
-f08_verdict() { # moved final_len target_len focused clean_injections -> 1 PASS, 0 FAIL, 2 NO-SIGNAL
-  # NO-SIGNAL IS SCOPED TO EVIDENCE, NOT TO THE ABSENCE OF MOVEMENT. "Never moved" has two causes that look identical in the
-  # buffer: the injection did not land, and the editor accepted nothing. Only the first is environmental, so a declaration
-  # may cover only a pass log that shows an injection-side failure or an editor that was not focused. A focused editor with
-  # every `input text` exiting 0 and empty stderr that commits none of what it was given is the product refusing input, and
-  # that is a FAIL worth having - an allowance over it would be the one thing this suite must not carry.
-  if [ "$2" = "$3" ]; then echo 1
-  elif [ "$1" = 1 ]; then echo 0
-  elif [ "$4" = 1 ] && [ "$5" = 1 ]; then echo 0
+# (48445505345's screen), precondition failed again at 199 of 200 (48465717865). The suite then measured the cause: under a
+# full gate, thirteen emulators at once, this row lost 16 of 200 characters (48763204498) and pty's PTY0b lost the leading
+# "e" of "echo first" in the same run (48776342904), while either fixture alone on the same build lost none (48766073459).
+# So a short buffer is not by itself a statement about the editor. The typing now goes through lib/type_verified.inc.sh,
+# which proves what arrived before the row judges the palette, and the verdict reads the delivery, the transport's exit
+# statuses and the editor's focus together - see f08_verdict below for which combination accuses whom.
+f08_verdict() { # arrived bad_injections focused -> 1 PASS, 0 FAIL (the editor dropped it), 2 NO-SIGNAL (the transport or the focus)
+  # THE ROW'S ACCUSATION FOLLOWS THE EVIDENCE, NOT THE MOST COMMON CAUSE. The suite now knows that `adb shell input text`
+  # loses characters under a full gate: 16 of 200 here in run 48763204498, the leading "e" of "echo first" in pty's PTY0b
+  # in 48776342904, and no loss at all when either fixture ran alone on the same build. So "the buffer landed short" is
+  # not by itself a statement about the editor - it is the shape of a transport that dropped characters. The three
+  # readings decide it together:
+  #   the text arrived               -> PASS, and the cell records which attempt delivered it;
+  #   it never arrived, the editor held focus, every injection exited 0 with empty stderr -> the editor committed none of
+  #     what it was given, which is the product refusing input and the FAIL this row exists for;
+  #   it never arrived with an injection-side failure, or with the editor unfocused -> the row never reached its subject,
+  #     so it is NO-SIGNAL naming which of the two, and the dated declaration below covers only these cases.
+  if [ "$1" = 1 ]; then echo 1
+  elif [ "$2" = 0 ] && [ "$3" = 1 ]; then echo 0
   else echo 2; fi; }
-FB0=""; FTRIES=0; FLOG=""; FMOVED=0; FBADINJ=0
-for FTRIES in 1 2 3; do
-  FBEFORE=${#FB0}; FN=$(( ${#LW} - ${#FB0} ))
-  txt "$(printf 'w%.0s' $(seq 1 $FN))"
-  sleep 1; dump 05pre >/dev/null; FB0=$(editor_text 05pre | sed 's/ *|||.*//')
-  FERR=$(printf '%s' "$TXT_ERR" | tr '\n' ' ' | cut -c1-160)
+# THE TYPING IS ITS OWN MEASURED STEP. lib/type_verified.inc.sh types, reads the buffer back, and completes only the
+# missing suffix, re-reading before it re-types so a partial delivery is not doubled. What it cannot tell - and does not
+# pretend to - is which side dropped the characters, because its read-back is the same buffer; so the transport's own
+# answer is kept beside it, per attempt, and f08_verdict uses the two together.
+FBADINJ=0; FLOG=""
+f08_send() { txt "$1"
   [ "$TXT_RC" != 0 ] && FBADINJ=1
   [ -n "$TXT_ERR" ] && FBADINJ=1
-  FLOG="$FLOG pass $FTRIES: typed $FN, buffer $FBEFORE -> ${#FB0}, input text exit $TXT_RC${FERR:+ (stderr: $FERR)};"
-  [ "${#FB0}" -gt "$FBEFORE" ] && FMOVED=1
-  [ "$FB0" = "$LW" ] && break
-done
-FFOCUS=$(ed_focused 05pre); FCLEAN=$([ "$FBADINJ" = 0 ] && echo 1 || echo 0)
+  FERR=$(printf '%s' "$TXT_ERR" | tr '\n' ' ' | cut -c1-120)
+  FLOG="$FLOG typed ${#1}, input text exit $TXT_RC${FERR:+ (stderr: $FERR)};"; }
+TV_SEND='f08_send "$1"'
+TV_READER='dump 05pre >/dev/null; editor_text 05pre | sed "s/ *|||.*//"'
+TV_MAX=3
+tv_type "$LW"; FTVRC=$?
+FB0="$TV_LAST"
+FFOCUS=$(ed_focused 05pre)
 if [ "$FB0" != "$LW" ]; then
-  # TWO SHAPES, TWO VERDICTS, and the pass log is what tells them apart. A buffer that never moved across every pass is an
-  # injection that did not land: the row's subject was never reached, and an injection that did not happen is not a
-  # measurement of the palette, so that is NO-SIGNAL naming the injection. A buffer that moved and landed short is the
-  # editor dropping characters, which is a reading of the product and stays the FAIL it has always been here.
-  FV=$(f08_verdict "$FMOVED" "${#FB0}" "${#LW}" "$FFOCUS" "$FCLEAN")
+  # THE ACCUSATION FOLLOWS THE EVIDENCE. The line did not arrive; what decides who is accused is the transport's own
+  # answer beside the focus reading, never the shape of the buffer alone.
+  FV=$(f08_verdict "$([ "$FTVRC" = 0 ] && echo 1 || echo 0)" "$FBADINJ" "$FFOCUS")
   if [ "$FV" = 2 ]; then
-    resn F08-RUN "palette runs a command" "the injection never landed: $FTRIES pass(es) of adb shell input text left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS; every injection exited 0 with empty stderr: $FCLEAN.$FLOG An injection that did not happen is not a measurement of the palette."
-  elif [ "$FMOVED" = 0 ]; then
-    res F08-RUN "palette runs a command" 0 "the buffer never moved across $FTRIES pass(es) while the editor held focus and every adb shell input text exited 0 with empty stderr: it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. Nothing failed on the injection side and the editor was focused, so this is the editor committing none of what it was given, not an injection that never arrived.$FLOG"
+    resn F08-RUN "palette runs a command" "the 200-character line never arrived: $TV_MAX pass(es) through lib/type_verified left the buffer at ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached and this row has no reading of it. Editor focused in 05pre.xml: $FFOCUS; the injection side was clean: $([ "$FBADINJ" = 0 ] && echo yes || echo no).$FLOG $TV_WHY An injection that did not land is not a measurement of the palette."
   else
-    res F08-RUN "palette runs a command" 0 "the fixture could not put the 200-character line in the buffer in $FTRIES pass(es): it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached.$FLOG The buffer moved and landed short, which is characters dropped rather than an injection that never arrived"
+    res F08-RUN "palette runs a command" 0 "the 200-character line never arrived across $TV_MAX pass(es) while the editor held focus and every adb shell input text exited 0 with empty stderr: it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. Nothing failed on the transport side and the editor was focused, so this is the editor committing none of what it was given, not an injection that never arrived.$FLOG $TV_WHY"
   fi
 else
   # THE PALETTE IS RAISED FROM A CLOSED STATE. F08-PALETTE judges the chord and leaves the palette it opened up, so this
@@ -650,13 +656,13 @@ else
   elif [ "$G" = "$H" ]; then
     res F08-RUN "palette runs a command" 0 "the screen did not change across 'wrap' from the palette (${G} before, ${H} after) with the 200-character line intact, so the command ran nothing"
   else
-    res F08-RUN "palette runs a command" 1 "palette up in 05pal.xml ($PCLOSE), the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards"
+    res F08-RUN "palette runs a command" 1 "palette up in 05pal.xml ($PCLOSE), the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards (it arrived on attempt $TV_ATTEMPT of $TV_MAX;$FLOG)"
   fi
   fi
   fi
 fi
 
-res F08-RUN-CTL "the F08-RUN verdict tells an injection that never landed from an editor that dropped characters, and covers only the environmental case with its NO-SIGNAL" "$([ "$(f08_verdict 1 200 200 1 1)" = 1 ] && [ "$(f08_verdict 1 184 200 1 1)" = 0 ] && [ "$(f08_verdict 1 1 200 1 1)" = 0 ] && [ "$(f08_verdict 0 184 200 1 1)" = 0 ] && [ "$(f08_verdict 0 0 200 1 1)" = 0 ] && [ "$(f08_verdict 0 0 200 0 1)" = 2 ] && [ "$(f08_verdict 0 184 200 1 0)" = 2 ] && [ "$(f08_verdict 0 0 200 1 0)" = 2 ] && echo 1 || echo 0)" "moved and reached 200 -> 1; moved and landed short -> 0; moved with one character -> 0; never moved with 184 in a focused editor and clean exits -> 0 (the product, not the injection); never moved with an empty buffer, focused and clean -> 0; never moved with an unfocused editor -> 2; never moved with a failed injection -> 2; never moved with an empty buffer and a failed injection -> 2"
+res F08-RUN-CTL "the F08-RUN verdict accuses the editor only when the transport was clean and the editor had focus, and names the transport or the focus otherwise" "$([ "$(f08_verdict 1 0 1)" = 1 ] && [ "$(f08_verdict 1 1 0)" = 1 ] && [ "$(f08_verdict 0 0 1)" = 0 ] && [ "$(f08_verdict 0 1 1)" = 2 ] && [ "$(f08_verdict 0 0 0)" = 2 ] && [ "$(f08_verdict 0 1 0)" = 2 ] && echo 1 || echo 0)" "arrived with clean injections and focus -> 1; arrived with a failed injection and no focus -> 1 (arrival is arrival); never arrived with clean injections and focus -> 0 (the editor dropped it, the FAIL this row exists for); never arrived with a failed injection -> 2 (the transport, not the editor); never arrived with clean injections and no focus -> 2; never arrived with both -> 2"
 
 # --------------------------------------------------------------------------------------------------------
 # F04-GOTO: Ctrl+G jumps to line 2  (run_f01_f22.sh 664-726)
