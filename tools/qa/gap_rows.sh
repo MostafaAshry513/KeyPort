@@ -285,7 +285,7 @@ if [ -f "$AC" ] && command -v python3 >/dev/null; then
   AF=$(grep '|FAIL|' "$OUT/apk-check.txt" | grep -vc '^DBG1|'); AP=$(grep -c '|PASS|' "$OUT/apk-check.txt"); A1=$(grep -c '^ABI1|PASS|' "$OUT/apk-check.txt")
   res GAP-APK-ABI "apk_check.py on the exact APK: $AP checks PASS, $AF FAIL (expect 0), ABI1 (arm64-v8a + armeabi-v7a + x86_64 all present) PASS count $A1 (expect 1). Packaging only, never runtime: the app running on a real ARMv7 phone stays MANUAL" $([ "$AF" = 0 ] && [ "$A1" = 1 ] && [ "$AP" -ge 8 ] && echo 1 || echo 0) "apk-check.txt"
 else
-  resn GAP-APK-ABI "apk_check.py not found next to this script ($AC), so no verdict" 0 "-"
+  resn GAP-APK-ABI "apk_check.py on the exact APK" 0 "apk_check.py not found next to this script ($AC), so no verdict"
 fi
 
 # ---- GAP-LINE-JOIN: Backspace at column 1 joins the line with the previous one ----------------------------
