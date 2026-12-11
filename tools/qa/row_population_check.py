@@ -594,6 +594,12 @@ resl L2 "f" 0 "e"
         if not ok:
             print('       exit %d, want %d' % (got, want))
         cases.append((ok, label, [], 0, 0, []))
+        # THE VERDICT HAS TO REACH THE EXIT. This appended the case and counted nothing, so a failing check_index or
+        # check_cases case printed FAIL, raised the reported PASS count by one, and left the file exiting 0: two lines
+        # reading FAIL over "self-test: 27 passed, 0 failed". Only the last check below incremented `failed`, which is the
+        # same shape as gate_entry_check.py's self-test - a case that cannot fail. Found by mutation_harness.py's
+        # per-case rule, not by reading.
+        failed += 0 if ok else 1
     dynok = any(d for _, _, _, _, _, d in cases)
     print(('  ok   ' if dynok else '  FAIL ') + 'a call site with a non-literal id is reported, not skipped')
     failed += 0 if dynok else 1
