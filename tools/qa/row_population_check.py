@@ -600,6 +600,22 @@ resl L2 "f" 0 "e"
         # same shape as gate_entry_check.py's self-test - a case that cannot fail. Found by mutation_harness.py's
         # per-case rule, not by reading.
         failed += 0 if ok else 1
+    # THE EMPTY LEDGER IS A DIFFERENT FINDING FROM A PARTIAL ONE, AND THE RETURN CANNOT CARRY THE DIFFERENCE. Both branches
+    # of check_index return 1 - "the run stopped before its first row" and "the run stopped before these ids" are both a red
+    # population - so an assertion on the return value sees nothing, and nothing would stop the two branches being merged
+    # into one. This case reads the sentence, which is the only thing that tells them apart. Do not merge them.
+    empty_ledger = os.path.join(px, 'empty.md')
+    open(empty_ledger, 'w').write('| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n')
+    import contextlib, io
+    _buf = io.StringIO()
+    with contextlib.redirect_stdout(_buf):
+        _rc_empty = check_index(isp, empty_ledger)
+    _said = 'stopped before it wrote any row' in _buf.getvalue()
+    print('%-58s %s' % ('an empty ledger names its own finding',
+                        'ok' if (_rc_empty == 1 and _said) else 'FAIL'))
+    cases.append((_rc_empty == 1 and _said, 'empty ledger message', [], 0, 0, []))
+    failed += 0 if (_rc_empty == 1 and _said) else 1
+
     dynok = any(d for _, _, _, _, _, d in cases)
     print(('  ok   ' if dynok else '  FAIL ') + 'a call site with a non-literal id is reported, not skipped')
     failed += 0 if dynok else 1
