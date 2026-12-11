@@ -193,6 +193,13 @@ CHECKS = [
         'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
     ('no-signal allowances are declared by id and in date', bash(
         'python3 tools/qa/allowance_check.py --self-test'), {}),
+    # A READER THAT TAKES "THE FIRST" OF SOMETHING MUST REFUSE WHEN THERE IS MORE THAN ONE. gate_entry_check read a run
+    # ledger with namelist()[0]; a qa-multi artifact holds ten, so it opened gap/results.md and judged gate_walk against
+    # gap_rows' counts while every check stayed green. Narrow class only - a reader that chooses WHICH file to read - and
+    # the baseline reds both ways.
+    ('one candidate or a refusal', bash(
+        'python3 tools/qa/first_of_many_check.py --self-test\n'
+        'python3 tools/qa/first_of_many_check.py --scripts tools/qa'), {}),
     # A SELF-TEST THAT CANNOT FAIL IS A SIGNATURE ON WORK NOBODY DID. gate_entry_check.py printed "45 of 45 cases as
     # expected" over three lines that read WRONG and exited 0, and nothing ever asked it to fail. This flips one case in
     # every subject and requires a non-zero exit: 29 python modules with a self_test and 25 *_selftest.sh.

@@ -1,0 +1,12 @@
+# First-of-many reads where taking the first is the intent, each with its reason. The check reds in BOTH directions - a
+# site that is not listed, and a listed site that is no longer a first-of-many read - so this list can only shrink.
+#
+# tablet_rows.sh:92  ls -t "$OUT"/hx*.xml | head -1 : the reader wants THE NEWEST dump it just took, not "the" dump. More
+#                    than one file is the normal case and -t makes the choice deterministic, so a refusal here would red
+#                    every run that took two dumps. The intent is the ordering, and the ordering is in the command.
+# run_f01_f22.sh:2090, :2095  ls -t /data/anr | head -1 : the newest trace file on the device, read before and after the
+#                    kill -3 to see which file the dump produced. /data/anr holds every trace the device has kept, so
+#                    more than one is the normal case; the question is "which is newest", and -t answers it.
+tablet_rows.sh:92
+run_f01_f22.sh:2090
+run_f01_f22.sh:2095
