@@ -8,7 +8,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
-# row_flatten(), res(), resm(): the cells, flattened at assembly
+# row_flatten() only: THIS FILE KEEPS ITS OWN res() (126), resn() (135) and resm() (209), defined after this line
 anr_suppress "$OUT" setup || true   # the TV block runs before any fresh(): the dialog has to go first
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

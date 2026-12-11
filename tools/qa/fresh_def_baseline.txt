@@ -1,0 +1,48 @@
+# Members that still carry their own fresh(), one entry per line: "<file under tools/qa> <line> [fresh]".
+#
+# THIS IS DEBT WITH A NAME, NOT AN ALLOWANCE. kp-178 moved the cold start into lib/ready.inc.sh and converted twelve
+# members; these are the call sites it did not reach. A file here keeps its own copy, which wins over the include, so its
+# rows still return 0 on a cold start that never arrived - the exact behaviour kp-178 exists to end.
+#
+# The list may only shrink. Converting a file means deleting its line here; an entry whose file no longer defines fresh()
+# reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
+# definition was on the day it was listed and is a reader's aid, not the check's subject.
+accept_rows.sh 59 fresh
+breadcrumb_rows.sh 59 fresh
+capture_features.sh 46 fresh
+debug_rows.sh 68 fresh
+diff_frames.sh 61 fresh
+f13_grammar_rows.sh 99 fresh
+f19_dumpfail_selftest.sh 36 fresh
+f19_pair_rows.sh 71 fresh
+fling_probe.sh 49 fresh
+fold_mc_rows.sh 61 fresh
+fold_rows.sh 101 fresh
+ime_dbg.sh 50 fresh
+landscape_rows.sh 51 fresh
+maestro/run_maestro.sh 48 fresh
+paste_rows.sh 151 fresh
+popup_themes.sh 50 fresh
+pty_resize_rows.sh 38 fresh
+python_lsp_rows.sh 313 fresh
+qa_features.sh 43 fresh
+qa_matrix.sh 70 fresh
+r04_rows.sh 61 fresh
+r05_copy_rows.sh 81 fresh
+r06_focus_rows.sh 85 fresh
+r11a_hunk_rows.sh 91 fresh
+r12_rows.sh 83 fresh
+r15a_rows.sh 48 fresh
+r16_rows.sh 50 fresh
+restore_enc_rows.sh 101 fresh
+run_f01_f22.sh 402 fresh
+split_rows.sh 68 fresh
+stack_restore_rows.sh 56 fresh
+term_chords_rows.sh 36 fresh
+term_probe_rows.sh 53 fresh
+term_text_rows.sh 202 fresh
+ts_rows.sh 60 fresh
+ts_settings_popup.sh 51 fresh
+ux1_rows.sh 58 fresh
+ux2_rows.sh 61 fresh
+viewer_fit.sh 43 fresh
