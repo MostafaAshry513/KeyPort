@@ -143,6 +143,12 @@ jobs:
           fetch-depth: 0
       - name: The host suite, the same 49 checks the push runs
         env:
+          # THE SAME TWO NAMES qa-host.yml MAPS, AND FOR THE SAME REASON. ref_lint's tree_ref check asks which branch is
+          # being tested - a row held on a tree that carries it - and without TREE_REF that check does not run at all.
+          # env_reads_check caught this on the first scratch gate: it read the job, saw host_all.py run ref_lint.py with
+          # nothing mapping TREE_REF, and red gate-entry before a single emulator started. A missing env is not a smaller
+          # run, it is a weaker check.
+          TREE_REF: ${{ github.head_ref || github.ref_name }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 tools/qa/host_all.py --self-test
