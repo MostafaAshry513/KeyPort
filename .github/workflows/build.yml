@@ -78,6 +78,12 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk apk-stage/
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apk-stage/
 
+      # THE DIFF VIEW IS PACKAGED, OR IT IS NOT, AND NOTHING CHECKED. diff_rows.py reads the dex string pool of the
+      # APK this job just built and looks for the pane's own words and types. It needs no device, so it belongs here
+      # rather than in an emulator arm; the emulator row still owns whether the pane draws.
+      - name: The diff view is in the shipped APK
+        run: python3 tools/qa/diff_rows.py apk-stage/app-debug.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: KeyPort-debug-apk
