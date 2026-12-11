@@ -92,6 +92,11 @@ jobs:
               # The paste row is minutes of work, and it lived in run_f01_f22.sh, which has no row filter: every arm of
               # its red/green control paid a full ~59 minute run there.
               'paste': ['paste_rows.sh'],
+              # The caret, palette and go-to rows, for the same reason and the same shape: they lived in
+              # run_f01_f22.sh, which has no row filter, and their controls - the ones that prove each verdict can
+              # go red - cost a full run each time. The split fixture travels with them because R06-UNDO reads the
+              # very buffers the caret row derives its expected columns from.
+              'caret': ['caret_rows.sh'],
           }
           g=os.environ.get('GROUP','none')
           if g != 'none':
