@@ -10,7 +10,8 @@ WHY THIS EXISTS
     check actually runs.
 
 WHAT IT DOES
-    Takes every python script a workflow invokes with `python3`, collects the environment variables that script reads
+    Takes every python script a workflow invokes with `python3` - and every script a runner it invokes runs from its own
+    CHECKS list, which is the second half of the same question - collects the environment variables that script reads
     without a fallback, and requires each one to be reachable from the step that invokes it: the step's own env, its
     job's env, the workflow's env, or a name written to $GITHUB_ENV by an earlier step of the same job. Anything else is
     a defect naming the variable, the script, the step and the job.
@@ -23,6 +24,14 @@ WHAT IT ACCEPTS, AND WHY EACH IS NAMED HERE RATHER THAN INFERRED
     - DECLARED_OPTIONAL: a read the workflow must NOT satisfy, with the reason written beside it.
     A read with a fallback (`os.environ.get("X", default)`) is not a requirement, and a variable the script assigns
     itself is not one either; both are accepted silently because neither can break a step.
+
+    A RUNNER IS PART OF THE STEP. qa-host.yml invokes host_all.py and nothing else, and host_all.py runs every check in
+    its CHECKS list through subprocess. Reading only the workflow's own `python3 ...` tokens therefore read the runner
+    and none of the twenty-five checks behind it, so gate_entry_check.py's credential requirement was invisible from the
+    workflow that needed to map it: a3f5916 shipped a build arm whose token was never mapped, and Host checks refused
+    every entry with "no GITHUB_TOKEN or GH_TOKEN here" in a red that read like five stale hashes. Any script that names
+    other checks in a CHECKS list is followed, with no name list to keep in step, and only where the step invokes it
+    without `--self-test`: a self-test runs each check's fixtures, and its reads are not the step's.
 
 WHAT IT DOES NOT DO
     It does not follow a script's control flow: a read inside a branch this workflow never takes still counts, which is
@@ -77,6 +86,9 @@ ALTERNATIVES = (
 
 # (script, variable) -> why the workflow must not map it. Every entry is printed when it is relied on.
 DECLARED_OPTIONAL = {
+    ("palette_chord_check.py", "SABOTAGE"): (
+        "a switch that replaces the check with one that finds nothing, so its redcheck can prove the check can go red; "
+        "a workflow that set it would turn a real run into a deliberate pass"),
     ("ledger_collect.py", "SABOTAGE"): (
         "a switch for the collector's own redcheck, compared against '1'; a workflow that set it would turn a real "
         "collection run into a deliberate failure"),
@@ -165,6 +177,43 @@ def gh_env_writes(run):
     return set(re.findall(r"([A-Za-z_][A-Za-z0-9_]*)=[^\n]*>>\s*\"?\$GITHUB_ENV\"?", run or ""))
 
 
+# A SCRIPT THAT RUNS OTHER CHECKS FROM A LIST OF ITS OWN. qa-host.yml invokes host_all.py, and host_all.py runs every
+# check in its CHECKS list through subprocess: a read gate_entry_check.py needs is a read the Host checks step needs,
+# and a check that only looks at the workflow's own `python3 ...` tokens cannot see the list inside the runner. That is
+# how a3f5916 shipped a build arm whose credential was never mapped: the step read nothing, and every entry was refused
+# with "no GITHUB_TOKEN" in a red that looked like five stale hashes.
+# No name list: a script that names other checks in a CHECKS list IS a runner, so a new runner needs no entry here and
+# cannot be forgotten. That is the same mistake this closure exists to fix, one level up.
+
+
+def runner_targets(script, root="."):
+    """The python scripts a runner invokes from its own list, as workflow-level script tokens."""
+    try:
+        with open(script, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return []
+    m = re.search(r"^CHECKS\s*=\s*\[", text, re.M)
+    if not m:
+        return []
+    body = text[m.end():]
+    end = re.search(r"^\]\s*$", body, re.M)
+    if end:
+        body = body[:end.start()]
+    out = []
+    # TWO SHAPES, BOTH REAL. A check is named either as its own argument - [PY, 'tools/qa/ref_lint.py'] - or inside a
+    # shell string the runner hands to bash(), 'python3 tools/qa/gate_entry_check.py --self-test\npython3 ...'. The
+    # second shape is how the entry check is named, and reading only the first missed the very script this closure
+    # exists for.
+    toks = re.findall(r"[\"']([\w./-]+\.py)[\"']", body)
+    toks += re.findall(r"python3\s+(?:\./)?([\w./-]+\.py)", body)
+    for tok in toks:
+        p = resolve_script(tok, root)
+        if p and os.path.abspath(p) != os.path.abspath(script):
+            out.append(tok)
+    return out
+
+
 def resolve_script(token, root="."):
     if "/" in token:
         p = os.path.join(root, token)
@@ -197,7 +246,19 @@ def check_workflow(path, root=".", out=sys.stdout):
             run = step.get("run") or ""
             step_name = step.get("name") or "(unnamed step)"
             reachable = base | job_env | set((step.get("env") or {}).keys()) | written
-            for token in invoked_python(run):
+            tokens = list(invoked_python(run))
+            for token in list(tokens):
+                sc = resolve_script(token, root)
+                targets = runner_targets(sc, root) if sc else []
+                if not targets:
+                    continue
+                # ONLY A STEP THAT REALLY RUNS THE CHECKS. `host_all.py --self-test` runs each check's own fixtures, and
+                # a self-test runs where its author runs it, with that environment: its reads are not the step's. The
+                # requirement is the list of checks a step runs, so the closure follows an invocation that is not a
+                # self-test - the same distinction the docstring above draws.
+                if any("--self-test" not in ln for ln in run.splitlines() if os.path.basename(sc) in ln):
+                    tokens.extend(targets)
+            for token in tokens:
                 script = resolve_script(token, root)
                 if script is None:
                     problems.append("%s: job %s, step %r invokes %s, which is not in tools/qa"
@@ -246,8 +307,8 @@ def check_workflow(path, root=".", out=sys.stdout):
 _SELF_TEST_CASES = []
 
 
-def _case(name, workflow, script, want_problems, want_substrings, want_notes=0, script_name="probe.py"):
-    _SELF_TEST_CASES.append((name, workflow, script, want_problems, want_substrings, want_notes, script_name))
+def _case(name, workflow, script, want_problems, want_substrings, want_notes=0, script_name="probe.py", extra=None):
+    _SELF_TEST_CASES.append((name, workflow, script, want_problems, want_substrings, want_notes, script_name, extra))
 
 
 def _wf(steps, job_env=None, wf_env=None):
@@ -307,6 +368,17 @@ _case("a declared optional read", _wf([("check", "python3 tools/qa/ledger_collec
       'import os\nS = os.environ.get("SABOTAGE")\n', 0, [], want_notes=1, script_name="ledger_collect.py")
 _case("a script that is not there", _wf([("check", "python3 tools/qa/missing.py", None)]), _READS_TOKEN, 1,
       ["is not in tools/qa"])
+# THE CHECK A RUNNER RUNS IS THE STEP'S CHECK. host_all.py runs every check in its CHECKS list; the workflow names the
+# runner, so a read one of those checks needs is a read the step needs, and looking only at the workflow's own tokens
+# missed it - a3f5916 shipped a build arm whose token was never mapped and read nothing in 29 problems' worth of red.
+_RUNNER = ("CHECKS = [\n"
+           "    ('one', ['python3 tools/qa/probe.py'], {}),\n"
+           "    ('two', bash('python3 tools/qa/probe.py --self-test'), {}),\n"
+           "]\n")
+_case("a check the runner runs", _wf([("checks", "python3 tools/qa/probe_all.py", None)]), _RUNNER, 1,
+      ["reads GITHUB_TOKEN", "probe.py"], script_name="probe_all.py", extra={"probe.py": _READS_TOKEN})
+_case("the runner's own self-test only", _wf([("self-test", "python3 tools/qa/probe_all.py --self-test", None)]),
+      _RUNNER, 0, [], script_name="probe_all.py", extra={"probe.py": _READS_TOKEN})
 
 
 def self_test(out=sys.stdout):
@@ -315,13 +387,16 @@ def self_test(out=sys.stdout):
         print("env_reads_check self-test: PyYAML is not installed, so the fixtures cannot be parsed", file=out)
         return 2
     failed = 0
-    for name, workflow, script, want_problems, want_subs, want_notes, script_name in _SELF_TEST_CASES:
+    for name, workflow, script, want_problems, want_subs, want_notes, script_name, extra in _SELF_TEST_CASES:
         tmp = tempfile.mkdtemp(prefix="envreads-")
         try:
             os.makedirs(os.path.join(tmp, ".github", "workflows"))
             os.makedirs(os.path.join(tmp, "tools", "qa"))
             with open(os.path.join(tmp, "tools", "qa", script_name), "w", encoding="utf-8") as f:
                 f.write(script)
+            for fname, body in (extra or {}).items():
+                with open(os.path.join(tmp, "tools", "qa", fname), "w", encoding="utf-8") as f:
+                    f.write(body)
             with open(os.path.join(tmp, ".github", "workflows", "w.yml"), "w", encoding="utf-8") as f:
                 f.write(workflow)
             problems, notes = check_workflow(os.path.join(tmp, ".github", "workflows", "w.yml"), root=tmp, out=out)
