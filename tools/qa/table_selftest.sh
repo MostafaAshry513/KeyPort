@@ -75,7 +75,11 @@ bb_complete(){ printf '%s\n| B1 | x | PASS | e |\n| B2 | x | PASS | e |\n| B3 | 
 
 # ---- running the block, and reading the table it printed -------------------------------------------
 run_block() { # sets RC and leaves $tmp/aggregate.md
-  ( cd "$tmp" && BUILD_RUN=42 GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  # HOST=success BECAUSE THE BLOCK HAS A SECOND VERDICT NOW. host-checks joined the aggregate (kp-167), and with no host
+  # result the block reds on that branch alone - which would turn every case here into a reading about the host suite
+  # instead of about the member's population cell. This test's subject is the POP cell; host_gate_selftest.sh is the one
+  # that drives the host branch, in both directions and with the value absent.
+  ( cd "$tmp" && BUILD_RUN=42 HOST=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   RC=$?
 }
 # THE POP CELL IS WHAT THE PATCH ADDED, SO ITS ABSENCE IS A FINDING ABOUT THE ROW, NOT A REASON TO STOP. On the block
