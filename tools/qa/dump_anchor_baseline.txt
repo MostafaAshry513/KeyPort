@@ -1,0 +1,9 @@
+# Anchored patterns applied to a raw uiautomator dump, which is one line and can never match them.
+#
+# One entry per line: "<file under tools/qa> <the pattern>". dump_anchor_lint.py reds on a violation that is not
+# listed here and on a listed entry that no longer applies, so this list can only shrink. An entry here is a named
+# debt, not a silence: the reason is the line above it.
+#
+# The one entry is a negative control, and it is meant to stay red-on-purpose: it proves the anchored probe it
+# replaced cannot see a one-line dump, so the MANUAL branch it killed was unreachable rather than merely unused.
+qatouch_nocontrol_selftest.sh ^open with$

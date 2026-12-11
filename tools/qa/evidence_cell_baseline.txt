@@ -1,0 +1,11 @@
+# Rows whose evidence cell is empty or a bare dash.
+#
+# One entry per line: "<file under tools/qa> <row id>". evidence_cell_lint.py reds on a violation that is not listed
+# here and on a listed entry whose row now cites something, so this list can only shrink. Each entry is a named debt:
+# the row measured nothing it can cite, and the cell says so with a dash instead of a file.
+#
+# GAP-APK-ABI: its NO-SIGNAL reason ("apk_check.py not found next to this script ($AC), so no verdict") is in the
+# feature column, and the evidence slot carries "-", so the ledger line reads "NO-SIGNAL: -". Fixing it means moving
+# the sentence into the evidence slot, which changes a gate member's bytes - it belongs with that member's next
+# re-pass, not with this lint.
+gap_rows.sh GAP-APK-ABI
