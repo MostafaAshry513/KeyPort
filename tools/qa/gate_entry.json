@@ -49,23 +49,31 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48702950164,
-      "build_run": 48702253453,
+      "passing_run": 48708627795,
+      "build_run": 48706496073,
       "date": "2026-12-11",
-      "script_sha256": "8dff73c4b457e3cbb7701be64711e661f49d1e7eb121402b2b90452b3485c950",
-      "run_commit": "3e2039674ea1d92ba3a9c43274cf6fa7a8b05be4",
+      "script_sha256": "bafaef6eb825ff7c0fc09c3ea816837c4c32b9946d55ff2c0ef40a0fccdc1b6b",
+      "run_commit": "2e555f5e7a0072af884ef460cf3a74fadae1bcc8",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/gap_rows.sh",
-          "blob": "98140217d1cc4bde4900df9061ddf67327701e1e"
+          "blob": "3c9ed5453f3fcbbcf1be1798eeb6e3f252613e41"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
         }
       ],
-      "sources_sha256": "782c3c7760950be593b59a7ace4c130a1e7484fd173907175c8c2e4517d15d59"
+      "sources_sha256": "a6ca3e7d4a692dee4dd748850a9c1a67da7586602b2c73baadcb3bc37130d8a0",
+      "rows": {
+        "pass": 24,
+        "manual": 5,
+        "fail": 0,
+        "no_signal": 1
+      },
+      "review_by": "2026-12-18",
+      "gap_note": "GAP-FS-REVOKE is the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered."
     },
     {
       "script": "bracket_rows.sh",
