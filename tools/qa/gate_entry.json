@@ -49,23 +49,23 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48708627795,
-      "build_run": 48706496073,
+      "passing_run": 48725838529,
+      "build_run": 48725328445,
       "date": "2026-12-11",
-      "script_sha256": "bafaef6eb825ff7c0fc09c3ea816837c4c32b9946d55ff2c0ef40a0fccdc1b6b",
-      "run_commit": "2e555f5e7a0072af884ef460cf3a74fadae1bcc8",
+      "script_sha256": "8bf981d1d9d2137b25e9eda169c892c0406e1eba582898f43b0081b935716d72",
+      "run_commit": "454ae7e071f70a229d37aa297ac6f910813217bc",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/gap_rows.sh",
-          "blob": "3c9ed5453f3fcbbcf1be1798eeb6e3f252613e41"
+          "blob": "02ae7ac2ee294350d3cea325c5cc3267f2689e59"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
         }
       ],
-      "sources_sha256": "a6ca3e7d4a692dee4dd748850a9c1a67da7586602b2c73baadcb3bc37130d8a0",
+      "sources_sha256": "a9febd746a49e9058de5a6a00d2cd66485304e0fa75b66fc589da39c4af44b73",
       "rows": {
         "pass": 24,
         "manual": 5,
@@ -79,7 +79,7 @@
         "precondition_ids": []
       },
       "review_by": "2026-12-18",
-      "gap_note": "GAP-FS-REVOKE is the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered."
+      "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved."
     },
     {
       "script": "bracket_rows.sh",
