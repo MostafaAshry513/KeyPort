@@ -67,10 +67,25 @@ def doc_lines(path):
 
 
 def load_baseline(root):
+    """{(file, trimmed command text): raw line} - KEYED ON THE COMMAND, NOT ON ITS LINE NUMBER.
+
+    A line number is a coordinate that moves whenever anyone inserts a line above it. On 2026-12-11 kp-176 added lines
+    to run_f01_f22.sh, the two ANR-SAMPLE entries stopped matching, and this check reddened over an edit that changed
+    neither read - the entries were stale and the live sites were "new" in the same breath. A baseline that reds on an
+    unrelated insertion gets turned off within a week, and then the check is gone and nobody remembers why. The command
+    text survives edits that do not touch the command; the line number is kept in the trailing comment for the reader.
+    """
     p = os.path.join(root, BASELINE)
     if not os.path.exists(p):
-        return set()
-    return {l.split('#')[0].strip() for l in open(p) if l.split('#')[0].strip()}
+        return {}
+    out = {}
+    for l in open(p):
+        body = l.split('#')[0].strip()
+        if not body or '|' not in body:
+            continue
+        f, text = body.split('|', 1)
+        out[(f.strip(), text.strip())] = l.rstrip('\n')
+    return out
 
 
 def scan(root):
@@ -99,14 +114,15 @@ def scan(root):
                 seg = line.split('|')[0]
                 if '*' not in seg and '?' not in seg and '-t' not in seg:
                     continue
-            key = '%s:%d' % (rel, n + 1)
-            sites.append(key)
+            where = '%s:%d' % (rel, n + 1)
+            sites.append((rel, line.strip()))
             near = '\n'.join(lines[max(0, n - WINDOW):n + WINDOW + 1])
-            if GUARD.search(near) or key in base:
+            if GUARD.search(near) or (rel, line.strip()) in base:
                 continue
-            findings.append((key, line.strip()[:110]))
-    for key in sorted(base - set(sites)):
-        findings.append((key, 'is on the baseline but no longer a first-of-many read: take the line out'))
+            findings.append((where, line.strip()[:110]))
+    for key in sorted(k for k in base if k not in set(sites)):
+        findings.append(('%s|%s' % key,
+                         'is on the baseline but no longer a first-of-many read: take the line out'))
     return sites, findings
 
 
@@ -128,12 +144,19 @@ def self_test():
     sites, bad = build({'a.py': 'found = glob.glob("*.md")\nif len(found) > 1:\n    raise SystemExit("refuse")\nx = found[0]\n'})
     cases.append((bad == [], 'a guarded read is not a finding (%r)' % (bad,)))
 
-    sites, bad = build({'a.py': 'x = glob.glob("*.md")[0]\n', BASELINE: 'a.py:1   # the first is the intent here\n'})
+    sites, bad = build({'a.py': 'x = glob.glob("*.md")[0]\n', BASELINE: 'a.py|x = glob.glob("*.md")[0]   # the first is the intent here\n'})
     cases.append((bad == [], 'a listed read is debt, not a finding (%r)' % (bad,)))
 
-    sites, bad = build({'a.py': 'y = 1\n', BASELINE: 'a.py:1\n'})
-    cases.append(([b[0] for b in bad] == ['a.py:1'] and 'no longer' in bad[0][1],
+    sites, bad = build({'a.py': 'y = 1\n', BASELINE: 'a.py|x = glob.glob("*.md")[0]\n'})
+    cases.append((len(bad) == 1 and 'no longer' in bad[0][1] and 'a.py|' in bad[0][0],
                   'a listed site that is gone is reported, so the list only shrinks (%r)' % (bad,)))
+
+    # THE PROPERTY THE KEY EXISTS FOR: inserting lines above a listed read must not stale its entry. On 2026-12-11 a
+    # 30-line insertion into run_f01_f22.sh did exactly that to a line-number key, and the check reddened over an edit
+    # that changed neither read.
+    sites, bad = build({'a.py': '# a new comment\n\nimport os\n\nx = glob.glob("*.md")[0]\n',
+                        BASELINE: 'a.py|x = glob.glob("*.md")[0]   # the first is the intent here\n'})
+    cases.append((bad == [] and len(sites) == 1, 'a line inserted above a listed read does not stale it (%r)' % (bad,)))
 
     sites, bad = build({'a.sh': 'src=$(ls -d "$HOME"/.android/avd/*.avd | head -1)\n'})
     cases.append(([b[0] for b in bad] == ['a.sh:1'], 'the shell form is caught too (%r)' % (bad,)))
