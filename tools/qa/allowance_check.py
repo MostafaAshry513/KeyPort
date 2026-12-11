@@ -160,6 +160,38 @@ def check(script_path, results_path, today=None):
     return problems, notes
 
 
+def unbought(script_path, results_path, today=None):
+    """[(id, why)] NO-SIGNAL rows in the ledger that no LIVE declaration of this script buys.
+
+    THIS IS THE EXIT'S QUESTION, AND IT IS NOT THE SAME AS check()'s. The full check also reds a declaration that is
+    expired while its row measured PASS, one with no reason, and one naming a row the script does not declare - all
+    correct for the gate's ALLOW column, and none of them a reason for a script's own exit to say the run measured
+    nothing. A script's exit asks one thing: is every row that measured nothing bought by a declaration of that row, by
+    exact id, still in date? The grammar is ALLOWED_RE and the date rule is allowance_until, the same two check() uses;
+    what differs is only which problems are fatal here.
+    """
+    today = today or datetime.date.today()
+    reasons = dict(declarations(script_path)[0])
+    out = []
+    for rid in sorted(set(no_signal_rows(ledger_rows(results_path)))):
+        reason = reasons.get(rid)
+        if reason is None:
+            out.append((rid, 'no `# no-signal allowed: %s` line in %s' % (rid, os.path.basename(script_path))))
+            continue
+        until = allowance_until(reason)
+        if until is None:
+            out.append((rid, 'its declaration carries no expiry'))
+            continue
+        try:
+            expires = datetime.date.fromisoformat(until)
+        except ValueError:
+            out.append((rid, 'its declaration expires on "%s", which is not a date' % until))
+            continue
+        if today > expires:
+            out.append((rid, 'its allowance expired on %s' % until))
+    return out
+
+
 # ---------------------------------------------------------------- self-test
 
 SELF_TEST_CASES = [
@@ -312,12 +344,31 @@ def main(argv):
     ap.add_argument('--script')
     ap.add_argument('--results')
     ap.add_argument('--self-test', action='store_true')
+    ap.add_argument('--unbought', action='store_true',
+                    help='print only the NO-SIGNAL rows no live declaration buys, and exit 1 if there are any')
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
     if not a.script or not a.results:
         print('allowance_check: --script and --results are both required (or --self-test)')
         return 1
+    if a.unbought:
+        # THE EXIT'S OWN QUESTION, ANSWERED BY THE SAME GRAMMAR. A tail that asked for the full check would exit 2 over a
+        # declaration problem that is not a measurement problem, and a tail that grepped the declarations itself would be
+        # the second reader this file exists to prevent.
+        for label, path in (('script', a.script), ('ledger', a.results)):
+            if not os.path.isfile(path):
+                print('allowance_check: cannot read the %s it was handed: %s does not exist, so nothing here was '
+                      'checked - this is a subject problem in the caller, not a verdict on a row' % (label, path))
+                return 1
+        missing = unbought(a.script, a.results)
+        for rid, why in missing:
+            print('allowance_check: NO-SIGNAL row %s is not bought: %s' % (rid, why))
+        if missing:
+            return 1
+        print('allowance_check: every NO-SIGNAL row of %s is bought by its own declaration, in date'
+              % os.path.basename(a.script))
+        return 0
     try:
         problems, notes = check(a.script, a.results)
     except OSError as e:
