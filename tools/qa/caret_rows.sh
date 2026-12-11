@@ -455,7 +455,7 @@ CR0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null); CR0=${CR0:-0}
 # A PALETTE THAT DID NOT OPEN IS ONLY A READING OF THE CHORD IF THE EDITOR HAD FOCUS WHEN THE CHORD WAS TYPED.
 # CARET-READY carries that state; when it did not hold, this row says so instead of reddening the palette.
 if [ "$CAREREADY" != 1 ]; then
-  resn F08-PALETTE "Ctrl+Shift+P opens palette" "the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on" 0 "04pal.xml 04-palette.png"
+  resn F08-PALETTE "Ctrl+Shift+P opens palette" "the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on (artifacts 04pal.xml, 04-palette.png)"
 else
   res F08-PALETTE "Ctrl+Shift+P opens palette" $([ $(( PN0 + CR0 )) -ge 1 ] && echo 1 || echo 0) "04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s); screen ${B} -> ${A}; frame 04-palette.png"
 fi
@@ -594,7 +594,7 @@ txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
 # run 48261630647 reported "1 of 2 words" on a setup that may have landed whole. Each word is looked for on its own.
 TYTXT=$(texts s06pre); TY=0; for w in alpha beta; do printf '%s\n' "$TYTXT" | grep -q "$w" && TY=$((TY+1)); done
 if [ -n "$BG0" ]; then
-  resn F04-GOTO "Ctrl+G jumps to line 2" "the buffer would not clear before this row typed into it ('${BG0}' is still there after Ctrl+A and delete, s06pre0.xml), so a jump into line 2 would be a jump into text this row did not type" 0 "s06pre0.xml"
+  resn F04-GOTO "Ctrl+G jumps to line 2" "the buffer would not clear before this row typed into it ('${BG0}' is still there after Ctrl+A and delete, s06pre0.xml), so a jump into line 2 would be a jump into text this row did not type (artifact s06pre0.xml)"
 elif [ "${TY:-0}" -lt 2 ]; then
   resn F04-GOTO "Ctrl+G jumps to line 2" "the typed lines are not in the buffer ($TY of 2 words in s06pre), so there was nothing to jump to; the keystrokes did not reach the editor"
 else
@@ -923,22 +923,37 @@ fi
 # BUFFER BEFORE IT JUDGES THE TOGGLE. The app restores the last document across a force-stop, so a fresh() start after
 # the split rows comes up holding their text: run 48707203982 typed 'base' onto a restored buffer and read Col 16
 # where the row wanted Col 7, a verdict about the fixture's starting column rather than about the caret.
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; ctrl a; adb shell input keyevent 67; sleep 1
-texts s40pre0 >/dev/null; BG40=$(editor_text s40pre0)
-txt "base"; sleep 1; texts s40pre >/dev/null
-B40=$(editor_text s40pre)
-# A GUARD IS NOT A SETUP: the buffer is emptied above, so 'base' is this row's own text and the column it expects is
-# derived from it. The NO-SIGNAL branch below now covers only the surprise - a buffer that would not clear - rather
-# than standing in for the measurement on every run.
-if [ -n "$BG40" ]; then
-  resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the buffer would not clear before this row typed into it ('${BG40}' is still there after Ctrl+A and delete, s40pre0.xml), so the column this row expects is not derived from its own typing" 0 "s40pre0.xml"
-  resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer would not clear before this row typed into it ('${BG40}' still there after Ctrl+A and delete, s40pre0.xml), so a status line that did not move says nothing about where the typing landed" 0 "s40pre0.xml"
+# AND A GUARD IS NOT A SETUP, ONE LEVEL UP FROM THE BUFFER. editor_text joins every CodeEditor node with ' ||| ', so a
+# restored split reads 'base ||| ' and a 'the buffer is exactly base' guard fires on every run of a tree that restores a
+# split - a row that looks principled and can never measure. The state this row claims to start from is ONE pane, so the
+# setup closes extra panes until exactly one editor node is on screen, asserts it, and only then clears and types. The
+# refusal stays below, for the surprise: a split that will not close is not a reading of the caret either.
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2
+PANE1=0; PANEWHY="no attempt was made"; EP=0
+for _pn in 1 2 3; do
+  texts s40pane >/dev/null; EP=$(pane_count s40pane)
+  if [ "${EP:-0}" = 1 ]; then PANE1=1; PANEWHY="s40pane.xml carries exactly 1 editor node (attempt $_pn)"; break; fi
+  PANEWHY="s40pane.xml carries ${EP:-0} editor node(s) (attempt $_pn)"
+  if [ "${EP:-0}" -ge 2 ]; then ctrl bsl; sleep 2; fi
+done
+BG40=""; B40=""
+if [ "$PANE1" = 1 ]; then
+  ctrl a; adb shell input keyevent 67; sleep 1; texts s40pre0 >/dev/null; BG40=$(editor_text s40pre0)
+  txt "base"; sleep 1; texts s40pre >/dev/null; B40=$(editor_text s40pre)
 fi
-if [ -n "$BG40" ]; then
-  :
+# A GUARD IS NOT A SETUP: the buffer is emptied above, so 'base' is this row's own text and the column it expects is
+# derived from it. The NO-SIGNAL branches below cover only the surprises - a split that would not close to one pane, a
+# buffer that would not clear, a buffer that is not this row's own 'base' - rather than standing in for the measurement
+# on every run. One if/elif/else, so there is no no-op branch to delete into a duplicate row id.
+if [ "$PANE1" != 1 ]; then
+  resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the screen could not be reduced to the single editor pane this row starts from ($PANEWHY), and with a second pane up the buffer reads as both panes' text joined, so the column this row expects is not derived from one document (artifact s40pane.xml)"
+  resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the screen could not be reduced to the single editor pane this row starts from ($PANEWHY), so the status line this row judges is a focused pane's rather than a single document's (artifact s40pane.xml)"
+elif [ -n "$BG40" ]; then
+  resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the buffer would not clear before this row typed into it ('${BG40}' is still there after Ctrl+A and delete, s40pre0.xml), so the column this row expects is not derived from its own typing (artifact s40pre0.xml)"
+  resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer would not clear before this row typed into it ('${BG40}' still there after Ctrl+A and delete, s40pre0.xml), so a status line that did not move says nothing about where the typing landed (artifact s40pre0.xml)"
 elif [ "$B40" != 'base' ]; then
-  resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the buffer before the toggle is '${B40:-empty}', not 'base', so the column this row expects is not derived from this row's own typing (s40pre.xml)" 0 "s40pre.xml"
-  resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer before the toggle is '${B40:-empty}', not 'base', so a status line that did not move says nothing about where the typing landed (s40pre.xml)" 0 "s40pre.xml"
+  resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the buffer before the toggle is '${B40:-empty}', not 'base', so the column this row expects is not derived from this row's own typing (artifact s40pre.xml)"
+  resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer before the toggle is '${B40:-empty}', not 'base', so a status line that did not move says nothing about where the typing landed (artifact s40pre.xml)"
 else
 ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa' $OUT/s40.xml); S40=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' $OUT/s40.xml | head -1); [ "$S40" = 'Ln 1, Col 7' ] && T1=$((T1+1))
 ctrl 2; sleep 2; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
