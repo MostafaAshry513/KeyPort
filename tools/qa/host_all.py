@@ -118,6 +118,16 @@ CHECKS = [
         'python3 tools/qa/helper_defs_check.py --self-test\n'
         'python3 tools/qa/helper_defs_check.py --scripts tools/qa '
         '--baseline tools/qa/helper_defs_baseline.txt'), {}),
+    # THE TWIN OF THE CHECK ABOVE, AND IT WAS IN NO LIST EITHER. helper_defs_check catches a call with no definition
+    # behind it; unassigned_reads_check catches a name that is read and nothing assigns, which is how caret_rows.sh sent
+    # `input keycombination 113` for every Ctrl chord across three runs with no red anywhere in this suite. apply_patch.sh
+    # runs it when someone lands a patch, which leaves a direct push, a rebase resolution or an edit to the baseline
+    # reaching main with the check never having spoken - the same shape as the emitter check that existed and nothing
+    # ran. Its self-test runs here too, so the 14 cases execute on every push instead of when someone remembers.
+    ('names a script reads and nothing assigns', bash(
+        'python3 tools/qa/unassigned_reads_check.py --self-test\n'
+        'python3 tools/qa/unassigned_reads_check.py --scripts tools/qa '
+        '--baseline tools/qa/unassigned_reads_baseline.txt'), {}),
     ('verdicts are not exit statuses', bash(
         'python3 tools/qa/verdict_arg_check.py --self-test\n'
         'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),
