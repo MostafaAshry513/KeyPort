@@ -757,6 +757,20 @@ res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a chord that ate a word a
 T0=$(ms); fresh clear; TFRESH=$(since "$T0")
 WD6=0; dismiss_welcome s19w || WD6=1; TOVL=$(since "$T0")
 adb shell input tap 400 600
+# THE RESET IS A PRECONDITION THE ROW CAN CHECK, AND UNTIL THIS IT DID NOT. edready types a probe character, waits for
+# the caret to reach Col 2 and then resets the document with Ctrl+A and delete. Nothing read the document between that
+# reset and `txt "left"`, so the row could not say the typing had started from an empty buffer - and its red at the end
+# of this block asserted exactly that ("was reset to empty, and then kept ...: the product lost the rest"). A reset that
+# left the probe character behind makes the buffer 'aleft', which r06_typed_ok reads as a short buffer and reds against
+# the PRODUCT. That is the distinction the probe exists to make, open in the one branch that fires on a short buffer.
+# The guard reads the document itself, so "empty" is a reading rather than an assumption; a dump with no editor node in
+# it returns 2, because an unread screen is not an empty document.
+r06_reset_ok() { # $1 = editor nodes in the dump after the reset, $2 = the document text read from it
+  # 1 = the reset left an empty document; 0 = it left text behind; 2 = no editor node, so nothing was read
+  [ "${1:-0}" -ge 1 ] || { echo 2; return; }
+  [ -z "${2:-}" ] && echo 1 || echo 0
+}
+
 # THE WORD IS NOT TYPED INTO AN EDITOR THAT HAS NOT ACCEPTED ANYTHING YET. Run 48569875649 read 'ft' where this row typed
 # 'left': two characters went nowhere after the cold start, and the row could not say whether the product dropped them or
 # the fixture typed before the editor was listening.
@@ -765,6 +779,10 @@ PROBES=$READY_ATTEMPTS   # read once here, and written with no default on purpos
                          # NAME with a -0 default within 25 lines above a row as that row's GUARD, so a default written
                          # here made R05-SECOND, R05-SWITCH, R05-COPYMODE and R05-CLOSE list READY_ATTEMPTS as the guard
                          # they hang on when they never read it
+# THE DOCUMENT IS READ HERE, AFTER THE RESET AND BEFORE THE WORD, which is the only point at which "the typing started
+# from an empty document" is a fact this row has measured. s19z is its own dump so the buffer it reads is not s19pre's.
+texts s19z >/dev/null; BG=$(buf s19z); EDZ=$(pane_count s19z)
+RV=$(r06_reset_ok "$EDZ" "$BG")
 txt "left"; sleep 1
 TCOST="cold start ${TFRESH:-?} to the app up, ${TOVL:-?} to the Welcome panel gone, ${TREADY:-?} to the editor taking a character ($PROBES probe(s)), $(since "$T0") to the word typed"
 texts s19pre >/dev/null; BUF=$(buf s19pre)
@@ -773,14 +791,21 @@ MIR=$(grep -o 'leftxx' $OUT/s19.xml | wc -l); SL=$(status s19)
 TV=$(r06_typed_ok "$RDY" "$BUF" "left")
 if [ "$WD6" = 1 ]; then
   resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the Welcome screen could not be dismissed (s19w.xml), so the typing that came before the split never had an editor to reach ($TCOST)"
+elif [ "$RV" = 2 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the document could not be read after the reset (s19z.xml carries ${EDZ:-0} editor node(s)), so this row cannot say the typing started from an empty document and nothing below it is a reading of the split (artifact s19z.xml; $TCOST)"
+elif [ "$RV" = 0 ] && [ "$BG" = "a" ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the probe character is still in the buffer after the reset ('${BG}', s19z.xml), so Ctrl+A and delete did not clear the document and the four characters typed next land in a buffer this row did not measure from empty. This is 48569875649's shape - a caret that moves while the document is not what the row thinks - and it is a fact about the reset, not about the split (artifact s19z.xml; $TCOST)"
+elif [ "$RV" = 0 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the reset left '${BG}' in the buffer (s19z.xml), so the typing that follows did not start from an empty document and a short buffer at the end of this block would be the reset's, not the product's (artifact s19z.xml; $TCOST)"
 elif [ "$TV" = 2 ]; then
   resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the editor never took a probe character after the cold start (${READY_ATTEMPTS:-12} attempts, edr.xml s19pre.xml), so the buffer read '${BUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them; $TCOST"
 elif [ "$TV" = 0 ]; then
-  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" 0 "the editor took a probe character after ${READY_ATTEMPTS:-1} attempt(s) and was reset to empty, and then kept '${BUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19pre.xml, the first CodeEditor node with ' ||| ' stripped); $TCOST"
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" 0 "the editor took a probe character after ${READY_ATTEMPTS:-1} attempt(s) and was reset to an empty document (s19z.xml read '${BG:-empty}' before the typing), and then kept '${BUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19pre.xml, the first CodeEditor node with ' ||| ' stripped); $TCOST"
 else
   res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml; the editor accepted its first character after ${READY_ATTEMPTS:-1} attempt(s); $TCOST)"
 fi
 res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump that shows the word in one pane only, and passes one that shows it in both" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 0 ] && [ "$(r06_mirror_ok 2)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, one pane (1 occurrence) -> 0, both panes (2) -> 1"
+res R06-RESET-CTL "the R06-SPLIT-MIRROR reset guard passes an empty document after the reset, names a reset that left text, and never reads an unreadable dump as an empty document" $([ "$(r06_reset_ok 1 '')" = 1 ] && [ "$(r06_reset_ok 1 'a')" = 0 ] && [ "$(r06_reset_ok 1 'aleft')" = 0 ] && [ "$(r06_reset_ok 0 '')" = 2 ] && [ "$(r06_reset_ok 0 'a')" = 2 ] && echo 1 || echo 0) "empty document with an editor node -> 1; the probe character left behind -> 0; other text left behind -> 0; no editor node with an empty read -> 2 (an unread screen is not an empty document); no editor node with text -> 2"
 res R06-TYPED-CTL "the R06-SPLIT-MIRROR typing verdict refuses to blame the product when the probe never landed, and reds a word that lost characters after it did" $([ "$(r06_typed_ok 1 'left' 'left')" = 1 ] && [ "$(r06_typed_ok 1 'ft' 'left')" = 0 ] && [ "$(r06_typed_ok 1 'lef' 'left')" = 0 ] && [ "$(r06_typed_ok 0 'ft' 'left')" = 2 ] && [ "$(r06_typed_ok 0 '' 'left')" = 2 ] && [ "$(r06_typed_ok 1 '' 'left')" = 2 ] && echo 1 || echo 0) "probe landed and the word is whole -> 1; probe landed and two characters were lost -> 0; one character short -> 0; probe never landed -> 2 (the fixture, not the product); an empty buffer with no probe -> 2; an empty buffer after a probe -> 2 (the dump, not the typing)"
 ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1
 # THE RIGHT PANE'S CARET IS MOVED OFF THE LEFT'S BEFORE ANYTHING IS JUDGED, and the row proves it arrived. One character
