@@ -49,23 +49,23 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48694960322,
-      "build_run": 48689379670,
+      "passing_run": 48702950164,
+      "build_run": 48702253453,
       "date": "2026-12-11",
-      "script_sha256": "312aa93b5f5e36e791142f502932fb85405d4976b13232844428ee3337447a37",
-      "run_commit": "ef9d55bace86b41c7795ea4f78d6aa5f4e0dc1fa",
+      "script_sha256": "8dff73c4b457e3cbb7701be64711e661f49d1e7eb121402b2b90452b3485c950",
+      "run_commit": "3e2039674ea1d92ba3a9c43274cf6fa7a8b05be4",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/gap_rows.sh",
-          "blob": "97acbef7ab61aba2688a075569d4515f3c33308b"
+          "blob": "98140217d1cc4bde4900df9061ddf67327701e1e"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
           "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
         }
       ],
-      "sources_sha256": "31c6c7906a2f73d09c188193e57dc2c59490bf182557403166acd9c5a45ecfe1"
+      "sources_sha256": "782c3c7760950be593b59a7ace4c130a1e7484fd173907175c8c2e4517d15d59"
     },
     {
       "script": "bracket_rows.sh",
@@ -207,12 +207,12 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48139989995,
-      "build_run": 48138740583,
-      "date": "2026-12-08",
-      "script_sha256": "6dc9e4cdf99514e1f45e0b778b7924e9e8c2af852eab06f263aee2b357d03c4a",
-      "run_commit": "ebbd068f533619bd23dea8af7715c97b42c15e0c",
-      "product_tree": "c80116942c28aca720ac909f7ac09802d08d8004",
+      "passing_run": 48702953842,
+      "build_run": 48702253453,
+      "date": "2026-12-11",
+      "script_sha256": "8b3bdff0ab225e0e3a9f4f6d321f7ce26a1834eeadfc9e753069d76ab2d4833a",
+      "run_commit": "3e2039674ea1d92ba3a9c43274cf6fa7a8b05be4",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/lib/anr.inc.sh",
@@ -220,10 +220,11 @@
         },
         {
           "path": "tools/qa/pty_rows.sh",
-          "blob": "abc68a3f2befd8a9be8ce22d93c14f79426ada91"
+          "blob": "7570baeca79b40897876fbad2b1a4b839e12258d"
         }
       ],
-      "sources_sha256": "3f16dafd022c3ab46acdc6c891c87ab6faaca3ea7b4d5063cedc1f6455eec515"
+      "sources_sha256": "a67e08ba3c87c699dd65df1efffbf7fc0ed3b60c0a810b5c43f2ce3a9cbcbb78",
+      "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change."
     },
     {
       "script": "arabic_ime_rows.sh",
