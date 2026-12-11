@@ -39,3 +39,17 @@ edready() { # cold-start race: retry until the editor really accepts a char, the
 # decides anything - they report - so a row's verdict cannot depend on them.
 ms() { date +%s%3N; }
 since() { local d=$(( $(ms) - ${1:-0} )); printf '%ds.%d' $(( d / 1000 )) $(( (d % 1000) / 100 )); }
+
+# THE WELCOME PANEL IS PART OF THE COLD START, SO ITS DISMISSAL LIVES HERE. It was inline in run_f01_f22.sh and the
+# caret arm needs it for the same reason that file does: a row that types into the editor has to know the panel is
+# gone first, and it loops on the dump rather than on a sleep. One copy, two callers.
+dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is the answer)
+  local n=0
+  texts "$1" >/dev/null
+  while grep -q "Don.t show this again" "$OUT/$1.xml"; do
+    [ $n -ge 3 ] && { echo "  $OVERLAY_UP (dump $1)" >&2; return 1; }
+    tapt "${1}_w$n" "Don.t show this again" || { echo "  overlay tap failed (dump $1)" >&2; return 1; }
+    sleep 2; n=$((n+1)); texts "$1" >/dev/null
+  done
+  return 0
+}
