@@ -54,6 +54,17 @@ jobs:
         run: |
           python3 tools/qa/aggregate_expected_check.py --self-test
           python3 tools/qa/aggregate_expected_check.py
+      # A ROW THAT TYPES A PALETTE PREFIX TESTS WHATEVER RANKS FIRST, and nothing in the row says which command that is.
+      # GAP-WELCOME-RELAUNCH-REENABLE typed 'Show Welcome'; once the palette ranked (dea0eba) the top row became
+      # 'File: Show Welcome' by 5 points, which opens a tab and flips nothing, so the row toggled nothing and read as a
+      # welcome failure (run 48684064791). Each query now declares its target command in tools/qa/palcmd_targets.tsv and
+      # this fails when the target is not the top row, when the top two rows are within 10 points, when a query has no
+      # declaration, or when a declaration outlives its query. No device, no network: it reads the command table and the
+      # scripts.
+      - name: Every palette query a script types lands on the command it declares
+        run: |
+          python3 tools/qa/palcmd_check.py --self-test
+          python3 tools/qa/palcmd_check.py
       # THE REDCHECK IS PART OF THE GATE OR IT IS DEAD WEIGHT. closure_redcheck.sh certifies that each row's assertion can
       # fail - it re-evaluates the row's own expression against a mutated and a correct observation - and it checks that
       # the row text it mirrors is still in run_f01_f22.sh. Nothing ran it, so three of its drift legs had been naming
