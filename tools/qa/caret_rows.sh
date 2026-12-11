@@ -35,7 +35,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"
 . "$(dirname "$0")/lib/precondition.inc.sh"
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
-. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten() only: THIS FILE KEEPS ITS OWN res() (line 241) and resn() (line 276), defined after this source line, so a later definition wins and the include's writers are never called here
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
 . "$(dirname "$0")/lib/split.inc.sh"
