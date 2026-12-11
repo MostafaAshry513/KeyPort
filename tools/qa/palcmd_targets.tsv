@@ -1,0 +1,37 @@
+# The command every palette query a QA script types is meant to run.
+# script<TAB>query<TAB>target command name (exactly as it appears in MainActivity.kt's Cmd list)
+# tools/qa/palcmd_check.py fails when a query has no line here, when a line's script no longer types that query,
+# when the target is not the top row for the query, or when the top two rows are within 10 points.
+accept_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+debug_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+diff_frames.sh	Terminal: SSH connect	Terminal: SSH connect
+diff_frames.sh	Terminal: Close Terminal	Terminal: Close Terminal
+diff_frames.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
+fold_mc_rows.sh	Fold: Fold Block At Caret	Fold: Fold Block At Caret
+gap_rows.sh	Settings: Open Settings	Settings: Open Settings
+gap_rows.sh	Settings: Show Welcome on launch (toggle)	Settings: Show Welcome on launch (toggle)
+ime_dbg.sh	Settings: Open Settings	Settings: Open Settings
+popup_themes.sh	Settings: Open Settings	Settings: Open Settings
+qa_features.sh	Sort Lines Ascending	Edit: Sort Lines Ascending
+qa_features.sh	toggle auto save	File: Toggle Auto Save (on focus loss)
+qa_matrix.sh	Settings: Open Settings	Settings: Open Settings
+qa_matrix.sh	Remote: Pair Devices	Remote: Pair Devices (room code)
+qa_matrix.sh	Remote: Linked Devices	Remote: Linked Devices (view / access / kick)
+r04_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+r04_rows.sh	Remote: Server Folder in Sidebar	Remote: Server Folder in Sidebar (toggle)
+r11a_hunk_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+r11a_hunk_rows.sh	Terminal: Close Terminal	Terminal: Close Terminal
+r11a_hunk_rows.sh	Remote: Browse Server Files (SFTP)	Remote: Browse Server Files (SFTP)
+r11a_hunk_rows.sh	View: Git Panel	View: Git Panel
+r12_kotlin_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+r12_rows.sh	File: New File	File: New File
+r12_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+r12_rows.sh	View: Problems	View: Problems
+split_rows.sh	Fold: Fold Block At Caret	Fold: Fold Block At Caret
+split_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+split_rows.sh	Git: Toggle Gutter Marks	Git: Toggle Gutter Marks
+stack_restore_rows.sh	Settings: Open Settings	Settings: Open Settings
+ts_rows.sh	Terminal: SSH connect	Terminal: SSH connect
+ts_settings_popup.sh	Terminal: SSH connect	Terminal: SSH connect
+ts_settings_popup.sh	Settings: Open Settings	Settings: Open Settings
+ux1_rows.sh	Settings: Open Settings	Settings: Open Settings
