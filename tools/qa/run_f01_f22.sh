@@ -249,13 +249,32 @@ anr_capture_once() { # $1 = the log line this row's window starts at
   # This captures it the first time any row sees a crash, at that moment, and records which dump the run was reading.
   [ -e "$OUT/anr-capture/.done" ] && return 0
   mkdir -p "$OUT/anr-capture" 2>/dev/null || true
-  : > "$OUT/anr-capture/.done"
   ANR_TRACE_FROM="$1"; ANR_TRACE_WHY=$(dump_last_name 2>/dev/null || true)
   # Only an emulator this run booted: adb root is not something to do to somebody's own device, and it is not taken here
   # either - it was taken at the top of the run, before the log stream, because taking it now restarts adbd and ends the
   # capture this row's own window is read from.
-  if [ "$DEVROOT" = yes ]; then adb pull /data/anr/. "$OUT/anr-capture" >/dev/null 2>&1 || true; fi
-  ANR_TRACE_N=$(ls "$OUT/anr-capture" 2>/dev/null | grep -v '^\.done$' | wc -l | tr -d ' ')
+  local prc=1
+  if [ "$DEVROOT" = yes ]; then
+    adb pull /data/anr/. "$OUT/anr-capture" >/dev/null 2>&1; prc=$?
+  fi
+  # THE GUARD IS SET BY THE CAPTURE SUCCEEDING, NOT BY THE ATTEMPT STARTING. It used to be written before the pull, so a
+  # failed pull burned the once-per-run capture: the next ANR in the same run found .done and never tried again, and the
+  # row then reported an empty capture as the run's only answer.
+  [ "$prc" = 0 ] && : > "$OUT/anr-capture/.done"
+  ANR_TRACE_PULL=$prc
+  # THE PULL TAKES EVERY TRACE THE DEVICE KEPT, INCLUDING EARLIER RUNS'. /data/anr is a directory, not a queue: filter by
+  # the run's own start and set the rest aside, so the row can say "5 traces, 2 from this run" instead of counting five and
+  # implying all five are this ANR's.
+  mkdir -p "$OUT/anr-capture/older" 2>/dev/null || true
+  ANR_TRACE_OLDER=0
+  for _f in "$OUT"/anr-capture/*; do
+    [ -f "$_f" ] || continue
+    case "$_f" in *.done|*/older/*|*/INDEX.txt) continue;; esac
+    if [ -n "${LOGSTART:-}" ] && [ "$(stat -c %Y "$_f" 2>/dev/null || echo 0)" -lt "$LOGSTART" ]; then
+      mv "$_f" "$OUT/anr-capture/older/" 2>/dev/null && ANR_TRACE_OLDER=$((ANR_TRACE_OLDER+1))
+    fi
+  done
+  ANR_TRACE_N=$(ls "$OUT/anr-capture" 2>/dev/null | grep -v -e '^\.done$' -e '^older$' -e '^INDEX.txt$' | wc -l | tr -d ' ')
   printf 'captured at log line %s (dump on screen: %s), crash at %s\n' "$ANR_TRACE_FROM" "${ANR_TRACE_WHY:-unknown}" "${CRASH_AT:-unknown}" > "$OUT/anr-capture/INDEX.txt" 2>/dev/null || true
   return 0
 }
@@ -287,11 +306,22 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
   # that would have produced the ANR never got there. The run's NO-SIGNAL count and ids go in the cell, so a clean trace
   # cannot be quoted without what did not run standing next to it.
   ANRROW=1
-  if [ "$n" -gt 0 ]; then
-    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "captured $n file(s) from /data/anr into anr-capture/ at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}, that row's window began at ${WIN_AT:-unknown}): $(ls "$OUT/anr-capture" | grep -v '^\.done$' | tr '\n' ' '); $nstext"
-  else
-    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 0 "the pull of /data/anr came back empty at the first crash of the run, while it was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}), so this run has no trace for the ANR it recorded - the pull needs root, and this row does not read the ALL or ANR-REPLAY baseline; $nstext"
-  fi
+  local pull=${ANR_TRACE_PULL:-unknown} older=${ANR_TRACE_OLDER:-0} rd rc
+  # WHAT THE TRACE SAYS, NOT HOW MANY FILES ARRIVED. The reader opens the section Android wrote for this app - matched on
+  # the trace's own "Cmd line:" - and reads the main thread: its state line, its frames, and any lock line with the holder
+  # named in the same file. Until now this row counted files, so a green ANR-TRACE meant "something landed in the artifact"
+  # and every green ANR row in this repo's history says only that.
+  # ANR_TRACE_READER lets a host-side test drive this row against a fixture without a device; the run never sets it.
+  rd=$(python3 "${ANR_TRACE_READER:-$(dirname "$0")/anr_trace_read.py}" --dir "$OUT/anr-capture" --pkg "$PKG" 2>&1); rc=$?
+  # THE TRACE IS WRITTEN WHEN THE TIMEOUT IS DECLARED, five seconds after the input arrived. It shows where the main thread
+  # was at that moment. It does not contain the dispatch that hung, the key code, or the five seconds - those are the
+  # logcat line. The cell says so, because a green row must not be read as having seen the stall.
+  local limits="the trace is written when the timeout was declared, five seconds after the input arrived: it shows where the main thread was at that moment, and it cannot show the dispatch that hung, its key code, or the five seconds - those are the logcat line"
+  case $rc in
+    0) res ANR-TRACE "the trace of the first crash or ANR the run saw is read, and says what the app was doing when the timeout was declared" 1 "$rd. $n trace file(s) from this run (pull exit $pull, $older older set aside), captured at the first crash while the run was reading dump ${ANR_TRACE_WHY:-unknown} (crash at ${CRASH_AT:-unknown}, that row's window began at ${WIN_AT:-unknown}); $limits; $nstext" ;;
+    2) resn ANR-TRACE "the trace of the first crash or ANR the run saw is read, and says what the app was doing when the timeout was declared" "$rd. The capture ran (pull exit $pull, $n file(s) from this run, $older older set aside) and produced no section for $PKG, so this row has no reading of the app's main thread; $nstext" ;;
+    *) res ANR-TRACE "the trace of the first crash or ANR the run saw is read, and says what the app was doing when the timeout was declared" 0 "$rd. $n trace file(s) from this run (pull exit $pull, $older older set aside); $nstext" ;;
+  esac
   ANRROW=0
 }
 # The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
