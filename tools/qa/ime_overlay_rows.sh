@@ -21,17 +21,40 @@
 #
 # no-signal allowed: IM-OVERLAY - the instrumented test judges the accessibility root, and the runner's default_boot snapshot can leave the Pixel Launcher's ANR dialog on top of the app; when the dump it read is that dialog (root=android, an "isn't responding" label) no commit reached either branch of the guard. The row still fails on any screen that is KeyPort's. Allowance until 2026-12-15
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+# A ROW THAT CANNOT CHOOSE ITS APK HAS NOT MEASURED ANYTHING. Both resolutions below used to take the first file the
+# filesystem offered, so an artifact tree holding two app-debug.apk had one of them installed and measured with nothing in
+# the row to say which. The refusal is a row and not an exit: the run reached a real question it cannot answer, which is
+# what NO-SIGNAL is for, and the evidence names every candidate so a reader can see the choice that was not made.
+refuse_pick() { # <feature> <evidence>
+  printf '| IM-OVERLAY | %s | MANUAL | NO-SIGNAL: %s |\n' "$1" "$2" >> "$OUT/results.md"
+  echo "IM-OVERLAY MANUAL NO-SIGNAL: $2"
+  exit 0
+}
 # The artifact has been seen both flat (app-debug.apk) and nested (debug/app-debug.apk), so resolve whichever is there.
-if [ ! -f "$APK" ]; then ALT=$(find "$(dirname "$APK")" -name 'app-debug.apk' 2>/dev/null | head -1); [ -n "$ALT" ] && APK=$ALT; fi
+if [ ! -f "$APK" ]; then
+  _c=$(find "$(dirname "$APK")" -name 'app-debug.apk' 2>/dev/null)
+  _n=$(printf '%s\n' "$_c" | grep -c .)
+  if [ "$_n" -gt 1 ]; then
+    refuse_pick "the debug APK this row installs" "$_n app-debug.apk are under $(dirname "$APK") and this row will not guess which binary to measure: $(printf '%s ' $_c)"
+  fi
+  if [ "$_n" = 1 ]; then APK=$_c; fi
+fi
 # The build artifact keeps its directory layout (debug/app-debug.apk, androidTest/debug/app-debug-androidTest.apk), and the
 # job flattens only the debug APK, so the test APK is looked for where the artifact actually puts it.
 TESTAPK=""
 for c in "$(dirname "$APK")/app-debug-androidTest.apk" "$(dirname "$APK")/androidTest/debug/app-debug-androidTest.apk" "$(dirname "$APK")/../androidTest/debug/app-debug-androidTest.apk"; do
   [ -f "$c" ] && { TESTAPK=$c; break; }
 done
-[ -z "$TESTAPK" ] && TESTAPK=$(find "$(dirname "$APK")/.." -name 'app-debug-androidTest.apk' 2>/dev/null | head -1)
-mkdir -p "$OUT"; : > "$OUT/results.md"
-printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+if [ -z "$TESTAPK" ]; then
+  _c=$(find "$(dirname "$APK")/.." -name 'app-debug-androidTest.apk' 2>/dev/null)
+  _n=$(printf '%s\n' "$_c" | grep -c .)
+  if [ "$_n" -gt 1 ]; then
+    refuse_pick "the androidTest APK this row installs" "$_n app-debug-androidTest.apk are under $(dirname "$APK")/.. and this row will not guess which test binary to install: $(printf '%s ' $_c)"
+  fi
+  if [ "$_n" = 1 ]; then TESTAPK=$_c; fi
+fi
 adb wait-for-device
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
 row() { # id feature verdict evidence

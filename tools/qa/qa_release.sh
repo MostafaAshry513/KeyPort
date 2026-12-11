@@ -7,7 +7,12 @@
 NEW=$1; OLD=$2; OUT=${3:-release-out}; ENV=${4:-emu}; REL=${5:-}; PKG=app.keyport.ide
 # CI 2-arg form: qa_release.sh NEW.apk out  (OLD auto-detected from the workflow's apk-old/ download)
 if [ $# -le 3 ] && [ ! -f "$OLD" ] && [ -f apk-old/app-debug.apk ]; then OUT=${2:-release-out}; OLD=apk-old/app-debug.apk; ENV=${3:-emu}; REL=; fi
-[ -z "$REL" ] && REL=$(ls apk-rel/*.apk 2>/dev/null | head -1)
+# WHICH APK IS THE RELEASE ONE. This took the first of apk-rel/*.apk, so a directory holding two would have had one of
+# them measured with no sign of the choice in any row. pick_one refuses and names both instead.
+. "$(dirname "$0")/lib/pick.inc.sh"
+if [ -z "$REL" ]; then
+  REL=$(pick_one "apk-rel/*.apk" $(ls -1 apk-rel/*.apk 2>/dev/null)) || { _rc=$?; [ "$_rc" = 2 ] && exit 2; REL=; }
+fi
 HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
