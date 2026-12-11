@@ -456,7 +456,10 @@ when it is stale.
 | GAP-FS-PROMPT-ONCE | gap_rows.sh | 412 | asserting | - | - |
 | GAP-FS-PROMPT-PORT | gap_rows.sh | 406 | manual | - | - |
 | GAP-FS-READ | gap_rows.sh | 500 | asserting | - | FSCAT |
-| GAP-FS-REVOKE | gap_rows.sh | 514 | asserting | - | FSCAT |
+| GAP-FS-REVOKE | gap_rows.sh | 557 | asserting | - | - |
+| GAP-FS-REVOKE | gap_rows.sh | 559 | asserting | - | FSREVH |
+| GAP-FS-REVOKE | gap_rows.sh | 561 | asserting | - | FSREVZ |
+| GAP-FS-REVOKE | gap_rows.sh | 563 | manual | - | FSREVZ |
 | GAP-LINE-JOIN | gap_rows.sh | 308 | asserting | - | CL1 |
 | GAP-PTY-IME | gap_rows.sh | 329 | manual | - | CL1 |
 | GAP-PTY-IME | gap_rows.sh | 333 | asserting | - | CL1 |
