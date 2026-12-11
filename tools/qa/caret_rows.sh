@@ -479,14 +479,26 @@ fresh; dismiss_welcome 04w || true; B=$(sha); cshift p; sleep 1; shot 04-palette
 # THE ROW ASSERTS THE PALETTE, NOT A REDRAW. Its evidence was "screen changed", which a palette, a toast or any redraw
 # satisfies equally - the same defect as EF10 and the literal PASSes. The palette puts a '> ' prompt and a list of
 # "Command: Name" rows on screen, so those are what the row counts, in a dump of its own.
-PN0=$(grep -c 'text="&gt; ' "$OUT/04pal.xml" 2>/dev/null); PN0=${PN0:-0}
-CR0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null); CR0=${CR0:-0}
+# AND IT ASSERTS IT WITH THE FILE'S OWN DETECTOR. The verdict ORed the two counts together, so one node whose text held
+# ": " passed a row whose subject is the palette - and CR0's pattern matches any such node, not only a command row. That
+# made this the one palette row in the file that would pass on a screen pal_up() calls "no palette up", which is how the
+# rows below it decide whether to raise one.
+# THE OR WAS THERE FOR A DUMP THAT CARRIED THE COMMAND ROWS WITHOUT THE PROMPT, AND IT IS THE WRONG REPAIR. The same
+# run's s06a.xml and s06b.xml carry no '> ' node at all and one colon node whose text is "Find: ", so a find-bar dump
+# satisfies PN0 + CR0 while pal_up() says no palette is up. Tightening the OR would have kept the same subject error:
+# the prompt is what the chord has to put on screen, so the verdict reads the prompt and the command rows are evidence.
+# A UIAUTOMATOR DUMP IS ONE LINE, SO `grep -c` REPORTS 0 OR 1 FOR ANY NUMBER OF NODES. 04pal.xml is 19,992 bytes with
+# no newline in it, and these two lines printed 1 and 1 for a dump holding one prompt node and ten colon-bearing rows -
+# a number in the cell that the run did not measure. Both counts are occurrences now, and the cell says so. The verdict
+# was and is a presence test on the prompt, so it never moved with this.
+PN0=$(grep -o 'text="&gt;' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d ' '); PN0=${PN0:-0}
+CR0=$(grep -o 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null | wc -l | tr -d ' '); CR0=${CR0:-0}
 # A PALETTE THAT DID NOT OPEN IS ONLY A READING OF THE CHORD IF THE EDITOR HAD FOCUS WHEN THE CHORD WAS TYPED.
 # CARET-READY carries that state; when it did not hold, this row says so instead of reddening the palette.
 if [ "$CAREREADY" != 1 ]; then
   resn F08-PALETTE "Ctrl+Shift+P opens palette" "the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on (artifacts 04pal.xml, 04-palette.png)"
 else
-  res F08-PALETTE "Ctrl+Shift+P opens palette" $([ $(( PN0 + CR0 )) -ge 1 ] && echo 1 || echo 0) "04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s); screen ${B} -> ${A}; frame 04-palette.png"
+  res F08-PALETTE "Ctrl+Shift+P opens palette" $([ "$(pal_up 04pal)" -ge 1 ] && echo 1 || echo 0) "04pal.xml holds $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s), counted as occurrences because a uiautomator dump is one line and a line count reports 0 or 1 for any number; the verdict is whether a prompt node is there, the same pal_up() detector every other palette row in this file judges with, and the command rows are evidence only; screen ${B} -> ${A}; frame 04-palette.png"
 fi
 # THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
 # read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
