@@ -127,10 +127,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R05-CLOSE: run_f01_f22.sh:776
 - R05-SWITCH: run_f01_f22.sh:772
 - R06-FOCUS: r06_focus_rows.sh:140, r06_focus_rows.sh:143
-- R06-SPLIT-MIRROR: caret_rows.sh:708, caret_rows.sh:710, caret_rows.sh:712, caret_rows.sh:714
-- R06-TERMINAL: caret_rows.sh:887, caret_rows.sh:902, caret_rows.sh:904, caret_rows.sh:906
-- R06-TYPE-LEFT: caret_rows.sh:930
-- R06-TYPE-RIGHT: caret_rows.sh:929
+- R06-SPLIT-MIRROR: caret_rows.sh:716, caret_rows.sh:718, caret_rows.sh:720, caret_rows.sh:722
+- R06-TERMINAL: caret_rows.sh:895, caret_rows.sh:910, caret_rows.sh:912, caret_rows.sh:914
+- R06-TYPE-LEFT: caret_rows.sh:949
+- R06-TYPE-RIGHT: caret_rows.sh:948
 - R08-KEYBINDINGS: run_f01_f22.sh:1858
 - R08-USER-BINDING: run_f01_f22.sh:1865
 - R09-REPLACE: run_f01_f22.sh:1845

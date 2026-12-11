@@ -578,7 +578,13 @@ fi
 # for a state in which there was nothing to jump inside. A row that cannot measure because its own fixture left the
 # editor empty is measuring the fixture, not the product, so the tab is opened here - Ctrl+N, the same setup
 # F04-REPLACE-ALL passes on - and the empty-tab branch below stays as the guard for a Ctrl+N that did not take.
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
+# THE BUFFER IS EMPTIED BEFORE THE ROW TYPES INTO IT. The app restores the last document across a force-stop, so a
+# fresh() start after earlier rows comes up holding their text, and this row's own precondition counts the words
+# 'alpha' and 'beta' - words a restored buffer can already contain, which would let the row judge a jump into text it
+# did not type. Ctrl+A then delete makes the buffer empty; the read after it is what the precondition below counts.
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; ctrl a; adb shell input keyevent 67; sleep 1
+texts s06pre0 >/dev/null; BG0=$(editor_text s06pre0)
+txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
 # THE ROW PROVES THE BUFFER IS THERE BEFORE IT JUDGES A JUMP INTO IT. On ebbd068 (run 48139789303) this row read
 # "Ln 1, Col 1" - the state of an untouched empty buffer, where a go-to-line has nothing to jump to - and reported
 # FAIL, a verdict about its own setup rather than about the product. The two typed words are the precondition, and the
@@ -587,7 +593,9 @@ fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; key e
 # breaks as &#10; (s83: text="puts 1&#10;"), so grep -c over the node list read 1 for a buffer holding both words and
 # run 48261630647 reported "1 of 2 words" on a setup that may have landed whole. Each word is looked for on its own.
 TYTXT=$(texts s06pre); TY=0; for w in alpha beta; do printf '%s\n' "$TYTXT" | grep -q "$w" && TY=$((TY+1)); done
-if [ "${TY:-0}" -lt 2 ]; then
+if [ -n "$BG0" ]; then
+  resn F04-GOTO "Ctrl+G jumps to line 2" "the buffer would not clear before this row typed into it ('${BG0}' is still there after Ctrl+A and delete, s06pre0.xml), so a jump into line 2 would be a jump into text this row did not type" 0 "s06pre0.xml"
+elif [ "${TY:-0}" -lt 2 ]; then
   resn F04-GOTO "Ctrl+G jumps to line 2" "the typed lines are not in the buffer ($TY of 2 words in s06pre), so there was nothing to jump to; the keystrokes did not reach the editor"
 else
   # NOT A RULING ON WHY. 06-find.png of run 48276783549 shows the find bar reading "lpha" with "no matches" over an editor
@@ -915,9 +923,20 @@ fi
 # BUFFER BEFORE IT JUDGES THE TOGGLE. The app restores the last document across a force-stop, so a fresh() start after
 # the split rows comes up holding their text: run 48707203982 typed 'base' onto a restored buffer and read Col 16
 # where the row wanted Col 7, a verdict about the fixture's starting column rather than about the caret.
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"; sleep 1; texts s40pre >/dev/null
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; ctrl a; adb shell input keyevent 67; sleep 1
+texts s40pre0 >/dev/null; BG40=$(editor_text s40pre0)
+txt "base"; sleep 1; texts s40pre >/dev/null
 B40=$(editor_text s40pre)
-if [ "$B40" != 'base' ]; then
+# A GUARD IS NOT A SETUP: the buffer is emptied above, so 'base' is this row's own text and the column it expects is
+# derived from it. The NO-SIGNAL branch below now covers only the surprise - a buffer that would not clear - rather
+# than standing in for the measurement on every run.
+if [ -n "$BG40" ]; then
+  resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the buffer would not clear before this row typed into it ('${BG40}' is still there after Ctrl+A and delete, s40pre0.xml), so the column this row expects is not derived from its own typing" 0 "s40pre0.xml"
+  resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer would not clear before this row typed into it ('${BG40}' still there after Ctrl+A and delete, s40pre0.xml), so a status line that did not move says nothing about where the typing landed" 0 "s40pre0.xml"
+fi
+if [ -n "$BG40" ]; then
+  :
+elif [ "$B40" != 'base' ]; then
   resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the buffer before the toggle is '${B40:-empty}', not 'base', so the column this row expects is not derived from this row's own typing (s40pre.xml)" 0 "s40pre.xml"
   resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer before the toggle is '${B40:-empty}', not 'base', so a status line that did not move says nothing about where the typing landed (s40pre.xml)" 0 "s40pre.xml"
 else
