@@ -41,7 +41,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F05 Python completion (jedi) | Ctrl+Space after os.getc | y | - | - | F05 |
 | F06 terminal + SSH, no host-key row yet | key, ssh, focus, scroll, real shell, multi terminal | y | y | y | F06-FOCUS, F06-KEYGEN, F06-SSH, TT0-TT6, TXT0-TXT5 (terminal text off the pane's accessibility node), TXT-OPEN, TXT-ROUTE (the two route rows a build without the node must keep green), GT5-GT8, HF4, TERMRESIZE1, TERMRESIZE1-CTL, R05-SECOND, R05-SWITCH, R05-COPYMODE, R05-CLOSE, R05-CTRLC, MA02, MA03, MA04 |
 | F07 SFTP browse / edit / save | palette open, edit, save, CRLF kept | y | - | y | F11-UNDEFINED, F11-JSON, F11-BRACKET, F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
-| F08 command palette | open, filter, run a command | y | y | - | CARET-READY, F08-PALETTE, F08-RUN, EF12, EF13, MA07 |
+| F08 command palette | open, filter, run a command | y | y | - | CARET-READY, F08-PALETTE, F08-RUN, F08-RUN-CTL, EF12, EF13, MA07 |
 | F09 find in files / server grep | Ctrl+Shift+F, Alt+G | y | - | - | F09-SERVER-GREP, F09-GREP-ROW, F09-FIND-FILES, F11-UNDEFINED, F11-JSON, F11-BRACKET (Alt+E) |
 | F10 line commands, wrap, zoom | move/duplicate/delete/indent, Ctrl+D, wrap, zoom | y | - | - | F10-SAF-PICKER, F10-MOVE-DOWN, F10-MOVE-UNDO, F10-DUPLICATE, F10-DELETE-LINE, F10-WRAP, F10-WRAP-CTL, F10-FONT, F10-FONT-CTL, F10-INDENT, F10-OUTDENT, EF01-EF03, EF06, EF07, EF09, EF09-CTL, EF10 |
 | F11 diagnostics + Problems | pyflakes squiggle, Ctrl+Shift+M | y | - | - | F11-UNDEFINED, F11-JSON, F11-BRACKET, EF14 |
@@ -122,7 +122,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F05 Python completion (jedi): 1 id, 1 emission
 - F06 terminal + SSH, no host-key row yet: 33 ids, 68 emissions
 - F07 SFTP browse / edit / save: 6 ids, 9 emissions
-- F08 command palette: 6 ids, 14 emissions
+- F08 command palette: 7 ids, 16 emissions
 - F09 find in files / server grep: 6 ids, 10 emissions
 - F10 line commands, wrap, zoom: 19 ids, 25 emissions
 - F11 diagnostics + Problems: 4 ids, 7 emissions
@@ -161,7 +161,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
 - bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
-- caret_rows.sh: 26 of 26 ids named
+- caret_rows.sh: 27 of 27 ids named
 - f13_grammar_rows.sh: 2 of 4 ids named; unlisted: F13BROKEN, F13CTL
 - f19_pair.inc.sh: 2 of 2 ids named
 - fold_rows.sh: 20 of 20 ids named
@@ -188,5 +188,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 323 ids in 598 emissions; the scripts emit 743 ids in 1118 emissions, so 420 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 324 ids in 600 emissions; the scripts emit 744 ids in 1120 emissions, so 420 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
