@@ -81,7 +81,7 @@ unfoldk() { adb shell input keycombination $CTRL $SHIFT 72; sleep 1; }       # C
 goto()    { ctrl g; txt "$1"; key enter; sleep 1; }
 ST()      { texts "st$RANDOM" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }
 LN()      { ST | sed -E 's/Ln ([0-9]+),.*/\1/'; }
-unfoldall() { cshift p; sleep 1; txt "Unfold All"; sleep 1; key enter; sleep 1; }
+unfoldall() { cshift p; sleep 1; txt "Fold: Unfold All"; sleep 1; key enter; sleep 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
 homek()   { adb shell input keyevent 122; sleep 0.5; }
 # the find bar keeps its last text and typing appends to it (run 30e: field showed "b = 2zz_hiddenitem"): clear it with Backspace before typing
