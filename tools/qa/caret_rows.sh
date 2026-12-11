@@ -52,6 +52,11 @@ if [ "$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r')" = "1" ]; the
   adb root >/dev/null 2>&1; adb wait-for-device; sleep 1
   adb shell id 2>/dev/null | grep -q 'uid=0' && DEVROOT=yes
 fi
+# WHETHER A BRANCH COULD HAVE RUN IS PART OF WHAT THE LEDGER KNOWS. The ANR pull below is guarded on DEVROOT, and until
+# this line nothing in the run said whether that guard was satisfied - a reader of a ledger with no ANR row could not
+# tell "no trace because none was taken" from "no trace because the device was not rooted". The note states it, the way
+# an evidence cell names its artifact.
+echo "anr capture: device root=$DEVROOT (ro.kernel.qemu=$(adb shell getprop ro.kernel.qemu 2>/dev/null | tr -d '\r'), adb root=$([ "$DEVROOT" = yes ] && echo ok || echo not-held))" >> "$OUT/results.md"
 adb logcat -c
 adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
 trap 'kill $LCPID 2>/dev/null || true' EXIT
@@ -614,7 +619,7 @@ fresh; ctrl n; sleep 1
 F4TABSET="no tab after 0 Ctrl+N attempt(s)"
 for _tn in 1 2 3; do
   adb shell input tap 400 600; sleep 1
-  texts s06tab >/dev/null
+  dump s06tab >/dev/null
   _strip=$(grep -c 'untitled\|Untitled' "$OUT/s06tab.xml" 2>/dev/null); _strip=${_strip:-0}
   if [ "$_strip" -ge 1 ]; then F4TABSET="tab present after Ctrl+N attempt $_tn"; break; fi
   F4TABSET="no tab after $_tn Ctrl+N attempt(s)"
