@@ -3520,7 +3520,11 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             SettingsCodec.parse(if (settingsFile.exists()) settingsFile.readText() else "", settingsFromPrefs()).settings
         }.getOrElse { settingsFromPrefs() }
         applySettings(f(base).sanitized())
-        runCatching { settingsFile.writeText(settingsFromPrefs().toJson()) }
+        // PROBE BUILD (branch kp-probe-nopersist, never merged): the write to files/settings.json is removed on purpose,
+        // and nothing else differs from ef9d55ba. The toggle command still runs and still changes the live pref; only the
+        // file stops being updated, which is the "the command ran and the product did not persist it" bug that
+        // GAP-WELCOME-RELAUNCH-REENABLE exists to catch. Its verdict reads showWelcome out of this file as well as the
+        // Welcome tab, so this build must make that row RED with showWelcome=0 in the cell.
     }
 
     private fun applySettings(s: Settings) {
