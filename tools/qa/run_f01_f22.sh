@@ -465,7 +465,7 @@ PYB
 anr_induce_row() {
   local BUDGET=5000 HALF=2500 idle ctl lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
-  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w
+  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w nolines="" fwline wnote
   dump_last_consume; SAF_REASON=""; SAF12=""
   APID=$(anr_pid); APIDS=$(anr_pids "$APID")
   un=$(anr_unstick)
@@ -513,6 +513,7 @@ anr_induce_row() {
     wait "$pt" 2>/dev/null || true
     rung=1
     if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R1; bestev=$lat_ev; fi
+    [ "$lat" = none ] && nolines="$nolines rung 1 ($R1): $lat_ev;"
   else
     noopen="$noopen rung 1 could not open big12.txt: ${SAF_REASON:-the picker recorded no reason};"
   fi
@@ -527,6 +528,7 @@ anr_induce_row() {
     adb shell settings put system user_rotation 0 >/dev/null 2>&1; sleep 2
     rung=2
     if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R2; bestev=$lat_ev; fi
+    [ "$lat" = none ] && nolines="$nolines rung 2 ($R2): $lat_ev;"
   fi
   if [ "$best" -lt "$HALF" ] && [ "$doc12" = 0 ]; then
     noopen="$noopen rung 2 was not run because rung 1's document was never on screen to rotate;"
@@ -544,12 +546,19 @@ PYX
       wait "$pt" 2>/dev/null || true
       rung=3
       if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R3; bestev=$lat_ev; fi
+      [ "$lat" = none ] && nolines="$nolines rung 3 ($R3): $lat_ev;"
     else
       noopen="$noopen rung 3 could not open big24.txt: ${SAF_REASON:-the picker recorded no reason};"
     fi
   fi
   adb shell settings put system user_rotation 0 >/dev/null 2>&1
-  if [ "$best" -ge "$HALF" ]; then
+  # THE FRAMEWORK'S OWN LINE IS THE VERDICT; THE APP'S OWN LINE IS THE WAIT MEASUREMENT. They are not interchangeable, and the
+  # ordering matters in the one case where the app is killed by the ANR and logs nothing at all: a run with "Input dispatching
+  # timed out ... Waited 5000ms for KeyEvent" and no dpad-key line is the hang OBSERVED, with the trace as its evidence - not a
+  # blind instrument. The no-line sentence is for a run where the framework line is absent too.
+  fwline=$(tail -n +"$((mark+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'Input dispatching timed out' | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240)
+  if [ -n "$fwline" ]; then timedout=1; fi
+  if [ "$best" -ge "$HALF" ] || [ -n "$timedout" ]; then
     mark2=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
     adb shell input keyevent 20 >/dev/null 2>&1; adb shell input keyevent 20 >/dev/null 2>&1; sleep 8
     w=$(tail -n +"$((mark2+1))" "$OUT/logcat-full.txt" 2>/dev/null)
@@ -572,13 +581,18 @@ PYX
     rd=$(python3 "${ANR_TRACE_READER:-$(dirname "$0")/anr_trace_read.py}" --dir "$OUT/anr-capture" --pkg "$PKG" 2>&1); rc=$?
   fi
   if [ -n "$timedout" ]; then
-    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, and the framework raised its own 'Input dispatching timed out' line in the 8s behind it; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms (${idle_ev}); $stalls$foreign$UNNOTE; trace: $rd; $limits"
+    if [ -z "$bestev" ]; then
+      wnote="the app never logged the key it was sent, because the framework had already declared it unresponsive: that is what an ANR looks like from inside the app, and the wait is the framework's own five seconds rather than a number this row can read"
+    else
+      wnote="rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget; the app's own line: ${bestev}"
+    fi
+    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "the framework raised its own 'Input dispatching timed out' line in this run: ${fwline}; $wnote; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms (${idle_ev}); $stalls$foreign$UNNOTE; trace: $rd; $limits"
   elif [ "$best" -ge "$HALF" ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; $stalls$foreign$UNNOTE; trace: $rd"
   elif [ "$rung" = 0 ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung could put a document on screen to load, so no key was injected behind anything:${noopen} the instrument itself was proved in this run (idle floor ${idle}ms, and a 3000ms freeze put the app's own line ${ctl}ms after its reference), so this is a result about the fixture and not a reading about the app${UNNOTE}"
   else
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key took to be handled behind it was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3; $stalls$foreign$UNNOTE"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key took to be handled behind it was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3${nolines:+; and$nolines} the framework line "Input dispatching timed out" did not appear either, so no rung reached a reading of the hang; $stalls$foreign$UNNOTE"
   fi
 }
 
