@@ -132,7 +132,15 @@ jobs:
       matrix:
         script: [gate_walk.sh, gap_rows.sh, bracket_rows.sh, bar_clipboard_rows.sh, pal_rail_rows.sh, merged_flip_rows.sh, completion_ime_rows.sh, pty_rows.sh, ime_overlay_rows.sh, arabic_ime_rows.sh, tablet_rows.sh, qa_touch.sh, caret_rows.sh]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # MERGED_FLIP RAN INTO THIS WALL WITH TWO SECONDS TO SPARE. On run 48718186345 its job started at 05:07:27Z,
+    # reached its step-summary step at 05:52:29Z and was cancelled at 05:52:31Z: the work measured 45:02 against a
+    # 45:00 budget, with a complete ledger (8 PASS, 1 MANUAL) that the aggregate then read as OK. A member that
+    # finishes at the wall makes the run's conclusion depend on scheduler luck, so this one member gets 70 minutes -
+    # headroom over a measured duration, not a guess. The other twelve keep 45: nothing else came near it, and a
+    # budget raised without a measurement is how a wedged job stops being visible. Cancellation stays a hard red in
+    # the aggregate on purpose: a partial ledger from a cancelled job must never count, which is the
+    # absence-read-as-success shape. If this cancels again, measure where it was before touching the number.
+    timeout-minutes: ${{ matrix.script == 'merged_flip_rows.sh' && 70 || 45 }}
     steps:
       - uses: actions/checkout@v4
 

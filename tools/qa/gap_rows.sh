@@ -552,6 +552,13 @@ FSA2=$(alive && echo 1 || echo 0)
 FSREVH=$(printf '%s' "$FSREVC" | grep -c fsprobe-content || true)
 FSREVS=$(printf '%s' "$FSREVC" | tr '\n|' '  ' | cut -c1-120)   # pipes stripped: this text goes into a pipe-delimited cell, and one pipe from the device would shift every column for both readers
 FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit $FSREVRC) and $FSREVH line(s) of the probe content (expect 0); it said '${FSREVS}' (a permission error is the expected reading); the same typed line left the control token $FSCTL time(s) (1 the line ran, 0 it never did); the app is alive afterwards ($FSA2, expect 1, $FSPIDT; the system may restart the process on revoke, a restart is not a failure, a crash dialog is)"
+# THE REVOKE ROW BELOW CAN LEGITIMATELY MEASURE NOTHING, AND THE GATE HAS TO BE ABLE TO SEE THAT. An empty fs-cat2
+# with no control token after the revoke is not a reading of the revoke - run 48708627795 came back with device wc
+# none and the control token 0 times, and the row refused rather than read it. The same gap is the entry's
+# (tools/qa/gate_entry.json: rows.no_signal_ids GAP-FS-REVOKE, review_by 2026-12-18), and
+# tools/qa/allowance_entry_check.py reds if the two files stop naming the same id or the same date. The aggregate
+# counts this line as ALLOW; without it the gate reds on a NO-SIGNAL row that is already recorded and dated.
+# no-signal allowed: GAP-FS-REVOKE - an empty fs-cat2 with no control token is not a reading of the revoke, so the row refuses instead of reading it. Allowance until 2026-12-18
 FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
 if [ "$FSA2" = 0 ] || crashed; then
   res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
