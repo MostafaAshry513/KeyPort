@@ -53,6 +53,13 @@ jobs:
       # Every check, whatever the ones before it did, then one table naming each check's state. A known
       # red costs one line instead of the rest of the run.
       - name: Host checks
+        # THE ENTRY CHECK READS THE RUNS, SO IT NEEDS THE TOKEN WHERE IT RUNS. Without this mapping every entry is
+        # refused with "no GITHUB_TOKEN or GH_TOKEN here" whatever the tree does, so the job whose whole purpose is
+        # catching a stale entry cannot catch one - and its red still reads like a red about the tree. Run 48695641554
+        # on a3f5916 carried 24 of its 29 problems as that refusal; the same refusal was in 48689379690 on ef9d55ba
+        # (12 of 17) and nobody read past the five hash lines beside it. The gate's gate-entry job has mapped this since
+        # 139; this job never did.
         env:
           TREE_REF: ${{ github.head_ref || github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/qa/host_all.py
