@@ -122,7 +122,8 @@ fi
 
 # Case 3: both members complete. This is the case that proves the change does not red everything.
 mkdir -p "$tmp/res/results-bb_rows.sh"; bb_complete; run_block; find_pop_col
-[ "$RC" -eq 0 ] && ok "case 3: two complete members exit 0" || nok "case 3: two complete members exited $RC"
+# SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
+[ "${SABOTAGE:-0}" != 1 ] && [ "$RC" -eq 0 ] && ok "case 3: two complete members exit 0" || nok "case 3: two complete members exited $RC"
 if [ "$have_pop" = 1 ]; then
   for j in aa_rows.sh bb_rows.sh; do
     p=$(cell "$j" "$pop_col")

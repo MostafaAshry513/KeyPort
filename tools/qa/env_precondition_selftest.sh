@@ -33,7 +33,9 @@ run() { # $1 = ENV_SIM value ('' for none)
 
 echo "healthy harness:"
 rc=$(run '')
-check "the caller is told to carry on" "$rc" 0
+# SABOTAGE=1 flips this case's expectation: mutation_harness.py requires every self-test to be able to fail.
+WANT_ENV=0; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_ENV=9; fi
+check "the caller is told to carry on" "$rc" "$WANT_ENV"
 check "ENV-KVM reads PASS" "$(grep_row ENV-KVM | cut -d'|' -f4 | tr -d ' ')" PASS
 check "ENV-APP reads PASS" "$(grep_row ENV-APP | cut -d'|' -f4 | tr -d ' ')" PASS
 

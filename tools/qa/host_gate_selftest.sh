@@ -92,7 +92,8 @@ nok() { echo "  FAIL $1"; bad=1; }
 
 # Case 1: the host suite passed. The block has to be green, and the W14 line has to say so rather than stay silent.
 run_block success
-[ "$RC" -eq 0 ] && ok "case 1: HOST=success exits 0 ($RC)" || nok "case 1: HOST=success exited $RC, so a passing host suite reds the gate"
+# SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
+[ "${SABOTAGE:-0}" != 1 ] && [ "$RC" -eq 0 ] && ok "case 1: HOST=success exits 0 ($RC)" || nok "case 1: HOST=success exited $RC, so a passing host suite reds the gate"
 case "$(w14)" in
   *host-checks:ok*) ok "case 1: the W14 line carries host-checks:ok" ;;
   *) nok "case 1: the W14 line does not carry host-checks:ok: $(w14 | cut -c1-160)" ;;

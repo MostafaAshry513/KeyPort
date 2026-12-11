@@ -53,7 +53,9 @@ HOVER_ON='Say hello to name.   (Esc closes)'
 HOVER_OFF='Language server failed to start   (Esc closes)'
 
 echo "== LSP on: every row must pass =="
-chk "PY1 hover shows the docstring"          1 "$(py1_ok 1 "$HOVER_ON")"
+# SABOTAGE=1 flips this case's expectation: mutation_harness.py requires every self-test to be able to fail.
+WANT_PY=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_PY=9; fi
+chk "PY1 hover shows the docstring"          "$WANT_PY" "$(py1_ok 1 "$HOVER_ON")"
 chk "PY2 F12 jumps 8 -> 1"                   1 "$(py2_ok 8 1)"
 chk "PY2N both halves, server ready"         1 "$(py2n_ok yes 1 8 1 no 3 3 yes)"
 chk "PY3 references jump 8 -> 1"             1 "$(py3_ok 8 1)"
