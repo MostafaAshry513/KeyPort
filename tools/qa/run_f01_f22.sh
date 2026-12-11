@@ -356,9 +356,13 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
 # reporting every rung as "no block". The 3000ms is under the framework's 5000ms budget on purpose: the control must not raise
 # the dialog it exists to measure.
 anr_pid() { adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
-anr_pids() { # $1 = the app's current pid; every pid this run has seen running as the app's main process
-  { printf '%s\n' "${1:-}"; grep -oE 'Start proc [0-9]+:app\.keyport\.ide/' "$OUT/logcat-full.txt" 2>/dev/null | grep -oE '[0-9]+'; } \
-    | grep -E '^[0-9]+$' | sort -u | tr '\n' ' '
+anr_pids() { # $1 = the app's current pid, $2 = this row's first logcat line; the app's pids for THIS row
+  # ONLY THIS ROW'S PIDS. The first version collected every "Start proc N:app.keyport.ide/" line in the whole run and printed
+  # sixty of them into the cell, which is unreadable and reads as if sixty processes were the subject. What the row measures is
+  # the app as it stands: the pid running now, plus any pid the app started as inside this row's own window.
+  { printf '%s\n' "${1:-}"
+    tail -n +"$((${2:-0}+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -oE 'Start proc [0-9]+:app\.keyport\.ide/' | grep -oE '[0-9]+'
+  } | grep -E '^[0-9]+$' | sort -u | tr '\n' ' '
 }
 # A FROZEN APP THAT IS NOT RESUMED POISONS EVERY ROW BEHIND IT. The control stops the app's main process with SIGSTOP, so the
 # resume cannot live on the success path alone: it is a trap on EXIT, INT and TERM as well as an explicit resume, and the row
@@ -410,6 +414,32 @@ anr_key_line_ms() { # $1 = device reference, $2 = key code, $3 = app pid(s): "ms
   # host checks run that self-test.
   python3 "${ANR_KEYLINE:-$(dirname "$0")/anr_keyline.py}" --log "$OUT/logcat-full.txt" --ref "$1" --key "$2" --pids "${3:-}" 2>&1
 }
+anr_fw_line() { # $1 = the device reference; the framework's own dispatch-timeout line at or after it, or nothing
+  # THE VERDICT'S OWN EVIDENCE, read from the same window as the app line, so a run where the framework declared the app
+  # unresponsive is never reported as an instrument with nothing to say.
+  awk -v ref="$1" 'substr($0,1,18) >= ref && /Input dispatching timed out/ {print}' "$OUT/logcat-full.txt" 2>/dev/null \
+    | tail -1 | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240
+}
+anr_key_wait_read() { # $1 = reference, $2 = key code, $3 = pid(s), $4 = seconds: "ms|<app line>" | "fw|<framework line>" | "none|<why>"
+  # THE READ WAITS, AND STOPS ON EITHER END. Run 48884218080 read the log once, half a second after the reference, so every rung
+  # read "the app logged no dpad-key line" while the control - which waits for its 3s SIGCONT first - found its line at 3017ms.
+  # A wait longer than half a second was reported as no reading at all: the instrument going blind on the case it exists to
+  # catch. The poll watches both ends and stops on whichever appears first, because in the hang the app may never log at all
+  # and the framework's own line is then the verdict. The window is 10s against the framework's 5000ms budget, so a declaration
+  # always falls inside it with margin, and the cell says both numbers.
+  local i out fw
+  for i in $(seq 1 $(( ${4:-10} * 2 ))); do
+    out=$(anr_key_line_ms "$1" "$2" "$3")
+    case "$out" in
+      none*)
+        fw=$(anr_fw_line "$1")
+        if [ -n "$fw" ]; then printf 'fw|%s\n' "$fw"; return 0; fi
+        sleep 0.5 ;;
+      *) printf '%s\n' "$out"; return 0 ;;
+    esac
+  done
+  printf 'none|%s (the poll waited %ss, against the framework 5000ms budget, and no framework line appeared either)\n' "${out#none|}" "${4:-10}"
+}
 anr_ctl_ms() { # $1 = app pid(s): freeze the app, SIGCONT from a background process at 3000ms, measure the same way
   local pid out kp
   pid=$(anr_pid); [ -n "$pid" ] || { echo "none|there was no app on the device to freeze"; return; }
@@ -419,7 +449,7 @@ anr_ctl_ms() { # $1 = app pid(s): freeze the app, SIGCONT from a background proc
   out=$(anr_key_ref 20)
   wait "$kp" 2>/dev/null || true
   sleep 0.6
-  anr_key_line_ms "$out" 20 "${1:-}"
+  anr_key_wait_read "$out" 20 "${1:-}" 10
 }
 anr_stall_read() { # $1 = first logcat line, $2 = the app's current pid: "stallpid frames foreignpid foreignms foreignname"
   # THE APP'S OWN STALL, FROM THE APP'S OWN MAIN THREAD, AS CORROBORATION. Choreographer prints "Skipped N frames!" from the
@@ -465,9 +495,10 @@ PYB
 anr_induce_row() {
   local BUDGET=5000 HALF=2500 idle ctl lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
-  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w nolines="" fwline wnote
+  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w nolines="" fwline wnote mark0 bestnote fwseen=0
   dump_last_consume; SAF_REASON=""; SAF12=""
-  APID=$(anr_pid); APIDS=$(anr_pids "$APID")
+  mark0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+  APID=$(anr_pid); APIDS=$(anr_pids "$APID" "$mark0")
   un=$(anr_unstick)
   case "$un" in
     "not stopped"*) UNNOTE="" ;;
@@ -475,14 +506,24 @@ anr_induce_row() {
     *) UNNOTE="; the app's state at row start could not be verified ($un)" ;;
   esac
   # THE IDLE FLOOR: what this instrument resolves on this device, measured the same way as everything else.
-  ref=$(anr_key_ref 20); sleep 0.5
-  out=$(anr_key_line_ms "$ref" 20 "$APIDS"); idle=${out%%|*}; idle_ev=${out#*|}
+  ref=$(anr_key_ref 20)
+  out=$(anr_key_wait_read "$ref" 20 "$APIDS" 10); idle=${out%%|*}; idle_ev=${out#*|}
+  # A framework line on an IDLE app is a finding of its own, not a floor: it says the app was already unresponsive before any load
+  # was applied, so it is reported as such rather than being subtracted from anything.
+  case "$idle" in
+    fw*) idle_ev="a framework 'Input dispatching timed out' line appeared on an app with no load on it: ${idle_ev}"; idle=none ;;
+  esac
   if [ "$idle" = none ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the app logged no line for the key this row dispatches (key code 20, DPAD_DOWN) after the device reference $ref on pid(s) ${APIDS:-none}, so the instrument has no other end to measure to: $idle_ev; this row has no reading of the hang${UNNOTE}"
     return
   fi
   # THE CONTROL, AND IT CAN FAIL: a frozen app cannot log the key until SIGCONT, so its own line must read at or over the bar.
   out=$(anr_ctl_ms "$APIDS"); ctl=${out%%|*}; ctl_ev=${out#*|}
+  # THE FRAMEWORK LINE WHILE FROZEN IS THE STRONGEST CEILING THERE IS: the framework itself declared the app unresponsive, so the
+  # instrument cannot be blind to a freeze. It is counted as far over the bar rather than parsed as a number.
+  case "$ctl" in
+    fw*) ctl_ev="the framework declared the app unresponsive while it was frozen: ${ctl_ev}"; ctl=99999 ;;
+  esac
   rs=$(anr_resume)
   case "$rs" in
     resumed*|"not frozen") : ;;
@@ -508,8 +549,13 @@ anr_induce_row() {
   if saf_open big12.txt 4; then doc12=1
     ( adb shell input keycombination $ALT ${K[z]} >/dev/null 2>&1 ) & pt=$!
     sleep 0.2
-    ref=$(anr_key_ref 20); sleep 0.5
-    out=$(anr_key_line_ms "$ref" 20 "$APIDS"); lat=${out%%|*}; lat_ev=${out#*|}
+    ref=$(anr_key_ref 20)
+    out=$(anr_key_wait_read "$ref" 20 "$APIDS" 10)
+    case "$out" in
+      fw*) lat=none; lat_ev="the framework declared the app unresponsive before any app line: ${out#fw|}"; fwseen=1 ;;
+      none*) lat=none; lat_ev="${out#none|}" ;;
+      *) lat=${out%%|*}; lat_ev=${out#*|} ;;
+    esac
     wait "$pt" 2>/dev/null || true
     rung=1
     if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R1; bestev=$lat_ev; fi
@@ -522,8 +568,13 @@ anr_induce_row() {
     # document on it would measure a key waiting behind something else and report it as this document's reflow.
     ( adb shell settings put system user_rotation 1 >/dev/null 2>&1 ) & pt=$!
     sleep 0.2
-    ref=$(anr_key_ref 20); sleep 0.5
-    out=$(anr_key_line_ms "$ref" 20 "$APIDS"); lat=${out%%|*}; lat_ev=${out#*|}
+    ref=$(anr_key_ref 20)
+    out=$(anr_key_wait_read "$ref" 20 "$APIDS" 10)
+    case "$out" in
+      fw*) lat=none; lat_ev="the framework declared the app unresponsive before any app line: ${out#fw|}"; fwseen=1 ;;
+      none*) lat=none; lat_ev="${out#none|}" ;;
+      *) lat=${out%%|*}; lat_ev=${out#*|} ;;
+    esac
     wait "$pt" 2>/dev/null || true
     adb shell settings put system user_rotation 0 >/dev/null 2>&1; sleep 2
     rung=2
@@ -541,8 +592,13 @@ PYX
     if saf_open big24.txt 6; then
       ( adb shell input keycombination $ALT ${K[z]} >/dev/null 2>&1 ) & pt=$!
       sleep 0.2
-      ref=$(anr_key_ref 20); sleep 0.5
-      out=$(anr_key_line_ms "$ref" 20 "$APIDS"); lat=${out%%|*}; lat_ev=${out#*|}
+      ref=$(anr_key_ref 20)
+      out=$(anr_key_wait_read "$ref" 20 "$APIDS" 10)
+      case "$out" in
+        fw*) lat=none; lat_ev="the framework declared the app unresponsive before any app line: ${out#fw|}"; fwseen=1 ;;
+        none*) lat=none; lat_ev="${out#none|}" ;;
+        *) lat=${out%%|*}; lat_ev=${out#*|} ;;
+      esac
       wait "$pt" 2>/dev/null || true
       rung=3
       if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R3; bestev=$lat_ev; fi
@@ -557,6 +613,7 @@ PYX
   # timed out ... Waited 5000ms for KeyEvent" and no dpad-key line is the hang OBSERVED, with the trace as its evidence - not a
   # blind instrument. The no-line sentence is for a run where the framework line is absent too.
   fwline=$(tail -n +"$((mark+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -m1 'Input dispatching timed out' | sed 's/^[0-9-]* [0-9:.]* *[0-9]* *[0-9]* *[A-Z] *//' | cut -c1-240)
+  if [ "$fwseen" = 1 ] && [ -z "$fwline" ]; then fwline="${lat_ev#the framework declared the app unresponsive before any app line: }"; fi
   if [ -n "$fwline" ]; then timedout=1; fi
   if [ "$best" -ge "$HALF" ] || [ -n "$timedout" ]; then
     mark2=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
@@ -571,6 +628,7 @@ PYX
   else
     stalls="the app's own Choreographer report read $stalln frames on pid $stallpid, about $(( stalln * 1000 / 60 ))ms at 16.7ms a frame"
   fi
+  if [ -n "$bestev" ]; then bestnote="the app's own line: $bestev"; else bestnote="no rung produced an app line for its key"; fi
   foreign=""
   if [ "$forpid" != "-" ]; then
     foreign="; the largest frame gap in the same window belongs to another process and was not used as this app's: pid $forpid ($forname) at ${forms}ms"
@@ -588,11 +646,11 @@ PYX
     fi
     res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "the framework raised its own 'Input dispatching timed out' line in this run: ${fwline}; $wnote; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms (${idle_ev}); $stalls$foreign$UNNOTE; trace: $rd; $limits"
   elif [ "$best" -ge "$HALF" ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; $stalls$foreign$UNNOTE; trace: $rd"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; $stalls$foreign$UNNOTE; trace: $rd"
   elif [ "$rung" = 0 ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung could put a document on screen to load, so no key was injected behind anything:${noopen} the instrument itself was proved in this run (idle floor ${idle}ms, and a 3000ms freeze put the app's own line ${ctl}ms after its reference), so this is a result about the fixture and not a reading about the app${UNNOTE}"
   else
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key took to be handled behind it was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3${nolines:+; and$nolines} the framework line "Input dispatching timed out" did not appear either, so no rung reached a reading of the hang; $stalls$foreign$UNNOTE"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key took to be handled behind it was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3${nolines:+; and$nolines} the framework line 'Input dispatching timed out' did not appear either, so no rung reached a reading of the hang; $stalls$foreign$UNNOTE"
   fi
 }
 
