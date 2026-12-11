@@ -359,7 +359,7 @@ jobs:
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
         run: |
-          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh apk-static"
+          EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh caret_rows.sh apk-static"
           out=aggregate.md; BAD=0
           # NO-SIGNAL IS A ROW AND IT WAS INVISIBLE HERE. resn() writes NO-SIGNAL in the Result column, and this
           # table counted only P, M, F and NC (MANUAL rows whose text mentions NO-SIGNAL), so a NO-SIGNAL row fell
