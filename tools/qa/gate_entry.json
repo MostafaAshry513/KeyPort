@@ -353,6 +353,65 @@
         }
       ],
       "sources_sha256": "fcafe713e38ba9c5241aeaaf9fef13c3775f5e232954171b0171ed56ee279460"
+    },
+    {
+      "script": "caret_rows.sh",
+      "basis": "solo",
+      "solo_jobs": 1,
+      "row": "PASS",
+      "passing_run": 48715581093,
+      "build_run": 48715028035,
+      "date": "2026-12-11",
+      "script_sha256": "7755de4cf04778f479a13988958c21727854805f252725b31362be8c2b97d76f",
+      "run_commit": "7c0bb6687decb180db3a4c0369880017180ef4ac",
+      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+      "sources": [
+        {
+          "path": "tools/qa/caret_rows.sh",
+          "blob": "0eb28849a2ca82757168a0f009485e1d55fd8508"
+        },
+        {
+          "path": "tools/qa/lib/anr.inc.sh",
+          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
+        },
+        {
+          "path": "tools/qa/lib/dump.inc.sh",
+          "blob": "462e98cd6479ef05d84b0612366b69e36ea41755"
+        },
+        {
+          "path": "tools/qa/lib/env_precondition.inc.sh",
+          "blob": "8f0ca9da86b389b9368217d346bbcbe96648aeb7"
+        },
+        {
+          "path": "tools/qa/lib/precondition.inc.sh",
+          "blob": "fca9fd232f38e15daea2a8bdf090e18af9d5a6d7"
+        },
+        {
+          "path": "tools/qa/lib/ready.inc.sh",
+          "blob": "4e9248cc0fb412516de4ba4ef6c68106cd1ce69d"
+        },
+        {
+          "path": "tools/qa/lib/split.inc.sh",
+          "blob": "2109a534b27b5d421221e8234768bd1530493938"
+        },
+        {
+          "path": "tools/qa/lib/storage.inc.sh",
+          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+        }
+      ],
+      "sources_sha256": "7ab1e5a47ae592a4232086b1a72d0441548ed095ed6177b60253e28bebbe88f8",
+      "rows": {
+        "pass": 27,
+        "manual": 0,
+        "fail": 0,
+        "no_signal": 0,
+        "no_signal_ids": [],
+        "fail_ids": [],
+        "invalid_ids": [],
+        "precondition_ids": []
+      },
+      "scope_note": "These rows do not answer the ANR family. ANR-SAMPLE lives in run_f01_f22.sh, which is still outside this gate, so nothing here speaks for it. The crash/ANR capture at caret_rows.sh:301-320 was not exercised in this run either: no row saw an ANR, so that branch never ran. What the run does record is the line at the top of its ledger - 'anr capture: device root=yes (ro.kernel.qemu=1, adb root=ok)' - so a pull would have been available had a row needed one; the absence of an ANR is the product's, not the harness's.",
+      "debt_note": "Two thresholds in this script are looser than the rows they judge, and this entry does not claim otherwise. lib/split.inc.sh:22, r06_mirror_ok, counts 'leftxx' in the split dump with -ge 1, so one occurrence reads as mirrored when a real split shows two (this run read 2). caret_rows.sh:915-928, R06-TOGGLE-RAPID, accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity."
     }
   ]
 }
