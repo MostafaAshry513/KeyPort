@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Every name a QA script reads must be assigned somewhere in that script or in a file it sources.
+
+A script that reads a name nobody assigned does not fail loudly. The shell expands it to the empty string, the
+command that carried it still runs, and the row measures a world the fixture never built. Run 48709053555 is the
+worked example: caret_rows.sh sends every chord through ${K[...]} and neither the script nor any of the seven libs it
+sources declared K, so `cshift p` became `input keycombination 113 59` - Ctrl+Shift and no letter. Nothing errored.
+Seven chord rows reddened a product that was never asked, three chord rows passed because the chord they needed never
+happened, and the ledger looks exactly like a ledger of measurements.
+
+helper_defs_check catches a helper that is called and never defined. This is the same defect one name class over, and
+nothing in the tree saw it. So this check is static, and its unit is the closure: the script plus every lib it
+sources, transitively, because a name assigned in a lib is assigned.
+
+KNOWN LIMIT. A read inside single quotes is text for another shell - `adb shell 'echo $D'` is the device's D - so it is
+not scanned. A genuine unassigned read that happens to sit inside a quoted adb command is therefore invisible here.
+
+WHAT IT DOES NOT DO. It does not order anything. A name assigned inside a function that only runs after the read is
+assigned as far as this check is concerned - the check is about a name that appears nowhere as an assignment, not
+about flow. It also does not judge a read that carries a default: ${NAME:-x}, ${NAME-x}, ${NAME:=x} and ${NAME:+x}
+cannot be empty by accident, so they are not this defect.
+
+Usage: unassigned_reads_check.py [--scripts tools/qa] [--baseline tools/qa/unassigned_reads_baseline.txt] [--self-test]
+"""
+import argparse
+import glob
+import os
+import re
+import sys
+
+# An assignment is a name followed by = (or +=), a name after declare/local/export/readonly/typeset/read/for/mapfile/
+# printf -v, or an array element K[i]=. The quote before it is allowed because a fixture may write one inside a
+# quoted string, and treating that as an assignment can only hide a hit, never invent one.
+ASSIGN = [
+    re.compile(r'(?:^|[\s;&|(\'"])([A-Za-z_][A-Za-z0-9_]*)\+?='),
+    re.compile(r'\b(?:declare|local|export|readonly|typeset)\b([^;|&\n]*)'),
+    re.compile(r'\bread\b(?:\s+-[A-Za-z]+)*\s+([^;|&\n]*)'),
+    re.compile(r'\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b'),
+    re.compile(r'\b(?:mapfile|readarray)\b(?:\s+-[A-Za-z]+)*\s+([A-Za-z_][A-Za-z0-9_]*)'),
+    re.compile(r'\bprintf\s+-v\s+([A-Za-z_][A-Za-z0-9_]*)'),
+]
+WORD = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+FUNC = re.compile(r'^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{')
+# A function that writes a variable whose NAME it was given: `local var=$1 ... eval "$var=\$n"` or
+# `printf -v "$1"`. Its callers assign names without any `NAME=` appearing at the call site, which is why
+# xml_count OFP, hideime HWC CAPT0 and their kin read as unassigned to a literal-assignment scan.
+LOCAL_FROM_ARG = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)=\$(\d)')
+DIRECT_ARG = re.compile(r'printf\s+-v\s+"?\$(\d)')
+READ_BRACED = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)')
+READ_PLAIN = re.compile(r'(?<![$\\{\'])\$([A-Za-z_][A-Za-z0-9_]*)')
+SOURCE = re.compile(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:\.|source)\s+("[^"]+"|\S+)')
+SINGLE_QUOTED = re.compile(r"'[^']*'")
+
+# Names the shell or awk sets, and names the workflows hand to every script through the environment. A check that
+# reddened these would be red on most of the tree and would be learned as noise.
+BUILTIN = set('''PATH HOME RANDOM SECONDS BASH_SOURCE BASH_LINENO LINENO PWD OLDPWD IFS TMPDIR USER LANG LC_ALL
+    HOSTNAME SHELL UID EUID PPID BASH BASHPID FUNCNAME OPTARG OPTIND REPLY PIPESTATUS'''.split())
+AWK = set('''NF NR FS OFS RS ORS FILENAME FNR RSTART RLENGTH SUBSEP'''.split())
+ENV_KEY = re.compile(r'^\s*(?:-\s*)?([A-Z][A-Z0-9_]{2,})\s*[:=]', re.M)
+
+
+def workflow_env(root):
+    """Names a workflow hands to the scripts through env:, the job's environment, or an export."""
+    names = set()
+    for p in glob.glob(os.path.join(root, '.github', 'workflows', '*.yml')) + \
+             glob.glob(os.path.join(root, '.github', 'workflows', '*.yaml')):
+        try:
+            names.update(ENV_KEY.findall(open(p, errors='ignore').read()))
+        except OSError:
+            pass
+    return names
+
+
+def closure(path):
+    """The script and every lib it sources, transitively. A name assigned in any of them is assigned."""
+    seen, order = set(), []
+
+    def walk(p):
+        p = os.path.normpath(p)
+        if p in seen or not os.path.exists(p):
+            return
+        seen.add(p)
+        order.append(p)
+        for line in open(p, errors='ignore').read().split('\n'):
+            m = SOURCE.match(line)
+            if not m:
+                continue
+            # The tree sources in four shapes - "$(dirname "$0")/lib/x", "$(cd ... && pwd)/lib/x",
+            # "$(dirname "${BASH_SOURCE[0]}")/lib/x" and "$HERE/lib/x" - and also sources plain .sh files that are
+            # not libs. The basename is what they all end in, so that is what is resolved.
+            base = line.split('#', 1)[0].rsplit('/', 1)[-1].strip().strip('"\'')
+            if not base.endswith('.sh'):
+                continue
+            for cand in (os.path.join(os.path.dirname(p), base),
+                         os.path.join(os.path.dirname(p), 'lib', base)):
+                if os.path.exists(cand):
+                    walk(cand)
+                    break
+    walk(path)
+    return order
+
+
+def setter_positions(text):
+    """{function: {argument positions it assigns}} for every function that assigns a variable named by an argument."""
+    lines = text.split('\n')
+    out = {}
+    i = 0
+    while i < len(lines):
+        m = FUNC.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        name = m.group(1)
+        body, depth, j = [], 0, i
+        while j < len(lines):
+            body.append(lines[j])
+            depth += lines[j].count('{') - lines[j].count('}')
+            j += 1
+            if depth <= 0 and j > i:
+                break
+        text_body = '\n'.join(body)
+        pos = set()
+        for arg in DIRECT_ARG.findall(text_body):
+            pos.add(int(arg))
+        for var, arg in LOCAL_FROM_ARG.findall(text_body):
+            if re.search(r'eval\s+"?\$' + re.escape(var) + r'=|printf\s+-v\s+"?\$' + re.escape(var), text_body):
+                pos.add(int(arg))
+        if pos:
+            out[name] = pos
+        i = j
+    return out
+
+
+def assigned_by_setters(text, setters):
+    """Names passed to a setter at a position that setter writes."""
+    out = set()
+    if not setters:
+        return out
+    for line in text.split('\n'):
+        code = line.split('#', 1)[0]
+        m = re.match(r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:if\s+!?\s*|elif\s+!?\s*|then\s+|else\s+|!\s*)?([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$', code)
+        if not m or m.group(1) not in setters:
+            continue
+        args = m.group(2).replace(';', ' ').split()
+        for pos in setters[m.group(1)]:
+            if 1 <= pos <= len(args) and WORD.match(args[pos - 1]):
+                out.add(args[pos - 1])
+    return out
+
+
+def assigned_names(text):
+    out = set()
+    for rgx in ASSIGN:
+        for m in rgx.finditer(text):
+            for word in re.split(r'[\s,]+', m.group(1).strip()):
+                word = word.split('=')[0].strip('"\'')
+                if WORD.match(word):
+                    out.add(word)
+    return out
+
+
+def reads(text):
+    """{name: [line numbers]} for reads that carry no default. A single-quoted span is text for another shell, not a
+    read by this one: `adb shell 'D=/sdcard/x; echo $D'` assigns and reads D on the device, not here."""
+    out = {}
+    for n, line in enumerate(text.split('\n'), 1):
+        stripped = line.lstrip()
+        if stripped.startswith('#'):
+            continue
+        bare = SINGLE_QUOTED.sub("''", line)
+        for m in READ_BRACED.finditer(bare):
+            name = m.group(1)
+            rest = bare[m.end():]
+            close = rest.find('}')
+            body = rest[:close] if close >= 0 else rest
+            if body[:1] in (':',) and body[1:2] in ('-', '=', '+'):
+                continue
+            if body[:1] == '-':
+                continue
+            out.setdefault(name, []).append(n)
+        for m in READ_PLAIN.finditer(bare):
+            name = m.group(1)
+            # "$SAF12" after a "${SAF12:-}" guard on the same line is the same read, already exempted.
+            if re.search(r'\$\{' + re.escape(name) + r':?[-=+]', bare):
+                continue
+            out.setdefault(name, []).append(n)
+    return out
+
+
+def scan(scripts_dir, env_names):
+    hits = []
+    for path in sorted(glob.glob(os.path.join(scripts_dir, '*.sh'))):
+        if path.endswith('.inc.sh'):
+            continue
+        files = closure(path)
+        closure_text = '\n'.join(open(p, errors='ignore').read() for p in files)
+        assigned = assigned_names(closure_text) | assigned_by_setters(
+            open(path, errors='ignore').read(), setter_positions(closure_text))
+        merged = {}
+        for member in files:
+            for name, lines in reads(open(member, errors='ignore').read()).items():
+                where = merged.setdefault(name, [])
+                where.extend('%s:%d' % (os.path.basename(member), n) for n in lines)
+        for name, lines in sorted(merged.items()):
+            if name in assigned or name in BUILTIN or name in AWK or name in env_names:
+                continue
+            # The key is the path as it reads from the repo root, so a caller can scan a base tree at /tmp/... and
+            # compare the answer with this tree's: two absolute paths for the same file never match.
+            hits.append(('tools/qa/' + os.path.relpath(path, scripts_dir), name, ','.join(str(n) for n in lines)))
+    return hits
+
+
+def load_baseline(path):
+    """<script>|<name>|<lines>  # classification - an entry is a reviewed, dated statement about one name."""
+    out = {}
+    if not path or not os.path.exists(path):
+        return out
+    for line in open(path, errors='ignore'):
+        line = line.rstrip('\n')
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        body = line.split('#', 1)[0].strip()
+        parts = body.split('|')
+        if len(parts) < 2:
+            continue
+        out[(os.path.normpath(parts[0]), parts[1].strip())] = line
+    return out
+
+
+def apply_baseline(hits, baseline):
+    keyed = {(p, n): (p, n, l) for p, n, l in hits}
+    new = [v for k, v in keyed.items() if k not in baseline]
+    stale = [k for k in baseline if k not in keyed]
+    return new, stale
+
+
+def self_test():
+    import tempfile
+    cases = []
+
+    def fixture(files):
+        d = tempfile.mkdtemp()
+        for name, body in files.items():
+            p = os.path.join(d, name)
+            os.makedirs(os.path.dirname(p), exist_ok=True) if os.path.dirname(p) else None
+            open(p, 'w').write(body)
+        return d
+
+    # 1. the defect itself: a name read and never assigned anywhere.
+    d = fixture({'s.sh': 'ctrl() { adb shell input keycombination $CTRL ${K[$1]}; }\nCTRL=113\n'})
+    cases.append(('a name read and never assigned is a hit', [('K', 's.sh:1')],
+                  [(n, l) for _, n, l in scan(d, set())]))
+    # 2. assigned in the script: no hit.
+    d = fixture({'s.sh': 'CTRL=113\necho "$CTRL"\n'})
+    cases.append(('a name the script assigns is not a hit', [], [(n, l) for _, n, l in scan(d, set())]))
+    # 3. assigned in a sourced lib, transitively: no hit.
+    d = fixture({'s.sh': '. "$(dirname "$0")/lib/a.inc.sh"\necho "$K1"\n',
+                 'lib/a.inc.sh': '. "$(dirname "$0")/b.inc.sh"\n',
+                 'lib/b.inc.sh': 'K1=44\n'})
+    cases.append(('a name assigned in a transitively sourced lib is not a hit', [], scan(d, set())))
+    # 4. a defaulted read is not this defect.
+    d = fixture({'s.sh': 'echo "${ADB:-adb}" "${X-}" "${Y:=1}"\n'})
+    cases.append(('a read that carries a default is not a hit', [], scan(d, set())))
+    # 5. a single-quoted span is another shell's text.
+    d = fixture({'s.sh': "adb shell 'D=/sdcard/x; echo $D'\n"})
+    cases.append(('a read inside a single-quoted span is not a read here', [], scan(d, set())))
+    # 6. an env name the workflow supplies is not a hit.
+    d = fixture({'s.sh': 'echo "$SHARD_ROWS"\n'})
+    cases.append(('a name the workflow supplies is not a hit', [], scan(d, {'SHARD_ROWS'})))
+    # 7. a lib is not scanned as a script: it is read in its caller's closure.
+    d = fixture({'lib/x.inc.sh': 'echo "$NOPE"\n'})
+    cases.append(('a .inc.sh file is not scanned as a script', [], scan(d, set())))
+    # 8. a setter that assigns a variable named by its argument: xml_count OFP assigns OFP.
+    d = fixture({'s.sh': 'xml_count() { local var=$1; eval "$var=\\$n"; }\nxml_count OFP "x" f\necho "$OFP"\n'})
+    cases.append(('a name a setter assigns by indirection is not a hit', [], scan(d, set())))
+    # 9. a two-argument setter assigns both names it was given.
+    d = fixture({'s.sh': 'hide() { local wy=$1 t0=$2; printf -v "$wy" %s x; printf -v "$t0" %s 1; }\nhide HWC CAPT0\necho "$HWC $CAPT0"\n'})
+    cases.append(('a two-argument setter assigns both names', [], scan(d, set())))
+    # 10. a source line carrying an assignment prefix still sources.
+    d = fixture({'s.sh': 'LIB=1 . "$(dirname "$0")/lib/k.inc.sh"\necho "$KV"\n', 'lib/k.inc.sh': 'KV=1\n'})
+    cases.append(('a source line with an assignment prefix still counts', [], scan(d, set())))
+    # 11. a read inside a sourced lib is caught, and named with the file it is in.
+    d = fixture({'s.sh': '. "$(dirname "$0")/lib/r.inc.sh"\n', 'lib/r.inc.sh': 'echo "$OVERLAY_UP"\n'})
+    cases.append(('a read inside a sourced lib is a hit, named by its file', [('OVERLAY_UP', 'r.inc.sh:1')],
+                  [(n, l) for _, n, l in scan(d, set())]))
+    # 12. the baseline: a covered hit is not new, an entry that no longer reproduces is stale.
+    hits = [('a.sh', 'K', '2')]
+    new, stale = apply_baseline(hits, {('a.sh', 'K'): 'a.sh|K|2 # real'})
+    cases.append(('a baselined hit is not new and nothing is stale', ([], []), (new, stale)))
+    new, stale = apply_baseline([], {('a.sh', 'K'): 'a.sh|K|2 # real'})
+    cases.append(('an entry that no longer reproduces is stale', ([], [('a.sh', 'K')]), (new, stale)))
+    new, stale = apply_baseline(hits, {})
+    cases.append(('a hit the baseline does not cover is new', ([('a.sh', 'K', '2')], []), (new, stale)))
+
+    bad = 0
+    for desc, want, got in cases:
+        if want != got:
+            bad += 1
+            print('WRONG: %s - wanted %r, got %r' % (desc, want, got))
+    print('unassigned reads self-test: %d of %d cases as expected' % (len(cases) - bad, len(cases)))
+    return 0 if bad == 0 else 1
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--scripts', default='tools/qa')
+    ap.add_argument('--baseline', default=os.path.join('tools', 'qa', 'unassigned_reads_baseline.txt'))
+    ap.add_argument('--list', action='store_true',
+                    help='print one "script|NAME" per hit and nothing else, for a caller that diffs two trees')
+    ap.add_argument('--self-test', action='store_true')
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    root = os.path.dirname(os.path.dirname(os.path.abspath(a.scripts)))
+    hits = scan(a.scripts, workflow_env(root))
+    if a.list:
+        for path, name, _ in hits:
+            print('%s|%s' % (os.path.basename(path), name))
+        return 0
+    baseline = load_baseline(a.baseline)
+    new, stale = apply_baseline(hits, baseline)
+    for path, name, lines in new:
+        print('%s reads $%s at line %s and nothing in the script or its libs assigns it' % (path, name, lines))
+    for path, name in stale:
+        print('%s|%s is in the baseline and no longer reproduces; delete the line' % (path, name))
+    # THE BASELINE'S DEBT IS ON THE LINE EVERY RUN. A `real:` entry is a name that expands to nothing at the place it
+    # is used, so the count of them is the size of the hole this check exists to close; it goes to 0 or it stays visible.
+    real = [k for k, line in baseline.items() if 'real:' in line]
+    print('scanned %d scripts under %s; %d hit(s), %d in the baseline (%d real), %d new, %d stale'
+          % (len(glob.glob(os.path.join(a.scripts, '*.sh'))) - len(glob.glob(os.path.join(a.scripts, '*.inc.sh'))),
+             a.scripts, len(hits), len(baseline), len(real), len(new), len(stale)))
+    return 1 if (new or stale) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
