@@ -40,12 +40,7 @@ alive() { adb shell pidof $PKG >/dev/null; }
 crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
   grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
-res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
-resm() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
 frame() { shot "$1"
   if [ -s "$OUT/$1.png" ]; then resm "$2" "$3 (REQUIRED frame $1.png)" 1 "$1.png"
   else res "$2" "$3 (REQUIRED frame $1.png missing)" 0 "no frame captured"; fi; }
@@ -88,7 +83,7 @@ echo "geometry: $(adb shell wm size | tr -d '\r\n') | $(adb shell wm density | t
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
 # the only difference is that the evidence is prefixed NO-SIGNAL. It is not a stronger or weaker row.
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "NO-SIGNAL: $4"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
 px() { python3 - "$OUT/$1.raw" "$2" "$3" <<'PYX'
 import struct,sys
 d=open(sys.argv[1],'rb').read(); x=int(sys.argv[2]); y=int(sys.argv[3])

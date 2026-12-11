@@ -43,6 +43,9 @@ CHECKS = [
     # printed in a section below the row it was about. The row-level property has its own test now: it runs the
     # real block against fixture ledgers, and it is red on the block that preceded kp-153.
     ('aggregate table self-test', bash('bash tools/qa/table_selftest.sh'), {}),
+    # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
+    # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
+    ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),
     ('doc and row check', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md',
                            '--scripts', 'tools/qa', '--direction', 'both'], {}),
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--check'], {}),
