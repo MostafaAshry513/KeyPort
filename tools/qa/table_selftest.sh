@@ -59,7 +59,7 @@ cp -r tools "$tmp/tools"
 cat > "$tmp/tools/qa/aa_rows.sh" <<'EOS'
 #!/usr/bin/env bash
 OUT=${1:-out}
-res() { echo "| $1 | x | PASS | e |" >> "$OUT/results.md"; }
+res() { echo "| $1 | $2 | PASS | e |" >> "$OUT/results.md"; }   # $2 in the row, so the fixture emitter reads the two arguments its call sites pass
 res A1 "one"
 res A2 "two"
 res A3 "three"
