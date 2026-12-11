@@ -123,7 +123,7 @@ SAMP_Y="450 560 690 820"; SAMP_L="200 300 400 500"; SAMP_R="1800 1900 2000 2200"
 RC=""; LC=""; for y in $SAMP_Y; do for x in $SAMP_R; do RC="$RC $(px s1px $x $y)"; done; for x in $SAMP_L; do LC="$LC $(px s1px $x $y)"; done; done
 PAN=$(printf '%s\n' $RC | sort | uniq -c | sort -rn | head -1 | awk '{print $2}')
 SAME=$(printf '%s\n' $LC | grep -c "^$PAN$")
-res GAP-SETTINGS-FULLSCREEN "palette 'Open Settings' opens the Settings screen (Close settings nodes $CS, expect 1+, else setup failed); the page must cover the window: $SAME of 16 samples in the left strip (x 200-500) have the panel colour $PAN (expect >= 14; the 55% panel leaves the editor on the left, so about 0) - today it is a 55% panel in landscape with the editor left visible" $([ "${CS:-0}" -ge 1 ] && [ "${SAME:-0}" -ge 14 ] && echo 1 || echo 0) "s1.xml s1px.raw gap-settings.png"
+res GAP-SETTINGS-FULLSCREEN "palette 'Settings: Open Settings' opens the Settings screen (Close settings nodes $CS, expect 1+, else setup failed); the page must cover the window: $SAME of 16 samples in the left strip (x 200-500) have the panel colour $PAN (expect >= 14; the 55% panel leaves the editor on the left, so about 0)" $([ "${CS:-0}" -ge 1 ] && [ "${SAME:-0}" -ge 14 ] && echo 1 || echo 0) "s1.xml s1px.raw gap-settings.png"
 
 # ---- GAP-THEME-APPWIDE: a theme change must repaint the settings page too --------------------------------
 # Settings colours are hard-coded (0xFF252629 / 0xFF393B40 / 0xFFDFE1E5 in SettingsScreen), so the panel pixel stays put.
@@ -326,11 +326,11 @@ tapterm; sleep 2; line end; sleep 1.5; adb shell input keycombination 113 32; sl
 PIN=$(adb shell "run-as $PKG cat files/kp_in" 2>/dev/null | tr -d '\r'); printf '%s' "$PIN" | od -c > "$OUT/pty-in.txt"; PHEX=$(printf '%s' "$PIN" | tr '\n' '|' | cut -c1-80); PCT=$(printf '%s' "$PIN" | grep -c .); PBL=$(printf '%s\n' "$PIN" | grep -c '^$')
 PCTL=$(printf '%s' "$PIN" | grep -c '^ctl$'); PEND=$(printf '%s' "$PIN" | grep -c '^end$')
 if [ "$PCTL" != 1 ] || [ "$PEND" != 1 ]; then
-  resn GAP-PTY-IME "positive control failed: typed 'ctl' and 'end' must both reach cat's file (ctl x$PCTL, end x$PEND, expect 1 each; file content '$PHEX', $PCT non-empty lines), so the toggle result says nothing (keyboard $U1/$U2/$U3/$U4)" 0 "gap-pty-ime.png; $PF"
+  resn GAP-PTY-IME "positive control failed: typed 'ctl' and 'end' must both reach cat's file (ctl x$PCTL, end x$PEND, expect 1 each; file content '$PHEX', $PCT non-empty lines), so the toggle result says nothing (keyboard $U1/$U2/$U3/$U4)" 0 "gap-pty-ime.png; pty-in.txt"
 else
   # printf '%s\n' adds one blank when the file has no final newline, so count blanks only between the two typed words
   PMID=$(printf '%s\n' "$PIN" | sed -n '/^ctl$/,/^end$/p' | grep -c '^$')
-  res GAP-PTY-IME "positive control green (ctl x$PCTL, end x$PEND reached the PTY); keyboard up/down/up/down = $U1/$U2/$U3/$U4, expect up/down/up/down; empty lines between 'ctl' and 'end' = $PMID, expect 0 (each one is a newline the toggle sent to the shell). Not an assertion until it is red on a build with the bug" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$PMID" = 0 ] && echo 1 || echo 0) "gap-pty-ime.png; $PF"
+  res GAP-PTY-IME "positive control green (ctl x$PCTL, end x$PEND reached the PTY); keyboard up/down/up/down = $U1/$U2/$U3/$U4, expect up/down/up/down; empty lines between 'ctl' and 'end' = $PMID, expect 0 (each one is a newline the toggle sent to the shell). Not an assertion until it is red on a build with the bug" $([ "$U1" = up ] && [ "$U2" = down ] && [ "$U3" = up ] && [ "$U4" = down ] && [ "$PMID" = 0 ] && echo 1 || echo 0) "gap-pty-ime.png; pty-in.txt"
 fi
 
 # ---- GAP-TERM-BASIC: the shell exists, runs commands, and the scrollback scrolls (his Nov 29 terminal report) --
@@ -338,11 +338,11 @@ fi
 tapterm() { imeup || adb shell input tap 1200 700; }; tapterm; sleep 2
 adb shell "run-as $PKG rm -f files/kp_sh files/kp_ok" 2>/dev/null
 line 'echo hi > /data/data/'$PKG'/files/kp_sh; ls /system > /dev/null && echo OK > /data/data/'$PKG'/files/kp_ok'; sleep 3
-SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tr -d '\r\n')
+SH=$(adb shell "run-as $PKG cat files/kp_sh" 2>/dev/null | tee "$OUT/kp-sh.txt" | tr -d '\r\n\000'); OKS=$(adb shell "run-as $PKG cat files/kp_ok" 2>/dev/null | tee "$OUT/kp-ok.txt" | tr -d '\r\n')
 hideime; line "seq 1 400"; sleep 3; hideime
 raw tb0; adb shell input swipe 1400 300 1400 900 80; sleep 1; raw tb1; TBD=$(diffraw tb0 tb1)
 adb shell input tap 1200 700; sleep 2; TBI=$(imeup && echo up || echo down); adb shell input keyevent 4; sleep 1.5; shot gap-term-basic
-res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; run-as files/kp_sh kp_ok"
+res GAP-TERM-BASIC "the shell ran a command line typed through the keyboard (echo wrote '$SH', expect hi; ls ran: '$OKS', expect OK); after 400 lines of output a downward swipe moves the scrollback (frame difference $TBD, expect >= 0.05); a touch on the terminal focuses it and raises the keyboard ($TBI, expect up). Font face is not asserted here (visual, MANUAL)" $([ "$SH" = hi ] && [ "$OKS" = OK ] && python3 -c "import sys; sys.exit(0 if float('$TBD')>=0.05 else 1)" && [ "$TBI" = up ] && echo 1 || echo 0) "gap-term-basic.png; kp-sh.txt kp-ok.txt"
 
 # ---- state-changing rows last: they leave the app on Welcome or the terminal, so no later row may depend on fl.py being open ----
 # ---- GAP-WELCOME-RELAUNCH-*: Mostafa's rule (15:57): Welcome shows again after a restart unless "Don't show this again" was saved;
@@ -383,15 +383,16 @@ fi
 # 5 REVOKE (grant then revoke at runtime: shell loses access again and the app does not crash)
 FSD=/sdcard/Documents/kpproj; FSF=fsprobe_$RANDOM.txt; printf 'fsprobe-content\n' > /tmp/$FSF
 adb push /tmp/$FSF $FSD/$FSF >/dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://$FSD/$FSF >/dev/null 2>&1
-FSM=$(python3 - "$APK" <<'PYX'
+FSM=$(python3 - "$APK" "$OUT/apk-permissions.txt" <<'PYX'
 import subprocess,sys,shutil,glob,os
 bt=sorted(glob.glob(os.path.expandvars("$ANDROID_HOME/build-tools/*"))+glob.glob(os.path.expandvars("$ANDROID_SDK_ROOT/build-tools/*")))
 a2=next((os.path.join(b,"aapt2") for b in reversed(bt) if os.path.exists(os.path.join(b,"aapt2"))),shutil.which("aapt2"))
 o=subprocess.run([a2,"dump","permissions",sys.argv[1]],capture_output=True,text=True).stdout if a2 else ""
+open(sys.argv[2],"w").write(o if a2 else "aapt2 not found\n")
 print(o.count("MANAGE_EXTERNAL_STORAGE") if a2 else -1)
 PYX
 )
-res GAP-FS-MANIFEST "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE ($FSM mentions, expect 1+; -1 means aapt2 was not found, no verdict)" $([ "${FSM:--1}" -ge 1 ] && echo 1 || echo 0) "-"
+res GAP-FS-MANIFEST "the APK declares android.permission.MANAGE_EXTERNAL_STORAGE ($FSM mentions, expect 1+; -1 means aapt2 was not found, no verdict)" $([ "${FSM:--1}" -ge 1 ] && echo 1 || echo 0) "apk-permissions.txt"
 # Owner's design (kp-allfiles b56ae28): a native dialog on folder pick, once per install, only when not granted. Title
 # "Allow all files access?", buttons "Allow" (system All-files-access screen for this package) and "Not now". Banner in the
 # terminal panel until granted: "Folders look empty: the terminal needs All files access (permission)." with a tappable
@@ -482,8 +483,8 @@ adb shell settings put system font_scale 1.0; sleep 1
 adb shell wm size 2400x1080 >/dev/null 2>&1; sleep 3
 fresh; sleep 3
 # PALETTE: the touch-reachable path. With no grant the palette command opens the same system screen.
-cshift p; sleep 1; txt "Grant all-files access"; sleep 1; texts fs-pal >/dev/null; FSPN=$(grep -c 'read and write /sdcard' "$OUT/fs-pal.xml"); FSPO=$(grep -c '(terminal reads /sdcard)' "$OUT/fs-pal.xml"); key enter; sleep 3; FSPS=$(topact | grep -ci settings); adb shell input keyevent 4; sleep 2
-res GAP-FS-PALETTE "palette command 'Settings: Grant all-files access (read and write /sdcard, terminal and files)' lists the new wording ('read and write /sdcard' nodes $FSPN, expect 1), the old '(terminal reads /sdcard)' is gone ($FSPO, expect 0), Enter opens the system All-files-access screen (resumed activity matches settings: $FSPS, expect 1), Back returns, app alive ($(alive && echo 1 || echo 0), expect 1)" $([ "$FSPN" = 1 ] && [ "$FSPO" = 0 ] && [ "$FSPS" = 1 ] && alive && echo 1 || echo 0) "-"
+cshift p; sleep 1; txt "Grant all-files access"; sleep 1; texts fs-pal >/dev/null; FSPN=$(grep -c 'read and write /sdcard' "$OUT/fs-pal.xml"); FSPO=$(grep -c '(terminal reads /sdcard)' "$OUT/fs-pal.xml"); key enter; sleep 3; FSPS=$(topact | tee "$OUT/fs-pal-top.txt" | grep -ci settings); adb shell input keyevent 4; sleep 2
+res GAP-FS-PALETTE "palette command 'Settings: Grant all-files access (read and write /sdcard, terminal and files)' lists the new wording ('read and write /sdcard' nodes $FSPN, expect 1), the old '(terminal reads /sdcard)' is gone ($FSPO, expect 0), Enter opens the system All-files-access screen (resumed activity matches settings: $FSPS, expect 1), Back returns, app alive ($(alive && echo 1 || echo 0), expect 1)" $([ "$FSPN" = 1 ] && [ "$FSPO" = 0 ] && [ "$FSPS" = 1 ] && alive && echo 1 || echo 0) "fs-pal.xml fs-pal-top.txt"
 # 3 READ: grant, then the shell must see and read the file the harness pushed (owned by another uid).
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; sleep 1
 fresh; ctrl j; sleep 5; hideime
@@ -509,8 +510,8 @@ adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny; sleep 3
 alive || adb shell am start -n $PKG/.MainActivity >/dev/null
 sleep 3; hideime; adb shell "run-as $PKG rm -f files/fs_cat2" 2>/dev/null
 line "cat $FSD/$FSF > /data/data/$PKG/files/fs_cat2 2>&1"; sleep 3
-FSREV=$(adb shell "run-as $PKG cat files/fs_cat2" 2>/dev/null | grep -c fsprobe-content); FSA2=$(alive && echo 1 || echo 0); adb shell pidof $PKG >/dev/null && FSPID=same || FSPID=restarted
-res GAP-FS-REVOKE "grant revoked at runtime: cat no longer reads the file ($FSREV, expect 0), the app is alive afterwards ($FSA2, expect 1; the system may restart the process on revoke: '$FSPID' is recorded, a restart is not a failure, a crash dialog is)" $([ "$FSREV" = 0 ] && [ "$FSA2" = 1 ] && echo 1 || echo 0) "run-as files/fs_cat2"
+FSREV=$(adb shell "run-as $PKG cat files/fs_cat2" 2>/dev/null | tee "$OUT/fs-cat2.txt" | grep -c fsprobe-content); FSA2=$(alive && echo 1 || echo 0); adb shell pidof $PKG >/dev/null && FSPID=same || FSPID=restarted
+res GAP-FS-REVOKE "grant revoked at runtime: cat no longer reads the file ($FSREV, expect 0), the app is alive afterwards ($FSA2, expect 1; the system may restart the process on revoke: '$FSPID' is recorded, a restart is not a failure, a crash dialog is)" $([ "$FSREV" = 0 ] && [ "$FSA2" = 1 ] && echo 1 || echo 0) "fs-cat2.txt"
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE default >/dev/null 2>&1; adb shell rm -f $FSD/$FSF
 
 echo "geo end: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')" >> "$OUT/geo.txt"
