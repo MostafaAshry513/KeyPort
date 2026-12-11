@@ -47,6 +47,13 @@ CHECKS = [
     # This runs the real aggregate block with the host result as its only variable, so a gate that ignored it would red
     # here on every push instead of on the run that happens to have a broken host check.
     ('host-checks verdict self-test', bash('bash tools/qa/host_gate_selftest.sh'), {}),
+    # A DUMP IS ONE LINE. An anchored pattern (^...$) against it can never match on any screen, and the branch it guards
+    # simply never runs - which looks exactly like a branch nobody needed. The lint reds on a new one and on a baseline
+    # entry that stopped applying, so the list of known ones can only shrink.
+    ('dump anchors', bash('python3 tools/qa/dump_anchor_lint.py --self-test && python3 tools/qa/dump_anchor_lint.py'), {}),
+    # A DASH IS NOT A CITATION. The evidence cell is the row's only claim to have measured something, so an empty one
+    # or a bare "-" is the row saying it has nothing, in the column that exists to say what it has.
+    ('evidence cells', bash('python3 tools/qa/evidence_cell_lint.py --self-test && python3 tools/qa/evidence_cell_lint.py'), {}),
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),
