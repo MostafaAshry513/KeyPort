@@ -1,5 +1,13 @@
 name: Host checks
 
+# THE ENTRY CHECK READS THE RUNS, NOT ONLY THE TREE. gate_entry_check compares each entry with the run's own
+# results artifact and, since the build arm, with the build-guard line that run printed; both are reads of the
+# Actions API and neither works without `actions: read`. Without it every entry is refused with the API's answer
+# rather than checked, which is a red about the token wearing the colour of a red about the tree.
+permissions:
+  contents: read
+  actions: read
+
 # THE CHEAP JOB. No emulator, no APK, no device: every step here decides a verdict from text, fixtures
 # or a screencap decoder, and runs in about a minute. It exists because the two defect classes that
 # survived every device run tonight were both invisible on a device - a script nothing invokes, and a

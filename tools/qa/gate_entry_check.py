@@ -27,7 +27,13 @@ WHAT AN ENTRY HAS TO CARRY, and why each field is there rather than trusting a r
                   out, which is a green minted by whoever wrote the entry rather than by what the run did. An artifact
                   that cannot be read refuses the entry - an entry whose evidence cannot be read is not evidence.
   passing_run     the workflow run that passed the row.
-  build_run       the APK build that run was passed against.
+  build_run       the APK build that run was passed against - and checked against the run's own record of it. The
+                  build-guard job logs "build guard: build run <id> is <sha>", and that line is what the entry is
+                  compared with, because the pairing is a fact only the run holds. An entry could otherwise name the
+                  build of the commit the run was about (48689379670 on ef9d55ba) while the run had downloaded and
+                  installed a build of a different product commit (48671881083 on dea0eba) and still check green: a
+                  false number inside a green check. A run with no build-guard job never said which APK it tested, and
+                  a log that cannot be read is not a record - both refuse the entry.
   run_commit      the commit the passing run checked out. A hash means nothing without it: four of the eleven entries
                   written on 2026-12-07 (gap_rows, pty_rows, tablet_rows, qa_touch) carried the hash of a file that
                   changed after that run, so they certified bytes that never ran.
@@ -355,6 +361,10 @@ class LedgerUnavailable(Exception):
     """The run's results artifact could not be read: no token, no artifact, expired, or a failed download."""
 
 
+class BuildRecordUnavailable(Exception):
+    """The run's own record of which build it tested could not be read: no build-guard job, no log, or no line in it."""
+
+
 def parse_results(text):
     """What one run's results.md recorded, by status, with the ids behind every row that measured nothing.
 
@@ -484,6 +494,106 @@ def github_ledger(run, script, repo=None, token=None, timeout=60):
     return rows
 
 
+_BUILD_CACHE = {}
+
+
+def github_build_record(run, repo=None, token=None, timeout=60):
+    """The build run the passing run recorded that it tested, read out of that run's own build-guard log.
+
+    WHY IT IS NOT THE ENTRY'S WORD. build_run is the APK the row was measured against, and every other field in an
+    entry is compared with the tree or with the run's artifact; this one was taken on trust. So an entry could name
+    the build of the commit the run was about - 48689379670, the build of ef9d55ba - while the run had in fact
+    downloaded and installed 48671881083, the build of dea0eba, and the check stayed green. The pairing is a fact only
+    the run holds, and it writes it in exactly one place: build_guard.py prints "build guard: build run <id> is
+    <sha> ..." and the build-guard job's log keeps it.
+
+    READ, NEVER INFERRED. A run with no build-guard job never said which APK it tested; a log that cannot be fetched is
+    not a record. Both raise, and the entry is refused with the reason rather than credited with a build nobody named.
+    """
+    key = (str(run), repo or "")
+    if key in _BUILD_CACHE:
+        return _BUILD_CACHE[key]
+    repo = repo or os.environ.get("GITHUB_REPOSITORY")
+    token = token or os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not repo:
+        raise BuildRecordUnavailable("GITHUB_REPOSITORY is not set, so there is no repository to read run %s from" % run)
+    if not token:
+        raise BuildRecordUnavailable("no GITHUB_TOKEN or GH_TOKEN here, so run %s cannot be read" % run)
+
+    def get(url, raw=False):
+        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
+                                                  "Accept": "application/vnd.github+json",
+                                                  "X-GitHub-Api-Version": "2022-11-28",
+                                                  "User-Agent": "keyport-gate-entry-check"})
+        try:
+            with urllib.request.build_opener(_StripAuthOnRedirect).open(req, timeout=timeout) as r:
+                body = r.read()
+        except urllib.error.HTTPError as e:
+            raise BuildRecordUnavailable("the GitHub API answered %s for %s" % (e.code, url.split("?")[0]))
+        except (urllib.error.URLError, OSError) as e:
+            raise BuildRecordUnavailable("the GitHub API could not be reached for %s (%s)" % (url.split("?")[0], e))
+        return body if raw else json.loads(body.decode("utf-8"))
+
+    jobs = []
+    page = 1
+    while True:
+        listing = get("%s/repos/%s/actions/runs/%s/jobs?per_page=100&page=%d" % (GITHUB_API, repo, run, page))
+        got = listing.get("jobs") or []
+        jobs.extend(got)
+        if len(got) < 100:
+            break
+        page += 1
+    guard = [j for j in jobs if str(j.get("name") or "").strip().lower() in ("build-guard", "build guard")]
+    if not guard:
+        names = ", ".join(sorted({str(j.get("name")) for j in jobs})) or "none"
+        raise BuildRecordUnavailable("run %s has no build-guard job (its jobs: %s), so it never recorded which APK it "
+                                     "tested" % (run, names))
+    body = get("%s/repos/%s/actions/jobs/%s/logs" % (GITHUB_API, repo, guard[0].get("id")), raw=True)
+    text = body.decode("utf-8", "replace")
+    rec = parse_build_line(text)
+    if rec is None:
+        raise BuildRecordUnavailable("run %s's build-guard log carries no 'build guard: build run <id> is <sha>' line, "
+                                     "so the APK it tested is not recorded" % run)
+    rec["job"] = guard[0].get("id")
+    _BUILD_CACHE[key] = rec
+    return rec
+
+
+def parse_build_line(text):
+    """The build run and its commit out of build_guard.py's own line, in both of the shapes it prints.
+
+    A run that tested the commit it was about prints "build guard: build run 48671881083 is <sha> (<branch>), the same
+    commit this run is about"; a run on a harness branch that verified a build of another product prints "... is <sha>
+    (<branch>), the product commit this run declares; the workflow itself is at <sha>". The build id and its commit are
+    the same field in both, which is what the entry is compared with.
+    """
+    m = re.search(r"build guard: build run (\d+) is ([0-9a-f]{7,40})", text or "")
+    if not m:
+        return None
+    return {"build": int(m.group(1)), "sha": m.group(2)}
+
+
+def build_record_from_dir(path):
+    """A saved build-guard log per run, for proving this arm without a token: <dir>/<run>.log.
+
+    The same shape as --ledger-dir: the file is a copy of what the run's build-guard job printed, and the check reads it
+    exactly as it reads the live log. It exists so the arm can be shown red on a pairing a run never had and green on
+    the harness-branch pairings the twelve entries carry, on a machine with no GITHUB_TOKEN.
+    """
+    def read(run):
+        p = os.path.join(path, "%s.log" % run)
+        if not os.path.exists(p):
+            raise BuildRecordUnavailable("no saved build-guard log for run %s in %s" % (run, path))
+        with open(p, encoding="utf-8", errors="replace") as f:
+            rec = parse_build_line(f.read())
+        if rec is None:
+            raise BuildRecordUnavailable("the saved log of run %s carries no 'build guard: build run <id> is <sha>' "
+                                         "line, so the APK it tested is not recorded" % run)
+        rec["job"] = None
+        return rec
+    return read
+
+
 def ledger_from_dir(path, script):
     """The same reading from a results.md on disk, for a host with no network. NOT bound to a run id."""
     for cand in (os.path.join(path, "%s.md" % script), os.path.join(path, "results-%s.md" % script),
@@ -523,11 +633,13 @@ def fmt_rows(r):
 
 
 def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, product_at=None,
-          legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None, ledger_at=None, ids_at=None, today=None):
+          legacy=LEGACY_GATE_BASIS, digest_at=None, sources_at=None, ledger_at=None, ids_at=None, today=None,
+          build_at=None):
     at_commit = at_commit or hash_at_commit
     digest_at = digest_at or row_ids_at_commit
     sources_at = sources_at or sources_at_commit
     ledger_at = ledger_at or github_ledger
+    build_at = build_at or github_build_record
     ids_at = ids_at or declared_ids_at_commit
     today = today or datetime.date.today().isoformat()
     scripts = gate_scripts(workflow)
@@ -744,6 +856,22 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if pt and ran_tree and str(pt) != ran_tree:
             problems.append("%s records product tree %s but app/ at run_commit %s is %s: the row was measured against "
                             "different product bytes" % (s, str(pt)[:12], str(commit)[:12], ran_tree[:12]))
+        # THE APK THE ENTRY NAMES HAS TO BE THE ONE THE RUN RECORDED. Every other field is compared with the tree or
+        # with the run's artifact; build_run was taken on trust, so an entry could name the build of the commit the
+        # run was about while the run had installed a build of another product commit, and stay green. The run records
+        # it itself, so the entry is compared with that record rather than believed.
+        if e.get("build_run") and e.get("passing_run"):
+            try:
+                rec = build_at(e.get("passing_run"))
+            except BuildRecordUnavailable as ex:
+                problems.append("%s cites run %s and the build that run tested cannot be read (%s): an entry that "
+                                "cannot say which APK it was measured against is not evidence"
+                                % (s, e.get("passing_run"), ex))
+            else:
+                if int(rec.get("build") or 0) != int(e.get("build_run")):
+                    problems.append("%s records build_run %s, but run %s recorded that it tested build %s: the entry "
+                                    "names an APK the run never touched"
+                                    % (s, e.get("build_run"), e.get("passing_run"), rec.get("build")))
         # WHAT ACTUALLY RAN IS THE SCRIPT AND EVERYTHING IT SOURCES. The list is the claim; the hash over it is what the
         # check can compare, and it is compared against the closure at run_commit so a later tree cannot satisfy it.
         for line, interp, raw, why in (interpreter_gaps_at_commit(commit, s) if commit else []):
@@ -884,13 +1012,25 @@ def self_test():
                "2": {**LEDGER, "pass": 2},
                "3": {**LEDGER, "pass": 2, "fail": 1, "fail_ids": ["A2"]},
                "4": {**LEDGER, "pass": 2, "no_signal": 1, "no_signal_ids": ["A1"]},
-               "5": {**LEDGER, "pass": 2, "invalid": 1, "invalid_ids": ["A2"]}}
+               "5": {**LEDGER, "pass": 2, "invalid": 1, "invalid_ids": ["A2"]},
+               "6": LEDGER, "9": LEDGER}
 
     def ledger_at(run, script):
         k = str(run)
         if k not in LEDGERS:
             raise LedgerUnavailable("run %s carries no results artifact in this self-test" % k)
         return {key: (list(v) if isinstance(v, list) else v) for key, v in LEDGERS[k].items()}
+
+    # THE BUILD EACH RUN RECORDED IT TESTED. Run 1 recorded build 2, the build every fixture entry names; run 6
+    # recorded build 7, so an entry citing run 6 with build_run 2 names an APK that run never touched; run 9 has a
+    # clean ledger and no build record at all, which is a refusal and not a pass.
+    BUILDS = {"1": 2, "4": 2, "6": 7}
+
+    def build_at(run):
+        k = str(run)
+        if k not in BUILDS:
+            raise BuildRecordUnavailable("run %s recorded no build in this self-test" % k)
+        return {"build": BUILDS[k], "sha": "f" * 40, "job": 1}
 
     def gap_ids_at(commit, script):
         return ["A1", "A2"]
@@ -1064,12 +1204,20 @@ def self_test():
          write("srcwrong.json", [entry("a_rows.sh", sources=[{"path": "tools/qa/a_rows.sh", "blob": "f" * 40}],
                                        sources_sha256=sources_hash([("tools/qa/a_rows.sh", "f" * 40)])),
                                  entry("b_rows.sh")]), {}, 1),
+        # THE APK THE ENTRY NAMES IS THE ONE THE RUN RECORDED. Run 6 recorded build 7: an entry naming build 2 over run
+        # 6 is the pairing that would have checked green before this arm existed, and run 9 recorded nothing at all.
+        ("build the run did not test", write("buildwrong.json", [entry("a_rows.sh", passing_run=6, build_run=2),
+                                                                 entry("b_rows.sh")]), {}, 1),
+        ("build the run did test", write("buildright.json", [entry("a_rows.sh", passing_run=6, build_run=7),
+                                                             entry("b_rows.sh")]), {}, 0),
+        ("no build record", write("buildnone.json", [entry("a_rows.sh", passing_run=9, build_run=2),
+                                                     entry("b_rows.sh")]), {}, 1),
     ]
     # Cases where exactly one of the two gate scripts is the accused one, so the header must say 1 of 2 and not 2 of 2.
     ACCUSED_ONE_OF_TWO = frozenset([
         "one missing", "script changed since", "file changed since the pass", "run commit lacks the script",
         "row not PASS", "hash is not the run's", "no product tree", "product is not the run's",
-        "product tree not a hash", "pass not traced",
+        "product tree not a hash", "pass not traced", "build the run did not test", "no build record",
     ])
     fails = 0
     import io
@@ -1077,6 +1225,7 @@ def self_test():
         buf = io.StringIO()
         got = check(wf, path, scripts_dir=sd, out=buf, at_commit=at_commit, digest_at=digest_at,
                     product_at=product_at, sources_at=sources_at, ledger_at=ledger_at, ids_at=gap_ids_at,
+                    build_at=build_at,
                     today=kw.get("today", "2026-12-11"), legacy=kw.get("legacy", LEGACY_GATE_BASIS))
         ok = got == want
         # THE HEADER IS PART OF THE VERDICT. A green header over a red list is what this check did until 2026-12-10:
@@ -1137,6 +1286,9 @@ def main(argv):
     ap.add_argument("--ledger-dir", default=None,
                     help="read results.md files from this directory instead of the run's artifact: offline, and not "
                          "bound to a run id")
+    ap.add_argument("--build-log-dir", default=None,
+                    help="read one saved build-guard log per run (<dir>/<run>.log) instead of the live job log: offline, "
+                         "so the build arm can be proved without a token")
     ap.add_argument("--print-ledger", nargs=2, metavar=("RUN", "SCRIPT"),
                     help="print the rows summary one run's results artifact holds; the entry derives this itself, so "
                          "this is for reading, and for an entry that already carries a block to compare against")
@@ -1177,7 +1329,12 @@ def main(argv):
         fetcher = (lambda run, script: ledger_from_dir(a.ledger_dir, script))
     else:
         fetcher = (lambda run, script: github_ledger(run, script, repo=a.repo))
-    return check(a.workflow, a.file, a.scripts, ledger_at=fetcher)
+    if a.build_log_dir:
+        print("gate entry: reading build-guard logs from %s, one file per run" % a.build_log_dir)
+        build_at = build_record_from_dir(a.build_log_dir)
+    else:
+        build_at = None
+    return check(a.workflow, a.file, a.scripts, ledger_at=fetcher, build_at=build_at)
 
 
 if __name__ == "__main__":
