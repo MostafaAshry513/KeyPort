@@ -606,7 +606,21 @@ fi
 # fresh() start after earlier rows comes up holding their text, and this row's own precondition counts the words
 # 'alpha' and 'beta' - words a restored buffer can already contain, which would let the row judge a jump into text it
 # did not type. Ctrl+A then delete makes the buffer empty; the read after it is what the precondition below counts.
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; ctrl a; adb shell input keyevent 67; sleep 1
+# THE TAB IS ESTABLISHED BEFORE THE ROW TYPES, AND ONE Ctrl+N IS NOT ENOUGH ON THIS IMAGE. Run 48713806938 read
+# tabs=[] here with editor_lines=3, alpha=2 and 'Ln 3, Col 6' - the row's own three typed lines, in a view with no tab
+# strip entry - and the guard below then refused to judge Ctrl+G on it. So the tab is asked for up to three times and the
+# answer is recorded, rather than one attempt being assumed to have taken.
+fresh; ctrl n; sleep 1
+F4TABSET="no tab after 0 Ctrl+N attempt(s)"
+for _tn in 1 2 3; do
+  adb shell input tap 400 600; sleep 1
+  texts s06tab >/dev/null
+  _strip=$(grep -c 'untitled\|Untitled' "$OUT/s06tab.xml" 2>/dev/null); _strip=${_strip:-0}
+  if [ "$_strip" -ge 1 ]; then F4TABSET="tab present after Ctrl+N attempt $_tn"; break; fi
+  F4TABSET="no tab after $_tn Ctrl+N attempt(s)"
+  ctrl n; sleep 1
+done
+sleep 1; ctrl a; adb shell input keyevent 67; sleep 1
 texts s06pre0 >/dev/null; BG0=$(editor_text s06pre0)
 txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
 # THE ROW PROVES THE BUFFER IS THERE BEFORE IT JUDGES A JUMP INTO IT. On ebbd068 (run 48139789303) this row read
@@ -658,12 +672,16 @@ PYX
   # own document (the Ctrl+N above), so an empty strip below is the editor refusing to make one, not the fixture starting
   # without one: the twin F04-GOTO-TAB, which opened a tab with Ctrl+N and passed in the same runs, is the evidence that
   # the feature works and the state was the problem.
-  if [ "$F4PTABS" = "tabs=[]" ]; then
-    resn F04-GOTO "Ctrl+G jumps to line 2" "the tab strip was empty before the jump ($F4P), so the editor held no document: the words in the dump are a doc-less view's leftovers and Ctrl+G had nothing to jump inside; F04-GOTO-TAB opens a tab with Ctrl+N and judged the same question in this run: $F4EV"
-  elif [ -n "$F4DIFF" ]; then
+  # AN EMPTY STRIP IS A READING OF THE STRIP, NOT OF THE DOCUMENT. This branch used to refuse the row on tabs=[] alone.
+  # Run 48713806938 is what that cost: the strip was empty and the buffer held the row's own three typed lines at
+  # 'Ln 3, Col 6', and the row refused to judge a Ctrl+G it had set up itself - while its sibling F04-GOTO-TAB read
+  # tabs=[] in the same run and got a real jump, Ln 5, Col 6 -> Ln 2, Col 1. The words are the document here: the row
+  # cleared the buffer before typing (BG0 empty above) and then counted its own two 'alpha's, so what is in s06pre is
+  # this row's typing and not a leftover. The strip goes into the evidence instead of deciding the verdict.
+  if [ -n "$F4DIFF" ]; then
     resn F04-GOTO "Ctrl+G jumps to line 2" "a different tab was in front after Ctrl+F, the query or Esc than in s06pre (tab strips differ), so the jump was not tried on the buffer the row typed into: $F4EV"
   else
-    ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$F4EV"
+    ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$F4EV; strip: $F4TABSET"
   fi
 fi
 
@@ -983,7 +1001,11 @@ ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa
 ctrl 2; sleep 2; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
 ctrl 1; sleep 2; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
 res R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" $([ -n "$S40" ] && [ "$S40" != 'Ln 1, Col 5' ] && echo 1 || echo 0) "status after typing aa: $S40 (changed from Col 5 = typing reached an editor; see 40-notap.png)"
-res R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40; v0.28.5 screenshot showed aabbccbase = caret jumps to column 1 on split (product)"
+# WHAT AN OLDER BUILD DID IS HISTORY, NOT EVIDENCE. This cell used to end "v0.28.5 screenshot showed aabbccbase = caret
+# jumps to column 1 on split (product)" - a note about a version the run never touched, in the evidence field of a row
+# that passed at Col 7. On a later reader that reads as a product defect the current build does not have, which is the
+# same defect as a cell that names no artifact: it says something the run did not measure. The history lives here.
+res R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40 after the typing reached the editor, which is the end of the typed text"
 res R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "bb nodes: $T2"
 res R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" $([ "$T3" -gt 0 ] && echo 1 || echo 0) "cc nodes: $T3"
 ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)
