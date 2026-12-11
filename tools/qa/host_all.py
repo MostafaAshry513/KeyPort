@@ -217,6 +217,9 @@ CHECKS = [
     ('one anr reader', bash(
         'python3 tools/qa/anr_reader_check.py --self-test\n'
         'python3 tools/qa/anr_reader_check.py --scripts tools/qa'), {}),
+    ('every fresh() has one definition', bash(
+        'python3 tools/qa/fresh_def_lint.py --self-test\n'
+        'python3 tools/qa/fresh_def_lint.py'), {}),
     ('palette chords have a receiver', bash(
         'python3 tools/qa/palette_chord_check.py --self-test\n'
         'python3 tools/qa/palette_chord_check.py'), {}),
