@@ -21,6 +21,12 @@ WHAT IT DOES
   way). A *_selftest.sh with no switch is a finding: it has no case that can be flipped, which is the constraint that
   keeps a new harness from joining untested.
 
+A SWITCH IS NOT A CASE
+  A comparison that turns on sabotage or violation mode is control, not expectation: flipping it proves the switch works,
+  not that a case can fail. ledger_collect.py's `os.environ.get('SABOTAGE') == '1'` put the subject into its own sabotage
+  mode, where printing failures and exiting 0 is the required behaviour, and this harness read that as a dead case. Those
+  comparisons are skipped by name.
+
 WHAT IT IS NOT
   Not a coverage tool and not a proof that the cases are the right ones. It answers one question: would this file tell
   you if the thing it tests broke.
@@ -315,10 +321,107 @@ exit 0
     return 1 if bad else 0
 
 
+
+
+def flips_in(src, fname):
+    """Every invertible single comparison inside one named function of a module."""
+    import ast as _ast
+    try:
+        tree = _ast.parse(src)
+    except SyntaxError:
+        return []
+    fn = next((n for n in tree.body if isinstance(n, _ast.FunctionDef) and n.name == fname), None)
+    if fn is None:
+        return []
+    out = []
+    inv = {'Eq': '!=', 'NotEq': '==', 'Lt': '>=', 'Gt': '<=', 'LtE': '>', 'GtE': '<', 'Is': 'is not', 'IsNot': 'is'}
+    cur = {'Eq': '==', 'NotEq': '!=', 'Lt': '<', 'Gt': '>', 'LtE': '<=', 'GtE': '>=', 'Is': 'is', 'IsNot': 'is not'}
+    for node in _ast.walk(fn):
+        if not isinstance(node, _ast.Compare) or len(node.ops) != 1:
+            continue
+        kind = type(node.ops[0]).__name__
+        if kind not in inv:
+            continue
+        seg = _ast.get_source_segment(src, node)
+        if not seg or 'SABOTAGE' in seg or 'VIOLATION' in seg:
+            continue
+        pat = re.compile(r'(?<![\w=!<>])%s(?![\w=])' % re.escape(cur[kind])) if cur[kind].isalpha() \
+            else re.compile(re.escape(cur[kind]))
+        m = pat.search(seg)
+        if not m:
+            continue
+        lines = src.splitlines(keepends=True)
+        start = sum(len(l) for l in lines[:node.lineno - 1]) + node.col_offset
+        out.append((node.lineno, seg.strip()[:70],
+                    src[:start] + seg[:m.start()] + inv[kind] + seg[m.end():] + src[start + len(seg):]))
+    return out
+
+
+def check_helper(kind, path):
+    """Break the subject's DECLARED helper and require the subject to red.
+
+    The per-case rule proves a case can fail; this proves the fixture is looking at the thing it claims. The target comes
+    from helper_targets.py and is never inferred: a guess mutates the wrong function and the operator becomes ceremony. A
+    subject with no declaration is a finding.
+    """
+    import helper_targets
+    name = os.path.basename(path)
+    decl = helper_targets.TARGETS.get(name)
+    if not decl:
+        return False, 'declares no target in helper_targets.py: this fixture has not said what it is looking at', None
+    target = decl[0]
+    if kind == 'python':
+        src = open(path, errors='replace').read()
+        cands = [c for c in flips_in(src, target)]
+        if not cands:
+            return False, 'no invertible comparison inside the declared helper %s()' % target, None
+        stem = os.path.basename(path)[:-3]
+        mut = os.path.join(QA, '_hmut_%s.py' % stem)
+        try:
+            for line, seg, mutated in cands:
+                with open(mut, 'w') as f:
+                    f.write(mutated)
+                landed = open(mut, errors='replace').read()
+                if landed != mutated:
+                    return False, 'the mutated copy on disk is not what was written (line %d)' % line, None
+                rc2, _ = run(py_command(mut))
+                if rc2 != 0:
+                    before = src.splitlines()[line - 1].strip()
+                    after = landed.splitlines()[line - 1].strip()
+                    return True, '', '%s(): line %d %s -> %s' % (target, line, before[:60], after[:60])
+            return False, ('breaking %s() at any of %d site(s) left the subject green: the fixture is not reading what it '
+                           'claims' % (target, len(cands))), None
+        finally:
+            if os.path.exists(mut):
+                os.remove(mut)
+    # shell: mutate the sourced file, run the subject, restore
+    target_path = os.path.join(QA, target)
+    if not os.path.exists(target_path):
+        return False, 'declares %s, which is not on the tree' % target, None
+    original = open(target_path, errors='replace').read()
+    try:
+        for m in re.finditer(r'(==|!=| -eq | -ne )', original):
+            new = {'==': '!=', '!=': '==', ' -eq ': ' -ne ', ' -ne ': ' -eq '}[m.group(1)]
+            mutated = original[:m.start()] + new + original[m.end():]
+            with open(target_path, 'w') as f:
+                f.write(mutated)
+            if open(target_path, errors='replace').read() != mutated:
+                return False, 'the mutation did not land on disk in %s' % target, None
+            rc2, _ = run(['bash', path])
+            if rc2 != 0:
+                line = original[:m.start()].count('\n') + 1
+                return True, '', '%s: line %d %s -> %s' % (target, line, m.group(1).strip(), new.strip())
+        return False, ('breaking %s left the subject green at every comparison in it: the fixture is not reading what it '
+                       'claims' % target), None
+    finally:
+        with open(target_path, 'w') as f:
+            f.write(original)
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
     subs = subjects()
+    helper_mode = '--helper' in argv
     if '--kind' in argv:
         want_kind = argv[argv.index('--kind') + 1]
         subs = [s for s in subs if s[0] == want_kind]
@@ -331,13 +434,18 @@ def main(argv):
     bad = 0
     for kind, path in subs:
         name = os.path.basename(path)
-        ok, why, case = check_python(path) if kind == 'python' else check_shell(path)
+        if helper_mode:
+            ok, why, case = check_helper(kind, path)
+        else:
+            ok, why, case = check_python(path) if kind == 'python' else check_shell(path)
         if ok:
             print('  flipped  %-34s %s' % (name, case))
         else:
             bad += 1
             print('  NO FLIP  %-34s %s' % (name, why))
-    print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail' % (len(subs), len(subs) - bad, bad))
+    what = 'helper(s) broken' if helper_mode else 'flipped'
+    print('mutation harness: %d subject(s), %d %s, %d could not be made to fail'
+          % (len(subs), len(subs) - bad, what, bad))
     return 1 if bad else 0
 
 
