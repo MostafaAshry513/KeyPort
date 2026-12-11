@@ -154,6 +154,37 @@ jobs:
           python3 tools/qa/host_all.py --self-test
           python3 tools/qa/host_all.py
 
+  # TWO CHECKS THAT GUARD THE SUITE ITSELF, AND THEY ARE JOBS SO THE VERDICT NAMES THEM. Both run inside host_all.py as
+  # well; that makes them part of host-checks:ok, which is one token for fifty-five checks. A self-test that cannot fail, or
+  # a reader that silently picks one of two files, is a defect in the instrument rather than in the app, and when one of
+  # them is red the reader should be able to see which without opening a log. Cheap and device-free, so they run beside the
+  # rows matrix rather than after it.
+  self-tests-can-fail:
+    needs: [gate-entry]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Every self-test can be made to fail
+        run: |
+          python3 tools/qa/mutation_harness.py --self-test
+          python3 tools/qa/mutation_harness.py
+
+  one-candidate-or-refusal:
+    needs: [gate-entry]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A reader that picks one file refuses when there are more than one
+        run: |
+          python3 tools/qa/first_of_many_check.py --self-test
+          python3 tools/qa/first_of_many_check.py --scripts tools/qa
+
   rows:
     needs: [gate-entry, build-guard]
     strategy:
@@ -382,7 +413,7 @@ jobs:
           if-no-files-found: warn
 
   aggregate:
-    needs: [build-guard, rows, apk-static, host-checks]
+    needs: [build-guard, rows, apk-static, host-checks, self-tests-can-fail, one-candidate-or-refusal]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -396,6 +427,8 @@ jobs:
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
           HOST: ${{ needs.host-checks.result }}
+          SELFTEST: ${{ needs.self-tests-can-fail.result }}
+          CANDIDATE: ${{ needs.one-candidate-or-refusal.result }}
         run: |
           EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh caret_rows.sh apk-static"
           out=aggregate.md; BAD=0
@@ -519,6 +552,17 @@ jobs:
             success) POPSUM="$POPSUM host-checks:ok" ;;
             "") POPSUM="$POPSUM host-checks:missing"; BAD=1; printf '\nHOST-CHECKS: the host-checks job reported nothing at all - it did not run, or the aggregate no longer needs it. A job in the graph is not a job that decides, and silence is not a pass.\n\n' >> $out ;;
             *) POPSUM="$POPSUM host-checks:failed"; BAD=1; printf '\nHOST-CHECKS: %s - the 49 text-side checks did not pass on this tree; the rows above can all be OK and the gate is still red\n\n' "$HOST" >> $out ;;
+          esac
+          # THE INSTRUMENT'S OWN TWO VERDICTS, each its own token so a red says which one. A suite whose self-tests cannot
+          # fail, or a reader that picks one of two files without saying so, produces green tables nobody can trust - and
+          # both are invisible in a row table, which is why they are jobs rather than comments.
+          case "${SELFTEST:-}" in
+            success) POPSUM="$POPSUM self-tests-can-fail:ok" ;;
+            *) POPSUM="$POPSUM self-tests-can-fail:failed"; BAD=1; printf '\nSELF-TESTS-CAN-FAIL: %s - at least one harness in this tree cannot be made to fail, so its green means nothing\n\n' "${SELFTEST:-missing}" >> $out ;;
+          esac
+          case "${CANDIDATE:-}" in
+            success) POPSUM="$POPSUM one-candidate-or-refusal:ok" ;;
+            *) POPSUM="$POPSUM one-candidate-or-refusal:failed"; BAD=1; printf '\nONE-CANDIDATE-OR-REFUSAL: %s - a reader in this tree picks one of several candidates without refusing, so a row may be measuring a file nobody chose\n\n' "${CANDIDATE:-missing}" >> $out ;;
           esac
           printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above. The MANUAL column counts a NO-SIGNAL row as well - resn() writes one as MANUAL and puts "NO-SIGNAL: " at the front of its evidence, so that row is counted in both that column and the NO-SIGNAL one - and an entry that counts manual and no_signal separately adds up to this MANUAL column, not to the one beside it.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
