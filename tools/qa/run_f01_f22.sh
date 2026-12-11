@@ -384,6 +384,21 @@ anr_resume() { # resume the app if a control froze it; prints "resumed state=<s>
   echo "resumed state=$st"
   return 0
 }
+anr_unstick() { # a previous run that died can leave the app stopped; resume it and verify, or say why not
+  # A SIGKILL OF THE SCRIPT BYPASSES THE TRAP THAT RESUMES THE APP, so a row can start with the app still in state T and every
+  # measurement after it would be of a process that is not running its own code. A stopped app at row start can only have come
+  # from a run that died, so resuming it is never wrong - and it makes the failure self-healing instead of one lost artifact.
+  local pid st
+  pid=$(anr_pid); [ -n "$pid" ] || { echo "no app on the device"; return 1; }
+  st=$(adb shell cat "/proc/$pid/stat" 2>/dev/null | tr -d '\r' | awk '{print $3}')
+  [ -n "$st" ] || { echo "the app's /proc/$pid/stat could not be read, so whether it is stopped is not known"; return 1; }
+  [ "$st" = T ] || { echo "not stopped state=$st"; return 0; }
+  adb shell kill -CONT "$pid" >/dev/null 2>&1 || true
+  st=$(adb shell cat "/proc/$pid/stat" 2>/dev/null | tr -d '\r' | awk '{print $3}')
+  if [ -z "$st" ] || [ "$st" = T ]; then echo "pid $pid was found in state T at row start and SIGCONT did not take it out of T"; return 1; fi
+  echo "resumed a stopped pid $pid at row start, now state=$st"
+  return 0
+}
 anr_ctl_wait_ms() { # freeze the app for 3000ms, dispatch the same key into it: "none", "nofreeze", or how long the call took
   local pid t0 t1 kp
   pid=$(anr_pid); [ -n "$pid" ] || { echo none; return; }
@@ -441,9 +456,15 @@ PYB
 anr_induce_row() {
   local BUDGET=5000 HALF=2500 idle ctl ctlx lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
-  local APID stallpid stalln forpid forms forname stalls foreign pt mark mark2 w rs
+  local APID stallpid stalln forpid forms forname stalls foreign pt mark mark2 w rs un UNNOTE=""
   dump_last_consume; SAF_REASON=""; SAF12=""
   APID=$(anr_pid)
+  un=$(anr_unstick)
+  case "$un" in
+    "not stopped"*) UNNOTE="" ;;
+    "resumed"*) UNNOTE="; the app was found stopped at row start (state T, left by an earlier run that died) and was resumed before the measurement ($un)" ;;
+    *) UNNOTE="; the app's state at row start could not be verified ($un)" ;;
+  esac
   idle=$(anr_key_wait_ms 20); ctl=$(anr_ctl_wait_ms)
   if [ "$idle" = none ] || [ "$ctl" = none ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "there was no app on the device to dispatch a key into, so the instrument this row measures with could not run (idle floor $idle, SIGSTOP control $ctl) and this row has no reading of the hang"
@@ -534,13 +555,13 @@ PYX
     rd=$(python3 "${ANR_TRACE_READER:-$(dirname "$0")/anr_trace_read.py}" --dir "$OUT/anr-capture" --pkg "$PKG" 2>&1); rc=$?
   fi
   if [ -n "$timedout" ]; then
-    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms the same call costs on an idle app, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, and the framework raised its own 'Input dispatching timed out' line in the 8s behind it; the instrument's ceiling in this run was a key dispatched into the app frozen for 3000ms, which waited ${ctlx}ms past the idle floor on pid ${APID}, after which the app read $rs; $stalls$foreign; trace: $rd; $limits"
+    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms the same call costs on an idle app, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, and the framework raised its own 'Input dispatching timed out' line in the 8s behind it; the instrument's ceiling in this run was a key dispatched into the app frozen for 3000ms, which waited ${ctlx}ms past the idle floor on pid ${APID}, after which the app read $rs; $stalls$foreign$UNNOTE; trace: $rd; $limits"
   elif [ "$best" -ge "$HALF" ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms idle floor, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; $stalls$foreign; trace: $rd"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms idle floor, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; $stalls$foreign$UNNOTE; trace: $rd"
   elif [ "$rung" = 0 ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung could put a document on screen to load, so no key was dispatched behind anything:${noopen} the instrument itself was proved in this run (idle floor ${idle}ms, and a 3000ms freeze read ${ctlx}ms past it), so this is a result about the fixture and not a reading about the app"
   else
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key waited behind it was ${best}ms past the ${idle}ms idle floor${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; the rungs were $R1, $R2 and $R3; $stalls$foreign"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key waited behind it was ${best}ms past the ${idle}ms idle floor${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; the rungs were $R1, $R2 and $R3; $stalls$foreign$UNNOTE"
   fi
 }
 
