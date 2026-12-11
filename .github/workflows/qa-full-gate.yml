@@ -125,6 +125,29 @@ jobs:
           python3 tools/qa/build_guard.py --ref-sha "${{ inputs.product_sha || github.sha }}" --build-run "${{ inputs.build_run_id }}" \
             --build-name "$BUILD_NAME" --build-sha "$BUILD_SHA" --build-branch "$BUILD_BRANCH"
 
+  # THE SUITE THAT DECIDES TEXT-SIDE FACTS, INSIDE THE GRAPH THAT DECIDES THE GATE. host_all.py's 49 checks lived
+  # only in qa-host.yml, which runs on push and pull_request, so a workflow_dispatch gate never ran them: on
+  # 2026-12-11 the push run was red on 21c7c50e over the emitter arity while the gate on the same sha was green,
+  # and eleven green tables that night had certified a subset. This job is device-free and cheap - text, fixtures
+  # and a screencap decoder - so it runs beside the rows matrix rather than after it. The aggregate reads its
+  # result and reds on anything but success; being in the graph is not the same as deciding, and the difference
+  # is the whole defect this closes.
+  host-checks:
+    needs: [gate-entry]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # FULL HISTORY, because gate_entry_check resolves run_commit with `git show <commit>:tools/qa/<script>`.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The host suite, the same 49 checks the push runs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 tools/qa/host_all.py --self-test
+          python3 tools/qa/host_all.py
+
   rows:
     needs: [gate-entry, build-guard]
     strategy:
@@ -353,7 +376,7 @@ jobs:
           if-no-files-found: warn
 
   aggregate:
-    needs: [build-guard, rows, apk-static]
+    needs: [build-guard, rows, apk-static, host-checks]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -366,6 +389,7 @@ jobs:
       - name: Aggregate (expected job list is pinned, never discovered)
         env:
           BUILD_RUN: ${{ inputs.build_run_id }}
+          HOST: ${{ needs.host-checks.result }}
         run: |
           EXPECTED="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh caret_rows.sh apk-static"
           out=aggregate.md; BAD=0
@@ -482,6 +506,14 @@ jobs:
           # wrote 2 rows of its 41 cannot be green here either.
           cat /tmp/pop-detail.md >> $out
           [ "$POPBAD" = 0 ] || BAD=1
+          # A JOB IN THE GRAPH IS NOT A JOB THAT DECIDES. host_all.py reds on a text-side defect that no row can
+          # see, and a gate whose conclusion ignored it would print a green table over a red suite - the same shape
+          # as the member the aggregate never read. Its result goes into the same verdict as the members.
+          case "${HOST:-}" in
+            success) POPSUM="$POPSUM host-checks:ok" ;;
+            "") POPSUM="$POPSUM host-checks:missing"; BAD=1; printf '\nHOST-CHECKS: the host-checks job reported nothing at all - it did not run, or the aggregate no longer needs it. A job in the graph is not a job that decides, and silence is not a pass.\n\n' >> $out ;;
+            *) POPSUM="$POPSUM host-checks:failed"; BAD=1; printf '\nHOST-CHECKS: %s - the 49 text-side checks did not pass on this tree; the rows above can all be OK and the gate is still red\n\n' "$HOST" >> $out ;;
+          esac
           printf '\nW14-REGRESSION: %s. Every pinned job carries every row its script declares (nested population:%s). MANUAL and NO-SIGNAL rows never roll up to PASS; they are listed per job above. The MANUAL column counts a NO-SIGNAL row as well - resn() writes one as MANUAL and puts "NO-SIGNAL: " at the front of its evidence, so that row is counted in both that column and the NO-SIGNAL one - and an entry that counts manual and no_signal separately adds up to this MANUAL column, not to the one beside it.\n' "$([ $BAD = 0 ] && echo 'every pinned job present, same build, zero FAIL' || echo FAIL)" "$POPSUM" >> $out
           cat $out; cat $out >> "$GITHUB_STEP_SUMMARY"
           [ $BAD = 0 ]
