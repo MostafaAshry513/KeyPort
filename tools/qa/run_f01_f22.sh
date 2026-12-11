@@ -363,16 +363,24 @@ print('none' if mx is None else int(mx))
 PYB
 }
 anr_induce_row() {
-  local BUDGET=5000 HALF=2500 mark block best=0 bestrung="" rung=0 timedout="" w rd rc limits noframes="" readrungs=0
+  local BUDGET=5000 HALF=2500 mark block best=0 bestrung="" rung=0 timedout="" w rd rc limits noframes="" readrungs=0 noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
   dump_last_consume; SAF_REASON=""; SAF12=""
   mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
-  if saf_open big12.txt 4; then
+  if saf_open big12.txt 4; then doc12=1
     alt z; sleep 4; block=$(anr_block_ms "$mark"); rung=1
     if [ "$block" = none ]; then noframes="$noframes rung 1 ($R1) produced no frame statistics in its window, so it could not be read;"
     else readrungs=$((readrungs+1)); [ "$block" -gt "$best" ] && { best=$block; bestrung=$R1; }; fi
+  else
+    # A PICKER THAT NEVER OPENED IS NOT A DOCUMENT THAT LOGGED NO FRAMES. Both leave the rung without a reading, and they
+    # are different findings - one about the fixture, one about the app - so they are carried in separate lists and both
+    # appear in the cell. Without this the worst case read "no rung produced a frame reading at all:" followed by an
+    # empty list, and nothing in the artifact said the picker had failed three times.
+    noopen="$noopen rung 1 could not open big12.txt: ${SAF_REASON:-the picker recorded no reason};"
   fi
-  if [ "$best" -lt "$HALF" ]; then
+  if [ "$best" -lt "$HALF" ] && [ "$doc12" = 1 ]; then
+    # RUNG 2 ROTATES THE DOCUMENT RUNG 1 OPENED, so it runs only when that document is on screen. Rotating a screen with no
+    # document on it would read the frames of something else and report them as this document's reflow.
     mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
     adb shell settings put system user_rotation 1 >/dev/null 2>&1; sleep 3
     adb shell settings put system user_rotation 0 >/dev/null 2>&1; sleep 3
@@ -380,13 +388,17 @@ anr_induce_row() {
     if [ "$block" = none ]; then noframes="$noframes rung 2 ($R2) produced no frame statistics in its window, so it could not be read;"
     else readrungs=$((readrungs+1)); [ "$block" -gt "$best" ] && { best=$block; bestrung=$R2; }; fi
   fi
+  if [ "$best" -lt "$HALF" ] && [ "$doc12" = 0 ]; then
+    noopen="$noopen rung 2 was not run because rung 1's document was never on screen to rotate;"
+  fi
   if [ "$best" -lt "$HALF" ]; then
     python3 - <<'PYX'
 open('/tmp/big24.txt','w').write(''.join('line of text %d abcdefghijklmnopqrstuvwxyz\n' % i for i in range(800000)))
 PYX
     adb push /tmp/big24.txt /sdcard/Download/big24.txt >/dev/null 2>&1
     mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
-    if saf_open big24.txt 6; then alt z; sleep 6; fi
+    if saf_open big24.txt 6; then alt z; sleep 6
+    else noopen="$noopen rung 3 could not open big24.txt: ${SAF_REASON:-the picker recorded no reason};"; fi
     block=$(anr_block_ms "$mark"); rung=3
     if [ "$block" = none ]; then noframes="$noframes rung 3 ($R3) produced no frame statistics in its window, so it could not be read;"
     else readrungs=$((readrungs+1)); [ "$block" -gt "$best" ] && { best=$block; bestrung=$R3; }; fi
@@ -409,9 +421,9 @@ PYX
   elif [ "$best" -ge "$HALF" ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) blocked the main thread for ${best}ms, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a slow main thread and not an unresponsive one${noframes:+; and$noframes}; trace: $rd"
   elif [ "$readrungs" = 0 ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung produced a frame reading at all:$noframes the app's own frame statistics are the only per-frame maximum it logs, so this row could not measure a block on any rung and cannot say whether the ladder reached the ${HALF}ms bar that is half the ${BUDGET}ms dispatch budget; the rungs were $R1, $R2 and $R3"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung produced a frame reading at all:$noframes the app's own frame statistics are the only per-frame maximum it logs, so this row could not measure a block on any rung and cannot say whether the ladder reached the ${HALF}ms bar that is half the ${BUDGET}ms dispatch budget${noopen:+; and$noopen}; the rungs were $R1, $R2 and $R3"
   else
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "three rungs raised the load and the longest single block any of them produced was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noframes:+; and$noframes}; the rungs were $R1, $R2 and $R3"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "three rungs raised the load and the longest single block any of them produced was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noframes:+; and$noframes}${noopen:+; and$noopen}; the rungs were $R1, $R2 and $R3"
   fi
 }
 # The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
