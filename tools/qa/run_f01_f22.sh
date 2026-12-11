@@ -340,11 +340,14 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
 # THE LADDER raises the load rather than changing it, and the cell names the rung that qualified and the block it read.
 # Three rungs, the top being 24 MB plus a wrap toggle: if that cannot block the main thread for 2.5s the row says so and
 # reports NO-SIGNAL naming the best block it measured, which is a finding about this app and not a shrug.
-anr_block_ms() { # $1 = first logcat line to read; prints the longest single frame at or after it, 0 when there is none
+anr_block_ms() { # $1 = first logcat line to read; prints the longest single frame at or after it, or "none"
+  # "none" IS NOT ZERO. A window with no frame statistics is a window this row could not read, and printing 0 for it would
+  # make "I could not look" and "I looked and the block was small" the same answer - the distinction ANR-TRACE was rebuilt
+  # around this afternoon. The caller escalates on a number, and names a rung that produced none separately.
   python3 - "$OUT/logcat-full.txt" "${1:-0}" <<'PYB'
 import re, sys
 path, start = sys.argv[1], int(sys.argv[2] or 0)
-mx = 0.0
+mx = None
 try:
     with open(path, errors='replace') as f:
         for i, line in enumerate(f, 1):
@@ -352,27 +355,30 @@ try:
                 continue
             m = re.search(r'max=([0-9.]+)ms', line)
             if m:
-                mx = max(mx, float(m.group(1)))
+                v = float(m.group(1))
+                mx = v if mx is None else max(mx, v)
 except OSError:
     pass
-print(int(mx))
+print('none' if mx is None else int(mx))
 PYB
 }
 anr_induce_row() {
-  local BUDGET=5000 HALF=2500 mark block best=0 bestrung="" rung=0 timedout="" w rd rc limits
+  local BUDGET=5000 HALF=2500 mark block best=0 bestrung="" rung=0 timedout="" w rd rc limits noframes="" readrungs=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
   dump_last_consume; SAF_REASON=""; SAF12=""
   mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
   if saf_open big12.txt 4; then
     alt z; sleep 4; block=$(anr_block_ms "$mark"); rung=1
-    [ "$block" -gt "$best" ] && { best=$block; bestrung=$R1; }
+    if [ "$block" = none ]; then noframes="$noframes rung 1 ($R1) produced no frame statistics in its window, so it could not be read;"
+    else readrungs=$((readrungs+1)); [ "$block" -gt "$best" ] && { best=$block; bestrung=$R1; }; fi
   fi
   if [ "$best" -lt "$HALF" ]; then
     mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
     adb shell settings put system user_rotation 1 >/dev/null 2>&1; sleep 3
     adb shell settings put system user_rotation 0 >/dev/null 2>&1; sleep 3
     block=$(anr_block_ms "$mark"); rung=2
-    [ "$block" -gt "$best" ] && { best=$block; bestrung=$R2; }
+    if [ "$block" = none ]; then noframes="$noframes rung 2 ($R2) produced no frame statistics in its window, so it could not be read;"
+    else readrungs=$((readrungs+1)); [ "$block" -gt "$best" ] && { best=$block; bestrung=$R2; }; fi
   fi
   if [ "$best" -lt "$HALF" ]; then
     python3 - <<'PYX'
@@ -382,7 +388,8 @@ PYX
     mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
     if saf_open big24.txt 6; then alt z; sleep 6; fi
     block=$(anr_block_ms "$mark"); rung=3
-    [ "$block" -gt "$best" ] && { best=$block; bestrung=$R3; }
+    if [ "$block" = none ]; then noframes="$noframes rung 3 ($R3) produced no frame statistics in its window, so it could not be read;"
+    else readrungs=$((readrungs+1)); [ "$block" -gt "$best" ] && { best=$block; bestrung=$R3; }; fi
   fi
   adb shell settings put system user_rotation 0 >/dev/null 2>&1
   if [ "$best" -ge "$HALF" ]; then
@@ -400,9 +407,11 @@ PYX
   if [ -n "$timedout" ]; then
     res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) blocked the main thread for ${best}ms against the ${BUDGET}ms dispatch budget, half of which is ${HALF}ms; the keys dispatched behind that block raised the framework's own 'Input dispatching timed out' line; trace: $rd; $limits"
   elif [ "$best" -ge "$HALF" ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) blocked the main thread for ${best}ms, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a slow main thread and not an unresponsive one; trace: $rd"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) blocked the main thread for ${best}ms, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a slow main thread and not an unresponsive one${noframes:+; and$noframes}; trace: $rd"
+  elif [ "$readrungs" = 0 ]; then
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung produced a frame reading at all:$noframes the app's own frame statistics are the only per-frame maximum it logs, so this row could not measure a block on any rung and cannot say whether the ladder reached the ${HALF}ms bar that is half the ${BUDGET}ms dispatch budget; the rungs were $R1, $R2 and $R3"
   else
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "three rungs raised the load and the longest single block any of them produced was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang; the rungs were $R1, $R2 and $R3"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "three rungs raised the load and the longest single block any of them produced was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noframes:+; and$noframes}; the rungs were $R1, $R2 and $R3"
   fi
 }
 # The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
