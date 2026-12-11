@@ -1,0 +1,9 @@
+# Flips that the per-case rule flags and a read cleared: the comparison sits in a printed label, a log line, or somewhere
+# the subject's verdict does not read, so flipping it changes what the file SAYS and not what it decides.
+#
+# An entry is a line number and a reason. The check reds on a suspect that is not listed and on a listed line that is no
+# longer a suspect, so this list can only shrink.
+manual_guard.py:241   The flip lands inside a print's label - 'ok' if 'SP10' in found else 'FAIL' - and the verdict is the
+                      next line, ok = ok and 'SP10' in found. Flipping the label makes the file print FAIL about a case
+                      that passed; it cannot change the case's outcome. Cosmetic, and the label should still be read as
+                      part of the evidence rather than as the check.

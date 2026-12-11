@@ -99,6 +99,12 @@ def flip_candidates(src):
     for node in ast.walk(fn):
         if not isinstance(node, ast.Compare) or len(node.ops) != 1:
             continue
+        seg0 = ast.get_source_segment(src, node) or ''
+        if 'SABOTAGE' in seg0 or 'VIOLATION' in seg0:
+            # A SWITCH IS NOT A CASE. Flipping `os.environ.get('SABOTAGE') == '1'` puts the subject into its own sabotage
+            # mode, where it is SUPPOSED to print failures and exit 0 - ledger_collect did exactly that, and the harness
+            # read it as a dead case. The switch is how the sabotage legs are driven, not a case of its own.
+            continue
         want = INVERT.get(type(node.ops[0]).__name__)
         if not want:
             continue
@@ -122,6 +128,24 @@ def flip_candidates(src):
 
 
 def check_python(path):
+    """Every case the subject declares must be able to fail ON ITS OWN, and a flip that changes nothing is not a case.
+
+    Flipping one case and requiring a non-zero exit is satisfiable by a subject with one live counter and seven dead ones:
+    row_population_check.py appended each (ok, label) to a list, incremented `failed` only for its last check, printed
+    "27 passed, 0 failed" over two lines reading FAIL and exited 0. One flip in that file did red it, so the old rule
+    passed it while seven of its cases were dead.
+
+    So each candidate comparison inside self_test is flipped ALONE and the subject must red for every one of them. Three
+    outcomes, and they are not the same finding:
+
+      red                  the case reaches the exit. Good.
+      silent               the flipped copy's output is identical to the baseline's: nothing consumed the comparison, so
+                           this is an equivalent mutation and not a case at all.
+      SUSPECT              the flipped copy prints a failure the baseline did not print and still exits 0. That is either a
+                           case whose verdict is not counted (row_population_check) or a comparison inside a printed
+                           label whose result nothing reads (manual_guard). A suspect blocks until it is fixed or read and
+                           recorded in mutation_cosmetics.txt with its reason.
+    """
     rc, out = run(py_command(path))
     if rc != 0:
         return False, 'baseline: the subject exits %d before any flip\n%s' % (rc, out.strip()[-600:]), None
@@ -129,21 +153,82 @@ def check_python(path):
     cands = flip_candidates(src)
     if not cands:
         return False, 'no comparison inside self_test to flip: this self-test cannot be made to fail', None
+    base_lines = set(out.splitlines())
     stem = os.path.basename(path)[:-3]
     mut = os.path.join(QA, '_mut_%s.py' % stem)
-    tried = []
+    suspects, silent, red = [], 0, []
     try:
-        for line, seg, mutated in cands[:40]:
+        for line, seg, mutated in cands:
             with open(mut, 'w') as f:
                 f.write(mutated)
+            # THE OPERATOR PROVES ITS OWN WORK. A flip that did not land on disk is a finding against this harness, not a
+            # green subject: a harness flip and a hand flip of the same line disagreed on ledger_collect, and the reason
+            # was a stale copy. The exact mutated line goes into the record so a reader can check the mutation, and the
+            # file is re-read to confirm the substitution is what is about to run.
+            landed = open(mut, errors='replace').read()
+            if landed != mutated:
+                return False, ('line %d: the mutated copy on disk is not what was written, so this subject was not '
+                               'measured: %s' % (line, seg)), None
+            before = src.splitlines()[line - 1].strip()
+            after = landed.splitlines()[line - 1].strip()
+            if before == after:
+                return False, ('line %d: the substitution did not change the line it names (%s), so the flip is a '
+                               'no-op and the subject was not measured' % (line, before)), None
             rc2, out2 = run(py_command(mut))
-            tried.append('line %d: %s -> %s' % (line, seg, 'red %d' % rc2 if rc2 else 'still 0'))
             if rc2 != 0:
-                return True, '', 'line %d: %s' % (line, seg)
+                red.append('line %d: %s -> %s' % (line, before[:60], after[:60]))
+                continue
+            new_lines = [l for l in out2.splitlines() if l not in base_lines
+                         and re.search(r'\bFAIL\b|\bWRONG\b|MISMATCH|\bnot ok\b', l)]
+            if new_lines:
+                suspects.append((line, seg, new_lines[0].strip()[:70]))
+            else:
+                silent += 1
     finally:
         if os.path.exists(mut):
             os.remove(mut)
-    return False, 'the flip changed nothing on any of %d candidate(s): %s' % (len(tried), '; '.join(tried[:4])), None
+    reviewed = reviewed_cosmetics(path)
+    open_suspects = [(l, s, o) for (l, s, o) in suspects if l not in reviewed]
+    # THE LIST ONLY SHRINKS: an entry that is no longer a suspect is a stale exemption, and a stale exemption is how a
+    # cosmetic list quietly becomes a place to put real findings.
+    stale = sorted(reviewed - {l for l, _s, _o in suspects})
+    if stale:
+        return False, ('%s lists line(s) %s as cosmetic, but they are no longer suspects: take the entry out'
+                       % (COSMETICS, ', '.join(str(x) for x in stale))), None
+    if open_suspects:
+        return False, ('%d of %d case(s) print a failure the baseline did not and still exit 0: %s'
+                       % (len(open_suspects), len(cands),
+                          '; '.join('line %d: %s' % (l, o) for l, s, o in open_suspects[:6]))), None
+    note = 'all %d case(s) red the subject' % len(red)
+    if red:
+        note += ' (%s)' % red[0]
+    if silent:
+        note += ', %d flipped with no observable change' % silent
+    if suspects:
+        note += ', %d read and recorded as cosmetic' % len(suspects)
+    return True, '', note
+
+
+
+COSMETICS = 'mutation_cosmetics.txt'
+
+
+def reviewed_cosmetics(path):
+    """Line numbers of flips already read and recorded as cosmetic, with their reason, for this file."""
+    root = os.path.dirname(QA)
+    p = os.path.join(QA, COSMETICS)
+    if not os.path.exists(p):
+        return set()
+    want = os.path.basename(path)
+    out = set()
+    for line in open(p, errors='replace'):
+        line = line.split('#')[0].strip()
+        m = re.match(r'^(\S+):(\d+)\b', line)      # "file.py:123   the reason, on the same line or the next one"
+        if not m:
+            continue
+        if os.path.basename(m.group(1)) == want:
+            out.add(int(m.group(2)))
+    return out
 
 
 def check_shell(path):
