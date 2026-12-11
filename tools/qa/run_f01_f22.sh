@@ -330,42 +330,41 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
 # row said so honestly and measured nothing about the hang. This row drives the condition instead: a document large enough
 # that a full reflow costs seconds, a forced reflow, and a key dispatched into the main thread while it is busy.
 #
-# THE INSTRUMENT IS THE INPUT CALL ITSELF, NOT A FRAME STATISTIC. `input keyevent` injects with WAIT_FOR_FINISH: it returns
-# when the app has finished handling the event, so the call's own duration is the dispatch wait - the quantity the defect is
-# made of, and the same five seconds the framework names in "Input dispatching timed out ... Waited 5000ms for KeyEvent". The
-# frame statistics this row used until run 48851744194 cannot carry that claim twice over. EGL_emulation app_time_stats
-# reports the gap between two presents, which a screen that simply stopped changing stretches with no thread blocked: the dump
-# ANR-SAMPLE pulled at 19:51:24.684 sits inside a 92157ms interval whose main thread was idle in __epoll_pwait. And the reader
-# took the maximum over EVERY pid in its window, so it reported SystemUI's 92157ms as this app's block while the app's own
-# longest gap in the same window was 909ms. A number that belongs to another process is worse than no number.
+# THE MEASUREMENT IS THE DEVICE'S CLOCK AND THE APP'S OWN KEY LOG, NOT THE DURATION OF AN ADB CALL. Two instruments were tried
+# and both were wrong. Frame statistics (until run 48851744194) report the gap between two presents and were read across every
+# pid, so a SystemUI gap of 92157ms was reported as this app's block while the app's own longest gap was 909ms, and a dump
+# inside that interval showed the app's main thread idle in __epoll_pwait. The duration of `input keyevent` (until run
+# 48866677683) read 26ms on an idle app, which is adb latency and not a dispatch wait: the app logged both actions of that key
+# 6ms apart, so the call returns when the event is queued. What is left is the thing the defect is actually made of: the time
+# between the key being injected and the app's own main thread logging that it handled it. The reference is printed by the
+# same adb shell that injects the key, so no adb round trip sits inside the measurement, and the app's own `dpad-key` line is
+# the other end. Both are on the device clock.
 #
 # THE THRESHOLD IS STILL HALF THE DISPATCH BUDGET. "Input dispatching timed out" means the main thread did not service the
-# dispatch for five seconds, so the row counts the main thread as able to produce the defect only when one key waits 2500ms
-# past what the same call costs on an idle app, and the cell prints the wait, the idle floor and the difference.
+# dispatch for five seconds, so the row counts the main thread as able to produce the defect only when one key is handled
+# 2500ms or more after it was injected, and the cell prints the wait, the app's own line for that key, and the idle floor the
+# instrument resolves on this device.
 #
 # THE LADDER raises the load rather than changing it, and the cell names the rung that qualified and the wait it read. Three
 # rungs, the top being 24 MB plus a wrap toggle: if that cannot hold a key for 2.5s the row says so and reports NO-SIGNAL
 # naming the best wait it measured, which is a finding about this app and not a shrug.
 #
-# THE INSTRUMENT IS PROVED BEFORE IT IS USED, IN THIS RUN AND ON THIS DEVICE. The floor is the same call on an idle app. The
-# ceiling freezes the app with SIGSTOP for 3000ms and dispatches the same call into it, which must read at or over the 2500ms
-# bar. A measurement that cannot see a 3s freeze cannot see a 2.5s block, so a ceiling under the bar reports NO-SIGNAL saying
-# the instrument is unproved, rather than reporting every rung as "no block". The 3000ms is under the framework's 5000ms
-# budget on purpose: the control must not raise the ANR dialog it exists to measure.
+# THE INSTRUMENT IS PROVED BEFORE IT IS USED, AND THE CONTROL CAN FAIL. The app is frozen with SIGSTOP and SIGCONT is fired
+# from a background process at 3000ms, so the app cannot log the key until it is resumed: the app's own line must then read at
+# or over the 2500ms bar. The control fails two ways - the app logs no line at all for that key, or the line lands at the
+# reference time because the freeze never took - and either way the row reports the instrument as unproved instead of
+# reporting every rung as "no block". The 3000ms is under the framework's 5000ms budget on purpose: the control must not raise
+# the dialog it exists to measure.
 anr_pid() { adb shell pidof $PKG 2>/dev/null | tr -d '\r' | awk '{print $1}'; }
-anr_key_wait_ms() { # $1 = key code; how long the input call took in ms, or "none" when there is no app to take it
-  local t0 t1
-  [ -n "$(anr_pid)" ] || { echo none; return; }
-  t0=$(date +%s%3N)
-  adb shell input keyevent "$1" >/dev/null 2>&1
-  t1=$(date +%s%3N)
-  echo $(( t1 - t0 ))
+anr_pids() { # $1 = the app's current pid; every pid this run has seen running as the app's main process
+  { printf '%s\n' "${1:-}"; grep -oE 'Start proc [0-9]+:app\.keyport\.ide/' "$OUT/logcat-full.txt" 2>/dev/null | grep -oE '[0-9]+'; } \
+    | grep -E '^[0-9]+$' | sort -u | tr '\n' ' '
 }
-# A FROZEN APP THAT IS NOT RESUMED POISONS EVERY ROW BEHIND IT. The control below stops the app's main process with SIGSTOP,
-# so the resume cannot live on the success path alone: it is a trap on EXIT, INT and TERM as well as an explicit resume, and
-# the row verifies the app is alive and its main thread is not in state T before it writes anything. A resume that cannot be
-# verified is not a row: the process underneath may still be stopped, so the row says so and the script stops (exit 2)
-# rather than measuring every row behind it against an app that is not running its own code.
+# A FROZEN APP THAT IS NOT RESUMED POISONS EVERY ROW BEHIND IT. The control stops the app's main process with SIGSTOP, so the
+# resume cannot live on the success path alone: it is a trap on EXIT, INT and TERM as well as an explicit resume, and the row
+# verifies the app is alive and its main thread is not in state T before it writes anything. A resume that cannot be verified
+# is not a row: the process underneath may still be stopped, so the row says so and the script stops (exit 2) rather than
+# measuring every row behind it against an app that is not running its own code.
 ANR_FROZEN=""
 anr_trap_resume() {
   if [ -n "$ANR_FROZEN" ]; then adb shell kill -CONT "$ANR_FROZEN" >/dev/null 2>&1 || true; ANR_FROZEN=""; fi
@@ -399,26 +398,61 @@ anr_unstick() { # a previous run that died can leave the app stopped; resume it 
   echo "resumed a stopped pid $pid at row start, now state=$st"
   return 0
 }
-anr_ctl_wait_ms() { # freeze the app for 3000ms, dispatch the same key into it: "none", "nofreeze", or how long the call took
-  local pid t0 t1 kp
-  pid=$(anr_pid); [ -n "$pid" ] || { echo none; return; }
-  adb shell kill -STOP "$pid" >/dev/null 2>&1 || { echo nofreeze; return; }
+anr_key_ref() { # $1 = key code; injects the key in the SAME shell that prints the device clock and prints that clock line
+  # THE REFERENCE AND THE INJECTION ARE ONE SHELL. Read separately, the adb round trip between them would sit inside the
+  # measurement, which is how a 26ms idle floor got read as a dispatch wait.
+  adb shell "date +'%m-%d %H:%M:%S.%3N'; input keyevent $1" 2>/dev/null | head -1 | tr -d '\r'
+}
+anr_key_line_ms() { # $1 = device reference, $2 = key code, $3 = app pid(s): "ms|<the app's own line>" or "none|<why>"
+  # THE OTHER END OF THE MEASUREMENT IS THE APP'S OWN LOG LINE, printed verbatim so a reader can check the subtraction.
+  # No line at all is not a zero and not a pass: it is a reading that could not be made, and the reason names the key code
+  # and the reference.
+  python3 - "$OUT/logcat-full.txt" "$1" "$2" "${3:-}" <<'PYB'
+import re, sys
+path, ref, key, pids = sys.argv[1], (sys.argv[2] or '').strip(), sys.argv[3], (sys.argv[4] or '').split()
+app = set(pids)
+def ms(g):
+    mon, day, h, mi, s, msec = (int(x) for x in g)
+    return ((((mon * 31) + day) * 24 + h) * 60 + mi) * 60000 + s * 1000 + msec
+m = re.match(r'(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d\d\d)$', ref)
+if not m:
+    print('none|the device reference could not be read (got %r)' % ref); raise SystemExit
+r = ms(m.groups())
+try:
+    lines = open(path, errors='replace').read().splitlines()
+except OSError:
+    lines = []
+pat = re.compile(r'^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d\d\d)\s+(\d+)\s+(\d+)\s+\w\s+KeyPort\s*:\s*dpad-key code=%s action=0\b' % re.escape(key))
+for line in lines:
+    mm = pat.match(line)
+    if not mm or mm.group(7) not in app:
+        continue
+    t = ms(mm.groups()[:6])
+    if t < r:
+        continue
+    print('%d|%s' % (t - r, line.strip()))
+    raise SystemExit
+print('none|the app logged no dpad-key line for key code %s action=0 after the reference %s on pid(s) %s' % (key, ref, ' '.join(pids) or 'none'))
+PYB
+}
+anr_ctl_ms() { # $1 = app pid(s): freeze the app, SIGCONT from a background process at 3000ms, measure the same way
+  local pid out kp
+  pid=$(anr_pid); [ -n "$pid" ] || { echo "none|there was no app on the device to freeze"; return; }
+  adb shell kill -STOP "$pid" >/dev/null 2>&1 || { echo "nofreeze|kill -STOP failed on pid $pid, so the app was never stopped"; return; }
   ANR_FROZEN=$pid
-  t0=$(date +%s%3N)
-  ( adb shell input keyevent 20 >/dev/null 2>&1 ) & kp=$!
-  sleep 3
-  adb shell kill -CONT "$pid" >/dev/null 2>&1 || true
-  ANR_FROZEN=""
+  ( sleep 3; adb shell kill -CONT "$pid" >/dev/null 2>&1 ) & kp=$!
+  out=$(anr_key_ref 20)
   wait "$kp" 2>/dev/null || true
-  t1=$(date +%s%3N)
-  echo $(( t1 - t0 ))
+  sleep 0.6
+  anr_key_line_ms "$out" 20 "${1:-}"
 }
 anr_stall_read() { # $1 = first logcat line, $2 = the app's current pid: "stallpid frames foreignpid foreignms foreignname"
   # THE APP'S OWN STALL, FROM THE APP'S OWN MAIN THREAD, AS CORROBORATION. Choreographer prints "Skipped N frames!" from the
   # thread that missed them, so N is a frame count and not a duration: the cell says "N frames, about N x 16.7ms" and never
   # "N ms". No such line in the window is a reading that could not be made - the app's main thread reported no missed frame -
   # and the cell says that instead of 0. The foreign maximum is printed so the filter can be checked rather than trusted: it is
-  # the largest frame gap in the same window belonging to another process, named, and it is never used as this app's number.
+  # the largest frame gap in the same window belonging to another process, named where the log names it, and it is never used
+  # as this app's number.
   python3 - "$OUT/logcat-full.txt" "$1" "${2:-}" <<'PYB'
 import re, sys
 path, start, cur = sys.argv[1], int(sys.argv[2] or 0), (sys.argv[3] or '').strip()
@@ -454,23 +488,26 @@ print(stall[0], stall[1], foreign[0], (int(foreign[1]) if foreign[0] != '-' else
 PYB
 }
 anr_induce_row() {
-  local BUDGET=5000 HALF=2500 idle ctl ctlx lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
+  local BUDGET=5000 HALF=2500 idle ctl lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
-  local APID stallpid stalln forpid forms forname stalls foreign pt mark mark2 w rs un UNNOTE=""
+  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w
   dump_last_consume; SAF_REASON=""; SAF12=""
-  APID=$(anr_pid)
+  APID=$(anr_pid); APIDS=$(anr_pids "$APID")
   un=$(anr_unstick)
   case "$un" in
     "not stopped"*) UNNOTE="" ;;
     "resumed"*) UNNOTE="; the app was found stopped at row start (state T, left by an earlier run that died) and was resumed before the measurement ($un)" ;;
     *) UNNOTE="; the app's state at row start could not be verified ($un)" ;;
   esac
-  idle=$(anr_key_wait_ms 20); ctl=$(anr_ctl_wait_ms)
-  if [ "$idle" = none ] || [ "$ctl" = none ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "there was no app on the device to dispatch a key into, so the instrument this row measures with could not run (idle floor $idle, SIGSTOP control $ctl) and this row has no reading of the hang"
+  # THE IDLE FLOOR: what this instrument resolves on this device, measured the same way as everything else.
+  ref=$(anr_key_ref 20); sleep 0.5
+  out=$(anr_key_line_ms "$ref" 20 "$APIDS"); idle=${out%%|*}; idle_ev=${out#*|}
+  if [ "$idle" = none ]; then
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the app logged no line for the key this row dispatches (key code 20, DPAD_DOWN) after the device reference $ref on pid(s) ${APIDS:-none}, so the instrument has no other end to measure to: $idle_ev; this row has no reading of the hang${UNNOTE}"
     return
   fi
-  # THE RESUME IS CHECKED BEFORE ANY VERDICT IS WRITTEN, and a resume that cannot be verified stops the run.
+  # THE CONTROL, AND IT CAN FAIL: a frozen app cannot log the key until SIGCONT, so its own line must read at or over the bar.
+  out=$(anr_ctl_ms "$APIDS"); ctl=${out%%|*}; ctl_ev=${out#*|}
   rs=$(anr_resume)
   case "$rs" in
     resumed*|"not frozen") : ;;
@@ -480,26 +517,27 @@ anr_induce_row() {
       kill $LCPID 2>/dev/null
       exit 2 ;;
   esac
-  if [ "$ctl" = nofreeze ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the instrument could not be proved on this device: the same input call read ${idle}ms on an idle app, and the app (pid ${APID}) could not be frozen at all - kill -STOP failed on it - so the app was never stopped and no freeze happened that this row could have missed; the ladder was not run and this row has no reading of the hang"
-    return
-  fi
-  ctlx=$(( ctl - idle ))
-  if [ "$ctlx" -lt "$HALF" ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the instrument could not be proved on this device: the app (pid ${APID}) was frozen with SIGSTOP for 3000ms and the same call into it read ${ctl}ms, ${ctlx}ms past the ${idle}ms idle floor, under the ${HALF}ms bar - a freeze did happen and this measurement did not see it, so no rung's wait would mean anything; the app was resumed after it and read $rs"
+  case "$ctl" in
+    none|nofreeze)
+      resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the instrument could not be proved on this device: with the app (pid ${APID}) frozen for 3000ms and SIGCONT fired at 3000ms, $ctl_ev; the idle floor was ${idle}ms and the app was resumed and read $rs, and the ladder was not run${UNNOTE}"
+      return ;;
+  esac
+  if [ "$ctl" -lt "$HALF" ]; then
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the instrument could not be proved on this device: the app (pid ${APID}) was frozen for 3000ms and its own line for the key still came ${ctl}ms after the reference ($ctl_ev), under the ${HALF}ms bar - a freeze did happen and this measurement did not see it, so no rung's wait would mean anything; the idle floor was ${idle}ms and the app was resumed and read $rs${UNNOTE}"
     return
   fi
   # THE WINDOW FOR THE CORROBORATION STARTS AFTER THE CONTROL, so the 3s freeze the control imposes is not read back as a stall
   # one of the rungs produced.
   mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
-  # RUNG 1: the key is dispatched 200ms into the wrap toggle's reflow rather than after it, because `input keycombination` also
-  # waits for the app to finish the event it carries and would otherwise return with the reflow already done.
+  # RUNG 1: the key is injected 200ms into the wrap toggle's reflow rather than after it.
   if saf_open big12.txt 4; then doc12=1
     ( adb shell input keycombination $ALT ${K[z]} >/dev/null 2>&1 ) & pt=$!
     sleep 0.2
-    lat=$(anr_key_wait_ms 20); rung=1
+    ref=$(anr_key_ref 20); sleep 0.5
+    out=$(anr_key_line_ms "$ref" 20 "$APIDS"); lat=${out%%|*}; lat_ev=${out#*|}
     wait "$pt" 2>/dev/null || true
-    if [ "$lat" != none ] && [ $(( lat - idle )) -gt "$best" ]; then best=$(( lat - idle )); bestrung=$R1; fi
+    rung=1
+    if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R1; bestev=$lat_ev; fi
   else
     noopen="$noopen rung 1 could not open big12.txt: ${SAF_REASON:-the picker recorded no reason};"
   fi
@@ -508,10 +546,12 @@ anr_induce_row() {
     # document on it would measure a key waiting behind something else and report it as this document's reflow.
     ( adb shell settings put system user_rotation 1 >/dev/null 2>&1 ) & pt=$!
     sleep 0.2
-    lat=$(anr_key_wait_ms 20); rung=2
+    ref=$(anr_key_ref 20); sleep 0.5
+    out=$(anr_key_line_ms "$ref" 20 "$APIDS"); lat=${out%%|*}; lat_ev=${out#*|}
     wait "$pt" 2>/dev/null || true
     adb shell settings put system user_rotation 0 >/dev/null 2>&1; sleep 2
-    if [ "$lat" != none ] && [ $(( lat - idle )) -gt "$best" ]; then best=$(( lat - idle )); bestrung=$R2; fi
+    rung=2
+    if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R2; bestev=$lat_ev; fi
   fi
   if [ "$best" -lt "$HALF" ] && [ "$doc12" = 0 ]; then
     noopen="$noopen rung 2 was not run because rung 1's document was never on screen to rotate;"
@@ -524,9 +564,11 @@ PYX
     if saf_open big24.txt 6; then
       ( adb shell input keycombination $ALT ${K[z]} >/dev/null 2>&1 ) & pt=$!
       sleep 0.2
-      lat=$(anr_key_wait_ms 20); rung=3
+      ref=$(anr_key_ref 20); sleep 0.5
+      out=$(anr_key_line_ms "$ref" 20 "$APIDS"); lat=${out%%|*}; lat_ev=${out#*|}
       wait "$pt" 2>/dev/null || true
-      if [ "$lat" != none ] && [ $(( lat - idle )) -gt "$best" ]; then best=$(( lat - idle )); bestrung=$R3; fi
+      rung=3
+      if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R3; bestev=$lat_ev; fi
     else
       noopen="$noopen rung 3 could not open big24.txt: ${SAF_REASON:-the picker recorded no reason};"
     fi
@@ -555,13 +597,13 @@ PYX
     rd=$(python3 "${ANR_TRACE_READER:-$(dirname "$0")/anr_trace_read.py}" --dir "$OUT/anr-capture" --pkg "$PKG" 2>&1); rc=$?
   fi
   if [ -n "$timedout" ]; then
-    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms the same call costs on an idle app, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, and the framework raised its own 'Input dispatching timed out' line in the 8s behind it; the instrument's ceiling in this run was a key dispatched into the app frozen for 3000ms, which waited ${ctlx}ms past the idle floor on pid ${APID}, after which the app read $rs; $stalls$foreign$UNNOTE; trace: $rd; $limits"
+    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, and the framework raised its own 'Input dispatching timed out' line in the 8s behind it; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms (${idle_ev}); $stalls$foreign$UNNOTE; trace: $rd; $limits"
   elif [ "$best" -ge "$HALF" ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms idle floor, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; $stalls$foreign$UNNOTE; trace: $rd"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) was handled by the app ${best}ms after the key was injected, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; $stalls$foreign$UNNOTE; trace: $rd"
   elif [ "$rung" = 0 ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung could put a document on screen to load, so no key was dispatched behind anything:${noopen} the instrument itself was proved in this run (idle floor ${idle}ms, and a 3000ms freeze read ${ctlx}ms past it), so this is a result about the fixture and not a reading about the app"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "no rung could put a document on screen to load, so no key was injected behind anything:${noopen} the instrument itself was proved in this run (idle floor ${idle}ms, and a 3000ms freeze put the app's own line ${ctl}ms after its reference), so this is a result about the fixture and not a reading about the app${UNNOTE}"
   else
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key waited behind it was ${best}ms past the ${idle}ms idle floor${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; the rungs were $R1, $R2 and $R3; $stalls$foreign$UNNOTE"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the ladder raised the load through rung $rung and the longest a key took to be handled behind it was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang${noopen:+; and$noopen}; the app's own line: ${bestev}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3; $stalls$foreign$UNNOTE"
   fi
 }
 
@@ -913,7 +955,7 @@ restore_branch() { # $1 = first logcat line; the app's own restore decisions in 
   # and the caret came back at column 1 (1 of 8 runs), and the artifact could not say which restore path did it while the app
   # had already logged the path. The branches are printed beside the reading, so the next occurrence names its own.
   local w
-  w=$(tail -n +"$(($1+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o "restore branch=[a-z-]*" | sort | uniq -c | awk '{printf "%s x%s, ", $2, $1}' | sed 's/, $//')
+  w=$(tail -n +"$(($1+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o "restore branch=[a-z-]*" | sort | uniq -c | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s x%s, ", $0, n}' | sed 's/, $//')
   echo "${w:-none}"
 }
 # WHICH TAB THE WORD LANDS IN DEPENDS ON THE BUILD, AND THE ROW NOW SAYS WHICH IT SAW. On kp-f20-fix a start with "Don't
