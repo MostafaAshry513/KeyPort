@@ -46,6 +46,10 @@ CHECKS = [
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),
+    # A REGENERATION MUST NOT BLESS A ROW NOBODY PUT ON THE MAP. The rule has a red direction of its own: --emit refuses
+    # a new unlisted id unless --accept-unlisted names it, which is how kp-154 and kp-158 slipped two past a line that
+    # printed the defect on every regeneration.
+    ('matrix counts self-test', [PY, 'tools/qa/matrix_counts.py', '--self-test'], {}),
     ('doc and row check', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md',
                            '--scripts', 'tools/qa', '--direction', 'both'], {}),
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--check'], {}),
