@@ -324,6 +324,87 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
   esac
   ANRROW=0
 }
+
+# ===== ANR-INDUCE: make the hang happen instead of waiting for it =====
+# THE ARM ABOVE WAITS. ANR-REPLAY replays a monkey stream and hopes the defect appears; on run 48817743039 it did not, and
+# the row said so honestly and measured nothing about the hang. This row drives the condition instead: a document large
+# enough that a full reflow costs seconds, a forced reflow, the main thread's longest single block read out of the app's
+# own frame statistics, and keys dispatched behind that block.
+#
+# THE THRESHOLD IS THE LONGEST SINGLE BLOCK, NOT THE FRAME AVERAGE. "Input dispatching timed out ... Waited 5000ms for
+# KeyEvent" means the main thread did not service the dispatch for five seconds. The defect run's frame average was
+# 280ms, which cannot produce that on its own, so an average-based threshold would call a merely slow app saturated and
+# then report no timeout - the identical-in-both-worlds shape with a new number in it. The row counts the main thread as
+# able to produce the defect only when one block reaches half the dispatch budget, 2500ms, and it says that number.
+#
+# THE LADDER raises the load rather than changing it, and the cell names the rung that qualified and the block it read.
+# Three rungs, the top being 24 MB plus a wrap toggle: if that cannot block the main thread for 2.5s the row says so and
+# reports NO-SIGNAL naming the best block it measured, which is a finding about this app and not a shrug.
+anr_block_ms() { # $1 = first logcat line to read; prints the longest single frame at or after it, 0 when there is none
+  python3 - "$OUT/logcat-full.txt" "${1:-0}" <<'PYB'
+import re, sys
+path, start = sys.argv[1], int(sys.argv[2] or 0)
+mx = 0.0
+try:
+    with open(path, errors='replace') as f:
+        for i, line in enumerate(f, 1):
+            if i <= start:
+                continue
+            m = re.search(r'max=([0-9.]+)ms', line)
+            if m:
+                mx = max(mx, float(m.group(1)))
+except OSError:
+    pass
+print(int(mx))
+PYB
+}
+anr_induce_row() {
+  local BUDGET=5000 HALF=2500 mark block best=0 bestrung="" rung=0 timedout="" w rd rc limits
+  local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
+  dump_last_consume; SAF_REASON=""; SAF12=""
+  mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+  if saf_open big12.txt 4; then
+    alt z; sleep 4; block=$(anr_block_ms "$mark"); rung=1
+    [ "$block" -gt "$best" ] && { best=$block; bestrung=$R1; }
+  fi
+  if [ "$best" -lt "$HALF" ]; then
+    mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+    adb shell settings put system user_rotation 1 >/dev/null 2>&1; sleep 3
+    adb shell settings put system user_rotation 0 >/dev/null 2>&1; sleep 3
+    block=$(anr_block_ms "$mark"); rung=2
+    [ "$block" -gt "$best" ] && { best=$block; bestrung=$R2; }
+  fi
+  if [ "$best" -lt "$HALF" ]; then
+    python3 - <<'PYX'
+open('/tmp/big24.txt','w').write(''.join('line of text %d abcdefghijklmnopqrstuvwxyz\n' % i for i in range(800000)))
+PYX
+    adb push /tmp/big24.txt /sdcard/Download/big24.txt >/dev/null 2>&1
+    mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+    if saf_open big24.txt 6; then alt z; sleep 6; fi
+    block=$(anr_block_ms "$mark"); rung=3
+    [ "$block" -gt "$best" ] && { best=$block; bestrung=$R3; }
+  fi
+  adb shell settings put system user_rotation 0 >/dev/null 2>&1
+  if [ "$best" -ge "$HALF" ]; then
+    mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+    adb shell input keyevent 20 >/dev/null 2>&1; adb shell input keyevent 20 >/dev/null 2>&1; sleep 8
+    w=$(tail -n +"$((mark+1))" "$OUT/logcat-full.txt" 2>/dev/null)
+    if printf '%s\n' "$w" | grep -q 'Input dispatching timed out'; then timedout=1; fi
+    crashed || true    # an ANR here is this row's subject, not its verdict, and the capture fires on this line
+  fi
+  limits="the trace, when there is one, is written when the timeout was declared - five seconds after the input arrived - so it shows where the main thread was at that moment and cannot show the dispatch, its key code, or the five seconds"
+  rd="no capture was made"; rc=2
+  if [ -e "$OUT/anr-capture/.done" ]; then
+    rd=$(python3 "${ANR_TRACE_READER:-$(dirname "$0")/anr_trace_read.py}" --dir "$OUT/anr-capture" --pkg "$PKG" 2>&1); rc=$?
+  fi
+  if [ -n "$timedout" ]; then
+    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) blocked the main thread for ${best}ms against the ${BUDGET}ms dispatch budget, half of which is ${HALF}ms; the keys dispatched behind that block raised the framework's own 'Input dispatching timed out' line; trace: $rd; $limits"
+  elif [ "$best" -ge "$HALF" ]; then
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) blocked the main thread for ${best}ms, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a slow main thread and not an unresponsive one; trace: $rd"
+  else
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "three rungs raised the load and the longest single block any of them produced was ${best}ms${bestrung:+ ($bestrung)}, under the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, so no key was dispatched behind a qualifying block and this row has no reading of the hang; the rungs were $R1, $R2 and $R3"
+  fi
+}
 # The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
 # so line 98 called tapt and line 107 called welcome_probe before either existed ("command not found"), the v4.6 ANR
 # warm-up became a silent no-op through its || break, and F01-WELCOME-CLOSE reported an empty tap count on every run.
@@ -2198,6 +2279,9 @@ adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a
 # dump never succeeded, says so here rather than in a log nobody reads.
 saf_open_row
+ANRROW=1
+anr_induce_row
+ANRROW=0
 anr_trace_row
 printf '\nDump helper: %s\n' "$(dump_stats)" >> "$OUT/results.md"
 kill $LCPID 2>/dev/null
