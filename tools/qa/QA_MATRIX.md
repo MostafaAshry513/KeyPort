@@ -161,6 +161,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
 - bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
+- caret_rows.sh: 23 of 23 ids named
 - f13_grammar_rows.sh: 2 of 4 ids named; unlisted: F13BROKEN, F13CTL
 - f19_pair.inc.sh: 2 of 2 ids named
 - fold_rows.sh: 20 of 20 ids named
@@ -176,7 +177,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - r12_rows.sh: 11 of 13 ids named; unlisted: BOOT, WELCOME-TAB
 - r15a_rows.sh: 11 of 11 ids named
 - r16_rows.sh: 12 of 12 ids named
-- run_f01_f22.sh: 122 of 136 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
+- run_f01_f22.sh: 99 of 113 ids named; unlisted: ALL, F01-WELCOME-CLOSE, F04-FIND-REQUERY, F07-SFTP-LIST, F07-SFTP-SAVE, F09-FROM-TREE, F09-TREE-RESTORE, F19-LOCAL-CRLF, F19-WIN1252, PREREQ-SSH, R01B-FIND-ANSWER, R01B-FIND-FLOOR, R01a, R04
 - split_rows.sh: 4 of 32 ids named; unlisted: GIT-SCROLL, GIT-WRAP, GIT-WRAP-CLIP, GIT-WRAP-PERF, GIT-WRAP-PERF-1000, GIT-WRAP-PERF-ABS, GIT-WRAP-PERF-CTRL, GIT-WRAP-PERF-FLOOR, SH-1-key, SH-1-ssh, SH-2, SHIM, SP1, SP10, SP11, SP12, SP12pre, SP13, SP16, SP2, SP3, SP4, SP4b, SP5, SP6, SP8, SP9, SPISO
 - stack_restore_rows.sh: 17 of 17 ids named
 - term_text_rows.sh: 8 of 8 ids named

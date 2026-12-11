@@ -1,0 +1,890 @@
+#!/usr/bin/env bash
+# KeyPort caret, palette and go-to rows. Usage: caret_rows.sh app-debug.apk outdir
+#
+# WHY THIS IS ITS OWN SCRIPT. These rows lived in run_f01_f22.sh, which has no row filter: every arm of their red/green
+# controls paid a full ~59 minute run, and the run that would have caught the shared-caret bug cost the same as the one
+# that would not. Here the same rows cost minutes and the controls cost minutes with them. The dispatch is the named
+# group 'caret' in qa-multi.yml, the same shape paste_rows.sh already has.
+#
+# THE ROWS MOVED, THEY WERE NOT COPIED. A copy would pay twice in every gate and would break the declared population in
+# row_population_check, which is the reason paste_rows.sh's header gives for the same move. Grepping run_f01_f22.sh for
+# any row id below returns nothing.
+#
+# THE CONTROLS TRAVEL WITH THEIR ROWS. R06-SPLIT-MIRROR-CTL, R06-TYPED-CTL, R06-CURSOR-CTL, R06-CARET-PANES-CTL,
+# R06-UNDO-CTL and F04-GOTO-TAB-CTL are here because a row that arrives without its control cannot go red, and a row
+# that cannot go red is worse than no row: it looks like coverage. R06-CARET-PANES's control is the one that feeds its
+# verdict a line where both panes report col 9 and requires a 0.
+#
+# THE SPLIT BLOCK IS ONE FIXTURE AND TRAVELS WHOLE. R06-SPLIT-MIRROR types the document and opens the split; R06-CURSOR,
+# R06-CARET-PANES, R06-UNDO, R06-CLOSE-PANE, R06-ROTATE, R06-TOGGLE-RAPID and R06-TERMINAL all read what it left on
+# screen - R06-UNDO reads the very buffers the caret row derived its expected columns from. Cutting the caret rows out
+# of that chain and leaving the rest behind would leave seven rows measuring a screen nobody set up.
+#
+# WHAT IS SHARED, AND WHERE IT LIVES. buf(), r06_mirror_ok() and r06_typed_ok() are also read by R06-SPLIT-MIRROR-TAB,
+# which stayed behind, so they are one copy in lib/split.inc.sh with both callers sourcing it. dismiss_welcome() moved to
+# lib/ready.inc.sh, where the cold-start wait already lives. Everything else here is fixture plumbing, and this script
+# carries its own copy the way every row driver in this tree does: row_population_check reads the emitters out of the
+# script that writes the ledger, so res() and resn() have to be defined here and cannot come from a lib.
+#
+# THE APK HAS TO BE ON THE DEVICE BEFORE A ROW OPENS IT. The install row below is the one every other driver writes,
+# with the same id and the same evidence: a leg whose APK did not install has measured nothing, and the rows after it
+# would report NO-SIGNAL about a package that was never there.
+APK=$1; OUT=${2:-caret-out}; PKG=app.keyport.ide
+mkdir -p "$OUT"; : > "$OUT/results.md"
+. "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/storage.inc.sh"
+. "$(dirname "$0")/lib/precondition.inc.sh"
+. "$(dirname "$0")/lib/env_precondition.inc.sh"
+. "$(dirname "$0")/lib/dump.inc.sh"
+. "$(dirname "$0")/lib/ready.inc.sh"
+. "$(dirname "$0")/lib/split.inc.sh"
+anr_suppress "$OUT" setup || true
+printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
+adb wait-for-device
+adb logcat -c
+adb logcat -v threadtime > "$OUT/logcat-full.txt" & LCPID=$!
+trap 'kill $LCPID 2>/dev/null || true' EXIT
+env_precondition kvm adb || exit 2
+CTRL=113; SHIFT=59; ALT=57
+  adb root >/dev/null 2>&1; adb wait-for-device; sleep 1
+
+ctrl()  { adb shell input keycombination $CTRL ${K[$1]}; sleep 1; }
+
+cshift(){ adb shell input keycombination $CTRL $SHIFT ${K[$1]}; sleep 1; }
+
+key()   { adb shell input keyevent "${K[$1]}"; sleep 0.6; }
+
+txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; sleep 0.8; }   # single-quoted for the device shell: ( ) & ; < > are literal
+
+line()  { txt "$1"; key enter; }                                  # type and submit
+
+shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
+
+texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
+
+term_text() { # $1 = dump name : the terminal pane's own visible text
+  # The pane draws on a canvas, so the only reading of what the remote shell printed is the accessibility node it
+  # exposes (TerminalPane.onInitializeAccessibilityNodeInfo): class app.keyport.ide.TerminalPane, one text attribute
+  # holding the visible rows. Returns 1 when that node is not on the screen (a build without it, or a panel that is
+  # not open), so the caller can say NO-SIGNAL instead of claiming the shell printed nothing.
+  python3 - "$OUT/$1.xml" <<'PYT'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    sys.exit(1)
+for n in root.iter('node'):
+    if n.get('class') == 'app.keyport.ide.TerminalPane':
+        print(n.get('text') or '')
+        sys.exit(0)
+sys.exit(1)
+PYT
+}
+
+untitled_tabs() { # $1 = dump name : how many tab titles on the strip say untitled
+  grep -o 'text="[^"]*"' "$OUT/$1.xml" 2>/dev/null | sed 's/text="//;s/"$//' | grep -ci untitled
+}
+
+disp_wh() { # the display's current size from the device itself, as WIDTHxHEIGHT: `dumpsys window displays` cur=
+  adb shell dumpsys window displays 2>/dev/null | tr -d '\r' | grep -o -m1 'cur=[0-9]*x[0-9]*' | sed 's/cur=//'
+}
+
+screen_wh() { # $1 = dump name : the screen as WIDTHxHEIGHT, from the hierarchy root's bounds
+  # THE ROTATION IS READ OFF THE WINDOW, NOT ASSUMED FROM THE SETTING. `settings put system user_rotation 1` is a request:
+  # a device that ignores it leaves the app in portrait, and a row that judged the split after it would be judging an
+  # unrotated screen. The root node's bounds say what the window actually became.
+  python3 - "$OUT/$1.xml" <<'PYW'
+import re, sys
+try:
+    x = open(sys.argv[1], errors="ignore").read()
+except OSError:
+    sys.exit(1)
+m = re.search(r'bounds="\[0,0\]\[(\d+),(\d+)\]"', x)
+if not m:
+    sys.exit(1)
+print(m.group(1) + "x" + m.group(2))
+PYW
+}
+
+r06_undo_ok() { # $1 before the row typed, $2 after 'y', $3 after 'z', $4 after the first Ctrl+Z, $5 after the second
+  # EACH UNDO HAS TO WALK BACK THROUGH A STATE THIS ROW TYPED, AND NO FURTHER. The rule used to be that each result is a
+  # PREFIX of the one before it, which holds only while the typing appends at the END of the buffer. This row types at the
+  # START of the line - Home, 'y', Ctrl+1, 'z' - so the first undo removes the character at index 1 and the second the one
+  # at index 0: both correct, neither a prefix change. Run 48550500642 redded on exactly that, taking 'yzleftxx' to
+  # 'yleftxx' to 'leftxx' on a product that behaved, while the same row passed on 48476017168 where the typing appended.
+  # The document only ever had three states in this row, so an undo has to land on one of them: the first Ctrl+Z on the
+  # text before the 'z' (or, if the editor grouped the two keystrokes into one step, on the text before the 'y'), the
+  # second on the text before the typing at all. A dead Ctrl+Z leaves the text the typing produced, which is still 0, and
+  # so is an undo that took the wrong character or a second undo that did nothing.
+  [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ -n "${3:-}" ] && [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo 2; return; }
+  [ "$1" != "$2" ] && [ "$2" != "$3" ] || { echo 2; return; }     # the typing has to have changed the document at all
+  [ "$4" = "$3" ] && { echo 0; return; }                           # the first undo left the text the typing produced
+  { [ "$4" = "$2" ] || [ "$4" = "$1" ]; } || { echo 0; return; }   # it took the 'z', or a grouped step took 'yz'
+  [ "$5" = "$1" ] || { echo 0; return; }                           # the second undo is back at the text before the typing
+  echo 1
+}
+
+pane_count() { # $1 = dump name : how many editor panes the screen carries (a split is two)
+  grep -o 'class="io.github.rosemoe.sora.widget.CodeEditor"' "$OUT/$1.xml" 2>/dev/null | wc -l | tr -d ' '
+}
+
+term_out_line() { # $1 = terminal text, $2 = a word : 1 when a row is exactly that word, i.e. the shell's own output
+  # THE ECHOED COMMAND IS NOT THE OUTPUT. A tty echoes what is typed, so a grep for the word is satisfied by the line
+  # "echo SPLIT_TERM" even when the shell never ran it - which is what a terminal that drew nothing, or an interrupt that
+  # never landed, both look like. Only a row whose whole content is the word says the shell printed it.
+  printf '%s\n' "${1:-}" | sed 's/[[:space:]]*$//' | grep -qx "$2" && echo 1 || echo 0
+}
+
+# THE TERMINAL'S OWN LOG LINES ARE THE SECOND READING. The pane draws on a canvas, and on a split screen the accessibility
+# node term_text() reads is not in the dump at all (run 48445505345: 27t.xml carries no TerminalPane node, so R06-TERMINAL
+# read "no node" while 27-split-term.png shows the shell and its echo). TerminalPane logs the shell's own lifecycle, so
+# tmark() sets a point in the stream the run already keeps and tlog() prints the matching lines written after it. Neither
+# invents anything: a line that is not there prints nothing, and the row says so instead of guessing.
+tmark() { TMARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null); TMARK=${TMARK:-0}; }
+
+tlog() { # $1 = extended regex : KeyPort lines written after the mark that match it, newest last
+  tlines | grep -E "$1" | tail -n 2
+}
+
+# THE WINDOW ITSELF, FOR THE ROWS THAT COUNT OR TAKE ONE LINE RATHER THAN THE LAST TWO. It lives here with the mark it
+# reads, not inline at the call site: a dollar-brace NAME with a -0 default written inside a row's own block is read by
+# doc_rows_check as that row's GUARD (doc_rows_check.py:159, applied :260, within 25 lines above a row), so the inline
+# form made R06-CARET-PANES and its legs claim TMARK - the logcat line the window opens at - as the condition they hang
+# on. The row hangs on the caret line; the window is how it is read.
+tlines() { tail -n +$(( ${TMARK:-0} + 1 )) "$OUT/logcat-full.txt" 2>/dev/null; }
+
+# THE SHELL'S OWN WRITE IS THE THIRD READING, AND THE ONLY ONE THAT SAYS THE TYPED COMMAND RAN. The pane's text is a
+# canvas; a log line says a shell started; a file the shell was told to write says the command reached a live shell and
+# executed. The shell's HOME is the app's files dir (TerminalPane.startShell), so run-as reads it back without root.
+appfiles() { # the app's files dir as the device reports it, empty when run-as cannot say
+  [ -n "${APPFILES:-}" ] && { printf '%s' "$APPFILES"; return 0; }
+  local d; d=$(adb shell run-as $PKG pwd 2>/dev/null | tr -d '\r')
+  [ -n "$d" ] && APPFILES="$d/files"
+  printf '%s' "${APPFILES:-}"
+}
+
+marker_rm() { adb shell run-as $PKG rm -f "files/$1" >/dev/null 2>&1 || true; }
+
+marker_read() { adb shell run-as $PKG cat "files/$1" 2>/dev/null | tr -d '\r'; }
+
+status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
+
+editor_text() { # $1 = dump name : the text of every CodeEditor node on that screen, nodes separated by " ||| "
+  # THE BUFFER ITSELF, NOT A SUBSTRING OF THE SCREEN. A precondition written as `texts | grep -c word` is satisfied by the
+  # word inside any longer buffer (48340840561: R06 read 'left' inside a buffer that also held another row's text), so the
+  # rows that assert on what they typed read the editor node's own text attribute here.
+  python3 - "$OUT/$1.xml" <<'PYX'
+import html, re, sys
+try:
+    x = open(sys.argv[1], errors="ignore").read()
+except OSError:
+    print(""); raise SystemExit(0)
+t = []
+for m in re.finditer(r'<node\b[^>]*>', x):
+    n = m.group(0)
+    if 'CodeEditor' not in n:
+        continue
+    mt = re.search(r' text="([^"]*)"', n)
+    t.append(html.unescape(mt.group(1)) if mt else '')
+print(' ||| '.join(v.replace('\n', '\u23ce') for v in t))
+PYX
+}
+
+alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
+
+crashed(){ # v4.7: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG), and only inside THIS ROW'S WINDOW of the log
+  # THE LOG IS THE RUN'S; A ROW'S IS A WINDOW. This grepped the whole accumulated logcat, so the ANR at 04:59:53 in run
+  # 48225957126 marked every row after it FAIL: ALL was failed for a crash while its own evidence reads "no crash, no new
+  # ANR", ANR-REPLAY was failed while its evidence reads "no ANR of this app across 1000 of 1000 events", and four more
+  # rows that measured and passed were failed by a crash that happened before they ran. Six good readings became FAILs and
+  # the count stopped being readable. ROWLOG is the log's length when the previous row ended, so the window holds exactly
+  # what happened while this row was running; a row that needs a longer window marks it itself (markl).
+  local from=$(( ${ROWLOG:-0} + 1 )) w
+  w=$(tail -n +"$from" "$OUT/logcat-full.txt" 2>/dev/null)
+  if printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" \
+     || printf '%s\n' "$w" | grep -q "ANR in $PKG" \
+     || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then
+    CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|ANR in $PKG|Cmdline: $PKG\$" | awk '{print $1" "$2}')
+    WIN_AT=$(printf '%s\n' "$w" | head -1 | awk '{print $1" "$2}')
+    anr_capture_once "$from"
+    return 0
+  fi
+  return 1; }
+
+sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
+
+res() { # id feature ok evidence
+  # A row that could not reach its subject reports NO-SIGNAL, never a verdict on the feature: the guard is here, in the
+  # emitter, so no caller can paste the precondition into an evidence cell and still write PASS or FAIL from it.
+  precondition_unmet "$4" && { resn "$1" "$2" "$4"; return; }
+  # The same rule for the measurement itself. A dump that failed leaves an empty file, not an empty screen, so the row's
+  # count is zero because nothing was read. The cost of this guard is the other direction: a row that dumps for evidence
+  # and then judges from a log line also reports NO-SIGNAL when that dump failed. That is the safe direction - NO-SIGNAL
+  # is never a PASS - and the evidence cell names the dump, so the reason is never a guess.
+  if [ -n "${SAF_REASON:-}" ]; then resn "$1" "$2" "$SAF_REASON"; SAF_REASON=""; return; fi
+  # THE BLOCK, NOT JUST THE NEXT ROW. SAF_REASON is spent by the first row that reports it, and in run 48192680555
+  # that was R01B-GOTO: it said NO-SIGNAL naming the picker, the six rows after it measured the same open picker with
+  # no reason left, and they wrote product FAILs about a screen nobody had read. One open serves a block of rows, so
+  # the block keeps the reason until its last row has reported it.
+  if [ -n "${SAF12:-}" ]; then resn "$1" "$2" "$SAF12"; return; fi
+  local dn why; dn=$(dump_last_name); why=$(dump_last_reason)
+  if ! dump_last_ok; then
+    resn "$1" "$2" "the dump this row judges with ($dn) failed: $why; the screen was never read, so this row has no reading of the feature"
+    dump_last_consume; return
+  fi
+  # A RESET PICKER IS NOT A CLEAN ONE. When saf_open had to clear DocumentsUI's data to get the picker out of a state it
+  # could not be read in, the row's evidence says so: a later reader who sees this row green should know the screen was
+  # recovered rather than found in a readable state, because the second attempt is a different observation.
+  if [ -n "${SAF_RESET:-}" ]; then set -- "$1" "$2" "$3" "$4 (picker reset: DocumentsUI data was cleared and the open retried, so this screen was recovered, not found readable first time)"; fi
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  # A ROW THAT JUDGES THE CAPTURE IS NOT FAILED BY WHAT IT CAPTURED. ANR-TRACE exists because the app crashed; the crash
+  # is its subject, not its verdict, so it is the one row that skips the two guards below.
+  if [ "${ANRROW:-0}" != 1 ]; then
+    alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+    # THE CRASH HAS TO BE IN THIS ROW'S WINDOW, AND THE EVIDENCE HAS TO SAY WHEN. A bare "crash in logcat" cannot be told
+    # from a crash three rows earlier; the time and the window's start make the claim checkable against the log.
+    crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat at ${CRASH_AT:-unknown}, inside this row's window (which began at ${WIN_AT:-unknown}); $4"; }
+  fi
+  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+}
+
+resn() { # id feature evidence : PRECONDITION. The row ran and could not reach the feature; never a PASS, never a FAIL on the feature.
+  # The app's state goes into the evidence: a NO-SIGNAL that ends with the app gone is a different finding from one that
+  # ends with it running, and without the reading nobody can tell which one they are looking at.
+  # But a failed pidof is only a death certificate when the screen was readable. In 48167159951 both failed together - the
+  # dumper crashed and adb dropped calls under the load - and "app not running" was written about a live process. So when
+  # the row's own dump also failed, the app's state is unknown here, not dead.
+  # A ROW THAT COULD NOT REACH ITS SUBJECT WRITES NO-SIGNAL AND NOTHING ELSE. This wrote FAIL when the app was dead and the
+  # screen was readable, and forced FAIL on any crash anywhere in the run's log - which in run 48225957126 turned five
+  # NO-SIGNAL rows into product FAILs about a drawer that never opened: F03, F09-FIND-FILES, R09-REPLACE, TABS-NINTH and
+  # TREE. The app's state stays in the evidence; it no longer decides the verdict, and the crash test is not run at all,
+  # because a row that measured nothing has no reading of the feature to be red about.
+  # THE CAPTURE MUST FIRE EVEN WHEN THIS ROW WRITES NO-SIGNAL. This row does not judge the app, but its window is the last
+  # place a crash can be seen before ROWLOG moves past it: without this call a NO-SIGNAL row swallows the first ANR of the
+  # run, the next row's window starts after it, and ANR-TRACE then reports "no crash or ANR was seen" in a run whose log
+  # carries one - the same defect shape as the ALL baseline, one row smaller.
+  crashed >/dev/null 2>&1 || true
+  local r=MANUAL a=yes; alive || { a=no; dump_last_ok || a="unknown (pidof failed while the dump was failing)"; }
+  echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; ROWLOG=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+}
+
+anr_capture_once() { # $1 = the log line this row's window starts at
+  # THE TRACE WAS NEVER PULLED IN THE RUN THAT ANRED. /data/anr is read only by ALL and ANR-REPLAY, and only when they see
+  # an ANR newer than their own baseline - and both run at the end, after the monkey stream. Run 48225957126 ANRed at
+  # 04:59:53, both baselines already contained it by the time they ran, their count came back zero, and ALL printed "no
+  # crash, no new ANR" in the same run whose log carries the ANR. The pull never happened and the stack is gone.
+  # This captures it the first time any row sees a crash, at that moment, and records which dump the run was reading.
+  [ -e "$OUT/anr-capture/.done" ] && return 0
+  mkdir -p "$OUT/anr-capture" 2>/dev/null || true
+  : > "$OUT/anr-capture/.done"
+  ANR_TRACE_FROM="$1"; ANR_TRACE_WHY=$(dump_last_name 2>/dev/null || true)
+  # Only an emulator this run booted: adb root is not something to do to somebody's own device, and it is not taken here
+  # either - it was taken at the top of the run, before the log stream, because taking it now restarts adbd and ends the
+  # capture this row's own window is read from.
+  if [ "$DEVROOT" = yes ]; then adb pull /data/anr/. "$OUT/anr-capture" >/dev/null 2>&1 || true; fi
+  ANR_TRACE_N=$(ls "$OUT/anr-capture" 2>/dev/null | grep -v '^\.done$' | wc -l | tr -d ' ')
+  printf 'captured at log line %s (dump on screen: %s), crash at %s\n' "$ANR_TRACE_FROM" "${ANR_TRACE_WHY:-unknown}" "${CRASH_AT:-unknown}" > "$OUT/anr-capture/INDEX.txt" 2>/dev/null || true
+  return 0
+}
+
+# The tap and welcome helpers are defined HERE, above the first row that uses them: they used to live 150 lines below,
+# so line 98 called tapt and line 107 called welcome_probe before either existed ("command not found"), the v4.6 ANR
+# warm-up became a silent no-op through its || break, and F01-WELCOME-CLOSE reported an empty tap count on every run.
+tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
+  # rc 2 means the dump could not be certified, and that is a PRECONDITION rather than a tap that missed: reporting
+  # "the command did not take" when the screen was never read sends the next reader to the palette for nothing.
+  dump_to "$1" || return 2
+  python3 - "$OUT/$1.xml" "$2" <<'PYX'
+import html,re,sys
+x=open(sys.argv[1],errors='ignore').read(); pat=re.compile(sys.argv[2])
+for m in re.finditer(r'<node [^>]*>',x):
+    n=m.group(0); t=re.search(r' text="([^"]*)"',n); d=re.search(r'content-desc="([^"]*)"',n); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    # The dump is XML, so a label the screen shows as "Edit: Line Endings -> CRLF" arrives as "-&gt;". Match against
+    # the UNESCAPED text: a pattern written the way the screen shows it is the only kind a reader can check by looking,
+    # and a pattern written against the escaping fails silently - the tap does not happen and the row reports NO-SIGNAL.
+    tt = html.unescape(t.group(1)) if t else None
+    dd = html.unescape(d.group(1)) if d else None
+    if b and ((tt and pat.search(tt)) or (dd and pat.search(dd))):
+        a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); sys.exit(0)
+sys.exit(1)
+PYX
+}
+
+tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $xy; sleep 1.5; return 0; }
+
+# THE ALL-FILES GRANT GOES IN WITH THE CLEAR, NOT AFTER THE START. `pm clear` revokes MANAGE_EXTERNAL_STORAGE and the
+# picker is then answered by the app's own "Allow access to manage all files" page, so every fixture that clears has to
+# put the grant back before the app starts again - this is the one place in this script where both happen.
+fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null
+  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+
+# THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
+# read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
+# the command it runs has a visible effect: the screen has to change while the buffer stays byte-identical. Keystrokes
+# that land in the document instead of the palette are the other way this row can be wrong, and the buffer catches that.
+# THE PALETTE'S OWN NODES, READ ONE WAY BY EVERY BRANCH BELOW. pal_up counts the '> ' prompt, the one node shape that
+# says a palette is on screen; pal_field is what that prompt currently holds; pal_rows lists the command rows in SCREEN
+# order, because a dump's node order is not the screen's and head -1 over it can hand back a row that is not on top -
+# a verdict about whichever command happened to be serialised first.
+pal_up() { local c; c=$(grep -c 'text="&gt;' "$OUT/$1.xml" 2>/dev/null); echo "${c:-0}"; }
+
+pal_field() { grep -o 'text="&gt;[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="&gt;//;s/"$//'; }
+
+pal_rows() { python3 - "$OUT/$1.xml" <<'PYR'
+import html,re,sys
+try: x=open(sys.argv[1],errors='ignore').read()
+except OSError: print(''); raise SystemExit(0)
+rows=[]
+for m in re.finditer(r'<node\b[^>]*>',x):
+    t=m.group(0); tx=re.search(r'\btext="([^"]*)"',t); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(4))>int(b.group(2)) and re.match(r'^[A-Za-z][^:]*: \S',v): rows.append((int(b.group(2)),v))
+rows.sort()
+print('|'.join(v for _,v in rows))
+PYR
+}
+
+# F04-GOTO-TAB IS THE DOC-LESS ROW, AND F04-FIND-REQUERY-TAB IS THE WITH-TAB TWIN OF THE ROW ABOVE IT. Run 48301157742's
+# F04DIAG lines show a window with NO document (openFind doc=null/null docs=0, branch=nodoc) where Ctrl+F wipes the typed
+# text: a product defect. This row used to open a tab with Ctrl+N and ask F04-GOTO's question again, which made two rows
+# measure one thing; it now stays in the state the defect is in and asks the question that state can answer - the chord
+# must not eat the text the row typed, and must not open a tab behind it. It reds if that is what the build does, and a
+# red here is the defect named rather than hidden behind a row that would have passed. The claim holds whether or not the
+# start is doc-less, so the row keeps measuring if the doc-less start is ever fixed; the strip in the cell says which
+# state it ran in.
+# The verdicts are functions so the CTL rows can feed them evidence that is WRONG and require a 0: a check that returns 1
+# for the state it should reject cannot tell the states it is meant to tell apart.
+f4nodoc_ok() { # $1 words in the buffer before the chord, $2 after it, $3 tab strip before, $4 after
+  # 1 = the typing survived Ctrl+F, the query, Esc and Ctrl+G 2, and the chord opened no tab behind it; 0 = it did not;
+  # 2 = fewer than two words were typed, so there is no text whose survival this row could judge
+  [ "${1:-0}" -ge 2 ] || { echo 2; return; }
+  [ "${2:-0}" -ge "${1:-0}" ] && [ "${3:-}" = "${4:-}" ] && echo 1 || echo 0; }
+
+f4tabs() { python3 - "$OUT/$1.xml" <<'PYX'
+import html,re,sys
+try: x=open(sys.argv[1],errors='ignore').read()
+except OSError: print('tabs=[]'); raise SystemExit(0)
+t=[]
+for m in re.finditer(r'<node\b[^>]*>',x):
+    s=m.group(0); tx=re.search(r'\btext="([^"]*)"',s); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(2))<250 and re.search(r'\.[A-Za-z0-9]+$|untitled|Untitled',v): t.append(v)
+print('tabs=['+'|'.join(t)+']')
+PYX
+}
+
+r06_cursor_ok() { # $1 = buffer after the right pane typed, $2 = buffer after Ctrl+1 and the left pane typed
+  # 1 = the two characters sit at two carets, 0 = the second landed on the first, 2 = these buffers do not separate them
+  [ -n "$1" ] && [ -n "$2" ] || { echo 2; return; }
+  case "$1" in y*) : ;; *) echo 2; return ;; esac           # the right pane's character has to begin the buffer
+  printf '%s' "$2" | grep -q 'z' || { echo 2; return; }     # and the second one has to be in the buffer at all
+  printf '%s' "$2" | grep -qE 'yz|zy' && { echo 0; return; }
+  printf '%s' "$2" | grep -q 'xxz' && { echo 1; return; }
+  echo 2
+}
+
+# THE PER-PANE CARET READ IS ITS OWN ROW, BECAUSE THE BUFFER CANNOT NAME THE PANE. R06-CURSOR above can say one caret took
+# both characters ('yz') and still not say whose, and a Ctrl+1 that never returned focus leaves the same buffer. The app
+# writes both panes' carets from its own numbers - MainActivity.kt caretRead(), tag KeyPort, "caret pane=L ln=<line>
+# col=<col> sel=<a>-<b> | pane=R ln=<line> col=<col> sel=<a>-<b>", posted 400 ms after the caret settles and only while a
+# split is up - and this row reads that line and nothing else. The columns it expects come from what this row measured:
+# the left caret is at the end of the buffer once 'z' is typed there, and the right pane typed exactly one character at the
+# start of its line. A shared cursor reports one column twice, which is the shape this row exists to catch.
+r06_caret_cols() { # $1 = the log line, $2 = L or R -> that pane's column, or nothing when the line does not carry it
+  printf '%s' "${1:-}" | grep -o "pane=$2 ln=[0-9]* col=[0-9]*" | sed 's/.*col=//'
+}
+
+r06_caret_ok() { # $1 = the caret line, $2 = the left column the settle should report, $3 = the right pane's column
+  # 1 = each pane reports the column its own typing put it at; 0 = it does not, and two equal columns mean one caret for
+  # both views; 2 = this line cannot carry the claim at all
+  RCCL=$(r06_caret_cols "${1:-}" L); RCCR=$(r06_caret_cols "${1:-}" R)
+  [ -n "$RCCL" ] && [ -n "$RCCR" ] || { echo 2; return; }
+  [ "$RCCL" = "${2:-}" ] && [ "$RCCR" = "${3:-}" ] && echo 1 || echo 0
+}
+
+# ===== v4.1 tail: SAF helper based opens (the app has no VIEW intent filter), ssh re-setup, R07 =====
+markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
+
+# THE ROWS BELOW OPEN A PACKAGE, SO IT HAS TO BE THERE FIRST. A leg whose APK did not install has measured nothing.
+adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; exit 1; }
+echo '| install | APK install | PASS | adb install -r -t returned 0; every row below ran against this APK |' >> "$OUT/results.md"
+
+
+# --------------------------------------------------------------------------------------------------------
+# F08: the palette opens and runs a command  (run_f01_f22.sh 547-662)
+# --------------------------------------------------------------------------------------------------------
+# F08: palette opens and runs a command
+fresh; B=$(sha); cshift p; sleep 1; shot 04-palette; A=$(sha); dump 04pal >/dev/null
+# THE ROW ASSERTS THE PALETTE, NOT A REDRAW. Its evidence was "screen changed", which a palette, a toast or any redraw
+# satisfies equally - the same defect as EF10 and the literal PASSes. The palette puts a '> ' prompt and a list of
+# "Command: Name" rows on screen, so those are what the row counts, in a dump of its own.
+PN0=$(grep -c 'text="&gt; ' "$OUT/04pal.xml" 2>/dev/null); PN0=${PN0:-0}
+CR0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null); CR0=${CR0:-0}
+res F08-PALETTE "Ctrl+Shift+P opens palette" $([ $(( PN0 + CR0 )) -ge 1 ] && echo 1 || echo 0) "04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s); screen ${B} -> ${A}; frame 04-palette.png"
+# THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
+# read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
+# the command it runs has a visible effect: the screen has to change while the buffer stays byte-identical. Keystrokes
+# that land in the document instead of the palette are the other way this row can be wrong, and the buffer catches that.
+# THE PALETTE'S OWN NODES, READ ONE WAY BY EVERY BRANCH BELOW. pal_up counts the '> ' prompt, the one node shape that
+# says a palette is on screen; pal_field is what that prompt currently holds; pal_rows lists the command rows in SCREEN
+# order, because a dump's node order is not the screen's and head -1 over it can hand back a row that is not on top -
+# a verdict about whichever command happened to be serialised first.
+pal_up() { local c; c=$(grep -c 'text="&gt;' "$OUT/$1.xml" 2>/dev/null); echo "${c:-0}"; }
+pal_field() { grep -o 'text="&gt;[^"]*"' "$OUT/$1.xml" 2>/dev/null | head -1 | sed 's/^text="&gt;//;s/"$//'; }
+pal_rows() { python3 - "$OUT/$1.xml" <<'PYR'
+import html,re,sys
+try: x=open(sys.argv[1],errors='ignore').read()
+except OSError: print(''); raise SystemExit(0)
+rows=[]
+for m in re.finditer(r'<node\b[^>]*>',x):
+    t=m.group(0); tx=re.search(r'\btext="([^"]*)"',t); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(4))>int(b.group(2)) and re.match(r'^[A-Za-z][^:]*: \S',v): rows.append((int(b.group(2)),v))
+rows.sort()
+print('|'.join(v for _,v in rows))
+PYR
+}
+key esc; sleep 1; adb shell input tap 400 600; sleep 1; LW=$(printf 'w%.0s' $(seq 1 200))
+# THE 200-CHARACTER LINE IS THE ROW'S OWN PRECONDITION AND `adb shell input text` DROPS CHARACTERS UNDER LOAD. Three arms,
+# three outcomes for this row: precondition failed at 199 of 200 (48458072681), the terminal opened after the line landed
+# (48445505345's screen), precondition failed again at 199 of 200 (48465717865). One dropped character is not a product
+# signal, so the fixture now types only the missing suffix, up to three passes, and if three passes do not get there the row
+# says so as a red about its own precondition instead of sliding to NO-SIGNAL where nobody reads it.
+FB0=""; FTRIES=0
+for FTRIES in 1 2 3; do
+  if [ "$FTRIES" = 1 ]; then txt "$LW"; else txt "$(printf 'w%.0s' $(seq 1 $(( ${#LW} - ${#FB0} ))))"; fi
+  sleep 1; dump 05pre >/dev/null; FB0=$(editor_text 05pre | sed 's/ *|||.*//')
+  [ "$FB0" = "$LW" ] && break
+done
+if [ "$FB0" != "$LW" ]; then
+  res F08-RUN "palette runs a command" 0 "the fixture could not put the 200-character line in the buffer in $FTRIES pass(es): it holds ${#FB0} of 200 characters (05pre.xml), so the palette's 'wrap' was never reached. This names the fixture's own precondition as a red rather than reporting NO-SIGNAL for a screen nothing touched"
+else
+  # THE PALETTE IS RAISED FROM A CLOSED STATE. F08-PALETTE judges the chord and leaves the palette it opened up, so this
+  # row used to raise a palette that was already open: its field still held what the row before it had put there, 'wrap'
+  # was typed onto that, and the list read back was the product's answer to a query this row never asked. Run
+  # 48607479625 wrote NO-SIGNAL here on a state the fixture made rather than one the product was in. Esc up to three
+  # times against this row's own dump, so the query below is the whole query in a palette this row opened.
+  PCLOSE=""
+  for pc in 1 2 3 4; do
+    dump 05pc >/dev/null
+    if [ "$(pal_up 05pc)" = 0 ]; then
+      if [ "$pc" = 1 ]; then PCLOSE="no palette was up when this row raised one"; else PCLOSE="closed by $(( pc - 1 )) Esc(s) after the row before it left it open"; fi
+      break
+    fi
+    [ "$pc" = 4 ] && { PCLOSE="still up after 3 Esc(s)"; break; }
+    key esc; sleep 1
+  done
+  G=$(sha); cshift p; sleep 1; dump 05pal >/dev/null
+  # TWO DUMPS, ONE BEFORE THE TYPING AND ONE AFTER IT. Without the first, "the palette did not filter" and "the chord opened
+  # something else" are the same end state; run 48458072681's F08-RUN ended with 05post.xml carrying no CodeEditor node while
+  # the frame showed "Terminal 1/1 shell (ash)" and the app logged a terminal handoff. Without the second, "the query reached
+  # the field and the palette ran the wrong entry" and "the typing never reached the field" are the same end state too, and
+  # they are opposite verdicts: the first is a product red in the palette's run path, the second is this fixture's.
+  # Ctrl+Shift+P is bound once in the app (MainActivity.kt:2035, openPalette(PalMode.COMMANDS) with shift), the filter is a
+  # subsequence match over the command name, and "wrap" matches exactly "View: Toggle Word Wrap" - so a field holding 'wrap'
+  # with that row on top and the terminal opening on Enter is the product's, and an empty field is not.
+  PROMPT=$(grep -c 'text="&gt; ' "$OUT/05pal.xml" 2>/dev/null); PROMPT=${PROMPT:-0}
+  ROWS0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/05pal.xml" 2>/dev/null); ROWS0=${ROWS0:-0}
+  FW1=$(grep -o 'package="[^"]*"' "$OUT/05pal.xml" 2>/dev/null | sort -u | tr '\n' ' ')
+  if [ $(( PROMPT + ROWS0 )) = 0 ]; then
+    res F08-RUN "palette runs a command" 0 "Ctrl+Shift+P raised no palette: 05pal.xml, the dump taken after the chord and before anything was typed, carries neither a '> ' prompt node nor a single 'Command: Name' row (windows in it: ${FW1:-none}), so the query and the Enter went to whatever the chord did open. This row measures the chord here, not the palette's filtering"
+  else
+  # THE FIELD IS THIS ROW'S BEFORE IT TYPES INTO IT. A palette that reopens holding the previous query turns 'wrap' into
+  # a second word on someone else's search, and the list that comes back answers neither. Whatever the prompt holds is
+  # read, cleared with as many Dels as it has characters, and read again; the cell says what it held.
+  PALINH=$(pal_field 05pal); PALINH=${PALINH# }
+  if [ -n "$PALINH" ]; then
+    for i in $(seq 1 ${#PALINH}); do key del; done
+    sleep 1; dump 05pal >/dev/null
+    PCLOSE="$PCLOSE; the field opened holding '$PALINH' and was cleared, it now holds '$(pal_field 05pal | sed 's/^ //')'"
+  fi
+  txt "wrap"; sleep 1; dump 05palq >/dev/null
+  QF=$(grep -c 'text="wrap"' "$OUT/05palq.xml" 2>/dev/null); QF=${QF:-0}
+  ROWS1A=$(pal_rows 05palq); ROW1=${ROWS1A%%|*}
+  if [ "$QF" = 0 ]; then
+    resn F08-RUN "palette runs a command" "the query never reached the palette's field: 05palq.xml, the dump taken after typing 'wrap' and before Enter, carries no 'wrap' text node, so whatever Enter did next says nothing about the palette's filtering (rows in it: ${ROW1:-none})"
+  elif ! printf '%s' "$ROW1" | grep -q 'Word Wrap'; then
+    # A LIST THAT DOES NOT CARRY THE COMMAND IS A READING OF THE FILTER, NOT A MISSING READING. This branch wrote
+    # NO-SIGNAL, and that is what kept the run at exit 2 through two runs: the row had a field it had proved held
+    # exactly its own query, in a palette it had raised from a closed state, and a list that did not answer it. A second
+    # dump a second later rules out a frame caught mid-render before the row calls it either way.
+    sleep 1; dump 05palq2 >/dev/null
+    ROWS2=$(pal_rows 05palq2)
+    [ -n "$ROWS2" ] && ROWS1A="$ROWS2"; ROW1=${ROWS1A%%|*}
+    if printf '%s' "$ROWS1A" | grep -q 'Word Wrap'; then
+      res F08-RUN "palette runs a command" 0 "the field holds 'wrap' and 'View: Toggle Word Wrap' is in the palette's list but not on top, where '${ROW1:-no row}' is, so Enter runs that one and the wrap this row measures never happens (05palq rows '${ROWS1A:-no row nodes}', 05palq2 rows '${ROWS2:-no dump}'; $PCLOSE)"
+    else
+      res F08-RUN "palette runs a command" 0 "the palette was raised by this row ($PCLOSE) and its field holds 'wrap', but its list carries no 'View: Toggle Word Wrap' row: 05palq rows '${ROWS1A:-no row nodes}', 05palq2 rows '${ROWS2:-no dump}'. The subsequence filter never surfaced the command the query names, so Enter would run '${ROW1:-nothing}'"
+    fi
+  else
+  key enter; sleep 2; shot 05-palette-ran; H=$(sha); dump 05post >/dev/null; FB1=$(editor_text 05post | sed 's/ *|||.*//')
+  if [ "$FB1" != "$FB0" ]; then
+    res F08-RUN "palette runs a command" 0 "the buffer changed across the palette's command ('${FB0:0:12}...' -> '${FB1:0:12}...') although 05pal.xml shows the palette up with its '> ' prompt: the typed query reached the document, so the palette was on screen but not taking the keys"
+  elif [ "$G" = "$H" ]; then
+    res F08-RUN "palette runs a command" 0 "the screen did not change across 'wrap' from the palette (${G} before, ${H} after) with the 200-character line intact, so the command ran nothing"
+  else
+    res F08-RUN "palette runs a command" 1 "palette up in 05pal.xml ($PCLOSE), the query in its field and 'View: Toggle Word Wrap' on top in 05palq.xml, screen ${G} -> ${H} across its 'wrap', the 200-character line byte-identical afterwards"
+  fi
+  fi
+  fi
+fi
+
+# --------------------------------------------------------------------------------------------------------
+# F04-GOTO: Ctrl+G jumps to line 2  (run_f01_f22.sh 664-726)
+# --------------------------------------------------------------------------------------------------------
+# F04: find and go-to
+# THE ROW OPENS ITS OWN DOCUMENT BEFORE IT TYPES. On the pre-fix branch a cleared start leaves a doc-less editor that
+# still draws the previous text, so the words the precondition below looks for were in the dump while no document
+# existed: run 48393124246 read tabs=[] editor_lines=3 alpha=2 before the jump, judged Ctrl+G on it and reported FAIL
+# for a state in which there was nothing to jump inside. A row that cannot measure because its own fixture left the
+# editor empty is measuring the fixture, not the product, so the tab is opened here - Ctrl+N, the same setup
+# F04-REPLACE-ALL passes on - and the empty-tab branch below stays as the guard for a Ctrl+N that did not take.
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
+# THE ROW PROVES THE BUFFER IS THERE BEFORE IT JUDGES A JUMP INTO IT. On ebbd068 (run 48139789303) this row read
+# "Ln 1, Col 1" - the state of an untouched empty buffer, where a go-to-line has nothing to jump to - and reported
+# FAIL, a verdict about its own setup rather than about the product. The two typed words are the precondition, and the
+# tap gets a second to take focus before the first keystroke, which the cold-start path needs.
+# THE PRECONDITION COUNTS WORDS, NOT NODES. The editor puts a multi-line buffer in ONE node whose text carries the line
+# breaks as &#10; (s83: text="puts 1&#10;"), so grep -c over the node list read 1 for a buffer holding both words and
+# run 48261630647 reported "1 of 2 words" on a setup that may have landed whole. Each word is looked for on its own.
+TYTXT=$(texts s06pre); TY=0; for w in alpha beta; do printf '%s\n' "$TYTXT" | grep -q "$w" && TY=$((TY+1)); done
+if [ "${TY:-0}" -lt 2 ]; then
+  resn F04-GOTO "Ctrl+G jumps to line 2" "the typed lines are not in the buffer ($TY of 2 words in s06pre), so there was nothing to jump to; the keystrokes did not reach the editor"
+else
+  # NOT A RULING ON WHY. 06-find.png of run 48276783549 shows the find bar reading "lpha" with "no matches" over an editor
+  # whose gutter is "1" only, while s06pre held alpha/beta/alpha at Ln 3, Col 6 and the status after Ctrl+G read Ln 1,
+  # Col 1. Four things fit (the text vanished, the editor stopped drawing, the first character was eaten, a different
+  # empty tab is in front), so each step is dumped AND photographed - after Ctrl+F (before typing), after the query, after
+  # Esc - and every dump states the tab strip, the editor's line count (the gutter's count, from the line breaks in the
+  # editor node) and the status line. A snapshot whose tab strip differs from s06pre's is a different tab and the row
+  # is NO-SIGNAL; the same strip with fewer lines is the text vanishing; neither is a verdict about Ctrl+G.
+  f4snap() { python3 - "$OUT/$1.xml" <<'PYX'
+import re,sys,html
+x=open(sys.argv[1],errors='ignore').read(); tabs=[]; lines=0; alpha=x.count('alpha'); st=''
+for m in re.finditer(r'<node\b[^>]*>',x):
+    t=m.group(0); tx=re.search(r'\btext="([^"]*)"',t); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(2))<250 and re.search(r'\.[A-Za-z0-9]+$|untitled|Untitled',v): tabs.append(v)
+    lines=max(lines,tx.group(1).count('&#10;')+(1 if v.strip() else 0)) if ('&#10;' in tx.group(1) or 'alpha' in v or 'beta' in v) else lines
+    mm=re.search(r'Ln \d+, Col \d+',v)
+    if mm and not st: st=mm.group(0)
+print('tabs=['+'|'.join(tabs)+'] editor_lines=%d alpha=%d status=%s'%(lines,alpha,st or 'none'))
+PYX
+  }
+  F4P=$(f4snap s06pre)
+  ctrl f; sleep 1; shot 06a-after-ctrlf; texts s06a >/dev/null; F4A=$(f4snap s06a)
+  txt "alpha"; sleep 1; shot 06-find; texts s06b >/dev/null; F4B=$(f4snap s06b)
+  key esc; sleep 1; shot 06c-after-esc; texts s06c >/dev/null; F4C=$(f4snap s06c)
+  # THE STATUS IS READ AFTER THE JUMP HAD TIME TO HAPPEN. It was read straight after Enter, so "Ln 1, Col 1" could be a
+  # read taken before the jump; the second here is the same settle every other row gives its keystroke.
+  ctrl g; txt "2"; key enter; sleep 2; S=$(status s07)
+  F4TABS() { printf '%s' "$1" | sed -n 's/^\(tabs=\[[^]]*\]\).*/\1/p'; }
+  F4DIFF=""; for sn in "$F4A" "$F4B" "$F4C"; do [ "$(F4TABS "$sn")" != "$(F4TABS "$F4P")" ] && F4DIFF=1; done
+  F4EV="$S (buffer words $TY); before: $F4P; after Ctrl+F: $F4A; after the query: $F4B; after Esc: $F4C (s06pre.xml s06a.xml s06b.xml s06c.xml 06a-after-ctrlf.png 06-find.png 06c-after-esc.png)"
+  F4PTABS=$(F4TABS "$F4P")
+  # NO TAB, NO DOCUMENT, NO VERDICT - AND NOW THE ONLY WAY TO GET HERE IS A Ctrl+N THAT DID NOT TAKE. This row opens its
+  # own document (the Ctrl+N above), so an empty strip below is the editor refusing to make one, not the fixture starting
+  # without one: the twin F04-GOTO-TAB, which opened a tab with Ctrl+N and passed in the same runs, is the evidence that
+  # the feature works and the state was the problem.
+  if [ "$F4PTABS" = "tabs=[]" ]; then
+    resn F04-GOTO "Ctrl+G jumps to line 2" "the tab strip was empty before the jump ($F4P), so the editor held no document: the words in the dump are a doc-less view's leftovers and Ctrl+G had nothing to jump inside; F04-GOTO-TAB opens a tab with Ctrl+N and judged the same question in this run: $F4EV"
+  elif [ -n "$F4DIFF" ]; then
+    resn F04-GOTO "Ctrl+G jumps to line 2" "a different tab was in front after Ctrl+F, the query or Esc than in s06pre (tab strips differ), so the jump was not tried on the buffer the row typed into: $F4EV"
+  else
+    ok=0; echo "$S" | grep -q "Ln 2" && ok=1; res F04-GOTO "Ctrl+G jumps to line 2" $ok "$F4EV"
+  fi
+fi
+
+# --------------------------------------------------------------------------------------------------------
+# F04-GOTO-TAB: the verdict function and the tab-strip read it needs  (run_f01_f22.sh 746-773)
+# --------------------------------------------------------------------------------------------------------
+# F04-GOTO-TAB IS THE DOC-LESS ROW, AND F04-FIND-REQUERY-TAB IS THE WITH-TAB TWIN OF THE ROW ABOVE IT. Run 48301157742's
+# F04DIAG lines show a window with NO document (openFind doc=null/null docs=0, branch=nodoc) where Ctrl+F wipes the typed
+# text: a product defect. This row used to open a tab with Ctrl+N and ask F04-GOTO's question again, which made two rows
+# measure one thing; it now stays in the state the defect is in and asks the question that state can answer - the chord
+# must not eat the text the row typed, and must not open a tab behind it. It reds if that is what the build does, and a
+# red here is the defect named rather than hidden behind a row that would have passed. The claim holds whether or not the
+# start is doc-less, so the row keeps measuring if the doc-less start is ever fixed; the strip in the cell says which
+# state it ran in.
+# The verdicts are functions so the CTL rows can feed them evidence that is WRONG and require a 0: a check that returns 1
+# for the state it should reject cannot tell the states it is meant to tell apart.
+f4nodoc_ok() { # $1 words in the buffer before the chord, $2 after it, $3 tab strip before, $4 after
+  # 1 = the typing survived Ctrl+F, the query, Esc and Ctrl+G 2, and the chord opened no tab behind it; 0 = it did not;
+  # 2 = fewer than two words were typed, so there is no text whose survival this row could judge
+  [ "${1:-0}" -ge 2 ] || { echo 2; return; }
+  [ "${2:-0}" -ge "${1:-0}" ] && [ "${3:-}" = "${4:-}" ] && echo 1 || echo 0; }
+f4tabs() { python3 - "$OUT/$1.xml" <<'PYX'
+import html,re,sys
+try: x=open(sys.argv[1],errors='ignore').read()
+except OSError: print('tabs=[]'); raise SystemExit(0)
+t=[]
+for m in re.finditer(r'<node\b[^>]*>',x):
+    s=m.group(0); tx=re.search(r'\btext="([^"]*)"',s); b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',s)
+    if not tx or not b: continue
+    v=html.unescape(tx.group(1))
+    if int(b.group(2))<250 and re.search(r'\.[A-Za-z0-9]+$|untitled|Untitled',v): t.append(v)
+print('tabs=['+'|'.join(t)+']')
+PYX
+}
+
+# --------------------------------------------------------------------------------------------------------
+# F04-GOTO-TAB: the doc-less go-to, and its control  (run_f01_f22.sh 776-788)
+# --------------------------------------------------------------------------------------------------------
+fresh; adb shell input tap 400 600; sleep 2; txt "alpha"; key enter; txt "beta"; key enter; txt "alpha"; sleep 1
+texts s06tpre >/dev/null; TW=0; for w in alpha beta; do grep -q "$w" "$OUT/s06tpre.xml" && TW=$((TW+1)); done
+TPRE=$(status s06tpre); TSPRE=$(f4tabs s06tpre)
+if [ "$TW" -lt 2 ]; then
+  resn F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" "the typed lines are not in the buffer ($TW of 2 words in s06tpre, status '${TPRE:-none}'), so this row has no text whose survival it could judge"
+else
+  ctrl f; sleep 1; txt "alpha"; sleep 1; key esc; sleep 1
+  ctrl g; txt "2"; key enter; sleep 2; shot 06t-goto-tab; texts s06t >/dev/null
+  TPOST=$(status s06t); TSPOST=$(f4tabs s06t)
+  TA=0; for w in alpha beta; do grep -q "$w" "$OUT/s06t.xml" && TA=$((TA+1)); done
+  res F04-GOTO-TAB "Ctrl+G with no document open must not lose the text the row typed, and must not open one" $(f4nodoc_ok "$TW" "$TA" "$TSPRE" "$TSPOST") "words in the buffer before: $TW of 2, after Ctrl+F, the query, Esc and Ctrl+G 2: $TA of 2; tab strip before '$TSPRE', after '$TSPOST'; status before '${TPRE:-none}', after '${TPOST:-none}' (s06tpre.xml s06t.xml 06t-goto-tab.png)"
+fi
+res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a chord that ate a word and one that opened a tab, and passes text that survived with the strip unchanged" $([ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[]')" = 1 ] && [ "$(f4nodoc_ok 2 1 'tabs=[]' 'tabs=[]')" = 0 ] && [ "$(f4nodoc_ok 2 0 'tabs=[]' 'tabs=[]')" = 0 ] && [ "$(f4nodoc_ok 2 2 'tabs=[]' 'tabs=[untitled.txt]')" = 0 ] && [ "$(f4nodoc_ok 1 1 'tabs=[]' 'tabs=[]')" = 2 ] && [ "$(f4nodoc_ok 0 0 'tabs=[]' 'tabs=[]')" = 2 ] && echo 1 || echo 0) "survived with the strip unchanged -> 1; one word lost -> 0; both lost -> 0; the chord opened a tab -> 0; one word typed -> 2; nothing typed -> 2"
+
+# --------------------------------------------------------------------------------------------------------
+# the split fixture and the eight rows it feeds, the per-pane caret among them  (run_f01_f22.sh 1027-1245)
+# --------------------------------------------------------------------------------------------------------
+T0=$(ms); fresh clear; TFRESH=$(since "$T0")
+WD6=0; dismiss_welcome s19w || WD6=1; TOVL=$(since "$T0")
+adb shell input tap 400 600
+# THE WORD IS NOT TYPED INTO AN EDITOR THAT HAS NOT ACCEPTED ANYTHING YET. Run 48569875649 read 'ft' where this row typed
+# 'left': two characters went nowhere after the cold start, and the row could not say whether the product dropped them or
+# the fixture typed before the editor was listening.
+RDY=0; T1=$(ms); edready && RDY=1; TREADY=$(since "$T1")   # sets READY_ATTEMPTS: how many probe characters the editor took
+PROBES=$READY_ATTEMPTS   # read once here, and written with no default on purpose: doc_rows_check reads a dollar-brace
+                         # NAME with a -0 default within 25 lines above a row as that row's GUARD, so a default written
+                         # here made R05-SECOND, R05-SWITCH, R05-COPYMODE and R05-CLOSE list READY_ATTEMPTS as the guard
+                         # they hang on when they never read it
+txt "left"; sleep 1
+TCOST="cold start ${TFRESH:-?} to the app up, ${TOVL:-?} to the Welcome panel gone, ${TREADY:-?} to the editor taking a character ($PROBES probe(s)), $(since "$T0") to the word typed"
+texts s19pre >/dev/null; BUF=$(buf s19pre)
+ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
+MIR=$(grep -o 'leftxx' $OUT/s19.xml | wc -l); SL=$(status s19)
+TV=$(r06_typed_ok "$RDY" "$BUF" "left")
+if [ "$WD6" = 1 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the Welcome screen could not be dismissed (s19w.xml), so the typing that came before the split never had an editor to reach ($TCOST)"
+elif [ "$TV" = 2 ]; then
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the editor never took a probe character after the cold start (${READY_ATTEMPTS:-12} attempts, edr.xml s19pre.xml), so the buffer read '${BUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them; $TCOST"
+elif [ "$TV" = 0 ]; then
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" 0 "the editor took a probe character after ${READY_ATTEMPTS:-1} attempt(s) and was reset to empty, and then kept '${BUF:-nothing}' of the four characters typed after it ('left'): the product lost the rest (s19pre.xml, the first CodeEditor node with ' ||| ' stripped); $TCOST"
+else
+  res R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" $(r06_mirror_ok "$MIR") "status $SL; 'leftxx' occurrences in the split dump: $MIR (the buffer held exactly 'left' before the split, s19pre.xml; the editor accepted its first character after ${READY_ATTEMPTS:-1} attempt(s); $TCOST)"
+fi
+res R06-SPLIT-MIRROR-CTL "the R06-SPLIT-MIRROR verdict refuses a dump with no 'leftxx' and passes one that has it" $([ "$(r06_mirror_ok 0)" = 0 ] && [ "$(r06_mirror_ok '')" = 0 ] && [ "$(r06_mirror_ok 1)" = 1 ] && echo 1 || echo 0) "0 occurrences -> 0, none -> 0, 1 -> 1"
+res R06-TYPED-CTL "the R06-SPLIT-MIRROR typing verdict refuses to blame the product when the probe never landed, and reds a word that lost characters after it did" $([ "$(r06_typed_ok 1 'left' 'left')" = 1 ] && [ "$(r06_typed_ok 1 'ft' 'left')" = 0 ] && [ "$(r06_typed_ok 1 'lef' 'left')" = 0 ] && [ "$(r06_typed_ok 0 'ft' 'left')" = 2 ] && [ "$(r06_typed_ok 0 '' 'left')" = 2 ] && [ "$(r06_typed_ok 1 '' 'left')" = 2 ] && echo 1 || echo 0) "probe landed and the word is whole -> 1; probe landed and two characters were lost -> 0; one character short -> 0; probe never landed -> 2 (the fixture, not the product); an empty buffer with no probe -> 2; an empty buffer after a probe -> 2 (the dump, not the typing)"
+ctrl 2; sleep 1; SR=$(status s20); adb shell input tap 400 1200; sleep 1
+# THE RIGHT PANE'S CARET IS MOVED OFF THE LEFT'S BEFORE ANYTHING IS JUDGED, and the row proves it arrived. One character
+# typed at the right pane's caret and one typed after Ctrl+1 are the same character if two views share a caret, and two
+# characters in two places if they do not - but only if the carets were apart to begin with. So the right pane's caret
+# goes to the start of its line first, and the buffer has to begin with this pane's character before the second one is
+# typed. Without that the row would call a Home key that did nothing a shared caret.
+adb shell input keyevent 122; sleep 1; dump s20pre >/dev/null; PREY=$(buf s20pre)
+txt "y"; sleep 1; dump s21 >/dev/null; S2=$(status s21); BUFY=$(buf s21); shot 20-right
+ctrl 1; sleep 1; dump s22l >/dev/null; S3=$(status s22l)
+# THE WINDOW THE CARET ROW READS OPENS HERE, BEFORE THE TYPING, NOT AT THE READ. R06-CARET-PANES judges a line the app
+# writes 400 ms after a caret settles, so a plain "last caret line in the log" can be one written before this row's own
+# action - from the split toggle, from Ctrl+1, from anything earlier in the block - and a stale line that happens to carry
+# two different columns would be a false green on exactly the defect the row exists to prove gone. tmark records the line
+# count now, and the row reads only lines after it.
+tmark; txt "z"; sleep 1; dump s22z >/dev/null; S4=$(status s22z); BUFZ=$(buf s22z); shot 22-left-back
+# THE COMPARISON IS THE ROW'S OWN WORK. It used to hand the three status strings to a reader with "if equal numbers the
+# cursor may be SHARED", and a row that asks a human to do the comparison cannot go red. The panes are two editor views
+# (MainActivity.kt:189 picks the focused one, 1482-1483 keep the status of the focused view), so the left pane's cursor is
+# where it was before the split, and a shared cursor would leave it reading the right pane's moved column.
+# WHICH CARET TOOK THE SECOND CHARACTER IS THE WHOLE ROW. It read only the status line, and merge solo 48476017168 shows
+# why that cannot decide: the left status after Ctrl+1 read the right pane's column, which is one caret for two views OR a
+# status line that does not refresh when focus moves back, and the row has no reading that tells those apart. The buffer
+# does. 'yz' means the second character landed on the first, so one caret took both; 'xxz' means it landed where the left
+# pane's caret was, so each pane kept its own. The status readings stay in the evidence as corroboration only.
+CV=$(r06_cursor_ok "$BUFY" "$BUFZ")
+if [ "$CV" = 2 ]; then
+  resn R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" "these buffers do not separate the carets (the right pane typed into '${BUFY:-nothing}', the left pane after Ctrl+1 into '${BUFZ:-nothing}'; the right pane's character has to begin the buffer, which is what proves the two carets were apart; status left before the split '$SL', right after Ctrl+2 '$SR', right after its typing '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+elif [ "$CV" = 0 ]; then
+  # WHAT THIS PROVES, AND WHAT IT CANNOT. The buffer says the character typed after Ctrl+1 landed immediately after the one
+  # the right pane typed, so the caret did not move to a different position in the document. It does not say why: one caret
+  # shared by two views and a Ctrl+1 that never returned focus to the left pane both produce this buffer, because both panes
+  # mirror one document. The cell names both instead of picking one. Telling them apart needs the focused editor node read
+  # out of a dump, which this row does not take yet.
+  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 0 "the character typed after Ctrl+1 landed immediately after the one the right pane typed: buffer '${BUFY}' -> '${BUFZ}', so Ctrl+1 did not move the caret to a different position in the document. This row cannot say which of the two it is - one caret shared by both views, or a Ctrl+1 that never returned focus to the left pane - because both panes mirror one document and either produces this buffer (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+else
+  res R06-CURSOR "Ctrl+2 puts the cursor in the right pane and Ctrl+1 puts it back: a character typed at each pane's caret lands at its own caret, not both at one" 1 "buffer '${BUFY}' -> '${BUFZ}': the right pane's character at the start of the line, the character typed after Ctrl+1 at the left pane's own caret (status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+fi
+res R06-CURSOR-CTL "the R06-CURSOR verdict refuses a second character that landed on the first and passes two separate carets" $([ "$(r06_cursor_ok 'yleftxx' 'yzleftxx')" = 0 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxxz')" = 1 ] && [ "$(r06_cursor_ok 'yleftxx' 'yleftxx')" = 2 ] && [ "$(r06_cursor_ok '' 'yleftxxz')" = 2 ] && [ "$(r06_cursor_ok 'leftxxy' 'yleftxxz')" = 2 ] && echo 1 || echo 0) "shared caret -> 0, two carets -> 1, no second character -> 2, empty buffer -> 2, right character not at the line start -> 2"
+
+# THE PER-PANE CARET READ IS ITS OWN ROW, BECAUSE THE BUFFER CANNOT NAME THE PANE. R06-CURSOR above can say one caret took
+# both characters ('yz') and still not say whose, and a Ctrl+1 that never returned focus leaves the same buffer. The app
+# writes both panes' carets from its own numbers - MainActivity.kt caretRead(), tag KeyPort, "caret pane=L ln=<line>
+# col=<col> sel=<a>-<b> | pane=R ln=<line> col=<col> sel=<a>-<b>", posted 400 ms after the caret settles and only while a
+# split is up - and this row reads that line and nothing else. The columns it expects come from what this row measured:
+# the left caret is at the end of the buffer once 'z' is typed there, and the right pane typed exactly one character at the
+# start of its line. A shared cursor reports one column twice, which is the shape this row exists to catch.
+r06_caret_cols() { # $1 = the log line, $2 = L or R -> that pane's column, or nothing when the line does not carry it
+  printf '%s' "${1:-}" | grep -o "pane=$2 ln=[0-9]* col=[0-9]*" | sed 's/.*col=//'
+}
+r06_caret_ok() { # $1 = the caret line, $2 = the left column the settle should report, $3 = the right pane's column
+  # 1 = each pane reports the column its own typing put it at; 0 = it does not, and two equal columns mean one caret for
+  # both views; 2 = this line cannot carry the claim at all
+  RCCL=$(r06_caret_cols "${1:-}" L); RCCR=$(r06_caret_cols "${1:-}" R)
+  [ -n "$RCCL" ] && [ -n "$RCCR" ] || { echo 2; return; }
+  [ "$RCCL" = "${2:-}" ] && [ "$RCCR" = "${3:-}" ] && echo 1 || echo 0
+}
+if [ -z "$BUFZ" ]; then
+  resn R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" "the buffer after the left typing read empty (s22z.xml), so the column this row expects the left pane to report cannot be derived from what the row measured, and the caret line in logcat cannot be judged against nothing"
+else
+  WANTCARETL=$(( ${#BUFZ} + 1 )); WANTCARETR=2
+  CARELN=""
+  # ONLY A LINE WRITTEN AFTER tmark CAN BE ABOUT THIS ROW'S TYPING. caretwin reads the log from the mark onwards, so a
+  # leftover line from the split toggle or from Ctrl+1 is not a candidate at all; if one of those landed inside the window
+  # it is skipped by the two breaks below (its left column is the pre-typing one and its two columns are not equal), and
+  # the loop keeps waiting for the settle the typing caused.
+  for _ci in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    CARELN=$(tlines | grep -E 'KeyPort.*caret pane=L' | tail -1)
+    RCCL=$(r06_caret_cols "$CARELN" L); RCCR=$(r06_caret_cols "$CARELN" R)
+    [ "$RCCL" = "$WANTCARETL" ] && break                   # the settle this row asked for
+    [ -n "$RCCL" ] && [ "$RCCL" = "$RCCR" ] && break        # one caret for both views: no later settle changes that
+    sleep 0.5
+  done
+  CPV=$(r06_caret_ok "$CARELN" "$WANTCARETL" "$WANTCARETR")
+  # NO DEFAULTS IN THIS ROW'S EVIDENCE. Both counts are assigned here, so a zero default on either bought nothing and cost the
+  # record: doc_rows_check read the default as this row's GUARD, and R06-CARET-PANES, its asserting legs and its control
+  # listed CAREN - a count of log lines taken for display - as the condition they hang on. The row hangs on the caret
+  # line; CAREN is what it says about the window.
+  CAREN=$(grep -c 'caret pane=' "$OUT/logcat-full.txt" 2>/dev/null) || CAREN=0
+  CAREW=$(tlines | grep -c 'caret pane=')
+  if [ "$CPV" = 2 ]; then
+    resn R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" "no caret line after the left typing: the window opened at logcat-full.txt line ${TMARK:-?} and holds ${CAREW} caret line(s), while the file holds ${CAREN} in all, so the read is not a line this row can judge. caretRead() writes both panes in one Log.i call, so a line carries both or the read did not run; the split was up (R06-SPLIT-MIRROR counted the text twice in s19.xml) and the typing moved the caret, so this is the app's read not reporting that settle rather than a line split across two writes"
+  elif [ "$CPV" = 0 ]; then
+    res R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 0 "the app's own read says pane=L col ${RCCL:-none} and pane=R col ${RCCR:-none}, against the columns this row's own measurements put them at: L $WANTCARETL (the end of '${BUFZ}') and R $WANTCARETR (the single character the right pane typed at the start of its line). $( [ "${RCCL:-x}" = "${RCCR:-y}" ] && echo "The two panes report the same column, which is one caret shared by both views." || echo "The two panes report different columns, but not the ones their own typing put them at." ) The line was '${CARELN}' (${CAREW} caret line(s) after the typing, ${CAREN} in the file); status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4'"
+  else
+    res R06-CARET-PANES "the app's per-pane caret read reports each pane's own caret while split, not one caret for both views" 1 "the app's own read says pane=L col $RCCL and pane=R col $RCCR: the left pane at the end of '${BUFZ}' and the right pane one column past the start of its line, so the two panes kept their own carets (${CAREW} caret line(s) after the typing, ${CAREN} in the file; status right '$S2', left after Ctrl+1 '$S3', after the left typing '$S4')"
+  fi
+fi
+res R06-CARET-PANES-CTL "the R06-CARET-PANES verdict passes two panes at their own columns and reds a shared one, a drifted one and a line with no panes in it" $([ "$(r06_caret_ok '12-10 19:33:01.123  1234  1250 I KeyPort : caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' 9 2)" = 1 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=9 sel=8-8' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=3 sel=2-2' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8 | pane=R ln=1 col=2 sel=1-1' 9 3)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=2 sel=1-1 | pane=R ln=1 col=9 sel=8-8' 9 2)" = 0 ] && [ "$(r06_caret_ok 'caret pane=L ln=1 col=9 sel=8-8' 9 2)" = 2 ] && [ "$(r06_caret_ok '' 9 2)" = 2 ] && [ "$(r06_caret_ok 'caret ' 9 2)" = 2 ] && echo 1 || echo 0) "match -> 1 (through the real threadtime prefix); both panes at col 9 -> 0 (one caret for both views); left 9 right 3 -> 0 (a pane that drifted); right column wanted 3 and reported 2 -> 0 (the right pane is judged, not ignored); panes swapped -> 0; one pane only -> 2; empty line -> 2; no col fields -> 2"
+# UNDO HAS TO CHANGE THE DOCUMENT. "see 22/23 png" was a hardcoded 1 and the row never read a buffer, so an undo that
+# undid nothing passed. The split shows one document in two views, so the text read after each Ctrl+Z says whether that
+# pane's undo took anything off what the rows above typed.
+dump s22a >/dev/null; UB0=$(buf s22a)
+ctrl z; sleep 1; shot 22-undo-right; dump s22b >/dev/null; UB1=$(buf s22b)
+ctrl 1; sleep 1; ctrl z; sleep 1; shot 23-undo-left; dump s23b >/dev/null; UB2=$(buf s23b)
+UBV=$(r06_undo_ok "$PREY" "$BUFY" "$BUFZ" "$UB1" "$UB2")
+if [ "$UB0" != "$BUFZ" ]; then
+  # THE UNDO HAS TO START FROM THE TEXT THE TYPING LEFT. Ctrl+1 sits between the two dumps, and if the document changed
+  # there, the first Ctrl+Z is not undoing this row's keystroke and the whole chain is about something else.
+  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "the text changed between the typing and the first Ctrl+Z ('$BUFZ' -> '$UB0', both read as the first CodeEditor node's text with the ' ||| ' pane separator stripped), so the undo cannot be attributed to this row's own keystroke (s22z.xml s22a.xml)"
+elif [ "$UBV" = 2 ]; then
+  resn R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "a buffer read came back empty or the typing changed nothing to undo (before the typing '${PREY:-empty}', after the right pane typed '${BUFY:-empty}', after the left pane typed '${BUFZ:-empty}', after the right-pane undo '${UB1:-empty}', after the left-pane undo '${UB2:-empty}'), so this row cannot say what either undo did"
+else
+  res R06-UNDO "undo in either pane takes the document back to the text before the last edit (no crash)" "$UBV" "buffer '${PREY}' before the typing -> '${BUFY}' after the right pane typed 'y' -> '${BUFZ}' after the left pane typed 'z'; Ctrl+Z in the right pane took it to '$UB1' (expect '$BUFY', or '$PREY' if the editor grouped both keystrokes), Ctrl+Z in the left pane to '$UB2' (expect '$PREY' back) (s20pre.xml s21.xml s22z.xml s22a.xml s22b.xml s23b.xml)"
+fi
+res R06-UNDO-CTL "the R06-UNDO verdict refuses an undo that changed nothing, one that took the wrong character and a second undo that did nothing, and passes one step per undo and a grouped step" $([ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' 'leftxx')" = 1 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'leftxx' 'leftxx')" = 1 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yzleftxx' 'leftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'zleftxx' 'leftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' 'yleftxx')" = 0 ] && [ "$(r06_undo_ok 'leftxx' 'yleftxx' 'yzleftxx' 'yleftxx' '')" = 2 ] && [ "$(r06_undo_ok 'leftxx' 'leftxx' 'yzleftxx' 'yleftxx' 'leftxx')" = 2 ] && echo 1 || echo 0) "one step per undo -> 1; both keystrokes in one undo step -> 1; first undo changed nothing -> 0; first undo took the wrong character -> 0; second undo did nothing -> 0; an empty reading -> 2; typing that did not change the document -> 2"
+# THE TAB HAS TO GO. The row pressed Ctrl+W in the right pane and hardcoded 1, so a key that closed nothing passed as
+# long as the process lived. It counts the strip before and after: the tabs it opens with Ctrl+N are empty, so the close
+# is not armed and one press has to remove exactly one title.
+ctrl n; sleep 1; ctrl 2; ctrl n; sleep 1; dump 24a >/dev/null; TC0=$(untitled_tabs 24a)
+ctrl w; sleep 1; shot 24-closetab; dump 24b >/dev/null; TC1=$(untitled_tabs 24b)
+if [ -z "$TC0" ] || [ "$TC0" -lt 1 ]; then
+  resn R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" "the strip carried no untitled title before the key (count '${TC0:-?}', 24a.xml), so there was no tab for Ctrl+W to close"
+elif [ "${TC1:-0}" -ne $(( TC0 - 1 )) ]; then
+  res R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 0 "untitled tab titles $TC0 -> ${TC1:-?} across Ctrl+W in the right pane, so the key did not close one tab"
+else
+  res R06-CLOSE-PANE "Ctrl+W in right pane (no crash)" 1 "untitled tab titles $TC0 -> $TC1 across Ctrl+W in the right pane, no crash in logcat"
+fi
+# THE ROTATION IS THE SUBJECT, AND THE WINDOW SAYS WHETHER IT HAPPENED. The row set user_rotation and then asserted
+# nothing: a device that ignored the setting, and an app that lost its split when the window changed shape, both passed.
+# screen_wh reads the root bounds, so the row proves the window really became landscape before judging what the split
+# looks like in it.
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 25-split-land; dump 25a >/dev/null
+RWD=$(disp_wh); RWH=$(screen_wh 25a); RWH=${RWH:-$RWD}; RWFROM="the hierarchy root's bounds in 25a.xml"
+[ -n "$RWH" ] && [ "$RWH" = "$RWD" ] && RWFROM="the hierarchy root's bounds in 25a.xml and dumpsys window displays cur=$RWD"
+[ -z "$(screen_wh 25a)" ] && [ -n "$RWD" ] && RWFROM="dumpsys window displays cur=$RWD (the dump carried no bounds)"
+PN25=$(pane_count 25a); S25=$(status 25a)
+adb shell settings put system user_rotation 0; sleep 3; dump 25b >/dev/null; RWD0=$(disp_wh); RWH0=$(screen_wh 25b); RWH0=${RWH0:-$RWD0}
+# A ROW THAT CAN ASK THE DEVICE MUST NOT REPORT NO-SIGNAL. In 48465717865 the landscape dump carried no bounds at all while
+# the portrait one carried 1080x2400, so the row went to NO-SIGNAL although `dumpsys window displays` names the display's
+# current size on every Android this runs on. The window shape now comes from the dump when it has one and from the device
+# when it does not, and the evidence says which.
+if [ -z "$RWH" ] || [ -z "$RWH0" ]; then
+  resn R06-ROTATE "rotate with split on" "neither the dump nor the device named the display's size ('${RWH:-none}' after user_rotation=1, '${RWH0:-none}' back in portrait; dumpsys cur= '${RWD:-none}' / '${RWD0:-none}'), so this row cannot say the window turned"
+elif [ "${RWH%%x*}" -le "${RWH##*x}" ]; then
+  resn R06-ROTATE "rotate with split on" "the window was still ${RWH} after user_rotation=1, so the rotation never reached the app and nothing here is a reading of the split under rotation"
+elif [ -z "$PN25" ] || [ "$PN25" -lt 1 ]; then
+  res R06-ROTATE "rotate with split on" 0 "no editor pane in the landscape dump (${RWH}), so the split did not survive the rotation"
+elif [ -z "$S25" ]; then
+  res R06-ROTATE "rotate with split on" 0 "landscape ${RWH} kept $PN25 editor pane(s) but no status line, so no pane holds focus"
+else
+  res R06-ROTATE "rotate with split on" 1 "portrait ${RWH0} -> landscape ${RWH} (read from ${RWFROM}), $PN25 editor pane(s), status $S25"
+fi
+for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keycombination $CTRL ${K[bsl]}; sleep 0.2; done; sleep 2; shot 26-split10
+dump s26 >/dev/null; PN=$(pane_count s26); S26=$(status s26)
+# TEN TOGGLES MUST LAND ON A SPLIT THAT STILL MAKES SENSE. "alive check applied" passed a build where the key toggled
+# nothing: the process was alive either way. A split is one or two editor panes, so a count of zero (the editor is gone)
+# or three or more (panes multiplied) is the defect this row exists to catch, and the status line says an editor is still
+# focused after them.
+if [ -z "$PN" ]; then
+  resn R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" "the dump after the ten presses carries no editor pane count (s26.xml)"
+elif [ "$PN" -lt 1 ] || [ "$PN" -gt 2 ]; then
+  res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles; a split is one or two"
+elif [ -z "$S26" ]; then
+  res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 0 "$PN editor pane(s) after ten toggles but no status line, so no pane holds focus"
+else
+  res R06-TOGGLE-RAPID "Ctrl+\\ x10 quickly (no crash/ANR)" 1 "$PN editor pane(s) after ten toggles, status $S26, no crash in logcat"
+fi
+tmark; ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 2; shot 27-split-term; dump 27t >/dev/null
+# THE TERMINAL HAS TO ANSWER, NOT JUST EXIST. "see 27-split-term.png" was a hardcoded 1: green on a build whose terminal
+# drew nothing, because a pane on screen with no text is not an answer. The pane's accessibility node holds the visible
+# rows, and the shell's own output is a row that is exactly SPLIT_TERM - term_out_line refuses the echoed command line,
+# which is what a terminal that never ran anything shows. That node is the first reading and the strongest; on a split
+# screen it is not in the dump at all (48445505345: 27t.xml carries no TerminalPane node), and the row used to call that a
+# terminal that drew nothing. So it falls back to the two readings a canvas cannot hide: the app's own lifecycle line for
+# this pane ("term: shell started ok=true" after Ctrl+J), and the shell executing the typed command, proved by the file that
+# command writes and run-as reads back. The echo itself is in 27-split-term.png, which the cell names.
+TT=$(term_text 27t || true)
+TTW=$(printf '%s' "$TT" | tr -d '[:space:]')
+if [ "$(term_out_line "$TT" SPLIT_TERM)" = 1 ]; then
+  res R06-TERMINAL "terminal works with split on" 1 "the pane's own text carried the shell's output row SPLIT_TERM (terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')')"
+else
+  TSHELL=$(tlog 'term: shell started ok=true')
+  TSAY="no 'term: shell started' line was logged after Ctrl+J"
+  [ -n "$TSHELL" ] && TSAY="the app's own log says the shell started ('$(printf '%s' "$TSHELL" | cut -c1-110)')"
+  AF=$(appfiles); TFILE=""; TNOTE=""
+  if [ -n "$AF" ]; then
+    marker_rm qa-split-term.txt
+    line "echo SPLIT_TERM > $AF/qa-split-term.txt"; sleep 2
+    TFILE=$(marker_read qa-split-term.txt)
+  else
+    TNOTE="run-as could not name the app files dir, so the write was never attempted; "
+  fi
+  TFW=$(printf '%s' "$TFILE" | tr -d '[:space:]')
+  if [ "$TFW" = SPLIT_TERM ]; then
+    res R06-TERMINAL "terminal works with split on" 1 "the split's terminal canvas carries no text in the dump (27t.xml), so the echo is read from 27-split-term.png; $TSAY and the shell executed the typed command: $AF/qa-split-term.txt holds SPLIT_TERM"
+  elif [ -z "$TTW" ] && [ -z "$TFW" ]; then
+    resn R06-TERMINAL "terminal works with split on" "neither reading answered: the dump after 'echo SPLIT_TERM' carries no TerminalPane text (27t.xml) and the shell left no ${AF:-app-files}/qa-split-term.txt ('${TFILE:-nothing}'), so this row cannot say what the terminal did (${TNOTE}${TSAY}; 27-split-term.png is the visual record)"
+  else
+    res R06-TERMINAL "terminal works with split on" 0 "the shell answered '${TFILE:-nothing}' instead of SPLIT_TERM in $AF/qa-split-term.txt (terminal text: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'; ${TSAY}; 27-split-term.png is the visual record)"
+  fi
+fi
+
+# --------------------------------------------------------------------------------------------------------
+# R06 no-tap typing: the split toggle and the caret it must keep  (run_f01_f22.sh 1752-1762)
+# --------------------------------------------------------------------------------------------------------
+# R06 no-tap typing (no pm clear this time, so the ssh key stays)
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"
+ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa' $OUT/s40.xml); S40=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' $OUT/s40.xml | head -1); [ "$S40" = 'Ln 1, Col 7' ] && T1=$((T1+1))
+ctrl 2; sleep 2; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
+ctrl 1; sleep 2; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
+res R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" $([ -n "$S40" ] && [ "$S40" != 'Ln 1, Col 5' ] && echo 1 || echo 0) "status after typing aa: $S40 (changed from Col 5 = typing reached an editor; see 40-notap.png)"
+res R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" $([ "$S40" = 'Ln 1, Col 7' ] && echo 1 || echo 0) "status $S40; v0.28.5 screenshot showed aabbccbase = caret jumps to column 1 on split (product)"
+res R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" $([ "$T2" -gt 0 ] && echo 1 || echo 0) "bb nodes: $T2"
+res R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" $([ "$T3" -gt 0 ] && echo 1 || echo 0) "cc nodes: $T3"
+ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)
+res R06-TYPE-AFTER-CLOSE "typing right after closing split with Ctrl+backslash (no tap)" $([ "$T4" -gt 0 ] && echo 1 || echo 0) "dd nodes: $T4"
