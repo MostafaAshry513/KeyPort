@@ -414,18 +414,51 @@ markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed: the APK was never on the device, so no row below could open it |' >> "$OUT/results.md"; exit 1; }
 echo '| install | APK install | PASS | adb install -r -t returned 0; every row below ran against this APK |' >> "$OUT/results.md"
 
+# --------------------------------------------------------------------------------------------------------
+# THE STATE THE CHORD ROWS BELOW CLAIM TO TEST, ESTABLISHED AND ASSERTED ONCE, BEFORE ANY OF THEM RUNS
+# --------------------------------------------------------------------------------------------------------
+# EVERY CHORD ROW BELOW ASSUMES THREE THINGS AND NOT ONE OF THEM WAS EVER ESTABLISHED HERE: the Welcome panel is
+# gone, a document is open, and the editor holds focus. In run_f01_f22.sh those three were left behind by rows that
+# ran before the palette block - F01-CLEAN-START, F01-WELCOME-CLOSE (which taps "Don't show this again", so every
+# later fresh() restart comes up without the panel), F01-TYPING and F01-CLOSETAB. The move took the rows and left
+# that setup behind, and run 48707203982 measured the consequence: 04-palette.png is the Welcome panel with the
+# shortcut list on it and 04pal.xml carries no '> ' prompt node, so Ctrl+Shift+P was read as "the palette does not
+# open" when the chord had landed on a panel that covers the editor.
+# THE PANEL'S DISMISSAL IS PERSISTENT AND THAT IS WHY ONE CALL IS ENOUGH: dismiss_welcome taps "Don't show this
+# again" (lib/ready.inc.sh), which the app stores, so the fresh() restarts inside the rows below come up clean.
+# A SETUP THAT CANNOT BE ESTABLISHED IS A READING, NOT A SILENT PROCEED: this row carries it, and the rows that need
+# it report NO-SIGNAL naming this row instead of a verdict on their own feature. A panel that will not close within
+# three taps is a FAIL here, which is the same stance F01-WELCOME-CLOSE takes.
+CAREREADY=0; CAREWHY="no attempt was made"
+for _cw in 1 2 3; do
+  fresh; dismiss_welcome 00w || { CAREWHY="the Welcome panel would not close within three taps (00w.xml)"; continue; }
+  ctrl n; sleep 2; texts 00ed >/dev/null
+  S00=$(status 00ed); PN00=$(grep -c "Don.t show this again" "$OUT/00ed.xml" 2>/dev/null); ED00=$(grep -c "CodeEditor" "$OUT/00ed.xml" 2>/dev/null)
+  if [ "${PN00:-0}" = 0 ] && [ -n "$S00" ] && [ "${ED00:-0}" -ge 1 ]; then
+    CAREREADY=1; CAREWHY="the Welcome panel closed, Ctrl+N opened a document, 00ed.xml carries ${ED00} editor node(s) and the status line '${S00}' (attempt $_cw)"; break
+  fi
+  CAREWHY="the Welcome panel closed but no editor held focus after Ctrl+N (00ed.xml: overlay nodes ${PN00:-?}, status '${S00:-none}', editor nodes ${ED00:-0})"
+done
+res CARET-READY "the chord rows' precondition: the Welcome panel is gone, a document is open and the editor holds focus" "$CAREREADY" "$CAREWHY"
+
 
 # --------------------------------------------------------------------------------------------------------
 # F08: the palette opens and runs a command  (run_f01_f22.sh 547-662)
 # --------------------------------------------------------------------------------------------------------
 # F08: palette opens and runs a command
-fresh; B=$(sha); cshift p; sleep 1; shot 04-palette; A=$(sha); dump 04pal >/dev/null
+fresh; dismiss_welcome 04w || true; B=$(sha); cshift p; sleep 1; shot 04-palette; A=$(sha); dump 04pal >/dev/null
 # THE ROW ASSERTS THE PALETTE, NOT A REDRAW. Its evidence was "screen changed", which a palette, a toast or any redraw
 # satisfies equally - the same defect as EF10 and the literal PASSes. The palette puts a '> ' prompt and a list of
 # "Command: Name" rows on screen, so those are what the row counts, in a dump of its own.
 PN0=$(grep -c 'text="&gt; ' "$OUT/04pal.xml" 2>/dev/null); PN0=${PN0:-0}
 CR0=$(grep -c 'text="[^"]*: [^"]*"' "$OUT/04pal.xml" 2>/dev/null); CR0=${CR0:-0}
-res F08-PALETTE "Ctrl+Shift+P opens palette" $([ $(( PN0 + CR0 )) -ge 1 ] && echo 1 || echo 0) "04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s); screen ${B} -> ${A}; frame 04-palette.png"
+# A PALETTE THAT DID NOT OPEN IS ONLY A READING OF THE CHORD IF THE EDITOR HAD FOCUS WHEN THE CHORD WAS TYPED.
+# CARET-READY carries that state; when it did not hold, this row says so instead of reddening the palette.
+if [ "$CAREREADY" != 1 ]; then
+  resn F08-PALETTE "Ctrl+Shift+P opens palette" "the precondition CARET-READY names was not established ($CAREWHY), so a palette that did not open says nothing about the chord; 04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s) and frame 04-palette.png is the screen the chord landed on" 0 "04pal.xml 04-palette.png"
+else
+  res F08-PALETTE "Ctrl+Shift+P opens palette" $([ $(( PN0 + CR0 )) -ge 1 ] && echo 1 || echo 0) "04pal.xml carries $PN0 '> ' prompt node(s) and $CR0 'Command: Name' row(s); screen ${B} -> ${A}; frame 04-palette.png"
+fi
 # THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
 # read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
 # the command it runs has a visible effect: the screen has to change while the buffer stays byte-identical. Keystrokes
@@ -878,7 +911,16 @@ fi
 # R06 no-tap typing: the split toggle and the caret it must keep  (run_f01_f22.sh 1752-1762)
 # --------------------------------------------------------------------------------------------------------
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
-fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"
+# THE COLUMN THIS ROW EXPECTS IS DERIVED FROM A BUFFER THAT HOLDS 'base' AND NOTHING ELSE, SO THE ROW READS THAT
+# BUFFER BEFORE IT JUDGES THE TOGGLE. The app restores the last document across a force-stop, so a fresh() start after
+# the split rows comes up holding their text: run 48707203982 typed 'base' onto a restored buffer and read Col 16
+# where the row wanted Col 7, a verdict about the fixture's starting column rather than about the caret.
+fresh; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "base"; sleep 1; texts s40pre >/dev/null
+B40=$(editor_text s40pre)
+if [ "$B40" != 'base' ]; then
+  resn R06-CARET "split toggle keeps the caret (typed text lands at the end: baseaa, status Col 7)" "the buffer before the toggle is '${B40:-empty}', not 'base', so the column this row expects is not derived from this row's own typing (s40pre.xml)" 0 "s40pre.xml"
+  resn R06-TYPE-AFTER-TOGGLE "typing right after Ctrl+backslash reaches editor (no tap)" "the buffer before the toggle is '${B40:-empty}', not 'base', so a status line that did not move says nothing about where the typing landed (s40pre.xml)" 0 "s40pre.xml"
+else
 ctrl bsl; sleep 3; txt "aa"; sleep 1; texts s40 >/dev/null; T1=$(grep -c 'baseaa' $OUT/s40.xml); S40=$(grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' $OUT/s40.xml | head -1); [ "$S40" = 'Ln 1, Col 7' ] && T1=$((T1+1))
 ctrl 2; sleep 2; txt "bb"; sleep 1; texts s41 >/dev/null; T2=$(grep -c 'bb' $OUT/s41.xml)
 ctrl 1; sleep 2; txt "cc"; sleep 1; texts s42 >/dev/null; T3=$(grep -c 'cc' $OUT/s42.xml); shot 40-notap
@@ -888,3 +930,4 @@ res R06-TYPE-RIGHT "typing after Ctrl+2 reaches editor (no tap)" $([ "$T2" -gt 0
 res R06-TYPE-LEFT "typing after Ctrl+1 reaches editor (no tap)" $([ "$T3" -gt 0 ] && echo 1 || echo 0) "cc nodes: $T3"
 ctrl bsl; sleep 2; txt "dd"; sleep 1; texts s43 >/dev/null; T4=$(grep -c 'dd' $OUT/s43.xml)
 res R06-TYPE-AFTER-CLOSE "typing right after closing split with Ctrl+backslash (no tap)" $([ "$T4" -gt 0 ] && echo 1 || echo 0) "dd nodes: $T4"
+fi
