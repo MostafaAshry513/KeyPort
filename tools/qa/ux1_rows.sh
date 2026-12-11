@@ -117,7 +117,7 @@ MG=$(sed -n 's/.*groups=\([0-9]*\).*/\1/p' <<< "$MB"); MO=$(sed -n 's/.*overflow
 res UX1-MENU-BAR "the menu bar reports all eleven groups and a defined overflow state in landscape and portrait (menu-row log line, MainActivity:871)" $([ "${MG:-0}" = 11 ] && [ -n "$MO" ] && echo 1 || echo 0) "menu-row: ${MB:-none}"
 resm UX1-MENU "every menu group in landscape/portrait fits above the nav bar (ux1-menu-*.png). [reason: the dropdown's bounds are drawn inside the bar and no log line carries them - MainActivity:871 logs the bar only, so this half has no signal; the bar half is UX1-MENU-BAR]" 1 "see ux1-menu-*.png"
 # UX-SETTINGS: theme chip applies live and the editor stays visible
-land; palcmd "Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
+land; palcmd "Settings: Open Settings"; sleep 2; shot ux1-settings-before; tapt qt 'quietlight'; sleep 2; shot ux1-settings-quietlight
 tapt dk 'darcula'; sleep 2; shot ux1-settings-darcula; adb shell input keyevent 111; sleep 0.6; port
 resm UX1-SETTINGS "landscape: tapping quietlight re-colors the editor behind the panel at once (ux1-settings-*.png)" 1 "see ux1-settings-*.png"
 # UX-WELCOME: Welcome on every start with nothing to restore unless "Don't show this again" (startDoc), and closing it leaves no Welcome tab that respawns.

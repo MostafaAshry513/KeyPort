@@ -115,7 +115,7 @@ res GAP-WELCOME-CLOSE "THE PAIR, BOTH WAYS. A start with nothing to restore show
 # panel the left part is the editor. Header text is not used: the rail and the menu bar also say 'Settings' at x0 12.
 fresh clear; sleep 2; ctrl w; sleep 1
 raw th-ed0; EB0=$(px th-ed0 300 300); SB0=$(px th-ed0 200 1000)
-palcmd "Open Settings"; sleep 3; shot gap-settings; texts s1 >/dev/null
+palcmd "Settings: Open Settings"; sleep 3; shot gap-settings; texts s1 >/dev/null
 CS=$(grep -c 'Close settings' "$OUT/s1.xml"); raw s1px
 # 16 samples in the left strip (x 200..500) and 16 in the right strip (x 1800..2200), at four heights chosen between the setting
 # rows (label rows sit at about y 405, 507, 622, 744, 870; theme chips at 250-327), away from the status bar; a full-screen page paints the same colour in both strips.
@@ -129,7 +129,7 @@ res GAP-SETTINGS-FULLSCREEN "palette 'Open Settings' opens the Settings screen (
 # Settings colours are hard-coded (0xFF252629 / 0xFF393B40 / 0xFFDFE1E5 in SettingsScreen), so the panel pixel stays put.
 # The panel pixel is sampled at (2200,300), inside the panel in both layouts; the editor pixel is sampled with the
 # page closed (a full-screen page covers the editor), before the first open (EB0) and after the theme change (EA).
-[ "${CS:-0}" -ge 1 ] || { palcmd "Open Settings"; sleep 3; texts s2 >/dev/null; CS=$(grep -c 'Close settings' "$OUT/s2.xml"); }
+[ "${CS:-0}" -ge 1 ] || { palcmd "Settings: Open Settings"; sleep 3; texts s2 >/dev/null; CS=$(grep -c 'Close settings' "$OUT/s2.xml"); }
 raw th-before; PB=$(px th-before 2200 300)
 calt t; sleep 2; shot gap-theme-after; raw th-after; PA=$(px th-after 2200 300)
 key esc; sleep 2; raw th-ed1; EA=$(px th-ed1 300 300); SB1=$(px th-ed1 200 1000)
@@ -351,13 +351,25 @@ relaunch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.
 wnodes() { texts $1 >/dev/null; grep -c 'text="Welcome"' "$OUT/$1.xml"; }
 fresh clear; sleep 2; WA0=$(wnodes wr-a0); ctrl w; sleep 2; relaunch; WA1=$(wnodes wr-a1); shot gap-welcome-relaunch-a
 if [ "${WA0:-0}" -lt 1 ]; then resn GAP-WELCOME-RELAUNCH-CLOSED "fresh install showed no Welcome tab (nodes $WA0, expect 1+): setup failed" 0 "wr-a0.xml"
-else res GAP-WELCOME-RELAUNCH-CLOSED "case 1: Welcome shown on first launch (nodes $WA0), closed with Ctrl+W WITHOUT 'Don't show this again', app force-stopped and relaunched with data kept: Welcome nodes $WA1, expect 1+ (MainActivity.kt:4178 gates it on !welcomeSeen, which the first launch sets, so I expect this RED)" $([ "${WA1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-a0.xml wr-a1.xml gap-welcome-relaunch-a.png"; fi
+else res GAP-WELCOME-RELAUNCH-CLOSED "case 1: Welcome shown on first launch (nodes $WA0), closed with Ctrl+W WITHOUT 'Don't show this again', app force-stopped and relaunched with data kept: Welcome nodes $WA1, expect 1+ (nothing in this case persists anything: only 'Don't show this again' writes showWelcome=false, MainActivity.kt:1446, and while showWelcome is true the Welcome tab is the first tab of a start with nothing to restore, 4630-4634)" $([ "${WA1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-a0.xml wr-a1.xml gap-welcome-relaunch-a.png"; fi
 fresh clear; sleep 2; tapt wr-b0 "Don't show this again"; sleep 1.5; relaunch; WB1=$(wnodes wr-b1)
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 6; WB2=$(wnodes wr-b2); shot gap-welcome-relaunch-b
 res GAP-WELCOME-RELAUNCH-NEVER "case 2: 'Don't show this again' tapped on a fresh install, then two relaunches with data kept: Welcome nodes $WB1 and $WB2, expect 0 and 0, app alive" $([ "$WB1" = 0 ] && [ "$WB2" = 0 ] && alive && echo 1 || echo 0) "wr-b1.xml wr-b2.xml gap-welcome-relaunch-b.png"
-palcmd "Show Welcome"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcome on' "$OUT/wr-c0.xml")
+# THE COMMAND IS NAMED IN FULL, AND ITS EFFECT IS READ BACK BEFORE THE RELAUNCH. The query used to be 'Show Welcome',
+# which two commands answer: 'Settings: Show Welcome on launch (toggle)' flips the pref, and 'File: Show Welcome' opens a
+# tab and flips nothing. Once the palette ranked (dea0eba) the second took the top row by 5 points, so Enter ran it, the
+# pref stayed false from case 2, and the relaunch correctly showed no Welcome - run 48684064791's FAIL, whose wr-c0 dump
+# carries the tab that wrong command opened. A row that presses Enter on a top row it never names cannot tell a broken
+# product from a broken setup, so this one names its command and asserts the pref it needs before it reads the relaunch.
+# tools/qa/palcmd_check.py guards the query itself against the next ranking change.
+palcmd "Settings: Show Welcome on launch (toggle)"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcome on' "$OUT/wr-c0.xml")
+WSET=$(adb shell "run-as $PKG cat files/settings.json" 2>/dev/null | grep -c '"showWelcome": *true')
 relaunch; WC1=$(wnodes wr-c1); shot gap-welcome-relaunch-c
-res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, the Settings toggle 'Show Welcome on first launch' turned back on (toast nodes $WTOAST, informational: a toast is gone before the dump), then one relaunch: Welcome nodes $WC1, expect 1+ (the toggle is labelled 'first launch' and welcomeSeen stays true, so I expect this RED too)" $([ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png"
+if [ "${WSET:-0}" -lt 1 ]; then
+  resn GAP-WELCOME-RELAUNCH-REENABLE "setup failed: the palette command 'Settings: Show Welcome on launch (toggle)' must leave \"showWelcome\": true in files/settings.json (read $WSET times, expect 1), so this relaunch says nothing about Welcome (Welcome nodes $WC1)" 0 "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
+else
+  res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, 'Show Welcome on launch' re-enabled from the palette ('Settings: Show Welcome on launch (toggle)', toast nodes $WTOAST, informational: a toast is gone before the dump) and confirmed in files/settings.json (\"showWelcome\": true, $WSET of 1), then one relaunch: Welcome nodes $WC1, expect 1+ - a launch with showWelcome true shows the Welcome tab (Settings.kt:157 default true, MainActivity.kt:1193 reads it, 4630-4634 makes it the first tab of a start with nothing to restore, 5055 drops a restored Welcome only when it is false)" $([ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
+fi
 
 # ---- GAP-FS-*: all-files access for the terminal (Mostafa chose it 16:08: the shell must read /sdcard project files) ---------
 # Five rows, each red on today's build: the manifest has no MANAGE_EXTERNAL_STORAGE, no prompt, and the shell sees an empty folder.
