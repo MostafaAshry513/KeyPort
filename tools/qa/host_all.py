@@ -43,6 +43,10 @@ CHECKS = [
     # printed in a section below the row it was about. The row-level property has its own test now: it runs the
     # real block against fixture ledgers, and it is red on the block that preceded kp-153.
     ('aggregate table self-test', bash('bash tools/qa/table_selftest.sh'), {}),
+    # THE AGGREGATE'S OTHER VERDICT: host_all.py is inside the gate graph now, and being in the graph is not deciding.
+    # This runs the real aggregate block with the host result as its only variable, so a gate that ignored it would red
+    # here on every push instead of on the run that happens to have a broken host check.
+    ('host-checks verdict self-test', bash('bash tools/qa/host_gate_selftest.sh'), {}),
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),

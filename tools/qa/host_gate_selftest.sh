@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# host_gate_selftest.sh - prove the aggregate reds when the host-checks job does not pass, and only then.
+#
+# WHY THIS EXISTS
+#   host_all.py's 49 text-side checks lived only in qa-host.yml, which runs on push and pull_request, so a
+#   workflow_dispatch gate never ran them: on 2026-12-11 the push on 21c7c50e was red over the emitter arity while the
+#   gate on the same sha was green, and eleven green tables that night had certified a subset of the suite. The fix puts
+#   host-checks in the gate graph, but a job in the graph is not a job that decides: the aggregate has to read its result
+#   and red on anything but success. That is a property of a shell block, and a property nobody exercises is a claim.
+#
+# WHAT IT DOES
+#   It runs the REAL aggregate block, extracted from the workflow by the step it belongs to, against a fixture with one
+#   complete member - so the block reaches its W14 line and would otherwise be green - and reads what it printed. Three
+#   readings, and the middle one is the reason the file exists:
+#     HOST=success -> exit 0, and the W14 line carries host-checks:ok
+#     HOST=failure -> non-zero, the W14 line carries host-checks:failed, and the artifact carries the HOST-CHECKS line
+#     HOST unset   -> non-zero, the W14 line carries host-checks:missing, because a job that never reported is not a pass
+#
+#   This is the same pattern as table_selftest.sh and it is deliberately not a second implementation of the verdict: the
+#   verdict is whatever the workflow block does. Only the fixture is here.
+#
+# WHAT IT DOES NOT DO
+#   It cannot prove that GitHub passes needs.host-checks.result into HOST. That is workflow wiring, and only a run proves
+#   a run: one full gate on a scratch commit with a host check deliberately broken is the other half, and it is a run
+#   rather than a fixture on purpose.
+#
+# USAGE
+#   bash tools/qa/host_gate_selftest.sh                  against the real workflow
+#   bash tools/qa/host_gate_selftest.sh path/to/wf.yml   against another copy, which is how it is shown red on the
+#                                                        aggregate block that did not carry the host-checks branch
+# Exit 0 when every case behaves, 1 when one does not, 2 when the block could not be extracted or does not read HOST -
+# reaching nothing is not a pass.
+set -u
+
+SRC=${1:-.github/workflows/qa-full-gate.yml}
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+start=$(grep -n '^ *- name: Aggregate (expected' "$SRC" | head -1 | cut -d: -f1)
+if [ -z "${start:-}" ]; then
+  echo "host_gate_selftest: no '- name: Aggregate (expected' step in $SRC; the block this test exists for was not found"
+  exit 2
+fi
+runline=$(awk -v s="$start" 'NR>s && $0 ~ /^ *run: \|$/ {print NR; exit}' "$SRC")
+if [ -z "${runline:-}" ]; then
+  echo "host_gate_selftest: the aggregate step in $SRC has no 'run: |' block"
+  exit 2
+fi
+indent=$(awk -v s="$runline" 'NR==s { match($0, /^ */); print RLENGTH }' "$SRC")
+body=$((indent + 2))
+awk -v s="$runline" -v n="$body" 'NR>s { if ($0 ~ "^ {"n"}") { sub("^ {"n"}",""); print } else if ($0 ~ /^[[:space:]]*$/) { print "" } else exit }' "$SRC" > "$tmp/step.sh"
+
+grep -q 'row_population_check.py --index' "$tmp/step.sh" || { echo "host_gate_selftest: the extracted block does not run row_population_check.py --index; it is not the aggregate block"; exit 2; }
+# THE HOST READING IS THE SUBJECT. A block that never reads HOST cannot red on it, and this test has to say so as a
+# named failure about the block rather than pass because the fixture happened to be green.
+if ! grep -q 'HOST' "$tmp/step.sh"; then
+  echo "host_gate_selftest: the aggregate block does not read HOST at all, so the host-checks job cannot decide the gate"
+  exit 1
+fi
+grep -q '^EXPECTED=' "$tmp/step.sh" || { echo "host_gate_selftest: the extracted block has no EXPECTED= line to point at the fixture member"; exit 2; }
+sed -i 's/^EXPECTED=".*"$/EXPECTED="aa_rows.sh"/' "$tmp/step.sh"
+grep -qx 'EXPECTED="aa_rows.sh"' "$tmp/step.sh" || { echo "host_gate_selftest: EXPECTED could not be pointed at the fixture member"; exit 2; }
+
+# ---- the fixture: one member, four declared ids, all four in its ledger ------------------------------
+cp -r tools "$tmp/tools"
+cat > "$tmp/tools/qa/aa_rows.sh" <<'EOS'
+#!/usr/bin/env bash
+OUT=${1:-out}
+res() { echo "| $1 | $2 | PASS | e |" >> "$OUT/results.md"; }
+res A1 "one"
+res A2 "two"
+res A3 "three"
+res A4 "four"
+EOS
+mkdir -p "$tmp/res/results-aa_rows.sh"
+printf '%s\n| A1 | x | PASS | e |\n| A2 | x | PASS | e |\n| A3 | x | PASS | e |\n| A4 | x | PASS | e |\n\nTested build: run 42\n' \
+  '| Step | Feature | Result | Evidence |
+| --- | --- | --- | --- |' > "$tmp/res/results-aa_rows.sh/results.md"
+
+run_block() { # $1 = the HOST value, or the word unset ; sets RC, leaves $tmp/aggregate.md and $tmp/step.log
+  if [ "$1" = unset ]; then
+    ( cd "$tmp" && BUILD_RUN=42 GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  else
+    ( cd "$tmp" && BUILD_RUN=42 HOST="$1" GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  fi
+  RC=$?
+}
+w14() { grep -m1 '^W14-REGRESSION:' "$tmp/aggregate.md" 2>/dev/null; }
+bad=0
+ok()  { echo "  ok   $1"; }
+nok() { echo "  FAIL $1"; bad=1; }
+
+# Case 1: the host suite passed. The block has to be green, and the W14 line has to say so rather than stay silent.
+run_block success
+[ "$RC" -eq 0 ] && ok "case 1: HOST=success exits 0 ($RC)" || nok "case 1: HOST=success exited $RC, so a passing host suite reds the gate"
+case "$(w14)" in
+  *host-checks:ok*) ok "case 1: the W14 line carries host-checks:ok" ;;
+  *) nok "case 1: the W14 line does not carry host-checks:ok: $(w14 | cut -c1-160)" ;;
+esac
+
+# Case 2: the host suite failed. This is the reading the whole job exists for - the members are all complete, so the
+# only thing that can red this run is the host branch, and it has to name itself.
+run_block failure
+[ "$RC" -ne 0 ] && ok "case 2: HOST=failure exits non-zero ($RC)" || nok "case 2: HOST=failure exited 0, so a red host suite leaves the gate green"
+case "$(w14)" in
+  *host-checks:failed*) ok "case 2: the W14 line names host-checks:failed" ;;
+  *) nok "case 2: the W14 line does not name host-checks:failed: $(w14 | cut -c1-160)" ;;
+esac
+grep -q '^HOST-CHECKS: failure' "$tmp/aggregate.md" 2>/dev/null && ok "case 2: the artifact carries the HOST-CHECKS line naming the failure" || nok "case 2: the artifact has no HOST-CHECKS line, so the reader sees a red table with no reason for it"
+
+# Case 3: the job never reported - skipped, cancelled, or removed from needs. Silence is not a pass, and this is the
+# case that catches a workflow edit that drops host-checks from the aggregate's needs while leaving the branch in place.
+run_block unset
+[ "$RC" -ne 0 ] && ok "case 3: no HOST at all exits non-zero ($RC)" || nok "case 3: a missing host result exited 0, so a job that never ran counts as one that passed"
+case "$(w14)" in
+  *host-checks:missing*) ok "case 3: the W14 line names host-checks:missing" ;;
+  *) nok "case 3: the W14 line does not name host-checks:missing: $(w14 | cut -c1-160)" ;;
+esac
+
+if [ "$bad" = 0 ]; then
+  echo "host_gate_selftest: all cases behaved"
+  exit 0
+fi
+echo "host_gate_selftest: see the FAIL lines above; the aggregate does not red on the host-checks result"
+exit 1
