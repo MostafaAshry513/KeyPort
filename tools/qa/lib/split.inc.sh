@@ -8,7 +8,7 @@
 #
 # CONTRACT
 #   buf DUMPNAME                      the document text on that screen, first CodeEditor node only
-#   r06_mirror_ok N                   the verdict for N occurrences of the typed word in the split dump
+#   r06_mirror_ok N                   the verdict for N occurrences of the typed word: 1 needs one per pane
 #   r06_typed_ok PROBED BUF WORD      1 the word is whole, 0 it lost characters, 2 the fixture never reached it
 
 # R06 split panes (Ctrl+\ toggle, Ctrl+1/Ctrl+2 focus)
@@ -19,7 +19,12 @@
 # buffer satisfies. Its FAIL (status Ln 1, Col 12) was about inheriting another row's text, not about the split. So the
 # row now starts from `fresh clear` - a state it owns - and compares the buffer itself: anything but exactly 'left' and it
 # reports NO-SIGNAL, because a missing 'leftxx' would then be about the typing before the split, not about the split.
-r06_mirror_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }   # $1 = occurrences of 'leftxx' in the split dump
+# THE ROW'S CLAIM IS "IN BOTH", SO ONE OCCURRENCE IS NOT ENOUGH. MIR counts 'leftxx' across the CodeEditor nodes in the
+# split dump, one per pane that shows the text, and this verdict returned 1 for any count of one or more - so a dump with
+# the text in a single pane passed a row whose subject is that the left pane's typing shows in both. The control row below
+# asserted that same threshold (1 -> 1), so the row and its control agreed with each other and neither could fail on the
+# defect the row exists for. Two panes, two occurrences; the certifying run's ledger reads 2, so this keeps that verdict.
+r06_mirror_ok() { [ "${1:-0}" -ge 2 ] && echo 1 || echo 0; }   # $1 = occurrences of 'leftxx' in the split dump
 
 # ONE DOCUMENT READ FOR THIS WHOLE BLOCK. editor_text prints the text of every CodeEditor node joined with ' ||| ', so a
 # split screen reads '<doc> ||| <doc>' and a single pane reads '<doc>'. Two reads of the same document therefore differ by

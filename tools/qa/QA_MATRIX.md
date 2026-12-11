@@ -161,7 +161,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - GAP scroll behaviour (`gap_rows.sh`): 4 ids, 12 emissions
 
 - bracket_rows.sh: 5 of 14 ids named; unlisted: BRACKET-AUTOCLOSE, BRACKET-ENCLOSE, BRACKET-ENTER, BRACKET-FIXTURE, BRACKET-NOSTRING, BRACKET-ONECHAR, BRACKET-PLAINCLOSE, BRACKET-SOFTKEY-HAND, BRACKET-SURROUND
-- caret_rows.sh: 24 of 24 ids named
+- caret_rows.sh: 24 of 25 ids named; unlisted: R06-ROTATE-CTL
 - f13_grammar_rows.sh: 2 of 4 ids named; unlisted: F13BROKEN, F13CTL
 - f19_pair.inc.sh: 2 of 2 ids named
 - fold_rows.sh: 20 of 20 ids named
@@ -188,5 +188,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 321 ids in 593 emissions; the scripts emit 741 ids in 1113 emissions, so 420 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 321 ids in 593 emissions; the scripts emit 742 ids in 1114 emissions, so 421 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
