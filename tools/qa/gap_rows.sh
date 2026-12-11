@@ -506,12 +506,63 @@ FSBD="access granted, project folder open and readable (cat $FSCAT, expect 1): t
 # NO-CONTROL: green on the old APK 47361405797 too (it only showed the banner while access was missing), so it cannot tell old from new. Tallied MANUAL, never PASS; a failure is still FAIL.
 if [ "$FSBOK" = 1 ]; then resm GAP-FS-BANNER-GRANTED "$FSBD" 1 "NO-CONTROL: green on the old APK as well; fsb.xml"; else res GAP-FS-BANNER-GRANTED "$FSBD" 0 "fsb.xml"; fi
 # 5 REVOKE: take the grant away while the app is running: the shell loses access, and nothing crashes.
+# THE CONTROL IS IN THE SAME TYPED LINE AS THE READ, SEMICOLON-JOINED, because a second typed line can be lost to the
+# same focus loss that loses the first: a control on its own line cannot vouch for the line it is meant to guard. The
+# echo writes inside the app's own files dir, which the revoke does not touch, so a line that ran leaves its token
+# there whatever the sdcard read did.
+# THE CONTROL IS A WITNESS, NOT A VERDICT TERM, and the reason is the delete three lines down: fs_cat2 is removed
+# immediately before the typed line, so the shell's own redirection creates it and only that line can write it. A
+# non-empty fs_cat2 is therefore proof that the line executed, and its content decides every world but the empty one.
+# A control that could fail the row would have power only over the empty world, and there it would throw away a
+# refused read whose echo was lost - a false NO-SIGNAL on a real measurement, worse than the defect this fixes.
+# THREE WORLDS, THREE VERDICTS. GAP-FS-READ read 'fsprobe-content' out of this same file twenty lines up and nothing
+# between there and here truncates it, so a cat that ran to completion cannot leave fs_cat2 empty: probe content means
+# the revoke did not take (FAIL), an error message and no probe content means it did (PASS), and an empty file means
+# the read produced nothing (NO-SIGNAL) - the control token then says whether the line ran at all, which is how a
+# reader tells a lost keystroke from a cat that died before it wrote. Empty is not neutral: stderr is merged into the
+# same file, so a permission failure that happened leaves a message there.
+# THE DEVICE WC IS THE TERM AND THE TRANSPORT BYTES ARE NOT, ON PURPOSE. If wc fails while the transport read returned
+# bytes, this row goes to NO-SIGNAL rather than judging on the smaller number: the alternative is to widen the term to
+# "bytes arrived and no probe content" and accept a read whose device side is unverified. That is the safe direction
+# and it is a choice, not an oversight - fs-cat2.read.txt carries both numbers side by side, so a reader can see that
+# it happened and why the run was called unmeasured.
+# A CRASH OR A DEAD PROCESS IS A FAIL, NOT AN UNMEASURED RUN. The row claims the app survives the revoke, so a run
+# that cannot say whether the read was refused can still red the thing it did see - and it must, or a revoke that
+# kills the process would land in the NO-SIGNAL branch and stop the gate with the wrong story.
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE deny; sleep 3
 alive || adb shell am start -n $PKG/.MainActivity >/dev/null
-sleep 3; hideime; adb shell "run-as $PKG rm -f files/fs_cat2" 2>/dev/null
-line "cat $FSD/$FSF > /data/data/$PKG/files/fs_cat2 2>&1"; sleep 3
-FSREV=$(adb shell "run-as $PKG cat files/fs_cat2" 2>/dev/null | tee "$OUT/fs-cat2.txt" | grep -c fsprobe-content); FSA2=$(alive && echo 1 || echo 0); adb shell pidof $PKG >/dev/null && FSPID=same || FSPID=restarted
-res GAP-FS-REVOKE "grant revoked at runtime: cat no longer reads the file ($FSREV, expect 0), the app is alive afterwards ($FSA2, expect 1; the system may restart the process on revoke: '$FSPID' is recorded, a restart is not a failure, a crash dialog is)" $([ "$FSREV" = 0 ] && [ "$FSA2" = 1 ] && echo 1 || echo 0) "fs-cat2.txt"
+sleep 3; hideime; adb shell "run-as $PKG rm -f files/fs_cat2 files/fs_ctl2" 2>/dev/null
+line "cat $FSD/$FSF > /data/data/$PKG/files/fs_cat2 2>&1; echo KREV-CTL > /data/data/$PKG/files/fs_ctl2"; sleep 3
+FSREVC=$(adb shell "run-as $PKG cat files/fs_cat2" 2>/dev/null); FSREVRC=$?
+printf '%s' "$FSREVC" > "$OUT/fs-cat2.txt"
+FSREVZ=$(adb shell "run-as $PKG wc -c files/fs_cat2" 2>/dev/null | awk 'NR==1{print $1}' | tr -dc '0-9')
+printf 'read_exit=%s bytes=%s device_wc=%s\n' "$FSREVRC" "${#FSREVC}" "${FSREVZ:-none}" > "$OUT/fs-cat2.read.txt"
+FSCTL=$(adb shell "run-as $PKG cat files/fs_ctl2" 2>/dev/null | tee "$OUT/fs-ctl2.txt" | grep -c KREV-CTL || true)
+adb shell pidof $PKG > "$OUT/fs-revoke-pid.txt" 2>&1
+FSPID=$(tr -d ' \r\n' < "$OUT/fs-revoke-pid.txt")
+# NOTHING FROM THE DEVICE GOES INTO A CELL UNLESS IT IS A PID. An adb error line interpolated here would carry a pipe
+# into a pipe-delimited row and shift every column for both readers, so anything that is not all digits is reported as
+# unread and the raw line stays in fs-revoke-pid.txt where a reader can see what it was.
+case "$FSPID" in
+  '')       FSPIDT="no pid: the process was restarted or is gone" ;;
+  *[!0-9]*) FSPIDT="pidof did not return a pid (see fs-revoke-pid.txt)" ;;
+  *)        FSPIDT="same process, pid $FSPID" ;;
+esac
+FSA2=$(alive && echo 1 || echo 0)
+FSREVH=$(printf '%s' "$FSREVC" | grep -c fsprobe-content || true)
+FSREVS=$(printf '%s' "$FSREVC" | tr '\n|' '  ' | cut -c1-120)   # pipes stripped: this text goes into a pipe-delimited cell, and one pipe from the device would shift every column for both readers
+FSREVD="grant revoked at runtime: fs-cat2 holds ${FSREVZ:-no} byte(s) (read exit $FSREVRC) and $FSREVH line(s) of the probe content (expect 0); it said '${FSREVS}' (a permission error is the expected reading); the same typed line left the control token $FSCTL time(s) (1 the line ran, 0 it never did); the app is alive afterwards ($FSA2, expect 1, $FSPIDT; the system may restart the process on revoke, a restart is not a failure, a crash dialog is)"
+FSREVE="fs-cat2.txt fs-cat2.read.txt fs-ctl2.txt fs-revoke-pid.txt"
+if [ "$FSA2" = 0 ] || crashed; then
+  res GAP-FS-REVOKE "the revoke did not leave the app alive: $FSREVD" 0 "$FSREVE"
+elif [ "${FSREVH:-0}" -ge 1 ]; then
+  res GAP-FS-REVOKE "$FSREVD" 0 "$FSREVE"
+elif [ "${FSREVZ:-0}" -ge 1 ]; then
+  res GAP-FS-REVOKE "$FSREVD" 1 "$FSREVE"
+else
+  resn GAP-FS-REVOKE "the revoke was not measured: fs-cat2 is empty, so this run says nothing about it; $FSREVD" 0 \
+    "fs-cat2 is empty (device wc ${FSREVZ:-none}, transport ${#FSREVC} bytes) and the control token arrived $FSCTL time(s); $FSREVE"
+fi
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE default >/dev/null 2>&1; adb shell rm -f $FSD/$FSF
 
 echo "geo end: $(adb shell wm size | tr -d '\r' | tr '\n' ' ')" >> "$OUT/geo.txt"
