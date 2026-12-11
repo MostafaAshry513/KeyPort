@@ -193,6 +193,11 @@ CHECKS = [
         'python3 tools/qa/verdict_expr_check.py --scripts tools/qa'), {}),
     ('no-signal allowances are declared by id and in date', bash(
         'python3 tools/qa/allowance_check.py --self-test'), {}),
+    # ONE crashed(), IN THE LIB. The gate members and the runner lost their copies in kp-170; forty-one other scripts
+    # still carry one and are listed as debt. The check reds both ways, so the list can only shrink.
+    ('one anr reader', bash(
+        'python3 tools/qa/anr_reader_check.py --self-test\n'
+        'python3 tools/qa/anr_reader_check.py --scripts tools/qa'), {}),
     ('palette chords have a receiver', bash(
         'python3 tools/qa/palette_chord_check.py --self-test\n'
         'python3 tools/qa/palette_chord_check.py'), {}),

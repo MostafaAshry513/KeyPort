@@ -34,8 +34,16 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
-row() { row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
-  echo "| $i | $f | $3 | $e |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
+row() { # id feature verdict evidence
+  # THE APP UNDER TEST DYING IS A FINDING, NOT A NOTE. This was the only gate member with no crash guard at all: it wrote
+  # its row with no question about the process, so an ANR or a fatal in KeyPort during the instrumentation was invisible
+  # and the row still reported whatever the test printed. The shared reader (lib/anr.inc.sh) is asked here, over the
+  # window the emitter closed after the previous row, and a crash turns the row into FAIL with the time it happened.
+  if [ "$3" != FAIL ] && crashed; then
+    set -- "$1" "$2" FAIL "$4 (the app under test died in this row's window: crash at ${CRASH_AT:-unknown}, window began at ${WIN_AT:-unknown})"
+  fi
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
+  echo "| $i | $f | $3 | $e |" >> "$OUT/results.md"; echo "$1 $3 $4"; row_window_close; }
 if [ ! -f "$TESTAPK" ]; then
   row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell" MANUAL \
     "NO-SIGNAL: $TESTAPK is not beside $APK, so the instrumented test could not be installed; the guard was not exercised"

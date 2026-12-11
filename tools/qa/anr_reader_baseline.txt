@@ -1,0 +1,45 @@
+# crashed() copies that have not moved to lib/anr.inc.sh yet.
+# kp-170 moved the thirteen gate members and run_f01_f22.sh. Each line here is named debt and the list
+# only shrinks: anr_reader_check.py reds on a copy that is not listed and on a listed file that no longer
+# carries one. The remaining migration is the evidence-windows todo (50 of 96 scripts read the whole capture).
+accept_rows.sh
+breadcrumb_rows.sh
+capture_features.sh
+debug_rows.sh
+diff_frames.sh
+f13_grammar_rows.sh
+f19_pair_rows.sh
+fling_probe.sh
+fold_mc_rows.sh
+fold_open_probe.sh
+fold_rows.sh
+ime_dbg.sh
+landscape_rows.sh
+paste_rows.sh
+popup_themes.sh
+preview_scale.sh
+pty_resize_rows.sh
+python_lsp_rows.sh
+qa_features.sh
+qa_matrix.sh
+qa_release.sh
+r03_tab_rows.sh
+r04_rows.sh
+r05_copy_rows.sh
+r06_focus_rows.sh
+r11a_hunk_rows.sh
+r12_rows.sh
+r15a_rows.sh
+r16_rows.sh
+restore_enc_rows.sh
+split_rows.sh
+stack_restore_rows.sh
+term_chords_rows.sh
+term_probe_rows.sh
+term_text_rows.sh
+tree_rows.sh
+ts_rows.sh
+ts_settings_popup.sh
+ux1_rows.sh
+ux2_rows.sh
+viewer_fit.sh
