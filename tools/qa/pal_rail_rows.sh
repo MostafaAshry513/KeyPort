@@ -36,7 +36,8 @@ status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # 
 alive() { adb shell pidof $PKG >/dev/null; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
-. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing and
   # says so in the Result column rather than in a note beside a verdict: a note is invisible to every count that
   # reads this table. Never a PASS, never a verdict on the feature.
@@ -60,9 +61,6 @@ for m in re.finditer(r'<node [^>]*>',x):
 print(len(rail), winh, ','.join('%s@%d,%d'%(n,a[0],a[1]) for n,a in rail) or 'none')
 PYX
 }
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 # THE KEYBOARD SHRINKS THE WINDOW, AND A SHORT WINDOW CLIPS THE RAIL. At 2400x1080 with the keyboard up the app window
 # is 426px tall and only Files, Search and the top of Git are laid out: the rail's Settings item is below the window

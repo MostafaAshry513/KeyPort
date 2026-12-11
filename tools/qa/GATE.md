@@ -532,5 +532,5 @@ been seen green is the family this file is about.
 - PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:148, python_lsp_selftest.sh:152
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:424, restore_enc_rows.sh:429, restore_enc_rows.sh:435, restore_enc_rows.sh:438, restore_enc_rows.sh:457, restore_enc_rows.sh:460, restore_enc_rows.sh:463, restore_enc_rows.sh:466, restore_enc_rows.sh:490, restore_enc_rows.sh:494, restore_enc_rows.sh:496
 - R09-REPLACE: run_f01_f22.sh:1859
-- W14-REGRESSION: gate_walk.sh:259
+- W14-REGRESSION: gate_walk.sh:257
 <!-- END ROW COORDINATES -->

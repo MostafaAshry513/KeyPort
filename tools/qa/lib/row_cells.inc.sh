@@ -26,6 +26,15 @@
 row_flatten() { ROWCELL=${1//|//}; ROWCELL=${ROWCELL//$'\n'/ }; }
 
 res() { # id feature ok evidence
+  # A ROW AFTER A COLD START THAT NEVER ARRIVED HAS NO READING. fresh() sets FRESH_FAILED when it gives up, and this turns
+  # it into NO-SIGNAL rather than a verdict about a screen that was never ready - the caller does not have to remember to
+  # check, which is the whole reason the guard lives in the emitter.
+  if [ -n "${FRESH_FAILED:-}" ]; then
+    row_flatten "$1"; local i0=$ROWCELL
+    row_flatten "$2"; local f0=$ROWCELL
+    row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
+    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
+  fi
   local r=PASS; [ "$3" = 1 ] || r=FAIL
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
@@ -33,6 +42,12 @@ res() { # id feature ok evidence
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death.
+  if [ -n "${FRESH_FAILED:-}" ]; then
+    row_flatten "$1"; local i0=$ROWCELL
+    row_flatten "$2"; local f0=$ROWCELL
+    row_flatten "$FRESH_FAILED"; local e0=$ROWCELL
+    echo "| $i0 | $f0 | NO-SIGNAL | $e0 |" >> "$OUT/results.md"; echo "$1 NO-SIGNAL"; row_window_close; return
+  fi
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
   echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
