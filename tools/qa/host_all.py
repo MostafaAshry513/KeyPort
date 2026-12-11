@@ -135,6 +135,12 @@ CHECKS = [
     ("an entry gap and its script's allowance agree", bash(
         'python3 tools/qa/allowance_entry_check.py --self-test\n'
         'python3 tools/qa/allowance_entry_check.py'), {}),
+    # THE GATE ON THE TOOL THAT LANDS PATCHES. apply_patch.sh refused nothing on 800c8348 because nothing parsed
+    # what it wrote, and the file it wrote did not import. Its self-test is that exact shape - an apostrophe inside
+    # a single-quoted string - and the second line proves the whole tree parses, not only the last patch.
+    ('a patch lands only what parses', bash(
+        'python3 tools/qa/parse_written.py --self-test\n'
+        'python3 tools/qa/parse_written.py $(git ls-files "tools/qa/*.py" "tools/qa/*.sh")'), {}),
     ('verdicts are not exit statuses', bash(
         'python3 tools/qa/verdict_arg_check.py --self-test\n'
         'python3 tools/qa/verdict_arg_check.py --scripts tools/qa'), {}),

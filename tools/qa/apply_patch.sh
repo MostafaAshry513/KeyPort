@@ -176,6 +176,15 @@ done
 
 git apply "$patch" || { echo "apply_patch: REFUSED - git apply failed; nothing committed" >&2; exit 1; }
 
+# THE TOOL THAT WRITES CODE HAS TO BE ABLE TO READ IT BACK. Nothing parsed what this script wrote, so on 800c8348 a
+# one-character quoting error in tools/qa/host_all.py's CHECKS table landed clean and took out every host check
+# before a single one ran: the file no longer imported, and none of the checkers below imports host_all. Every .py
+# the patch writes is compiled and every .sh is parsed with bash -n here, before the commit, and a failure names the
+# file and the line and refuses the landing rather than leaving the red for a later job to find.
+if ! python3 tools/qa/parse_written.py $paths; then
+  rollback; echo "apply_patch: REFUSED - a file this patch writes does not parse; rolled back to $base" >&2; exit 1
+fi
+
 # Every generated file is regenerated, whether or not the patch carried hunks for it: a patch that changes a
 # script makes ROW_INDEX and the coordinate blocks stale without touching them.
 python3 tools/qa/doc_citations.py --scripts tools/qa --emit   || { rollback; echo "apply_patch: doc_citations --emit failed; rolled back to $base" >&2; exit 1; }
