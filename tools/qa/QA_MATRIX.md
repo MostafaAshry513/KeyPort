@@ -54,7 +54,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 | F17b Settings panel and IME restore | the Settings panel opens from the palette or the rail (its own row: every restore row below is NO-SIGNAL without it); closing it gives the keyboard back to the editor and to the terminal, and returns input to whatever owned it before it opened - the tree, the side panel and the no-keyboard close each have their own row; the completion popup still commits after a Settings visit; the Esc and Tab accept guards | y | y | - | SETTINGS-PANEL-OPEN, KPINSET-IME, KPINSET-IME-VIS, SETTINGS-IME-TERM, SETTINGS-IME-TERM-VIS, SETTINGS-FOCUS-TREE, SETTINGS-FOCUS-PANEL, SETTINGS-FOCUS-RESTORE-CTL, SETTINGS-FOCUS-NOKB, SETTINGS-FOCUS-NOKB-CTL, ASP-WARMUP, ACCEPT-SETTINGS-POPUP-IMEUP, ACCEPT-SETTINGS-POPUP-IMEUP-MID, ACCEPT-SETTINGS-POPUP-IMEDOWN, ASP-ESC-GUARD, ASP-TAB-GUARD, ASP-FILE |
 | F18 bracket jump, outline | Ctrl+Shift+\ | y | - | - | F18-BRACKET, F18-OUTLINE, BRACKET-JUMP-CHANNEL (PRECONDITION: channel=ready counted from logcat before the four cases, resn so MANUAL with NO-SIGNAL and never a pass - a stale or release build says it measured nothing instead of reporting bracket findings), BRACKET-JUMP-SAME (a '[' jumps to its partner), BRACKET-JUMP-STRING and BRACKET-JUMP-COMMENT (a bracket inside a string or a comment must not jump), BRACKET-JUMP-NONE (the 's' of s$U(p[q]r) must not jump) - all four in one pass, so case 1 is the positive control for cases 2-4 and no mutation build is needed |
 | F19 encoding and CRLF | byte-exact save, windows-1252, Change-line-ending both directions (LF->CRLF, CRLF->LF) | y | - | y | F19-LF, F19-CRLF, F12-REMOTE-END, F12-REMOTE-TYPE, F12-REMOTE-CRLF |
-| F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB, F20-ROTATE-RESUME-TAB-CTL, F20-HOTEXIT, F20-HOTEXIT-TAB, F20-HOTEXIT-TAB-CTL, HF2, HF3, MA09 |
+| F20 hot exit, restore, rotate | kill and restore, background, rotate | y | y | - | F20-SETTINGS-RESTORE, F20-ROTATE-RESUME, F20-ROTATE-RESUME-TAB, F20-ROTATE-RESUME-TAB-CTL, F20-HOTEXIT, F20-HOTEXIT-TAB, F20-HOTEXIT-TAB-CTL, EF24, EF24-pre, EF24-CTL, EF24-hot, HF2, HF3, MA09 |
 | F21 emulator build, logcat | install, KeyPort tag lines | y | - | - | F21-LOGTAG, F21-ABI |
 | F22 CI and release | every push builds, gate runs | - | - | - | build.yml, qa-gate.yml |
 | R01a large file policy | 2 MB light mode, 12 MB read-only; the viewer's drawn first lines are a MANUAL row over the screenshot, because a 1 MB text node is not in the dump | y | - | - | R01-SAF-2MB, R01-SAF-12MB, R01-SAF-12MB-TEXT, R01-SAF-OPEN |
@@ -135,7 +135,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F17b Settings panel and IME restore: 17 ids, 41 emissions
 - F18 bracket jump, outline: 7 ids, 11 emissions
 - F19 encoding and CRLF: 5 ids, 17 emissions
-- F20 hot exit, restore, rotate: 10 ids, 14 emissions
+- F20 hot exit, restore, rotate: 14 ids, 18 emissions
 - F21 emulator build, logcat: 2 ids, 2 emissions
 - F22 CI and release: 0 ids, 0 emissions
 - R01a large file policy: 4 ids, 7 emissions
@@ -170,7 +170,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - maestro/run_maestro.sh: 12 of 16 ids named; unlisted: GT5b, MA04b, MA05, MA06b
 - paste_rows.sh: 4 of 4 ids named
 - pty_rows.sh: 2 of 21 ids named; unlisted: PTY0, PTY0a, PTY0a-hw, PTY0b, PTY0f, PTY1, PTY10, PTY11-CLOSE, PTY11-REOPEN, PTY12-EXPLORER, PTY12-GIT, PTY12-KEEP, PTY12-PALETTE, PTY12-SETTINGS, PTY2, PTY5, PTY6, PTY8, PTY9
-- qa_features.sh: 16 of 33 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF24, EF25, EF26, RT5, RT6
+- qa_features.sh: 20 of 36 ids named; unlisted: EF03b, EF04, EF08, EF08c, EF08e, EF08s, EF08t, EF08u, EF08x, EF11, EF15, EF16, EF25, EF26, RT5, RT6
 - qa_touch.sh: 21 of 76 ids named; unlisted: AB1, AB2, AB3, AB4, AB5, CLOSE1, DIRTY1, GT1, GT2, GT4, GT5c, GT5d, GUEST0, GUEST1, HF0, HF1, HF5, HF6, LINK0, LINK0b, LINK0c, LINK1, LINK10, LINK2, LINK3, LINK4, LINK5, LINK6, LINK7, LINK8, LINK9, MB2, MB3-CLOSE, MB3-OPEN, NAV1, NAV2, NAV3, QP1, SB1, SB2, SET1, SET2, SET3, TA1, TA2, TABX1, TT1b, TV0, TV1d, TV3d, TV4, TV5, TV5d, WEL1, WELROW1
 - r04_rows.sh: 12 of 12 ids named
 - r12_kotlin_rows.sh: 4 of 4 ids named
@@ -188,5 +188,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 325 ids in 607 emissions; the scripts emit 745 ids in 1127 emissions, so 420 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 329 ids in 611 emissions; the scripts emit 748 ids in 1130 emissions, so 419 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
