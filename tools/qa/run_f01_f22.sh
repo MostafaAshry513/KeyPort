@@ -361,14 +361,39 @@ anr_key_wait_ms() { # $1 = key code; how long the input call took in ms, or "non
   t1=$(date +%s%3N)
   echo $(( t1 - t0 ))
 }
-anr_ctl_wait_ms() { # freeze the app for 3000ms, dispatch the same key into it, print how long the call took
+# A FROZEN APP THAT IS NOT RESUMED POISONS EVERY ROW BEHIND IT. The control below stops the app's main process with SIGSTOP,
+# so the resume cannot live on the success path alone: it is a trap on EXIT, INT and TERM as well as an explicit resume, and
+# the row verifies the app is alive and its main thread is not in state T before it writes anything. A resume that cannot be
+# verified is not a row: the process underneath may still be stopped, so the row says so and the script stops (exit 2)
+# rather than measuring every row behind it against an app that is not running its own code.
+ANR_FROZEN=""
+anr_trap_resume() {
+  if [ -n "$ANR_FROZEN" ]; then adb shell kill -CONT "$ANR_FROZEN" >/dev/null 2>&1 || true; ANR_FROZEN=""; fi
+  return 0
+}
+trap anr_trap_resume EXIT INT TERM
+anr_resume() { # resume the app if a control froze it; prints "resumed state=<s>", "not frozen", or why it could not be verified
+  local pid st
+  if [ -z "$ANR_FROZEN" ]; then echo "not frozen"; return 0; fi
+  pid=$ANR_FROZEN
+  adb shell kill -CONT "$pid" >/dev/null 2>&1 || true
+  ANR_FROZEN=""
+  st=$(adb shell cat "/proc/$pid/stat" 2>/dev/null | tr -d '\r' | awk '{print $3}')
+  if [ -z "$st" ]; then echo "pid $pid is gone or its /proc/$pid/stat could not be read after SIGCONT, so whether it is still frozen is not known"; return 1; fi
+  if [ "$st" = T ]; then echo "pid $pid is still in state T after SIGCONT"; return 1; fi
+  echo "resumed state=$st"
+  return 0
+}
+anr_ctl_wait_ms() { # freeze the app for 3000ms, dispatch the same key into it: "none", "nofreeze", or how long the call took
   local pid t0 t1 kp
   pid=$(anr_pid); [ -n "$pid" ] || { echo none; return; }
-  adb shell kill -STOP "$pid" >/dev/null 2>&1 || { echo none; return; }
+  adb shell kill -STOP "$pid" >/dev/null 2>&1 || { echo nofreeze; return; }
+  ANR_FROZEN=$pid
   t0=$(date +%s%3N)
   ( adb shell input keyevent 20 >/dev/null 2>&1 ) & kp=$!
   sleep 3
-  adb shell kill -CONT "$pid" >/dev/null 2>&1
+  adb shell kill -CONT "$pid" >/dev/null 2>&1 || true
+  ANR_FROZEN=""
   wait "$kp" 2>/dev/null || true
   t1=$(date +%s%3N)
   echo $(( t1 - t0 ))
@@ -416,7 +441,7 @@ PYB
 anr_induce_row() {
   local BUDGET=5000 HALF=2500 idle ctl ctlx lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
-  local APID stallpid stalln forpid forms forname stalls foreign pt mark mark2 w
+  local APID stallpid stalln forpid forms forname stalls foreign pt mark mark2 w rs
   dump_last_consume; SAF_REASON=""; SAF12=""
   APID=$(anr_pid)
   idle=$(anr_key_wait_ms 20); ctl=$(anr_ctl_wait_ms)
@@ -424,9 +449,23 @@ anr_induce_row() {
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "there was no app on the device to dispatch a key into, so the instrument this row measures with could not run (idle floor $idle, SIGSTOP control $ctl) and this row has no reading of the hang"
     return
   fi
+  # THE RESUME IS CHECKED BEFORE ANY VERDICT IS WRITTEN, and a resume that cannot be verified stops the run.
+  rs=$(anr_resume)
+  case "$rs" in
+    resumed*|"not frozen") : ;;
+    *)
+      resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the control froze the app (pid ${APID}) and the resume could not be verified: $rs. The app underneath may still be stopped, so this row has no reading of the hang, and the script stops here rather than measuring every row behind it against a process that is not running its own code"
+      printf '\nANR-INDUCE: the run stops here because the app could not be proved resumed: %s\n' "$rs" >> "$OUT/results.md"
+      kill $LCPID 2>/dev/null
+      exit 2 ;;
+  esac
+  if [ "$ctl" = nofreeze ]; then
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the instrument could not be proved on this device: the same input call read ${idle}ms on an idle app, and the app (pid ${APID}) could not be frozen at all - kill -STOP failed on it - so the app was never stopped and no freeze happened that this row could have missed; the ladder was not run and this row has no reading of the hang"
+    return
+  fi
   ctlx=$(( ctl - idle ))
   if [ "$ctlx" -lt "$HALF" ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the instrument could not be proved on this device: the same input call read ${idle}ms on an idle app and ${ctl}ms into an app frozen with SIGSTOP for 3000ms, ${ctlx}ms of that past the idle floor, under the ${HALF}ms bar, so a 3s freeze is invisible to this measurement and no rung's wait would mean anything"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the instrument could not be proved on this device: the app (pid ${APID}) was frozen with SIGSTOP for 3000ms and the same call into it read ${ctl}ms, ${ctlx}ms past the ${idle}ms idle floor, under the ${HALF}ms bar - a freeze did happen and this measurement did not see it, so no rung's wait would mean anything; the app was resumed after it and read $rs"
     return
   fi
   # THE WINDOW FOR THE CORROBORATION STARTS AFTER THE CONTROL, so the 3s freeze the control imposes is not read back as a stall
@@ -495,7 +534,7 @@ PYX
     rd=$(python3 "${ANR_TRACE_READER:-$(dirname "$0")/anr_trace_read.py}" --dir "$OUT/anr-capture" --pkg "$PKG" 2>&1); rc=$?
   fi
   if [ -n "$timedout" ]; then
-    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms the same call costs on an idle app, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, and the framework raised its own 'Input dispatching timed out' line in the 8s behind it; the instrument's ceiling in this run was a key dispatched into the app frozen for 3000ms, which waited ${ctlx}ms past the idle floor; $stalls$foreign; trace: $rd; $limits"
+    res ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" 1 "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms the same call costs on an idle app, at or over the ${HALF}ms that is half the ${BUDGET}ms dispatch budget, and the framework raised its own 'Input dispatching timed out' line in the 8s behind it; the instrument's ceiling in this run was a key dispatched into the app frozen for 3000ms, which waited ${ctlx}ms past the idle floor on pid ${APID}, after which the app read $rs; $stalls$foreign; trace: $rd; $limits"
   elif [ "$best" -ge "$HALF" ]; then
     resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "rung $rung ($bestrung) held a key for ${best}ms past the ${idle}ms idle floor, at or over half the ${BUDGET}ms budget, and the two keys dispatched behind it were serviced inside the budget: no 'Input dispatching timed out' line appeared in 8s, so this run measured a main thread slow to take a key and not one the framework declared unresponsive; $stalls$foreign; trace: $rd"
   elif [ "$rung" = 0 ]; then
