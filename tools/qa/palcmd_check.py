@@ -39,11 +39,42 @@ import sys
 
 NEAR_TIE = 10  # points between the top row and the second one
 
-# ---- FuzzySearch.kt (kept in step with the Kotlin constants) ----------------
-MATCH, CONSEC, WORD_START, CAMEL, SEGMENT_START = 16, 18, 14, 12, 18
-FIRST_CHAR, EXACT_CASE, GAP_OPEN, GAP_EXT = 6, 2, 3, 1
-LEAD_PEN, LEAD_MAX, FILENAME_BONUS = 1, 8, 40
+# ---- FuzzySearch.kt, READ OUT OF THE FILE -----------------------------------
+# A check that copies the constants it checks against is the duplicate it exists to prevent: tune CONSECUTIVE or
+# FILENAME_BONUS in FuzzySearch.kt and every margin printed here becomes fiction while this file stays green. So the
+# weights are parsed from the Kotlin source, and a weight this scorer needs but the file no longer carries is a
+# failure that names it rather than a default that quietly stands in for it.
+FUZZY_REL = "app/src/main/kotlin/app/keyport/ide/FuzzySearch.kt"
+NEEDED = ("MATCH", "CONSECUTIVE", "WORD_START", "CAMEL", "SEGMENT_START", "FIRST_CHAR", "EXACT_CASE",
+          "GAP_OPEN", "GAP_EXT", "LEAD_PEN", "LEAD_MAX", "FILENAME_BONUS")
+MATCH = CONSEC = WORD_START = CAMEL = SEGMENT_START = 0
+FIRST_CHAR = EXACT_CASE = GAP_OPEN = GAP_EXT = LEAD_PEN = LEAD_MAX = FILENAME_BONUS = 0
 NEG = -(2 ** 31) // 2
+
+
+def load_weights(root):
+    """Read the scorer's weights from FuzzySearch.kt into this module. Returns the names it could not find."""
+    global MATCH, CONSEC, WORD_START, CAMEL, SEGMENT_START
+    global FIRST_CHAR, EXACT_CASE, GAP_OPEN, GAP_EXT, LEAD_PEN, LEAD_MAX, FILENAME_BONUS
+    path = os.path.join(root, FUZZY_REL)
+    found = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                m = re.search(r"private\s+const\s+val\s+(\w+)\s*=\s*(-?\d+)", line)
+                if m:
+                    found[m.group(1)] = int(m.group(2))
+    except OSError as e:
+        return ["%s (%s)" % (FUZZY_REL, e.strerror)]
+    missing = [n for n in NEEDED if n not in found]
+    if missing:
+        return missing
+    MATCH, CONSEC, WORD_START, CAMEL, SEGMENT_START = (found["MATCH"], found["CONSECUTIVE"], found["WORD_START"],
+                                                       found["CAMEL"], found["SEGMENT_START"])
+    FIRST_CHAR, EXACT_CASE, GAP_OPEN, GAP_EXT = (found["FIRST_CHAR"], found["EXACT_CASE"], found["GAP_OPEN"],
+                                                 found["GAP_EXT"])
+    LEAD_PEN, LEAD_MAX, FILENAME_BONUS = found["LEAD_PEN"], found["LEAD_MAX"], found["FILENAME_BONUS"]
+    return []
 
 
 def _is_sep(c):
@@ -171,6 +202,30 @@ def calls(root):
     return literal, variable
 
 
+def palette_helpers(root):
+    """[(script, lineno, name)] for every function whose body types into the command palette.
+
+    `palcmd` is the one helper whose calls this check reads, because it takes the query as its first argument. A second
+    helper that types a literal of its own ("Unfold All") is a palette query too, and a query this check does not read
+    is a query nobody verified - so it is a failure here until it either routes through palcmd or is added with the
+    command it means. An unknown helper is never a pass.
+    """
+    qadir = os.path.join(root, "tools/qa")
+    out = []
+    for name in sorted(os.listdir(qadir)):
+        if not name.endswith(".sh") or name in SCRIPT_EXCLUDE:
+            continue
+        with open(os.path.join(qadir, name), encoding="utf-8", errors="replace") as f:
+            for lineno, line in enumerate(f, 1):
+                m = re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{(.*)$", line)
+                if not m:
+                    continue
+                body = m.group(2)
+                if "cshift p" in body and re.search(r"\btxt\s", body) and m.group(1) not in ("palcmd", "pal"):
+                    out.append((name, lineno, m.group(1), body))
+    return out
+
+
 def targets(root):
     path = os.path.join(root, "tools/qa/palcmd_targets.tsv")
     rows, malformed = {}, []
@@ -234,6 +289,10 @@ ANCHORS = [
 
 def self_test():
     """Every path that can fail, driven with a table that must fail it."""
+    missing = load_weights(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    if missing:
+        print("  FAIL the weights could not be read out of FuzzySearch.kt: %s" % ", ".join(missing))
+        return 2
     names = ["File: Show Welcome", "Settings: Show Welcome on launch (toggle)",
              "Settings: Open Settings", "Preferences: Open Settings (JSON)"]
     cases = []
@@ -270,11 +329,15 @@ def main():
     if a.self_test:
         return self_test()
     root = a.root
+    bad = []
+    missing = load_weights(root)
+    if missing:
+        print("FAIL: FuzzySearch.kt no longer carries %s, so every margin this check prints would be fiction and "
+              "nothing was checked" % ", ".join(missing))
+        return 2
     names = command_names(root)
     literal, variable = calls(root)
     tbl, malformed = targets(root)
-
-    bad = []
     if len(names) < 50:
         bad.append("parsed only %d commands out of MainActivity.kt: the command table did not parse" % len(names))
     for q, want, why in ANCHORS:
@@ -285,6 +348,19 @@ def main():
                        % (q, got, want, why))
     for line in malformed:
         bad.append("tools/qa/palcmd_targets.tsv has a malformed line %r (want script<TAB>query<TAB>target)" % line)
+    # An unjudged query is not a pass: a query this check cannot resolve fails like one with no declared target.
+    for script, lineno, arg in variable:
+        bad.append("%s:%d takes %r, which is not a literal: the query it types cannot be ranked, so the row cannot say "
+                   "which command it ran - type the command name literally" % (script, lineno, arg))
+    for script, lineno, name, body in palette_helpers(root):
+        # A helper that types a literal of its own is a palette query like any other. It declares itself the same way a
+        # palcmd call does - by typing a command's full name - and a prefix is a failure here for the same reason.
+        lit = re.search(r'\btxt\s+"((?:[^"\\]|\\.)*)"', body)
+        if lit and lit.group(1) in names:
+            continue
+        bad.append("%s:%d defines %s(), which types %r into the palette: it names no command exactly, so every row "
+                   "that calls it rides a prefix. Type the full command name, or route it through palcmd"
+                   % (script, lineno, name, lit.group(1) if lit else "(a variable)"))
     problems, lines = validate(names, literal, tbl)
     bad += problems
 
@@ -295,7 +371,7 @@ def main():
             print("  %-28s %-46r -> %s (margin %s)"
                   % (where, query, target, "inf" if margin > 10 ** 5 else margin))
         for script, lineno, arg in variable:
-            print("  %-28s takes %r: not checkable here, and it names no command" % ("%s:%d" % (script, lineno), arg))
+            print("  %-28s takes %r: not checkable here" % ("%s:%d" % (script, lineno), arg))
     if bad:
         print("\nFAIL: %d problem(s)" % len(bad))
         for b in bad:

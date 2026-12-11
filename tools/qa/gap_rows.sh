@@ -365,10 +365,15 @@ res GAP-WELCOME-RELAUNCH-NEVER "case 2: 'Don't show this again' tapped on a fres
 palcmd "Settings: Show Welcome on launch (toggle)"; sleep 2; texts wr-c0 >/dev/null; WTOAST=$(grep -c 'Welcome on' "$OUT/wr-c0.xml")
 WSET=$(adb shell "run-as $PKG cat files/settings.json" 2>/dev/null | grep -c '"showWelcome": *true')
 relaunch; WC1=$(wnodes wr-c1); shot gap-welcome-relaunch-c
-if [ "${WSET:-0}" -lt 1 ]; then
-  resn GAP-WELCOME-RELAUNCH-REENABLE "setup failed: the palette command 'Settings: Show Welcome on launch (toggle)' must leave \"showWelcome\": true in files/settings.json (read $WSET times, expect 1), so this relaunch says nothing about Welcome (Welcome nodes $WC1)" 0 "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
+# WHICH FAILURE IS THIS? A pref that is still false has two causes and they are not the same verdict: the palette never
+# took the query (nothing ran, so the row says setup failed and NO-SIGNAL), or the command ran and the product did not
+# persist it (that is the bug this row exists for, and it is RED). The dump taken right after Enter separates them: a
+# query still in the field means the palette did not close on it.
+PALLEFT=$(grep -c 'Settings: Show Welcome on launch' "$OUT/wr-c0.xml")
+if [ "${PALLEFT:-0}" -ge 1 ]; then
+  resn GAP-WELCOME-RELAUNCH-REENABLE "setup failed: the palette was still showing the typed query 'Settings: Show Welcome on launch (toggle)' in wr-c0 (nodes $PALLEFT), so Enter did not run a command and this relaunch says nothing about Welcome (Welcome nodes $WC1, files/settings.json showWelcome=$WSET)" 0 "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
 else
-  res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, 'Show Welcome on launch' re-enabled from the palette ('Settings: Show Welcome on launch (toggle)', toast nodes $WTOAST, informational: a toast is gone before the dump) and confirmed in files/settings.json (\"showWelcome\": true, $WSET of 1), then one relaunch: Welcome nodes $WC1, expect 1+ - a launch with showWelcome true shows the Welcome tab (Settings.kt:157 default true, MainActivity.kt:1193 reads it, 4630-4634 makes it the first tab of a start with nothing to restore, 5055 drops a restored Welcome only when it is false)" $([ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
+  res GAP-WELCOME-RELAUNCH-REENABLE "case 3: after case 2, the palette closed on the full command name 'Settings: Show Welcome on launch (toggle)' (no trace of the query in wr-c0; toast nodes $WTOAST, informational: a toast is gone before the dump), files/settings.json then says showWelcome=$WSET of 1, and the verdict reads that number as well as the tab - a command that ran and left the pref false reds here, which is the bug this row exists for - then one relaunch: Welcome nodes $WC1, expect 1+ - a launch with showWelcome true shows the Welcome tab (Settings.kt:157 default true, MainActivity.kt:1193 reads it, 4630-4634 makes it the first tab of a start with nothing to restore, 5055 drops a restored Welcome only when it is false)" $([ "${WSET:-0}" -ge 1 ] && [ "${WC1:-0}" -ge 1 ] && echo 1 || echo 0) "wr-c0.xml wr-c1.xml gap-welcome-relaunch-c.png; run-as files/settings.json showWelcome=$WSET"
 fi
 
 # ---- GAP-FS-*: all-files access for the terminal (Mostafa chose it 16:08: the shell must read /sdcard project files) ---------

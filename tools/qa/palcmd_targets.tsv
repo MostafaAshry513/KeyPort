@@ -12,7 +12,7 @@ gap_rows.sh	Settings: Open Settings	Settings: Open Settings
 gap_rows.sh	Settings: Show Welcome on launch (toggle)	Settings: Show Welcome on launch (toggle)
 ime_dbg.sh	Settings: Open Settings	Settings: Open Settings
 popup_themes.sh	Settings: Open Settings	Settings: Open Settings
-qa_features.sh	Sort Lines Ascending	Edit: Sort Lines Ascending
+qa_features.sh	Edit: Sort Lines Ascending	Edit: Sort Lines Ascending
 qa_features.sh	toggle auto save	File: Toggle Auto Save (on focus loss)
 qa_matrix.sh	Settings: Open Settings	Settings: Open Settings
 qa_matrix.sh	Remote: Pair Devices	Remote: Pair Devices (room code)

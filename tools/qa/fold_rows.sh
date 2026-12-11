@@ -144,7 +144,7 @@ pasteln() { # paste the clipboard into the current tab and echo the settled line
   local L i
   for i in 1 2 3; do ctrl v; sleep 0.5; adb shell input keycombination $CTRL 123; L=$(stableln); [ -n "$L" ] && [ "$L" != 1 ] && break; done
   echo "$L"; }
-unfoldall() { cshift p; sleep 0.5; txt "Unfold All"; waitnode pal 'Unfold All'; key enter; }
+unfoldall() { cshift p; sleep 0.5; txt "Fold: Unfold All"; waitnode pal 'Unfold All'; key enter; }
 palcmd()  { cshift p; sleep 0.5; txt "$1"; waitnode pal "$1"; key enter; }
 homek()   { adb shell input keyevent 122; }
 # the find bar keeps its last text and typing appends to it (run 30e: field showed "b = 2zz_hiddenitem"): clear it with Backspace before typing
