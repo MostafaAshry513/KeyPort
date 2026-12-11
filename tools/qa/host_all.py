@@ -262,6 +262,12 @@ CHECKS = [
     ('every script that starts the app suppresses the ANR dialog', bash(
         'python3 tools/qa/anr_setup_check.py --self-test\n'
         'python3 tools/qa/anr_setup_check.py'), {}),
+    # THE KEY-WAIT SUBTRACTION IS A MEASUREMENT, SO IT IS TESTED LIKE ONE. Two instruments were wrong on real runs before this
+    # one (frame statistics read across every pid; the duration of an adb call), and both were believed because nothing asked
+    # the subtraction itself whether it could answer. These cases can fail: a line before the reference, another pid's line,
+    # an action=1 line, a different key code, midnight, an unreadable reference and a missing log all have to read as they say.
+    ('the app key wait is measured from the device clock and the app own line', bash(
+        'python3 tools/qa/anr_keyline.py --self-test'), {}),
 ]
 
 

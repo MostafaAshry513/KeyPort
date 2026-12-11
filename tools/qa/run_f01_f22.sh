@@ -406,34 +406,9 @@ anr_key_ref() { # $1 = key code; injects the key in the SAME shell that prints t
 anr_key_line_ms() { # $1 = device reference, $2 = key code, $3 = app pid(s): "ms|<the app's own line>" or "none|<why>"
   # THE OTHER END OF THE MEASUREMENT IS THE APP'S OWN LOG LINE, printed verbatim so a reader can check the subtraction.
   # No line at all is not a zero and not a pass: it is a reading that could not be made, and the reason names the key code
-  # and the reference.
-  python3 - "$OUT/logcat-full.txt" "$1" "$2" "${3:-}" <<'PYB'
-import re, sys
-path, ref, key, pids = sys.argv[1], (sys.argv[2] or '').strip(), sys.argv[3], (sys.argv[4] or '').split()
-app = set(pids)
-def ms(g):
-    mon, day, h, mi, s, msec = (int(x) for x in g)
-    return ((((mon * 31) + day) * 24 + h) * 60 + mi) * 60000 + s * 1000 + msec
-m = re.match(r'(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d\d\d)$', ref)
-if not m:
-    print('none|the device reference could not be read (got %r)' % ref); raise SystemExit
-r = ms(m.groups())
-try:
-    lines = open(path, errors='replace').read().splitlines()
-except OSError:
-    lines = []
-pat = re.compile(r'^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d\d\d)\s+(\d+)\s+(\d+)\s+\w\s+KeyPort\s*:\s*dpad-key code=%s action=0\b' % re.escape(key))
-for line in lines:
-    mm = pat.match(line)
-    if not mm or mm.group(7) not in app:
-        continue
-    t = ms(mm.groups()[:6])
-    if t < r:
-        continue
-    print('%d|%s' % (t - r, line.strip()))
-    raise SystemExit
-print('none|the app logged no dpad-key line for key code %s action=0 after the reference %s on pid(s) %s' % (key, ref, ' '.join(pids) or 'none'))
-PYB
+  # and the reference. The subtraction itself lives in anr_keyline.py so it can be tested on its own (--self-test), and the
+  # host checks run that self-test.
+  python3 "${ANR_KEYLINE:-$(dirname "$0")/anr_keyline.py}" --log "$OUT/logcat-full.txt" --ref "$1" --key "$2" --pids "${3:-}" 2>&1
 }
 anr_ctl_ms() { # $1 = app pid(s): freeze the app, SIGCONT from a background process at 3000ms, measure the same way
   local pid out kp
