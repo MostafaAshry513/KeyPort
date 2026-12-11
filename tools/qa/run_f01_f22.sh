@@ -290,7 +290,13 @@ anr_trace_row() { # ALWAYS EMITTED: the run either holds the trace of the crash 
   nsids=$(grep -oE '^\| [A-Za-z0-9_.-]+ \|[^|]*\| [A-Z]+ \| NO-SIGNAL:' "$OUT/results.md" 2>/dev/null | awk '{print $2}' | tr '\n' ' ' | sed 's/ *$//')
   nstext="this run reports $ns NO-SIGNAL row(s)${nsids:+ ($nsids)}, so a clean trace is only as good as the rows that reached the trigger"
   if [ ! -e "$OUT/anr-capture/.done" ]; then
-    res ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" 1 "no crash or ANR of $PKG was seen in this run, so there was nothing to capture; $nstext"
+    # NOT A PASS. This branch means the capture never ran: no crash, no ANR, no file, and therefore no reading of the
+    # thing this row exists to measure. It said PASS with "nothing to capture" until now, which is the same shape as the
+    # other vacuous rows: a row certifying a capture it never attempted, on a run where the ANR may simply have been
+    # out of reach (48237489497 passed this row while every R01B row was NO-SIGNAL). It is a NO-SIGNAL naming what was
+    # not captured and what the row therefore cannot say. It is not INFO either: INFO is for a reading that stands on
+    # its own, and an empty capture is the absence of a reading, not a weaker one.
+    resn ANR-TRACE "the trace of the first crash or ANR the run saw is captured in the run that saw it" "no crash or ANR of $PKG was seen in this run, so nothing was captured and this row has no reading of the capture - whether a trace would have been pulled had one occurred is not something this run measured; $nstext"
     return
   fi
   local n=${ANR_TRACE_N:-0}
