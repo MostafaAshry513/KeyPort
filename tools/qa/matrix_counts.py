@@ -168,13 +168,40 @@ def current_block(text):
     return text[a:b + len(END)]
 
 
+def blessed(before, now, accepted):
+    """[(script, [ids])] a --emit would bless without a decision naming them.
+
+    THE HOLE THIS CLOSES. --check already reds when a script's unlisted ids rise, but --emit runs in the same patch that
+    adds the row, and it rewrote the section - including the new id - before --check ever looked. On kp-154 and kp-158 the
+    generated line read "caret_rows.sh: 24 of 26 ids named; unlisted: R06-RESET-CTL, R06-ROTATE-CTL" on every
+    regeneration and nothing failed, because the tool that reports the defect was also the tool that blessed it. A
+    sentence under a table is not a gate.
+
+    So the blessing is the thing that needs a decision. A new unlisted id is refused unless --accept-unlisted names it,
+    which puts the id in the patch's own command line where a reader can see it. An id named in a feature row is not
+    unlisted at all and never reaches here.
+    """
+    out = []
+    for script, ids in sorted(now.items()):
+        added = sorted(ids - before.get(script, set()) - set(accepted))
+        if added:
+            out.append((script, added))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--doc', default=os.path.join(HERE, 'QA_MATRIX.md'))
     ap.add_argument('--scripts', default=HERE)
     ap.add_argument('--emit', action='store_true')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--accept-unlisted', action='append', metavar='ID[,ID]',
+                    help='ids a regeneration is allowed to leave unlisted, named one by one')
+    ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
+
+    if a.self_test:
+        return self_test()
 
     rows, _fixtures, _defects = d.script_rows(a.scripts)
     block, nfeat, nids, nem, ntids, ntem = render(a.doc, rows)
@@ -182,6 +209,17 @@ def main():
     have = current_block(text)
 
     if a.emit:
+        accepted = set()
+        for chunk in (a.accept_unlisted or []):
+            accepted.update(x.strip() for x in chunk.split(',') if x.strip())
+        refused = blessed(script_counts(have) if have else {}, script_counts(block), accepted)
+        if refused:
+            print('matrix counts: RULE - a row id no feature row names may not be blessed by a regeneration. Name it in '
+                  'the Checks cell of its feature row, or pass --accept-unlisted for each id you are deciding to leave '
+                  'unlisted:')
+            for script, ids in refused:
+                print('  %s: %s' % (script, ', '.join(ids)))
+            return 1
         if have:
             text = text.replace(have, block, 1)
         else:
@@ -243,5 +281,72 @@ def main():
     return 0
 
 
+# ---------------------------------------------------------------- self-test
+
+def self_test():
+    """The rule, both directions, on a copy of this tree's own scripts and matrix.
+
+    A unit test of blessed() would prove the arithmetic and not the path: the defect was that --emit wrote before
+    --check looked, so the case that matters is --emit refusing to write. The fixtures are a copy of the real tools/qa
+    and the real QA_MATRIX.md, plus one row id appended to a copy of a member script.
+    """
+    import shutil
+    import tempfile
+    import subprocess
+    fails = 0
+    tmp = tempfile.mkdtemp(prefix='matrix-counts-selftest-')
+    try:
+        qa = os.path.join(tmp, 'qa')
+        shutil.copytree(HERE, qa)
+        doc = os.path.join(tmp, 'QA_MATRIX.md')
+        shutil.copyfile(os.path.join(HERE, 'QA_MATRIX.md'), doc)
+
+        def run(*extra):
+            return subprocess.run([sys.executable, os.path.join(qa, 'matrix_counts.py'), '--doc', doc,
+                                   '--scripts', qa] + list(extra), capture_output=True, text=True)
+
+        base = run('--check')
+        ok = base.returncode == 0
+        print('%-64s %s (exit %d, want 0)  the tree as it stands is consistent' % ('a fresh copy checks clean', 'ok' if ok else 'WRONG', base.returncode))
+        if not ok:
+            fails += 1
+            print('    ' + (base.stdout or base.stderr).strip()[:400])
+
+        # A ROW NO FEATURE ROW NAMES, ADDED THE WAY A PATCH ADDS ONE.
+        with open(os.path.join(qa, 'gap_rows.sh'), 'a', encoding='utf-8') as f:
+            f.write('\nres SELFTEST-UNLISTED "a row nobody put on the map" 1 "evidence"\n')
+        emit = run('--emit')
+        refused = emit.returncode != 0 and 'SELFTEST-UNLISTED' in (emit.stdout + emit.stderr)
+        print('%-64s %s (exit %d, want non-zero naming the id)  a regeneration may not bless a new unlisted id'
+              % ('--emit refuses the new unlisted id', 'ok' if refused else 'WRONG', emit.returncode))
+        if not refused:
+            fails += 1
+            print('    ' + (emit.stdout or emit.stderr).strip()[:400])
+
+        acc = run('--emit', '--accept-unlisted', 'SELFTEST-UNLISTED')
+        wrote = acc.returncode == 0 and 'SELFTEST-UNLISTED' in open(doc, encoding='utf-8').read()
+        print('%-64s %s (exit %d, want 0)  and --accept-unlisted names the decision, so it writes'
+              % ('--emit writes when the id is named', 'ok' if wrote else 'WRONG', acc.returncode))
+        if not wrote:
+            fails += 1
+            print('    ' + (acc.stdout or acc.stderr).strip()[:400])
+
+        chk = run('--check')
+        consistent = chk.returncode == 0
+        print('%-64s %s (exit %d, want 0)  the accepted id is the baseline from then on'
+              % ('the written section then checks clean', 'ok' if consistent else 'WRONG', chk.returncode))
+        if not consistent:
+            fails += 1
+            print('    ' + (chk.stdout or chk.stderr).strip()[:400])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if fails:
+        print('matrix_counts self-test: %d case(s) wrong' % fails)
+        return 1
+    print('matrix_counts self-test: 4 of 4 cases as expected')
+    return 0
+
+
 if __name__ == '__main__':
     sys.exit(main())
+
