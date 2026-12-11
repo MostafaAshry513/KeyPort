@@ -18,4 +18,7 @@
 #   never a PASS and control_assert does not count it; OK is ignored so a row can swap res and resn without rewriting its
 #   argument list. A dead or crashed app is still a FAIL, because that is a measurement.
 resn() { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
+  echo "| $1 | $2 | $r | NO-SIGNAL: $4 |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
+
+# THE WINDOW IS CLOSED BY THE EMITTER, so a script cannot write a row and leave the next one looking at the whole log.
+. "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"

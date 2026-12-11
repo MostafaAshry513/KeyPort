@@ -30,9 +30,13 @@ res() { # id feature ok evidence
   alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
   crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
 
 resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death.
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
-  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; row_window_close; }
+
+# THE WINDOW IS CLOSED BY THE EMITTER. See lib/row_window.inc.sh: ROWLOG is where crashed() starts reading, and a row that
+# writes without closing it hands the next row the whole log, which is run 48225957126.
+. "$(dirname "${BASH_SOURCE[0]}")/row_window.inc.sh"
