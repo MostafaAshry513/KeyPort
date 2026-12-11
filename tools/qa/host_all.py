@@ -39,6 +39,10 @@ CHECKS = [
     ('exit_gate_lint self-test', [PY, 'tools/qa/exit_gate_lint.py', '--self-test'], {}),
     ('mutation provenance self-test', [PY, 'tools/qa/mutation_provenance.py', '--self-test'], {}),
     ('verdict table self-test', bash('bash tools/qa/verdict_selftest.sh'), {}),
+    # THE AGGREGATE'S MEMBER ROW IS THE ONE PLACE A SHORT LEDGER REACHES THE TABLE, and until kp-153 its verdict
+    # printed in a section below the row it was about. The row-level property has its own test now: it runs the
+    # real block against fixture ledgers, and it is red on the block that preceded kp-153.
+    ('aggregate table self-test', bash('bash tools/qa/table_selftest.sh'), {}),
     ('doc and row check', [PY, 'tools/qa/doc_rows_check.py', '--doc', 'tools/qa/QA_MATRIX.md',
                            '--scripts', 'tools/qa', '--direction', 'both'], {}),
     ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--check'], {}),
