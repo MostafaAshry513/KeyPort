@@ -33,7 +33,9 @@ done
 mkdir -p "$OUT"; : > "$OUT/results.md"
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
-row() { echo "| $1 | $2 | $3 | $4 |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
+row() { row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
+  echo "| $i | $f | $3 | $e |" >> "$OUT/results.md"; echo "$1 $3 $4"; }
 if [ ! -f "$TESTAPK" ]; then
   row IM-OVERLAY "an IME commit while the Settings overlay is open does not reach the shell" MANUAL \
     "NO-SIGNAL: $TESTAPK is not beside $APK, so the instrumented test could not be installed; the guard was not exercised"
