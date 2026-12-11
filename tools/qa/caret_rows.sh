@@ -340,10 +340,6 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return $?; adb shell input tap $x
 # THE ALL-FILES GRANT GOES IN WITH THE CLEAR, NOT AFTER THE START. `pm clear` revokes MANAGE_EXTERNAL_STORAGE and the
 # picker is then answered by the app's own "Allow access to manage all files" page, so every fixture that clears has to
 # put the grant back before the app starts again - this is the one place in this script where both happen.
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null
-  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 
 # THE COMMAND HAS TO DO SOMETHING. "see 05-palette-ran.png" was a hardcoded 1: the row typed a query, pressed Enter and
 # read no result, so a palette that ran nothing passed. It now puts a line long enough to wrap into the editor first, so
