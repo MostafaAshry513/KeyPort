@@ -29,15 +29,6 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 status(){ texts "$1" | grep -o -m1 -E 'Ln [0-9]+, Col [0-9]+' | head -1; }    # editor status bar
 alive() { adb shell pidof $PKG >/dev/null; }
-crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG); child/helper processes are logged as informational
-  # AND ONLY IN THIS ROW'S WINDOW. Read over the whole capture, one row's crash reddened every row after it, which is the
-  # same defect as a verdict that reads a pid some other row's teardown produced: the evidence has to belong to the row.
-  local w="$OUT/row-window.txt"
-  tail -n "+$(( ${WIN_MARK:-0} + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null > "$w" || : > "$w"
-  grep -A3 "FATAL EXCEPTION" "$w" | grep -q "Process: $PKG" && return 0
-  grep -q "ANR in $PKG" "$w" && return 0
-  grep -q "Cmdline: $PKG\$" "$w" && return 0
-  return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 raw()  { adb exec-out screencap > "$OUT/$1.raw"; }
@@ -190,7 +181,7 @@ logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" &
 # line count when the previous row was judged, and every emitter advances it after writing its row, so the lines an emitter
 # counts are the ones its own row wrote.
 WIN_MARK=$(logmark)
-win_advance() { WIN_MARK=$(logmark); }
+win_advance() { WIN_MARK=$(logmark); row_window_close; }   # the shared crashed() reads ROWLOG: close both
 winlines() { # <pattern>: matching lines since the previous verdict; always a number, because REFUSED cannot satisfy -ge
   local n; n=$(logcount "$1" "${WIN_MARK:-0}")
   case $n in ''|*[!0-9]*) echo 0;; *) echo "$n";; esac; }

@@ -236,25 +236,6 @@ PYX
 
 alive() { adb shell pidof $PKG >/dev/null || { sleep 2; adb shell pidof $PKG >/dev/null; }; }   # one failed pidof is not a death certificate: adb can drop a call under load, and the row must not read that as a crash
 
-crashed(){ # v4.7: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in PKG, native crash with Cmdline PKG), and only inside THIS ROW'S WINDOW of the log
-  # THE LOG IS THE RUN'S; A ROW'S IS A WINDOW. This grepped the whole accumulated logcat, so the ANR at 04:59:53 in run
-  # 48225957126 marked every row after it FAIL: ALL was failed for a crash while its own evidence reads "no crash, no new
-  # ANR", ANR-REPLAY was failed while its evidence reads "no ANR of this app across 1000 of 1000 events", and four more
-  # rows that measured and passed were failed by a crash that happened before they ran. Six good readings became FAILs and
-  # the count stopped being readable. ROWLOG is the log's length when the previous row ended, so the window holds exactly
-  # what happened while this row was running; a row that needs a longer window marks it itself (markl).
-  local from=$(( ${ROWLOG:-0} + 1 )) w
-  w=$(tail -n +"$from" "$OUT/logcat-full.txt" 2>/dev/null)
-  if printf '%s\n' "$w" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" \
-     || printf '%s\n' "$w" | grep -q "ANR in $PKG" \
-     || printf '%s\n' "$w" | grep -q "Cmdline: $PKG\$"; then
-    CRASH_AT=$(printf '%s\n' "$w" | grep -m1 -E "FATAL EXCEPTION|ANR in $PKG|Cmdline: $PKG\$" | awk '{print $1" "$2}')
-    WIN_AT=$(printf '%s\n' "$w" | head -1 | awk '{print $1" "$2}')
-    anr_capture_once "$from"
-    return 0
-  fi
-  return 1; }
-
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
 
 res() { # id feature ok evidence
@@ -505,7 +486,6 @@ for _cw in 1 2 3; do
   CAREWHY="the Welcome panel closed but no editor held focus after Ctrl+N (00ed.xml: overlay nodes ${PN00:-?}, status '${S00:-none}', editor nodes ${ED00:-0})"
 done
 res CARET-READY "the chord rows' precondition: the Welcome panel is gone, a document is open and the editor holds focus" "$CAREREADY" "$CAREWHY"
-
 
 # --------------------------------------------------------------------------------------------------------
 # F08: the palette opens and runs a command  (run_f01_f22.sh 547-662)

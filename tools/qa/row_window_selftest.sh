@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# row_window_selftest.sh - prove the emitter closes the ledger's window, and show the defect when it does not.
+# row_window_selftest.sh - prove the shared crash reader looks at a row's window, and show the defect when it does not.
 #
 # WHY THIS EXISTS
-#   crashed() reads only the part of logcat written while the current row ran, and the start of that window is ROWLOG:
-#   the log's length when the previous row ended. Run 48225957126 lost six good readings to the absence of it - one ANR
-#   at 04:59:53 marked every row after it FAIL, including rows whose own evidence read "no crash, no new ANR".
+#   crashed() (lib/anr.inc.sh) reads only the part of logcat written while the current row ran, and the start of that
+#   window is ROWLOG: the log's length when the previous row ended, closed by the emitter in lib/row_window.inc.sh. Run
+#   48225957126 lost six good readings to the absence of it - one ANR at 04:59:53 marked every row after it FAIL,
+#   including rows whose own evidence read "no crash, no new ANR".
 #
-#   The fix is that the emitter closes the window itself, so a script cannot write a row and leave the next one looking at
-#   the whole log. That property is what this file tests, with the run's real crashed() moved in verbatim rather than a
-#   stand-in: a window test written against a copy of the reader would pass while the reader it stands for drifted.
+#   Both readers are extracted from the tree rather than retyped: the shared one from lib/anr.inc.sh, and the pre-patch
+#   whole-log one from a file that still carries it (those are listed in anr_reader_baseline.txt until the wide
+#   migration). A window test written against a copy of the reader would pass while the reader it stands for drifted.
 #
-#   THE CONTROL IS THE POINT. Case 2 shows a row after the ANR is not failed when the emitter closed the window; case 3
-#   shows the same row IS failed when the row was written by an emitter that did not - which is the pre-patch shape of
-#   lib/rows.inc.sh and lib/row_cells.inc.sh, and the shape of every script that defines its own emitter today.
+#   THE CONTROL IS THE POINT. Case 2 shows a row after the ANR is not failed when the window moved; case 4 shows the
+#   pre-patch reader failing that same row on the same log; case 3 shows a writer that does not close the cursor doing
+#   the same. SABOTAGE=1 takes the close away and the self-test must go red.
 #
 #   The rows below are written inside a heredoc body, so the row reader does not count them: they are a harness's rows,
-#   not the gate's, and the ids are chosen so nobody can mistake one for a gate row.
+#   not the gate's.
 
 set -u
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -29,11 +30,11 @@ mkdir -p "$tmp/out"
 export OUT="$tmp/out"
 PKG=app.keyport.ide
 
-# The run's real crashed(), extracted rather than retyped: balanced braces from its definition to its close.
-python3 - "$HERE/run_f01_f22.sh" > "$tmp/crashed.sh" <<'PY'
-import sys
+# THE SHARED READER, from the file that defines it: balanced braces from its definition to its close.
+python3 - "$HERE/lib/anr.inc.sh" > "$tmp/crashed.sh" <<'PY'
+import sys, re
 s = open(sys.argv[1], errors="replace").read()
-i = s.index("crashed(){")
+i = re.search(r'^crashed\(\)\s*\{', s, re.M).start()
 d = 0
 for j in range(s.index("{", i), len(s)):
     if s[j] == "{": d += 1
@@ -42,7 +43,24 @@ for j in range(s.index("{", i), len(s)):
         if d == 0:
             print(s[i:j+1]); break
 PY
-[ -s "$tmp/crashed.sh" ] || { echo "row_window_selftest: could not extract crashed() from run_f01_f22.sh"; exit 1; }
+[ -s "$tmp/crashed.sh" ] || { echo "row_window_selftest: could not extract crashed() from lib/anr.inc.sh"; exit 1; }
+
+# THE PRE-PATCH READER, extracted from a file that still carries one and renamed, so both can be sourced together and
+# compared on the same log. Extracted rather than sourced: that file also carries rows, and its own res() would run.
+OLD_READER="$HERE/accept_rows.sh"
+python3 - "$OLD_READER" > "$tmp/crashed_old.sh" <<'PYX'
+import sys, re
+s = open(sys.argv[1], errors="replace").read()
+i = re.search(r'^crashed\(\)\s*\{', s, re.M).start()
+d = 0
+for j in range(s.index("{", i), len(s)):
+    if s[j] == "{": d += 1
+    elif s[j] == "}":
+        d -= 1
+        if d == 0:
+            print(re.sub(r'^crashed\(\)', 'crashed_old()', s[i:j+1], count=1, flags=re.M)); break
+PYX
+[ -s "$tmp/crashed_old.sh" ] || { echo "row_window_selftest: could not extract the pre-patch reader from $OLD_READER"; exit 1; }
 
 # The harness. Its rows go through the real emitters; it prints what the outer script asserts on, one line per case.
 cat > "$tmp/harness.sh" <<H
@@ -53,6 +71,7 @@ SABOTAGE=${SABOTAGE:-0}
 alive() { return 0; }                       # the app is up: this case is about the log window, not the process
 anr_capture_once() { :; }                   # the capture is not this file's subject
 . "$tmp/crashed.sh"                          # the real reader, verbatim
+. "$tmp/crashed_old.sh"                      # the reader as it was before kp-170: the whole log, no window
 . "$HERE/lib/rows.inc.sh"                    # resn + row_window_close
 # SABOTAGE=1 takes the close away, the way the pre-patch lib had it. The self-test must then fail: a test that passes
 # with the fix removed is not testing the fix.
@@ -74,7 +93,17 @@ crashed; echo "CASE2A \$?"
 resn R-WIN-2B "the row that saw the ANR" 0 "the ANR is inside this row's window" >/dev/null
 crashed; echo "CASE2B \$?"
 
-# CASE 3: THE CONTROL - the same rows written by an emitter that does not close the window (the pre-patch shape).
+# CASE 4: THE PRE-PATCH READER ON THE SAME LOG. It ignores the cursor, so the ANR the row before it already saw is still
+# in front of it and a row that measured nothing wrong is failed anyway. This is the defect, in code that was in the tree
+# until kp-170.
+printf 'earlier row\nearlier row\n' > "\$OUT/logcat-full.txt"
+ROWLOG=0
+resn R-WIN-4A "the row before the ANR" 0 "two lines of log behind it, no ANR yet" >/dev/null
+printf '01:02:03 E ActivityManager: ANR in %s\n' "\$PKG" >> "\$OUT/logcat-full.txt"
+resn R-WIN-4B "the row that saw the ANR" 0 "the ANR is inside this row's window" >/dev/null
+crashed_old; echo "CASE4 \$?"
+
+# CASE 3: the same rows written by an emitter that does not close the window (the pre-patch emitter).
 old_resn() { echo "| \$1 | \$2 | MANUAL | NO-SIGNAL: \$4 |" >> "\$OUT/results.md"; }
 printf 'earlier row\nearlier row\n' > "\$OUT/logcat-full.txt"
 ROWLOG=0
@@ -99,9 +128,13 @@ case "$(val CASE2B)" in
   1) ok "the row written after the ANR is not failed by it: the window moved past the row that saw it" ;;
   *) bad "a row after the ANR is still failed by it: the window did not move past the row that saw it" ;;
 esac
+case "$(val CASE4)" in
+  0) ok "the pre-patch reader still fails the row after an ANR that was already behind the cursor - the defect, in the code kp-170 removed" ;;
+  *) bad "the pre-patch reader did not reproduce the defect, so the window cases above prove nothing" ;;
+esac
 case "$(val CASE3)" in
-  0) ok "the control: an emitter that does not close the window leaves the next row failed by an ANR from before it - that is run 48225957126" ;;
-  *) bad "the control did not reproduce the defect, so this test cannot tell the two shapes apart" ;;
+  0) ok "an emitter that does not close the cursor leaves the next row failed by an ANR from before it - run 48225957126 in four lines" ;;
+  *) bad "the control emitter did not reproduce the defect, so this test cannot tell the two shapes apart" ;;
 esac
 
 printf 'row_window_selftest: %s\n' "$([ "$FAILED" -eq 0 ] && echo 'all cases behaved' || echo "$FAILED case(s) failed")"
