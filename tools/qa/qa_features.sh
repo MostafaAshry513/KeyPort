@@ -107,6 +107,18 @@ res EF08t "A selection from line 1 to column 0 of line 3 sorts only lines 1-2 (c
 three; sleep 7; adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null
 for i in $(seq 1 30); do sleep 1; texts e24 | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 2; dump e24 >/dev/null; N=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e24.xml")
 res EF24 "Unsaved text survives a process kill (typed aaa/bbb/ccc, waited 7 s, force-stop, relaunch: matches $N, expect 1)" $([ "$N" = 1 ] && echo 1 || echo 0) "e24.xml"
+
+# --- EF24's CONTROL. "matches 0, expect 1" is a number that could be three different things: the process-death path
+# losing unsaved text (the feature the row names), a fixture that never typed the text at all, or a save that never
+# happened so that the kill is irrelevant. The same fixture and the same 7 s wait run three more times below, and each
+# reading can go red on its own, so the FAIL above says which world it is in rather than leaving the reader to guess.
+three; sleep 7; dump e24pre >/dev/null; PRE=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e24pre.xml")
+res EF24-pre "Control: the typed text is in the editor before anything kills the process (matches $PRE, expect 1). A 0 here means EF24's own fixture never typed, and the FAIL above is about the fixture" $([ "$PRE" = 1 ] && echo 1 || echo 0) "e24pre.xml"
+adb shell input keyevent 3; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null
+for i in $(seq 1 30); do sleep 1; texts e24ctl | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 2; dump e24ctl >/dev/null; CTL=$(grep -c 'aaa&#10;bbb&#10;ccc' "$OUT/e24ctl.xml")
+res EF24-CTL "Control: same fixture, same 7 s wait, Home then relaunch WITHOUT force-stop, the text is still there (matches $CTL, expect 1). A 0 here means the loss is not about process death at all" $([ "$CTL" = 1 ] && echo 1 || echo 0) "e24ctl.xml"
+adb shell "run-as $PKG sh -c 'grep -rl aaa . 2>/dev/null'" > "$OUT/e24-hot.txt" 2>/dev/null; HOT=$(grep -c . "$OUT/e24-hot.txt")
+res EF24-hot "Control: the app's own data dir holds the typed text after the wait (files holding it: $HOT, expect >=1; $(tr '\n' ' ' < "$OUT/e24-hot.txt" | cut -c1-120)). A 0 means no hot-exit save was written, so the kill cannot be the whole story" $([ "$HOT" -ge 1 ] && echo 1 || echo 0) "e24-hot.txt"
 setprefs() { adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
   printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map><int name="tab" value="%s" /><boolean name="insertSpaces" value="%s" /></map>\n' "$1" "$2" > /tmp/kp_prefs.xml
   adb push /tmp/kp_prefs.xml /data/local/tmp/kp_prefs.xml >/dev/null; adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; cat /data/local/tmp/kp_prefs.xml > shared_prefs/keyport.xml'"
