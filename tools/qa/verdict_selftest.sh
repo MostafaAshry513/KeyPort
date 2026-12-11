@@ -105,8 +105,11 @@ row() { # case command
     > "$tmp/$1/rows.txt" 2>&1
 }
 
-gate() { # case -> exit status in $rc, output in $tmp/<case>/out.txt
-  OUT="$tmp/$1" bash "$tmp/gate.sh" > "$tmp/$1/out.txt" 2>&1
+gate() { # case [the script whose declarations count] -> exit status in $rc, output in $tmp/<case>/out.txt
+  # QA_TAIL_SCRIPT is the tail's own hook: it runs here as an extracted copy, so $0 is the copy and the script whose
+  # `# no-signal allowed:` lines should count has to be named. Empty means no declarations anywhere - the world before
+  # the tail could see one, which the first NO-SIGNAL case pins.
+  OUT="$tmp/$1" QA_TAIL_SCRIPT="${2:-}" bash "$tmp/gate.sh" > "$tmp/$1/out.txt" 2>&1
   rc=$?
 }
 
@@ -146,8 +149,26 @@ case_dir failonly; row failonly t_fail;  gate failonly
 check 'a ledger of nothing but FAIL rows exits 2: no PASS row means no contrast, so nothing was measured' \
       '[ "$rc" = 2 ] && grep -q "contains no PASS row" "$tmp/failonly/out.txt"' failonly
 
-case_dir nosig;    row nosig t_nosignal; gate nosig
-check 'a NO-SIGNAL row exits 2 and carries its reason' '[ "$rc" = 2 ] && grep -q "PRECONDITION NOT ESTABLISHED" "$tmp/nosig/out.txt"' nosig
+# ---- THE DECLARATION HAS TO REACH THE EXIT (kp-159) ---------------------------------------------------------------
+# One ledger, and the only thing that changes between these four checks is the declaration file the tail is pointed at.
+# That is the property: a NO-SIGNAL row is refused on its own, a declaration of THAT row buys it, and a declaration of a
+# different row, or one whose allowance has run out, buys nothing. The PASS row and the NO-SIGNAL row are identical
+# throughout, so none of these can be the "no PASS row" refusal in disguise.
+case_dir nosig;    row nosig t_pass; row nosig t_nosignal; gate nosig
+check 'a NO-SIGNAL row beside a PASS row exits 2, carries its reason and names the row as not bought' \
+      '[ "$rc" = 2 ] && grep -q "PRECONDITION NOT ESTABLISHED" "$tmp/nosig/out.txt" && grep -q "is not bought" "$tmp/nosig/out.txt"' nosig
+printf '# no-signal allowed: F19 - the row could not reach the command. Allowance until 2099-01-01\n' > "$tmp/decl_ok.sh"
+gate nosig "$tmp/decl_ok.sh"
+check 'the SAME ledger exits 0 once its script declares that row' \
+      '[ "$rc" = 0 ] && grep -q "every NO-SIGNAL row above is declared" "$tmp/nosig/out.txt"' nosig
+printf '# no-signal allowed: F19-ONE - a different row. Allowance until 2099-01-01\n' > "$tmp/decl_other.sh"
+gate nosig "$tmp/decl_other.sh"
+check 'a declaration for a DIFFERENT id buys nothing: exit 2' \
+      '[ "$rc" = 2 ] && grep -q "NO-SIGNAL row F19 is not bought" "$tmp/nosig/out.txt"' nosig
+printf '# no-signal allowed: F19 - the row could not reach the command. Allowance until 2020-01-01\n' > "$tmp/decl_old.sh"
+gate nosig "$tmp/decl_old.sh"
+check 'a declaration whose allowance EXPIRED buys nothing: exit 2' \
+      '[ "$rc" = 2 ] && grep -q "expired on 2020-01-01" "$tmp/nosig/out.txt"' nosig
 
 case_dir manual;   row manual t_manual;  gate manual
 check 'a run of nothing but MANUAL rows exits 2' '[ "$rc" = 2 ] && grep -q "no PASS row" "$tmp/manual/out.txt"' manual

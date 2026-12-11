@@ -578,4 +578,11 @@ cat "$OUT/results.md"
 P=$(grep -c '| PASS |' "$OUT/results.md"); M=$(grep -c '| MANUAL |' "$OUT/results.md"); F=$(grep -c '| FAIL |' "$OUT/results.md")
 echo "gap_rows: $((P+M+F)) rows, $P PASS / $M MANUAL / $F FAIL" | tee -a "$OUT/results.md"
 kill $LCPID 2>/dev/null
+# THE RUN'S OWN REFUSALS COME FROM THE SHARED TAIL, AND THIS SCRIPT KEPT NONE OF THEM. It carried its own summary tail -
+# a row count and `[ "$F" -eq 0 ]` - so a NO-SIGNAL row left the exit at 0 and the solo job went green over a run that
+# measured nothing: the gate's aggregate could see the row and this job's colour could not. The tail is sourced in a
+# subshell because it ends in `exit 0`, and the FAIL exit below is this script's own: a FAIL row is a result the
+# aggregate counts, while "nothing was measured" is a refusal this script has to make itself. Changing that FAIL exit is
+# a separate decision and is not made here.
+( . "$(cd "$(dirname "$0")" && pwd)/lib/exit_tail.inc.sh" ) || exit $?
 [ "$F" -eq 0 ]

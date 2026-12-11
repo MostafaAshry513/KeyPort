@@ -18,7 +18,31 @@
 # "a condition was never seen" send a reader to different places. Checked here, not only in the script that writes it:
 # a verdict class that one tail knows about is a green waiting to happen in every other script.
 bad=0
-if grep -q "NO-SIGNAL:" "$OUT/results.md"; then echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"; bad=2; fi
+# A NO-SIGNAL ROW CAN BE DECLARED, AND THE DECLARATION HAS TO REACH THIS EXIT. The gate's aggregate honours a script's
+# own `# no-signal allowed:` lines through allowance_check.py, and this tail refused every NO-SIGNAL row without knowing
+# the grammar existed - so a tail-sourcing script with a declared gap could not be green: one reader said the row was
+# bought and this one exited 2 over it. The grammar is not repeated here. The tail asks the reader the aggregate asks,
+# and only the one question its exit depends on: is every NO-SIGNAL row in this ledger bought by a live declaration of
+# THIS script, by exact id? A declaration buys its row, not the script - one declared gap beside one undeclared
+# NO-SIGNAL still exits 2, and a declaration for a different id or an expired one buys nothing.
+#
+# QA_TAIL_SCRIPT is the script whose declarations count, and it defaults to $0. It exists because verdict_selftest.sh
+# runs this tail as an extracted copy, where $0 is the copy and not the script that wrote the ledger.
+QA_ALLOWANCE=tools/qa/allowance_check.py
+if [ -f "$(dirname "${BASH_SOURCE[0]}")/../allowance_check.py" ]; then
+  QA_ALLOWANCE=$(dirname "${BASH_SOURCE[0]}")/../allowance_check.py
+fi
+if grep -q "NO-SIGNAL:" "$OUT/results.md"; then
+  echo "QA NO-SIGNAL rows (the run measured nothing here):"; grep "NO-SIGNAL:" "$OUT/results.md"
+  if [ ! -f "$QA_ALLOWANCE" ]; then
+    echo "QA: the NO-SIGNAL rows above cannot be judged - the allowance reader $QA_ALLOWANCE is not on this tree, so no declaration can be honoured and this run measured nothing"
+    bad=2
+  elif _unbought=$(python3 "$QA_ALLOWANCE" --unbought --script "${QA_TAIL_SCRIPT:-$0}" --results "$OUT/results.md" 2>&1); then
+    echo "QA: every NO-SIGNAL row above is declared by ${QA_TAIL_SCRIPT:-$0} with a live \`# no-signal allowed:\` line, by exact id; the declaration buys the row, not the script"
+  else
+    echo "$_unbought"; bad=2
+  fi
+fi
 if grep -q "| INVALID |" "$OUT/results.md"; then echo "QA INVALID rows (no screen was obtained, so these rows measured nothing):"; grep "| INVALID |" "$OUT/results.md"; bad=2; fi
 # A PRECONDITION row says the harness never reached the subject: the device had no KVM, adb never answered, the app
 # never printed its status line, or sshd was not listening. It is not a product failure and it is not a pass - the run
