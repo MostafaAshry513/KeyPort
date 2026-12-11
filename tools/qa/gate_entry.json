@@ -1,589 +1,645 @@
 {
-  "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass.",
-  "entries": [
+ "_why": "One entry per script the full gate runs. A passed entry names the run that passed the row, the build it was passed against, the commit that run checked out (run_commit), the row's own verdict (only PASS may be entered: a NO-SIGNAL dispatch exits green without measuring anything), the git tree hash of app/ at run_commit (the product bytes the device was running: script_sha256 says which row ran and run_commit says which tree it ran in, but neither says which app was on the device - all twelve entries written on 2026-12-08 name a run_commit whose app/ tree is 07d7d3a3 while main's product had moved to fa0ea2ad), the basis (solo = the cited run was a single rows job for this script; gate = a full-gate pass, which only the eleven scripts passed inside gate 47805820304 may claim, and which no entry dated 2026-12-08 or later may claim), and the script's sha256 AT run_commit - the bytes that ran - which must also be the hash of the file in the tree, because a member whose current file has no pass has no baseline to regress from. A row that cannot be driven on this image is recorded as deferred with its row reading NO-SIGNAL (a FAIL is not proof), the run that proved it, the reason, and the date the deferral has to be revisited. gate_entry_check.py fails the gate's setup when a gate script has neither, and prints every deferral in its output. A gate run on the new bytes may also re-certify an entry as basis gate-same-rows: the run it cites must have no FAIL row, its row id set (row_ids_sha256, parsed by doc_rows_check) must equal the set the script declares in the tree and at run_commit, and same_rows_as names the run the entry rested on before, so the comparison is recorded rather than implied. A mechanical edit does not cost an emulator run; a script that quietly stopped testing a row still does. The rows run comes before the gate, not after: the gate's rows job needs gate-entry, so a gate on a tree with changed member bytes runs no row at all until these entries are updated. Do not read an entry as if the gate run had produced it. What that basis does not prove: it compares the SET of row ids, not the assertions under them, so a narrowed assertion that kept its id would pass this route; the honest reading of such an entry is 'the same rows, on the new bytes', and an assertion change still needs a solo pass.",
+ "entries": [
+  {
+   "script": "gate_walk.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795853662,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "a707f2c2d55a9e6f527efe7b72bdc700d9faf9e55be91e4ba1feeef16001c7dd",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
     {
-      "script": "gate_walk.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750248101,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "b386eac38458f8db705c7e0a475c13d1e0db88996cb8c6cf0110329c3e4de3bd",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/bracket_rows.sh",
-          "blob": "36bcd899948652915648c19b2ccafe74b239b131"
-        },
-        {
-          "path": "tools/qa/gate_walk.sh",
-          "blob": "a4f6decf6eb1ec34d945b51f26a7b8a7e87133ae"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/lib/welcome.sh",
-          "blob": "647de124703bfab2721450def072c652cd8e1914"
-        },
-        {
-          "path": "tools/qa/pal_rail_rows.sh",
-          "blob": "8576576aae116d7d1d7309c70e3fcaa611b91afb"
-        },
-        {
-          "path": "tools/qa/pty_rows.sh",
-          "blob": "98fae79d15f7592003d8d2563a91865f9aed22af"
-        },
-        {
-          "path": "tools/qa/tablet_rows.sh",
-          "blob": "7a0e34ffced28793e83ebc4aa7f45a43e40dacdb"
-        }
-      ],
-      "sources_sha256": "ec39579261b3ea0e3591133e9168167a20266cacdda855ef7aacb40b43f1ba27",
-      "rows": {
-        "pass": 17,
-        "manual": 11,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/bracket_rows.sh",
+     "blob": "9586af0309cbbe036e40c2d057881adf37eed272"
     },
     {
-      "script": "gap_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750248101,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "fe99c8d743fb8806c7cc0aaf09e051223af1e65deb48945203d9b7ed2620e681",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/gap_rows.sh",
-          "blob": "265bd7b96f1f52209c5ebd3a87bd509237d5827d"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        }
-      ],
-      "sources_sha256": "e2c73d5444c841301d7cdd18e63b684af41c07450633c5b66d46120cd41da6ec",
-      "rows": {
-        "pass": 24,
-        "manual": 5,
-        "fail": 0,
-        "no_signal": 1,
-        "no_signal_ids": [
-          "GAP-FS-REVOKE"
-        ],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      },
-      "review_by": "2026-12-18",
-      "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved. The ledger's own footer counts 6 MANUAL because it counts a NO-SIGNAL row as MANUAL: this entry's rows.manual is 5 with GAP-FS-REVOKE counted under no_signal, so the 6 and the 5 are the same run read two ways, not a disagreement between the artifact and the entry."
+     "path": "tools/qa/gate_walk.sh",
+     "blob": "08ba17ba3a461859742a0df6d5653b87ff74f6b4"
     },
     {
-      "script": "bracket_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750248101,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "8cf6b2e736f9d1316f32c8c0ab9bd2a4958a52d82168f678f8e7f74ff9814e0b",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/bracket_rows.sh",
-          "blob": "36bcd899948652915648c19b2ccafe74b239b131"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "48a82598dd06b7e607b00666fc6059608adb64529fefc66a2bfcfb9b55f7be71",
-      "rows": {
-        "pass": 12,
-        "manual": 2,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
     },
     {
-      "script": "bar_clipboard_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750248101,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "f8cced7e600c79451adecf8aca0fc9c2d2c833ad95d929551be6059504ae3769",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/bar_clipboard_rows.sh",
-          "blob": "d98419605ff90243fe35bcbad136d2aa5c16dae5"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "6300c56efc2c3f8f7c99d2f009a5f230276e4891058dcd323de9b514d34f46e0",
-      "rows": {
-        "pass": 10,
-        "manual": 1,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
     },
     {
-      "script": "pal_rail_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750260456,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "af26b9a32289668b65455bcf8b8f897bb8427fa61ca29594a29fe16b5b484fb5",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/pal_rail_rows.sh",
-          "blob": "8576576aae116d7d1d7309c70e3fcaa611b91afb"
-        }
-      ],
-      "sources_sha256": "bdba600b56a7f202f7558e049586908d5bbb437c6dfc3adcdcaa462c81d258c5",
-      "rows": {
-        "pass": 3,
-        "manual": 0,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     },
     {
-      "script": "merged_flip_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750260456,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "a93e5a95bf0e9d55c6b0488f59ce4ff281ad37366822fb1d99fe4b0405f8f25a",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/count.inc.sh",
-          "blob": "0e71e7226129cad6243fe53e6f84b944d4a4f266"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/merged_flip_rows.sh",
-          "blob": "52eb235ebd75431a749a26d8493442cb8f02a127"
-        }
-      ],
-      "sources_sha256": "7688d7483e3fe6330bc920bf9dd70e23bf3b14bcccf3af5fa2a209033701cae6",
-      "rows": {
-        "pass": 8,
-        "manual": 1,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     },
     {
-      "script": "completion_ime_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750260456,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "c0270c446e18d7acb3c6c79f3b7436cb3b1564c3b6ce31d7c46cb8de4d07884c",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/completion_ime_rows.sh",
-          "blob": "d633246e54510edfe584bfd07157766f2c4b8ee6"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "4b502d8114932324279bae75a02e3af26a54c4e0ea8844c68601c496a8a956aa",
-      "rows": {
-        "pass": 8,
-        "manual": 2,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/lib/welcome.sh",
+     "blob": "647de124703bfab2721450def072c652cd8e1914"
     },
     {
-      "script": "pty_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750260456,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "9ef91cfbb4e69158b4a2010c94e34d950e9fd3626d6e9c44e5c9b4d2de170133",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/pty_rows.sh",
-          "blob": "98fae79d15f7592003d8d2563a91865f9aed22af"
-        }
-      ],
-      "sources_sha256": "c40d34a30d43def99fc71b0be0301ab2d831ca7887a7a402e219b47856255578",
-      "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change.",
-      "rows": {
-        "pass": 16,
-        "manual": 5,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/pal_rail_rows.sh",
+     "blob": "7750cd81c5e94e98b5ffcd19163abe2abe35a44e"
     },
     {
-      "script": "arabic_ime_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750271296,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "c74cdf10bf1eabd50a3413c55e0280f28b42531bcda3bbbaac2ae90419f972dd",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/arabic_ime_rows.sh",
-          "blob": "1b06ee7b740eed196ffeaa5649455a624ecbc6af"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "35abcb0ac52cf96c8614931ecfbb93d3f9497be53239b5a34dcbdf37e54c84e3",
-      "rows": {
-        "pass": 4,
-        "manual": 2,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
+     "path": "tools/qa/pty_rows.sh",
+     "blob": "60d6d8bda6b82fe4f7d054329dc12478c0e04eb4"
     },
     {
-      "script": "tablet_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750271296,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "44f43a6f316abf82464887ada646940ff5e3204f834b62619a236a9aaa39c1a9",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/tablet_rows.sh",
-          "blob": "7a0e34ffced28793e83ebc4aa7f45a43e40dacdb"
-        }
-      ],
-      "sources_sha256": "1167c8d90a502ecf225068df064e5065f4021ba52b37d85c51ac707e67367514",
-      "rows": {
-        "pass": 11,
-        "manual": 4,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
-    },
-    {
-      "script": "qa_touch.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750271296,
-      "build_run": 48747981522,
-      "date": "2026-12-11",
-      "script_sha256": "d7348c46ec7e35f23026fd7dcfa5f1c0c1390b8782cffd69a73ec359c2241242",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/logcount.inc.sh",
-          "blob": "99501efcd815b73db19a0c6215d90da1551d519b"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        },
-        {
-          "path": "tools/qa/menubar_seen.py",
-          "blob": "01c6a1be1cf55c4d3036abe29359466028cd5f7f"
-        },
-        {
-          "path": "tools/qa/qa_touch.sh",
-          "blob": "ec0b6bf24b1987a3fbf7b3302872a5fefc5cbc11"
-        },
-        {
-          "path": "tools/qa/qatouch_nocontrol_selftest.sh",
-          "blob": "128c55365cfc0257fb39b0eec0f128a14bdc4a05"
-        },
-        {
-          "path": "tools/qa/qatouch_pred.sh",
-          "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
-        }
-      ],
-      "sources_sha256": "bc969c1a823470a0be65ad5d552462e5f9ef2bae22c34bcba5fcc2a77bf62be5",
-      "rows": {
-        "pass": 72,
-        "manual": 4,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
-    },
-    {
-      "script": "ime_overlay_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48750271296,
-      "build_run": 48747981522,
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "date": "2026-12-11",
-      "script_sha256": "a910e8576ec2feeb62ce5530be67ef8196c0b8bb8100f8ec582ea76710100dd9",
-      "sources": [
-        {
-          "path": "tools/qa/ime_overlay_rows.sh",
-          "blob": "edebc66cd6ec5fe22a1009b25ea44312b24dfc22"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        }
-      ],
-      "sources_sha256": "2a2cd2cbd9c853dfaa48ec990d10e217603d853fc0e2e1701c576048919436f1",
-      "rows": {
-        "pass": 1,
-        "manual": 0,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      }
-    },
-    {
-      "script": "caret_rows.sh",
-      "basis": "solo",
-      "solo_jobs": 1,
-      "row": "PASS",
-      "passing_run": 48767597385,
-      "build_run": 48766563355,
-      "date": "2026-12-11",
-      "script_sha256": "08ddfdff7e41f96310a037cfb74fc10125915ee1033fd8951d1eb7d51faea8b9",
-      "run_commit": "cd983b19d522b012d23afed88cc5978895ef6e70",
-      "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
-      "sources": [
-        {
-          "path": "tools/qa/caret_rows.sh",
-          "blob": "4c3124e14264abc00c65eac01b05a3cd50bec9f9"
-        },
-        {
-          "path": "tools/qa/lib/anr.inc.sh",
-          "blob": "618bed3b5e1781db900b73533fe4c5d8242bc07a"
-        },
-        {
-          "path": "tools/qa/lib/dump.inc.sh",
-          "blob": "462e98cd6479ef05d84b0612366b69e36ea41755"
-        },
-        {
-          "path": "tools/qa/lib/env_precondition.inc.sh",
-          "blob": "8f0ca9da86b389b9368217d346bbcbe96648aeb7"
-        },
-        {
-          "path": "tools/qa/lib/precondition.inc.sh",
-          "blob": "fca9fd232f38e15daea2a8bdf090e18af9d5a6d7"
-        },
-        {
-          "path": "tools/qa/lib/ready.inc.sh",
-          "blob": "4e9248cc0fb412516de4ba4ef6c68106cd1ce69d"
-        },
-        {
-          "path": "tools/qa/lib/row_cells.inc.sh",
-          "blob": "5843d107426932374190cc4cd28b398a86108fb0"
-        },
-        {
-          "path": "tools/qa/lib/split.inc.sh",
-          "blob": "23f2eaeba75fc95e94abdc0c4e8cf1672f63a04d"
-        },
-        {
-          "path": "tools/qa/lib/storage.inc.sh",
-          "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
-        }
-      ],
-      "sources_sha256": "95fe213223858f686265aecbd473679068e62b155b357298977396890aad696e",
-      "rows": {
-        "pass": 30,
-        "manual": 0,
-        "fail": 0,
-        "no_signal": 0,
-        "no_signal_ids": [],
-        "fail_ids": [],
-        "invalid_ids": [],
-        "precondition_ids": []
-      },
-      "scope_note": "These rows do not answer the ANR family. ANR-SAMPLE lives in run_f01_f22.sh, which is still outside this gate, so nothing here speaks for it. The crash/ANR capture at caret_rows.sh:301-320 was not exercised in this run either: no row saw an ANR, so that branch never ran. What the run does record is the line at the top of its ledger - 'anr capture: device root=yes (ro.kernel.qemu=1, adb root=ok)' - so a pull would have been available had a row needed one; the absence of an ANR is the product's, not the harness's. F08-RUN NOW SEPARATES TWO WORLDS IT COULD NOT BEFORE. Run 48763204498's full gate, thirteen emulator jobs at once, left this row's 200-character precondition at 184 characters and it could not say whether the injection or the editor was responsible. The same script alone on the same commit and build, run 48766073459, reached 200 on its first pass, so the gate's own parallelism drops injected characters. f08_verdict now reports NO-SIGNAL only on injection-side evidence - a non-zero `input text` exit, its stderr, or an editor that was not focused - and keeps FAIL for a focused editor with clean exits that commits none of what it was given. F08-RUN-CTL drives all eight worlds in this run and passes.",
-      "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it."
+     "path": "tools/qa/tablet_rows.sh",
+     "blob": "91da2a72986837c99571c433e2b9ab4eb88f1e2f"
     }
-  ]
+   ],
+   "sources_sha256": "6a42c0df6d2e3e79dda6485e1984a63422afc27b6ac381c45d865c354c611a9e",
+   "rows": {
+    "pass": 17,
+    "manual": 11,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "gap_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795856801,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "d649dc7f8b975204b523bbea8b498c5bfe3e74069622c21f22a14259f8f6cb2c",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/gap_rows.sh",
+     "blob": "f5694dff1365eefd4a9985a6a93268c80de246ef"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    }
+   ],
+   "sources_sha256": "9419e54f817b6a570b4f098d024abbb0352ed953e39313a64ca1743a5ffa56e8",
+   "rows": {
+    "pass": 24,
+    "manual": 5,
+    "fail": 0,
+    "no_signal": 1,
+    "no_signal_ids": [
+     "GAP-FS-REVOKE"
+    ],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   },
+   "review_by": "2026-12-18",
+   "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved. The ledger's own footer counts 6 MANUAL because it counts a NO-SIGNAL row as MANUAL: this entry's rows.manual is 5 with GAP-FS-REVOKE counted under no_signal, so the 6 and the 5 are the same run read two ways, not a disagreement between the artifact and the entry."
+  },
+  {
+   "script": "bracket_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795856801,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "b96d457adea6cdcb9a1b14685e5bf864b0b5998570f15c62e496301c18b3ec54",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/bracket_rows.sh",
+     "blob": "9586af0309cbbe036e40c2d057881adf37eed272"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    }
+   ],
+   "sources_sha256": "b5424367a78a9997e47a63c25bbb5451d43c12da7ae2939440328f4a941a1a18",
+   "rows": {
+    "pass": 12,
+    "manual": 2,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "bar_clipboard_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795856801,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "4872f064d3a330d7ac255bde7dcafd6b21c81b079b516eb06ff69c3bad7771e7",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/bar_clipboard_rows.sh",
+     "blob": "e7d3b30b71cae374c16774d7f9a15827fe60ee84"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    }
+   ],
+   "sources_sha256": "e6953e4db4c0f3615acb58194cd392876ec8af88d6b0a0ef8be9cc0d8b9bfb0b",
+   "rows": {
+    "pass": 10,
+    "manual": 1,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "pal_rail_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795856801,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "e353a30cb71b1081257878f6056562007ae6740c352f5391de9291595cf58f4b",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/pal_rail_rows.sh",
+     "blob": "7750cd81c5e94e98b5ffcd19163abe2abe35a44e"
+    }
+   ],
+   "sources_sha256": "983941da283e4cf45dee8be47517750f61bc415e3482ce3edba7e844e82ef8fe",
+   "rows": {
+    "pass": 3,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "merged_flip_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795859179,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "a690388a8404c9d68da718d7cf941e97233b811b3f1914e0dbbea6ce3d346d17",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/count.inc.sh",
+     "blob": "0e71e7226129cad6243fe53e6f84b944d4a4f266"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/merged_flip_rows.sh",
+     "blob": "e365a84778a3271ff1e804694fb5702160cce4f9"
+    }
+   ],
+   "sources_sha256": "ef73990b053bed7c25d3d29ffebeef7aeeb21018fea0bee56bd22b4019010363",
+   "rows": {
+    "pass": 8,
+    "manual": 1,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "completion_ime_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795859179,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "cf2c2d6891432417895dc11ecc7fd23b10e6d06e4a4c656b1a63f15a91e590c1",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/completion_ime_rows.sh",
+     "blob": "551e8934cd753676fa41ade6c83996c5fad5c6c6"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    }
+   ],
+   "sources_sha256": "804b79a37ea651b7a7dd00009e75a462e0e596bc5b3dfa61feafe36827429f48",
+   "rows": {
+    "pass": 8,
+    "manual": 2,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "pty_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795853662,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "f15f98acee32ab093bbcb3e598e15179aed24ba75550542ded7ba1238de07859",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/pty_rows.sh",
+     "blob": "60d6d8bda6b82fe4f7d054329dc12478c0e04eb4"
+    }
+   ],
+   "sources_sha256": "8e65fd3031c086aed89b24ceddbc7d1c0ff01752e566f367f13b1e956020196f",
+   "rows": {
+    "pass": 16,
+    "manual": 5,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   },
+   "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change."
+  },
+  {
+   "script": "arabic_ime_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795853662,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "5476ec4c431c1280f3aef8549af8fd30f7e578ef29e207cc73dbde3093506274",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/arabic_ime_rows.sh",
+     "blob": "9a46fede1eadaf84a650d16ac6c0ced3af52ff70"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    }
+   ],
+   "sources_sha256": "f54147b09b2188d4b498d5c1cb79b17592b23336a1738a3a26f5aadc0b43fce4",
+   "rows": {
+    "pass": 4,
+    "manual": 2,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "tablet_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795859179,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "a04b0a34b60e7b2bc2c5635d59d571352fd6ec6bd101151766a2f6c8b89ab555",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/tablet_rows.sh",
+     "blob": "91da2a72986837c99571c433e2b9ab4eb88f1e2f"
+    }
+   ],
+   "sources_sha256": "600098bc0ecfbcd8e2a1bdbfdd1b8bea25de5c08654a59087608168e3e412b95",
+   "rows": {
+    "pass": 11,
+    "manual": 4,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "qa_touch.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795861290,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "92ed24028ea20323ba5c5477bcbd8cf9138d6466a4c281e8dbf1319ea164ea1d",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/logcount.inc.sh",
+     "blob": "99501efcd815b73db19a0c6215d90da1551d519b"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/menubar_seen.py",
+     "blob": "01c6a1be1cf55c4d3036abe29359466028cd5f7f"
+    },
+    {
+     "path": "tools/qa/qa_touch.sh",
+     "blob": "62c6b3436733671c7c32685375f4d69f200f5baf"
+    },
+    {
+     "path": "tools/qa/qatouch_nocontrol_selftest.sh",
+     "blob": "128c55365cfc0257fb39b0eec0f128a14bdc4a05"
+    },
+    {
+     "path": "tools/qa/qatouch_pred.sh",
+     "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
+    }
+   ],
+   "sources_sha256": "26ca1bec8370d950295d6dd55d19f48d4cbf1dbe1e77c9c3a2a5d1f4cb670563",
+   "rows": {
+    "pass": 72,
+    "manual": 4,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "ime_overlay_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795859179,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "951c3d4f52e7bf1ec4c1403830c7e60241523019fb80587439ac9f8deb2289c9",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/ime_overlay_rows.sh",
+     "blob": "3542b4b70558c6b78c3ae58e45f3bfe1904558fd"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    }
+   ],
+   "sources_sha256": "fb2336cb11a3bda092424f7c113435277d55969ffbbdc21af69e0d25e5d1bd6c",
+   "rows": {
+    "pass": 1,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   }
+  },
+  {
+   "script": "caret_rows.sh",
+   "basis": "solo",
+   "solo_jobs": 1,
+   "row": "PASS",
+   "passing_run": 48795853662,
+   "build_run": 48795790048,
+   "date": "2026-12-11",
+   "script_sha256": "c0f8ffc82e1e8422a0d2afb3d63d66f7ae09917932cd81de2e70ef2c5e5e37e8",
+   "run_commit": "d676490dd93f1794b9b0072683f5907a0a7b1a14",
+   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "sources": [
+    {
+     "path": "tools/qa/caret_rows.sh",
+     "blob": "6e7fe87e2eff41a6402e3a2b323dd148a69740fd"
+    },
+    {
+     "path": "tools/qa/lib/anr.inc.sh",
+     "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
+    },
+    {
+     "path": "tools/qa/lib/dump.inc.sh",
+     "blob": "462e98cd6479ef05d84b0612366b69e36ea41755"
+    },
+    {
+     "path": "tools/qa/lib/env_precondition.inc.sh",
+     "blob": "8f0ca9da86b389b9368217d346bbcbe96648aeb7"
+    },
+    {
+     "path": "tools/qa/lib/precondition.inc.sh",
+     "blob": "fca9fd232f38e15daea2a8bdf090e18af9d5a6d7"
+    },
+    {
+     "path": "tools/qa/lib/ready.inc.sh",
+     "blob": "4e9248cc0fb412516de4ba4ef6c68106cd1ce69d"
+    },
+    {
+     "path": "tools/qa/lib/row_cells.inc.sh",
+     "blob": "65bf43a39180d9b4f95e22cd36c9d7a4c6f29e66"
+    },
+    {
+     "path": "tools/qa/lib/row_window.inc.sh",
+     "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/split.inc.sh",
+     "blob": "23f2eaeba75fc95e94abdc0c4e8cf1672f63a04d"
+    },
+    {
+     "path": "tools/qa/lib/storage.inc.sh",
+     "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "f29c4c83a94e65ba4570322e2f3199402c311f3c"
+    }
+   ],
+   "sources_sha256": "e41e70f4e68e7cb0adc0ae719df0239fa2b85dca001ca7bae5edb19ba8b77bbc",
+   "rows": {
+    "pass": 31,
+    "manual": 0,
+    "fail": 0,
+    "no_signal": 0,
+    "no_signal_ids": [],
+    "fail_ids": [],
+    "invalid_ids": [],
+    "precondition_ids": []
+   },
+   "scope_note": "These rows do not answer the ANR family. ANR-SAMPLE lives in run_f01_f22.sh, which is still outside this gate, so nothing here speaks for it. The crash/ANR capture at caret_rows.sh:301-320 was not exercised in this run either: no row saw an ANR, so that branch never ran. What the run does record is the line at the top of its ledger - 'anr capture: device root=yes (ro.kernel.qemu=1, adb root=ok)' - so a pull would have been available had a row needed one; the absence of an ANR is the product's, not the harness's. F08-RUN NOW SEPARATES TWO WORLDS IT COULD NOT BEFORE. Run 48763204498's full gate, thirteen emulator jobs at once, left this row's 200-character precondition at 184 characters and it could not say whether the injection or the editor was responsible. The same script alone on the same commit and build, run 48766073459, reached 200 on its first pass, so the gate's own parallelism drops injected characters. f08_verdict now reports NO-SIGNAL only on injection-side evidence - a non-zero `input text` exit, its stderr, or an editor that was not focused - and keeps FAIL for a focused editor with clean exits that commits none of what it was given. F08-RUN-CTL drives all eight worlds in this run and passes.",
+   "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it."
+  }
+ ]
 }
