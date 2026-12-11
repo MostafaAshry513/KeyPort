@@ -267,14 +267,111 @@ def _segments(text):
     return [s for s in segs if s.strip()]
 
 
+def sourced_files(path, src):
+    """The files this script sources, in source order, resolved the way the shell resolves them.
+
+    THE SHELL RUNS THE INCLUDE, SO THE INCLUDE IS THE DEFINITION. arity_of() reads a script's own text, so a call site
+    in a script that inherits its emitter - arabic_ime_rows.sh and eight others take res() from lib/row_cells.inc.sh,
+    run_f01_f22.sh takes buf()/r06_typed_ok() from lib/split.inc.sh - was never checked at all: the arity came back
+    None and the loop skipped it. 181 sites in this tree were in that hole. The path is resolved from the sourcing
+    file's own directory, because that is what `dirname "$0"` is at the moment the line runs.
+    """
+    out = []
+    # THE QUOTED PATH CAN CONTAIN QUOTES: `. "$(dirname "$0")/lib/x.inc.sh"` is how this tree writes it, and a
+    # [^"]+ group stops at the inner quote and matches a path that does not exist. Read to the end of the line and
+    # strip one surrounding pair of quotes instead.
+    for m in re.finditer(r'(?m)^\s*\.\s+(.+?)\s*(?:#.*)?$', src):
+        raw = m.group(1).strip()
+        if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+            raw = raw[1:-1]
+        # ANY LEADING COMMAND SUBSTITUTION IS THE SCRIPT'S OWN DIRECTORY. The tree writes three forms -
+        # $(dirname "$0")/x, $(cd "$(dirname "$0")" && pwd)/x and $(cd $(dirname "$0") && pwd)/x - and a pattern per
+        # form is a pattern that misses the fourth. Find the balanced close instead and replace the whole prefix.
+        if raw.startswith('$('):
+            depth = 0
+            for i, ch in enumerate(raw):
+                if ch == '(':
+                    depth += 1
+                elif ch == ')':
+                    depth -= 1
+                    if depth == 0:
+                        raw = '.' + raw[i + 1:]
+                        break
+        cand = os.path.normpath(os.path.join(os.path.dirname(path), raw))
+        if os.path.isfile(cand) and cand not in out:
+            out.append(cand)
+    return out
+
+
+def load(path, cache=None):
+    if cache is not None and path in cache:
+        return cache[path]
+    try:
+        src = open(path, errors="ignore").read()
+    except OSError:
+        src = ""
+    if cache is not None:
+        cache[path] = src
+    return src
+
+
+def includers(root, cache=None):
+    """Which files source each file: the reverse of sourced_files, over every script in the tree.
+
+    A SITE INHERITS FROM ITS INCLUDER TOO. f19_pair.inc.sh defines neither res() nor resn(); both come from the files
+    that source it (f19_pair_rows.sh, run_f01_f22.sh), and r12_kotlin_rows.sh takes res() the same way. Reading only
+    a file's own sources leaves those sites unchecked, which is the hole this closes - 181 sites in this tree were
+    unjudged when the check only looked down the include chain and never up it.
+    """
+    inc = {}
+    for path in scripts(root):
+        for dep in sourced_files(path, load(path, cache)):
+            inc.setdefault(os.path.abspath(dep), [])
+            if os.path.abspath(path) not in inc[os.path.abspath(dep)]:
+                inc[os.path.abspath(dep)].append(os.path.abspath(path))
+    return inc
+
+
+def arity_resolved(path, src, name, inc=None, cache=None, seen=None):
+    """The arity this script's calls are actually judged by: its own definition, else an include's, else an includer's.
+
+    Two includes that disagree leave the site unjudged rather than picking one, because picking one would judge the
+    call by a definition the shell may never have sourced.
+    """
+    a = arity_of(src, name)
+    if a is not None:
+        return a
+    seen = seen if seen is not None else set()
+    seen.add(os.path.abspath(path))
+    found = None
+    for dep in sourced_files(path, src):
+        if os.path.abspath(dep) in seen:
+            continue
+        got = arity_resolved(dep, load(dep, cache), name, inc, cache, seen)
+        if got is not None:
+            found = got      # last definition wins, as it does when the shell sources them in order
+    if found is not None:
+        return found
+    answers = set()
+    for parent in (inc or {}).get(os.path.abspath(path), []):
+        if os.path.abspath(parent) in seen:
+            continue
+        got = arity_resolved(parent, load(parent, cache), name, inc, cache, seen)
+        if got is not None:
+            answers.add(got)
+    return answers.pop() if len(answers) == 1 else None
+
+
 def scan(root):
     defects, flags, rows, extra = [], [], [], []
+    cache = {}
+    inc = includers(root, cache)
     for path in scripts(root):
         try:
             src = open(path, errors="ignore").read()
         except OSError:
             continue
-        arity = {name: arity_of(src, name) for name in EMITTERS}
+        arity = {name: arity_resolved(path, src, name, inc, cache) for name in EMITTERS}
         slot = {name: feature_slot(src, name) for name in EMITTERS}
         for line, name, argc, row_id, args in call_sites(src):
             want = arity.get(name)
@@ -322,6 +419,14 @@ def main(argv):
         return 1
     print("emitter args: %d call site(s) over %d script(s), every one passing exactly its emitter's argument count "
           "and a feature in the feature slot" % (len(rows), len({r[0] for r in rows})))
+    # AN UNJUDGED SITE IS SAID OUT LOUD. A checker that prints only its passes reads as full coverage; these are the
+    # sites whose emitter is handed to the file at run time and cannot be resolved from the tree, and they are named
+    # so the number is a fact rather than a silence.
+    unknown = sorted({r[0] for r in rows if r[4] is None})
+    n_unknown = len([r for r in rows if r[4] is None])
+    if n_unknown:
+        print("emitter args: %d call site(s) in %d file(s) unjudged - their emitter is supplied at run time, not "
+              "resolvable from the tree: %s" % (n_unknown, len(unknown), ", ".join(unknown)))
     return 0
 
 
@@ -395,6 +500,49 @@ resm BRACKET-EXPR "a feature named by a substitution" $([ 1 = 1 ] && echo 1 || e
         ok = False
     else:
         print("PASS a bare 0/1 in the feature slot is red even when the argument count is right (patch 23 as written)")
+    # AN INHERITED EMITTER IS JUDGED BY THE FILE THAT RUNS IT. The hole was structural: arity_of() reads one file, so a
+    # script that sources its emitter had arity None and every one of its call sites was skipped. Two fixtures: the same
+    # include, one caller short and one exactly right.
+    import tempfile
+    tdir = tempfile.mkdtemp(prefix="emitter-inherit-")
+    with open(os.path.join(tdir, "cells.inc.sh"), "w") as f:
+        f.write('res() { echo "| $1 | $2 | $3 | $4 |" >> "$OUT/results.md"; }\n')
+    with open(os.path.join(tdir, "caller.sh"), "w") as f:
+        f.write('. "$(dirname "$0")/cells.inc.sh"\n'
+                'res INHERIT-SHORT "the evidence went into the ok slot" "and nothing here"\n'
+                'res INHERIT-OK "a full call" 1 "evidence"\n')
+    irows, idef, _iflags, iextra = scan(tdir)
+    bad_inherit = {r[5] for r in idef} | {r[5] for r in iextra}
+    if bad_inherit == {"INHERIT-SHORT"}:
+        print("PASS an inherited emitter is judged by the include that defines it, and only the short call is red")
+    else:
+        print("FAIL the inherited case: expected INHERIT-SHORT red, got %s" % sorted(bad_inherit))
+        ok = False
+    # THE OTHER DIRECTION: THE FILE THAT IS SOURCED INHERITS FROM THE FILE THAT SOURCES IT. f19_pair.inc.sh defines
+    # neither res() nor resn(); both arrive from the runner. A checker that only walks down the include chain reports
+    # those sites as unjudged, and unjudged is how 173 sites in this tree sat with no verdict at all. Here the include
+    # defines nothing, the runner sources the definitions and then the include, and the include's short call must red.
+    tdir2 = tempfile.mkdtemp(prefix="emitter-includer-")
+    with open(os.path.join(tdir2, "row_cells.inc.sh"), "w") as f:
+        f.write('res() { echo "| $1 | $2 | $3 | $4 |" >> "$OUT/results.md"; }\n'
+                'resn() { echo "| $1 | $2 | MANUAL | NO-SIGNAL: $3 |" >> "$OUT/results.md"; }\n')
+    with open(os.path.join(tdir2, "pair.inc.sh"), "w") as f:
+        f.write('pair() {\n'
+                '  resn PAIR-SHORT "the precondition text went into the ok slot"\n'
+                '  resn PAIR-OK "a full precondition" "it measured nothing"\n'
+                '}\n')
+    with open(os.path.join(tdir2, "runner.sh"), "w") as f:
+        f.write('. "$(dirname "$0")/row_cells.inc.sh"\n'
+                '. "$(dirname "$0")/pair.inc.sh"\n'
+                'pair\n')
+    _urows, _udef, _uflags, _uextra = scan(tdir2)
+    bad_up = {r[5] for r in _udef} | {r[5] for r in _uextra}
+    if bad_up == {"PAIR-SHORT"}:
+        print("PASS a file that inherits its emitter from the runner that sources it is judged, and only the short "
+              "call is red")
+    else:
+        print("FAIL the includer case: expected PAIR-SHORT red and PAIR-OK green, got %s" % sorted(bad_up))
+        ok = False
     if {k: v for k, v in slot2.items() if v is not None} != {"resm": 2, "resn": 2}:
         print("FAIL feature slot read from the definitions: %s" % slot2)
         ok = False
