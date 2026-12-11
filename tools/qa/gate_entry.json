@@ -527,16 +527,16 @@
       "basis": "solo",
       "solo_jobs": 1,
       "row": "PASS",
-      "passing_run": 48750283637,
-      "build_run": 48747981522,
+      "passing_run": 48767597385,
+      "build_run": 48766563355,
       "date": "2026-12-11",
-      "script_sha256": "9056738704982804dcebfd40d5fcc5ffb13500ae33c151acf07f07e4c3e86e45",
-      "run_commit": "88dbb3b3267250721d911d159e6bbcbbc48e046a",
+      "script_sha256": "08ddfdff7e41f96310a037cfb74fc10125915ee1033fd8951d1eb7d51faea8b9",
+      "run_commit": "cd983b19d522b012d23afed88cc5978895ef6e70",
       "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
       "sources": [
         {
           "path": "tools/qa/caret_rows.sh",
-          "blob": "8cdf3a1067efcb5b465ef8afb50813be080b034d"
+          "blob": "4c3124e14264abc00c65eac01b05a3cd50bec9f9"
         },
         {
           "path": "tools/qa/lib/anr.inc.sh",
@@ -571,9 +571,9 @@
           "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
         }
       ],
-      "sources_sha256": "022e7e5d928936e1c37a6e25d88469f65dccabd4d3c09c80fbfb3665d04fd971",
+      "sources_sha256": "95fe213223858f686265aecbd473679068e62b155b357298977396890aad696e",
       "rows": {
-        "pass": 29,
+        "pass": 30,
         "manual": 0,
         "fail": 0,
         "no_signal": 0,
@@ -582,7 +582,7 @@
         "invalid_ids": [],
         "precondition_ids": []
       },
-      "scope_note": "These rows do not answer the ANR family. ANR-SAMPLE lives in run_f01_f22.sh, which is still outside this gate, so nothing here speaks for it. The crash/ANR capture at caret_rows.sh:301-320 was not exercised in this run either: no row saw an ANR, so that branch never ran. What the run does record is the line at the top of its ledger - 'anr capture: device root=yes (ro.kernel.qemu=1, adb root=ok)' - so a pull would have been available had a row needed one; the absence of an ANR is the product's, not the harness's.",
+      "scope_note": "These rows do not answer the ANR family. ANR-SAMPLE lives in run_f01_f22.sh, which is still outside this gate, so nothing here speaks for it. The crash/ANR capture at caret_rows.sh:301-320 was not exercised in this run either: no row saw an ANR, so that branch never ran. What the run does record is the line at the top of its ledger - 'anr capture: device root=yes (ro.kernel.qemu=1, adb root=ok)' - so a pull would have been available had a row needed one; the absence of an ANR is the product's, not the harness's. F08-RUN NOW SEPARATES TWO WORLDS IT COULD NOT BEFORE. Run 48763204498's full gate, thirteen emulator jobs at once, left this row's 200-character precondition at 184 characters and it could not say whether the injection or the editor was responsible. The same script alone on the same commit and build, run 48766073459, reached 200 on its first pass, so the gate's own parallelism drops injected characters. f08_verdict now reports NO-SIGNAL only on injection-side evidence - a non-zero `input text` exit, its stderr, or an editor that was not focused - and keeps FAIL for a focused editor with clean exits that commits none of what it was given. F08-RUN-CTL drives all eight worlds in this run and passes.",
       "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it."
     }
   ]
