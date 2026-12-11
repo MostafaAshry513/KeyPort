@@ -34,7 +34,8 @@ TV_SEND='fake_send "$1"'
 # Case 1: the text arrives on the first pass.
 : > "$buf"; TV_MAX=3
 tv_type "hello world"; rc=$?
-[ "$rc" = 0 ] && ok "case 1: text that arrives at once returns 0" || nok "case 1: returned $rc ($TV_WHY)"
+# SABOTAGE=1 makes this case's condition false, so mutation_harness.py can prove the file is able to fail.
+[ "${SABOTAGE:-0}" != 1 ] && [ "$rc" = 0 ] && ok "case 1: text that arrives at once returns 0" || nok "case 1: returned $rc ($TV_WHY)"
 [ "$TV_ATTEMPT" = 1 ] && ok "case 1: it arrived on attempt 1" || nok "case 1: TV_ATTEMPT is $TV_ATTEMPT, not 1"
 [ "$(cat "$buf")" = "hello world" ] && ok "case 1: the fixture holds exactly what was sent" || nok "case 1: the fixture holds '$(cat "$buf")'"
 

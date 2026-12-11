@@ -29,7 +29,9 @@ run() { # $1 = name, $2 = pdb args, $3 = keys (printf format, empty = none), $4 
   [ "$ok" = 1 ] || BAD=1
   printf '%-10s stop: %-30s after step: %-30s after continue: %-30s -> row %s (want %s) %s\n' "$name" "$S1" "$S2" "$S3" "$P" "$want" "$([ "$ok" = 1 ] && echo OK || echo MISMATCH)"
 }
-run route-on  "-c 'b $FIX:2' -c continue" 'n\n' pass
+# SABOTAGE=1 flips this case's expectation, so mutation_harness.py can prove the file is able to fail.
+SAB=""; if [ "${SABOTAGE:-0}" = 1 ]; then SAB="__sabotaged__"; fi
+run route-on  "-c 'b $FIX:2' -c continue" 'n\n' "${SAB}pass"
 run route-off "-c 'b $FIX:2' -c continue" ''    fail
 run f9-off    ""                          ''    fail
 echo "SELFTEST: $([ "$BAD" = 0 ] && echo 'all three states behave as the row expects' || echo FAIL)"

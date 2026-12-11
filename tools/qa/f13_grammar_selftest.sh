@@ -23,7 +23,9 @@ NOTFOUND="tm: source.go -> not found"
 CREATEFAIL="tm: source.go -> create failed: IllegalStateException"
 
 echo "== working build: every row must pass =="
-chk "F13-GO: resolved, tab open"                 1 "$(f13_ok f13.go "$RESOLVED" source.go)"
+# SABOTAGE=1 flips this case's expectation: mutation_harness.py requires every self-test to be able to fail.
+WANT_F13=1; if [ "${SABOTAGE:-0}" = 1 ]; then WANT_F13=9; fi
+chk "F13-GO: resolved, tab open"                 "$WANT_F13" "$(f13_ok f13.go "$RESOLVED" source.go)"
 chk "F13BROKEN intact: 14 reported, 14 listed"   1 "$(f13intact_ok 0 14 14)"
 chk "F13ABSENT control: intact tree"             1 "$(f13intact_ok 0 14 14)"
 
