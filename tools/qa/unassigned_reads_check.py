@@ -100,6 +100,49 @@ def closure(path):
     return order
 
 
+def assignment_index(scripts_dir):
+    """{name: [(kind, basename)]} for every name a lib or a script under scripts_dir assigns.
+
+    WHY THIS EXISTS. The check's unit is the closure, which is right, but a bare "nothing in the script or its libs
+    assigns it" reads the same whether the name is assigned nowhere in the tree or assigned one file away in a lib the
+    script does not source. The second is the shape kp-178 left behind: twelve members source lib/ready.inc.sh and read
+    $OVERLAY_UP, which only three scripts assign, and ime_overlay_rows reads $FRESH_FAILED from lib/row_cells.inc.sh
+    while it still keeps its own fresh(), so nothing in its closure sets it. Both were caught by this check, and both
+    cost a reader a trip to find out why. Naming the file turns a red into the next edit.
+
+    A name set only by another SCRIPT is the same defect with no lib to point at - $OVERLAY_UP is one - so both kinds
+    are indexed and the sentence says which it found.
+    """
+    out = {}
+    for p in sorted(glob.glob(os.path.join(scripts_dir, 'lib', '*.sh'))):
+        for name in assigned_names(open(p, errors='ignore').read()):
+            out.setdefault(name, []).append(('lib', os.path.basename(p)))
+    for p in sorted(glob.glob(os.path.join(scripts_dir, '*.sh'))):
+        for name in assigned_names(open(p, errors='ignore').read()):
+            out.setdefault(name, []).append(('script', os.path.basename(p)))
+    return out
+
+
+def half_adopted(name, files, index):
+    """The sentence to add when a read is assigned in a file this script's closure does not include."""
+    in_closure = {os.path.basename(p) for p in files}
+    entries = index.get(name) or []
+    # The closure assigns it: the hit is a real unassigned read somewhere else, not a half-adoption, and the note must
+    # not send the reader to a file they already source.
+    if any(f in in_closure for _, f in entries):
+        return ''
+    missing = [k for k in entries if k[1] not in in_closure]
+    if not missing:
+        return ''
+    libs = [f for k, f in missing if k == 'lib']
+    scr = [f for k, f in missing if k == 'script']
+    if libs:
+        return ('  $%s is assigned in %s, which this script does not source: it reads a name a lib provides without '
+                'adopting that lib' % (name, ', '.join('lib/' + f for f in libs)))
+    return ('  $%s is assigned only in %s, a script this one does not source: the name is empty here unless this '
+            'script sets it too' % (name, ', '.join(scr)))
+
+
 def setter_positions(text):
     """{function: {argument positions it assigns}} for every function that assigns a variable named by an argument."""
     lines = text.split('\n')
@@ -292,6 +335,36 @@ def self_test():
     new, stale = apply_baseline(hits, {})
     cases.append(('a hit the baseline does not cover is new', ([('a.sh', 'K', '2')], []), (new, stale)))
 
+    # 13. THE HALF-ADOPTED LIB, named at the point of the hit. A script that sources row_cells but not ready.inc.sh
+    # reads FRESH_FAILED, which only ready.inc.sh assigns: the hit is right and the sentence says which lib is missing.
+    d = fixture({'lib/row_cells.inc.sh': 'row_flatten() { :; }\n',
+                 'lib/ready.inc.sh': 'FRESH_FAILED=""\nfresh() { FRESH_FAILED=x; }\n',
+                 's.sh': '. "$(dirname "$0")/lib/row_cells.inc.sh"\n[ -n "$FRESH_FAILED" ] && echo x\n'})
+    hits13 = [(n, l) for _, n, l in scan(d, set())]
+    idx = assignment_index(d)
+    note13 = half_adopted('FRESH_FAILED', closure(os.path.join(d, 's.sh')), idx)
+    cases.append(('a name a lib the script does not source assigns is a hit, and the note names the lib',
+                  ([('FRESH_FAILED', 's.sh:2')], True, 'lib/ready.inc.sh'),
+                  (hits13, bool(note13), note13.split('assigned in ')[1].split(',')[0] if note13 else '')))
+    # 14. a name assigned by a lib that IS in the closure gets no note: it is a genuine unassigned read, not a
+    # half-adoption, and the sentence must not send the reader to a lib they already source.
+    d = fixture({'lib/a.inc.sh': 'K=1\n', 's.sh': '. "$(dirname "$0")/lib/a.inc.sh"\necho "$MISSING"\n'})
+    note14 = half_adopted('MISSING', closure(os.path.join(d, 's.sh')), assignment_index(d))
+    cases.append(('a name no lib assigns gets no note', '', note14))
+
+    # 15. a name only ANOTHER SCRIPT assigns: no lib to point at, and the sentence says so. $OVERLAY_UP is this shape -
+    # three scripts set it, and the twelve that source the lib and read it would print an empty sentence.
+    d = fixture({'lib/ready.inc.sh': 'welcome() { echo "did not close${OVERLAY_UP:+: $OVERLAY_UP}"; }\n',
+                 'other.sh': 'OVERLAY_UP="did not close"\n',
+                 's.sh': '. "$(dirname "$0")/lib/ready.inc.sh"\nwelcome\n'})
+    note15 = half_adopted('OVERLAY_UP', closure(os.path.join(d, 's.sh')), assignment_index(d))
+    cases.append(('a name only another script assigns is named as a script, not a lib',
+                  (True, 'other.sh'), (bool(note15) and 'a script this one does not source' in note15,
+                                      note15.split('assigned only in ')[1].split(',')[0] if note15 else '')))
+    # 16. a name the closure DOES assign gets no note, even when other files assign it too.
+    d = fixture({'lib/a.inc.sh': 'K=1\n', 'other.sh': 'K=2\n', 's.sh': '. "$(dirname "$0")/lib/a.inc.sh"\necho "$K"\n'})
+    cases.append(('a name the closure assigns gets no note', '', half_adopted('K', closure(os.path.join(d, 's.sh')), assignment_index(d))))
+
     bad = 0
     for desc, want, got in cases:
         if want != got:
@@ -319,8 +392,12 @@ def main():
         return 0
     baseline = load_baseline(a.baseline)
     new, stale = apply_baseline(hits, baseline)
+    index = assignment_index(a.scripts)
     for path, name, lines in new:
         print('%s reads $%s at line %s and nothing in the script or its libs assigns it' % (path, name, lines))
+        note = half_adopted(name, closure(path), index)
+        if note:
+            print(note)
     for path, name in stale:
         print('%s|%s is in the baseline and no longer reproduces; delete the line' % (path, name))
     # THE BASELINE'S DEBT IS ON THE LINE EVERY RUN. A `real:` entry is a name that expands to nothing at the place it
