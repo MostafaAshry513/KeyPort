@@ -41,17 +41,12 @@ crashed(){ # v4.6: only the app itself (Process: PKG in FATAL EXCEPTION, ANR in 
   return 1; }
 helper_crashes(){ grep -E "Fatal signal|FATAL EXCEPTION" "$OUT/logcat-full.txt" | wc -l; }
 sha()   { adb exec-out screencap -p | sha1sum | cut -c1-12; }
-res() { # id feature ok evidence
-  local r=PASS; [ "$3" = 1 ] || r=FAIL
-  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
-  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
-}
+. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm(): the cells, flattened at assembly
 resn() { # id feature evidence : NO-SIGNAL. The row's subject was not in this run, so it measured nothing and
   # says so in the Result column rather than in a note beside a verdict: a note is invisible to every count that
   # reads this table. Never a PASS, never a verdict on the feature.
   local r=NO-SIGNAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $3 |" >> "$OUT/results.md"; echo "$1 $r"; }
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$3"; local e=$ROWCELL; echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r"; }
 railprobe() { # dump basename -> "N winh items": how many of the rail's six labels are drawn in the rail column
   # (x0<160, which is what separates them from the menu bar's own Settings/Search/Run/Git), the app window's usable
   # bottom edge (the code editor's y2: with the IME up the window ends there), and each label's origin.
@@ -69,10 +64,6 @@ for m in re.finditer(r'<node [^>]*>',x):
     if t and t.group(1) in names and a[0]<160: rail.append((t.group(1),a))
 print(len(rail), winh, ','.join('%s@%d,%d'%(n,a[0],a[1]) for n,a in rail) or 'none')
 PYX
-}
-resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death. Never counts as Verified.
-  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
-  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
 fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
   adb shell am start -n $PKG/.MainActivity >/dev/null

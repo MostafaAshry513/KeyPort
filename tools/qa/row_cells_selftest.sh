@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# row_cells_selftest.sh - prove a gate member's row writer cannot put a pipe into the ledger's columns.
+#
+# WHY THIS EXISTS
+#   A results.md row is pipe-delimited and both readers that decide anything - the gate's aggregate and gate_entry_check -
+#   split it on pipes. A row that interpolates captured device text into a cell can shift its own columns with one pipe
+#   from the device: the row does not merely fail to be read, it moves its verdict and its evidence. The mechanism was
+#   proved on GAP-FS-REVOKE, where a captured shell error carrying a pipe produced a seven-field line where a well-formed
+#   row has six.
+#
+#   tools/qa/lib/row_cells.inc.sh holds the sanitiser and the two writers ten members carried word for word; the members
+#   whose writers carry logic of their own call row_flatten() in place. This test feeds every row writer of every gate
+#   member a cell with a pipe and a cell with a newline, and requires six fields and one line. It carries its own control:
+#   a writer with the pre-patch body must produce seven fields and an extra line, so the checks are shown to be able to
+#   fail rather than assumed to be able to.
+#
+# USAGE
+#   bash tools/qa/row_cells_selftest.sh        run from the repo root
+# Exit 0 when every writer holds its line, 1 when one does not, 2 when the sanitiser is missing - reaching nothing is not
+# a pass.
+set -u
+
+INC=tools/qa/lib/row_cells.inc.sh
+MEMBERS="gate_walk.sh gap_rows.sh bracket_rows.sh bar_clipboard_rows.sh pal_rail_rows.sh merged_flip_rows.sh completion_ime_rows.sh pty_rows.sh ime_overlay_rows.sh arabic_ime_rows.sh tablet_rows.sh qa_touch.sh caret_rows.sh"
+
+[ -f "$INC" ] || { echo "row_cells_selftest: $INC is missing; the sanitiser this test exists for is not on the tree"; exit 2; }
+INC_ABS=$(cd "$(dirname "$INC")" && pwd)/$(basename "$INC")
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+pass=0; fail=0
+check() { # name condition
+  if eval "$2"; then echo "  ok   $1"; pass=$((pass+1)); else echo "  FAIL $1"; fail=$((fail+1)); fi
+}
+
+# The row writers a member defines itself: a function whose body writes a ledger line beginning "| $1 | $2 |". A member
+# that shares its writers with the include defines none and comes back empty, which is correct - the include is fed
+# directly further down.
+extract() { # $1 = member path, $2 = names|src
+  # BRACE-MATCHED, NOT LINE-MATCHED. The first version ended a body at the first line that was exactly '}', which is
+  # wrong for a writer whose closing brace shares a line with its last statement: the span ran on into the next
+  # function, the extracted file defined two writers where the member has one, and one member read as "shares its
+  # writers" while another was fed a body it never had. A definition ends where its braces balance.
+  python3 - "$1" "$2" <<'PYX'
+import re, sys
+s = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+names, bodies = [], []
+for m in re.finditer(r'(?m)^([A-Za-z_][A-Za-z0-9_]*)\s*\(\)', s):
+    fn = m.group(1)
+    i = s.find('{', m.start())
+    if i < 0:
+        continue
+    depth, j = 0, i
+    while j < len(s):
+        if s[j] == '{':
+            depth += 1
+        elif s[j] == '}':
+            depth -= 1
+            if depth == 0:
+                j += 1
+                break
+        j += 1
+    body = s[m.start():j]
+    if '>> "$OUT/results.md"' in body and 'echo "| ' in body and ('| $r |' in body or '| $3 |' in body):
+        names.append(fn); bodies.append(body)
+print('\n'.join(names if sys.argv[2] == 'names' else bodies))
+PYX
+}
+
+# Everything a writer asks the device for is stubbed; the writer itself, row_flatten and the ledger line are the real
+# ones, read out of the member and the include.
+cat > "$tmp/stubs.sh" <<'EOS'
+alive() { return 0; }
+crashed() { return 1; }
+app_guard() { return 0; }
+win_advance() { :; }
+precondition_unmet() { return 1; }
+dump_last_ok() { return 0; }
+dump_last_name() { echo sFIXTURE; }
+dump_last_reason() { echo 'the dump command failed'; }
+dump_last_consume() { :; }
+EOS
+
+PIPE='captured | pipe'
+NL=$(printf 'captured\nnewline')
+
+for m in $MEMBERS; do
+  if [ ! -f "tools/qa/$m" ]; then echo "  FAIL $m is not on the tree"; fail=$((fail+1)); continue; fi
+  w=$(extract "tools/qa/$m" names)
+  if [ -z "$w" ]; then
+    check "$m shares its writers with $INC (nothing of its own to feed)" 'true'
+    continue
+  fi
+  extract "tools/qa/$m" src > "$tmp/w_$m.sh"
+  d="$tmp/d_$m"; mkdir -p "$d"; : > "$d/results.md"; : > "$d/logcat-full.txt"
+  calls=0
+  {
+    echo 'OUT="$1"'
+    echo ". \"$tmp/stubs.sh\""
+    echo ". \"$INC_ABS\""
+    echo ". \"$tmp/w_$m.sh\""
+    for fn in $w; do
+      echo "$fn T1 'a feature' 1 \"\$PIPE\" \"\$PIPE\""
+      echo "$fn T2 'a feature' 1 \"\$NL\" \"\$NL\""
+      calls=$((calls+2))
+    done
+  } > "$d/run.sh"
+  ( cd "$d" && PIPE="$PIPE" NL="$NL" bash run.sh "$d" >/dev/null 2>&1 )
+  bad=$(awk -F'|' '/^\| T1 /{ if (NF != 6) print NR": "NF }' "$d/results.md" | tr '\n' ' ')
+  lines=$(grep -c '' "$d/results.md" 2>/dev/null || true)
+  check "$m: $(echo $w | wc -w) writer(s) keep a piped cell at six fields" '[ -z "$bad" ]'
+  [ -z "$bad" ] || echo "     split rows (line: fields): $bad"
+  check "$m: a newline in a cell adds no line ($lines line(s) for $calls call(s))" '[ "${lines:-0}" = "$calls" ]'
+done
+
+# THE SHARED WRITERS, FED DIRECTLY. Ten members define none of their own, so the include has to be fed itself or a broken
+# include would read as ten passes and one untested file.
+d="$tmp/d_shared"; mkdir -p "$d"; : > "$d/results.md"
+{
+  echo 'OUT="$1"'
+  echo ". \"$tmp/stubs.sh\""
+  echo ". \"$INC_ABS\""
+  echo 'res T1 "a feature" 1 "$PIPE"'
+  echo 'resm T2 "a feature" 1 "$PIPE"'
+  echo 'res T3 "a feature" 1 "$NL"'
+} > "$d/run.sh"
+( cd "$d" && PIPE="$PIPE" NL="$NL" bash run.sh "$d" >/dev/null 2>&1 )
+shared_bad=$(awk -F'|' '/^\| T[12] /{ if (NF != 6) print NR": "NF }' "$d/results.md" | tr '\n' ' ')
+shared_lines=$(grep -c '' "$d/results.md" 2>/dev/null || true)
+check "the shared writers keep a piped cell at six fields" '[ -z "$shared_bad" ]'
+check "and a newline in a cell adds no line (3 calls wrote ${shared_lines:-0} line(s))" '[ "${shared_lines:-0}" = 3 ]'
+
+# THE CONTROL. The pre-patch writer, word for word: the same pipe must add a field and the same newline a line.
+d="$tmp/d_control"; mkdir -p "$d"; : > "$d/results.md"
+{
+  echo 'OUT="$1"'
+  echo ". \"$tmp/stubs.sh\""
+  echo 'res() { local r=PASS; [ "$3" = 1 ] || r=FAIL'
+  echo '  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }'
+  echo '  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }'
+  echo '  echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"; }'
+  echo 'res T1 "a feature" 1 "$PIPE"'
+  echo 'res T2 "a feature" 1 "$NL"'
+} > "$d/run.sh"
+( cd "$d" && PIPE="$PIPE" NL="$NL" bash run.sh "$d" >/dev/null 2>&1 )
+ctl_nf=$(awk -F'|' '/^\| T1 /{print NF}' "$d/results.md" | head -1)
+ctl_lines=$(grep -c '' "$d/results.md" 2>/dev/null || true)
+check "CONTROL: the pre-patch writer splits a piped cell into seven fields (it is ${ctl_nf:-0})" '[ "${ctl_nf:-0}" = 7 ]'
+check "CONTROL: and a newline becomes a second ledger line (two calls wrote ${ctl_lines:-0} line(s), expect 3)" '[ "${ctl_lines:-0}" = 3 ]'
+
+echo "row_cells_selftest: $pass passed, $fail failed"
+[ "$fail" = 0 ] || exit 1
+exit 0

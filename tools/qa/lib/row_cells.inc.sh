@@ -1,0 +1,38 @@
+# row_cells.inc.sh - the cell sanitiser, and the two writers ten gate members carried identically.
+#
+# WHY THIS EXISTS
+#   A results.md row is pipe-delimited, and both readers that decide anything - the gate's aggregate and
+#   gate_entry_check - split it on pipes. A row that interpolates captured device text into a cell can therefore shift
+#   its own columns and its neighbours' with one pipe character from the device: the row does not merely fail to be read,
+#   it moves the verdict and the evidence of the row it belongs to. The mechanism was proved on GAP-FS-REVOKE, where a
+#   captured shell error carrying a pipe produced a seven-field line where a well-formed row has six.
+#
+#   The fix belongs in the writer, where the cell is assembled, and not at 175 call sites. Ten of the gate's thirteen
+#   members carried the same res() and resm() bodies word for word, so those two live here now and the members source
+#   this file. The members whose writers carry logic of their own - qa_touch's app_guard, caret_rows' precondition
+#   guard, pal_rail's own resn - keep their bodies and call row_flatten() themselves: a semantic change must not ride a
+#   patch about column integrity.
+#
+#   NOT TREE-WIDE. Only the thirteen members the gate runs are wired here. run_f01_f22.sh holds 61 of the unsanitised
+#   call sites and is outside the gate; its rows get this when its arms join, and lib/rows.inc.sh is left untouched so
+#   the two non-gated scripts that source it behave exactly as they did.
+#
+# CONTRACT
+#   row_flatten TEXT     sets ROWCELL to TEXT with every '|' replaced by '/' and every newline by a space.
+#                        It sets a variable instead of printing, so a writer can flatten three cells without three
+#                        subshells per row.
+#   res / resm           the two writers ten members carried, with the three cells flattened at assembly.
+
+row_flatten() { ROWCELL=${1//|//}; ROWCELL=${ROWCELL//$'\n'/ }; }
+
+res() { # id feature ok evidence
+  local r=PASS; [ "$3" = 1 ] || r=FAIL
+  alive || { r=FAIL; set -- "$1" "$2" 0 "app not running; $4"; }
+  crashed && { r=FAIL; set -- "$1" "$2" 0 "crash in logcat; $4"; }
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; }
+
+resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot judgement; only fails on crash/death.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$4"; local e=$ROWCELL
+  echo "| $i | $f | $r | $e |" >> "$OUT/results.md"; echo "$1 $r $4"; }
