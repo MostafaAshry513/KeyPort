@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""What each self-test's helper is, declared before the operator may break it.
+
+WHY A DECLARATION AND NOT AN INFERENCE
+  The per-case rule proves that each of a subject's CASES can fail. It does not prove the fixture is looking at the thing
+  it claims: a fixture can flip its own expectation and red while the helper it is supposed to exercise is never entered.
+  The second operator breaks the HELPER and requires the subject to red - and it cannot infer which helper that is. A guess
+  there mutates the wrong function, the subject stays green, and the operator becomes the ceremony it exists to prevent.
+
+  So every subject declares its target here: the file, the function or block, and what breaking it means. The operator
+  refuses to run a subject that has not declared one and reports it as a finding, which is the same rule that keeps a new
+  harness from joining untested.
+
+HOW THE PYTHON ENTRIES WERE CHOSEN, and what that costs
+  The helper the subject's self_test calls MOST, with the call count recorded beside it. That is mechanical and it is not
+  the same as "the most important thing in the file": a subject whose most-called helper is trivial will report that
+  breaking it does not red it, and that is a finding about the fixture rather than about the helper.
+
+THE SHELL ENTRIES are the ones that source a subject from the tree. The other eighteen build their subject by extracting a
+block out of a bigger file or by driving a fake tool, and each needs its declaration written by hand. They are absent from
+this table on purpose: an absent declaration is a finding, not a pass.
+
+USAGE  read by mutation_harness.py --helper
+"""
+TARGETS = {
+    # ---- python: the helper its self_test calls most, and how many times it is called there
+    'aggregate_counts.py':          ('aggregate', 5),
+    'aggregate_expected_check.py':  ('check', 1),
+    'allowance_check.py':           ('check', 2),
+    'allowance_entry_check.py':     ('check', 2),
+    'anr_reader_check.py':          ('scan', 1),
+    'anr_setup_check.py':           ('check', 1),
+    'build_guard.py':               ('guard', 1),
+    'control_assert.py':            ('measured_verdict', 14),
+    'control_legs_check.py':        ('check', 6),
+    'control_matrix.py':            ('check', 7),
+    'doc_citations.py':             ('check_doc', 11),
+    'dump_anchor_lint.py':          ('run', 2),
+    'emitter_args_check.py':        ('arity_of', 4),
+    'env_reads_check.py':           ('check_workflow', 1),
+    'evidence_cell_lint.py':        ('run', 2),
+    'gate_entry_check.py':          ('sources_hash', 3),
+    'helper_defs_check.py':         ('scan', 3),
+    'host_all.py':                  ('run_checks', 1),
+    'hotenc_bytes.py':              ('check_file', 4),
+    'ledger_collect.py':            ('parse_rows', 10),
+    'manual_guard.py':              ('manual_ids', 1),
+    'matrix_counts.py':             ('blessed', 1),
+    'mutation_harness.py':          ('run', 2),
+    'palcmd_check.py':              ('load_weights', 1),
+    'palette_chord_check.py':       ('check', 1),
+    'parse_written.py':             ('check_paths', 1),
+    'row_population_check.py':      ('check_index', 5),
+    'unassigned_reads_check.py':    ('scan', 11),
+    'verdict_arg_check.py':         ('verdict_defects', 1),
+    'wf_lint.py':                   ('lint_text', 1),
+
+    # ---- shell: the file the subject sources, which is the helper under test
+    'bracket_selftest.sh':          ('bracket_rows.sh', 'the F18 bracket predicate the rows judge with'),
+    'f19_dumpfail_selftest.sh':     ('lib/consume.inc.sh', 'the dump-failure consumer the F19 rows use'),
+    'logcount_selftest.sh':         ('lib/logcount.inc.sh', 'the mark/count helper every row windows with'),
+    'python_lsp_selftest.sh':       ('python_lsp_rows.sh', 'the LSP row predicates'),
+    'r12_hover_selftest.sh':        ('r12_hover_pred.sh', 'the R12-HOVER verdict'),
+    'type_verified_selftest.sh':    ('lib/type_verified.inc.sh', 'the typing helper the caret rows adopt'),
+    'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
+}
