@@ -202,7 +202,15 @@ CHECKS = [
             'gitwrap_perf_selftest', 'doc_rows_check_selftest', 'python_lsp_selftest', 'debug_row_selftest',
             'f13_grammar_selftest', 'ux2_menuscroll_selftest', 'bracket_selftest', 'f19_dumpfail_selftest',
             'env_precondition_selftest', 'gate_walk_selftest', 'menubar_seen_selftest',
-            'qatouch_nocontrol_selftest', 'logcount_selftest'])), {}),
+            'qatouch_nocontrol_selftest', 'logcount_selftest', 'row_window_selftest'])), {}),
+    # THE WINDOW THE EMITTER CLOSES IS WHAT KEEPS AN EARLY ANR FROM FAILING EVERY LATER ROW (run 48225957126). Its
+    # control is the pre-patch shape: with the close taken away the same two rows come out failed.
+    ('sabotage reds the ledger window self-test', bash(
+        'if SABOTAGE=1 bash tools/qa/row_window_selftest.sh >/tmp/row_window.sab.log 2>&1; then\n'
+        '  cat /tmp/row_window.sab.log\n'
+        '  echo "::error title=row_window_selftest: SABOTAGE=1 exited 0::a ledger whose window never closes must red this self-test"\n'
+        '  exit 1\n'
+        'fi'), {}),
     ('a forgotten mark is caught', bash('VIOLATION=1 bash tools/qa/logcount_selftest.sh'), {}),
     ('sabotage mode reds the logcount check', bash(
         'SABOTAGE=1 VIOLATION=1 bash tools/qa/logcount_selftest.sh && exit 9 || true'), {}),
