@@ -18,7 +18,7 @@ on:
         description: "Named script group (see the prep step) or none to use the scripts input"
         default: 'none'
         type: choice
-        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste']
+        options: ['none', 'sftp', 'lsp', 'ime', 'git', 'paste', 'caret']
       scripts:
         description: Space-separated QA scripts under tools/qa, each runs in its own parallel job (max 4); ignored when group is not none
         required: true
@@ -172,7 +172,7 @@ jobs:
       # Only scripts with remote rows need this sshd (run_f01_f22.sh, split_rows.sh); local-only scripts skip the install.
       - name: Throwaway sshd for the remote split rows (runner only, never the user's VPS)
         if: >-
-          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","stack_restore_rows.sh"]'), matrix.script)
+          !contains(fromJSON('["fold_rows.sh","landscape_rows.sh","pty_rows.sh","qa_features.sh","qa_touch.sh","r15a_rows.sh","r16_rows.sh","tree_rows.sh","fold_mc_rows.sh","f13_grammar_rows.sh","pty_resize_rows.sh","ux1_rows.sh","term_chords_rows.sh","stack_restore_rows.sh","caret_rows.sh"]'), matrix.script)
         run: |
           sudo apt-get install -y -qq openssh-server || { sudo apt-get update -qq && sudo apt-get install -y -qq openssh-server; }
           sudo useradd -m -s /bin/bash qa && echo 'qa:qa-test-pass' | sudo chpasswd
