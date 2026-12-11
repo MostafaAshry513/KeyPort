@@ -118,7 +118,7 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - F01 editor, tabs, SAF open/save: 24 ids, 51 emissions
 - F02 syntax colours, 4 themes: 3 ids, 7 emissions
 - F03 file tree, quick open: 3 ids, 4 emissions
-- F04 find / replace / go to line: 8 ids, 14 emissions
+- F04 find / replace / go to line: 8 ids, 13 emissions
 - F05 Python completion (jedi): 1 id, 1 emission
 - F06 terminal + SSH, no host-key row yet: 33 ids, 68 emissions
 - F07 SFTP browse / edit / save: 6 ids, 9 emissions
@@ -188,5 +188,5 @@ declarations themselves and checked in CI; nothing in this document is a hand-ke
 - 30 scripts emit ids no feature row touches at all (246 ids), carried by the index: accept_rows.sh, arabic_ime_rows.sh, bar_clipboard_rows.sh, breadcrumb_rows.sh, completion_ime_rows.sh, debug_rows.sh, diff_frames.sh, fold_mc_rows.sh, fold_open_probe.sh, gate_walk.sh, ime_dbg.sh, ime_overlay_rows.sh, lib/env_precondition.inc.sh, merged_flip_rows.sh, pal_rail_rows.sh, preview_scale.sh, python_lsp_rows.sh, python_lsp_selftest.sh, qa_guest2.sh, qa_release.sh, r03_tab_rows.sh, r05_copy_rows.sh, r06_focus_rows.sh, r11a_hunk_rows.sh, restore_enc_rows.sh, tablet_rows.sh, term_chords_rows.sh, term_probe_rows.sh, ts_rows.sh, ts_settings_popup.sh
 - The unlisted ids above are a flat baseline, not a debt with a deadline: nothing may raise a script's count, and nothing is expected to burn it down on a schedule. A row that belongs to a feature is named in a feature row before it lands; matrix_counts.py --check reds when a script's unlisted count rises, naming the script, the id and the count before and after.
 
-Counted at this tree: 44 feature rows naming 321 ids in 594 emissions; the scripts emit 741 ids in 1114 emissions, so 420 ids are named by no feature row and are listed by script above.
+Counted at this tree: 44 feature rows naming 321 ids in 593 emissions; the scripts emit 741 ids in 1113 emissions, so 420 ids are named by no feature row and are listed by script above.
 <!-- END ROW COUNTS -->
