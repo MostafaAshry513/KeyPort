@@ -329,6 +329,19 @@ reads_defects "$base_tree/tools/qa" > "$base_reads"
 reads_defects tools/qa > "$after_reads"
 new_reads=$(comm -13 "$base_reads" "$after_reads")
 rm -f "$base_reads" "$after_reads"
+# THE SECOND RULE, REPORT-ONLY FOR NOW: a landing may not leave the tree with MORE flagged reads than it found.
+# window_migration_check.py scans both trees whole - no patch, no path, no hunk, no coordinate, one definition of
+# "flagged" (the scanner's) - and compares the flagged line TEXTS byte-exact as multisets, so a moved read passes, a
+# swap is reported, a whitespace edit is reported, an addition is reported and a migration passes.
+#
+# IT RUNS BEFORE THE BASE TREE IS REMOVED, because the comparison is between that tree and this one, and it runs before
+# the commit so the report names the diff the landing is actually about.
+#
+# IT BLOCKS NOTHING YET, and that is deliberate rather than an oversight: it earns the right to refuse after a week of
+# real landings with no false finding. The findings are printed on every landing either way, and the day it earns that
+# right the switch is one word - --strict.
+wm_out=$(python3 tools/qa/window_migration_check.py --base "$base_tree" --after . 2>&1) || true
+printf '%s\n' "$wm_out" | sed 's/^/apply_patch: /'
 rm -rf "$base_tree"
 if [ -n "$new_reads" ]; then
   # The refusal is read by whoever wrote the patch, so it carries what they need to act: the file, the name, the lines
