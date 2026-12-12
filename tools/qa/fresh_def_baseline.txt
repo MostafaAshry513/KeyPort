@@ -12,8 +12,6 @@
 # this file has and the library does not, so it stays here until someone decides whether the foreground wait and
 # the retry belong in the library for every member or only in this one.
 fold_rows.sh 101 fresh
-maestro/run_maestro.sh 48 fresh
-python_lsp_rows.sh 313 fresh
 # r11a_hunk_rows.sh WAS CONVERTED IN kp-216 AND IS PUT BACK HERE, because its own wait was the better one. It read readiness
 # by dumping to boot.xml and grepping the file it had just written; lib/ready.inc.sh reads `texts boot`, which reads whatever
 # dump file exists whether or not the dump succeeded. Same two signals, but the local copy could not be satisfied by a stale
@@ -44,5 +42,9 @@ r12_rows.sh 83 fresh
 # back and reintroduce a defect that was already found and fixed here. So the entry stays until the library gates its own
 # wait on a certified dump; then this file converts in one line like the others, and every other member gains the same fix.
 term_text_rows.sh 202 fresh
-ts_rows.sh 60 fresh
+# viewer_fit.sh IS NOT A MECHANICAL CONVERSION, for the same reason as r11a_hunk_rows.sh and term_text_rows.sh: its cold
+# start dumps to boot.xml and greps the file it just wrote, so a failed dump cannot satisfy it, where lib/ready.inc.sh waits
+# with `texts boot` - a read that whatever dump file exists will answer. Converting it would trade a certified read for a
+# cheaper one. It converts in one line when the library's wait is gated on a certified dump, the same change that unblocks
+# the other two.
 viewer_fit.sh 43 fresh

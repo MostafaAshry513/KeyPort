@@ -63,6 +63,9 @@ CHECKS = [
     # A DASH IS NOT A CITATION. The evidence cell is the row's only claim to have measured something, so an empty one
     # or a bare "-" is the row saying it has nothing, in the column that exists to say what it has.
     ('evidence cells', bash('python3 tools/qa/evidence_cell_lint.py --self-test && python3 tools/qa/evidence_cell_lint.py'), {}),
+    # A WINDOW IS WHAT MAKES A CRASH READING ABOUT THIS ROW. The capture grows all run, so an unwindowed read reports a
+    # later row's crash as this one's. Second rule: a node parse that stops at a '>' inside an attribute.
+    ('evidence windows', bash('python3 tools/qa/window_lint.py --self-test && python3 tools/qa/window_lint.py'), {}),
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),
@@ -231,6 +234,7 @@ CHECKS = [
             'rt_mc_status_selftest', 'sel_band_selftest', 'r12_hover_selftest', 'ux2_exits_selftest',
             'gitwrap_perf_selftest', 'doc_rows_check_selftest', 'python_lsp_selftest', 'debug_row_selftest',
             'pty_texts_selftest',   # the dump reader reads content-desc, and the text-only read it replaced cannot
+            'pty_vline_selftest',   # vline() only lets a row measure what actually arrived, in three worlds
             'f13_grammar_selftest', 'ux2_menuscroll_selftest', 'bracket_selftest', 'f19_dumpfail_selftest',
             'env_precondition_selftest', 'gate_walk_selftest', 'menubar_seen_selftest',
             'qatouch_nocontrol_selftest', 'logcount_selftest', 'row_window_selftest'])), {}),

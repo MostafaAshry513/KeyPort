@@ -1,0 +1,352 @@
+#!/usr/bin/env python3
+"""Reject a crash or liveness read of the whole capture, because a log with no window answers for every row before it.
+
+WHY THIS EXISTS
+  The capture is one file that grows all run: `adb logcat -v threadtime > "$OUT/logcat-full.txt"` at the top, and every
+  row after it reads the same file. A `crashed()` that greps it with no cursor therefore reports a crash from ANY row as
+  a crash of the row being judged - a teardown three rows later reds a row that passed, and the cell says "crash in
+  logcat" with no way to tell which row it belonged to. lib/anr.inc.sh:139 shows the shape that is right:
+  `tail -n +"$from" "${OUT:-}/logcat-full.txt"`, where $from is the line count taken when the row began.
+
+  The thirteen gate members and run_f01_f22 were moved onto the shared windowed reader in kp-168/169/170. The rest of
+  the tree still carries the per-file copy, and this is the check that keeps the list from growing while the rest is
+  migrated by touch.
+
+WHAT IT FLAGS, and it is deliberately narrow
+  A command segment that reads the capture (a literal `logcat-full.txt`) AND carries a crash or liveness pattern (FATAL
+  EXCEPTION, ANR in, am_anr, isn't responding, has stopped, Force finishing, Cmdline:, Fatal signal) AND carries no
+  window. The line is split on ; && || only, NOT on |, because a pipeline is one command here: `tail -n +$MARK f | grep
+  -q ...` is windowed, and splitting at the pipe would hide the tail from the grep it feeds.
+
+  A WINDOW IS ANY OF: `tail -n +<n|$var>`, `sed -n <range>`, `head -n -<n>`, an awk whose program mentions MARK or NR>,
+  and the named helpers this tree already has - logcount, since_mark, row_window, or a $MARK/$from/$CURSOR/$TMARK
+  reference in the same segment. A read that has none of those is reading the whole file.
+
+SECOND RULE: A NODE PARSE THAT STOPS AT A '>' INSIDE AN ATTRIBUTE
+  `<node [^>]*>` ends at the first '>', and a node's text or description can hold one - a terminal screen holds shell
+  redirects, and that is how it was found: the pane node parsed as if it carried nothing while the file on disk was
+  correct. lib/text_attrs.inc.sh carries the quote-aware match and is the one reader for this; a copy of the old pattern
+  anywhere else is the finding, so migrating a copy to the library removes its entry and the lint points at the fix
+  rather than at a syntax. Keyed per file, same ratchet discipline, own baseline: node_reader_baseline.txt.
+
+WHAT IT DOES NOT CATCH, said out loud
+  - A capture read through a variable that holds its path (`L=$OUT/logcat-full.txt; grep ... "$L"`): the lint sees the
+    literal, and data flow is where a lint starts guessing at correct code.
+  - A capture under a different file name (a second logcat stream written elsewhere).
+  - A crash pattern this list does not name, and a crash decision taken in python or awk over the capture.
+  - A window that is present but wrong (a cursor taken at the wrong moment). That is a review question; this file only
+    asks whether the read was bounded at all.
+  - RULE 2 does not see a node parsed by splitting on '>' with cut/awk, a regex written differently (`<node\s[^>]+>`),
+    or an XML parser used correctly. It names one pattern because that pattern is the one copied twenty-odd times.
+
+BASELINE
+  tools/qa/window_baseline.txt, one entry per line: "<file> <count> [what moves it]" - how many unwindowed
+  crash/liveness reads that script still has, and the condition under which the entry goes. "rides next run touch" is the
+  ordinary case, because a window changes what a row reads on a device and needs a run to show it still reads it; a parked
+  entry names its unblock instead. No entry names a patch: a patch id is unknowable when the entry is written. The lint reds on a file with an unwindowed read that is not listed, and reds on a listed count that
+  no longer matches, so the list can only shrink and a partial migration has to say so. Keying on the file rather than a
+  line keeps an entry meaningful when the file moves around it.
+
+USAGE
+  window_lint.py [--root .] [--list] [--self-test]
+"""
+import argparse
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BASELINE = os.path.join(HERE, "window_baseline.txt")
+NODE_BASELINE = os.path.join(HERE, "node_reader_baseline.txt")
+NODE_COPY = re.compile(r"<node \[\^>\]\*>")
+NODE_READER = os.path.join("lib", "text_attrs.inc.sh")
+
+# A pipeline is one command: split only where the shell starts a new one.
+SEG_SPLIT = re.compile(r"&&|\|\||;")
+CAPTURE = re.compile(r"logcat-full\.txt")
+CRASH = re.compile(r"FATAL EXCEPTION|\bANR in\b|am_anr|isn't responding|has stopped|Force finishing"
+                   r"|Cmdline:|Fatal signal", re.I)
+WINDOW = re.compile(r"tail\s+-[nc]\s*\+|tail\s+-n\s*\+|sed\s+-n\b|head\s+-n\s*-|awk\b.*(\bMARK\b|\bNR\s*>)"
+                    r"|\blogcount\b|\bsince_mark\b|\brow_window\b|\$\{?(MARK|TMARK|from|FROM|CURSOR|CURS|START_LINE)\b")
+
+
+def segments(line):
+    return SEG_SPLIT.split(line)
+
+
+def unwindowed(text):
+    """[(line number, segment)] for every crash/liveness read of the capture with no window in it."""
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if line.lstrip().startswith("#") or not CAPTURE.search(line):
+            continue
+        for seg in segments(line):
+            if CAPTURE.search(seg) and CRASH.search(seg) and not WINDOW.search(seg):
+                out.append((n, seg.strip()))
+    return out
+
+
+def scan(root):
+    qa = os.path.join(root, "tools", "qa")
+    found = {}
+    for dirpath, dirnames, files in os.walk(qa):
+        dirnames[:] = [d for d in dirnames if d not in ("pty-out", "qa-out", "__pycache__")]
+        for f in sorted(files):
+            if not f.endswith(".sh"):
+                continue
+            p = os.path.join(dirpath, f)
+            try:
+                text = open(p, errors="replace").read()
+            except OSError:
+                continue
+            hits = unwindowed(text)
+            if hits:
+                found[os.path.relpath(p, qa)] = hits
+    return found
+
+
+def scan_nodes(root):
+    """{file: [line numbers]} for every copy of the truncating node pattern outside the shared reader."""
+    qa = os.path.join(root, "tools", "qa")
+    found = {}
+    for dirpath, dirnames, files in os.walk(qa):
+        dirnames[:] = [d for d in dirnames if d not in ("pty-out", "qa-out", "__pycache__")]
+        for f in sorted(files):
+            if not (f.endswith(".sh") or f.endswith(".py")):
+                continue
+            p = os.path.join(dirpath, f)
+            rel = os.path.relpath(p, qa)
+            if rel == NODE_READER or rel in (os.path.basename(__file__), "window_baseline.txt",
+                                             "node_reader_baseline.txt"):
+                continue
+            try:
+                text = open(p, errors="replace").read()
+            except OSError:
+                continue
+            hits = [n for n, line in enumerate(text.splitlines(), 1)
+                    if not line.lstrip().startswith("#") and NODE_COPY.search(line)]
+            if hits:
+                found[rel] = hits
+    return found
+
+
+def load_baseline(path=BASELINE):
+    entries = {}
+    if not os.path.isfile(path):
+        return entries
+    for line in open(path, errors="replace"):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 2)
+        if len(parts) < 2 or not parts[1].isdigit():
+            raise SystemExit("%s: an entry is \"<file> <count> [what moves it]\"" % path)
+        # THE THIRD FIELD IS THE PROMISE THE FILE KEEPS: "rides next run touch" for an ordinary entry, the specific
+        # unblock for a parked one ("needs certified dump"). It is not a patch id - an id is unknowable when the entry is
+        # written and goes stale the moment a plan moves. It is read by people, not by this lint.
+        entries[parts[0]] = int(parts[1])
+    return entries
+
+
+def run_nodes(root, baseline_path=NODE_BASELINE, list_only=False):
+    found = scan_nodes(root)
+    base = load_baseline(baseline_path)
+    grew, shrank = [], []
+    for f, hits in sorted(found.items()):
+        listed = base.get(f)
+        if listed is None:
+            grew.append((f, hits))
+        elif len(hits) > listed:
+            grew.append((f, hits[listed:]))
+        elif len(hits) < listed:
+            shrank.append((f, listed, len(hits)))
+    for f, listed in sorted(base.items()):
+        if f not in found:
+            shrank.append((f, listed, 0))
+    if list_only:
+        for f, hits in sorted(found.items()):
+            print("%-34s %d node parse(s): %s" % (f, len(hits), ", ".join(":%d" % n for n in hits)))
+        return 0
+    for f, hits in grew:
+        for n in hits:
+            print("::error file=tools/qa/%s,line=%d::parses nodes with `<node [^>]*>`, which stops at the first '>' - a "
+                  "node whose text or description holds one parses as if it carried nothing; read through "
+                  "lib/text_attrs.inc.sh instead" % (f, n))
+    for f, listed, now in shrank:
+        print("::error file=tools/qa/%s::the baseline says %d copy(ies) of the truncating node parse and the file now "
+              "has %d - update the entry, so the list keeps meaning something" % (f, listed, now))
+    total = sum(len(h) for h in found.values())
+    if grew or shrank:
+        print("node reads: %d truncating parse(s) in %d file(s), %d new, %d baseline entr(ies) that no longer match"
+              % (total, len(found), sum(len(h) for _, h in grew), len(shrank)))
+        return 1
+    print("node reads: %d truncating parse(s) in %d file(s), every one a named entry in the baseline; no new one"
+          % (total, len(found)))
+    return 0
+
+
+def run(root, baseline_path=BASELINE, list_only=False, node_baseline=NODE_BASELINE):
+    found = scan(root)
+    base = load_baseline(baseline_path)
+    grew, shrank = [], []
+    for f, hits in sorted(found.items()):
+        listed = base.get(f)
+        if listed is None:
+            grew.append((f, hits))
+        elif len(hits) > listed:
+            grew.append((f, hits[listed:]))
+        elif len(hits) < listed:
+            shrank.append((f, listed, len(hits)))
+    for f, listed in sorted(base.items()):
+        if f not in found:
+            shrank.append((f, listed, 0))
+    if list_only:
+        for f, hits in sorted(found.items()):
+            print("%-34s %d unwindowed read(s): %s" % (f, len(hits), "; ".join(":%d" % n for n, _ in hits)))
+        return run_nodes(root, node_baseline, True)
+    for f, hits in grew:
+        for n, seg in hits:
+            print("::error file=tools/qa/%s,line=%d::reads the whole capture for a crash/liveness question with no "
+                  "window - a crash from a later row reds this one; take a cursor first and read from it "
+                  "(lib/anr.inc.sh:139): %s" % (f, n, seg[:160]))
+    for f, listed, now in shrank:
+        print("::error file=tools/qa/%s::the baseline says %d unwindowed read(s) and the file now has %d - update the "
+              "entry, so the list keeps meaning something" % (f, listed, now))
+    total = sum(len(h) for h in found.values())
+    if grew or shrank:
+        print("window: %d unwindowed read(s) in %d file(s), %d new, %d baseline entr(ies) that no longer match"
+              % (total, len(found), sum(len(h) for _, h in grew), len(shrank)))
+        return 1
+    print("window: %d unwindowed crash/liveness read(s) in %d file(s), every one a named entry in the baseline; "
+          "no new one" % (total, len(found)))
+    return run_nodes(root, node_baseline, list_only)
+
+
+def self_test():
+    import tempfile
+    ok = True
+
+    def fixture(body):
+        d = tempfile.mkdtemp(prefix="windowlint-")
+        qa = os.path.join(d, "tools", "qa")
+        os.makedirs(qa)
+        open(os.path.join(qa, "rows.sh"), "w").write(body)
+        return d
+
+    # THE NEGATIVE CONTROL IS A REAL SCRIPT'S SHAPE, copied from accept_rows.sh:43-47 as it stands in the tree today.
+    real = (
+        'crashed(){\n'
+        '  grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0\n'
+        '  grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0\n'
+        '  return 1; }\n')
+    d = fixture(real)
+    found = scan(d)
+    if found.get("rows.sh") and len(found["rows.sh"]) == 2:
+        print("PASS the real script's shape fires, both of its reads")
+    else:
+        print("FAIL the negative control did not fire: %s" % found)
+        ok = False
+
+    # WINDOWED: the same reads behind a cursor, which is what lib/anr.inc.sh does.
+    windowed = (
+        'crashed(){\n'
+        '  tail -n +"$from" "${OUT:-}/logcat-full.txt" | grep -A3 "FATAL EXCEPTION" | grep -q "Process: $PKG" && return 0\n'
+        '  sed -n "$MARK,\\$p" "$OUT/logcat-full.txt" | grep -q "ANR in $PKG" && return 0\n'
+        '  logcount "ANR in $PKG" && return 0\n'
+        '  return 1; }\n')
+    d = fixture(windowed)
+    if not scan(d):
+        print("PASS a windowed read is quiet: tail -n +$from, sed -n range, and the logcount helper")
+    else:
+        print("FAIL a windowed read was flagged: %s" % scan(d))
+        ok = False
+
+    # NOT THIS LINT'S SUBJECT: a plain wait for a string is a read of the capture with no crash pattern in it.
+    d = fixture('logwait() { for i in 1 2 3; do grep -q "$1" "$OUT/logcat-full.txt" && return 0; done; return 1; }\n')
+    if not scan(d):
+        print("PASS a non-crash read of the capture is not flagged")
+    else:
+        print("FAIL a plain logwait was flagged")
+        ok = False
+
+    # A PIPE IS ONE COMMAND: splitting at | would hide the tail from the grep it feeds.
+    d = fixture('x=$(tail -n +$MARK "$OUT/logcat-full.txt" | grep -c "FATAL EXCEPTION")\n')
+    if not scan(d):
+        print("PASS a pipeline is judged whole, so the tail counts as the window")
+    else:
+        print("FAIL the pipeline was split and flagged")
+        ok = False
+
+    # BOTH DIRECTIONS OF THE RATCHET.
+    d = fixture(real)
+    b = os.path.join(d, "baseline.txt")
+    # rule 1 is the subject here, so rule 2 is given an empty baseline: otherwise the tree's node list would be read
+    # against a fixture that has no node parses and would red for the wrong reason.
+    nb0 = os.path.join(d, "no-nodes.txt")
+    open(b, "w").write("# named debt\nrows.sh 2\n")
+    if run(d, b, node_baseline=nb0) == 0:
+        print("PASS a listed count turns the violation green")
+    else:
+        print("FAIL a correct baseline entry did not")
+        ok = False
+    open(b, "w").write("rows.sh 3\n")
+    if run(d, b, node_baseline=nb0) == 1:
+        print("PASS a count the file does not match is red, so the list can only shrink")
+    else:
+        print("FAIL a stale count was accepted")
+        ok = False
+    open(os.path.join(d, "tools", "qa", "rows.sh"), "w").write(windowed)
+    if run(d, b, node_baseline=nb0) == 1:
+        print("PASS a file that no longer has an unwindowed read is red until its entry goes")
+    else:
+        print("FAIL a stale entry for a migrated file was accepted")
+        ok = False
+
+    # RULE 2: the truncating parse fires outside the library, is quiet inside it, and its ratchet works both ways.
+    d = fixture('for m in re.finditer(r\'<node [^>]*>\',x):\n    pass\n')
+    if scan_nodes(d):
+        print("PASS the truncating node parse fires outside the library")
+    else:
+        print("FAIL the truncating node parse was not found")
+        ok = False
+    libdir = os.path.join(d, "tools", "qa", "lib")
+    os.makedirs(libdir, exist_ok=True)
+    open(os.path.join(libdir, "text_attrs.inc.sh"), "w").write('for m in re.finditer(r\'<node [^>]*>\',x): pass\n')
+    if scan_nodes(d) and "lib/text_attrs.inc.sh" not in scan_nodes(d):
+        print("PASS the library's own copy is exempt, so the fix is where the entry goes away")
+    else:
+        print("FAIL the library file was flagged: %s" % scan_nodes(d))
+        ok = False
+    nb = os.path.join(d, "nodes.txt")
+    open(nb, "w").write("rows.sh 1\n")
+    if run_nodes(d, nb) == 0:
+        print("PASS a listed node copy turns rule 2 green")
+    else:
+        print("FAIL a listed node copy did not")
+        ok = False
+    open(os.path.join(d, "tools", "qa", "rows.sh"), "w").write('print("reads through the library now")\n')
+    if run_nodes(d, nb) == 1:
+        print("PASS a file migrated to the library is red until its entry goes")
+    else:
+        print("FAIL a migrated file kept its entry")
+        ok = False
+
+    print("self-test: PASS" if ok else "self-test: FAIL")
+    return 0 if ok else 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--baseline", default=BASELINE)
+    ap.add_argument("--node-baseline", default=NODE_BASELINE)
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--self-test", action="store_true")
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    return run(a.root, a.baseline, a.list, a.node_baseline)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

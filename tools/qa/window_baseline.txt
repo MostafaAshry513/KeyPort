@@ -1,0 +1,60 @@
+# Scripts that still read the whole capture for a crash or liveness question with no window: "<file> <count>".
+#
+# THIS IS DEBT WITH A NAME, NOT AN ALLOWANCE. A crashed() that greps the whole logcat-full.txt reports a crash from ANY
+# row as a crash of the row being judged - a teardown three rows later reds a row that passed. lib/anr.inc.sh:139 shows
+# the shape that is right: tail -n +"$from" "${OUT:-}/logcat-full.txt", with $from the line count taken when the row began.
+#
+# The list may only shrink. The count is how many unwindowed reads that file still has, so a partial migration has to
+# say so: a file that windows one of three reads reds until its entry reads 2, and a file with none reds until its entry
+# is deleted. Migration is by touch - a script touched for any other reason gets the window in the same patch.
+accept_rows.sh 4  # rides next run touch
+arabic_ime_rows.sh 1  # rides next run touch
+bar_clipboard_rows.sh 1  # rides next run touch
+bracket_rows.sh 1  # rides next run touch
+breadcrumb_rows.sh 3  # rides next run touch
+capture_features.sh 4  # rides next run touch
+completion_ime_rows.sh 1  # rides next run touch
+debug_rows.sh 3  # rides next run touch
+diff_frames.sh 3  # rides next run touch
+f13_grammar_rows.sh 3  # rides next run touch
+f19_pair_rows.sh 4  # rides next run touch
+fling_probe.sh 3  # rides next run touch
+fold_mc_rows.sh 4  # rides next run touch
+fold_open_probe.sh 3  # rides next run touch
+fold_rows.sh 4  # rides next run touch
+ime_dbg.sh 4  # rides next run touch
+landscape_rows.sh 4  # rides next run touch
+maestro/run_maestro.sh 2  # rides next run touch
+merged_flip_rows.sh 1  # rides next run touch
+pal_rail_rows.sh 1  # rides next run touch
+paste_rows.sh 3  # rides next run touch
+popup_themes.sh 4  # rides next run touch
+pty_resize_rows.sh 2  # rides next run touch
+python_lsp_rows.sh 3  # rides next run touch
+qa_features.sh 4  # rides next run touch
+qa_matrix.sh 3  # rides next run touch
+qa_release.sh 2  # rides next run touch
+qa_touch.sh 1  # rides next run touch
+r03_tab_rows.sh 3  # rides next run touch
+r04_rows.sh 3  # rides next run touch
+r05_copy_rows.sh 3  # rides next run touch
+r06_focus_rows.sh 3  # rides next run touch
+r11a_hunk_rows.sh 3  # rides next run touch
+r12_rows.sh 3  # rides next run touch
+r15a_rows.sh 4  # rides next run touch
+r16_rows.sh 4  # rides next run touch
+restore_enc_rows.sh 4  # rides next run touch
+row_window_selftest.sh 3  # rides next run touch
+run_f01_f22.sh 1  # rides next run touch
+split_rows.sh 4  # rides next run touch
+stack_restore_rows.sh 4  # rides next run touch
+tablet_rows.sh 1  # rides next run touch
+term_chords_rows.sh 2  # rides next run touch
+term_probe_rows.sh 3  # rides next run touch
+term_text_rows.sh 2  # rides next run touch
+tree_rows.sh 3  # rides next run touch
+ts_rows.sh 4  # rides next run touch
+ts_settings_popup.sh 4  # rides next run touch
+ux1_rows.sh 4  # rides next run touch
+ux2_rows.sh 4  # rides next run touch
+viewer_fit.sh 3  # rides next run touch

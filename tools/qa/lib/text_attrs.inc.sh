@@ -19,12 +19,19 @@
 
 text_attrs_read() { # xml sidecar [text|both]
   python3 - "$1" "$2" "${3:-both}" <<'PYX'
+# A NODE'S ATTRIBUTES CAN CONTAIN '>' AND USUALLY DO: a terminal screen holds shell redirects, so `<node [^>]*>` stops
+# inside content-desc and the node parses as if it had none. Attribute values are quoted, so the match allows any
+# '>' inside quotes. The same pattern is copied into dozens of scripts in this tree; those are a separate item.
+NODE = "<node(?:[^>\"\x27]|\"[^\"]*\"|\x27[^\x27]*\x27)*>"
 import html, re, sys
+# A NODE'S ATTRIBUTES CAN CONTAIN '>' AND USUALLY DO: a terminal screen holds shell redirects, so `<node [^>]*>` stops
+# inside content-desc and the node parses as if it had none. Every attribute value is quoted, so the match allows any
+# '>' that sits inside quotes. The same pattern is copied into dozens of scripts in this tree; those are a separate item.
 x = open(sys.argv[1], errors='ignore').read()
 mode = sys.argv[3]
 out, dis, absent, resolved = [], [], [], []
 nt = nd = nb = 0
-for i, m in enumerate(re.finditer(r'<node [^>]*>', x)):
+for i, m in enumerate(re.finditer(NODE, x)):
     n = m.group(0)
     cls = re.search(r'class="([^"]*)"', n)
     cls = cls.group(1) if cls else '?'
@@ -63,10 +70,14 @@ PYX
 # a caller can say NO-SIGNAL rather than "the shell printed nothing".
 text_attrs_node() { # xml class [attr-file]
   python3 - "$1" "$2" "${3:-}" <<'PYX'
+# A NODE'S ATTRIBUTES CAN CONTAIN '>' AND USUALLY DO: a terminal screen holds shell redirects, so `<node [^>]*>` stops
+# inside content-desc and the node parses as if it had none. Attribute values are quoted, so the match allows any
+# '>' inside quotes. The same pattern is copied into dozens of scripts in this tree; those are a separate item.
+NODE = "<node(?:[^>\"\x27]|\"[^\"]*\"|\x27[^\x27]*\x27)*>"
 import html, re, sys
 x = open(sys.argv[1], errors='ignore').read()
 cls = sys.argv[2]
-for m in re.finditer(r'<node [^>]*>', x):
+for m in re.finditer(NODE, x):
     n = m.group(0)
     c = re.search(r'class="([^"]*)"', n)
     if not c or c.group(1) != cls:
