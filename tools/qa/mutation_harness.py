@@ -368,6 +368,10 @@ def check_shell(path):
     if rc != 0:
         return False, 'baseline: the subject exits %d before any flip\n%s' % (rc, out.strip()[-600:]), None
     text = open(path, errors='replace').read()
+    # A NEW SELF-TEST NEEDS ITS SABOTAGE SWITCH IN THE SAME COMMIT THAT ADDS IT, exactly as a new subject needs
+    # its declaration. Nobody remembers that rule: this return is what enforces it, by naming the file on the next
+    # run instead of letting a green stand for a case that cannot fail. Both arrivals on 2026-12-12 were caught
+    # this way, hours apart, each on the first run after it landed.
     switches = [v for v in ('SABOTAGE', 'VIOLATION') if v in text]
     if not switches:
         return False, 'no sabotage switch: this self-test has no case that can be flipped', None
