@@ -6,11 +6,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48971239084,
+   "build_run": 48970933208,
    "date": "2026-12-12",
    "script_sha256": "22e9ce2f82d2a6ff5e82303c82022946b6107cea8a8d6e69c859440f1ccd4d25",
-   "run_commit": "d3014043",
+   "run_commit": "ef97d9b6",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -35,7 +35,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -50,6 +50,14 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     },
     {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
+    },
+    {
      "path": "tools/qa/lib/welcome.sh",
      "blob": "647de124703bfab2721450def072c652cd8e1914"
     },
@@ -59,7 +67,7 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "d7b7ac74aba7da7da90ac5303ec5322e1a6f364a"
+     "blob": "8686136f02a78de27c30e34c1623b971827455a2"
     },
     {
      "path": "tools/qa/row_population_check.py",
@@ -70,19 +78,21 @@
      "blob": "6def95c59e3878081f4eac642b8134062315d43c"
     }
    ],
-   "sources_sha256": "dc2e6fb8db77b73b8408a9c1e2bc30c1350560e7162e4ef9a94f6564c50b482c",
+   "sources_sha256": "78ceb8e5cbdea953d8319ba1145bee2d9b1c9e2f4d0756657c078155037185d2",
    "rows": {
-    "pass": 15,
+    "pass": 17,
     "manual": 11,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "dc2e6fb8db77b73b8408a9c1e2bc30c1350560e7162e4ef9a94f6564c50b482c",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 11-file closure by the checker of that morning; the same commit is 14 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, tools/qa/gap_rows.sh, tools/qa/row_population_check.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "78ceb8e5cbdea953d8319ba1145bee2d9b1c9e2f4d0756657c078155037185d2",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48971239084 for this script on build 48970933208, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "review_by": "2026-12-18",
