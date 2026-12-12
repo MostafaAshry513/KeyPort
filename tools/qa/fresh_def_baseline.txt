@@ -1,12 +1,11 @@
+#
 # Members that still carry their own fresh(), one entry per line: "<file under tools/qa> <line> [fresh]".
-#
 # THIS IS DEBT WITH A NAME, NOT AN ALLOWANCE. kp-178 moved the cold start into lib/ready.inc.sh and converted twelve
-# members; these are the call sites it did not reach. A file here keeps its own copy, which wins over the include, so its
-# rows still return 0 on a cold start that never arrived - the exact behaviour kp-178 exists to end.
-#
 # The list may only shrink. Converting a file means deleting its line here; an entry whose file no longer defines fresh()
-# reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
 # definition was on the day it was listed and is a reader's aid, not the check's subject.
+# members; these are the call sites it did not reach. A file here keeps its own copy, which wins over the include, so its
+# reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
+# rows still return 0 on a cold start that never arrived - the exact behaviour kp-178 exists to end.
 f19_dumpfail_selftest.sh 36 fresh
 f19_pair_rows.sh 71 fresh
 fling_probe.sh 49 fresh
