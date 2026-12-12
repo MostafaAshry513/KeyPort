@@ -12,7 +12,6 @@
 # this file has and the library does not, so it stays here until someone decides whether the foreground wait and
 # the retry belong in the library for every member or only in this one.
 fold_rows.sh 101 fresh
-landscape_rows.sh 51 fresh
 maestro/run_maestro.sh 48 fresh
 paste_rows.sh 151 fresh
 popup_themes.sh 50 fresh
