@@ -284,6 +284,10 @@ CHECKS = [
     # own window; this check holds the clause to its branch in both directions.
     ('an anr-stall leg that never fired names the precondition it missed', bash(
         'bash tools/qa/anr_stall_cell_selftest.sh'), {}),
+    # A CLOCK A DURATION CAN BE TAKEN FROM. Run 48949307754 read a step at -553ms because ms() was the host's wall clock
+    # and a step backwards turns an interval negative; this holds ms() to monotonic and to milliseconds.
+    ('the cold-start clock is monotonic and in milliseconds', bash(
+        'bash tools/qa/ready_clock_selftest.sh'), {}),
     # A BREAKDOWN THAT ONLY LOOKS DECOMPOSED IS THE CLASS THIS SUITE KEEPS REMOVING, so the cold-start split is checked
     # against the number printed beside it: a missing step, a step with no time, a total below the sum and a difference
     # one millisecond over the tolerance all have to read as they say, and the tolerance has to be in the clause.
