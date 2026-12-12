@@ -21,6 +21,11 @@ pass=0
 fail=0
 
 say() { printf '  %-4s %s\n' "$1" "$2"; }
+# A CASE THAT CAN FAIL, PROVED BY MAKING IT FAIL. SABOTAGE=1 inverts one case's verdict so the harness's per-case
+# operator has something to flip: without a switch it reports "no case that can be flipped", which is the same finding as
+# a case that cannot fail, one level up. The case it inverts is the control - the one whose whole job is to tell a check
+# that could not look from one that looked and found nothing.
+sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
 
 for name in helper_defs_check unassigned_reads_check verdict_expr_check manual_guard; do
   set --
@@ -46,7 +51,8 @@ done
 # looked and found nothing. A directory with no scripts in it must not produce the clean sentence.
 mkdir -p "$tmp/empty"
 out=$( cd "$tmp" && python3 "$here/helper_defs_check.py" --scripts "$tmp/empty" 2>&1 ); rc=$?
-if [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'could not look'; then
+ok=0; { [ "$rc" = 2 ] && printf '%s' "$out" | grep -q 'could not look'; } && ok=1
+if [ "$(sab "$ok")" = 1 ]; then
   pass=$((pass+1)); say PASS "an empty population reports could not look, exit 2, not a clean scan"
 else
   fail=$((fail+1)); say FAIL "an empty population printed rc=$rc: $out"

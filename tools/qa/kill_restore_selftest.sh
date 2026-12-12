@@ -41,6 +41,10 @@ else
 fi
 
 say() { printf '  %-4s %s\n' "$1" "$2"; }
+# A CASE THAT CAN FAIL, PROVED BY MAKING IT FAIL. SABOTAGE=1 reports the kill as leaving the worktree changed even when it
+# did not, so the per-case operator has a verdict to flip. Without a switch the harness reports "no case that can be
+# flipped", which is the same finding as a case that cannot fail, one level up.
+sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
 
 if [ ! -f "$repo/$subject" ]; then
   say SKIP "$repo/$subject is not on this tree, so there is nothing to watch"
@@ -94,7 +98,8 @@ done
 wait "$pid" 2>/dev/null
 after=$(git -C "$repo" status --porcelain -uno)
 now_sum=$(sha256sum "$repo/$subject" | cut -d' ' -f1)
-if [ -z "$after" ] && [ "$now_sum" = "$head_sum" ]; then
+ok=0; { [ -z "$after" ] && [ "$now_sum" = "$head_sum" ]; } && ok=1
+if [ "$(sab "$ok")" = 1 ]; then
   say PASS "killed mid-walk with SIG$SIG; the worktree is byte-identical to HEAD"
   exit 0
 fi

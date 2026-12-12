@@ -11,6 +11,11 @@
 #   declaration that cannot act - is the defect the unactionable rule exists to red. Growth here is a number someone
 #   reads rather than a slogan someone violates.
 #
+# TWO COUNTS KEPT APART, because they mean opposite things and one number cannot carry both:
+#   REMOVED today (1): f19_dumpfail_selftest.sh - re-aimed at f19_pair.inc.sh and it flips now, so it left by working.
+#   ADMITTED today (1): kill_restore_selftest.sh - a NEW subject, added by the same batch, whose subject is the harness's
+#     own Python restore trap and therefore cannot be flipped by the shell operator here. See kind C below.
+#
 # THE 35 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
 #
 #   A. UNDECLARED (22) - no target declared yet. The debt this file exists for, and the list that shrinks:
