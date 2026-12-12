@@ -199,7 +199,7 @@ Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proxim
 | DFS13B | diff_frames.sh | 346 | asserting | - | - |
 | DIMS | diff_frames.sh | 178 | asserting | - | - |
 | DIRTY1 | qa_touch.sh | 744 | asserting | - | - |
-| DISCARD-ROUTE | r11a_hunk_rows.sh | 246 | asserting | - | - |
+| DISCARD-ROUTE | r11a_hunk_rows.sh | 244 | asserting | - | - |
 | DJSTEP | diff_frames.sh | 412 | asserting | - | DJFULL |
 | DLAND | diff_frames.sh | 338 | asserting | - | - |
 | DMENU | diff_frames.sh | 196 | asserting | - | - |
@@ -425,10 +425,10 @@ Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proxim
 | F20-SETTINGS-RESTORE | run_f01_f22.sh | 930 | asserting | - | TQB1 (proximity) |
 | F21-ABI | run_f01_f22.sh | 804 | asserting | - | FRESH_RC (proximity) |
 | F21-LOGTAG | run_f01_f22.sh | 802 | asserting | - | FRESH_RC (proximity) |
+| FIXTURE | r11a_hunk_rows.sh | 123 | asserting | - | - |
 | FIXTURE | r11a_hunk_rows.sh | 125 | asserting | - | - |
-| FIXTURE | r11a_hunk_rows.sh | 127 | asserting | - | - |
-| FIXTURE2 | r11a_hunk_rows.sh | 259 | asserting | - | - |
-| FIXTURE3 | r11a_hunk_rows.sh | 242 | asserting | - | - |
+| FIXTURE2 | r11a_hunk_rows.sh | 257 | asserting | - | - |
+| FIXTURE3 | r11a_hunk_rows.sh | 240 | asserting | - | - |
 | FOCUSCTL | r06_focus_rows.sh | 147 | control | - | FOCUS_OFF |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 78 | manual | - | AFG |
 | FOLD-OPEN-PROBE | fold_open_probe.sh | 84 | asserting | - | AFG |
@@ -625,12 +625,12 @@ Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proxim
 | NAV2 | qa_touch.sh | 635 | asserting | - | NAV2NODES (proximity) |
 | NAV2 | qa_touch.sh | 638 | manual | - | NAV2NODES (proximity) |
 | NAV3 | qa_touch.sh | 648 | asserting | - | NAV2NODES (proximity) |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 277 | asserting | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 280 | manual | - | - |
-| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 283 | asserting | - | - |
-| PALETTE-ENTRY | r11a_hunk_rows.sh | 261 | asserting | - | - |
-| PALETTE-ROUTE | r11a_hunk_rows.sh | 264 | asserting | - | - |
-| PALETTE-STAGE | r11a_hunk_rows.sh | 268 | asserting | - | - |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 275 | asserting | - | - |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 278 | manual | - | - |
+| PALETTE-COMMIT-ROW | r11a_hunk_rows.sh | 281 | asserting | - | - |
+| PALETTE-ENTRY | r11a_hunk_rows.sh | 259 | asserting | - | - |
+| PALETTE-ROUTE | r11a_hunk_rows.sh | 262 | asserting | - | - |
+| PALETTE-STAGE | r11a_hunk_rows.sh | 266 | asserting | - | - |
 | PALRAIL-CTRL | pal_rail_rows.sh | 160 | control | - | S1 |
 | PALRAIL-ESC | pal_rail_rows.sh | 186 | manual | - | - |
 | PALRAIL-ESC | pal_rail_rows.sh | 197 | asserting | - | S1 |
@@ -638,14 +638,14 @@ Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proxim
 | PALRAIL-IME411 | pal_rail_rows.sh | 226 | asserting | - | N0 |
 | PALRAIL-IME411 | pal_rail_rows.sh | 230 | asserting | - | N0 |
 | PALRAIL-IME411 | pal_rail_rows.sh | 233 | asserting | - | N0 |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 218 | asserting | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 221 | manual | - | - |
-| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 224 | asserting | - | - |
-| PANEL-ENTRY | r11a_hunk_rows.sh | 169 | asserting | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 185 | asserting | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 187 | manual | - | - |
-| PANEL-ROUTE | r11a_hunk_rows.sh | 189 | asserting | - | - |
-| PANEL-STAGE | r11a_hunk_rows.sh | 195 | asserting | - | - |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 216 | asserting | - | - |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 219 | manual | - | - |
+| PANEL-COMMIT-ROW | r11a_hunk_rows.sh | 222 | asserting | - | - |
+| PANEL-ENTRY | r11a_hunk_rows.sh | 167 | asserting | - | - |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 183 | asserting | - | - |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 185 | manual | - | - |
+| PANEL-ROUTE | r11a_hunk_rows.sh | 187 | asserting | - | - |
+| PANEL-STAGE | r11a_hunk_rows.sh | 193 | asserting | - | - |
 | PREREQ-SSH | run_f01_f22.sh | 1582 | asserting | - | - |
 | PTY0 | pty_rows.sh | 138 | asserting | - | - |
 | PTY0a | pty_rows.sh | 159 | manual | - | HN |
@@ -880,13 +880,13 @@ Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proxim
 | R08-USER-BINDING | run_f01_f22.sh | 2288 | asserting | - | - |
 | R09-REPLACE | run_f01_f22.sh | 2268 | asserting | - | - |
 | R09-UNDO | run_f01_f22.sh | 2270 | asserting | - | - |
-| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 293 | control | - | - |
-| R11A-CTL-PANEL | r11a_hunk_rows.sh | 234 | control | - | - |
-| R11A-DISCARD | r11a_hunk_rows.sh | 251 | asserting | - | - |
-| R11A-KEY | r11a_hunk_rows.sh | 146 | asserting | - | - |
-| R11A-PALETTE | r11a_hunk_rows.sh | 291 | asserting | - | - |
-| R11A-PANEL | r11a_hunk_rows.sh | 232 | asserting | - | - |
-| R11A-SSH | r11a_hunk_rows.sh | 151 | asserting | - | - |
+| R11A-CTL-PALETTE | r11a_hunk_rows.sh | 291 | control | - | - |
+| R11A-CTL-PANEL | r11a_hunk_rows.sh | 232 | control | - | - |
+| R11A-DISCARD | r11a_hunk_rows.sh | 249 | asserting | - | - |
+| R11A-KEY | r11a_hunk_rows.sh | 144 | asserting | - | - |
+| R11A-PALETTE | r11a_hunk_rows.sh | 289 | asserting | - | - |
+| R11A-PANEL | r11a_hunk_rows.sh | 230 | asserting | - | - |
+| R11A-SSH | r11a_hunk_rows.sh | 149 | asserting | - | - |
 | R12-COMP | r12_rows.sh | 376 | asserting | - | F1 (proximity) |
 | R12-DEF | r12_rows.sh | 349 | asserting | - | - |
 | R12-DIAG | r12_rows.sh | 329 | asserting | - | R_CALL (proximity) |
@@ -1118,30 +1118,30 @@ Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proxim
 | TV5 | qa_touch.sh | 317 | asserting | - | CHOOSER_STUCK |
 | TV5d | qa_touch.sh | 362 | manual | - | N1D |
 | TV5d | qa_touch.sh | 363 | asserting | - | N1D |
-| TXT-OPEN | term_text_rows.sh | 242 | asserting | - | - |
-| TXT-OPEN | term_text_rows.sh | 243 | asserting | - | - |
+| TXT-OPEN | term_text_rows.sh | 231 | asserting | - | - |
+| TXT-OPEN | term_text_rows.sh | 232 | asserting | - | - |
 | TXT-OPEN | term_text_selftest.sh | 84 | asserting | - | - |
 | TXT-OPEN | term_text_selftest.sh | 106 | asserting | - | - |
 | TXT-OPEN | term_text_selftest.sh | 108 | asserting | - | - |
-| TXT-ROUTE | term_text_rows.sh | 263 | asserting | - | - |
-| TXT-ROUTE | term_text_rows.sh | 264 | manual | - | - |
-| TXT-ROUTE | term_text_rows.sh | 265 | asserting | - | - |
+| TXT-ROUTE | term_text_rows.sh | 252 | asserting | - | - |
+| TXT-ROUTE | term_text_rows.sh | 253 | manual | - | - |
+| TXT-ROUTE | term_text_rows.sh | 254 | asserting | - | - |
 | TXT-ROUTE | term_text_selftest.sh | 84 | asserting | - | - |
 | TXT-ROUTE | term_text_selftest.sh | 98 | asserting | - | - |
-| TXT0 | term_text_rows.sh | 274 | asserting | - | - |
+| TXT0 | term_text_rows.sh | 263 | asserting | - | - |
 | TXT0 | term_text_selftest.sh | 106 | asserting | - | - |
 | TXT0 | term_text_selftest.sh | 108 | asserting | - | - |
 | TXT0 | term_text_selftest.sh | 112 | asserting | - | - |
-| TXT1 | term_text_rows.sh | 282 | asserting | - | - |
-| TXT2 | term_text_rows.sh | 289 | asserting | - | - |
-| TXT3 | term_text_rows.sh | 302 | asserting | - | - |
+| TXT1 | term_text_rows.sh | 271 | asserting | - | - |
+| TXT2 | term_text_rows.sh | 278 | asserting | - | - |
+| TXT3 | term_text_rows.sh | 291 | asserting | - | - |
 | TXT3 | term_text_selftest.sh | 95 | asserting | - | - |
-| TXT4 | term_text_rows.sh | 366 | asserting | - | - |
-| TXT4 | term_text_rows.sh | 372 | asserting | - | - |
+| TXT4 | term_text_rows.sh | 355 | asserting | - | - |
+| TXT4 | term_text_rows.sh | 361 | asserting | - | - |
 | TXT4 | term_text_selftest.sh | 90 | asserting | - | - |
 | TXT4 | term_text_selftest.sh | 110 | asserting | - | - |
-| TXT5 | term_text_rows.sh | 315 | manual | - | - |
-| TXT5 | term_text_rows.sh | 316 | asserting | - | - |
+| TXT5 | term_text_rows.sh | 304 | manual | - | - |
+| TXT5 | term_text_rows.sh | 305 | asserting | - | - |
 | UX1-BINARY | ux1_rows.sh | 155 | manual | - | U2 (proximity) |
 | UX1-LINK | ux1_rows.sh | 158 | manual | - | U2 (proximity) |
 | UX1-MENU | ux1_rows.sh | 115 | manual | - | MG |

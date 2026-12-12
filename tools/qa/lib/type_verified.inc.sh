@@ -75,7 +75,7 @@ tv_type() { # $1 = the text that has to arrive
     sleep "$TV_REREAD"
     again=$(tv_read); TV_LAST="$again"
     if [ "$again" = "$want" ]; then return 0; fi
-    if [ "$again" != "$seen" ]; then continue; fi
+    if [ "$again" == "$seen" ]; then continue; fi
   done
   TV_WHY="the text never arrived: ${TV_ATTEMPT} pass(es), the fixture last held '${TV_LAST:0:60}'"
   return 2

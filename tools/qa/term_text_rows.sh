@@ -144,6 +144,7 @@ APK=$1; OUT=${2:-term-text-out}; PKG=app.keyport.ide; EXPECT=${EXPECT:-fix}
 . "$(dirname "$0")/lib/dump.inc.sh"
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Row | What it proves | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -199,18 +200,6 @@ rowdump() { # id dumpname what -> the pane's text on stdout, or the row written 
   if t=$(termtext "$name"); then printf '%s' "$t"; return 0; fi
   resx "$id" "$what" "$name" "$(dump_reason)"
   return 1; }
-fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  # THE BOOT WAIT IS GATED ON A DUMP, NOT ON TEXT FROM WHATEVER FILE IS LYING AROUND. This loop used to call
-  # `texts boot`, which reads the dump file whether or not the dump was taken, so a failed dump handed back the PREVIOUS
-  # screen - and if that screen was the editor from before the restart, the loop broke at once and the next three rows
-  # (TXT-OPEN, TXT0, TXT1) measured an app that had not finished booting. That is the one place here where a stale read
-  # changes what a row measures rather than only what it concludes. The dump helper deletes the file before each attempt
-  # and fails when it cannot certify a new one, so `dump boot || continue` means the editor state is only looked for on a
-  # screen that is newer than the restart.
-  local i
-  dump_row boot
-  for i in $(seq 1 40); do sleep 1; dump_to boot || continue; grep -qE 'Ln [0-9]+, Col' "$OUT/boot.xml" 2>/dev/null && break; done; sleep 1; }
 
 # The terminal's visible text, off the pane's own node. Empty when the build has no such node, which is exactly what
 # the control build looks like: the rows then fail instead of passing on a screenshot nobody read.
