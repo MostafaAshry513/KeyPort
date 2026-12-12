@@ -233,7 +233,12 @@ def row_ids_at_commit(commit, script, root=ROOT, prefix="tools/qa"):
 
 
 INTERP = r"(?:python3?|sh|bash|node|perl|ruby|dash|ksh)"
-INTERP_CALL = re.compile(r"\b" + INTERP + r"\s+\"?([^\s\"';|&)]*\.(?:py|sh|js|pl|rb))")
+# AN INTERPRETER ARGUMENT MAY BE BUILT FROM A COMMAND SUBSTITUTION. The old pattern stopped at the first ")", so a
+# call written `python3 "$(dirname "${BASH_SOURCE[0]}")/../cold_start_split.py"` captured nothing at all - and that is
+# how lib/ready.inc.sh's split helper stayed out of every cold-start member's closure while being code those rows run.
+# The argument may now contain $(...) and the resolver strips the known prefixes; anything still unresolvable is
+# refused with its line rather than skipped, because an absent dependency is indistinguishable from no dependency.
+INTERP_CALL = re.compile(r"\b" + INTERP + r"\s+\"?((?:[^\s\"'|&]|\$\([^)]*\))*\.(?:py|sh|js|pl|rb))")
 HERE_VARS = ("$HERE", "${HERE}", "$DIR", "${DIR}")
 
 
@@ -265,7 +270,11 @@ def resolve_interp_path(raw, script_path):
             q = q[len(v) + 1:]
     if q.startswith("/"):
         return None, "an absolute path, which is not a file in this repo"
-    q = q.lstrip("./")
+    # ONLY A LEADING "./" IS NOISE. lstrip("./") also ate the first dot of a "../" and turned a helper one level up
+    # into one beside the file, which is how lib/ready.inc.sh's "../cold_start_split.py" resolved to a path that does not
+    # exist - the walk then refused the closure, and the refusal looked like a missing file rather than a bad strip.
+    if q.startswith('./'):
+        q = q[2:]
     if "$" in q:
         return None, "a path built from a variable this check cannot resolve"
     if q.startswith("tools/qa/"):
@@ -1356,9 +1365,13 @@ def self_test():
     # AN INTERPRETER IS A SECOND WAY TO REACH CODE, AND THE SOURCING WALK NEVER SEES IT. `python3 tools/qa/menubar_seen.py`
     # and `sh bracket_rows.sh` are code the row runs: a resolvable path joins the closure, and a path built from a
     # variable this check cannot resolve is refused with the file and the line rather than dropped.
-    hits = interpreter_paths('python3 tools/qa/x.py\nsh "$HERE/y.sh"\npython3 $WHERE/z.py\n# python3 no.py\n')
-    got_hits = [(line, resolve_interp_path(raw, "tools/qa/a_rows.sh")[0]) for line, _i, raw in hits]
-    want_hits = [(1, "tools/qa/x.py"), (2, "tools/qa/y.sh"), (3, None)]
+    # THE COMMAND-SUBSTITUTION FORM IS A CASE NOW, because it was the one that captured nothing: a call written
+    # python3 "$(dirname "${BASH_SOURCE[0]}")/../helper.py" from a lib must resolve one level up, and a path with a
+    # variable this check cannot resolve must still be refused rather than dropped.
+    hits = interpreter_paths('python3 tools/qa/x.py\nsh "$HERE/y.sh"\npython3 $WHERE/z.py\n# python3 no.py\n'
+                             'python3 "$(dirname "${BASH_SOURCE[0]}")/../cold_start_split.py" --total-ms 1\n')
+    got_hits = [(line, resolve_interp_path(raw, "tools/qa/lib/a.inc.sh")[0]) for line, _i, raw in hits]
+    want_hits = [(1, "tools/qa/x.py"), (2, "tools/qa/lib/y.sh"), (3, None), (5, "tools/qa/cold_start_split.py")]
     # THIS ASSERTION USED TO READ THE LAST CASE'S VARIABLES. `ok` and `buf` were the loop's, so the interpreter check
     # reported on whatever case ran last and a WRONG case anywhere else was printed and never counted: the self-test
     # said "45 of 45 cases as expected" over three lines that read WRONG. A check that cannot reach its subject, in the
