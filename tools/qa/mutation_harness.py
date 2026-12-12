@@ -456,6 +456,47 @@ exit 0
     ok, why, _ = check_shell(dead_sh)
     cases.append((not ok and 'no sabotage switch' in why, 'a shell subject with no switch is a finding (%r)' % why))
 
+    # A DECLARATION THAT CANNOT ACT IS A FINDING, AND THE BASELINE IS NOT AN EXCUSE FOR IT. f19_dumpfail_selftest.sh sat
+    # inside a green run declaring lib/consume.inc.sh, which is not on the tree, because the baseline carried it as debt
+    # beside subjects that simply have not declared yet - two different facts sharing one number, so the number could
+    # only shrink and never red. Three unit cases for the two findings and the walk's own exclusion, then the whole path
+    # through the real entry point on a copy of this directory.
+    import helper_targets
+    keep = dict(helper_targets.TARGETS)
+    try:
+        helper_targets.TARGETS['ghost_rows.sh'] = ('lib/ready.inc.sh', 'fixture: a subject the walk never visits')
+        cases.append(([n for n, _w in baseline_unactionable({'ghost_rows.sh': 'not yet'}, {'other_rows.sh': 'shell'})]
+                      == ['ghost_rows.sh'],
+                      'a baseline line whose subject the walk never visits is reported'))
+        helper_targets.TARGETS['absent_rows.sh'] = ('lib/nope_does_not_exist.inc.sh', 'fixture: a path not on the tree')
+        got = baseline_unactionable({'absent_rows.sh': 'not yet'}, {'absent_rows.sh': 'shell'})
+        cases.append((len(got) == 1 and 'not on the tree' in got[0][1],
+                      'a declaration naming a path absent from the tree is reported while the baseline names it (%r)'
+                      % (got,)))
+        cases.append(('absent_rows.sh' in declarations_outside_the_walk(),
+                      'a declaration naming a subject the walk never visits is reported'))
+    finally:
+        helper_targets.TARGETS.clear()
+        helper_targets.TARGETS.update(keep)
+
+    # END TO END THROUGH THE REAL ENTRY POINT, on a copy of this directory: the injected declaration is in
+    # helper_targets.py AND in the baseline, and the run must still exit non-zero with UNACTIONABLE in its output. The
+    # unit cases prove the two functions report it; this proves the entry point cannot be talked out of it by a line
+    # that exists to excuse subjects.
+    copyqa = os.path.join(tmp, 'qa_copy')
+    shutil.copytree(QA, copyqa)
+    with open(os.path.join(copyqa, 'helper_targets.py'), 'a') as f:
+        f.write("\nTARGETS['env_precondition_selftest.sh'] = ('lib/nope_does_not_exist.inc.sh', 'injected by the self-test')\n")
+    with open(os.path.join(copyqa, 'helper_targets_baseline.txt'), 'a') as f:
+        f.write('env_precondition_selftest.sh\n')
+    p = subprocess.run([sys.executable, os.path.join(copyqa, 'mutation_harness.py'),
+                        '--helper', '--only', 'env_precondition_selftest'],
+                       capture_output=True, text=True, timeout=300)
+    out = (p.stdout or '') + (p.stderr or '')
+    cases.append((p.returncode != 0 and 'UNACTIONABLE' in out,
+                  'a declaration naming a path absent from the tree reds through the baseline (rc %d: %s)'
+                  % (p.returncode, out.strip().splitlines()[-1][:120] if out.strip() else '')))
+
     shutil.rmtree(tmp)
     bad = 0
     for ok, label in cases:
