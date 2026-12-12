@@ -1,31 +1,33 @@
-# Helpers the mutation harness cannot break yet: each one is a subject that has not declared what it looks at in
-# helper_targets.py, so the harness cannot aim a mutation at it. A line here is a debt with a name on it, not a pass.
-# THE LIST MAY ONLY SHRINK. An entry that starts flipping, or that names a file no longer on the tree, reds the run.
+# Helpers the mutation harness cannot break: each line is a debt with a name on it, not a pass.
 #
-# AUDITED 2026-12-12, because two different findings were sharing one count. The 35 lines below are two kinds:
+# THE RULE IS ASYMMETRIC, and it is asymmetric because the two risks are not the same size.
 #
-#   UNDECLARED (23) - no target declared yet. This is the debt the file exists for, and it is the list that shrinks:
-#     anr_keyline.py, anr_trace_read.py, debug_row_selftest.sh, doc_rows_check_selftest.sh, dump_selftest.sh,
-#     env_precondition_selftest.sh, f13_grammar_selftest.sh, first_of_many_check.py, fresh_def_lint.py,
-#     gate_walk_selftest.sh, gitwrap_perf_selftest.sh, host_gate_selftest.sh, kill_restore_selftest.sh,
-#     menubar_seen_selftest.sh,
-#     qatouch_nocontrol_selftest.sh, row_cells_selftest.sh, rt_mc_status_selftest.sh, sel_band_selftest.sh,
-#     table_selftest.sh, term_text_selftest.sh, ux2_exits_selftest.sh, ux2_menuscroll_selftest.sh, verdict_selftest.sh
+#   THE LIST MAY NOT GROW BY EXCUSING AN EXISTING SUBJECT. A subject that was being audited and then joins this list has
+#   left the audit, and a count that still goes down reads as progress either way. Every removal must name, in the same
+#   commit, the proof that made the line removable - the file, the subject, the flip.
 #
-#   ONE OF THE 23 IS NOT A GAP IN THE USUAL SENSE. kill_restore_selftest.sh checks that the mutation harness puts back
-#     every file it mutates when it is killed; the thing it drives is the harness's own restore trap, which is Python,
-#     and the shell operator here can only flip a comparison inside a shell file. A declaration it could make would be
-#     one whose break leaves the subject green - which is the finding this file exists to avoid - so it is named here
-#     instead, and the check proves itself the other way: it reds on a harness without the trap (subject c19b60e7
-#     against HEAD 77bbd598) and passes on one with it.
+#   THE LIST MAY GROW BY ADMITTING A SUBJECT THAT DID NOT PREVIOUSLY EXIST, in the same commit that adds it, with its
+#   reason. That is the opposite event: the subject is visible, named and counted as debt, and the alternative - a
+#   declaration that cannot act - is the defect the unactionable rule exists to red. Growth here is a number someone
+#   reads rather than a slogan someone violates.
 #
-#   DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (12) - the fixture claims to read the helper and does not red
-#     when it is broken. A finding about the fixture rather than a missing declaration, and it shrinks the same way.
+# THE 35 LINES BELOW ARE THREE KINDS, counted separately so the next reader can see which kind grew:
 #
-#   UNACTIONABLE (0) - a declaration naming a path that is not on the tree, so its flip has nowhere to land and the leg
-#     can never fire. This kind is NOT excused by being in this file: the harness reds on it whatever the baseline says.
-#     The one entry of this kind, f19_dumpfail_selftest.sh, was re-aimed at f19_pair.inc.sh - the pair it actually drives
-#     - and it flips now, so its line is gone from here rather than carried as debt.
+#   A. UNDECLARED (22) - no target declared yet. The debt this file exists for, and the list that shrinks:
+#      anr_keyline.py, anr_trace_read.py, debug_row_selftest.sh, doc_rows_check_selftest.sh, dump_selftest.sh,
+#      env_precondition_selftest.sh, f13_grammar_selftest.sh, first_of_many_check.py, fresh_def_lint.py,
+#      gate_walk_selftest.sh, gitwrap_perf_selftest.sh, host_gate_selftest.sh, menubar_seen_selftest.sh,
+#      qatouch_nocontrol_selftest.sh, row_cells_selftest.sh, rt_mc_status_selftest.sh, sel_band_selftest.sh,
+#      table_selftest.sh, term_text_selftest.sh, ux2_exits_selftest.sh, ux2_menuscroll_selftest.sh, verdict_selftest.sh
+#
+#   B. DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (12) - the fixture claims to read the helper and does not
+#      red when it is broken. A finding about the fixture rather than a missing declaration; shrinks the same way.
+#
+#   C. NO DECLARATION COULD ACT (1) - kill_restore_selftest.sh checks that the mutation harness puts back every file it
+#      mutates when it is killed. What it drives is the harness's own restore trap, which is Python, and the shell
+#      operator can only flip a comparison inside a shell file, so any declaration it could make would leave the subject
+#      green when broken - the finding this file exists to avoid. It proves itself the other way instead: it reds on a
+#      harness without the trap (subject c19b60e7 against HEAD 77bbd598) and passes on one with it.
 anr_keyline.py
 anr_trace_read.py
 control_legs_check.py

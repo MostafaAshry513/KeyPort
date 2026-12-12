@@ -689,8 +689,8 @@ def main(argv):
         new = [n for n in unbroken if n not in debt and n not in unactionable]
         bad += len(new) + len(stale)
         if named:
-            print('  named    %d subject(s) carried in %s, which may only shrink' % (len(named), HELPER_BASELINE))
-        print('mutation harness: %d subject(s), %d flipped, %d named in %s (may only shrink), %d new, %d stale'
+            print('  named    %d subject(s) carried in %s as admitted debt (the header says which kinds may grow)' % (len(named), HELPER_BASELINE))
+        print('mutation harness: %d subject(s), %d flipped, %d named in %s as admitted debt, %d new, %d stale'
               % (len(subs), len(flipped_names), len(named), HELPER_BASELINE, len(new), len(stale)))
         return 1 if bad else 0
     print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail'
