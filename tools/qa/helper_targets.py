@@ -74,6 +74,11 @@ TARGETS = {
     # kp-237's fixture drives the library's certified dump: the file this call just wrote, or nothing at all.
     'fresh_certified_selftest.sh':  ('lib/ready.inc.sh', 'the certified dump read every converted member waits through'),
     'pty_vline_selftest.sh':        ('lib/type_verified.inc.sh', 'the typing helper vline() drives: type, read back, retry with the suffix'),
+    # kp-239's fixture asks four checks the same question from this tree's root and from an unrelated directory. The
+    # reader whose answer it compares is helper_defs_check.py, and the comparison that decides it is the one that makes
+    # the check chdir to its own tree: invert that and the away leg scans nothing, the two answers differ, and the world
+    # reds - which is the bug the fixture exists to catch, so the declaration is aimed at the defect rather than beside it.
+    'check_root_selftest.sh':       ('helper_defs_check.py', 'the check that must read its own tree from any directory'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
     'ready_clock_selftest.sh':      ('lib/ready.inc.sh', 'the clock every cold-start step is measured with'),
