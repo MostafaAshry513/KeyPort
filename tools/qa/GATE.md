@@ -527,9 +527,9 @@ been seen green is the family this file is about.
 - F12-REMOTE-TYPE: run_f01_f22.sh:1609
 - F19-WIN1252: run_f01_f22.sh:1940
 - GIT-WRAP-PERF: split_rows.sh:279, split_rows.sh:281
-- PY4: python_lsp_rows.sh:502
-- PY6: python_lsp_rows.sh:532
-- PY6C: python_lsp_rows.sh:549, python_lsp_selftest.sh:148, python_lsp_selftest.sh:152
+- PY4: python_lsp_rows.sh:501
+- PY6: python_lsp_rows.sh:531
+- PY6C: python_lsp_rows.sh:548, python_lsp_selftest.sh:148, python_lsp_selftest.sh:152
 - R-ENC-16LE-BOM-AFTER-RESTORE: restore_enc_rows.sh:422, restore_enc_rows.sh:427, restore_enc_rows.sh:433, restore_enc_rows.sh:436, restore_enc_rows.sh:455, restore_enc_rows.sh:458, restore_enc_rows.sh:461, restore_enc_rows.sh:464, restore_enc_rows.sh:488, restore_enc_rows.sh:492, restore_enc_rows.sh:494
 - R09-REPLACE: run_f01_f22.sh:2268
 - W14-REGRESSION: gate_walk.sh:257

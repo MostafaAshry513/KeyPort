@@ -12,6 +12,7 @@ APK=${1:?usage: run_maestro.sh app-debug.apk [outdir]}
 OUT=${2:-maestro-out}
 PKG=app.keyport.ide
 HERE=$(cd "$(dirname "$0")" && pwd)
+. "$(cd "$(dirname "$0")" && pwd)/../lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 FLOWS=$HERE/flows
 mkdir -p "$OUT/shots" "$OUT/junit"
 mkdir -p "$OUT/junit" "$OUT/shots"
@@ -45,9 +46,6 @@ res()   { local r=PASS; [ "$3" = 1 ] || r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; }
 resm()  { local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$R"; echo "$1 $r $4"; }
-fresh() { adb shell am force-stop $PKG; [ "${1:-}" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 flow()  { local id=$1 f=$2
   ( cd "$HERE" && maestro test --format JUNIT --output "$OUTABS/junit/$id.xml" \
       --test-output-dir "$OUTABS/shots/$id" --flatten-debug-output "$FLOWS/$f" ) > "$OUT/$id.log" 2>&1

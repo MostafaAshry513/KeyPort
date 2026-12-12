@@ -100,10 +100,10 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - GT1: qa_touch.sh:482
 - GT3: qa_touch.sh:501
 - GT4: qa_touch.sh:505
-- GT5: pty_rows.sh:148, qa_touch.sh:516, maestro/run_maestro.sh:179
+- GT5: pty_rows.sh:202, pty_rows.sh:203, qa_touch.sh:516, maestro/run_maestro.sh:177
 - GT6: qa_touch.sh:525, qa_touch.sh:527, qa_touch.sh:529
 - GT7: qa_touch.sh:533
-- GT8: qa_touch.sh:535, maestro/run_maestro.sh:185
+- GT8: qa_touch.sh:535, maestro/run_maestro.sh:183
 - HF0: qa_touch.sh:539
 - HF1: qa_touch.sh:541
 - HF2: qa_touch.sh:544

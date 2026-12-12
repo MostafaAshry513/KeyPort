@@ -91,5 +91,15 @@ v=$(text_attrs_node "$OUT/bare.xml" app.keyport.ide.TerminalPane "$OUT/b.attr");
 { [ "$v" = "" ] && [ "$a" = absent ]; } && ok=1 || ok=0
 check 'a node carrying neither attribute reports absent, not empty' "$ok" "attr=$a"
 
-printf 'pty texts self-test: %d passed, %d failed\n' "$((11-fails))" "$fails"
+# 12. A '>' INSIDE AN ATTRIBUTE IS NOT THE END OF THE NODE. `<node [^>]*>` stops inside a content-desc holding a shell
+#     redirect, and the node then parses as if it carried nothing - which is how the terminal read as empty with its screen
+#     on the node. This is the case that would have caught it.
+cat > "$OUT/gt.xml" <<'XML'
+<hierarchy><node class="app.keyport.ide.TerminalPane" text="" content-desc="keyport$ echo a > /sdcard/Download/x" bounds="[0,0][1,1]" /></hierarchy>
+XML
+v=$(text_attrs_node "$OUT/gt.xml" app.keyport.ide.TerminalPane "$OUT/gt.attr"); a=$(cat "$OUT/gt.attr" 2>/dev/null)
+{ printf '%s' "$v" | grep -q 'echo a > /sdcard/Download/x' && [ "$a" = content-desc ]; } && ok=1 || ok=0
+check "a '>' inside an attribute does not truncate the node" "$ok" "attr=$a val=$(printf '%s' "$v" | head -c 60)"
+
+printf 'pty texts self-test: %d passed, %d failed\n' "$((12-fails))" "$fails"
 [ "$fails" = 0 ]

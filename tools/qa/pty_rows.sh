@@ -26,8 +26,42 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1"; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-both}"; }
 texts_existing() { text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-both}"; }   # parse the dump already on disk
 alive() { adb shell pidof $PKG >/dev/null; }
+
+# THE TYPING IS ITS OWN MEASURED STEP. `adb shell input text` loses characters under load - measured, not suspected: run
+# 48776342904 lost the leading "e" of "echo first" here, the shell ran "cho first", and PTY0b reported a FAIL about the
+# terminal. lib/type_verified.inc.sh types, reads back what arrived, and only then lets the row press Enter; a delivery
+# that never arrives is NO-SIGNAL about the injection, never a verdict about the shell.
+tv_term_input() { # the terminal's current input line: the pane node's last line, prompt stripped
+  dump tvterm >/dev/null 2>&1
+  text_attrs_node "$OUT/tvterm.xml" app.keyport.ide.TerminalPane "$OUT/tvterm.termattr" 2>/dev/null | tail -n 1 | sed 's/^.*keyport\$ //'
+}
+# THE SHELL IS IDLE WHEN ITS LAST LINE IS A BARE PROMPT. That is the state a row waits for when the thing it just did is
+# not a command with an echo to read - an interrupt that has to have landed, a full-screen program that has to have exited.
+# It reads the same node the typing does, so a row that cannot see the pane says so instead of guessing.
+tv_term_idle() { # dump name : 0 when the pane's last line is a prompt with nothing after it
+  dump "$1" >/dev/null 2>&1
+  local last; last=$(text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr" 2>/dev/null | tail -n 1)
+  printf '%s' "$last" | grep -qE '^[^[:space:]]*\$[[:space:]]*$'
+}
+idle_wait() { # dump name, seconds : 0 when the shell reaches a bare prompt inside the bound
+  local i; for i in $(seq 1 "${2:-10}"); do tv_term_idle "$1" && return 0; sleep 1; done; return 1
+}
+
+vline() { # $1 = the exact command line. 0 when the shell's input line holds it, 1 when it never arrived (TV_WHY says what did)
+  TV_READER=tv_term_input TV_MAX=3
+  tv_type "$1" || return 1
+  key enter
+  return 0
+}
+resn() { # id feature why : the row could not reach its subject; never a PASS, never a FAIL on the feature
+  # lib/rows.inc.sh carries this for the non-gated scripts and row_cells.inc.sh carries res() and resm(); this file needs
+  # the NO-SIGNAL writer for the injection case and does not source rows.inc.sh, so the contract is repeated here.
+  local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
+  row_flatten "$1"; local i=$ROWCELL; row_flatten "$2"; local f=$ROWCELL; row_flatten "$3"; local e=$ROWCELL
+  echo "| $i | $f | $r | NO-SIGNAL: $e |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; row_window_close; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_read(): text and content-desc, one reader
+. "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"   # tv_type(): type, read back, and only then measure
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echoes "x y" if found
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -57,6 +91,11 @@ rd()    { local raw rc n f="$OUT/dev-${1%.txt}.txt"; raw=$(adb shell cat "/sdcar
           printf 'path=/sdcard/Download/%s exit=%s bytes=%s\n' "$1" "$rc" "$n" > "$f.read.txt"
           if [ "$rc" -eq 0 ]; then cat "$f"; fi; }
 rmf()   { for f in "$@"; do adb shell rm -f "/sdcard/Download/$f"; done; }
+
+# A HOST SELF-TEST SOURCES THIS FILE FOR ITS HELPERS, the way r12_rows.sh is sourced with R12_HELPERS_ONLY=1: every
+# helper above is defined and nothing below runs, so pty_vline_selftest.sh drives the real vline() against a fake adb
+# instead of a copy of it that could pass while the file was broken.
+[ "${PTY_HELPERS_ONLY:-0}" = 1 ] && return 0
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; exit 1; }
 adb shell settings put global window_animation_scale 0
@@ -125,40 +164,76 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 fresh clear; ctrl j; sleep 3
 # PTY0b: the very first command after the terminal opens must run (no throwaway before it). The screen and the dump are kept
 # with the row so a red says where the text went: the file alone cannot tell 'never ran' from 'ran, but wrote nothing there'.
-rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
+# THE FIRST COMMAND AFTER THE TERMINAL OPENS IS THE SUBJECT, so nothing may be typed before it - not even a throwaway to
+# make a read easier. The typing is verified instead: vline types the command, reads the pane's input line back, and only
+# presses Enter once the shell holds exactly what was sent. A delivery that never arrives is NO-SIGNAL about the injection.
+rmf pty0b.txt; vline "echo first > /sdcard/Download/pty0b.txt" && T0BOK=1 || T0BOK=0
+sleep 2
 shot PTY0b; dump PTY0b
 # THE TERMINAL'S OWN NODE IS EVIDENCE HERE, NOT A JUDGEMENT. A red PTY0b has to say whether the shell ever echoed the
 # command, and the screen is on the node - in content-desc, which the reader could not see before lib/text_attrs.inc.sh.
 T0B=$(texts_existing PTY0b | grep -m1 'keyport\$' | cut -c1-160)
 T0BSRC=$(head -1 "$OUT/PTY0b.textsrc.txt" 2>/dev/null | cut -c1-80)
 F=$(rd pty0b.txt); printf '%s\n' "${F:-<absent>}" > "$OUT/pty0b.txt"
-res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "dev-pty0b.txt dev-pty0b.txt.read.txt; screen PTY0b.png; dump PTY0b.xml; terminal node: '${T0B:-none}' (${T0BSRC:-no sidecar})"
+if [ "$T0BOK" = 1 ]; then
+  res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "dev-pty0b.txt dev-pty0b.txt.read.txt; screen PTY0b.png; dump PTY0b.xml; terminal node: '${T0B:-none}' (${T0BSRC:-no sidecar}); typed in ${TV_ATTEMPT} attempt(s)"
+else
+  resn PTY0b "the first command typed right after the terminal opens runs" "the command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}; nothing was submitted, so this says nothing about the terminal (screen PTY0b.png; dump PTY0b.xml; terminal node: '${T0B:-none}')"
+fi
 line "true"; sleep 1
 # PTY1: is it a tty at all
-rmf pty1.txt; line "tty > /sdcard/Download/pty1.txt"; sleep 2
-T=$(rd pty1.txt); res PTY1 "the local terminal is a tty ('${T:-nothing}')" $(echo "$T" | grep -q '/dev/' && echo 1 || echo 0) "dev-pty1.txt dev-pty1.txt.read.txt"
+rmf pty1.txt
+if vline "tty > /sdcard/Download/pty1.txt"; then sleep 2
+  T=$(rd pty1.txt); res PTY1 "the local terminal is a tty ('${T:-nothing}')" $(echo "$T" | grep -q '/dev/' && echo 1 || echo 0) "dev-pty1.txt dev-pty1.txt.read.txt; typed in ${TV_ATTEMPT} attempt(s)"
+else resn PTY1 "the local terminal is a tty" "the command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+fi
 
 # PTY2: a real window size, which only a PTY reports
-rmf pty2.txt; line "stty size > /sdcard/Download/pty2.txt"; sleep 2
-SZ=$(rd pty2.txt); ROWS=$(echo "$SZ" | awk '{print $1}')
-res PTY2 "the terminal has a real window size (stty size: '${SZ:-nothing}')" $([ -n "$ROWS" ] && [ "$ROWS" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "dev-pty2.txt dev-pty2.txt.read.txt"
+rmf pty2.txt
+if vline "stty size > /sdcard/Download/pty2.txt"; then sleep 2
+  SZ=$(rd pty2.txt); ROWS=$(echo "$SZ" | awk '{print $1}')
+  res PTY2 "the terminal has a real window size (stty size: '${SZ:-nothing}')" $([ -n "$ROWS" ] && [ "$ROWS" -gt 0 ] 2>/dev/null && echo 1 || echo 0) "dev-pty2.txt dev-pty2.txt.read.txt; typed in ${TV_ATTEMPT} attempt(s)"
+else resn PTY2 "the terminal has a real window size" "the command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+fi
 
 # PTY3: arithmetic and redirection (GT5)
-rmf pty3.txt; line 'echo $((20+22)) > /sdcard/Download/pty3.txt'; sleep 2
-A=$(rd pty3.txt); res GT5 "arithmetic and redirection: echo \$((20+22)) gives '${A:-nothing}' (expect 42)" $([ "$A" = 42 ] && echo 1 || echo 0) "dev-pty3.txt dev-pty3.txt.read.txt"
+rmf pty3.txt
+if vline 'echo $((20+22)) > /sdcard/Download/pty3.txt'; then sleep 2
+  A=$(rd pty3.txt); res GT5 "arithmetic and redirection: echo \$((20+22)) gives '${A:-nothing}' (expect 42)" $([ "$A" = 42 ] && echo 1 || echo 0) "dev-pty3.txt dev-pty3.txt.read.txt; typed in ${TV_ATTEMPT} attempt(s)"
+else resn GT5 "arithmetic and redirection" "the command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+fi
 
 # PTY4: ls and a pipeline (HF4)
-rmf pty4.txt; line 'ls /system | wc -l > /sdcard/Download/pty4.txt'; sleep 3
-L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system' piped to 'wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "dev-pty4.txt dev-pty4.txt.read.txt"
+rmf pty4.txt
+if vline 'ls /system | wc -l > /sdcard/Download/pty4.txt'; then sleep 3
+  L=$(rd pty4.txt | tr -d ' '); res HF4 "ls and a pipe: 'ls /system' piped to 'wc -l' gives '${L:-nothing}' (expect >= 10)" $([ -n "$L" ] && [ "$L" -ge 10 ] 2>/dev/null && echo 1 || echo 0) "dev-pty4.txt dev-pty4.txt.read.txt; typed in ${TV_ATTEMPT} attempt(s)"
+else resn HF4 "ls and a pipe" "the command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+fi
 
 # PTY5: environment variables
-rmf pty5.txt; line 'echo $HOME > /sdcard/Download/pty5.txt'; sleep 2
-HM=$(rd pty5.txt); res PTY5 "the shell has an environment ('\$HOME' = '${HM:-nothing}')" $([ -n "$HM" ] && echo 1 || echo 0) "dev-pty5.txt dev-pty5.txt.read.txt"
+rmf pty5.txt
+if vline 'echo $HOME > /sdcard/Download/pty5.txt'; then sleep 2
+  HM=$(rd pty5.txt); res PTY5 "the shell has an environment ('\$HOME' = '${HM:-nothing}')" $([ -n "$HM" ] && echo 1 || echo 0) "dev-pty5.txt dev-pty5.txt.read.txt; typed in ${TV_ATTEMPT} attempt(s)"
+else resn PTY5 "the shell has an environment" "the command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+fi
 
 # PTY6: Ctrl+C interrupts a running command (needs a real signal path)
-rmf pty6.txt; line "sleep 30"; sleep 2; ctrl c; sleep 1
-line 'echo INT_OK > /sdcard/Download/pty6.txt'; sleep 3
-I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again ('${I:-nothing}')" $([ "$I" = INT_OK ] && echo 1 || echo 0) "dev-pty6.txt dev-pty6.txt.read.txt"
+# THE INTERRUPT IS A STATE, NOT A TYPED LINE, SO IT IS READ AS ONE. sleep 30 is verified like any other line; Ctrl+C is a
+# keyevent with nothing to read back; what the row can prove is that the shell came back to a bare prompt - without that,
+# the marker command would be typed into a shell that is still sleeping and the row would blame the interrupt for a
+# dropped keystroke.
+rmf pty6.txt
+if vline "sleep 30"; then
+  sleep 2; ctrl c
+  if idle_wait pty6idle 10; then
+    if vline 'echo INT_OK > /sdcard/Download/pty6.txt'; then sleep 3
+      I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again ('${I:-nothing}')" $([ "$I" = INT_OK ] && echo 1 || echo 0) "dev-pty6.txt dev-pty6.txt.read.txt; prompt back within the 10 s bound; marker typed in ${TV_ATTEMPT} attempt(s)"
+    else resn PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again" "the marker command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+    fi
+  else resn PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again" "the shell never returned to a bare prompt within 10 s of Ctrl+C, so the interrupt cannot be told from a keystroke that never arrived (pty6idle.xml)"
+  fi
+else resn PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again" "the 'sleep 30' line never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+fi
 
 # HF5 used to sit here and is deleted rather than repaired in place. It grepped a uiautomator dump for
 # 'unknown'/'not found', and that dump has no terminal text in it at all - the terminal draws on a canvas - so the
@@ -168,10 +243,23 @@ I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers ag
 # so the row leaves the gate rather than lying in it: the gate loses a claim it never actually made.
 
 # PTY8: an interactive full-screen program (vi) renders and can write a file
-rmf pty8.txt; line "vi /sdcard/Download/pty8.txt"; sleep 4; shot PTY8-vi-open
-adb shell input keyevent ${K[i]}; sleep 1; txt "vi works"; sleep 1; adb shell input keyevent ${K[esc]}; sleep 1
-line ":wq"; sleep 3; V=$(rd pty8.txt)
-res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ -n "$V" ] && echo 1 || echo 0) "PTY8-vi-open.png dev-pty8.txt dev-pty8.txt.read.txt"
+# WHAT CAN BE VERIFIED AND WHAT CANNOT. The command that starts vi is typed into a normal input line, so it is verified
+# like any other. Once vi owns the screen there is no input line to read - the pane shows vi's own rendering - so the
+# insert and ':wq' are typed blind, and the row says so. What it CAN prove is that vi left: the shell is back at a bare
+# prompt. Without that, a dropped keystroke inside vi would look like a product that cannot save.
+rmf pty8.txt
+if vline "vi /sdcard/Download/pty8.txt"; then
+  sleep 4; shot PTY8-vi-open
+  adb shell input keyevent ${K[i]}; sleep 1; txt "vi works"; sleep 1; adb shell input keyevent ${K[esc]}; sleep 1
+  txt ":wq"; key enter; sleep 3
+  V=$(rd pty8.txt)
+  if idle_wait pty8idle 10; then
+    res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ -n "$V" ] && echo 1 || echo 0) "PTY8-vi-open.png dev-pty8.txt dev-pty8.txt.read.txt; vi was back at a bare prompt within 10 s of :wq; the insert and :wq are TYPED UNVERIFIED - there is no input line to read once a full-screen program owns the pane, so a dropped keystroke there would read as a product that cannot save"
+  else
+    resn PTY8 "vi opens, inserts and writes a file" "the shell was not back at a bare prompt within 10 s of ':wq', so vi either never exited or never started; the insert and :wq are typed blind, so this says nothing about the product's save path (pty8idle.xml; screen PTY8-vi-open.png)"
+  fi
+else resn PTY8 "vi opens, inserts and writes a file" "the 'vi /sdcard/Download/pty8.txt' line never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
+fi
 
 # PTY9: exit ends the session and the app stays alive
 line "exit"; sleep 3; shot PTY9-exit; texts t9 >/dev/null; dump t9b >/dev/null
