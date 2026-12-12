@@ -68,4 +68,7 @@ TARGETS = {
     'type_verified_selftest.sh':    ('lib/type_verified.inc.sh', 'the typing helper the caret rows adopt'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
+    # prepush's self_test is the derivation guard: the helper it calls most is missing(), the one that names a subject a
+    # pre-push pass would skip. Breaking it has to red the guard, or the guard is not reading the thing it claims.
+    'prepush.py':                   ('missing', 3),
 }
