@@ -33,6 +33,9 @@ def bash(cmd):
 
 # label, argv, options. expect_fail marks a check whose verdict is a non-zero exit (a sabotage run that must red).
 CHECKS = [
+    # THE PRE-PUSH PASS IS THE HOST'S OWN SET OR IT IS NOTHING. prepush.py derives its subjects from this registry, so
+    # a check added here is in the pre-push pass for free; its self-test proves the derivation cannot skip one.
+    ('pre-push derives its subjects from this registry', [PY, 'tools/qa/prepush.py', '--self-test'], {}),
     ('wf_lint', [PY, 'tools/qa/wf_lint.py'], {}),
     ('wf_lint self-test', [PY, 'tools/qa/wf_lint.py', '--self-test'], {}),
     ('exit_gate_lint', [PY, 'tools/qa/exit_gate_lint.py'], {}),
