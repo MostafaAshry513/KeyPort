@@ -35,6 +35,9 @@ TARGETS = {
     # The two helpers below are the ANR arm's and the cold-start split's: each self_test drives its filter (or its
     # arithmetic) through the function named here, so breaking that function has to red the fixture.
     'anr_stallwatch.py':            ('watch_file', 2),
+    # The window arithmetic is the helper this self_test drives: every case asks it which moment a stall belongs to and
+    # whether the leg's own hold is accounted for, so breaking window_report has to red the fixture.
+    'anr_window.py':                ('window_report', 2),
     'cold_start_split.py':          ('split', 11),
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
@@ -66,6 +69,7 @@ TARGETS = {
     'python_lsp_selftest.sh':       ('python_lsp_rows.sh', 'the LSP row predicates'),
     'r12_hover_selftest.sh':        ('r12_hover_pred.sh', 'the R12-HOVER verdict'),
     'type_verified_selftest.sh':    ('lib/type_verified.inc.sh', 'the typing helper the caret rows adopt'),
+    'pty_texts_selftest.sh':        ('lib/text_attrs.inc.sh', 'the node reader every pty row now reads the screen through'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
     'ready_clock_selftest.sh':      ('lib/ready.inc.sh', 'the clock every cold-start step is measured with'),
