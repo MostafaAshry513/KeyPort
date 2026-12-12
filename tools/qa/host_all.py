@@ -230,6 +230,7 @@ CHECKS = [
         'bash tools/qa/%s.sh' % t for t in [
             'rt_mc_status_selftest', 'sel_band_selftest', 'r12_hover_selftest', 'ux2_exits_selftest',
             'gitwrap_perf_selftest', 'doc_rows_check_selftest', 'python_lsp_selftest', 'debug_row_selftest',
+            'pty_texts_selftest',   # the dump reader reads content-desc, and the text-only read it replaced cannot
             'f13_grammar_selftest', 'ux2_menuscroll_selftest', 'bracket_selftest', 'f19_dumpfail_selftest',
             'env_precondition_selftest', 'gate_walk_selftest', 'menubar_seen_selftest',
             'qatouch_nocontrol_selftest', 'logcount_selftest', 'row_window_selftest'])), {}),
