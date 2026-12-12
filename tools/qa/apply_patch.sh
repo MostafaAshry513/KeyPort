@@ -196,12 +196,17 @@ fi
 #
 # The pass has to be as legible as the refusal: it prints the switch line and the declaration it found, not that it
 # looked. A check that only speaks when it fails leaves the next reader unable to tell "verified" from "not run".
-new_subjects=$(git status --porcelain | awk '$1=="??"{print $2}' | grep -E '^tools/qa/[A-Za-z0-9_./-]+(_selftest\.sh|\.py)$' || true)
+# git status can collapse a whole new directory to one record. Ask Git for actual files, not display paths.
+new_subject_paths=$(mktemp) || { rollback; exit 1; }
+if ! git ls-files --others --exclude-standard -z -- tools/qa > "$new_subject_paths"; then
+  rm -f "$new_subject_paths"; rollback
+  echo "apply_patch: REFUSED - cannot enumerate new QA subjects" >&2; exit 1
+fi
 missing=0
-for f in $new_subjects; do
+while IFS= read -r -d '' f; do
   case "$f" in
     *_selftest.sh)
-      hit=$(grep -nE 'SABOTAGE|VIOLATION' "$f" | head -1 || true)
+      hit=$(grep -nE 'SABOTAGE|VIOLATION' "$f" | grep -vE '^[0-9]+:[[:space:]]*#' | head -1 || true)
       if [ -z "$hit" ]; then
         echo "apply_patch: REFUSED - $f is a new self-test with no SABOTAGE switch: no case in it can be flipped, so its green would mean nothing" >&2
         missing=1
@@ -220,7 +225,12 @@ for f in $new_subjects; do
       fi
       ;;
   esac
-done
+done < "$new_subject_paths"
+if [ "$missing" != 0 ]; then
+  # Use the same literal paths on refusal, so a rejected addition does not survive rollback.
+  while IFS= read -r -d '' f; do rm -f -- "$f"; done < "$new_subject_paths"
+fi
+rm -f "$new_subject_paths"
 [ "$missing" = 0 ] || { rollback; echo "apply_patch: REFUSED - a new subject arrived without the two things every subject needs; rolled back to $base, nothing committed" >&2; exit 1; }
 
 # Every generated file is regenerated, whether or not the patch carried hunks for it: a patch that changes a
