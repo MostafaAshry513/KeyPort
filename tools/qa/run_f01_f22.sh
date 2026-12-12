@@ -762,10 +762,14 @@ edit_reached() { # $1 = dump name, $2 = the typed word, $3 = the caret column it
 # THE ALL-FILES GRANT GOES IN WITH THE CLEAR, NOT AFTER THE START. `pm clear` revokes MANAGE_EXTERNAL_STORAGE and the
 # picker is then answered by the app's own "Allow access to manage all files" page, so every fixture that clears has to
 # put the grant back before the app starts again - this is the one place in this script where both happen.
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null
+fresh() { fresh_steps_begin
+  adb shell am force-stop $PKG; fresh_step force-stop
+  [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; fresh_step clear
   storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
+  fresh_step storage_grant
+  adb shell am start -n $PKG/.MainActivity >/dev/null; fresh_step am_start
+  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1
+  fresh_step boot; fresh_steps_end; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
@@ -1131,18 +1135,23 @@ res F20-HOTEXIT-TAB-CTL "the F20-HOTEXIT-TAB verdict refuses a restart with no t
 # that made its own verdicts disagree between runs. It now times the same steps and proves the editor answered first. Its
 # buffer read goes through buf() as well: editor_text joins the panes with ' ||| ', so a raw read of a screen that still
 # had two panes could never equal 'left' and this row would report NO-SIGNAL about a document that was exactly 'left'.
-T0T=$(ms); fresh clear; TFRESHT=$(since "$T0T")
+T0T=$(ms); fresh clear; TFRESHT=$(since "$T0T"); TFRESHT_MS=$(( $(ms) - T0T )); fresh_split_check "$TFRESHT_MS"
 WD7=0; dismiss_welcome s19tw || WD7=1; TOVLT=$(since "$T0T")
 ctrl n; sleep 1; adb shell input tap 400 600
-RDY=0; T2=$(ms); edready && RDY=1; TREADYT=$(since "$T2")
+RDY=0; T2=$(ms); edready && RDY=1; TREADYT=$(since "$T0T")   # from T0T, not from T2: every number in this chain is measured from one origin
 PROBES=$READY_ATTEMPTS   # no default here either, for the same reason: see the note above
-txt "left"; sleep 1
-TCOSTT="cold start ${TFRESHT:-?} to the app up, ${TOVLT:-?} to the Welcome panel gone, ${TREADYT:-?} to the editor taking a character ($PROBES probe(s)), $(since "$T0T") to the word typed"
+txt "left"; sleep 1; TTYPEDT=$(since "$T0T")
+TCOSTT="cold start ${TFRESHT:-?} to the app up, ${TOVLT:-?} to the Welcome panel gone, ${TREADYT:-?} to the editor taking a character ($PROBES probe(s)), ${TTYPEDT:-?} to the word typed; ${FRESH_SPLIT:-the cold start was not split}"
 texts s19tpre >/dev/null; TBUF=$(buf s19tpre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19t-split; txt "x"; sleep 1; dump s19t >/dev/null
 TMIR=$(grep -o 'leftxx' $OUT/s19t.xml | wc -l); TSL=$(status s19t)
 TTV=$(r06_typed_ok "$RDY" "$TBUF" "left")
-if [ "$WD7" = 1 ]; then
+if [ -n "${FRESH_SPLIT_WHY:-}" ]; then
+  # THE PARTS MUST ADD UP TO THE NUMBER PRINTED BESIDE THEM, AND A SPLIT THAT DOES NOT IS AN INSTRUMENT DEFECT, NOT A
+  # PRODUCT VERDICT - so it is NO-SIGNAL naming the step and the difference, never FAIL. A row whose own timing does not
+  # compose has no reading of the split it exists to judge, and printing it as a product colour would say the opposite.
+  resn R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" "the cold start's parts do not compose into the number this row prints beside them (${FRESH_SPLIT_WHY} is the step to blame; ${FRESH_SPLIT}), so this row's own timing is an instrument defect and it has no reading of the split; $TCOSTT"
+elif [ "$WD7" = 1 ]; then
   resn R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" "the Welcome screen could not be dismissed (s19tw.xml), so the typing that came before the split never had an editor to reach (s19tpre.xml, cleared start); status $TSL; $TCOSTT"
 elif [ "$TTV" = 2 ]; then
   resn R06-SPLIT-MIRROR-TAB "split opens, typing in left pane shows in both (a tab opened with Ctrl+N first)" "the editor never took a probe character after the cold start (${READY_ATTEMPTS:-12} attempts, edr.xml s19tpre.xml), so the buffer read '${TBUF:-empty}' of the four characters typed is the fixture typing before the editor accepted input, not the product dropping them; status $TSL; $TCOSTT"

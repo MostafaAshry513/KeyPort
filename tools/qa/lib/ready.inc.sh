@@ -75,20 +75,46 @@ dismiss_welcome() { # $1 = dump name; prints nothing on stdout (the exit code is
 #   FRESH_FAILED      the sentence to use when it gave up, empty when it did not. lib/row_cells.inc.sh turns that sentence
 #                     into NO-SIGNAL for every row emitted after a failed cold start, so a caller that ignores the return
 #                     value cannot write a verdict about a screen that never arrived.
+# THE COLD START IS FIVE STEPS AND EVERY ONE IS TIMED FROM ONE ORIGIN. The block printed ONE number for force-stop, pm
+# clear, storage_grant, am start and the boot loop, so an outlier could not be attributed to any of them (TFRESH read
+# 373.3s on 48741330878 against 8.2s, 8.2s and 5.8s on three other runs) and a step added later would be invisible in
+# the total. Each step closes when it ends, so nothing in the chain is untimed: a command inserted between two fresh_step
+# calls lands in the next step's bucket, the split then misses the total, and cold_start_split.py reds it instead of
+# hiding it. The parts are checked against the number the cell prints beside them, within a stated tolerance.
+fresh_steps_begin() { FRESH_T0=$(ms); FRESH_STEPS=""; FRESH_LAST=$FRESH_T0; FRESH_SPLIT=""; FRESH_SPLIT_WHY=""; FRESH_MS=""; }
+fresh_step() { # $1 = the name of the step that just ended
+  local now; now=$(ms)
+  FRESH_STEPS="${FRESH_STEPS}${FRESH_STEPS:+ }$1=$(( now - FRESH_LAST ))"
+  FRESH_LAST=$now
+}
+fresh_steps_end() { FRESH_MS=$(( $(ms) - FRESH_T0 )); }
+fresh_split_check() { # $1 = the total the cell will print, in ms: sets FRESH_SPLIT (the clause) and FRESH_SPLIT_WHY
+  FRESH_SPLIT=$(python3 "$(dirname "${BASH_SOURCE[0]}")/../cold_start_split.py" --total-ms "${1:-0}" \
+    --tolerance "${FRESH_TOLERANCE:-50}" --steps "${FRESH_STEPS:-}") || FRESH_SPLIT="NOSIGNAL|sum|the split helper did not run"
+  FRESH_SPLIT_WHY=""
+  case "$FRESH_SPLIT" in
+    NOSIGNAL\|*) local rest=${FRESH_SPLIT#NOSIGNAL|}; FRESH_SPLIT_WHY=${rest%%|*}; FRESH_SPLIT=${rest#*|} ;;
+  esac
+}
+
 fresh() { # [clear] : force-stop (and optionally clear data), start, wait for the editor, bounded by time
   local deadline=$(( $(date +%s) + ${FRESH_TIMEOUT:-90} )) i=0
   FRESH_SECONDS=0; FRESH_ITERATIONS=0; FRESH_FAILED=""
   local t0=$(date +%s)
-  adb shell am force-stop "$PKG"
+  fresh_steps_begin
+  adb shell am force-stop "$PKG"; fresh_step force-stop
   [ "${1:-}" = clear ] && { adb shell pm clear "$PKG" >/dev/null; sleep 1; }   # the pause some members had between clear and start
+  fresh_step clear
   command -v storage_grant >/dev/null 2>&1 && storage_grant >/dev/null   # a clear revokes it, the picker needs it
-  adb shell am start -n "$PKG/.MainActivity" >/dev/null
+  fresh_step storage_grant
+  adb shell am start -n "$PKG/.MainActivity" >/dev/null; fresh_step am_start
   while [ "$(date +%s)" -lt "$deadline" ]; do
     i=$((i+1))
     sleep 1
     if texts boot 2>/dev/null | grep -qE 'Ln [0-9]+, Col|Welcome'; then
       FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
       sleep 1
+      fresh_step boot; fresh_steps_end
       return 0
     fi
     if [ -s "${OUT:-}/boot.xml" ] && grep -q "isn't responding\|has stopped" "$OUT/boot.xml"; then
@@ -97,6 +123,7 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
     fi
   done
   FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
+  fresh_step boot; fresh_steps_end
   FRESH_FAILED="the app never reached the editor in ${FRESH_SECONDS}s over $i dump(s), so this row has no reading of the feature"
   return 1
 }

@@ -276,6 +276,11 @@ CHECKS = [
     # on the same stall twice. A trigger that cannot go quiet is as useless as one that cannot fire.
     ('the stall trigger fires on the app own report and on nothing else', bash(
         'python3 tools/qa/anr_stallwatch.py --self-test'), {}),
+    # A BREAKDOWN THAT ONLY LOOKS DECOMPOSED IS THE CLASS THIS SUITE KEEPS REMOVING, so the cold-start split is checked
+    # against the number printed beside it: a missing step, a step with no time, a total below the sum and a difference
+    # one millisecond over the tolerance all have to read as they say, and the tolerance has to be in the clause.
+    ('the cold start parts compose into the total printed beside them', bash(
+        'python3 tools/qa/cold_start_split.py --self-test'), {}),
 ]
 
 
