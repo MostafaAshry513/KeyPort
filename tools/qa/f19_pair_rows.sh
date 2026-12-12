@@ -4,6 +4,12 @@
 # tab titles, status bar "Ln x, Col y") and logcat, and fails if the app died or logcat shows a crash.
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
+# THE COLD START IS THE LIBRARY'S NOW (kp-193). This file's copy was the canonical shape - one-second clear pause,
+# storage_grant absent because this file does not source lib/storage.inc.sh so the library's `command -v` guard skips it,
+# thirty dumps with the ANR dialog dismissed through tapt 'Wait|Close app|OK', a one-second settle - so the library is the
+# same steps plus the 'Welcome' panel accepted as ready and a clock bound instead of thirty dumps. The ANR pattern is
+# unchanged, so no row's verdict should differ; the wait is clock-bounded, so runtimes either side of this commit are not
+# comparable, and a row that changes is a finding.
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -68,9 +74,6 @@ resn() { # id feature evidence : PRECONDITION. The row ran and could not reach t
   local r=MANUAL a=yes; if ! alive; then a=no; if dump_last_ok; then r=FAIL; else a="unknown (pidof failed while the dump was failing)"; fi; fi; crashed && r=FAIL
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"
 }
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
