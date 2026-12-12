@@ -84,6 +84,25 @@ def closure_moved(entry_sources, tree_sources):
     return moved or ['not the same set']
 
 
+
+def run_closure_problem(e, script, ran_hash, commit):
+    """The problem with an entry's run-closure fields, or None. A pure function so both directions can be checked.
+
+    An entry that carries two closures has to state both: the hash of the closure the run executed, and a sentence
+    saying how the tree's closure differs from it. One without the other is a record a reader has to reconcile.
+    """
+    rs = str(e.get("run_sources_sha256") or "")
+    if not rs:
+        return None
+    if ran_hash is not None and ran_hash != rs:
+        return ("%s records run_sources_sha256 %s but the closure at run_commit %s hashes to %s: the closure it says "
+                "the run executed is not the one that ran" % (script, rs[:12], str(commit)[:12], ran_hash[:12]))
+    if not str(e.get("run_closure_delta") or "").strip():
+        return ("%s records run_sources_sha256 but no run_closure_delta: an entry that carries two closures must say "
+                "how they differ, in its own words, or a reader has to reconcile them" % script)
+    return None
+
+
 # WHAT IS COMPARED AGAINST WHAT. Two asymmetries were found here on 2026-12-12 - the script was checked against the
 # tree while its closure was checked only against the run, so a shared library could change under a member and no entry
 # went stale. The table below is the answer to "which way does each arrow point", and the self-test reds on a field that
@@ -931,6 +950,16 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
                                 "this row runs has changed since it passed, so re-pass it and record that run"
                                 % (s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
                                    ', '.join(moved) or 'not the same set'))
+        # TWO CLOSURES, BOTH STATED. An entry can legitimately certify a closure the tree has since widened - a helper
+        # joining the set a row runs - and the honest record is both facts side by side rather than one that describes
+        # neither: what the run executed (run_sources, checked against run_commit above) and what the tree now holds
+        # (sources, checked against HEAD above). run_closure_delta names the difference in the entry's own words.
+        rs = e.get("run_sources_sha256")
+        if rs:
+            ran_src = sources_at_commit(commit, s) if commit else None
+            why = run_closure_problem(e, s, sources_hash(ran_src) if ran_src is not None else None, commit)
+            if why:
+                problems.append(why)
         # THE PRODUCT THE ROW WAS MEASURED AGAINST. A row is a claim about the app, not only about the script: an entry
         # that records a product tree the run never had certifies bytes no device ran. When the commit is not in this
         # clone the run_commit problem above already says so, and there is nothing to compare against.
@@ -1074,6 +1103,20 @@ def self_test():
         print('  FAIL a closure that lost a member must be reported rather than passing quietly')
         return 1
     print('  ok   the tree-closure comparison: same is silent, a changed file is named, a missing file is not ignored')
+
+    # TWO CLOSURES, BOTH STATED, and both ways: a matching pair with a delta is silent, a hash that does not match the
+    # run is named, and a pair without a delta is refused rather than left for a reader to reconcile.
+    good_pair = {'run_sources_sha256': 'a' * 64, 'run_closure_delta': 'cold_start_split.py joined the closure'}
+    if run_closure_problem(good_pair, 'x.sh', 'a' * 64, 'c' * 40) is not None:
+        print('  FAIL a matching run closure with a delta must be silent')
+        return 1
+    if 'is not the one that ran' not in (run_closure_problem(good_pair, 'x.sh', 'b' * 64, 'c' * 40) or ''):
+        print('  FAIL a run closure that does not match run_commit must be named')
+        return 1
+    if 'no run_closure_delta' not in (run_closure_problem({'run_sources_sha256': 'a' * 64}, 'x.sh', 'a' * 64, 'c' * 40) or ''):
+        print('  FAIL an entry with two closures and no delta must be refused')
+        return 1
+    print('  ok   the two-closure rule: matching is silent, a mismatch is named, and a missing delta is refused')
     d = tempfile.mkdtemp(prefix="gate-entry-selftest-")
     wf = os.path.join(d, "wf.yml")
     with open(wf, "w", encoding="utf-8") as f:
