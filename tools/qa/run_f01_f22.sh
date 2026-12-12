@@ -496,7 +496,10 @@ PYB
 anr_induce_row() {
   local BUDGET=5000 HALF=2500 idle ctl lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
-  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w nolines="" fwline wnote mark0 bestnote fwseen=0
+  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w nolines="" fwline wnote mark0 bestnote idlefw=0
+  # FWOVER is "far over the bar" for the one case where the ceiling is not a number this row measured: the framework itself
+  # declared the app unresponsive while it was frozen. It is a constant so the cell never carries a bare magic number.
+  local FWOVER=99999 fwseen=0
   dump_last_consume; SAF_REASON=""; SAF12=""
   mark0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
   APID=$(anr_pid); APIDS=$(anr_pids "$mark0")
@@ -512,10 +515,17 @@ anr_induce_row() {
   # A framework line on an IDLE app is a finding of its own, not a floor: it says the app was already unresponsive before any load
   # was applied, so it is reported as such rather than being subtracted from anything.
   case "$idle" in
-    fw*) idle_ev="a framework 'Input dispatching timed out' line appeared on an app with no load on it: ${idle_ev}"; idle=none ;;
+    fw*) idle_ev="${idle_ev}"; idlefw=1; idle=none ;;
   esac
   if [ "$idle" = none ]; then
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the app logged no line for the key this row dispatches (key code 20, DPAD_DOWN) after the device reference $ref on pid(s) ${APIDS:-none}, so the instrument has no other end to measure to: $idle_ev; this row has no reading of the hang${UNNOTE}"
+    # THE FRAMEWORK LINE LEADS WHEN IT IS THERE. A cell whose first clause says "the app logged no line" and whose explanation
+    # comes second is the shape that cost us a night: a reader stops at the first clause. When the framework declared the app
+    # unresponsive, that is the headline and the missing app line is the consequence.
+    if [ "$idlefw" = 1 ]; then
+      resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the framework raised its own 'Input dispatching timed out' line on an app with no load on it at all, before any rung ran: $idle_ev. The app's own line for key code 20 never came, so there is no wait to report - and the framework line is not a wait this row measured, it is the framework's own verdict; this row has no reading of the hang${UNNOTE}"
+    else
+      resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "the app logged no line for the key this row dispatches (key code 20, DPAD_DOWN) after the device reference $ref on pid(s) ${APIDS:-none}, so the instrument has no other end to measure to: $idle_ev; this row has no reading of the hang${UNNOTE}"
+    fi
     return
   fi
   # THE CONTROL, AND IT CAN FAIL: a frozen app cannot log the key until SIGCONT, so its own line must read at or over the bar.
@@ -524,7 +534,7 @@ anr_induce_row() {
   # THE FRAMEWORK LINE WHILE FROZEN IS THE STRONGEST CEILING THERE IS: the framework itself declared the app unresponsive, so the
   # instrument cannot be blind to a freeze. It is counted as far over the bar rather than parsed as a number.
   case "$ctl" in
-    fw*) ctl_ev="the framework declared the app unresponsive while it was frozen: ${ctl_ev}"; ctl=99999 ;;
+    fw*) ctl_ev="the framework declared the app unresponsive while it was frozen: ${ctl_ev}"; ctl=$FWOVER ;;
   esac
   rs=$(anr_resume)
   case "$rs" in
