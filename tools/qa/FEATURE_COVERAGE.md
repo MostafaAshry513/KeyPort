@@ -40,8 +40,8 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - ACCEPT-FILE-FOO-DOT: accept_rows.sh:270, accept_rows.sh:272
 - ACCEPT-Z: accept_rows.sh:189
 - ACCEPT-ZZ: accept_rows.sh:217
-- AF-FIRSTOPEN: r03_tab_rows.sh:149
-- AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:195
+- AF-FIRSTOPEN: r03_tab_rows.sh:150
+- AF-FIRSTOPEN-EXPLAIN: r03_tab_rows.sh:196
 - AR-BACKSPACE-LAND: arabic_ime_rows.sh:160
 - AR-SOFTKEY-HAND: arabic_ime_rows.sh:170
 - E1: NO DECLARATION
@@ -109,9 +109,9 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - HF2: qa_touch.sh:544
 - HF3: qa_touch.sh:546
 - IM-OVERLAY: ime_overlay_rows.sh:76, ime_overlay_rows.sh:80, ime_overlay_rows.sh:81, ime_overlay_rows.sh:108, ime_overlay_rows.sh:115, ime_overlay_rows.sh:118, ime_overlay_rows.sh:125
-- L3: landscape_rows.sh:174
-- L4: landscape_rows.sh:183
-- L6: landscape_rows.sh:198
+- L3: landscape_rows.sh:171
+- L4: landscape_rows.sh:180
+- L6: landscape_rows.sh:195
 - R01-SAF-12MB: run_f01_f22.sh:1558
 - R01-SAF-12MB-TEXT: run_f01_f22.sh:1564, run_f01_f22.sh:1566
 - R01-SAF-2MB: run_f01_f22.sh:1538
