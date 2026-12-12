@@ -138,6 +138,43 @@ ck "a second table naming an undeclared id changes nothing: rows direction" 0 "$
 ck "the unrelated table's cell was not read as an id" 1 "$(named NOTAROW)"
 
 
+# fixtures 17-20: THE GUARD CELL SAYS WHAT THE ROW ACTUALLY READ, and the case that matters is the one where the
+# two disagree. doc_rows_check.py assigns a row the nearest ${NAME:-0} within 25 lines - a fact about the file's
+# layout - and labels it (proximity) when the row's own body does not read that name. A label nothing tests is the
+# mechanism grading itself, so each answer here is asserted on a fixture whose answer is known.
+idx() { # dir -> 0 when an index was written; the cell for an id is printed by cell()
+  python3 "$TOOL" --doc "$1/doc.md" --scripts "$1" --emit-index "$OUT/idx.md" > "$OUT/idx.txt" 2>&1; echo $?
+}
+cell() { # id -> that row's Guard cell from the index just written, empty when the row is not in it
+  sed -n "s/^| $1 |[^|]*|[^|]*|[^|]*|[^|]*|\(.*\)|$/\1/p" "$OUT/idx.md" 2>/dev/null | sed 's/^ *//;s/ *$//'
+}
+d=$OUT/guard-derived; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | GDROW |\n' > "$d/doc.md"
+printf '%s\n' 'GDR=${GDR:-0}' 'res GDROW "d" $([ "$GDR" = 1 ] && echo 1 || echo 0) "e"' > "$d/rows.sh"
+ck "guard the row reads on its own line: an index is written" 0 "$(idx "$d")"
+ck "guard the row reads on its own line: named, and not marked proximity" GDR "$(cell GDROW)"
+
+d=$OUT/guard-disagree; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | GXROW |\n' > "$d/doc.md"
+# REAL is what the verdict reads; DECOY is nearer the row, so the 25-line rule picks DECOY and the two disagree.
+printf '%s\n' 'REAL=${REAL:-0}' 'DECOY=${DECOY:-0}' 'res GXROW "d" $([ "$REAL" = 1 ] && echo 1 || echo 0) "e"' > "$d/rows.sh"
+ck "the two disagree: an index is written" 0 "$(idx "$d")"
+ck "the two disagree: the cell names the assigned guard AND the one the row reads" \
+   'DECOY (proximity; the row reads REAL)' "$(cell GXROW)"
+
+d=$OUT/guard-none; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | GNROW |\n' > "$d/doc.md"
+printf '%s\n' 'GNR=${GNR:-0}' 'OK=1' 'res GNROW "d" $OK "e"' > "$d/rows.sh"
+idx "$d" >/dev/null
+ck "the row reads no default at all: the bare mark stays" 'GNR (proximity)' "$(cell GNROW)"
+
+d=$OUT/guard-helper; mkdir -p "$d"
+printf '| Feature | x | kbd | touch | sh | Checks |\n| --- | --- | --- | --- | --- | --- |\n| thing | a | y | - | - | GHROW |\n' > "$d/doc.md"
+printf '%s\n' 'gh_ok() { [ "${GHG:-0}" = 1 ]; }' 'GHG=${GHG:-0}' 'res GHROW "d" $(gh_ok; echo $?) "e"' > "$d/rows.sh"
+idx "$d" >/dev/null
+ck "a guard read only through a helper: still counted as read (the derived side keeps the helper half)" \
+   GHG "$(cell GHROW)"
+
 # fixtures 15-16: matrix_counts.py, the tool that replaces the hand-kept multipliers. Its whole value is going red
 # when the file and the scripts disagree, so both halves are asserted: a correct section passes, one changed digit
 # reds and names the row, and a matrix with no section at all reds rather than passing vacuously.

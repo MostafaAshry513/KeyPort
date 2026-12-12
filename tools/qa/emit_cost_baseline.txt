@@ -1,0 +1,4 @@
+# Accepted durations for the document emitters, one per line: name <TAB> seconds <TAB> rows.
+# Measured by tools/qa/emit_cost_check.py --accept on the machine that runs the host set.
+# emit_cost_check.py --check reds when an emitter exceeds its accepted duration by 3x.
+index emission	1.43	759
