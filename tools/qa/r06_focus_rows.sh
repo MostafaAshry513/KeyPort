@@ -16,6 +16,7 @@
 APK=$1; OUT=${2:-r06-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
@@ -82,8 +83,6 @@ res() { local r=PASS; [ "$3" = 1 ] || r=FAIL
 row() { if [ "${FOCUS_OFF:-0}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: focus does not move]" 0 "$4"; else res "$1-CTRL" "$2 [control build: focus does not move]" 1 "$4"; fi
   else res "$1" "$2" "$3" "$4"; fi; }
-fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 saf_open() { # name : the file is already in /sdcard/Download
   $ADB shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/$1 >/dev/null 2>&1; sleep 2
   $ADB shell am force-stop com.google.android.documentsui; ctrl o; sleep 4

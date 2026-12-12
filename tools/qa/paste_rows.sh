@@ -30,6 +30,14 @@
 APK=$1; OUT=${2:-paste-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+# THE COLD START IS THE LIBRARY'S NOW (kp-203), AND THREE THINGS CHANGED WITH IT. This file's own fresh() had no
+# storage_grant step (it never sourced lib/storage.inc.sh, and the library only calls the grant when the name exists,
+# so nothing is gained or lost here), no ANR dismissal (gained: a stalled dialog no longer eats the whole wait), and
+# accepted only the editor status line as readiness, where the library also accepts the Welcome panel. The wait is
+# bounded by the clock at FRESH_TIMEOUT (90s) instead of thirty one-second iterations, so a cold start that used to
+# give up at ~30s can now take up to 90s; the two NO-SIGNAL reasons below read FRESH_FAILED, which states the
+# seconds and the dump count actually spent, rather than the "30 s" they used to hard-code.
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -148,10 +156,6 @@ res() { # id feature ok evidence
 resn() { # id feature evidence : the row could not reach its subject; never a PASS, never a FAIL on the feature
   local r=MANUAL a=yes; alive || a=no
   echo "| $1 | $2 | $r | NO-SIGNAL: $3 (app alive at row end: $a) |" >> "$OUT/results.md"; echo "$1 $r NO-SIGNAL"; }
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  local i; for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && return 0; done
-  return 1; }
 
 # THE APK HAS TO BE ON THE DEVICE BEFORE THE ROW OPENS IT. A leg whose APK did not install has measured nothing, and the
 # row below would be reading the previous build's screen or no screen at all, so the failure is a row of its own here and
@@ -172,7 +176,7 @@ if [ "$INSTALLED" != 1 ]; then
 elif ! printf '%s' "$PKGPATH" | grep -q '^package:'; then
   ROWWHY="adb install returned success but the device does not carry $PKG (pm path answered '${PKGPATH:-nothing}'), so there was no app to open"
 elif ! fresh clear; then
-  ROWWHY="the app never reached an editor status line within 30 s of a cleared start (boot.xml), so no tab was ever opened"
+  ROWWHY="${FRESH_FAILED:-fresh clear never reached the editor}, so no tab was ever opened"
 fi
 if [ -n "$ROWWHY" ]; then
   resn F01-LASTTAB-PASTE "$F01P" "$ROWWHY"
@@ -246,7 +250,7 @@ ETOK="kpLeak9"
 if [ "$INSTALLED" != 1 ]; then
   resn F01-LASTTAB-EMPTY "$F01E" "adb install of '$APK' failed, so the package was never on the device and no tab was opened to close"
 elif ! fresh clear; then
-  resn F01-LASTTAB-EMPTY "$F01E" "the app never reached an editor status line within 30 s of a cleared start (boot.xml), so no tab was opened to close"
+  resn F01-LASTTAB-EMPTY "$F01E" "${FRESH_FAILED:-fresh clear never reached the editor}, so no tab was opened to close"
 else
   S02=$(close_all_tabs s02pre0)
   ctrl n; sleep 2; adb shell input tap 400 600; sleep 1; dump s02n >/dev/null
