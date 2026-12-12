@@ -248,7 +248,13 @@ texts mg4 >/dev/null; MG4=$(grep -o -m1 -E 'Ln [0-9]+' "$OUT/mg4.xml" | head -1 
 if [ "${FT2:-0}" -lt 1 ]; then
   resn GAP-FLING-MIDGLIDE "fl.py is not the active tab (tab nodes $FT2, expect 1+); setup failed, no verdict" 0 "ft-tab.xml"
 else
-  res GAP-FLING-MIDGLIDE "after Ctrl+Home and five Down presses (caret on Ln 6, the line the probe's jumps to offset 240 were logged with: 6 rows x 60 px - 2 top rows = 240; v10 had the caret on Ln 1 and passed on main) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (MG2, MG3 expect >= 40; MG1 is the tap 0.10 s into the glide, the view has barely left the top then, so it only needs >= 18; the snap signature is Ln 13-15); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; guard only: never red on main (a tap is not a drag), the assertion is GAP-FLING-DRAG" $(python3 -c "print(1 if min($MG1+22,$MG2,$MG3,$MG4)>=40 else 0)") "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
+  # THE VERDICT IS ONE NAMED VALUE, DECLARED WHERE THE ROW READS IT. It used to be a python3 -c inline in the third
+  # argument, so the nearest ${NAME:-0} above the res line was FT2 - the branch condition - and the index reported this
+  # row as hanging on FT2 while its verdict was computed from MG1..MG4. The row was right and the attribution was
+  # wrong; declaring MGOK here makes the cell name the number the row actually decides on, and keeps the two in one
+  # place. Its default is the guard the provenance reader looks for.
+  MGOK=$(python3 -c "print(1 if min($MG1+22,$MG2,$MG3,$MG4)>=40 else 0)"); MGOK=${MGOK:-0}
+  res GAP-FLING-MIDGLIDE "after Ctrl+Home and five Down presses (caret on Ln 6, the line the probe's jumps to offset 240 were logged with: 6 rows x 60 px - 2 top rows = 240; v10 had the caret on Ln 1 and passed on main) a swipe and then a tap 0.10 s, 0.20 s and 0.30 s later (inside the glide) must land on a line far from the top, as the view was scrolled thousands of px: Ln $MG1, $MG2, $MG3 (MG2, MG3 expect >= 40; MG1 is the tap 0.10 s into the glide, the view has barely left the top then, so it only needs >= 18; the snap signature is Ln 13-15); two swipes 0.2 s apart and a tap after rest: Ln $MG4 (expect >= 40). A snap back to the caret line at scroll offset 240 lands the tap near Ln 15, which is the report; guard only: never red on main (a tap is not a drag), the assertion is GAP-FLING-DRAG" "$MGOK" "mg1.xml mg2.xml mg3.xml mg4.xml gap-fling-midglide.png"
 fi
 
 # ---- GAP-FLING-DRAG: a slow drag after a fling must not snap the view back to the caret row ---------------
