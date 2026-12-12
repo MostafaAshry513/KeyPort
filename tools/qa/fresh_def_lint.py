@@ -18,6 +18,10 @@ WHAT IT REFUSES
      fresh() reds until the entry is deleted, so "converted" cannot be claimed without removing the debt.
   2. A source line for a lib whose comment - trailing, or the comment line immediately after it - names a helper that
      the file defines itself LATER in the file. That is a comment claiming something the file does not do.
+  3. A script that CALLS fresh() with no definition reachable from it - not its own, not one from a lib it sources, and
+     not one from a lib that lib sources. Rules 1 and 2 cannot see this one: a file with neither a definition nor an
+     include is green on both, and its fresh() calls are "fresh: command not found" the moment it runs. Eight members
+     of the kp-184..kp-197 conversion series were cut exactly that way, and the shrink looked landed for all eight.
 
   It does not judge whether a member's own res() is right. It judges whether the file says what it does.
 
@@ -35,7 +39,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = 'lib/ready.inc.sh'
 BASELINE = os.path.join(HERE, 'fresh_def_baseline.txt')
 DEF = re.compile(r'^\s*fresh\s*\(\)\s*\{')
+# A STUB IS NOT A COLD START. A host fixture that sources a rows script with no device stubs fresh() out - 
+# f19_dumpfail_selftest.sh writes `fresh() { :; }` into a generated harness - and that line is the opposite of the defect
+# this lint exists for: it cannot return a wrong 0 because it runs nothing. Counting it as debt would put a line in the
+# baseline that can never be deleted, and a list that cannot shrink is a list that becomes permanent.
+STUB = re.compile(r'^\s*fresh\s*\(\)\s*\{\s*:?\s*;?\s*\}\s*$')
 SRC = re.compile(r'^\.\s+.*?(lib/[\w.]+\.inc\.sh)"?(.*)$')
+# Any include, not only a lib/ one: a script can reach the cold start through another script's include (f19_pair_rows.sh
+# sources f19_pair.inc.sh), and a reachability check that follows only lib/ would call that unresolved.
+INC = re.compile(r'^\s*\.\s+.*?([\w./-]+\.(?:inc\.)?sh)')
+# A CALL IS A COMMAND, IN COMMAND POSITION: the start of a line, after a separator, after then/do/else/{ or at the start of
+# a command substitution. `grep -q fresh "$F"` is an argument, not a call, and a rule that cannot tell the difference
+# reds on prose and on a fixture's own assertions.
+CALL = re.compile(r'(?:^|;|&&|\|\||\bthen\b|\bdo\b|\belse\b|\{|\()\s*fresh(?:\s|$|;|\)|&&|\|\|)')
+QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 HELPER = re.compile(r'\b([a-z_][a-z0-9_]*)\(\)')
 NAMEDEF = re.compile(r'^\s*([a-z_][a-z0-9_]*)\s*\(\)\s*\{')
 
@@ -70,9 +87,56 @@ def defs(lines):
     return out
 
 
+def code_only(line):
+    """The line with quoted strings and a trailing comment removed.
+
+    A word is not a call. r03_tab_rows.sh says "opening a folder on a fresh install" inside a row's evidence string and
+    dump_selftest.sh greps for the word in a fixture's output; both were reported as call sites before this existed, and
+    a rule that reds on prose teaches people to rename the prose.
+    """
+    return QUOTED.sub('""', line).split(' #', 1)[0]
+
+
+def includes(lines):
+    """Paths this file sources, resolved relative to it. A path with a $ left in it is not followed."""
+    out = []
+    for line in lines:
+        m = INC.match(line)
+        if m:
+            out.append(m.group(1).lstrip('/'))
+    return out
+
+
+def reachable_fresh(p, cache, stack=()):
+    """True when fresh() is defined in p or in anything p sources, however deep."""
+    if p in cache:
+        return cache[p]
+    if p in stack or len(stack) > 6 or not os.path.exists(p):
+        return False
+    lines = read(p)
+    if any(DEF.match(l) or STUB.match(l) for l in lines):
+        cache[p] = True
+        return True
+    here = os.path.dirname(p)
+    got = any(reachable_fresh(os.path.normpath(os.path.join(here, inc)), cache, stack + (p,))
+              for inc in includes(lines))
+    cache[p] = got
+    return got
+
+
 def scan(root):
     """Return (violations, stale_baseline). A violation is a printable line."""
-    bad, seen = [], set()
+    bad, seen, cache = [], set(), {}
+    qa = os.path.join(root, 'tools/qa')
+    fragments = set()
+    for dirpath, dirnames, files in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in ('.git', 'build', '.gradle')]
+        for f in files:
+            if f.endswith('.sh'):
+                p = os.path.join(dirpath, f)
+                for inc in includes(read(p)):
+                    q = os.path.normpath(os.path.join(os.path.dirname(p), inc))
+                    fragments.add(os.path.relpath(q, qa))
     bl = os.path.join(root, 'tools/qa/fresh_def_baseline.txt')
     listed = baseline(bl) if os.path.exists(bl) else {}
     for dirpath, dirnames, files in os.walk(root):
@@ -86,12 +150,24 @@ def scan(root):
             if not lines:
                 continue
             d = defs(lines)
-            if 'fresh' in d and not rel.endswith(LIB):
+            stub = any(STUB.match(l) for l in lines)
+            if 'fresh' in d and not rel.endswith(LIB) and not stub:
                 if rel in listed:
                     seen.add(rel)
                 else:
                     bad.append('%s:%d: defines its own fresh() - lib/ready.inc.sh owns the cold start (kp-178); '
                                'either source it or add a named entry to fresh_def_baseline.txt' % (rel, d['fresh']))
+            # Rule 3: a call with nothing behind it. Its own definition or a stub counts, and so does anything the
+            # file reaches through an include - the question is only whether the name exists when the line runs.
+            if rel not in fragments and not reachable_fresh(p, cache):
+                for n, line in enumerate(lines, 1):
+                    if line.lstrip().startswith('#'):
+                        continue
+                    if CALL.search(code_only(line)):
+                        bad.append('%s:%d: calls fresh() but nothing in this file or in what it sources defines it - '
+                                   'that call is "fresh: command not found" at runtime; source %s'
+                                   % (rel, n, LIB))
+                        break
             for n, line in enumerate(lines, 1):
                 m = SRC.match(line)
                 if not m:
@@ -145,7 +221,7 @@ def self_test():
 
     lib = 'fresh() { return 0; }\n'
     # 1. a second definition, unlisted -> red
-    d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'fresh() { :; }\n'})
+    d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'fresh() { adb shell am force-stop x; }\n'})
     bad, _ = scan(d)
     cases.append(('a second fresh() reds', bool(bad) and 'defines its own fresh()' in bad[0]))
     # 2. the same, listed -> green, and the entry is kept (not stale)
@@ -172,6 +248,44 @@ def self_test():
         '. "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten(), res(), resm()\n')
     bad, _ = scan(d)
     cases.append(('a true comment is green', not bad))
+    # 7. a stub is not a cold start: a fixture's `fresh() { :; }` runs nothing, so it cannot return a wrong 0.
+    d = fixture({'lib/ready.inc.sh': lib, 'stub_rows.sh': 'fresh()       { :; }\n'})
+    bad, stale = scan(d)
+    cases.append(('a stub fresh() is not debt', not bad and not stale))
+    # 8. and a real definition beside it still reds, so the exemption cannot hide a copy.
+    d = fixture({'lib/ready.inc.sh': lib, 'stub_rows.sh': 'fresh() { :; }\n', 'real_rows.sh': 'fresh() { adb shell true; }\n'})
+    bad, _ = scan(d)
+    cases.append(('a stub does not hide a real copy beside it', len(bad) == 1 and 'real_rows.sh' in bad[0]))
+    # 9. a file that calls fresh() with neither a definition nor an include -> red. This is the shape eight converted
+    #    members were cut in, and rules 1 and 2 are both green on it.
+    d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'adb wait-for-device\nfresh clear; fresh\n'})
+    bad, _ = scan(d)
+    cases.append(('a call with no definition behind it reds', any('command not found' in b for b in bad)))
+    # 10. the same file with the include -> green.
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
+        '. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\nfresh clear; fresh\n')
+    bad, _ = scan(d)
+    cases.append(('the include behind the call is green', not bad))
+    # 11. reaching it through another include still counts, and a comment that mentions fresh() is not a call.
+    d = fixture({'lib/ready.inc.sh': lib, 'mid.inc.sh': '. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\n',
+                 'm_rows.sh': '. "$(cd "$(dirname "$0")" && pwd)/mid.inc.sh"\n# fresh is defined in the lib\nfresh\n'})
+    bad, _ = scan(d)
+    cases.append(('a transitive include is reachable, and a comment is not a call', not bad))
+    # 12. the same failure one level down: the include is there, but the include does not resolve, so the lib is never
+    #     reached. A resolver that only looked at the parent's own source lines would call this green.
+    d = fixture({'lib/ready.inc.sh': lib,
+                 'm_rows.sh': '. "$(cd "$(dirname "$0")" && pwd)/mid.inc.sh"\nfresh\n'})
+    bad, _ = scan(d)
+    cases.append(('an include that does not resolve is still a red', any('command not found' in b for b in bad)))
+    # 13. a word is not a call: prose and a grep pattern are not call sites.
+    d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'echo "a folder on a fresh install"\ngrep -q fresh "$F"\n'})
+    bad, _ = scan(d)
+    cases.append(('prose and a grep pattern are not calls', not bad))
+    # 14. a fragment sourced by a parent is judged with its parent, not on its own.
+    d = fixture({'lib/ready.inc.sh': lib, 'frag.inc.sh': 'fresh\n',
+                 'm_rows.sh': '. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\n. "$(cd "$(dirname "$0")" && pwd)/frag.inc.sh"\n'})
+    bad, _ = scan(d)
+    cases.append(('a sourced fragment is not judged alone', not bad))
 
     failed = 0
     for name, ok in cases:
