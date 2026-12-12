@@ -1181,6 +1181,10 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
         // cannot tell "the action never ran" from "this build has no instrumentation", and those are different
         // answers: the first is a product finding, the second is a stale APK.
         if (lspLogEnabled) android.util.Log.i(LspOutcome.TAG, "channel=ready")
+        // Says once that this build writes the per-key line for every key. Without it a row that sees no line for a key
+        // cannot tell "the key never arrived" from "this build only logs the DPAD pair", and those are different answers:
+        // the first is a product finding, the second is a stale APK.
+        android.util.Log.i("KeyPort", "key-log=all")
         // One focus owner: Android view focus follows `focus`, and tapping a pane moves `focus` to it.
         FocusSync.install(window.decorView, { focus == Focus.EDITOR || focus == Focus.TERMINAL }) { t -> focus = if (t) Focus.TERMINAL else Focus.EDITOR }
         autosave = prefs.getBoolean("autosave", false)
@@ -1938,8 +1942,12 @@ private class PRow(val label: String, val stay: Boolean = false, val alt: (() ->
             KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT,
             KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> return super.dispatchKeyEvent(event)
         }
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || event.keyCode == KeyEvent.KEYCODE_DPAD_UP)
-            android.util.Log.i("KeyPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
+        // EVERY KEY, NOT JUST THE DPAD PAIR. The QA key-wait instrument measures the app's own handling of a key against the
+        // device clock, and it could only do that for KEYCODE_DPAD_DOWN and KEYCODE_DPAD_UP while this line was gated on them.
+        // The ANR that opened the arm was a TV_NETWORK(241) that this line could not see at all, so the row could not tell a
+        // key that never arrived from a key handled instantly. The format and the fields are unchanged - rows and the
+        // subtraction helper read them - and nothing is computed here beyond the template that was already built.
+        android.util.Log.i("KeyPort", "dpad-key code=${event.keyCode} action=${event.action} focus=$focus edFocus=${editor?.hasFocus()} primary=${editor === ed1}")
         bigViewer?.let { v ->
             v.handleKey(event)
             if (v.closeRequested) bigViewer = null
