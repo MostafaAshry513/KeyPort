@@ -135,14 +135,14 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R08-USER-BINDING: run_f01_f22.sh:2288
 - R09-REPLACE: run_f01_f22.sh:2268
 - R15-LAYOUT-LINE: tablet_rows.sh:139
-- R15a-VIEW-FILE: r15a_rows.sh:101
-- R15a-VIEW-TEXT: r15a_rows.sh:99
-- R16a-COLD-MEDIAN: r16_rows.sh:117
-- R16a-QUICKOPEN: r16_rows.sh:189
-- R16a-SOAK: r16_rows.sh:289
-- R16a-THEME-CYCLE: r16_rows.sh:260, r16_rows.sh:262
-- R16a-THEME-SURVIVE: r16_rows.sh:269, r16_rows.sh:271, r16_rows.sh:273, r16_rows.sh:275
-- R16a-TREE-5000: r16_rows.sh:161, r16_rows.sh:163
+- R15a-VIEW-FILE: r15a_rows.sh:98
+- R15a-VIEW-TEXT: r15a_rows.sh:96
+- R16a-COLD-MEDIAN: r16_rows.sh:114
+- R16a-QUICKOPEN: r16_rows.sh:186
+- R16a-SOAK: r16_rows.sh:286
+- R16a-THEME-CYCLE: r16_rows.sh:257, r16_rows.sh:259
+- R16a-THEME-SURVIVE: r16_rows.sh:266, r16_rows.sh:268, r16_rows.sh:270, r16_rows.sh:272
+- R16a-TREE-5000: r16_rows.sh:158, r16_rows.sh:160
 - TABS-NEW-IN-VIEW: run_f01_f22.sh:2363
 - TREE: run_f01_f22.sh:2330, run_f01_f22.sh:2360
 - TT5: qa_touch.sh:470

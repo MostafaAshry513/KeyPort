@@ -14,12 +14,17 @@
 fold_rows.sh 101 fresh
 maestro/run_maestro.sh 48 fresh
 python_lsp_rows.sh 313 fresh
-r11a_hunk_rows.sh 91 fresh
+# r12_rows.sh IS NOT A COLD START EITHER, and for a different reason than fold_rows: its fresh() also WRITES TWO ROWS.
+# After the wait it closes the Welcome tab through lib/welcome.sh, and on the first leg of a run it emits WELCOME-TAB and
+# BOOT - the two precondition rows the sweep is judged on - reading the status line out of boot.xml rather than out of the
+# loop variable, and exiting 2 when either precondition fails so the leg stops instead of blaming the feature.
+#
+# Converting it as it stands would delete the only place those two rows are written on a good run, and the population gate
+# would then red a job whose rows are all green. That is the same class of mistake as fold_rows' lost readiness signal, so
+# the entry stays with this note until someone decides whether row emission belongs in the library (it probably does not -
+# a library that writes rows is a library that cannot be sourced by a script with a different table) or whether r12 keeps
+# its cold start because its cold start is also its first two rows.
 r12_rows.sh 83 fresh
-r15a_rows.sh 48 fresh
-r16_rows.sh 50 fresh
-restore_enc_rows.sh 101 fresh
-split_rows.sh 68 fresh
 stack_restore_rows.sh 56 fresh
 term_chords_rows.sh 36 fresh
 term_probe_rows.sh 53 fresh
