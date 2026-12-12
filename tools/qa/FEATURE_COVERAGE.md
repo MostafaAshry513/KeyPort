@@ -51,27 +51,27 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - E5: NO DECLARATION
 - E6: NO DECLARATION
 - E7: NO DECLARATION
-- EF01: qa_features.sh:77
-- EF02: qa_features.sh:79
-- EF03: qa_features.sh:81
-- EF04: qa_features.sh:85
-- EF05: qa_features.sh:87
-- EF06: qa_features.sh:89
-- EF07: qa_features.sh:91
-- EF08: qa_features.sh:93
-- EF08u: qa_features.sh:95
-- EF09: qa_features.sh:189, qa_features.sh:191, qa_features.sh:193
-- EF10: qa_features.sh:198
-- EF11: qa_features.sh:200
-- EF12: qa_features.sh:203
-- EF13: qa_features.sh:205
-- EF14: qa_features.sh:207
-- EF15: qa_features.sh:209
-- EF16: qa_features.sh:211
-- EF17: qa_features.sh:213
-- EF18: qa_features.sh:215
-- EF19: qa_features.sh:218
-- EF20: qa_features.sh:220
+- EF01: qa_features.sh:74
+- EF02: qa_features.sh:76
+- EF03: qa_features.sh:78
+- EF04: qa_features.sh:82
+- EF05: qa_features.sh:84
+- EF06: qa_features.sh:86
+- EF07: qa_features.sh:88
+- EF08: qa_features.sh:90
+- EF08u: qa_features.sh:92
+- EF09: qa_features.sh:186, qa_features.sh:188, qa_features.sh:190
+- EF10: qa_features.sh:195
+- EF11: qa_features.sh:197
+- EF12: qa_features.sh:200
+- EF13: qa_features.sh:202
+- EF14: qa_features.sh:204
+- EF15: qa_features.sh:206
+- EF16: qa_features.sh:208
+- EF17: qa_features.sh:210
+- EF18: qa_features.sh:212
+- EF19: qa_features.sh:215
+- EF20: qa_features.sh:217
 - F03: run_f01_f22.sh:2259
 - F06-FOCUS: run_f01_f22.sh:964
 - F06-KEYGEN: run_f01_f22.sh:976
@@ -126,7 +126,7 @@ New in this pass: qa_features.sh (EF01-EF20, keyboard sweep), qa_touch.sh (TV, T
 - R04: run_f01_f22.sh:1620
 - R05-CLOSE: run_f01_f22.sh:1201
 - R05-SWITCH: run_f01_f22.sh:1197
-- R06-FOCUS: r06_focus_rows.sh:140, r06_focus_rows.sh:143
+- R06-FOCUS: r06_focus_rows.sh:139, r06_focus_rows.sh:142
 - R06-SPLIT-MIRROR: caret_rows.sh:834, caret_rows.sh:836, caret_rows.sh:838, caret_rows.sh:840, caret_rows.sh:842, caret_rows.sh:844, caret_rows.sh:846, caret_rows.sh:848
 - R06-TERMINAL: caret_rows.sh:1031, caret_rows.sh:1046, caret_rows.sh:1048, caret_rows.sh:1050
 - R06-TYPE-LEFT: caret_rows.sh:1177, caret_rows.sh:1179, caret_rows.sh:1181

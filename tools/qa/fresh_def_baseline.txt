@@ -13,15 +13,7 @@
 # the retry belong in the library for every member or only in this one.
 fold_rows.sh 101 fresh
 maestro/run_maestro.sh 48 fresh
-paste_rows.sh 151 fresh
-popup_themes.sh 50 fresh
-pty_resize_rows.sh 38 fresh
 python_lsp_rows.sh 313 fresh
-qa_features.sh 43 fresh
-qa_matrix.sh 70 fresh
-r04_rows.sh 61 fresh
-r05_copy_rows.sh 81 fresh
-r06_focus_rows.sh 85 fresh
 r11a_hunk_rows.sh 91 fresh
 r12_rows.sh 83 fresh
 r15a_rows.sh 48 fresh
