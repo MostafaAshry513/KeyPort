@@ -33,6 +33,9 @@ dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/type_verified.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/term_verified.inc.sh"
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 # resn: a row that cannot yet tell old code from new. Tallied with MANUAL, never PASS; evidence starts with NO-SIGNAL.
 # resn is resm under a second name: same verdict column (MANUAL unless the app died or crashed);
@@ -486,22 +489,47 @@ res GAP-FS-PALETTE "palette command 'Settings: Grant all-files access (read and 
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow; sleep 1
 fresh; ctrl j; sleep 5; hideime
 adb shell "run-as $PKG rm -f files/fs_ls files/fs_cat" 2>/dev/null
-line "ls $FSD > /data/data/$PKG/files/fs_ls 2>&1; cat $FSD/$FSF > /data/data/$PKG/files/fs_cat 2>&1"; sleep 3
-# The two captures ARE this row's evidence, so they are copied out here under stable names: the files under files/ are
-# emptied later in the run and the artifact kept nothing to diagnose a red with (gate 47810249365 named files/fs_ls and
-# files/fs_cat and both were empty). The message states the measured numbers and quotes what ls said, nothing else: the
-# old text asserted "both are 0" beside a cat that read the file.
-adb shell "run-as $PKG cat files/fs_ls" > "$OUT/fs_ls.txt" 2>&1 || true; adb shell "run-as $PKG cat files/fs_cat" > "$OUT/fs_cat.txt" 2>&1 || true
-FSLS=$(grep -c "$FSF" "$OUT/fs_ls.txt" || true); FSCAT=$(grep -c fsprobe-content "$OUT/fs_cat.txt" || true)
-FSLSH=$(tr '\n' ' ' < "$OUT/fs_ls.txt" | cut -c1-120)
-res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF (found $FSLS, expect 1) and cat reads its content (found $FSCAT, expect 1); ls said: '${FSLSH}'" $([ "${FSLS:-0}" = 1 ] && [ "${FSCAT:-0}" = 1 ] && echo 1 || echo 0) "fs_ls.txt fs_cat.txt"
+# SAME APK, DIFFERENT TEST RESULT. On build 48980478214 the gate 48981350234 listed and read the probe;
+# solo 48988210479 ran `s` instead of `ls` while cat successfully read it. That was a false storage FAIL.
+# The pane's echo is the control for EACH actual command. Verify before Enter, not with a second typed echo
+# that could arrive even while the command did not. Keep each line short enough for the terminal to show it.
+FS_INPUT_OK=1; FS_INPUT_NOTE=""; FSCAT=0
+for leg in ls cat; do
+  case "$leg" in
+    ls) FS_WANT="ls $FSD > /data/data/$PKG/files/fs_ls 2>&1" ;;
+    cat) FS_WANT="cat $FSD/$FSF > /data/data/$PKG/files/fs_cat 2>&1" ;;
+  esac
+  if vline "$FS_WANT"; then
+    sleep 3
+  else
+    FS_INPUT_OK=0; FS_INPUT_NOTE="sent '$FS_WANT'; terminal received '${TV_LAST:-<empty or unreadable>}' ($TV_WHY)"
+    ctrl c  # discard the unsubmitted partial command before the revoke path uses this terminal
+  fi
+  printf '%s sent=%s\nreceived=%s\nreason=%s\n' "$leg" "$FS_WANT" "$TV_LAST" "$TV_WHY" >> "$OUT/fs-read-input.txt"
+  [ ! -f "$OUT/tvterm.xml" ] || mv "$OUT/tvterm.xml" "$OUT/fs-read-$leg.xml"
+  [ "$FS_INPUT_OK" = 1 ] || break
+done
+if [ "$FS_INPUT_OK" = 1 ]; then
+  # The two captures ARE this row's evidence, so they are copied out here under stable names: the files under files/ are
+  # emptied later in the run and the artifact kept nothing to diagnose a red with (gate 47810249365 named files/fs_ls and
+  # files/fs_cat and both were empty). The message states the measured numbers and quotes what ls said, nothing else: the
+  # old text asserted "both are 0" beside a cat that read the file.
+  adb shell "run-as $PKG cat files/fs_ls" > "$OUT/fs_ls.txt" 2>&1 || true; adb shell "run-as $PKG cat files/fs_cat" > "$OUT/fs_cat.txt" 2>&1 || true
+  FSLS=$(grep -c "$FSF" "$OUT/fs_ls.txt" || true); FSCAT=$(grep -c fsprobe-content "$OUT/fs_cat.txt" || true)
+  FSLSH=$(tr '\n' ' ' < "$OUT/fs_ls.txt" | cut -c1-120)
+  res GAP-FS-READ "after all-files access is granted: ls in the project folder lists $FSF (found $FSLS, expect 1) and cat reads its content (found $FSCAT, expect 1); ls said: '${FSLSH}'" $([ "${FSLS:-0}" = 1 ] && [ "${FSCAT:-0}" = 1 ] && echo 1 || echo 0) "fs_ls.txt fs_cat.txt; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml"
+else
+  resn GAP-FS-READ "terminal input did not match; storage was not measured" 0 "$FS_INPUT_NOTE; fs-read-input.txt; fs-read-ls.xml fs-read-cat.xml when captured"
+fi
 # 3b BANNER-GRANTED: access granted and the folder open (READ above proves the folder is readable): the terminal shows no banner and no Allow link. Waits for the terminal header first so a missing node cannot pass by timing.
 FSBH=0; for k in 1 2 3 4 5 6; do texts fsb >/dev/null; FSBH=$(grep -o 'Terminal [0-9]/[0-9]' "$OUT/fsb.xml" | wc -l); [ "$FSBH" -ge 1 ] && break; sleep 1; done
 FSBN=$(grep -o 'Folders look empty\|read and write shared storage\|the terminal needs All files access (permission)\|Allow all files access' "$OUT/fsb.xml" | wc -l)
 FSBOK=$([ "$FSBH" -ge 1 ] && [ "$FSBN" = 0 ] && [ "$FSCAT" = 1 ] && echo 1 || echo 0)
 FSBD="access granted, project folder open and readable (cat $FSCAT, expect 1): the terminal header is up ($FSBH, expect 1+) and no all-files banner or Allow link shows (nodes $FSBN, expect 0)"
 # NO-CONTROL: green on the old APK 47361405797 too (it only showed the banner while access was missing), so it cannot tell old from new. Tallied MANUAL, never PASS; a failure is still FAIL.
-if [ "$FSBOK" = 1 ]; then resm GAP-FS-BANNER-GRANTED "$FSBD" 1 "NO-CONTROL: green on the old APK as well; fsb.xml"; else res GAP-FS-BANNER-GRANTED "$FSBD" 0 "fsb.xml"; fi
+if [ "$FS_INPUT_OK" != 1 ]; then
+  resn GAP-FS-BANNER-GRANTED "$FSBD" 0 "its readable-folder precondition was not measured; see GAP-FS-READ"
+elif [ "$FSBOK" = 1 ]; then resm GAP-FS-BANNER-GRANTED "$FSBD" 1 "NO-CONTROL: green on the old APK as well; fsb.xml"; else res GAP-FS-BANNER-GRANTED "$FSBD" 0 "fsb.xml"; fi
 # 5 REVOKE: take the grant away while the app is running: the shell loses access, and nothing crashes.
 # THE CONTROL IS IN THE SAME TYPED LINE AS THE READ, SEMICOLON-JOINED, because a second typed line can be lost to the
 # same focus loss that loses the first: a control on its own line cannot vouch for the line it is meant to guard. The
