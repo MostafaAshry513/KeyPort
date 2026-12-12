@@ -56,6 +56,41 @@ INVERT = {
 ORIGINAL = {v: k for k, v in INVERT.items()}
 
 
+# A MUTATION THAT OUTLIVES THE RUN IS A BROKEN LIBRARY IN THE WORKTREE. On 2026-12-12 a pre-push pass was killed at its
+# 115-second limit while this harness was walking the shell subjects; the parent died, the walk did not, and for two
+# minutes tools/qa/lib/type_verified.inc.sh held `-ge` where it should hold `-lt` while ready.inc.sh and anr.inc.sh were
+# being rewritten in turn. Nothing pushed - push_sha refuses a dirty tree - but that guard exists for a different reason
+# and only happened to cover this one: a commit taken in that window from a script instead of a hand would have shipped a
+# mutated library. So the restore is registered before the first write, and it fires on EXIT, SIGTERM, SIGINT and SIGHUP
+# alike. A restore that only fires on the happy path is not a restore.
+_INFLIGHT = {}
+
+
+def restore_inflight(*_a):
+    """Put every file this process has mutated back, whatever killed it."""
+    for path, body in list(_INFLIGHT.items()):
+        try:
+            with open(path, 'w') as f:
+                f.write(body)
+        except OSError:
+            pass
+        _INFLIGHT.pop(path, None)
+
+
+def install_traps():
+    import atexit
+    import signal
+    atexit.register(restore_inflight)
+    for name in ('SIGTERM', 'SIGINT', 'SIGHUP'):
+        sig = getattr(signal, name, None)
+        if sig is None:
+            continue
+        try:
+            signal.signal(sig, lambda s, f: (restore_inflight(), sys.exit(128 + s)))
+        except (ValueError, OSError):
+            pass
+
+
 def clean_leftovers(qa=None):
     """Delete the operator's own copies left behind by an interrupted pass, and say which.
 
@@ -469,6 +504,7 @@ def check_helper(kind, path):
     if not os.path.exists(target_path):
         return False, 'declares %s, which is not on the tree' % target, None
     original = open(target_path, errors='replace').read()
+    _INFLIGHT[target_path] = original
     try:
         # SHELL COMPARES WITH `=`, `-lt` AND `-gt` FAR MORE THAN WITH `==`. The flip set used to be ==/!=/-eq/-ne only,
         # so a helper written in the ordinary form could not be broken by this harness at all and its subject was reported
@@ -491,8 +527,10 @@ def check_helper(kind, path):
     finally:
         with open(target_path, 'w') as f:
             f.write(original)
+        _INFLIGHT.pop(target_path, None)
 
 def main(argv):
+    install_traps()
     left = clean_leftovers()
     if left:
         # SAID OUT LOUD, because a run that silently deletes files is the shape that hides a mistake. It is only ever the
