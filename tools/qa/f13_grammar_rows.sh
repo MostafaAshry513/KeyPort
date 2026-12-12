@@ -43,6 +43,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # COULD MOVE: a dialog left on screen used to be read as whatever came next, and the library dismisses it and restarts the
 # app. A row that changes across this commit is a question for a run, not for this comment.
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device

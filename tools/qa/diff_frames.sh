@@ -8,6 +8,7 @@ APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 # THE COLD START IS THE LIBRARY'S NOW (kp-190), AND THIS FILE'S SHAPE DIFFERED IN TWO WAYS. It waited by dumping through
 # its own dump/has helpers where the library waits on texts; and it accepted only the status bar, not the Welcome panel.
 # It had no storage_grant step, and it still has none: this file does not source lib/storage.inc.sh, so the library's
