@@ -9,6 +9,7 @@ adb wait-for-device; adb root; adb wait-for-device
 # The source starts logcat and defines helpers, then returns before its TS/Go setup.
 R12_HELPERS_ONLY=1 source "$(dirname "$0")/r12_rows.sh" "$APK" "$ROOT/setup"
 . "$(dirname "$0")/lib/count.inc.sh"   # a read that failed is not a 0: xml_count leaves the variable empty and names the dump
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
 trap 'flush_rows; kill "$LCPID" 2>/dev/null || true; if [ -f /home/qa/.local/bin/kotlin-language-server.disabled ]; then sudo mv /home/qa/.local/bin/kotlin-language-server.disabled /home/qa/.local/bin/kotlin-language-server; fi' EXIT
 adb install -r -t "$APK" > "$ROOT/install.log" 2>&1 || exit 2
 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$setting" 0; done
