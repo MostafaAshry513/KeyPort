@@ -2673,6 +2673,14 @@ for k, v in (('WATCH_SECS', g('watched_s')), ('WATCH_LINES', g('lines')), ('WATC
     print("%s='%s'" % (k, v))
 PYE
 }
+anr_key_seen() { # $1 = this leg's logcat line mark: "<count> <pid of the last key line>"
+  # THE FREEZE PID COMES FROM THE APP'S OWN LINE, NOT FROM pidof. In 48929757936 the legs froze the pid pidof returned while
+  # the app's frame loop was still warming, so a 3000ms hold reported 72 frames and a 4000ms hold 67 - while the one leg
+  # that froze a process already handling keys reported 240 frames, about 4008ms, which is the hold to 8ms. A pid resolved
+  # from the line that proves the app is taking input cannot be stale, and the count is the precondition.
+  tail -n +"$(( ${1:-0} + 1 ))" "$OUT/logcat-full.txt" 2>/dev/null \
+    | grep "KeyPort : dpad-key" | awk '{c++; p=$3} END{print c+0, p}'
+}
 anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze the app while it is drawing, watched
   # THE FREEZE HAS TO LAND ON A RUNNING FRAME LOOP. Run 48923376838 froze the app 0.6s into a cold start and the app
   # reported 58 frames - the ordinary startup stall, not the 3000ms it was held for - because at that moment its frame
@@ -2690,16 +2698,26 @@ anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze
   for i in $(seq 1 12); do sleep 1; texts boot 2>/dev/null | grep -qE 'Ln [0-9]+, Col' && break; done
   ( for i in $(seq 1 90); do adb shell input keyevent 20 >/dev/null 2>&1; sleep 0.1; done ) &
   B=$!
+  # WAIT UNTIL THE APP IS DEMONSTRABLY TAKING KEYS, THEN FREEZE THE PID THAT LOGGED THEM. A hold applied to an app whose
+  # frame loop is still warming reports the app's ordinary startup stall and not the length of the hold, which is what made
+  # legs 1 and 1-retry read 72 and 67 frames for 3000ms and 4000ms while leg 2 read 240 for 4000ms.
+  local n=0 lp="" k
+  for k in $(seq 1 24); do
+    read -r n lp <<< "$(anr_key_seen "$mark")"
+    [ "${n:-0}" -ge 5 ] && [ -n "$lp" ] && break
+    sleep 0.5
+  done
   sleep "$lead"
-  apid=$(anr_pid); APID=$apid
+  apid=$lp
+  APID=$apid
   if [ -z "$apid" ]; then
-    printf '%s: the app had no pid when the freeze was due, so this leg measured nothing\n' "$label" >> "$ARM/row.log"
+    printf '%s: the app logged %s key line(s) in 12s of a key burst, so its frame loop was never shown to be taking input and no freeze was applied - this leg measured nothing\n' "$label" "${n:-0}" >> "$ARM/row.log"
   else
     adb shell kill -STOP "$apid" >/dev/null 2>&1; srs=$?
     sleep $(( freeze / 1000 ))
     adb shell kill -CONT "$apid" >/dev/null 2>&1
-    printf '%s: froze pid %s for %sms with the editor up and a key burst running (kill -STOP exit %s), then resumed it\n' \
-      "$label" "$apid" "$freeze" "${srs:-?}" >> "$ARM/row.log"
+    printf '%s: the app had logged %s key line(s) before the freeze and pid %s is the one that logged them; froze it for %sms (kill -STOP exit %s), then resumed it\n' \
+      "$label" "${n:-0}" "$apid" "$freeze" "${srs:-?}" >> "$ARM/row.log"
   fi
   sleep 2
   : > "$stopf"; wait "$W" 2>/dev/null || true; wait "$B" 2>/dev/null || true
