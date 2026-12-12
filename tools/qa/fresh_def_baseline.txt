@@ -25,9 +25,15 @@ python_lsp_rows.sh 313 fresh
 # a library that writes rows is a library that cannot be sourced by a script with a different table) or whether r12 keeps
 # its cold start because its cold start is also its first two rows.
 r12_rows.sh 83 fresh
-stack_restore_rows.sh 56 fresh
-term_chords_rows.sh 36 fresh
-term_probe_rows.sh 53 fresh
+# term_text_rows.sh IS NOT A MECHANICAL CONVERSION, and it is the one where the library is the worse copy. Its cold start
+# is gated on a CERTIFIED dump - `dump_to boot || continue`, with the file deleted before each attempt - because `texts
+# boot` reads whatever dump file is lying around: a failed dump then hands back the PREVIOUS screen, and if that screen was
+# the editor from before the restart the loop breaks at once. The file's own comment records that three rows (TXT-OPEN,
+# TXT0, TXT1) measured an app that had not finished booting because of exactly that.
+#
+# lib/ready.inc.sh's fresh() waits with `texts boot` - the read this file replaced. Converting it would put the stale read
+# back and reintroduce a defect that was already found and fixed here. So the entry stays until the library gates its own
+# wait on a certified dump; then this file converts in one line like the others, and every other member gains the same fix.
 term_text_rows.sh 202 fresh
 ts_rows.sh 60 fresh
 ts_settings_popup.sh 51 fresh
