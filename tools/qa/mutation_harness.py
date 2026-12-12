@@ -217,6 +217,33 @@ def check_python(path):
 
 
 COSMETICS = 'mutation_cosmetics.txt'
+HELPER_BASELINE = 'helper_targets_baseline.txt'
+
+
+def helper_debt():
+    """The helpers the harness knows it cannot break yet, by name, each one a subject that has not said what it looks at.
+
+    A NAME HERE IS A DEBT, NOT A PASS. The list may only shrink: an entry that starts flipping is a stale line and reds,
+    and a subject that cannot be broken and is not named here still reds. That is the difference between a known gap
+    with an owner and a silent one.
+    """
+    p = os.path.join(QA, HELPER_BASELINE)
+    if not os.path.exists(p):
+        return set()
+    out = set()
+    for line in open(p, errors='replace'):
+        line = line.split('#')[0].strip()
+        if line:
+            out.add(line.split()[0])
+    return out
+
+
+def debt_split(names, baseline):
+    """Split the subjects that could not be broken into named debt, stale baseline lines, and new findings."""
+    named = [n for n in names if n in baseline]
+    stale = sorted(set(baseline) - set(names))
+    new = [n for n in names if n not in baseline]
+    return named, stale, new
 
 
 def reviewed_cosmetics(path):
@@ -289,6 +316,15 @@ if __name__ == '__main__':
             f.write(cands[0][2])
         rc2, _ = run([PY, os.path.join(tmp, 'mut.py')])
         cases.append((rc2 != 0, 'the flipped copy exits non-zero (rc %d)' % rc2))
+
+    # The debt list is a ratchet. Three facts, and each one can go red on its own: a named subject is carried, a
+    # baseline line that no longer matches is stale, and an unnamed subject that cannot be broken is a new finding.
+    named, stale, new = debt_split(['a.sh', 'b.sh'], {'a.sh', 'c.sh'})
+    cases.append((named == ['a.sh'], 'a named subject is carried, not silently dropped (%r)' % (named,)))
+    cases.append((stale == ['c.sh'], 'a baseline line with no subject is stale (%r)' % (stale,)))
+    cases.append((new == ['b.sh'], 'an unnamed subject that cannot be broken is still a finding (%r)' % (new,)))
+    cases.append((debt_split([], {'a.sh'})[1] == ['a.sh'],
+                  'an empty tree leaves every baseline line stale, so the list cannot outlive its subjects'))
 
     dead = subject('dead.py', '''import sys
 def self_test():
@@ -431,7 +467,11 @@ def main(argv):
         if not subs:
             print('no subject named %r' % want, file=sys.stderr)
             return 2
+    filtered = ('--only' in argv) or ('--kind' in argv)
     bad = 0
+    debt = helper_debt() if helper_mode else set()
+    unbroken = []
+    flipped_names = []
     for kind, path in subs:
         name = os.path.basename(path)
         if helper_mode:
@@ -439,13 +479,36 @@ def main(argv):
         else:
             ok, why, case = check_python(path) if kind == 'python' else check_shell(path)
         if ok:
+            flipped_names.append(name)
             print('  flipped  %-34s %s' % (name, case))
         else:
-            bad += 1
+            unbroken.append(name)
+            if not helper_mode:
+                bad += 1
             print('  NO FLIP  %-34s %s' % (name, why))
-    what = 'helper(s) broken' if helper_mode else 'flipped'
-    print('mutation harness: %d subject(s), %d %s, %d could not be made to fail'
-          % (len(subs), len(subs) - bad, what, bad))
+    if helper_mode:
+        # A baseline entry that now flips, or one that names nothing on the tree, is a stale line and reds. The debt
+        # list is a ratchet: it can shrink and never grow, so a new helper that declares no target still reds here.
+        stale_flip = sorted(set(flipped_names) & debt)
+        if not filtered:
+            named, stale_gone, _new = debt_split(unbroken, debt)
+            stale = sorted(set(stale_flip) | set(stale_gone))
+        else:
+            named = [n for n in unbroken if n in debt]
+            stale = stale_flip
+        for n in stale:
+            bad += 1
+            print('  STALE    %-34s named in %s but it %s; delete the entry'
+                  % (n, HELPER_BASELINE, 'flips now' if n in flipped_names else 'is not on the tree'))
+        new = [n for n in unbroken if n not in debt]
+        bad += len(new) + len(stale)
+        if named:
+            print('  named    %d subject(s) carried in %s, which may only shrink' % (len(named), HELPER_BASELINE))
+        print('mutation harness: %d subject(s), %d flipped, %d named in %s (may only shrink), %d new, %d stale'
+              % (len(subs), len(flipped_names), len(named), HELPER_BASELINE, len(new), len(stale)))
+        return 1 if bad else 0
+    print('mutation harness: %d subject(s), %d flipped, %d could not be made to fail'
+          % (len(subs), len(flipped_names), len(unbroken)))
     return 1 if bad else 0
 
 
