@@ -6,16 +6,24 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830934827,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "22e9ce2f82d2a6ff5e82303c82022946b6107cea8a8d6e69c859440f1ccd4d25",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
      "blob": "a68c6b1d134c433239e9f95a59624c855878e6ee"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
+    {
+     "path": "tools/qa/gap_rows.sh",
+     "blob": "832bf74e7422ba22583b565fcc199c196d9df8bb"
     },
     {
      "path": "tools/qa/gate_walk.sh",
@@ -27,7 +35,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -54,13 +62,17 @@
      "blob": "d7b7ac74aba7da7da90ac5303ec5322e1a6f364a"
     },
     {
+     "path": "tools/qa/row_population_check.py",
+     "blob": "87a28604907b5f2b8f9812136dd209ac89aec88e"
+    },
+    {
      "path": "tools/qa/tablet_rows.sh",
      "blob": "6def95c59e3878081f4eac642b8134062315d43c"
     }
    ],
-   "sources_sha256": "225b54d740429b6fbc4ea01725c5019c0bda9324f3a7069a09f967236ad3de70",
+   "sources_sha256": "dc2e6fb8db77b73b8408a9c1e2bc30c1350560e7162e4ef9a94f6564c50b482c",
    "rows": {
-    "pass": 17,
+    "pass": 15,
     "manual": 11,
     "fail": 0,
     "no_signal": 0,
@@ -68,20 +80,26 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "dc2e6fb8db77b73b8408a9c1e2bc30c1350560e7162e4ef9a94f6564c50b482c",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 11-file closure by the checker of that morning; the same commit is 14 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, tools/qa/gap_rows.sh, tools/qa/row_population_check.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "gap_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48945355538,
-   "build_run": 48944834421,
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
    "date": "2026-12-12",
    "script_sha256": "058bdad8628074d43f4eb43747121e477b62eed3a0ed4fcc357bdf7a428652ff",
-   "run_commit": "76d2e6e45cd7eca00bd0c243fdb4ac1ae3b79406",
+   "run_commit": "d3014043",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
     {
      "path": "tools/qa/gap_rows.sh",
      "blob": "832bf74e7422ba22583b565fcc199c196d9df8bb"
@@ -92,7 +110,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "bd1c64917ded9264016a383c2ddd98039d4441de"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -103,7 +121,7 @@
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     }
    ],
-   "sources_sha256": "845da3184694dcceb41b80e3d7181fafd88f5d095aca5058e81da425271e2732",
+   "sources_sha256": "932414f7b4b057bac398599e63416e74c4b59e5485e23dea01607007190b41c2",
    "rows": {
     "pass": 24,
     "manual": 5,
@@ -117,23 +135,29 @@
     "precondition_ids": []
    },
    "review_by": "2026-12-18",
-   "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved. The ledger's own footer counts 6 MANUAL because it counts a NO-SIGNAL row as MANUAL: this entry's rows.manual is 5 with GAP-FS-REVOKE counted under no_signal, so the 6 and the 5 are the same run read two ways, not a disagreement between the artifact and the entry."
+   "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved. The ledger's own footer counts 6 MANUAL because it counts a NO-SIGNAL row as MANUAL: this entry's rows.manual is 5 with GAP-FS-REVOKE counted under no_signal, so the 6 and the 5 are the same run read two ways, not a disagreement between the artifact and the entry.",
+   "run_sources_sha256": "932414f7b4b057bac398599e63416e74c4b59e5485e23dea01607007190b41c2",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 5-file closure by the checker of that morning; the same commit is 6 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "bracket_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830945825,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "8a8cd3a0ed9af56f0f43f66a0b4d20014a45a6010e56e22478ebf7e69ed2df1c",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/bracket_rows.sh",
      "blob": "a68c6b1d134c433239e9f95a59624c855878e6ee"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -141,7 +165,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -156,7 +180,7 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "cf000aa5e225c93f76cff2b2f3e7676cf6443eb08195b48a6fd91d3e412e0519",
+   "sources_sha256": "ee571fbe6e4d4f2e6fc799e7a956706cca20209b727404390fc9d1a3f2664475",
    "rows": {
     "pass": 12,
     "manual": 2,
@@ -166,23 +190,29 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "ee571fbe6e4d4f2e6fc799e7a956706cca20209b727404390fc9d1a3f2664475",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "bar_clipboard_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830945825,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "65b86546f30daa2a35ef6600ac17891811c7dca551713fe0257b2aa6b526cd2d",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/bar_clipboard_rows.sh",
      "blob": "5c66c161e6fab78ce5da5fa82d7af7b9295ed89b"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -190,7 +220,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -205,7 +235,7 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "c783d0c3599dfef621f98479f2f468a7965b53a9478d3de36854a04df410e31b",
+   "sources_sha256": "2b9e78d26a00b3c5aa71e624c59f477c86bc3ca3d18b42224e6e5bbfa743cc9f",
    "rows": {
     "pass": 10,
     "manual": 1,
@@ -215,27 +245,33 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "2b9e78d26a00b3c5aa71e624c59f477c86bc3ca3d18b42224e6e5bbfa743cc9f",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "pal_rail_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830945825,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "b3f7af20b0c368615829e3726af2b5547d180055c08ad5af4983401cbc11386f",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
     {
      "path": "tools/qa/lib/anr.inc.sh",
      "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -250,7 +286,7 @@
      "blob": "79abe256e0abd04a8486e4a7f1e3e21b978dcd7b"
     }
    ],
-   "sources_sha256": "93deef240d5faa59e7e50d857b22b26fb7c54b7565f759652946aa1f5bacf1a5",
+   "sources_sha256": "5ff5963f1a62c444c30f83b577de4d7a5dcf6c706191d13a14add9379ca68062",
    "rows": {
     "pass": 3,
     "manual": 0,
@@ -260,20 +296,26 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "5ff5963f1a62c444c30f83b577de4d7a5dcf6c706191d13a14add9379ca68062",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 5-file closure by the checker of that morning; the same commit is 6 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "merged_flip_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830957031,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "d7ac2f00660b1e805c4cb22d8e02c93cfba45a7d7ba06d116fefb4a6837dd2ab",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
     {
      "path": "tools/qa/lib/anr.inc.sh",
      "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
@@ -284,7 +326,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -303,7 +345,7 @@
      "blob": "9f658533150df402e67894c83e524fe3c9543225"
     }
    ],
-   "sources_sha256": "78e7d582d683c51fdd5b0dd45cb994bd34211af0a5f445821651995c5964ee44",
+   "sources_sha256": "599cb082b71256432b3ec801f073f82894a60fd03c18a58ebaa9ba54ce2778ef",
    "rows": {
     "pass": 8,
     "manual": 1,
@@ -313,20 +355,26 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "599cb082b71256432b3ec801f073f82894a60fd03c18a58ebaa9ba54ce2778ef",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 7-file closure by the checker of that morning; the same commit is 8 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "completion_ime_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830957031,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "7073d6db8f85bb34421a7f3bc0080681ac1ea9a74b5641dfc6ba58197744e3da",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
     {
      "path": "tools/qa/completion_ime_rows.sh",
      "blob": "69e4f5eddd4246b178ba2d070d96e9b3200b5c2a"
@@ -337,7 +385,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -352,7 +400,7 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "194918946c901021c9198bb83e1183e231decc02940ae0a7dffa17ea14e0ec7f",
+   "sources_sha256": "ab8686588ad51ca2018bc2ec5b2f0d2a5fd8ea9a053f9e1584de2765d023a374",
    "rows": {
     "pass": 8,
     "manual": 2,
@@ -362,27 +410,33 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "ab8686588ad51ca2018bc2ec5b2f0d2a5fd8ea9a053f9e1584de2765d023a374",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "pty_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830934827,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "ee2cb1f0f18e557611a8278c102624f4dc999bda56c8700e2542080f2dd151a1",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
     {
      "path": "tools/qa/lib/anr.inc.sh",
      "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -397,7 +451,7 @@
      "blob": "d7b7ac74aba7da7da90ac5303ec5322e1a6f364a"
     }
    ],
-   "sources_sha256": "15940cbed4ef42fdf5b3ad950fed3529bf08204d41e38762ab015a4ebcc1a863",
+   "sources_sha256": "eaf06e7aafe4fd90e41bd5d7e70d785761709c5c18ea19c280cafef18ec4ccf2",
    "rows": {
     "pass": 16,
     "manual": 5,
@@ -408,23 +462,29 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change."
+   "note": "A failed transport read still reds the product row. These rows have no NO-SIGNAL branch, so a red PTY1, PTY2, GT5, HF4, PTY5, PTY6, PTY8, PTY11-REOPEN, PTY12-PALETTE or PTY12-GIT whose dev-<name>.txt.read.txt records a non-zero exit is not a product finding: it is a read that never arrived, and dev-<name>.txt says so in the first line. Making them NO-SIGNAL needs a declaration per row and would red the aggregate, which is a design change.",
+   "run_sources_sha256": "eaf06e7aafe4fd90e41bd5d7e70d785761709c5c18ea19c280cafef18ec4ccf2",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 5-file closure by the checker of that morning; the same commit is 6 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "arabic_ime_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830934827,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "39770b350dc5d7e394682586cf81046ba9ff9bcaec699e87420babc454268386",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/arabic_ime_rows.sh",
      "blob": "5a06dcdd4eb80fc66e1bc7055b4822a5ae5be523"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -432,7 +492,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -447,7 +507,7 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "7e15cccb5d41cd3f2d57bfd6b5aa5d643d46c08b24acec23268e913f188d77c0",
+   "sources_sha256": "9192689b7a79a4035ba952214e950546e1ef512f0f07295cea82d4f732172736",
    "rows": {
     "pass": 4,
     "manual": 2,
@@ -457,27 +517,33 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "9192689b7a79a4035ba952214e950546e1ef512f0f07295cea82d4f732172736",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "tablet_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830957031,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "68856e6fce60a9b3da94231302355a4535ec25526adc866423454d1d693e01fc",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
     {
      "path": "tools/qa/lib/anr.inc.sh",
      "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -496,7 +562,7 @@
      "blob": "6def95c59e3878081f4eac642b8134062315d43c"
     }
    ],
-   "sources_sha256": "40c685c619f5fa2c6a958f61a7ceb1091157a12dd52243ba3f6c426e0c6e5817",
+   "sources_sha256": "f7bb416ec1939caca479ce0c05d3fe66df6f75093aef1bbdf9a7cc8a222c5038",
    "rows": {
     "pass": 11,
     "manual": 4,
@@ -506,20 +572,26 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "f7bb416ec1939caca479ce0c05d3fe66df6f75093aef1bbdf9a7cc8a222c5038",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "qa_touch.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48945357236,
-   "build_run": 48944834421,
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
    "date": "2026-12-12",
    "script_sha256": "0dcf0c3911d8f6bde12c2be51ebbda2fc337c55d9c59de6b0cc5846bc3a195fa",
-   "run_commit": "76d2e6e45cd7eca00bd0c243fdb4ac1ae3b79406",
+   "run_commit": "d3014043",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
+    },
     {
      "path": "tools/qa/lib/anr.inc.sh",
      "blob": "d8bbbeb5585990e3511b34a2d67190a44f0fbf87"
@@ -530,7 +602,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "bd1c64917ded9264016a383c2ddd98039d4441de"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -561,7 +633,7 @@
      "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
     }
    ],
-   "sources_sha256": "7631aa839205f4aee4ae9d9ca5c8afb243119a672a7d0b63ebf066ea1e9bd193",
+   "sources_sha256": "8e6c65e35b723749c734a2306dcba8e945b4eded856fc16bdfa6dab7b7688696",
    "rows": {
     "pass": 72,
     "manual": 4,
@@ -571,19 +643,21 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "8e6c65e35b723749c734a2306dcba8e945b4eded856fc16bdfa6dab7b7688696",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 10-file closure by the checker of that morning; the same commit is 11 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "ime_overlay_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830957031,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
+   "date": "2026-12-12",
    "script_sha256": "95b9dfaab9da3d521003cb8e888b8cca86c197b25933dbecddb3b479fba6c0ec",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "run_commit": "d3014043",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/ime_overlay_rows.sh",
@@ -612,23 +686,29 @@
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
-   }
+   },
+   "run_sources_sha256": "e6ebdf548982631fa5dd95bfcfe25b984b842c3f76fe99c70d2e49133be875ce",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 4-file closure by the checker of that morning; the same commit is 4 files under the closure-follows-execution rule, the difference being nothing, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
    "script": "caret_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48949307754,
-   "build_run": 48948832043,
+   "passing_run": 48951416345,
+   "build_run": 48950991069,
    "date": "2026-12-12",
    "script_sha256": "ad017a8c9b9d9adaa2dbfdc767215648add98d6f3d0daf9ebe51e0495b4425b9",
-   "run_commit": "5fa6c3bc2e588b394598c1fce908d417306a1b94",
+   "run_commit": "d3014043",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
      "blob": "2aff99c5c04a8c8cd9b08775466ef329a434019a"
+    },
+    {
+     "path": "tools/qa/cold_start_split.py",
+     "blob": "bd8977019c97b2d0f2411d25ed5b9f3b6ac7b5f1"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -648,7 +728,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "bd1c64917ded9264016a383c2ddd98039d4441de"
+     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -671,7 +751,7 @@
      "blob": "f29c4c83a94e65ba4570322e2f3199402c311f3c"
     }
    ],
-   "sources_sha256": "ce665104158525a6ff1556e1a4e58c6bae0366d64f97e43a8c2389e176602d10",
+   "sources_sha256": "3daaafebb013479eedf8dbe06a116abbe939305981b773f5266b545b2d6f53fc",
    "rows": {
     "pass": 33,
     "manual": 1,
@@ -683,7 +763,9 @@
     "precondition_ids": []
    },
    "scope_note": "REFRESHED for kp-183, which changed what these two rows measure: each cold-type leg now computes its own split and speaks only for itself. Run 48949307754 is a solo dispatch of this script alone on 5fa6c3bc, where caret_rows.sh is the tree's bytes; the closure moved with the change, so sources_sha256 is ce6651041585. THE SPLIT NOW EXISTS IN BOTH CELLS and both compose: COLD-TYPE-WAIT reads force-stop 0s.231, clear 1s.797, storage_grant 0s.431, am_start -1s.447, boot 7s.441, sum 9s.347 against the printed total 9s.351 (difference 0s.004, tolerance 0s.050), and COLD-TYPE-NOWAIT reads force-stop 0s.095, clear 1s.825, storage_grant 0s.042, am_start 0s.172, boot 8s.651, sum 10s.785 against 10s.789. \"cold start not split\" is gone from both. ONE ANOMALY IS RECORDED HERE AND NOT EXPLAINED: COLD-TYPE-WAIT's am_start is NEGATIVE, -1s.447, while the other leg's is 0s.172. The parts still compose into the total, so the composition check passes, but a negative part means that leg's am_start reference was taken after the step it bounds. This entry certifies the row's shape, not that number, and the row does not claim the negative is meaningful. COLD-TYPE-NOWAIT is MANUAL and not counted as covered: it is the observation the two legs are read against. ANR-SAMPLE still lives in run_f01_f22.sh, outside this gate, and nothing here speaks for it.",
-   "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it."
+   "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it.",
+   "run_sources_sha256": "3daaafebb013479eedf8dbe06a116abbe939305981b773f5266b545b2d6f53fc",
+   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 11-file closure by the checker of that morning; the same commit is 12 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   }
  ]
 }
