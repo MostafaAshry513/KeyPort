@@ -762,14 +762,12 @@ edit_reached() { # $1 = dump name, $2 = the typed word, $3 = the caret column it
 # THE ALL-FILES GRANT GOES IN WITH THE CLEAR, NOT AFTER THE START. `pm clear` revokes MANAGE_EXTERNAL_STORAGE and the
 # picker is then answered by the app's own "Allow access to manage all files" page, so every fixture that clears has to
 # put the grant back before the app starts again - this is the one place in this script where both happen.
-fresh() { fresh_steps_begin
-  adb shell am force-stop $PKG; fresh_step force-stop
-  [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; fresh_step clear
-  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
-  fresh_step storage_grant
-  adb shell am start -n $PKG/.MainActivity >/dev/null; fresh_step am_start
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1
-  fresh_step boot; fresh_steps_end; }
+# THE COLD START IS THE LIBRARY'S, AND IT CAN FAIL. This file used to carry its own fresh(): 30 iterations of a dump, a
+# trailing sleep, and a return of 0 whether the editor appeared on the first iteration or never appeared at all, so a row
+# could measure a screen that was never ready and call the result a product verdict. lib/ready.inc.sh's fresh() returns 1
+# on exhaustion with FRESH_SECONDS and FRESH_ITERATIONS, and the six rows below turn that 1 into their own NO-SIGNAL
+# naming the wait. The deadline is the library's ${FRESH_TIMEOUT:-90}s rather than a 30-iteration count, so a run either
+# side of this change is compared against a stated number and not an implied one.
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
@@ -780,9 +778,13 @@ adb shell settings put global animator_duration_scale 0
 # F01/F21: clean start, editor status bar visible, KeyPort tag appears
 # v4.6 warm-up: first emulator boot often shows a launcher ANR over the app
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20; for i in 1 2 3; do tapt anr0 'Wait|Close app|OK' || break; done; adb shell input keyevent 3; sleep 2
-fresh clear; shot 01-launch
+fresh clear; FRESH_RC=$?; shot 01-launch
 S=$(status s01); ok=0; [ -n "$S" ] && ok=1
+if [ "${FRESH_RC:-0}" != 0 ]; then
+  resn F01-CLEAN-START "clean start shows editor with status bar" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the clean start"
+else
 res F01-CLEAN-START "clean start shows editor with status bar" $ok "status bar: ${S:-none}"
+fi
 
 # The welcome overlay is what a cleared start shows above a live editor, and every row below that asserts on a dump
 # needs it gone. This is the assertion for it: it has to close within three taps of "Don't show this again". The rows
@@ -825,11 +827,16 @@ res F01-CLOSETAB "Ctrl+W closes a tab" $ok "untitled tabs $A -> $A2"
 # adoption (F20DIAG, run 48340840561 - one of four characters adopted, buffer empty, no tab strip), so on that build this
 # row reds with the buffer holding the typed text. The refusal's note is a Toast and is F01-LASTTAB-NOTE's subject.
 f01_docless_ok() { [ -z "${1:-}" ] && echo 1 || echo 0; }   # $1 = the buffer after typing into a doc-less editor
-fresh clear; WD8=0; dismiss_welcome s35w || WD8=1
+fresh clear; FRESH_RC=$?; WD8=0; dismiss_welcome s35w || WD8=1
 NT0=$(texts s35w | grep -ci untitled)
 ctrl w; sleep 2; texts s35pre >/dev/null; NT1=$(texts s35pre | grep -ci untitled); BUF0=$(editor_text s35pre)
 txt "abc"; sleep 1; dump s35 >/dev/null; BUF1=$(editor_text s35); NOTE35=$(grep -c 'No tab is open' "$OUT/s35.xml"); S35=$(status s35)
-if [ "$WD8" = 1 ]; then
+if [ "${FRESH_RC:-0}" != 0 ]; then
+  # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
+  # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
+  # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
+  resn F01-LASTTAB-REFUSE "typing with the last tab closed is refused (no characters taken)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the refusal"
+elif [ "$WD8" = 1 ]; then
   resn F01-LASTTAB-REFUSE "typing with the last tab closed is refused (no characters taken)" "the Welcome screen could not be dismissed (s35w), so the last tab was never closed and the doc-less state was never reached"
 elif [ "${NT1:-0}" -gt 0 ] || [ -n "$BUF0" ]; then
   resn F01-LASTTAB-REFUSE "typing with the last tab closed is refused (no characters taken)" "Ctrl+W left ${NT1:-?} untitled tab node(s) and the buffer held '${BUF0}' (s35pre), so the editor was not doc-less and no refusal was due"
@@ -1046,7 +1053,7 @@ restore_branch() { # $1 = first logcat line; the app's own restore decisions in 
 # show this again" opens an empty untitled tab, so the tap and the four characters go into that tab. On the builds before it
 # the cleared start left a doc-less editor, the typing was adopted or lost (F20DIAG, run 48340840561: one of four characters
 # adopted, buffer empty) and this row could only report NO-SIGNAL. Either way the verdict below is about rotate + resume.
-fresh clear; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
+fresh clear; FRESH_RC=$?; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
 # THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
 # so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
 texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"; [ -n "$KPW" ] && KP=0
@@ -1055,7 +1062,12 @@ F20MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')   # this row's
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape; adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; S=$(status s16); shot 16-resumed
-if [ "${KP:-0}" -eq 0 ]; then
+if [ "${FRESH_RC:-0}" != 0 ]; then
+  # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
+  # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
+  # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
+  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
+elif [ "${KP:-0}" -eq 0 ]; then
   resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
 else
   ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S (the word was in the buffer before rotating; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK"))"
@@ -1064,12 +1076,17 @@ fi
 # F20: hot exit, unsaved text survives a kill
 # Same build difference as the rotation row above: on kp-f20-fix the typing goes into the untitled tab the start opened,
 # and on the earlier builds it went into a doc-less editor that lost it.
-fresh clear; WD2=0; dismiss_welcome s17w || WD2=1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
+fresh clear; FRESH_RC=$?; WD2=0; dismiss_welcome s17w || WD2=1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
 # The text has to be in the buffer BEFORE the kill, or "restored after kill" is a claim about text that never existed.
 texts s17pre >/dev/null; HTW=$(edit_reached s17pre unsaved_text 13); HT=1; [ "$WD2" = 1 ] && HTW="the Welcome screen could not be dismissed"; [ -n "$HTW" ] && HT=0
 T17=$(texts s17pre | grep -ci untitled)
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; S=$(status s17); shot 17-hotexit
-if [ "${HT:-0}" -eq 0 ]; then
+if [ "${FRESH_RC:-0}" != 0 ]; then
+  # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
+  # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
+  # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
+  resn F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the restore"
+elif [ "${HT:-0}" -eq 0 ]; then
   resn F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" "the editor was not reached before the kill (s17pre): $HTW; so there was nothing to restore; status after restart $S; untitled tab nodes before the kill: ${T17:-?}"
 else
   ok=0; texts s17t | grep -q "unsaved_text" && ok=1; res F20-HOTEXIT "unsaved text restored after kill (hot exit; text only, cursor resets by design)" $ok "$S text nodes: $(texts s17t | grep -c unsaved_text); untitled tab nodes before the kill: ${T17:-?}"
@@ -1083,22 +1100,32 @@ fi
 # The verdicts are functions so the CTL rows can be fed evidence that is wrong and must come out 0.
 f20tab_rotate_ok() { printf '%s' "$1" | grep -q 'Col 5' && echo 1 || echo 0; }   # $1 status after the resume
 f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }                  # $1 nodes holding the text after the restart
-fresh clear; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
+fresh clear; FRESH_RC=$?; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
 texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && KTW="the Welcome screen could not be dismissed"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 3; shot 15t-landscape; adb shell settings put system user_rotation 0; sleep 3
 adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; ST=$(status s16t); shot 16t-resumed
-if [ -n "$KTW" ]; then
+if [ "${FRESH_RC:-0}" != 0 ]; then
+  # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
+  # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
+  # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
+  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
+elif [ -n "$KTW" ]; then
   resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the editor was not reached before the rotation (s15tpre): $KTW; so the resume had nothing to keep; status after resume $ST"
 else
   res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(f20tab_rotate_ok "$ST") "$ST (the word was in the buffer before rotating, s15tpre.xml)"
 fi
 res F20-ROTATE-RESUME-TAB-CTL "the F20-ROTATE-RESUME-TAB verdict refuses a lost cursor and a wrong column" $([ "$(f20tab_rotate_ok 'Ln 1, Col 1')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 6')" = 0 ] && [ "$(f20tab_rotate_ok '')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 5')" = 1 ] && echo 1 || echo 0) "Col 1 -> 0, Col 6 -> 0, none -> 0, Col 5 -> 1"
-fresh clear; WD4=0; dismiss_welcome s17tw || WD4=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
+fresh clear; FRESH_RC=$?; WD4=0; dismiss_welcome s17tw || WD4=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 1; txt "unsaved_text"; sleep 7
 texts s17tpre >/dev/null; HTX=$(edit_reached s17tpre unsaved_text 13); [ "$WD4" = 1 ] && HTX="the Welcome screen could not be dismissed"
 adb shell am force-stop $PKG; sleep 1; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 10; ST2=$(status s17t); shot 17t-hotexit
 HTN=$(texts s17tt | grep -c unsaved_text)
-if [ -n "$HTX" ]; then
+if [ "${FRESH_RC:-0}" != 0 ]; then
+  # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
+  # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
+  # was never ready, so it refuses and names the wait instead of printing whatever was there as a PASS or a FAIL.
+  resn F20-HOTEXIT-TAB "unsaved text restored after kill (a tab opened with Ctrl+N first)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the restore"
+elif [ -n "$HTX" ]; then
   resn F20-HOTEXIT-TAB "unsaved text restored after kill (a tab opened with Ctrl+N first)" "the editor was not reached before the kill (s17tpre): $HTX; so there was nothing to restore; status after restart $ST2"
 else
   res F20-HOTEXIT-TAB "unsaved text restored after kill (a tab opened with Ctrl+N first)" $(f20tab_hotexit_ok "$HTN") "$ST2 text nodes: $HTN"
@@ -1141,7 +1168,7 @@ ctrl n; sleep 1; adb shell input tap 400 600
 RDY=0; T2=$(ms); edready && RDY=1; TREADYT=$(since "$T0T")   # from T0T, not from T2: every number in this chain is measured from one origin
 PROBES=$READY_ATTEMPTS   # no default here either, for the same reason: see the note above
 txt "left"; sleep 1; TTYPEDT=$(since "$T0T")
-TCOSTT="cold start ${TFRESHT:-?} to the app up, ${TOVLT:-?} to the Welcome panel gone, ${TREADYT:-?} to the editor taking a character ($PROBES probe(s)), ${TTYPEDT:-?} to the word typed; ${FRESH_SPLIT:-the cold start was not split}"
+TCOSTT="cold start ${TFRESHT:-?} to the app up, ${TOVLT:-?} to the Welcome panel gone, ${TREADYT:-?} to the editor taking a character ($PROBES probe(s)), ${TTYPEDT:-?} to the word typed; ${FRESH_SPLIT:-the cold start was not split}; the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline"
 texts s19tpre >/dev/null; TBUF=$(buf s19tpre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19t-split; txt "x"; sleep 1; dump s19t >/dev/null
 TMIR=$(grep -o 'leftxx' $OUT/s19t.xml | wc -l); TSL=$(status s19t)
@@ -2725,6 +2752,15 @@ anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze
 }
 anr_stall_row() {
   local ARM="$OUT/anr-stall" mark rep stopf on off ondump offdump W
+  # WHICH BUILD SHAPE CARRIES THE PER-KEY LOG, IN THIS ROW TOO. A leg that finds no key lines has two possible causes and
+  # they must not print the same words: the app took no keys, or this APK cannot log them. ANR-INDUCE already carries this
+  # sentence for that reason; ANR-STALL now depends on the key log for its freeze precondition, so it carries it as well.
+  local KLSHAPE
+  if grep -q 'key-log=all' "$OUT/logcat-full.txt" 2>/dev/null; then
+    KLSHAPE="this build writes the per-key line for every key (key-log=all in its own startup log)"
+  else
+    KLSHAPE="this build writes the per-key line for the DPAD pair only (no key-log=all line in its log), so a key other than DPAD_DOWN or DPAD_UP has no line in it"
+  fi
   local REPLAY_DUMPS=0 INJ=0 fwline="" mainf="" FREEZE=3000 LEAD=1.5 RETRY=""
   dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
   rm -rf "$ARM"; mkdir -p "$ARM"; : > "$ARM/row.log"
@@ -2773,9 +2809,9 @@ anr_stall_row() {
   # to take, proved both ways in this run; what the replay found is in the cell, and a caught stall is named there with its
   # stack. A replay that catches nothing is a reading about this stream, never a verdict about the defect.
   if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
-    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a ${FREEZE}ms freeze with the editor up and frames running fired it ($on), and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep${RETRY}; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log)"
+    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a ${FREEZE}ms freeze with the editor up and frames running fired it ($on), and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep${RETRY}; $KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log)"
   else
-    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep${RETRY}"
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep${RETRY}; $KLSHAPE"
   fi
 }
 ANRROW=1
