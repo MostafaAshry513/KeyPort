@@ -51,7 +51,9 @@ INC = re.compile(r'^\s*\.\s+.*?([\w./-]+\.(?:inc\.)?sh)')
 # A CALL IS A COMMAND, IN COMMAND POSITION: the start of a line, after a separator, after then/do/else/{ or at the start of
 # a command substitution. `grep -q fresh "$F"` is an argument, not a call, and a rule that cannot tell the difference
 # reds on prose and on a fixture's own assertions.
-CALL = re.compile(r'(?:^|;|&&|\|\||\bthen\b|\bdo\b|\belse\b|\{|\()\s*fresh(?:\s|$|;|\)|&&|\|\|)')
+# `!` IS A SEPARATOR TOO. paste_rows.sh writes `elif ! fresh clear; then`, and a rule that does not know about `!` reads
+# that as no call at all - a false green in the one direction this rule exists to catch.
+CALL = re.compile(r'(?:^|;|&&|\|\||!|\bthen\b|\bdo\b|\belse\b|\{|\()\s*fresh(?:\s|$|;|\)|&&|\|\|)')
 QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 HELPER = re.compile(r'\b([a-z_][a-z0-9_]*)\(\)')
 NAMEDEF = re.compile(r'^\s*([a-z_][a-z0-9_]*)\s*\(\)\s*\{')
@@ -281,6 +283,10 @@ def self_test():
     d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'echo "a folder on a fresh install"\ngrep -q fresh "$F"\n'})
     bad, _ = scan(d)
     cases.append(('prose and a grep pattern are not calls', not bad))
+    # 15. a call behind `!` is a call: `elif ! fresh clear; then` is how two rows in paste_rows.sh take their branch.
+    d = fixture({'lib/ready.inc.sh': lib, 'm_rows.sh': 'if ! fresh clear; then echo no; fi\n'})
+    bad, _ = scan(d)
+    cases.append(('a call behind ! is a call', any('command not found' in b for b in bad)))
     # 14. a fragment sourced by a parent is judged with its parent, not on its own.
     d = fixture({'lib/ready.inc.sh': lib, 'frag.inc.sh': 'fresh\n',
                  'm_rows.sh': '. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\n. "$(cd "$(dirname "$0")" && pwd)/frag.inc.sh"\n'})
