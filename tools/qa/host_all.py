@@ -222,6 +222,12 @@ CHECKS = [
     # A SELF-TEST THAT CANNOT FAIL IS A SIGNATURE ON WORK NOBODY DID. gate_entry_check.py printed "45 of 45 cases as
     # expected" over three lines that read WRONG and exited 0, and nothing ever asked it to fail. This flips one case in
     # every subject and requires a non-zero exit: 29 python modules with a self_test and 25 *_selftest.sh.
+    # THE HARNESS MUST NOT LEAVE A MUTATED LIBRARY BEHIND WHEN IT IS KILLED. On 12 Dec the pre-push set was killed at 115
+    # seconds, its children outlived it and kept walking, and for a couple of minutes lib/type_verified.inc.sh held `-ge`
+    # where it should hold `-lt` while two other libraries were being rewritten. A human caught it by noticing one
+    # unexpected modified file. The check kills the helper operator on the first observation of a dirty subject and
+    # requires the tree byte-identical afterwards; it runs in a scratch worktree at HEAD, so it cannot race a reader.
+    ('the harness restores on a kill', bash('bash tools/qa/kill_restore_selftest.sh'), {}),
     ('every self-test can fail', bash(
         'python3 tools/qa/mutation_harness.py --self-test\n'
         'python3 tools/qa/mutation_harness.py'), {}),

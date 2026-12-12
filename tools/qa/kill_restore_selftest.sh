@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# kill_restore_selftest.sh - the mutation harness must leave the worktree byte-identical when it is killed mid-walk.
+#
+# THE DEFECT THIS EXISTS FOR. On 12 Dec the pre-push set was killed at 115 seconds; the harness's children outlived it
+# and kept walking, and for a couple of minutes tools/qa/lib/type_verified.inc.sh held `-ge` where it should hold `-lt`
+# while ready.inc.sh and anr.inc.sh were being rewritten. It was caught by a human noticing one unexpected modified file
+# before a commit. The only other thing between that mutation and main was a dirty-tree refusal that exists for a
+# different reason.
+#
+# WHAT IT ASSERTS. Run the helper operator, which is the mode that edits a shared library in place; kill it on the first
+# observation of a dirty subject, which is the only moment the defect is live; then require `git status --porcelain`
+# empty and the subject's bytes identical to its HEAD blob. A kill during the baseline phase proves nothing, and a
+# `git status` poll costs longer than the mutation window lasts - it reports a clean tree it never tested - so the poll
+# watches the subject's bytes with cmp and the kill goes on that edge.
+#
+# Usage: bash tools/qa/kill_restore_selftest.sh [worktree] [subject]
+#   worktree  a tree to run in - a DEBUGGING AFFORDANCE, and deliberately not the default. Pointing this at a tree
+#             someone is using re-creates the incident inside the tree it is checking, and the property that matters is
+#             not "the harness restores" but "the harness cannot damage anything a concurrent reader is reading". A
+#             scratch worktree at HEAD gives the second property directly and the first as a consequence.
+#   subject   the file the kill must catch mid-mutation (default: tools/qa/lib/type_verified.inc.sh)
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+origin_repo=$(cd "$HERE/../.." && pwd)
+subject=${2:-tools/qa/lib/type_verified.inc.sh}
+SIG=${SIG:-TERM}   # which signal the kill uses; the handler must cover TERM, INT and HUP alike
+
+# THE WALK MUST NOT RUN IN A TREE ANYONE ELSE IS USING. The helper operator edits a shared library in place, so running
+# it in the checkout races every other check that reads that file - which is the incident this exists for, re-created by
+# its own test. With no argument the walk happens in a scratch worktree at HEAD, so this check is safe to run beside
+# anything and the tree it reports on is the tree the harness will run in.
+scratch=""
+if [ $# -ge 1 ]; then
+  repo=$1
+else
+  scratch=$(mktemp -d)/wt
+  git -C "$origin_repo" worktree add -q --detach "$scratch" HEAD || {
+    echo "  SKIP could not create a scratch worktree at HEAD, so the walk was not run"; exit 0; }
+  trap 'git -C "$origin_repo" worktree remove --force "$scratch" >/dev/null 2>&1' EXIT
+  repo=$scratch
+fi
+
+say() { printf '  %-4s %s\n' "$1" "$2"; }
+
+if [ ! -f "$repo/$subject" ]; then
+  say SKIP "$repo/$subject is not on this tree, so there is nothing to watch"
+  exit 0
+fi
+head_blob=$(git -C "$repo" rev-parse "HEAD:$subject" 2>/dev/null)
+if [ -z "$head_blob" ]; then
+  say SKIP "HEAD:$subject cannot be resolved, so there is nothing to compare against"
+  exit 0
+fi
+head_sum=$(git -C "$repo" cat-file -p "$head_blob" | sha256sum | cut -d' ' -f1)
+if [ "$(sha256sum "$repo/$subject" | cut -d' ' -f1)" != "$head_sum" ]; then
+  say FAIL "$subject does not match HEAD before the test, so the tree is already dirty"
+  exit 1
+fi
+dirty=$(git -C "$repo" status --porcelain -uno)
+if [ -n "$dirty" ]; then
+  say FAIL "the worktree is not clean before the test:"
+  printf '%s\n' "$dirty" | sed 's/^/       /'
+  exit 1
+fi
+
+ref_copy=$(mktemp); cp "$repo/$subject" "$ref_copy"
+cleanup() { rm -f "$ref_copy"; [ -n "$scratch" ] && git -C "$origin_repo" worktree remove --force "$scratch" >/dev/null 2>&1; }
+trap cleanup EXIT
+
+# EXEC SO THE PID IS THE HARNESS. Backgrounding a subshell makes $! the subshell, and a SIGTERM to it leaves the walk
+# running as an orphan - the test then reports a mutation that the harness was never told about, which is the instrument
+# failing to reach the thing it measures. exec replaces the subshell with python, so the signal lands on the process that
+# holds the restore handler.
+( cd "$repo" && exec python3 tools/qa/mutation_harness.py --helper --kind shell ) >"$ref_copy.log" 2>&1 &
+pid=$!
+dirty_seen=0
+for _ in $(seq 1 600); do            # up to 30s at 50ms, long enough for the walk to reach a declared subject
+  if ! cmp -s "$ref_copy" "$repo/$subject"; then dirty_seen=1; break; fi
+  if ! kill -0 "$pid" 2>/dev/null; then break; fi
+  sleep 0.05
+done
+if [ "$dirty_seen" = 0 ]; then
+  kill -"$SIG" "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+  say FAIL "the walk never mutated $subject, so this test proved nothing - the kill has to land while the defect is live"
+  exit 1
+fi
+kill -"$SIG" "$pid" 2>/dev/null
+# THE CHILDREN MAY OUTLIVE THE PARENT: wait for the walk to settle before the verdict, or the check passes on a tree
+# that is about to be written to.
+for _ in $(seq 1 300); do
+  sleep 0.1
+  [ -z "$(git -C "$repo" status --porcelain -uno)" ] && break
+done
+wait "$pid" 2>/dev/null
+after=$(git -C "$repo" status --porcelain -uno)
+now_sum=$(sha256sum "$repo/$subject" | cut -d' ' -f1)
+if [ -z "$after" ] && [ "$now_sum" = "$head_sum" ]; then
+  say PASS "killed mid-walk with SIG$SIG; the worktree is byte-identical to HEAD"
+  exit 0
+fi
+say FAIL "killed mid-walk with SIG$SIG and the worktree was left changed"
+printf '%s\n' "$after" | sed 's/^/       /'
+printf '       %s is %s, HEAD has %s\n' "$subject" "${now_sum:0:16}" "${head_sum:0:16}"
+git -C "$repo" checkout -- . 2>/dev/null && say NOTE "restored the worktree so this test can be re-run"
+exit 1
