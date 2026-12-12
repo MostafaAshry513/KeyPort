@@ -1,6 +1,22 @@
 # Helpers the mutation harness cannot break yet: each one is a subject that has not declared what it looks at in
 # helper_targets.py, so the harness cannot aim a mutation at it. A line here is a debt with a name on it, not a pass.
 # THE LIST MAY ONLY SHRINK. An entry that starts flipping, or that names a file no longer on the tree, reds the run.
+#
+# AUDITED 2026-12-12, because two different findings were sharing one count. The 35 lines below are three kinds:
+#
+#   UNDECLARED (22) - no target declared yet. This is the debt the file exists for, and it is the list that shrinks:
+#     anr_keyline.py, anr_trace_read.py, debug_row_selftest.sh, doc_rows_check_selftest.sh, dump_selftest.sh,
+#     env_precondition_selftest.sh, f13_grammar_selftest.sh, first_of_many_check.py, fresh_def_lint.py,
+#     gate_walk_selftest.sh, gitwrap_perf_selftest.sh, host_gate_selftest.sh, menubar_seen_selftest.sh,
+#     qatouch_nocontrol_selftest.sh, row_cells_selftest.sh, rt_mc_status_selftest.sh, sel_band_selftest.sh,
+#     table_selftest.sh, term_text_selftest.sh, ux2_exits_selftest.sh, ux2_menuscroll_selftest.sh, verdict_selftest.sh
+#
+#   DECLARED, TARGET ON THE TREE, STILL GREEN WHEN BROKEN (12) - the fixture claims to read the helper and does not red
+#     when it is broken. A finding about the fixture rather than a missing declaration, and it shrinks the same way.
+#
+#   UNACTIONABLE (1) - f19_dumpfail_selftest.sh declares lib/consume.inc.sh, which is not on the tree, so its flip has
+#     nowhere to land and the leg can never fire. This kind is NOT excused by being in this file: the harness reds on it
+#     whatever the baseline says, because a declaration that cannot act is a failure of the declaration.
 anr_keyline.py
 anr_trace_read.py
 control_legs_check.py
