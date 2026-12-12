@@ -7,8 +7,12 @@
 # reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
 # rows still return 0 on a cold start that never arrived - the exact behaviour kp-178 exists to end.
 f19_dumpfail_selftest.sh 36 fresh
+# fold_rows.sh is NOT a mechanical conversion: its cold start also waits for fg_wait "$PKG" - the app in
+# the foreground - and after an ANR it force-stops, restarts and waits a second sixty-dump window with a fresh
+# dump name. The library does neither. Converting it as it stands would drop a readiness signal and a retry path
+# this file has and the library does not, so it stays here until someone decides whether the foreground wait and
+# the retry belong in the library for every member or only in this one.
 fold_rows.sh 101 fresh
-ime_dbg.sh 50 fresh
 landscape_rows.sh 51 fresh
 maestro/run_maestro.sh 48 fresh
 paste_rows.sh 151 fresh
