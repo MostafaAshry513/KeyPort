@@ -14,6 +14,15 @@
 fold_rows.sh 101 fresh
 maestro/run_maestro.sh 48 fresh
 python_lsp_rows.sh 313 fresh
+# r11a_hunk_rows.sh WAS CONVERTED IN kp-216 AND IS PUT BACK HERE, because its own wait was the better one. It read readiness
+# by dumping to boot.xml and grepping the file it had just written; lib/ready.inc.sh reads `texts boot`, which reads whatever
+# dump file exists whether or not the dump succeeded. Same two signals, but the local copy could not be satisfied by a stale
+# screen and the library's can. Converting it traded a certified read for a cheaper one, which is the direction this series
+# is not allowed to go.
+#
+# It converts in one line once the library gates its wait on a certified dump - the same condition that would let
+# term_text_rows.sh convert. Both entries name that one change.
+r11a_hunk_rows.sh 91 fresh
 # r12_rows.sh IS NOT A COLD START EITHER, and for a different reason than fold_rows: its fresh() also WRITES TWO ROWS.
 # After the wait it closes the Welcome tab through lib/welcome.sh, and on the first leg of a run it emits WELCOME-TAB and
 # BOOT - the two precondition rows the sweep is judged on - reading the status line out of boot.xml rather than out of the
@@ -36,7 +45,4 @@ r12_rows.sh 83 fresh
 # wait on a certified dump; then this file converts in one line like the others, and every other member gains the same fix.
 term_text_rows.sh 202 fresh
 ts_rows.sh 60 fresh
-ts_settings_popup.sh 51 fresh
-ux1_rows.sh 58 fresh
-ux2_rows.sh 61 fresh
 viewer_fit.sh 43 fresh
