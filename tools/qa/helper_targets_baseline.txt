@@ -1,0 +1,40 @@
+# Helpers the mutation harness cannot break yet: each one is a subject that has not declared what it looks at in
+# helper_targets.py, so the harness cannot aim a mutation at it. A line here is a debt with a name on it, not a pass.
+# THE LIST MAY ONLY SHRINK. An entry that starts flipping, or that names a file no longer on the tree, reds the run.
+anr_keyline.py
+anr_trace_read.py
+control_legs_check.py
+debug_row_selftest.sh
+doc_rows_check_selftest.sh
+dump_anchor_lint.py
+dump_selftest.sh
+env_precondition_selftest.sh
+evidence_cell_lint.py
+f13_grammar_selftest.sh
+f19_dumpfail_selftest.sh
+first_of_many_check.py
+fresh_def_lint.py
+gate_entry_check.py
+gate_walk_selftest.sh
+gitwrap_perf_selftest.sh
+helper_defs_check.py
+host_gate_selftest.sh
+hotenc_bytes.py
+logcount_selftest.sh
+manual_guard.py
+matrix_counts.py
+menubar_seen_selftest.sh
+palcmd_check.py
+qatouch_nocontrol_selftest.sh
+r12_hover_selftest.sh
+row_cells_selftest.sh
+row_window_selftest.sh
+rt_mc_status_selftest.sh
+sel_band_selftest.sh
+table_selftest.sh
+term_text_selftest.sh
+type_verified_selftest.sh
+unassigned_reads_check.py
+ux2_exits_selftest.sh
+ux2_menuscroll_selftest.sh
+verdict_selftest.sh
