@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 # THE COLD START IS THE LIBRARY'S NOW (kp-187). This file's copy was the canonical shape - one-second clear pause,
 # storage_grant, thirty dumps with the ANR dialog dismissed through tapt 'Wait|Close app|OK', a one-second settle - so the
 # library is the same steps plus the 'Welcome' panel accepted as ready, a clock bound instead of thirty dumps, and a

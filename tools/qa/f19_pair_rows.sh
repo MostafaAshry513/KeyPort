@@ -11,6 +11,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 # unchanged, so no row's verdict should differ; the wait is clock-bounded, so runtimes either side of this commit are not
 # comparable, and a row that changes is a finding.
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device

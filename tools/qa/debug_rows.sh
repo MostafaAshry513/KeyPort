@@ -19,6 +19,7 @@ APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 # THE COLD START IS THE LIBRARY'S NOW (kp-188), AND THIS FILE'S SHAPE DIFFERED IN TWO WAYS. It called $ADB rather than
 # adb, and the library calls adb: this script sets ADB for its own commands and the app-start steps now use the plain
 # binary, which is the same one on every run this tree has. It also waited forty dumps with NO ANR-dialog handling at all,
