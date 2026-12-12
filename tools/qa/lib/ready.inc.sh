@@ -37,7 +37,15 @@ edready() { # cold-start race: retry until the editor really accepts a char, the
 # minutes, and nothing in the ledger said where they went: the same two cold starts cost ~8.4 minutes a run and no cell
 # carried a number. ms() is the clock and since() turns a start reading into the "12s.4" a cell can print. Neither
 # decides anything - they report - so a row's verdict cannot depend on them.
-ms() { date +%s%3N; }
+# A WALL CLOCK CAN STEP AND A DURATION CANNOT. Run 48949307754 read am_start at -553ms on one leg and +172ms on the
+# other: date +%s%3N is the host's wall clock, an NTP correction moves it, and a step backwards turns any interval it
+# spans into a negative one. /proc/uptime is CLOCK_BOOTTIME - monotonic, and it cannot go backwards, so a duration taken
+# from it is a duration. It carries two decimals, so the tenths are scaled to milliseconds here and the cell's numbers
+# stay in the same units as before.
+# /proc/uptime carries exactly two decimals; the guard is written as a comparison rather than an assumption so that a
+# kernel that ever prints one or three is scaled to milliseconds instead of silently off by ten, and so that the scaling
+# is a branch a test can invert and watch the unit break.
+ms() { local u a b; read -r u _ < /proc/uptime; a=${u%.*}; b=${u#*.}; [ ${#b} -eq 2 ] || b="${b}0"; printf '%d' $(( a * 1000 + 10#${b}0 )); }
 since() { local d=$(( $(ms) - ${1:-0} )); printf '%ds.%d' $(( d / 1000 )) $(( (d % 1000) / 100 )); }
 
 # THE WELCOME PANEL IS PART OF THE COLD START, SO ITS DISMISSAL LIVES HERE. It was inline in run_f01_f22.sh and the
