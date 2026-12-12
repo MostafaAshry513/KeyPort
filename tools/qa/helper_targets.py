@@ -67,4 +67,5 @@ TARGETS = {
     'r12_hover_selftest.sh':        ('r12_hover_pred.sh', 'the R12-HOVER verdict'),
     'type_verified_selftest.sh':    ('lib/type_verified.inc.sh', 'the typing helper the caret rows adopt'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
+    'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
 }
