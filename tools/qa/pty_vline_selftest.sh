@@ -35,6 +35,7 @@ case "$*" in
   shell\ uiautomator\ dump*) : ;;
   exec-out\ cat*)
     p=$(cat "$PROMPT" 2>/dev/null); s=$(cat "$state")
+    if [ "$mode" = nodump ]; then exit 1; fi
     if [ "$mode" = nonode ]; then
       printf '%s' "<hierarchy><node class=\"android.widget.TextView\" text=\"KeyPort\" content-desc=\"\" bounds=\"[0,0][1,1]\" /></hierarchy>"; exit 0
     fi
@@ -110,15 +111,22 @@ check 'a root # prompt strips and the row types' "$(sab "$ok")" "rc=$rc attempt=
 #     sentences are the whole point of carrying the attribute class out of the reader.
 reset nonode
 vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
-{ [ "$rc" = 1 ] && printf '%s' "$TV_WHY" | grep -q 'no TerminalPane node'; } && ok=1 || ok=0
+{ [ "$rc" = 1 ] && printf '%s' "$TV_WHY" | grep -q 'no TerminalPane node' && ! printf '%s' "$TV_WHY" | grep -q 'did not type'; } && ok=1 || ok=0
 check 'no pane node in the dump is named as a hole in the product' "$ok" "rc=$rc why=${TV_WHY:-none}"
 
 # 0f. THE NODE IS THERE AND PUBLISHED NO TEXT - a different sentence from 0e, and a different one again from an empty
 #     input line.
 reset absent
 vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
-{ [ "$rc" = 1 ] && printf '%s' "$TV_WHY" | grep -q 'published no text'; } && ok=1 || ok=0
+{ [ "$rc" = 1 ] && printf '%s' "$TV_WHY" | grep -q 'published no text' && ! printf '%s' "$TV_WHY" | grep -q 'did not type'; } && ok=1 || ok=0
 check 'a pane node with no text is named as unreadable, not as empty' "$ok" "rc=$rc why=${TV_WHY:-none}"
+
+# 0f2. NO DUMP AT ALL is the harness's own failure and must not be reported as a finding about the product: a dump that
+#      was never written says nothing was read.
+reset nodump
+vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
+{ [ "$rc" = 1 ] && printf '%s' "$TV_WHY" | grep -q 'never written' && ! printf '%s' "$TV_WHY" | grep -q 'did not type'; } && ok=1 || ok=0
+check 'a dump that was never written says so, not that the product published nothing' "$ok" "rc=$rc why=${TV_WHY:-none}"
 
 # 0g. THE CONTROL FOR THE FIX ITSELF: a prompt rendered with a trailing space, which is what the old fixture always had,
 #     must still measure. A strip that only worked on the new shape would be a narrowed reader.
