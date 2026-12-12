@@ -57,6 +57,26 @@ def scan(path):
     return hits
 
 
+def enter_tree():
+    """Make this script's own tree the working directory, so every path in this file means the same thing wherever the
+    check is run from.
+
+    WHY. Every default here was relative to the current directory, so a run from tools/qa - which is where every other
+    self-test in that directory is run from - globbed tools/qa/tools/qa, found nothing, and printed "scanned 0 scripts
+    ... 0 new" with exit status 0: an empty population and a clean one printed the same sentence, in the same words,
+    with the same exit status. Run from anywhere else it judged whatever tree the caller happened to be standing in -
+    a copy of tools/qa left under /tmp made one run read 124 scripts of a tree that is not this one and call it clean.
+
+    tools/qa/apply_patch.sh compares a patched tree against a base tree by running these checks from two directories,
+    and it compares their printed paths, so the answer has to be this script's tree AND the paths have to be written
+    the way they were written before: relative to the tree root. Changing the working directory does both; rewriting
+    the paths to absolute ones would have made every base-tree defect look new and refused every landing.
+    """
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    if os.getcwd() != root:
+        os.chdir(root)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--scripts', default='tools/qa')
@@ -90,6 +110,7 @@ def main():
         print(f'verdict_expr_check self-test: {p + f} cases, {f} failed')
         return 0 if f == 0 else 1
 
+    enter_tree()
     files = sorted(glob.glob(os.path.join(a.scripts, '*.sh')))
     if not files:
         print(f'verdict_expr_check: no scripts under {a.scripts}', file=sys.stderr)
