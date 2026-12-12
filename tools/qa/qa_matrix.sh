@@ -13,6 +13,7 @@ APK=$1; OUT=${2:-matrix-out}; SCREEN=${3:-portrait411}; EXTRA=${4:-8}; SEED=${5:
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 . "$HERE/lib/chrome_budget.inc.sh"   # the chrome budget in dp, one definition for every row that asserts it
 anr_suppress "$OUT" setup || true
 # A result that cannot name its build is not evidence. Until 2026-12-08 a matrix artifact held no build id at all: the
@@ -67,9 +68,6 @@ screen_setup() {
   # it in dp as well. Density is fixed per screen, so it is read once here rather than per row.
   DEN=$(adb shell wm density | grep -o '[0-9]*' | tail -1)
   echo "requested=$SCREEN display=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1) rotation=$(adb shell settings get system user_rotation | tr -d '\r') density=${DEN:-unknown}" | tee -a "$OUT/header.txt"; }
-fresh() { adb shell am force-stop $PKG; adb shell pm clear $PKG >/dev/null; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; dump boot; grep -qE 'Ln [0-9]+, Col|Start typing' "$OUT/boot.xml" && break; done; sleep 2; }
 palette_cmd() { kc $CTRL $SHIFT 44; sleep 1; txt "$1"; sleep 1; key 66; sleep 2; }   # Ctrl+Shift+P, filter, Enter
 BLOCK_TYPED=0
 apply() { # sb doc term split ovl fold
@@ -101,7 +99,7 @@ echo "screen=$SCREEN seed=$SEED cases=$(wc -l < "$OUT/cases.txt") build=$BUILD" 
 n=0; fails=0; nosig=0
 while read -r -u 3 sb doc term split ovl fold; do
   n=$((n+1)); id=$(printf '%s-%03d' "$SCREEN" $n); state="sidebar=$sb doc=$doc term=$term split=$split overlay=$ovl fold=$fold"
-  fresh; apply $sb $doc $term $split $ovl $fold
+  fresh clear; apply $sb $doc $term $split $ovl $fold   # clear kept: this file's own fresh() always cleared, so the argument preserves what each case starts from
   dump "$id"; shot "$id"
   f=$(python3 "$HERE/layout_check.py" "$OUT/$id.xml" $([ "$ovl" != none ] && echo --no-overlap) | grep -v '^$' | tr '\n' ';')
   note=
@@ -178,7 +176,7 @@ done 3< "$OUT/cases.txt"
 
 # SB1 (phone widths only): the sidebar floats over the editor; tapping the editor area outside the panel must dismiss it.
 case $SCREEN in phone360|narrow270|portrait411)
-  fresh; kc $CTRL 30; sleep 2; dump SB1a; shot SB1a-open
+  fresh clear; kc $CTRL 30; sleep 2; dump SB1a; shot SB1a-open   # clear kept, as above
   if grep -q 'No folder\|Ctrl+Shift+O to open a folder' "$OUT/SB1a.xml"; then
     W=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f1); H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1 | cut -dx -f2)
     adb shell input tap $((W*85/100)) $((H/2)); sleep 2; dump SB1b; shot SB1b-after-tap

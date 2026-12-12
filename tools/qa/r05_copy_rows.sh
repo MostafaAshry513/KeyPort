@@ -34,6 +34,7 @@
 APK=$1; OUT=${2:-r05-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
@@ -78,8 +79,6 @@ row() { # $1 id $2 feature $3 ok $4 evidence : the control build writes the SAME
   # paste is empty, and COPYCTL passes on that FAIL.
   if [ "${COPY_OFF:-0}" = 1 ]; then res "$1-CTRL" "$2 [control build: terminal copy off]" "$3" "$4"
   else res "$1" "$2" "$3" "$4"; fi; }
-fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 tapup() { $ADB shell input tap 400 600; sleep 2; }
 NOTMEASURED=0
 $ADB install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 2; }   # nothing was measured, so this is not a verdict on the row
