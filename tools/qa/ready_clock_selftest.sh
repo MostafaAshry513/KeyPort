@@ -7,6 +7,9 @@
 # Two cases and one switch: with SABOTAGE=1 ms() is replaced by a clock that steps backwards every other call, and the
 # monotonic case must red.
 set -u
+# ready.inc.sh's functions read $OUT and $PKG; a fixture that adopts the lib provides what the lib reads, so the
+# unassigned-reads check is satisfied by setting them here rather than by being exempted there.
+OUT=$(mktemp -d); PKG=app.keyport.ide
 . "$(dirname "$0")/lib/ready.inc.sh"
 if [ "${SABOTAGE:-0}" = 1 ]; then
   _sab=0
