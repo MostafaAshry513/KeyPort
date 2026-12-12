@@ -19,6 +19,13 @@ APK=$1; OUT=${2:-dbg-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 MARK=/home/qa/dbgm; FIX=/home/qa/dbg.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+# THE COLD START IS THE LIBRARY'S NOW (kp-188), AND THIS FILE'S SHAPE DIFFERED IN TWO WAYS. It called $ADB rather than
+# adb, and the library calls adb: this script sets ADB for its own commands and the app-start steps now use the plain
+# binary, which is the same one on every run this tree has. It also waited forty dumps with NO ANR-dialog handling at all,
+# so a dialog left on screen was read as whatever came next; the library dismisses through tapt 'Wait|Close app|OK' and
+# restarts the app. THAT IS THE ONE WAY A VERDICT COULD MOVE, and if a row below changes across this commit the question
+# is whether the old verdict was the dialog, which a run answers and this comment cannot. The wait is clock-bounded now
+# rather than forty dumps, so runtimes either side of this commit are not comparable.
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -65,9 +72,6 @@ dbgopen() { # $1 caret line to goto; sets OPENWHY when the file is not open at t
   done
   OPENWHY="dbg.py was not open at line $1 after two tries (tab nodes ${t:-0}, status line '${l:-none}', dbgopen.xml), so F9 had no document to act on"; return 1
 }
-fresh() { $ADB shell am force-stop $PKG; [ "${1:-}" = clear ] && $ADB shell pm clear $PKG >/dev/null; sleep 1
-  $ADB shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
 tapup() { $ADB shell input tap 400 600; sleep 2; }   # F-keys need focus == EDITOR
 palcmd(){ cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
