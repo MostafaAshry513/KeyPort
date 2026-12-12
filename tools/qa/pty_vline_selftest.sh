@@ -50,7 +50,12 @@ TV_READER=tv_term_input
 
 # pty_rows.sh reads $1 as the APK and $2 as the output dir before the helper guard, so the source call carries both:
 # an APK placeholder, and this test's own OUT, or the helpers would write their dumps somewhere else.
-PTY_HELPERS_ONLY=1 PKG=app.keyport.ide OUT="$OUT" . "$HERE/pty_rows.sh" placeholder-apk "$OUT"
+# EXPORTED, THEN SOURCED PLAINLY. Written as one env-prefixed source line, this call was invisible to every reader that
+# looks for `. <path>` - helper_defs_check reported vline and idle_wait as "called here but defined in another script",
+# which is exactly what it says about a script that really does call a helper it never sources. The prefix is what made
+# a correct line look like a broken one.
+export PTY_HELPERS_ONLY=1 PKG=app.keyport.ide OUT="$OUT"
+. "$HERE/pty_rows.sh" placeholder-apk "$OUT"
 
 fails=0
 check() { if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s   [%s]\n' "$1" "${3:-}"; fails=$((fails+1)); fi; }
