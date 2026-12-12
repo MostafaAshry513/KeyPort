@@ -65,6 +65,13 @@ pane_unreadable_why() { # dump name : the sentence a cell prints when the pane c
   esac
 }
 strip_prompt() { # the pane's whole text : the logical input line after the last prompt, wrapped lines joined
+  # ASSUMPTION, STATED BECAUSE IT IS A FACT ABOUT THIS TERMINAL AND NOTHING ELSE: a visual wrap inserts NO character, so
+  # the wrapped lines of one input line join with no separator. It is shown by run 48969726021's PTY0b.xml, where the
+  # input line "echo first > /sdcard/Download/pty0b.txt" appears as ".../pty0" followed by "b.txt" - the break falls
+  # inside a filename, so a join with a space would have produced "pty0 b.txt" and the row would have refused a command
+  # it had delivered perfectly. If a future terminal renders a wrap with a marker or a continuation character, this is
+  # the line that must change, and the fixture's 48-column wrap is what would catch it.
+  #
   # THE INPUT LINE IS NOT THE LAST LINE OF THE NODE. The terminal WRAPS at about 48 columns, and the run that proved it is
   # 48969726021: PTY0b's dump carries
   #     keyport$ echo first > /sdcard/Download/pty0

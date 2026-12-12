@@ -65,7 +65,10 @@ TARGETS = {
 
     # ---- shell: the file the subject sources, which is the helper under test
     'bracket_selftest.sh':          ('bracket_rows.sh', 'the F18 bracket predicate the rows judge with'),
-    'f19_dumpfail_selftest.sh':     ('lib/consume.inc.sh', 'the dump-failure consumer the F19 rows use'),
+    # It declares lib/consume.inc.sh, which is not on the tree: the pair the fixture actually drives is f19_pair.inc.sh,
+    # extracted from it by the test. A declaration naming a file that does not exist is a leg that cannot fire, which is
+    # what the harness now reds on.
+    'f19_dumpfail_selftest.sh':     ('f19_pair.inc.sh', 'the openfix/consumer pair the F19 rows carry, extracted from it'),
     'logcount_selftest.sh':         ('lib/logcount.inc.sh', 'the mark/count helper every row windows with'),
     'python_lsp_selftest.sh':       ('python_lsp_rows.sh', 'the LSP row predicates'),
     'r12_hover_selftest.sh':        ('r12_hover_pred.sh', 'the R12-HOVER verdict'),
