@@ -168,15 +168,36 @@ def regenerate():
     return bad
 
 
+def regeneration_drift():
+    """Regenerate the tree being pushed, then report what that changed. Empty means the pushed sha is self-consistent.
+
+    A CHECK THAT RUNS PER COMMIT CANNOT CERTIFY A BATCH. On 2026-12-12 a six-commit batch went out where the first commit
+    regenerated the documents correctly and the fifth grew pty_rows.sh, moving 34 line numbers in ROW_INDEX.md. Every
+    commit was green when it was checked and the tip was never checked as a tree, so the batch shipped a red that a
+    command could have fixed - the exact case the regeneration mode exists to stop. The test is QA's, made the program's
+    rather than a habit: regenerate on the FINAL tree, and if that produces a different tree than the one about to be
+    pushed, refuse and name the files.
+    """
+    import subprocess
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    bad = regenerate()
+    if bad:
+        return ['could not regenerate: ' + ', '.join(bad)]
+    r = subprocess.run(['git', '-C', root, 'status', '--porcelain'], stdout=subprocess.PIPE)
+    return [ln[3:] for ln in r.stdout.decode().splitlines() if ln.strip()]
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
     if '--regenerate' in argv:
-        bad = regenerate()
-        if bad:
-            print('prepush: RED - %d generated document(s) could not be rewritten: %s' % (len(bad), ', '.join(bad)))
+        drift = regeneration_drift()
+        if drift:
+            print('prepush: RED - the generated documents did not agree with the tree and have been rewritten: %s'
+                  % ', '.join(drift))
+            print('prepush: commit them, then run this again - a second regeneration must be byte-identical')
             return 1
-        print('prepush: the generated documents now agree with the tree; running every check against them')
+        print('prepush: regenerating the tree changed nothing, so it agrees with itself; running every check')
     if '--summary' in argv:
         gone = missing()
         if gone:
@@ -196,6 +217,12 @@ def main(argv):
         if gone:
             print('prepush: RED - %d subject(s) in host_all.CHECKS would not run here: %s'
                   % (len(gone), ', '.join(gone)))
+            return 1
+        drift = regeneration_drift()
+        if drift:
+            print('prepush: REFUSED to push - the tree at this sha would regenerate to something different: %s'
+                  % ', '.join(drift))
+            print('prepush: commit the regenerated files and push that sha instead')
             return 1
         rc = summary()
         if rc != 0:
