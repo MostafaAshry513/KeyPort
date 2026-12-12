@@ -6,11 +6,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48971239084,
-   "build_run": 48970933208,
+   "passing_run": 48991799361,
+   "build_run": 48980478214,
    "date": "2026-12-12",
    "script_sha256": "22e9ce2f82d2a6ff5e82303c82022946b6107cea8a8d6e69c859440f1ccd4d25",
-   "run_commit": "ef97d9b6",
+   "run_commit": "0a1d4e0b",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -23,7 +23,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "832bf74e7422ba22583b565fcc199c196d9df8bb"
+     "blob": "988e54ecb064602ba62b8d6b8fa3739b0a8dd1cf"
     },
     {
      "path": "tools/qa/gate_walk.sh",
@@ -50,6 +50,10 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     },
     {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "c9c826e06611609835aca553e5e4944753956490"
+    },
+    {
      "path": "tools/qa/lib/text_attrs.inc.sh",
      "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
     },
@@ -67,7 +71,7 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "8686136f02a78de27c30e34c1623b971827455a2"
+     "blob": "94e335ad18e880f84833f3179b7b5c6d94ed6308"
     },
     {
      "path": "tools/qa/row_population_check.py",
@@ -78,7 +82,7 @@
      "blob": "6def95c59e3878081f4eac642b8134062315d43c"
     }
    ],
-   "sources_sha256": "78ceb8e5cbdea953d8319ba1145bee2d9b1c9e2f4d0756657c078155037185d2",
+   "sources_sha256": "008f1d42a4400c3b76c569713cdbf661a8a7378d8a76e3098c9775b57abb2d16",
    "rows": {
     "pass": 17,
     "manual": 11,
@@ -91,8 +95,8 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "78ceb8e5cbdea953d8319ba1145bee2d9b1c9e2f4d0756657c078155037185d2",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48971239084 for this script on build 48970933208, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "run_sources_sha256": "008f1d42a4400c3b76c569713cdbf661a8a7378d8a76e3098c9775b57abb2d16",
+   "run_closure_delta": "Refreshed from single-script qa-multi run 48991799361 on build 48980478214. The run used the verified terminal-input branch tree; the entry-only refresh does not change that execution closure."
   },
   {
    "review_by": "2026-12-18",
@@ -101,11 +105,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962828030,
-   "build_run": 48961910894,
+   "passing_run": 48991795160,
+   "build_run": 48980478214,
    "date": "2026-12-12",
-   "script_sha256": "058bdad8628074d43f4eb43747121e477b62eed3a0ed4fcc357bdf7a428652ff",
-   "run_commit": "1f8aebd4",
+   "script_sha256": "d1ec08071fedd6b020e3db07094a08c8702b155fef53e7be30810693969d998a",
+   "run_commit": "0a1d4e0b",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -114,7 +118,7 @@
     },
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "832bf74e7422ba22583b565fcc199c196d9df8bb"
+     "blob": "988e54ecb064602ba62b8d6b8fa3739b0a8dd1cf"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -131,9 +135,21 @@
     {
      "path": "tools/qa/lib/row_window.inc.sh",
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
+    },
+    {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "c9c826e06611609835aca553e5e4944753956490"
+    },
+    {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
+    },
+    {
+     "path": "tools/qa/lib/type_verified.inc.sh",
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "e24945a0e25d9fc9e85f6b7003834391322bcb663c603b5b3ab4321a3502a101",
+   "sources_sha256": "8b85dc64dd9ce21cf767fa06d9b5fb0d57a6f6015050c8426160717aac338e55",
    "rows": {
     "pass": 24,
     "manual": 5,
@@ -148,8 +164,8 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "e24945a0e25d9fc9e85f6b7003834391322bcb663c603b5b3ab4321a3502a101",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962828030 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "run_sources_sha256": "8b85dc64dd9ce21cf767fa06d9b5fb0d57a6f6015050c8426160717aac338e55",
+   "run_closure_delta": "Refreshed from single-script qa-multi run 48991795160 on build 48980478214. The run used the verified terminal-input branch tree; the entry-only refresh does not change that execution closure."
   },
   {
    "script": "bracket_rows.sh",
@@ -442,11 +458,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48971232924,
-   "build_run": 48970933208,
+   "passing_run": 48991797317,
+   "build_run": 48980478214,
    "date": "2026-12-12",
-   "script_sha256": "57a2cdb2bb42027b0b55968cd865b9b62b7e28e98b2f146714dfcd9385281f64",
-   "run_commit": "ef97d9b6",
+   "script_sha256": "a1932d9f2e1ded7214ce058ace89d9544cf6095d0a2b1aa7d84972a727e89aa3",
+   "run_commit": "0a1d4e0b",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -470,6 +486,10 @@
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     },
     {
+     "path": "tools/qa/lib/term_verified.inc.sh",
+     "blob": "c9c826e06611609835aca553e5e4944753956490"
+    },
+    {
      "path": "tools/qa/lib/text_attrs.inc.sh",
      "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
     },
@@ -479,10 +499,10 @@
     },
     {
      "path": "tools/qa/pty_rows.sh",
-     "blob": "8686136f02a78de27c30e34c1623b971827455a2"
+     "blob": "94e335ad18e880f84833f3179b7b5c6d94ed6308"
     }
    ],
-   "sources_sha256": "99ff97236b5c5a57471ae4a0d085e1708fcc1d2f751c7d0554c8a9366e55a16e",
+   "sources_sha256": "e8db3463b38984617bc1a5140d4d1fc86303150126dbe8d1cb7901c62f01df12",
    "rows": {
     "pass": 16,
     "manual": 5,
@@ -495,8 +515,8 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "99ff97236b5c5a57471ae4a0d085e1708fcc1d2f751c7d0554c8a9366e55a16e",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48971232924 for this script on build 48970933208, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "run_sources_sha256": "e8db3463b38984617bc1a5140d4d1fc86303150126dbe8d1cb7901c62f01df12",
+   "run_closure_delta": "Refreshed from single-script qa-multi run 48991797317 on build 48980478214. The run used the verified terminal-input branch tree; the entry-only refresh does not change that execution closure."
   },
   {
    "script": "arabic_ime_rows.sh",
