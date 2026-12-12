@@ -552,6 +552,7 @@ def main(argv):
             return 2
     filtered = ('--only' in argv) or ('--kind' in argv)
     bad = 0
+    why_of = {}
     debt = helper_debt() if helper_mode else set()
     unbroken = []
     flipped_names = []
@@ -566,6 +567,7 @@ def main(argv):
             print('  flipped  %-34s %s' % (name, case))
         else:
             unbroken.append(name)
+            why_of[name] = why
             if not helper_mode:
                 bad += 1
             print('  NO FLIP  %-34s %s' % (name, why))
@@ -583,7 +585,17 @@ def main(argv):
             bad += 1
             print('  STALE    %-34s named in %s but it %s; delete the entry'
                   % (n, HELPER_BASELINE, 'flips now' if n in flipped_names else 'is not on the tree'))
-        new = [n for n in unbroken if n not in debt]
+        # A DECLARATION THAT CANNOT BE ACTED ON IS NOT DEBT. The baseline carries subjects that declare no target yet,
+        # and it may only shrink. It must not carry a subject whose declared path is not on the tree at all: that
+        # declaration names a file that does not exist, so its flip has nowhere to land and the leg can never fire -
+        # a "named" line that looks like progress while proving nothing. Those red regardless of the baseline, and they
+        # are printed with the path they name so the fix is a one-line change rather than an investigation.
+        unactionable = [n for n in unbroken if 'not on the tree' in why_of.get(n, '')]
+        named = [n for n in named if n not in unactionable]
+        for n in unactionable:
+            bad += 1
+            print('  UNACTIONABLE %-30s %s' % (n, why_of[n]))
+        new = [n for n in unbroken if n not in debt and n not in unactionable]
         bad += len(new) + len(stale)
         if named:
             print('  named    %d subject(s) carried in %s, which may only shrink' % (len(named), HELPER_BASELINE))
