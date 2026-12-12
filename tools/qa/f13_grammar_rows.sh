@@ -33,6 +33,15 @@
 # index (nine languages) and said nothing at all: the row reads the one line that separates the two behaviours.
 APK=$1; OUT=${2:-f13-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 mkdir -p "$OUT"; : > "$OUT/results.md"
+# THE COLD START IS THE LIBRARY'S NOW (kp-191), AND THIS IS THE FIRST OF THE THREE FILES WHOSE HOST SELF-TEST RUNS WITH
+# ADB=false. Its copy called $ADB directly and so did the library until kp-189, which is why this file could not convert
+# before it: f13_grammar_selftest.sh sources this script with ADB=false and no device, and a bare binary in the library
+# would have made that test try to drive a real adb. The indirection is in the library now, so both still hold.
+# What this file's copy differed in: it had no storage_grant step (and still has none - it does not source
+# lib/storage.inc.sh, so the library's `command -v storage_grant` guard skips it), no ANR-dialog handling at all, forty
+# dumps rather than a clock bound, and no 'Welcome' acceptance. THE MISSING DIALOG HANDLING IS THE ONE WAY A VERDICT
+# COULD MOVE: a dialog left on screen used to be read as whatever came next, and the library dismisses it and restarts the
+# app. A row that changes across this commit is a question for a run, not for this comment.
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -96,8 +105,6 @@ row() { ROWN=$((ROWN+1)); [ "$3" = 1 ] && ROWPASS=$((ROWPASS+1))
   if [ "${GRAMMAR_OFF:-0}" = 1 ]; then
     if [ "$3" = 1 ]; then res "$1-CTRL" "$2 [control build: extra grammars removed]" 0 "$4"; else res "$1-CTRL" "$2 [control build: extra grammars removed]" 1 "$4"; fi
   else res "$1" "$2" "$3" "$4"; fi; }
-fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logtail(){ tail -n +${LOGMARK:-1} "$OUT/logcat-full.txt"; }
 catfile() { $ADB exec-out cat "/sdcard/Download/$1" 2>/dev/null; }

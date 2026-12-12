@@ -7,12 +7,6 @@
 # The list may only shrink. Converting a file means deleting its line here; an entry whose file no longer defines fresh()
 # reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
 # definition was on the day it was listed and is a reader's aid, not the check's subject.
-accept_rows.sh 59 fresh
-breadcrumb_rows.sh 59 fresh
-capture_features.sh 46 fresh
-debug_rows.sh 68 fresh
-diff_frames.sh 61 fresh
-f13_grammar_rows.sh 99 fresh
 f19_dumpfail_selftest.sh 36 fresh
 f19_pair_rows.sh 71 fresh
 fling_probe.sh 49 fresh

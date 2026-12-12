@@ -18,6 +18,15 @@ APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
+# THE COLD START IS THE LIBRARY'S NOW (kp-185), AND TWO THINGS ABOUT THIS FILE CHANGED WITH IT. Its clear pause was 0.3s
+# and is now one second, and its wait was sixty dumps at 0.5s - returning 0 even when the editor never arrived - and is
+# now bounded by the clock, returning 1 when the editor never arrived so the rows after it read NO-SIGNAL. Its ANR
+# dismissal was tap_text '^Wait$' and is now tapt 'Wait|Close app|OK': a dialog offering only Close app or OK is
+# dismissed where this file used to leave it on screen. THAT IS THE ONE WAY A VERDICT COULD MOVE, and if a row below
+# changes across this commit the question is whether the old verdict was the dialog and not the app - which this comment
+# cannot answer and a run can. Runtimes either side of this commit are not comparable: the clear pause and the wait bound
+# both changed.
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the one cold start (kp-185)
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 adb wait-for-device
@@ -56,13 +65,6 @@ PYX
 tapt() { local xy i w; for i in $(seq 1 20); do xy=$(tap_text "$1" "$2")
     if grep -q "isn't responding\|has stopped" "$OUT/$1.xml" 2>/dev/null; then w=$(tap_text "$1w" '^Wait$') && adb shell input tap $w; sleep 1; continue; fi
     [ -n "$xy" ] && { adb shell input tap $xy; return 0; }; sleep 0.3; done; return 1; }
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 0.3
-  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  local anr=0 i xy
-  for i in $(seq 1 60); do texts boot | grep -qE 'Ln [0-9]+, Col' && { [ "$anr" = 0 ] && return 0; break; }
-    grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { anr=1; xy=$(tap_text anr '^Wait$') && adb shell input tap $xy; adb shell am start -n $PKG/.MainActivity >/dev/null; }; sleep 0.5; done
-  return 0; }
 # the whole status line (language, caret, crumbs, problems, encoding, theme, hint) as one string
 stline() { dump "$1" | python3 -c '
 import re,sys
