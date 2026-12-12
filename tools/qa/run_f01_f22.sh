@@ -2656,7 +2656,7 @@ anr_stall_watch() { # $1 from-line $2 frames $3 dir $4 max fires $5 seconds $6 s
   local mark=$1 thr=$2 dir=$3 maxf=$4 secs=$5 stop=${6:-} wp seen=0 total
   mkdir -p "$dir"; : > "$dir/raw.jsonl"; : > "$dir/dumps.log"
   python3 "${ANR_STALLWATCH:-$(dirname "$0")/anr_stallwatch.py}" --log "$OUT/logcat-full.txt" --from "$mark" \
-    --frames "$thr" --pkg "$PKG" --pid "${APID:-}" --max-fires "$maxf" --timeout "$secs" \
+    --frames "$thr" --pkg "$PKG" --pid "${APID:-}" --max-fires "$maxf" --timeout "$secs" --stalls \
     > "$dir/raw.jsonl" 2> "$dir/watch.err" &
   wp=$!
   while kill -0 "$wp" 2>/dev/null; do
@@ -2664,7 +2664,7 @@ anr_stall_watch() { # $1 from-line $2 frames $3 dir $4 max fires $5 seconds $6 s
     total=$(wc -l < "$dir/raw.jsonl" 2>/dev/null | tr -d ' '); total=${total:-0}
     if [ "$total" -gt "$seen" ]; then
       sed -n "$((seen+1)),${total}p" "$dir/raw.jsonl" | while IFS= read -r rec; do
-        case "$rec" in *'"end"'*) continue;; esac
+        case "$rec" in *'"end"'*) continue;; *'"stall": true'*) continue;; esac
         anr_stall_dump "$rec" "$dir"
       done
       seen=$total
@@ -2674,6 +2674,7 @@ anr_stall_watch() { # $1 from-line $2 frames $3 dir $4 max fires $5 seconds $6 s
   wait "$wp" 2>/dev/null || true
 }
 anr_stall_end() { # $1 = the arm directory: the watcher's own end record as shell assignments
+  FRZ_PID=""; FRZ_HOLD_MS=0; FRZ_MARK0=""; FRZ_MARK1=""
   python3 - "$1/raw.jsonl" <<'PYE'
 import json, sys
 rec = None
@@ -2700,6 +2701,18 @@ for k, v in (('WATCH_SECS', g('watched_s')), ('WATCH_LINES', g('lines')), ('WATC
              ('WATCH_PIDS', ' '.join(rec.get('app_pids') or []))):
     print("%s='%s'" % (k, v))
 PYE
+  # WHAT THE FRAME SOURCE SAW INSIDE THE WINDOW, AND WHETHER THE HOLD IS ACCOUNTED FOR. The end record above is the whole
+  # watch - the largest stall anywhere in it - so it cannot answer "what did the 3000ms hold produce". This asks the
+  # records the watcher wrote with their line numbers, restricted to [freeze, resume], and compares the app's own log
+  # gap across the freeze against the hold the leg applied.
+  if [ -n "${FRZ_MARK0:-}" ]; then
+    eval "$(python3 "$(dirname "$0")/anr_window.py" --logcat "$OUT/logcat-full.txt" --raw "$1/raw.jsonl" \
+      --pid "${FRZ_PID:-}" --hold-ms "${FRZ_HOLD_MS:-0}" --mark0 "${FRZ_MARK0:--1}" --mark1 "${FRZ_MARK1:--1}" \
+      --tolerance-ms 1000 2>/dev/null || true)"
+  else
+    WIN_STALLS=0; WIN_MAXF=""; WIN_MAXMS=""; WIN_MAXAT=""; WIN_GAP_MS=""
+    WIN_SELFCHECK="this leg applied no freeze, so it has no hold to account for and no window to read"
+  fi
 }
 anr_key_seen() { # $1 = this leg's logcat line mark: "<count> <pid of the last key line>"
   # THE FREEZE PID COMES FROM THE APP'S OWN LINE, NOT FROM pidof. In 48929757936 the legs froze the pid pidof returned while
@@ -2741,8 +2754,13 @@ anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze
   if [ -z "$apid" ]; then
     printf '%s: the app logged %s key line(s) in 12s of a key burst, so its frame loop was never shown to be taking input and no freeze was applied - this leg measured nothing\n' "$label" "${n:-0}" >> "$ARM/row.log"
   else
+    # THE WINDOW THE LEG OPENS, IN LOG LINES. Everything the frame source reports outside [freeze, resume] belongs to
+    # some other moment - run 48949309334 printed the pre-freeze startup jank as the stall its 3000ms hold produced.
+    FRZ_PID=$apid; FRZ_HOLD_MS=$freeze
+    FRZ_MARK0=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); FRZ_MARK0=${FRZ_MARK0:-0}
     adb shell kill -STOP "$apid" >/dev/null 2>&1; srs=$?
     sleep $(( freeze / 1000 ))
+    FRZ_MARK1=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); FRZ_MARK1=${FRZ_MARK1:-0}
     adb shell kill -CONT "$apid" >/dev/null 2>&1
     printf '%s: the app had logged %s key line(s) before the freeze and pid %s is the one that logged them; froze it for %sms (kill -STOP exit %s), then resumed it\n' \
       "$label" "${n:-0}" "$apid" "$freeze" "${srs:-?}" >> "$ARM/row.log"
@@ -2815,6 +2833,13 @@ anr_stall_row() {
   # THE ROW ASSERTS THE TRIGGER PATH, NOT THE ABSENCE OF THE DEFECT. Green means the instrument can take the dump it exists
   # to take, proved both ways in this run; what the replay found is in the cell, and a caught stall is named there with its
   # stack. A replay that catches nothing is a reading about this stream, never a verdict about the defect.
+  # A HOLD THE FRAME SOURCE CANNOT ACCOUNT FOR IS NOT A QUIET READING. Run 48949309334 held the app for 3000ms, the
+  # app's log gap proved 3035ms, and the cell printed 58 frames of pre-freeze jank as the hold's stall. When the two
+  # disagree the row says so and stops - the number it would otherwise print belongs to a window it did not open.
+  if [ "${WIN_SELFCHECK:-ok}" != ok ]; then
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the frame source cannot account for the hold this leg applied, so this leg has no reading of the trigger: ${WIN_SELFCHECK}; the armed leg read $on; the out-of-reach leg read $off; $KLSHAPE"
+    return
+  fi
   if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
     res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a ${FREEZE}ms freeze with the editor up and frames running fired it ($on), and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep${RETRY}; $KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log)"
   else

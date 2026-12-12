@@ -279,6 +279,12 @@ CHECKS = [
     # on the same stall twice. A trigger that cannot go quiet is as useless as one that cannot fire.
     ('the stall trigger fires on the app own report and on nothing else', bash(
         'python3 tools/qa/anr_stallwatch.py --self-test'), {}),
+    # A WINDOW IS A CLAIM ABOUT WHICH MOMENT A NUMBER BELONGS TO. Run 48949309334 held the app for 3000ms, the app's own
+    # log proved a 3035ms gap, and the cell printed 58 frames of pre-freeze jank as the hold's stall. This holds the
+    # window arithmetic both ways: a stall outside the window is not counted, and a hold the log does not witness says so
+    # instead of printing a smaller number as if it were the answer.
+    ('the stall reading is restricted to the window the leg opened, and a hold the log does not witness is said', bash(
+        'python3 tools/qa/anr_window.py --self-test'), {}),
     # A LEG THAT NEVER FIRED OWES ITS READER THE REASON, and the reason must be produced by the same value that decides
     # it. Run 48940896439's silence was read as "this app never stalls" while the out-of-reach leg had 240 frames in its
     # own window; this check holds the clause to its branch in both directions.

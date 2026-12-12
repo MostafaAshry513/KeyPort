@@ -48,11 +48,16 @@ TIMEOUT = re.compile(r'^(?P<at>\d\d-\d\d \d\d:\d\d:\d\d\.\d\d\d)\s+(?P<pid>\d+)\
 class Watch:
     """The filter, with no clock and no file: feed it lines, it hands back what should be dumped."""
 
-    def __init__(self, pkg, frames, pids=(), max_fires=3):
+    def __init__(self, pkg, frames, pids=(), max_fires=3, emit_stalls=False):
         self.pkg = pkg
         self.threshold = int(frames)
         self.app = set(str(p) for p in pids if str(p).strip())
         self.max_fires = int(max_fires)
+        # A STALL RECORD IS NOT A FIRE. With --stalls every app stall the watcher sees is printed with the log line
+        # number it came from, so a caller can ask what happened INSIDE a window it opened (a freeze, a scroll, a row)
+        # instead of only what the largest stall in the whole watch was - the number that made run 48949309334 report a
+        # pre-freeze startup jank as the stall its 3000ms SIGSTOP produced.
+        self.emit_stalls = bool(emit_stalls)
         self.fires = 0
         self.lines = 0
         self.stalls = 0
@@ -64,6 +69,8 @@ class Watch:
         self.stalls += 1
         if self.best is None or n > self.best['frames']:
             self.best = {'at': at, 'pid': pid, 'frames': n, 'ms': int(round(n * FRAME_MS))}
+        return {'stall': True, 'n': self._n, 'at': at, 'pid': pid, 'frames': n,
+                'ms': int(round(n * FRAME_MS))}
 
     def feed(self, line):
         """One logcat line in, one trigger record out (or None)."""
@@ -80,15 +87,15 @@ class Watch:
             if pid not in self.app:
                 return None            # another process's stall: not this app's number, ever
             n = int(m.group('n'))
-            self._stall(m.group('at'), pid, n)
+            srec = self._stall(m.group('at'), pid, n)
             # DEDUP ON THE STALL, NOT ON THE LINE NUMBER. A reprinted line (logcat buffer handoff) is the same stall and
             # must not cost a second dump; keying on the line index made every reprint look new.
             key = (m.group('at'), pid, n)
             if n < self.threshold or key in self._fired or self.fires >= self.max_fires:
-                return None
+                return srec if self.emit_stalls else None
             self._fired.add(key)
             self.fires += 1
-            return {'trigger': 'choreographer', 'at': m.group('at'), 'pid': pid, 'frames': n,
+            return {'trigger': 'choreographer', 'n': self._n, 'at': m.group('at'), 'pid': pid, 'frames': n,
                     'ms': int(round(n * FRAME_MS)), 'line': line.rstrip('\n')}
         if 'Input dispatching timed out' in line:
             pid = ''
@@ -157,6 +164,7 @@ def main():
     ap.add_argument('--max-fires', type=int, default=3)
     ap.add_argument('--timeout', type=int, default=240)
     ap.add_argument('--poll', type=float, default=0.2)
+    ap.add_argument('--stalls', action='store_true')
     ap.add_argument('--self-test', action='store_true')
     a = ap.parse_args()
     if a.self_test:
@@ -164,7 +172,7 @@ def main():
     if not a.log:
         print('--log is required', file=sys.stderr)
         return 2
-    w = Watch(a.pkg, a.frames, a.pid, a.max_fires)
+    w = Watch(a.pkg, a.frames, a.pid, a.max_fires, emit_stalls=a.stalls)
     started = time.time()
 
     def emit(rec):
