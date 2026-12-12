@@ -1072,19 +1072,29 @@ cold_type_world() { # $1 = buffer after typing WITH an explicit wait, $2 = witho
     echo 0
   fi
 }
-cold_type_leg() { # $1 = wait|nowait ; sets CTBUF to the buffer it read, and CTWHY when the screen could not be read
-  CTBUF=""; CTWHY=""
-  fresh clear >/dev/null 2>&1 || true
+cold_type_leg() { # $1 = wait|nowait ; sets CTBUF, CTWHY when the screen could not be read, CTSPLIT for THIS leg
+  # EACH LEG'S SPLIT IS ITS OWN, AND THE GUARD IS CLEARED BETWEEN THEM. Two defects found by reading this back after the
+  # first run: FRESH_SPLIT was never recomputed here, so a leg's cell carried whatever the split block above it had left -
+  # a stale clause about a different cold start, or "not split" when there was none; and FRESH_FAILED is global, so a
+  # failed wait leg would have turned the no-wait leg's row into NO-SIGNAL and thrown away an observation that was made.
+  CTBUF=""; CTWHY=""; CTSPLIT=""
+  if fresh clear >/dev/null 2>&1; then
+    fresh_split_check "$FRESH_MS"
+    CTSPLIT="${FRESH_SPLIT:-the split helper produced no clause}"
+  else
+    CTWHY="the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s), so this leg has no reading"
+  fi
+  FRESH_FAILED=""   # this leg's failure is CTWHY, and it must not speak for the other leg's row
   dismiss_welcome "s19ct$1" >/dev/null 2>&1 || true
   adb shell input tap 400 600
-  [ "$1" = wait ] && { edready || CTWHY="the editor never took a probe character, so the explicit wait never completed"; }
+  [ "$1" = wait ] && { edready || CTWHY="${CTWHY:+$CTWHY; }the editor never took a probe character, so the explicit wait never completed"; }
   txt "left"; sleep 1
   texts "s19ct$1" >/dev/null 2>&1
   CTBUF=$(buf "s19ct$1")
   [ -n "$CTBUF" ] || [ -n "$CTWHY" ] || CTWHY="the dump after the typing carried no editor node, so the buffer was never read"
 }
-cold_type_leg nowait; CTN="$CTBUF"; CTNWHY="$CTWHY"; CTNSPLIT="${FRESH_SPLIT:-}"
-cold_type_leg wait;   CTW="$CTBUF"; CTWWHY="$CTWHY"; CTWSPLIT="${FRESH_SPLIT:-}"
+cold_type_leg nowait; CTN="$CTBUF"; CTNWHY="$CTWHY"; CTNSPLIT="$CTSPLIT"
+cold_type_leg wait;   CTW="$CTBUF"; CTWWHY="$CTWHY"; CTWSPLIT="$CTSPLIT"
 CTWORLD=$(cold_type_world "$CTW" "$CTN")
 res COLD-TYPE-CTL "the cold-start typing verdict names the world from the two buffers, and refuses to blame the product when the wait leg was never read" $([ "$(cold_type_world left left)" = 1 ] && [ "$(cold_type_world left ft)" = 2 ] && [ "$(cold_type_world ft left)" = 0 ] && [ "$(cold_type_world '' left)" = 3 ] && [ "$(cold_type_world ft '')" = 0 ] && echo 1 || echo 0) "both whole -> 1; wait whole and no-wait short -> 2 (the fixture typed early); wait short -> 0 (the product); wait leg unreadable -> 3; wait short with nothing read on the no-wait leg -> 0"
 if [ "$CTWORLD" = 0 ]; then
