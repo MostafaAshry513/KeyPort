@@ -5,6 +5,12 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+# THE COLD START IS THE LIBRARY'S NOW (kp-195). This file's copy was the canonical shape - one-second clear pause,
+# storage_grant (this file sources lib/storage.inc.sh, so the library's guard keeps that step), thirty dumps with the ANR
+# dialog dismissed through tapt 'Wait|Close app|OK', a one-second settle. The library adds the 'Welcome' panel as a
+# readiness signal and bounds the wait by the clock, returning 1 when the editor never arrived so the rows after it read
+# NO-SIGNAL rather than a verdict about a screen that never appeared. Runtimes either side of this commit are not
+# comparable; no row's verdict should differ.
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/rows.inc.sh"   # the NO-SIGNAL emitter this script calls: one copy, not a thirty-third
 anr_suppress "$OUT" setup || true
@@ -58,10 +64,6 @@ resm() { # id feature ok evidence : NOT an assertion. Needs a human/screenshot j
   local r=MANUAL; alive || r=FAIL; crashed && r=FAIL
   echo "| $1 | $2 | $r | $4 |" >> "$OUT/results.md"; echo "$1 $r $4"
 }
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
-  storage_grant >/dev/null   # the grant rides with every fresh(): a clear revokes it, the picker needs it
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; grep -q "isn't responding\|has stopped" "$OUT/boot.xml" && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 logwait() { for i in $(seq 1 ${2:-40}); do grep -q "$1" "$OUT/logcat-full.txt" && return 0; sleep 1; done; return 1; }
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echo 1 if tapped
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null

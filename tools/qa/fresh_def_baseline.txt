@@ -7,8 +7,6 @@
 # reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
 # rows still return 0 on a cold start that never arrived - the exact behaviour kp-178 exists to end.
 f19_dumpfail_selftest.sh 36 fresh
-fling_probe.sh 49 fresh
-fold_mc_rows.sh 61 fresh
 fold_rows.sh 101 fresh
 ime_dbg.sh 50 fresh
 landscape_rows.sh 51 fresh
