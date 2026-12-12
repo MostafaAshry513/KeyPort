@@ -24,6 +24,7 @@ What it cannot see: whether a declared row is reachable (dispatched by a workflo
 fail, or whether it ever ran. It compares names, nothing else, and says so on every run.
 """
 import argparse, json, os, re, sys
+import time as _time
 
 ID = re.compile(r'^[A-Z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]+)*$')
 # A row is often declared mid-line: `SIG=$(...); res F16 "..."`, or guarded by `want X && res X "..."`.
@@ -226,6 +227,8 @@ def script_rows(root):
                 fixtures = set()
             muts = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in MUT.finditer(l)]
             guards = [(i + 1, m.group(1)) for i, l in enumerate(lines) for m in GUARD.finditer(l)]
+            text = '\n'.join(lines)
+            helpers = _helpers(text)
             for ln, line in enumerate(lines, 1):
                 for m in decl.finditer(line):
                     if not code_position(line, m.start()):         # commented out, or inside a quoted string
@@ -258,11 +261,17 @@ def script_rows(root):
                         kind = 'control'
                     near_mut = [x for x in muts if 0 <= ln - x[0] <= 25]
                     near_grd = [x for x in guards if 0 <= ln - x[0] <= 25]
+                    gname = near_grd[-1][1] if near_grd else ''
+                    gbasis = _guard_basis(lines, text, helpers, ln, gname) if near_grd else ''
                     out.setdefault(i, []).append({
                         'script': os.path.relpath(p, root), 'line': ln, 'kind': kind,
                         'mutation': near_mut[-1][1] if near_mut else '',
                         'guard': near_grd[-1][1] if near_grd else '',
-                        'guard_basis': (_guard_basis(lines, ln, near_grd[-1][1]) if near_grd else '')})
+                        'guard_basis': gbasis,
+                        'guard_read': (_read_guard(lines, text, helpers, guards, ln, gname)
+                                       if gbasis == 'proximity' else ''),
+                        'guard_narrow': (_guard_basis_narrow(lines, text, helpers, ln, gname)
+                                         if gbasis == 'derived' else '')})
     return out, skipped, defects
 
 
@@ -283,19 +292,36 @@ def describe_fixtures(fixtures):
 
 
 
-def _guard_basis(lines, ln, guard):
-    """DERIVED when the row's own emitter statement, the block that encloses it, or a helper it calls reads the guard;
-    PROXIMITY when the guard came only from the 25-line rule.
+def _helpers(text):
+    """name -> the body of each shell function in [text], built ONCE per script.
 
-    WHY THIS EXISTS. The rule above assigns a row the nearest `${NAME:-0}` within 25 lines. Measured on this tree: of 420
-    rows carrying a guard, 127 name it on the emitter line, 108 more sit in a block whose condition reads it, and about
-    199 read it nowhere in their own body - none of them contradicted by a different guard, so the verdicts are fine and
-    what is wrong is the document claiming a certainty it does not have. Labelling the cell is the cheap half of that fix:
-    it removes the false claim now, and it turns those rows into a worklist the later data-flow pass can move cell by cell.
-    """
-    def reads(txt):
-        return re.search(r'\$\{?%s\b' % re.escape(guard), txt) is not None
+    THE COST THIS EXISTS TO REMOVE. The guard readers below were written per row and each of them re-joined the file
+    and re-scanned it for function definitions, so a 759-row tree paid for the whole text three times per row: index
+    emission went 0.74s -> 19.84s on the same tree, 27x, measured before and after on one box. The resolution is per
+    SCRIPT now - one join, one pass for the helpers - and each row's question is answered from those two, which is the
+    difference between linear in scripts and linear in rows."""
+    out = {}
+    for m in re.finditer(r'^([a-z_][a-z0-9_]*)\(\)\s*\{', text, re.M):
+        j = text.index('{', m.start())
+        d = 0
+        for k in range(j, len(text)):
+            if text[k] == '{':
+                d += 1
+            elif text[k] == '}':
+                d -= 1
+                if d == 0:
+                    out[m.group(1)] = text[j:k + 1]
+                    break
+    return out
 
+
+def _row_body(lines, ln):
+    """The lines a row's verdict is computed in: the emitter statement plus the block that encloses it.
+
+    A row's guard is read somewhere in its own block, not anywhere in the file, so the block is what a reading of the
+    guard is measured against. Extracted from _guard_basis when the second reader (what the row DOES read) needed the
+    same walk: two copies of this walk would drift, and the two answers would then disagree for a reason that has
+    nothing to do with the rows."""
     def indent(l):
         return len(l) - len(l.lstrip())
 
@@ -314,40 +340,136 @@ def _guard_basis(lines, ln, guard):
         if re.match(r'(if|elif|else|while|for|case|\{)\b', s) and indent(lines[p]) <= base:
             start = p
         break
-    body = '\n'.join(lines[start:ln])
-    if reads(body):
-        return 'derived'
-    text = '\n'.join(lines)
-    for name in {m.group(1) for m in re.finditer(r'\b([a-z_][a-z0-9_]*)\(\)', text)}:
+    return start, '\n'.join(lines[start:ln])
+
+
+def _reads_in(txt, name):
+    """True when [txt] READS [name] - as opposed to declaring it.
+
+    THE DECLARATION IS NOT A READ, and treating it as one is what made this label lie. `NAME=${NAME:-0}` contains
+    `${NAME`, so the plain substring test answered "the row reads NAME" for every row whose guard was declared inside
+    the block the walk returned - which for a row at column 0 is everything above it up to the last `fi`. The test
+    below skips a line that IS that declaration, so what is left is a read: `"${NAME:-0}"` in a condition, `$NAME`,
+    `${NAME}`, or the name inside a helper the row calls."""
+    decl = re.compile(r'^\s*(?:export\s+|local\s+|readonly\s+)?%s=' % re.escape(name))
+    read = re.compile(r'\$\{?%s\b' % re.escape(name))
+    for l in txt.split('\n'):
+        if decl.match(l):
+            continue
+        if read.search(l):
+            return True
+    return False
+
+
+EMITTERS = ('res', 'resn', 'resm')
+
+
+def _reads(text, helpers, body, guard, skip_emitters=False):
+    """True when [guard] is read by the row's body, or by a helper that body calls.
+
+    The helper half is the weak one and it is why the answer is a label rather than a fact: a name that appears in a
+    called helper is read by SOMETHING the row reaches, not necessarily by the branch that produced its verdict."""
+    if _reads_in(body, guard):
+        return True
+    for name, hbody in helpers.items():
+        # THE EMITTERS ARE THE WRITERS, NOT THE ROW'S LOGIC. res() reads ${ANRROW:-0} to decide whether the crash rows
+        # judge a capture, so counting it as a helper makes EVERY row in the file read ANRROW - which is how CARET-READY
+        # was reported as hanging on ANRROW, a name its verdict never touches. The read side skips them; the derived
+        # side keeps them for now, because dropping them there moves existing labels and that is its own measurement.
+        if skip_emitters and name in EMITTERS:
+            continue
         if not re.search(r'\b%s\b' % re.escape(name), body):
             continue
-        m = re.search(r'^%s\(\)\s*\{' % re.escape(name), text, re.M)
-        if not m:
+        if _reads_in(hbody, guard):
+            return True
+    return False
+
+
+def _guard_basis(lines, text, helpers, ln, guard):
+    """DERIVED when the row's own emitter statement, the block that encloses it, or a helper it calls reads the guard;
+    PROXIMITY when the guard came only from the 25-line rule.
+
+    WHY THIS EXISTS. The rule above assigns a row the nearest `${NAME:-0}` within 25 lines. Measured on this tree: of 420
+    rows carrying a guard, 127 name it on the emitter line, 108 more sit in a block whose condition reads it, and about
+    199 read it nowhere in their own body - none of them contradicted by a different guard, so the verdicts are fine and
+    what is wrong is the document claiming a certainty it does not have. Labelling the cell is the cheap half of that fix:
+    it removes the false claim now, and it turns those rows into a worklist the later data-flow pass can move cell by cell.
+    """
+    _, body = _row_body(lines, ln)
+    return 'derived' if _reads(text, helpers, body, guard) else 'proximity'
+
+
+def _enclosing_conditions(lines, ln):
+    """The if/elif/while headers that actually enclose the row, innermost first, found by indent."""
+    out = []
+    cur = len(lines[ln - 1]) - len(lines[ln - 1].lstrip())
+    for p in range(ln - 2, -1, -1):
+        l = lines[p]
+        if not l.strip():
             continue
-        j = text.index('{', m.start())
-        d = 0
-        for k in range(j, len(text)):
-            if text[k] == '{':
-                d += 1
-            elif text[k] == '}':
-                d -= 1
-                if d == 0:
-                    if reads(text[j:k + 1]):
-                        return 'derived'
-                    break
-    return 'proximity'
+        ind = len(l) - len(l.lstrip())
+        if ind < cur and re.match(r'\s*(if|elif|while)\b', l):
+            out.append(l)
+            cur = ind
+            if cur == 0:
+                break
+    return out
+
+
+def _guard_basis_narrow(lines, text, helpers, ln, guard):
+    """The same question as _guard_basis, asked over the emitter line and its enclosing conditions only.
+
+    WHY BOTH ARE COMPUTED. _row_body returns everything above the row up to the last `fi` when the row sits at
+    column 0, so a name read ANYWHERE in that span makes the row 'derived'. That is how a row can be labelled derived
+    by a read forty lines above it that has nothing to do with its verdict. The difference between the two readings is
+    the size of that debt, so it is counted in the index rather than described in prose - a number in a sentence goes
+    stale, and this one has to move by itself when the walk is narrowed."""
+    body = '\n'.join([lines[ln - 1]] + _enclosing_conditions(lines, ln))
+    return 'derived' if _reads(text, helpers, body, guard) else 'proximity'
+
+
+def _read_guard(lines, text, helpers, guards, ln, assigned):
+    """The `${NAME:-0}` the row DOES read, when the 25-line rule assigned it a different one. Empty when it reads none.
+
+    THE TWO CAN DISAGREE, and this is the reader that says so rather than hedging. The rule names the nearest default
+    above the row, which is a fact about the file's layout; when the row's body reads a different default, that one is
+    what the row actually hangs on, and the index names it: `DECOY (proximity; the row reads REAL)`. When the body
+    reads no default at all the cell keeps the bare `(proximity)`, which is the honest statement that this file cannot
+    name what the row read - not that the row read nothing."""
+    text = '\n'.join(lines)
+    # THE EMITTER LINE, AND ONLY THE EMITTER LINE. Three wider readings were measured on this tree and each named a
+    # name the row does not hang on: the whole block above the row (61 of 200 proximity rows "read" something, most of
+    # them through an unrelated top-level `if`), the block plus the enclosing if/elif/while headers (64), and either of
+    # those with the emitters skipped (7 - but two of the seven were an OUTER precondition, so "the row reads X" was
+    # still a half-truth). The emitter statement is where the verdict's input is computed, so a name found there is the
+    # one claim this file can make without hedging, and 4 rows have one.
+    body = lines[ln - 1]
+    best, bestd = '', None
+    for cln, name in guards:
+        if name == assigned or cln > ln:
+            continue              # only a default at or above the row can be one it hangs on
+        if not _reads(text, helpers, body, name, skip_emitters=True):
+            continue
+        d = ln - cln
+        if bestd is None or d < bestd:
+            best, bestd = name, d
+    return best
 
 
 def render_index(rows):
-    guarded = derived = proximity = 0
+    guarded = derived = proximity = named = broad_only = 0
     for k in sorted(rows):
         for d in rows[k]:
             if d['guard']:
                 guarded += 1
                 if d.get('guard_basis') == 'proximity':
                     proximity += 1
+                    if d.get('guard_read'):
+                        named += 1
                 else:
                     derived += 1
+                    if d.get('guard_narrow') == 'proximity':
+                        broad_only += 1
     hdr = ['# ROW_INDEX - GENERATED FILE, DO NOT EDIT',
            '',
            'Generated from the scripts themselves: every row id, the script that declares it, its kind',
@@ -361,13 +483,18 @@ def render_index(rows):
            '',
            'A guard marked (proximity) was assigned by the 25-line rule and is NOT read by the row own emitter line, the',
            'block that encloses it, or a helper it calls: it names a variable near the row, not necessarily one the row',
-           'reads. An unmarked guard was read in one of those places.',
+           'reads. An unmarked guard was read in one of those places. Where the row reads a DIFFERENT default the cell',
+           'names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows',
+           'with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.',
            '',
            # THE COUNTS ARE COMPUTED FROM THE TABLE THEY DESCRIBE. Written by hand they disagreed with it inside one
            # day - the header said 420 guards and 199 marked while the table held 422 and 200 - which is the same defect
            # as every other one this week: a document asserting a number no code verified.
-           'Counts, computed from the rows below: %d carry a guard, %d derived, %d proximity (%.0f%%).'
-           % (guarded, derived, proximity, (100.0 * proximity / guarded) if guarded else 0.0),
+           ('Counts, computed from the rows below: %d carry a guard, %d derived, %d proximity (%.0f%%), and %d of the'
+            ' proximity rows name the default the row does read. Of the derived rows, %d are derived only because the'
+            ' walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says'
+            ' proximity for those, and that count is the size of the tightening this label is waiting on.')
+           % (guarded, derived, proximity, (100.0 * proximity / guarded) if guarded else 0.0, named, broad_only),
            '',
            '| Row | Script | Line | Kind | Mutation | Guard |',
            '| --- | --- | --- | --- | --- | --- |']
@@ -376,7 +503,7 @@ def render_index(rows):
         for d in rows[k]:
             g = d['guard'] or '-'
             if d.get('guard_basis') == 'proximity':
-                g += ' (proximity)'
+                g += ' (proximity; the row reads %s)' % d['guard_read'] if d.get('guard_read') else ' (proximity)'
             body.append('| %s | %s | %d | %s | %s | %s |' % (k, d['script'], d['line'], d['kind'], d['mutation'] or '-', g))
     return '\n'.join(hdr + body) + '\n'
 
@@ -417,12 +544,18 @@ def main():
     ap.add_argument('--quiet', action='store_true')
     a = ap.parse_args()
     if a.emit_index:                     # generating the index needs the scripts only, not a doc
+        # THE DURATION IS PART OF WHAT THIS PRINTS. Index emission is paid by every landing, every prepush
+        # regeneration and every doc check in the host set, so its cost is a property of the tool that a reader has to
+        # be able to compare: a number in the log can be compared next time, and a duration nobody sees is discovered
+        # by a killed landing. emit_cost_check.py ratchets this line's time against the last accepted one.
+        _t0 = _time.monotonic()
         srows, fixtures, defects = script_rows(a.scripts)
         open(a.emit_index, 'w').write(render_index(srows))
-        print('wrote %s: %d rows, %d manual, %d control'
+        _dt = _time.monotonic() - _t0
+        print('wrote %s: %d rows, %d manual, %d control in %.2fs'
               % (a.emit_index, len(srows),
                  sum(1 for v in srows.values() for d in v if d['kind'] == 'manual'),
-                 sum(1 for v in srows.values() for d in v if d['kind'] == 'control')))
+                 sum(1 for v in srows.values() for d in v if d['kind'] == 'control'), _dt))
         print_defects(defects)
         print('fixtures skipped: %d%s' % (len(fixtures), describe_fixtures(fixtures)))
         return 1 if defects else 0
