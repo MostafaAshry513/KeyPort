@@ -1,0 +1,92 @@
+# text_attrs.inc.sh - the one reader of a uiautomator dump's text, and what it says about where the text came from.
+#
+# WHY THIS EXISTS. pty_rows.sh read dumps with `grep -o 'text="[^"]*"'` and nothing else, so a node that publishes its
+# content in content-desc and leaves text="" read as empty. TerminalPane is that node: run 48951416345's own PTY0b.xml
+# carries the whole visible shell screen in content-desc, echoed command included, and the reader saw nothing. A screen
+# reader reads content-desc, so the terminal was never unreadable to accessibility - the harness was.
+#
+# WHAT IT REFUSES TO DO. It does not pick a winner when a node carries both attributes with different values. That node is
+# recorded as DISAGREE in the sidecar and both values are kept, because which one is right is a question about the product,
+# and a reader that silently prefers one is a reader that hides it. The order it emits in is tap_text's order: text first,
+# then content-desc, so a row that greps the stream sees the same value tap_text would have tapped.
+#
+# MODES. `both` (default) emits a node's text when it has one and its content-desc when it does not - for reading a surface
+# that may publish either. `text` emits text only - for a claim about what a node DISPLAYS, where a description that says
+# the same thing is not the claim.
+#
+# THE SIDECAR IS THE CELL'S EVIDENCE. <dump>.textsrc.txt records the mode, how many lines came from each attribute, how many
+# nodes carried both, and every disagreement, so a cell can say which attribute its text came from instead of implying it.
+
+text_attrs_read() { # xml sidecar [text|both]
+  python3 - "$1" "$2" "${3:-both}" <<'PYX'
+import html, re, sys
+x = open(sys.argv[1], errors='ignore').read()
+mode = sys.argv[3]
+out, dis, absent, resolved = [], [], [], []
+nt = nd = nb = 0
+for i, m in enumerate(re.finditer(r'<node [^>]*>', x)):
+    n = m.group(0)
+    cls = re.search(r'class="([^"]*)"', n)
+    cls = cls.group(1) if cls else '?'
+    tm = re.search(r' text="([^"]*)"', n); dm = re.search(r'content-desc="([^"]*)"', n)
+    t = html.unescape(tm.group(1)) if tm else ''
+    d = html.unescape(dm.group(1)) if dm else ''
+    # ABSENT AND EMPTY ARE DIFFERENT FINDINGS. A node with no text attribute at all says the screen never published one;
+    # a node with text="" says it published an empty one. A reader that prints nothing for both cannot tell them apart.
+    if not tm:
+        absent.append((i, cls, 'text'))
+    if t and d:
+        nb += 1
+        if t != d:
+            dis.append((t, d))
+    if t:
+        out.append(t); nt += 1
+    elif d and mode == 'both':
+        out.append(d); nd += 1; resolved.append((i, cls, len(d)))
+print('\n'.join(out))
+with open(sys.argv[2], 'w') as f:
+    f.write('mode=%s text=%d content-desc=%d both_populated=%d disagreements=%d absent_text=%d resolved_by_content_desc=%d\n'
+            % (mode, nt, nd, nb, len(dis), len(absent), len(resolved)))
+    for i, cls, a in absent:
+        f.write('ABSENT-TEXT node=%d class=%s attr=%s\n' % (i, cls, a))
+    for i, cls, n in resolved:
+        f.write('RESOLVED-BY content-desc node=%d class=%s chars=%d\n' % (i, cls, n))
+    for t, d in dis:
+        f.write('DISAGREE text=%r content-desc=%r\n' % (t, d))
+PYX
+}
+
+# ONE NODE, BY CLASS: the terminal pane's own screen, and which attribute it came from.
+# TerminalPane publishes the visible rows in content-desc and leaves text="" (run 48951416345's PTY0b.xml), so a reader that
+# takes only `text` reports a terminal that drew nothing. This returns the node's value - text when it has one, content-desc
+# otherwise - writes the attribute it used to $3 for the cell, and returns 1 when no node of that class is on the screen, so
+# a caller can say NO-SIGNAL rather than "the shell printed nothing".
+text_attrs_node() { # xml class [attr-file]
+  python3 - "$1" "$2" "${3:-}" <<'PYX'
+import html, re, sys
+x = open(sys.argv[1], errors='ignore').read()
+cls = sys.argv[2]
+for m in re.finditer(r'<node [^>]*>', x):
+    n = m.group(0)
+    c = re.search(r'class="([^"]*)"', n)
+    if not c or c.group(1) != cls:
+        continue
+    tm = re.search(r' text="([^"]*)"', n); dm = re.search(r'content-desc="([^"]*)"', n)
+    t = html.unescape(tm.group(1)) if tm else ''
+    d = html.unescape(dm.group(1)) if dm else ''
+    # WHICH ATTRIBUTE ANSWERED, and `absent` when neither exists: the node was on the screen and published nothing, which
+    # is a different thing from a node that published an empty string.
+    if t:
+        val, attr = t, 'text'
+    elif d:
+        val, attr = d, 'content-desc'
+    else:
+        val, attr = '', ('text-empty' if tm else ('content-desc-empty' if dm else 'absent'))
+    print(val)
+    if sys.argv[3]:
+        with open(sys.argv[3], 'w') as f:
+            f.write('%s\n' % attr)
+    sys.exit(0)
+sys.exit(1)
+PYX
+}
