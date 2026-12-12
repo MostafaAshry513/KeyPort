@@ -619,16 +619,16 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830934827,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
-   "script_sha256": "399491006534236df9641e9cfc293efb785c9a65117249fd63f3416aa8224bac",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "passing_run": 48939059880,
+   "build_run": 48935103658,
+   "date": "2026-12-12",
+   "script_sha256": "6dd7d542b8fd225d88df8f9d94d887af99239cc9db39cd85fabce004327363e6",
+   "run_commit": "1648ae68b9fd3ab47e23b7a9834c7cce72f91c6d",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
-     "blob": "9b510e5a376fdb4ebbb4969562704858f71b192a"
+     "blob": "aedc3785b3162d15765613665c74393b5af08abf"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -648,7 +648,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "bd1c64917ded9264016a383c2ddd98039d4441de"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -671,10 +671,10 @@
      "blob": "f29c4c83a94e65ba4570322e2f3199402c311f3c"
     }
    ],
-   "sources_sha256": "1d586ed9b0322e454decd76662921135317634baeb96e7970daf22d1f7095e2b",
+   "sources_sha256": "3df9a9b7f355c8543b2402de2ef52f5ecf01e188f446377df12ae2b9efc84eb2",
    "rows": {
-    "pass": 31,
-    "manual": 0,
+    "pass": 33,
+    "manual": 1,
     "fail": 0,
     "no_signal": 0,
     "no_signal_ids": [],
@@ -682,7 +682,7 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "scope_note": "These rows do not answer the ANR family. ANR-SAMPLE lives in run_f01_f22.sh, which is still outside this gate, so nothing here speaks for it. The crash/ANR capture at caret_rows.sh:301-320 was not exercised in this run either: no row saw an ANR, so that branch never ran. What the run does record is the line at the top of its ledger - 'anr capture: device root=yes (ro.kernel.qemu=1, adb root=ok)' - so a pull would have been available had a row needed one; the absence of an ANR is the product's, not the harness's. F08-RUN NOW SEPARATES TWO WORLDS IT COULD NOT BEFORE. Run 48763204498's full gate, thirteen emulator jobs at once, left this row's 200-character precondition at 184 characters and it could not say whether the injection or the editor was responsible. The same script alone on the same commit and build, run 48766073459, reached 200 on its first pass, so the gate's own parallelism drops injected characters. f08_verdict now reports NO-SIGNAL only on injection-side evidence - a non-zero `input text` exit, its stderr, or an editor that was not focused - and keeps FAIL for a focused editor with clean exits that commits none of what it was given. F08-RUN-CTL drives all eight worlds in this run and passes.",
+   "scope_note": "REFRESHED because this script changed after its last pass: the entry cited 399491006534 from run 48830934827, and the tree has been 6dd7d542b8fd since the cold-type worlds landed. Run 48939059880 is a solo dispatch of this script alone (one rows job) on 1648ae68, and caret_rows.sh at that commit is 6dd7d542b8fd - the same bytes the gate would run today, not a lookalike. The closure moved with it: lib/ready.inc.sh changed too, so sources_sha256 is 3df9a9b7, not 1d586ed9. COLD-TYPE-NOWAIT is MANUAL in this run and this entry does not count it as covered: it is the cell that says the cold start was not split, which is the gap kp-182 opened and the split check has not yet closed. The run's own ledger counts 33 PASS of 34 rows including the three environment rows (ENV-KVM, ENV-ADB, install); the gate's POP cell counts the script's own rows and reads 28 of 28. These rows still do not answer the ANR family: ANR-SAMPLE lives in run_f01_f22.sh, outside this gate, and no row here saw an ANR, so the crash capture at caret_rows.sh:301-320 did not run. The absence of an ANR is the product's, not the harness's, and nothing here speaks for it.",
    "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it."
   }
  ]
