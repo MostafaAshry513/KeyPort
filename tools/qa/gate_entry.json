@@ -619,16 +619,16 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48939059880,
-   "build_run": 48935103658,
+   "passing_run": 48949307754,
+   "build_run": 48948832043,
    "date": "2026-12-12",
-   "script_sha256": "6dd7d542b8fd225d88df8f9d94d887af99239cc9db39cd85fabce004327363e6",
-   "run_commit": "1648ae68b9fd3ab47e23b7a9834c7cce72f91c6d",
+   "script_sha256": "ad017a8c9b9d9adaa2dbfdc767215648add98d6f3d0daf9ebe51e0495b4425b9",
+   "run_commit": "5fa6c3bc2e588b394598c1fce908d417306a1b94",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
-     "blob": "aedc3785b3162d15765613665c74393b5af08abf"
+     "blob": "2aff99c5c04a8c8cd9b08775466ef329a434019a"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -671,7 +671,7 @@
      "blob": "f29c4c83a94e65ba4570322e2f3199402c311f3c"
     }
    ],
-   "sources_sha256": "3df9a9b7f355c8543b2402de2ef52f5ecf01e188f446377df12ae2b9efc84eb2",
+   "sources_sha256": "ce665104158525a6ff1556e1a4e58c6bae0366d64f97e43a8c2389e176602d10",
    "rows": {
     "pass": 33,
     "manual": 1,
@@ -682,7 +682,7 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "scope_note": "REFRESHED because this script changed after its last pass: the entry cited 399491006534 from run 48830934827, and the tree has been 6dd7d542b8fd since the cold-type worlds landed. Run 48939059880 is a solo dispatch of this script alone (one rows job) on 1648ae68, and caret_rows.sh at that commit is 6dd7d542b8fd - the same bytes the gate would run today, not a lookalike. The closure moved with it: lib/ready.inc.sh changed too, so sources_sha256 is 3df9a9b7, not 1d586ed9. COLD-TYPE-NOWAIT is MANUAL in this run and this entry does not count it as covered: it is the cell that says the cold start was not split, which is the gap kp-182 opened and the split check has not yet closed. The run's own ledger counts 33 PASS of 34 rows including the three environment rows (ENV-KVM, ENV-ADB, install); the gate's POP cell counts the script's own rows and reads 28 of 28. These rows still do not answer the ANR family: ANR-SAMPLE lives in run_f01_f22.sh, outside this gate, and no row here saw an ANR, so the crash capture at caret_rows.sh:301-320 did not run. The absence of an ANR is the product's, not the harness's, and nothing here speaks for it.",
+   "scope_note": "REFRESHED for kp-183, which changed what these two rows measure: each cold-type leg now computes its own split and speaks only for itself. Run 48949307754 is a solo dispatch of this script alone on 5fa6c3bc, where caret_rows.sh is the tree's bytes; the closure moved with the change, so sources_sha256 is ce6651041585. THE SPLIT NOW EXISTS IN BOTH CELLS and both compose: COLD-TYPE-WAIT reads force-stop 0s.231, clear 1s.797, storage_grant 0s.431, am_start -1s.447, boot 7s.441, sum 9s.347 against the printed total 9s.351 (difference 0s.004, tolerance 0s.050), and COLD-TYPE-NOWAIT reads force-stop 0s.095, clear 1s.825, storage_grant 0s.042, am_start 0s.172, boot 8s.651, sum 10s.785 against 10s.789. \"cold start not split\" is gone from both. ONE ANOMALY IS RECORDED HERE AND NOT EXPLAINED: COLD-TYPE-WAIT's am_start is NEGATIVE, -1s.447, while the other leg's is 0s.172. The parts still compose into the total, so the composition check passes, but a negative part means that leg's am_start reference was taken after the step it bounds. This entry certifies the row's shape, not that number, and the row does not claim the negative is meaningful. COLD-TYPE-NOWAIT is MANUAL and not counted as covered: it is the observation the two legs are read against. ANR-SAMPLE still lives in run_f01_f22.sh, outside this gate, and nothing here speaks for it.",
    "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it."
   }
  ]
