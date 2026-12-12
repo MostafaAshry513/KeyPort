@@ -715,11 +715,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48962864447,
-   "build_run": 48961910894,
+   "passing_run": 48969737574,
+   "build_run": 48968329913,
    "date": "2026-12-12",
    "script_sha256": "492d76a7c0f84be64538a1c731a1e3eddf3d7ff3690d51f3dd267475bbcfcfd6",
-   "run_commit": "1f8aebd4",
+   "run_commit": "f7c4e8d7",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -772,10 +772,10 @@
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
-     "blob": "ff62bd0702581fe79ebe7e4b20a490f5d0c7259d"
+     "blob": "ada6161ec4df713a711fb6a9fc49e3f25b4e0883"
     }
    ],
-   "sources_sha256": "d349273b0c18202491c754f3b3ac373c1743ed39a07e3115e9b39b10b19cdd0d",
+   "sources_sha256": "e77d98a21e42ab45135c2e8f539020a58624046ceb0245568a669d49cae4c574",
    "rows": {
     "pass": 33,
     "manual": 1,
@@ -788,8 +788,8 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "d349273b0c18202491c754f3b3ac373c1743ed39a07e3115e9b39b10b19cdd0d",
-   "run_closure_delta": "refreshed from the single-script qa-multi run 48962864447 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
+   "run_sources_sha256": "e77d98a21e42ab45135c2e8f539020a58624046ceb0245568a669d49cae4c574",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48969737574 for this script on build 48968329913, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   }
  ]
 }
