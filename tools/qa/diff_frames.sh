@@ -8,6 +8,12 @@ APK=$1; OUT=${2:-diff-out}; PKG=app.keyport.ide; export KP_PKG=$PKG
 . "$(dirname "$0")/lib_cell.sh"   # cell(): one definition of the table-cell sanitiser, shared with preview_rows.sh
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+# THE COLD START IS THE LIBRARY'S NOW (kp-190), AND THIS FILE'S SHAPE DIFFERED IN TWO WAYS. It waited by dumping through
+# its own dump/has helpers where the library waits on texts; and it accepted only the status bar, not the Welcome panel.
+# It had no storage_grant step, and it still has none: this file does not source lib/storage.inc.sh, so the library's
+# `command -v storage_grant` guard skips that step and the app's all-files grant is exactly as untouched as it was. Its
+# ANR pattern was already tapt 'Wait|Close app|OK'. The wait is clock-bounded rather than thirty dumps, so runtimes either
+# side of this commit are not comparable; no row's verdict should differ, and a row that does is a finding.
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 anr_suppress "$OUT" setup || true
 printf '| Frame | What it shows | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
@@ -58,9 +64,6 @@ tapt() { local xy; xy=$(tap_text "$1" "$2") || return 1; adb shell input tap $xy
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
 logwait_new() { for i in $(seq 1 ${2:-40}); do tail -n +$LOGMARK "$OUT/logcat-full.txt" | grep -q "$1" && return 0; sleep 1; done; return 1; }
 palcmd()  { cshift p; sleep 1; txt "$1"; sleep 1; key enter; sleep 1; }
-fresh() { adb shell am force-stop $PKG; [ "$1" = clear ] && adb shell pm clear $PKG >/dev/null; sleep 1
-  adb shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 30); do sleep 1; dump boot; has 'Ln [0-9]*, Col' boot && break; has "isn't responding" boot && { tapt anr 'Wait|Close app|OK'; adb shell am start -n $PKG/.MainActivity >/dev/null; }; done; sleep 1; }
 
 adb install -r -t "$APK" >/dev/null || { echo '| install | APK install | FAIL | adb install failed |' >> "$OUT/results.md"; kill $LCPID; exit 1; }
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0; adb shell settings put global animator_duration_scale 0
