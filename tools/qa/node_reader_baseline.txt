@@ -1,0 +1,62 @@
+# Copies of `<node [^>]*>` outside lib/text_attrs.inc.sh: "<file> <count>".
+#
+# THIS IS DEBT WITH A NAME, NOT AN ALLOWANCE. That pattern stops at the first '>', including one inside an attribute
+# value, so a node whose text or description holds a shell redirect parses as if it carried nothing. It was found that
+# way: a terminal screen holds redirects, and the pane node read as empty while the file on disk was correct.
+# lib/text_attrs.inc.sh carries the quote-aware match; migrating a copy to the library is what removes its entry, which
+# is why the lint names the reader rather than the syntax.
+#
+# The list may only shrink, and the count makes a partial migration visible. Migration is by touch.
+accept_rows.sh 1  # rides next run touch
+arabic_ime_rows.sh 1  # rides next run touch
+bar_clipboard_rows.sh 3  # rides next run touch
+bracket_rows.sh 1  # rides next run touch
+breadcrumb_rows.sh 1  # rides next run touch
+capture_features.sh 1  # rides next run touch
+caret_rows.sh 1  # rides next run touch
+completion_ime_rows.sh 1  # rides next run touch
+diff_frames.sh 2  # rides next run touch
+f13_grammar_rows.sh 1  # rides next run touch
+f19_pair_rows.sh 1  # rides next run touch
+fling_probe.sh 1  # rides next run touch
+fold_mc_rows.sh 1  # rides next run touch
+fold_rows.sh 1  # rides next run touch
+gap_rows.sh 2  # rides next run touch
+gate_walk.sh 2  # rides next run touch
+ime_dbg.sh 1  # rides next run touch
+landscape_rows.sh 2  # rides next run touch
+layout_check.py 1  # rides next run touch
+lib/anr.inc.sh 1  # rides next run touch
+maestro/run_maestro.sh 1  # rides next run touch
+menubar_seen.py 1  # rides next run touch
+merged_flip_rows.sh 1  # rides next run touch
+pal_rail_rows.sh 3  # rides next run touch
+picker_selftest.py 1  # rides next run touch
+popup_themes.sh 1  # rides next run touch
+preview_scale.sh 1  # rides next run touch
+pty_rows.sh 1  # rides next run touch
+python_lsp_rows.sh 1  # rides next run touch
+qa_features.sh 1  # rides next run touch
+qa_guest2.sh 1  # rides next run touch
+qa_touch.sh 2  # rides next run touch
+r03_tab_rows.sh 1  # rides next run touch
+r04_rows.sh 1  # rides next run touch
+r06_focus_rows.sh 3  # rides next run touch
+r11a_hunk_rows.sh 1  # rides next run touch
+r12_rows.sh 3  # rides next run touch
+r15a_rows.sh 1  # rides next run touch
+r16_rows.sh 1  # rides next run touch
+restore_enc_rows.sh 1  # rides next run touch
+run_f01_f22.sh 3  # rides next run touch
+split_rows.sh 1  # rides next run touch
+stack_restore_rows.sh 2  # rides next run touch
+tablet_rows.sh 1  # rides next run touch
+term_probe_rows.sh 2  # rides next run touch
+term_text_rows.sh 1  # rides next run touch
+tree_rows.sh 1  # rides next run touch
+ts_rows.sh 1  # rides next run touch
+ts_settings_popup.sh 1  # rides next run touch
+ux1_rows.sh 1  # rides next run touch
+ux2_rows.sh 4  # rides next run touch
+viewer_fit.py 1  # rides next run touch
+viewer_fit.sh 1  # rides next run touch

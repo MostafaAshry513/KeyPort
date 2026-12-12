@@ -265,6 +265,7 @@ APK=$1; OUT=${2:-lsp-out}; PKG=app.keyport.ide; ADB=${ADB:-adb}
 FIX=/tmp/pylsp_fixture.py
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, one definition, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' >> "$OUT/results.md"
 $ADB wait-for-device
@@ -310,8 +311,6 @@ alive() { $ADB shell pidof $PKG >/dev/null; }
 crashed(){ grep -A3 "FATAL EXCEPTION" "$OUT/logcat-full.txt" | grep -q "Process: $PKG" && return 0
   grep -q "ANR in $PKG" "$OUT/logcat-full.txt" && return 0
   grep -q "Cmdline: $PKG\$" "$OUT/logcat-full.txt" && return 0; return 1; }
-fresh() { $ADB shell am force-stop $PKG; sleep 1; $ADB shell am start -n $PKG/.MainActivity >/dev/null
-  for i in $(seq 1 40); do sleep 1; texts boot | grep -qE 'Ln [0-9]+, Col' && break; done; sleep 1; }
 goto()  { ctrl g; txt "$1"; key enter; sleep 1; }
 tapup() { $ADB shell input tap 400 600; sleep 2; }
 markl() { LOGMARK=$(wc -l < "$OUT/logcat-full.txt"); }
