@@ -280,6 +280,21 @@ COSMETICS = 'mutation_cosmetics.txt'
 HELPER_BASELINE = 'helper_targets_baseline.txt'
 
 
+# THE HARNESS DOES NOT WALK ITSELF, AND IT SAYS SO RATHER THAN JUST NOT APPEARING. Its default mode flips a case by
+# running the subject with SABOTAGE=1 and never edits a byte, so mutating its own source would prove nothing about what
+# it checks. It also declares a target in helper_targets.py ('run'), and a declaration naming a subject the walk never
+# visits cannot be acted on for a reason no path check would catch - so the exclusion is stated here, and any OTHER
+# declaration naming a subject outside subjects() reds.
+HARNESS_SELF = 'mutation_harness.py'
+
+
+def declarations_outside_the_walk():
+    """Declarations whose subject the walk never visits, other than the harness itself."""
+    import helper_targets
+    walked = {os.path.basename(p) for _k, p in subjects()}
+    return sorted(n for n in helper_targets.TARGETS if n not in walked and n != HARNESS_SELF)
+
+
 def baseline_unactionable(debt=None, subs=None):
     """Baseline lines whose declaration names a path that is not on the tree, with the reason.
 
@@ -619,6 +634,9 @@ def main(argv):
         # naming a path absent from the tree is the same finding whether or not the filter happened to include it.
         # THE FULL SUBJECT SET, NOT THIS RUN'S FILTER: --only narrows what is walked, never what the baseline is
         # allowed to excuse.
+        for n in declarations_outside_the_walk():
+            print('  UNACTIONABLE %-30s declares a subject this walk never visits' % n)
+            bad += 1
         for n, why in baseline_unactionable(debt):
             if n not in unactionable:
                 print('  BASELINE   %-30s %s' % (n, why))
