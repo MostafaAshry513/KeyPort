@@ -26,6 +26,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import host_all
 
+PY = sys.executable or 'python3'
+
 
 def registry():
     return [c[0] for c in host_all.CHECKS]
@@ -136,9 +138,45 @@ def summary(names=None, runner=None):
     return 1 if red else 0
 
 
+# THE DOCUMENTS THAT FOLLOW THE TREE, REGENERATED FROM IT. Twice on 2026-12-12 a push went out with QA_MATRIX.md,
+# FEATURE_COVERAGE.md, ROW_INDEX.md or the generated citations stale against the scripts - both times the checks were
+# right and both times the catch arrived at push time as a red somebody had to interpret. A red that a command could have
+# fixed is a red that keeps arriving, so the regeneration is part of the pass rather than a thing to remember.
+#
+# DERIVED ONLY. Every entry here rewrites a generated block from the tree with the tool that owns that block; nothing
+# here touches a hand-written sentence, because a tool that rewrites prose is how a document starts asserting things
+# nobody wrote. And the pass still runs every check afterwards and still refuses on a red, so this mode can never become
+# a way past one: it can only make the documents agree with the tree before the checks are asked.
+EMITTERS = [
+    ('matrix counts', [PY, 'tools/qa/matrix_counts.py', '--emit']),
+    ('doc citations and coverage', [PY, 'tools/qa/doc_citations.py', '--emit']),
+    ('row index', [PY, 'tools/qa/doc_rows_check.py', '--scripts', 'tools/qa', '--emit-index', 'tools/qa/ROW_INDEX.md']),
+]
+
+
+def regenerate():
+    """Rewrite every generated document from the tree. Returns the emitters that failed, by name."""
+    import subprocess
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    bad = []
+    for name, cmd in EMITTERS:
+        r = subprocess.run(cmd, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        tail = r.stdout.decode('utf-8', 'replace').strip().splitlines()
+        print('prepush --regenerate: %s: %s' % (name, tail[-1] if tail else '(no output)'))
+        if r.returncode != 0:
+            bad.append(name)
+    return bad
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    if '--regenerate' in argv:
+        bad = regenerate()
+        if bad:
+            print('prepush: RED - %d generated document(s) could not be rewritten: %s' % (len(bad), ', '.join(bad)))
+            return 1
+        print('prepush: the generated documents now agree with the tree; running every check against them')
     if '--summary' in argv:
         gone = missing()
         if gone:
