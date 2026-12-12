@@ -1052,6 +1052,51 @@ else
 fi
 
 # --------------------------------------------------------------------------------------------------------
+# THE LOST KEYSTROKES: does the product drop them, or did the fixture type early?  (todo-01M9GAKHED5G64V6J6WHQN8DNN)
+# --------------------------------------------------------------------------------------------------------
+# R06 typed "left" after a cold start and the buffer held "ft" (run 48569875649: s19pre.xml carries the editor node
+# text="ft" and the status line Ln 1, Col 3, so the caret moved and two leading characters never landed). Two
+# candidates, and they are very different: the fixture typed before the editor took focus, in which case the row was
+# measuring its own impatience; or the product drops the first keystrokes after a cold start, in which case anyone who
+# opens a file and starts typing loses characters. The only thing that separates them is the same word typed with and
+# without an explicit wait, so this block types it both ways, on two cold starts, and names the world it found.
+# Both legs are timed by fresh()'s own split, so a slow leg is attributable rather than a number in a total.
+cold_type_world() { # $1 = buffer after typing WITH an explicit wait, $2 = without one; prints the world
+  # 1 = both legs kept every character; 2 = the wait leg kept them and the no-wait leg did not, so the earlier loss was
+  # the fixture's own impatience; 0 = the wait leg lost characters too, which is the product; 3 = the wait leg's buffer
+  # could not be read at all, so nothing was compared.
+  [ -n "${1:-}" ] || { echo 3; return; }
+  if [ "$1" = left ]; then
+    if [ "${2:-}" = left ]; then echo 1; else echo 2; fi
+  else
+    echo 0
+  fi
+}
+cold_type_leg() { # $1 = wait|nowait ; sets CTBUF to the buffer it read, and CTWHY when the screen could not be read
+  CTBUF=""; CTWHY=""
+  fresh clear >/dev/null 2>&1 || true
+  dismiss_welcome "s19ct$1" >/dev/null 2>&1 || true
+  adb shell input tap 400 600
+  [ "$1" = wait ] && { edready || CTWHY="the editor never took a probe character, so the explicit wait never completed"; }
+  txt "left"; sleep 1
+  texts "s19ct$1" >/dev/null 2>&1
+  CTBUF=$(buf "s19ct$1")
+  [ -n "$CTBUF" ] || [ -n "$CTWHY" ] || CTWHY="the dump after the typing carried no editor node, so the buffer was never read"
+}
+cold_type_leg nowait; CTN="$CTBUF"; CTNWHY="$CTWHY"; CTNSPLIT="${FRESH_SPLIT:-}"
+cold_type_leg wait;   CTW="$CTBUF"; CTWWHY="$CTWHY"; CTWSPLIT="${FRESH_SPLIT:-}"
+CTWORLD=$(cold_type_world "$CTW" "$CTN")
+res COLD-TYPE-CTL "the cold-start typing verdict names the world from the two buffers, and refuses to blame the product when the wait leg was never read" $([ "$(cold_type_world left left)" = 1 ] && [ "$(cold_type_world left ft)" = 2 ] && [ "$(cold_type_world ft left)" = 0 ] && [ "$(cold_type_world '' left)" = 3 ] && [ "$(cold_type_world ft '')" = 0 ] && echo 1 || echo 0) "both whole -> 1; wait whole and no-wait short -> 2 (the fixture typed early); wait short -> 0 (the product); wait leg unreadable -> 3; wait short with nothing read on the no-wait leg -> 0"
+if [ "$CTWORLD" = 0 ]; then
+  res COLD-TYPE-WAIT "typing after an explicit wait for the editor keeps every character of the word" 0 "the editor took a probe character and then kept '${CTW}' of the four characters typed ('left') on a cold start, so the product lost the rest after the fixture had waited for it - this is the world where anyone who opens a file and starts typing loses characters (s19ctwait.xml; cold start ${CTWSPLIT:-not split})"
+elif [ "$CTWORLD" = 3 ]; then
+  resn COLD-TYPE-WAIT "typing after an explicit wait for the editor keeps every character of the word" "${CTWWHY:-the buffer after the typing could not be read} (s19ctwait.xml), so this row cannot say whether the product keeps the characters (cold start ${CTWSPLIT:-not split})"
+else
+  res COLD-TYPE-WAIT "typing after an explicit wait for the editor keeps every character of the word" 1 "the editor took a probe character, then kept all four characters typed ('${CTW}') on a cold start (s19ctwait.xml); the same word typed with NO wait kept '${CTN:-nothing}'${CTNWHY:+ ($CTNWHY)}; cold start ${CTWSPLIT:-not split}"
+fi
+resm COLD-TYPE-NOWAIT "typing with no wait after the cold start: the observation the two legs are read against, not a verdict on the product" 1 "no wait after the cold start and the buffer held '${CTN:-nothing}'${CTNWHY:+ ($CTNWHY)} where the wait leg held '${CTW:-nothing}'; world ${CTWORLD} - $([ "$CTWORLD" = 1 ] && echo 'both legs whole, so the 48569875649 loss did not reproduce in this run' || { [ "$CTWORLD" = 2 ] && echo 'the no-wait leg lost characters and the wait leg did not: the earlier row was measuring its own impatience' || { [ "$CTWORLD" = 0 ] && echo 'the wait leg lost characters too, so the product drops them and COLD-TYPE-WAIT is red' || echo 'the wait leg could not be read, so no comparison was made'; }; }) (s19ctnowait.xml; cold start ${CTNSPLIT:-not split})"
+
+# --------------------------------------------------------------------------------------------------------
 # R06 no-tap typing: the split toggle and the caret it must keep  (run_f01_f22.sh 1752-1762)
 # --------------------------------------------------------------------------------------------------------
 # R06 no-tap typing (no pm clear this time, so the ssh key stays)
