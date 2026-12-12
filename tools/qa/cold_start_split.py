@@ -55,7 +55,9 @@ def split(total_ms, steps, expect=DEFAULT_EXPECT, tolerance=50):
     missing = [s for s in expect if s not in have]
     s = sum(v for _, v in named)
     diff = total_ms - s
-    clause += '; sum %s against the printed total %s (difference %s, tolerance %s, so the parts are read to %sms and no finer)' % (
+    # NO TRAILING PARENTHESIS: the cells that carry this clause already close one of their own after it, and the first
+    # real run printed "no finer))" - a cosmetic blemish that made the tolerance look like it belonged to the cell.
+    clause += '; sum %s against the printed total %s, difference %s, tolerance %s, so the parts are read to %sms and no finer' % (
         secs(s), secs(total_ms), secs(abs(diff)) if diff >= 0 else '-' + secs(abs(diff)), secs(tol), tol)
     if missing:
         return 'nosignal', missing[0], clause + '; %s has no time in the split, so the number it belongs to is not attributed' % missing[0]
