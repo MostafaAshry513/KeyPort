@@ -15,6 +15,7 @@ if [ -z "$REL" ]; then
 fi
 HERE=$(cd "$(dirname "$0")" && pwd); mkdir -p "$OUT"
 . "$(dirname "$0")/lib/anr.inc.sh"   # the one copy of the ANR-dialog suppression: put, read back, ledger
+. "$(dirname "$0")/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail
 anr_suppress "$OUT" setup || true
 printf '| ID | Env | Check | Result | Evidence |\n| --- | --- | --- | --- | --- |\n' > "$OUT/results.md"
 fails=0
