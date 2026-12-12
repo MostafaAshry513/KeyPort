@@ -496,7 +496,7 @@ PYB
 anr_induce_row() {
   local BUDGET=5000 HALF=2500 idle ctl lat best=0 bestrung="" rung=0 timedout="" rd rc limits noopen="" doc12=0
   local R1="12 MB document + wrap toggle" R2="12 MB document + two back-to-back rotates" R3="24 MB document + wrap toggle"
-  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w nolines="" fwline wnote mark0 bestnote idlefw=0 KLSHAPE
+  local APID APIDS ref out idle_ev ctl_ev lat_ev bestev rs un UNNOTE="" stalls foreign pt mark2 w nolines="" fwline wnote mark0 bestnote idlefw=0 KLSHAPE rungnotes=""
   # FWOVER is "far over the bar" for the one case where the ceiling is not a number this row measured: the framework itself
   # declared the app unresponsive while it was frozen. It is a constant so the cell never carries a bare magic number.
   local FWOVER=99999 fwseen=0
@@ -580,7 +580,8 @@ anr_induce_row() {
     wait "$pt" 2>/dev/null || true
     rung=1
     if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R1; bestev=$lat_ev; fi
-    [ "$lat" = none ] && nolines="$nolines rung 1 ($R1): $lat_ev;"
+    if [ "$lat" = none ]; then nolines="$nolines rung 1 ($R1): $lat_ev;"
+    else rungnotes="$rungnotes rung 1 ($R1) was handled by the app ${lat}ms after its reference $ref (${lat_ev});"; fi
   else
     noopen="$noopen rung 1 could not open big12.txt: ${SAF_REASON:-the picker recorded no reason};"
   fi
@@ -601,7 +602,8 @@ anr_induce_row() {
     adb shell settings put system user_rotation 0 >/dev/null 2>&1; sleep 2
     rung=2
     if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R2; bestev=$lat_ev; fi
-    [ "$lat" = none ] && nolines="$nolines rung 2 ($R2): $lat_ev;"
+    if [ "$lat" = none ]; then nolines="$nolines rung 2 ($R2): $lat_ev;"
+    else rungnotes="$rungnotes rung 2 ($R2) was handled by the app ${lat}ms after its reference $ref (${lat_ev});"; fi
   fi
   if [ "$best" -lt "$HALF" ] && [ "$doc12" = 0 ]; then
     noopen="$noopen rung 2 was not run because rung 1's document was never on screen to rotate;"
@@ -625,7 +627,8 @@ PYX
       wait "$pt" 2>/dev/null || true
       rung=3
       if [ "$lat" != none ] && [ "$lat" -gt "$best" ]; then best=$lat; bestrung=$R3; bestev=$lat_ev; fi
-      [ "$lat" = none ] && nolines="$nolines rung 3 ($R3): $lat_ev;"
+      if [ "$lat" = none ]; then nolines="$nolines rung 3 ($R3): $lat_ev;"
+      else rungnotes="$rungnotes rung 3 ($R3) was handled by the app ${lat}ms after its reference $ref (${lat_ev});"; fi
     else
       noopen="$noopen rung 3 could not open big24.txt: ${SAF_REASON:-the picker recorded no reason};"
     fi
@@ -680,7 +683,7 @@ PYX
     else
       wn="the ladder raised the load through rung $rung and no rung produced an app line for its key, so there is no wait to report and no reading of the hang"
     fi
-    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "$wn${noopen:+; and$noopen}; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3${nolines:+; and$nolines} the framework line 'Input dispatching timed out' did not appear either, so no rung reached a reading of the hang; $stalls$foreign$UNNOTE; $KLSHAPE"
+    resn ANR-INDUCE "a key dispatched behind a main-thread block of at least half the dispatch budget times out the way the defect did" "$wn${noopen:+; and$noopen}; ${bestnote}; the instrument's ceiling in this run was the app frozen for 3000ms, whose line for the same key came ${ctl}ms after its reference (${ctl_ev}), against an idle floor of ${idle}ms; the rungs were $R1, $R2 and $R3${rungnotes:+; $rungnotes}${nolines:+; and$nolines} the framework line 'Input dispatching timed out' did not appear either, so no rung reached a reading of the hang; $stalls$foreign$UNNOTE; $KLSHAPE"
   fi
 }
 
