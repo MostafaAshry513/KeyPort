@@ -276,6 +276,11 @@ CHECKS = [
     # on the same stall twice. A trigger that cannot go quiet is as useless as one that cannot fire.
     ('the stall trigger fires on the app own report and on nothing else', bash(
         'python3 tools/qa/anr_stallwatch.py --self-test'), {}),
+    # A LEG THAT NEVER FIRED OWES ITS READER THE REASON, and the reason must be produced by the same value that decides
+    # it. Run 48940896439's silence was read as "this app never stalls" while the out-of-reach leg had 240 frames in its
+    # own window; this check holds the clause to its branch in both directions.
+    ('an anr-stall leg that never fired names the precondition it missed', bash(
+        'bash tools/qa/anr_stall_cell_selftest.sh'), {}),
     # A BREAKDOWN THAT ONLY LOOKS DECOMPOSED IS THE CLASS THIS SUITE KEEPS REMOVING, so the cold-start split is checked
     # against the number printed beside it: a missing step, a step with no time, a total below the sum and a difference
     # one millisecond over the tolerance all have to read as they say, and the tolerance has to be in the clause.

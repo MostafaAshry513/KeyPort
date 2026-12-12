@@ -5,6 +5,7 @@
 APK=$1; OUT=${2:-qa-out}; PKG=app.keyport.ide
 mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/anr.inc.sh"
+. "$(dirname "$0")/lib/anr_stall_cell.inc.sh"   # the clause a leg that never fired owes its reader
 . "$(dirname "$0")/lib/storage.inc.sh"   # the one copy of the all-files grant: put, read back
 . "$(dirname "$0")/lib/sshkey.inc.sh"   # the one copy of the app-key step: guard, read-back, sshd log
 . "$(dirname "$0")/lib/precondition.inc.sh"   # one predicate for "this row could not see its subject"   # the one copy of the ANR-dialog suppression: put, read back, ledger
@@ -2780,6 +2781,12 @@ anr_stall_row() {
     [ "$ondump" -gt 0 ] && on="$on; $(grep -m1 "carries this app's stack" "$ARM/ctl-on2/dumps.log" | cut -c1-340)"
     FREEZE=4000; LEAD=3
   fi
+  # A LEG THAT NEVER FIRED SAYS WHY, IN ONE CLAUSE, AND NAMES THE PRECONDITION IT MISSED. The clause is produced by the
+  # same value that decides it (anr_stall_pre returns it only when the fire count is zero), so it cannot appear beside a
+  # leg that fired, and it is computed before leg 2 so it cannot borrow leg 2's numbers. Proved on the host by
+  # anr_stall_cell_selftest.sh, which calls the function with the counter at 0 and at 3.
+  local pre
+  pre=$(anr_stall_pre "${WATCH_FIRES:-0}" "$ANR_TRIGGER_FRAMES" "${WATCH_SECS:-?}" "${WATCH_STALLS:-?}" "${WATCH_MAXF:-none}")
   # ---- LEG 2: the same freeze with the trigger out of reach, which must produce no dump while still reporting the stall
   anr_stall_leg "$ANR_TRIGGER_OFF_FRAMES" "$ARM/ctl-off" "leg 2 (trigger out of reach at $ANR_TRIGGER_OFF_FRAMES frames, ${FREEZE}ms freeze)" "$FREEZE" "$LEAD"
   offdump=$(grep -c "carries this app's stack" "$ARM/ctl-off/dumps.log" 2>/dev/null || true); offdump=${offdump:-0}
@@ -2811,7 +2818,7 @@ anr_stall_row() {
   if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
     res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a ${FREEZE}ms freeze with the editor up and frames running fired it ($on), and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep${RETRY}; $KLSHAPE; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log)"
   else
-    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep${RETRY}; $KLSHAPE"
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: ${pre}the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep${RETRY}; $KLSHAPE"
   fi
 }
 ANRROW=1
