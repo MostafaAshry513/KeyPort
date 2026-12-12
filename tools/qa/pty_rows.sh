@@ -31,20 +31,69 @@ alive() { adb shell pidof $PKG >/dev/null; }
 # 48776342904 lost the leading "e" of "echo first" here, the shell ran "cho first", and PTY0b reported a FAIL about the
 # terminal. lib/type_verified.inc.sh types, reads back what arrived, and only then lets the row press Enter; a delivery
 # that never arrives is NO-SIGNAL about the injection, never a verdict about the shell.
+# ONE MODEL OF THE PROMPT. Everything that asks a question about the input line goes through these functions, because two
+# readings of the same line is how this file acquired two bugs an hour apart: a strip that needed a space after the marker,
+# and an idle test whose [^[:space:]]* could not span the space inside 'generic_x86:/ $'.
+# SETS ITS TWO ANSWERS IN THE CALLER'S SHELL, and that is not a style choice: written as `cls=$(pane_state ...)` both the
+# class and the line are assigned inside a subshell and vanish, which is how the first version of this fix produced an
+# unbound PANE_LAST and read every pane as unreadable. A helper that reports two facts sets two variables.
+pane_state() { # dump name : sets PANE_CLASS to the attribute that answered, PANE_LAST to the pane's last line
+  rm -f "$OUT/$1.termattr"
+  local node
+  node=$(text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr" 2>/dev/null)
+  PANE_CLASS=$(cat "$OUT/$1.termattr" 2>/dev/null); PANE_CLASS=${PANE_CLASS:-absent}
+  PANE_LAST=$(printf '%s\n' "$node" | tail -n 1)
+}
+pane_unreadable_why() { # dump name : the sentence a cell prints when the pane published nothing
+  # A PANE THAT PUBLISHED NOTHING IS NOT AN EMPTY INPUT LINE. text_attrs_node already computes five states and writes the
+  # one that answered to the sidecar - text, content-desc, text-empty, content-desc-empty, absent - and until now every
+  # caller threw that away, so run 48962848476's cells could not tell a hole in the product from a dropped keystroke.
+  local cls; cls=$(cat "$OUT/$1.termattr" 2>/dev/null)
+  case "$cls" in
+    absent|'') printf 'the dump carries no TerminalPane node, so the screen was never readable - that is a hole in the product, not a keystroke that went missing' ;;
+    *) printf 'the pane node is there and published no text (%s), so the screen cannot be read' "$cls" ;;
+  esac
+}
+strip_prompt() { # a line : the input line after the prompt, empty when the shell is sitting at one
+  # THE PROMPT IS THE FIRST MARKER ON THE LINE, not the last. A greedy strip to the last '$' or '#' mangles
+  # 'echo $HOME' into 'HOME' and "awk '$1'" into "1'", so the pattern is anchored on the first marker after any run of
+  # characters that holds neither. A bare 'keyport$' leaves an empty remainder; 'keyport$ echo $HOME' leaves the whole
+  # command; 'generic_x86:/ $ ' leaves empty, so the general Android prompt shape works without this file knowing what
+  # the app prints. This replaced `sed 's/^.*keyport\$ //'`, which stripped the prompt only when a space followed the
+  # dollar sign - and a shell at a fresh prompt renders 'keyport$' with nothing after it, which is the state every
+  # vline() call starts from. It did not match, the prompt survived, tv_type compared 'keyport$' against 'echo first',
+  # found no common prefix and refused: eight rows unmeasured on run 48962848476, eight for eight on the converted set.
+  printf '%s' "$1" | sed -e 's/[[:space:]]*$//' -e 's/^[^$#]*[$#][[:space:]]*//'
+}
 tv_term_input() { # the terminal's current input line: the pane node's last line, prompt stripped
   dump tvterm >/dev/null 2>&1
-  text_attrs_node "$OUT/tvterm.xml" app.keyport.ide.TerminalPane "$OUT/tvterm.termattr" 2>/dev/null | tail -n 1 | sed 's/^.*keyport\$ //'
+  pane_state tvterm
+  case "$PANE_CLASS" in
+    text|content-desc) strip_prompt "$PANE_LAST" ;;
+    *) pane_unreadable_why tvterm ;;
+  esac
 }
-# THE SHELL IS IDLE WHEN ITS LAST LINE IS A BARE PROMPT. That is the state a row waits for when the thing it just did is
-# not a command with an echo to read - an interrupt that has to have landed, a full-screen program that has to have exited.
-# It reads the same node the typing does, so a row that cannot see the pane says so instead of guessing.
-tv_term_idle() { # dump name : 0 when the pane's last line is a prompt with nothing after it
+# THE SHELL IS IDLE WHEN ITS INPUT LINE IS EMPTY - the same stripped line the typing reads, so the two can never disagree.
+# That is the state a row waits for when the thing it just did is not a command with an echo to read: an interrupt that has
+# to have landed, a full-screen program that has to have exited. This was a second regex over the same line,
+# '^[^[:space:]]*\$[[:space:]]*$', and [^[:space:]]* cannot span a space, so the only prompt it accepted was a single token
+# ending in '$': every real Android prompt ('generic_x86:/ $', 'root@localhost:/data/local/tmp $', 'localhost:/ $') failed
+# it, and a root '#' prompt failed it too.
+# THREE ANSWERS, NOT TWO: 0 the node published text and the input line is empty, 1 it published text and the line is not,
+# 2 it could not be read at all. Without the third, a pane nobody could read is indistinguishable from a bare prompt, and
+# PTY6 and PTY8 - the two rows that exist to prove the interrupt landed - would report a PASS on a screen with no text.
+tv_term_idle() { # dump name : 0 idle, 1 busy, 2 the pane could not be read
   dump "$1" >/dev/null 2>&1
-  local last; last=$(text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr" 2>/dev/null | tail -n 1)
-  printf '%s' "$last" | grep -qE '^[^[:space:]]*\$[[:space:]]*$'
+  pane_state "$1"
+  case "$PANE_CLASS" in
+    text|content-desc) [ -z "$(strip_prompt "$PANE_LAST")" ] && return 0 || return 1 ;;
+    *) return 2 ;;
+  esac
 }
-idle_wait() { # dump name, seconds : 0 when the shell reaches a bare prompt inside the bound
-  local i; for i in $(seq 1 "${2:-10}"); do tv_term_idle "$1" && return 0; sleep 1; done; return 1
+idle_wait() { # dump name, seconds : 0 reached the prompt, 1 never did, 2 the pane could not be read
+  # A PANE THAT CANNOT BE READ IS NOT A SHELL THAT HAS NOT RETURNED. It stops the wait at once rather than burning the ten
+  # seconds, because waiting cannot make an unreadable screen readable and the row must report which of the two it hit.
+  local i rc; for i in $(seq 1 "${2:-10}"); do tv_term_idle "$1"; rc=$?; [ "$rc" = 2 ] && return 2; [ "$rc" = 0 ] && return 0; sleep 1; done; return 1
 }
 
 vline() { # $1 = the exact command line. 0 when the shell's input line holds it, 1 when it never arrived (TV_WHY says what did)
@@ -225,7 +274,9 @@ fi
 rmf pty6.txt
 if vline "sleep 30"; then
   sleep 2; ctrl c
-  if idle_wait pty6idle 10; then
+  idle_wait pty6idle 10; IRC=$?
+  if [ "$IRC" = 2 ]; then resn PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again" "$(pane_unreadable_why pty6idle)"
+  elif [ "$IRC" = 0 ]; then
     if vline 'echo INT_OK > /sdcard/Download/pty6.txt'; then sleep 3
       I=$(rd pty6.txt); res PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again ('${I:-nothing}')" $([ "$I" = INT_OK ] && echo 1 || echo 0) "dev-pty6.txt dev-pty6.txt.read.txt; prompt back within the 10 s bound; marker typed in ${TV_ATTEMPT} attempt(s)"
     else resn PTY6 "Ctrl+C interrupts sleep 30 and the prompt answers again" "the marker command never reached the shell's input line in ${TV_ATTEMPT} attempt(s): ${TV_WHY}"
@@ -253,7 +304,10 @@ if vline "vi /sdcard/Download/pty8.txt"; then
   adb shell input keyevent ${K[i]}; sleep 1; txt "vi works"; sleep 1; adb shell input keyevent ${K[esc]}; sleep 1
   txt ":wq"; key enter; sleep 3
   V=$(rd pty8.txt)
-  if idle_wait pty8idle 10; then
+  idle_wait pty8idle 10; IRC=$?
+  if [ "$IRC" = 2 ]; then
+    resn PTY8 "vi opens, inserts and writes a file" "$(pane_unreadable_why pty8idle)"
+  elif [ "$IRC" = 0 ]; then
     res PTY8 "vi opens, inserts and writes a file ('${V:-nothing}')" $([ -n "$V" ] && echo 1 || echo 0) "PTY8-vi-open.png dev-pty8.txt dev-pty8.txt.read.txt; vi was back at a bare prompt within 10 s of :wq; the insert and :wq are TYPED UNVERIFIED - there is no input line to read once a full-screen program owns the pane, so a dropped keystroke there would read as a product that cannot save"
   else
     resn PTY8 "vi opens, inserts and writes a file" "the shell was not back at a bare prompt within 10 s of ':wq', so vi either never exited or never started; the insert and :wq are typed blind, so this says nothing about the product's save path (pty8idle.xml; screen PTY8-vi-open.png)"
