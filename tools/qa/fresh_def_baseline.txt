@@ -6,7 +6,6 @@
 # members; these are the call sites it did not reach. A file here keeps its own copy, which wins over the include, so its
 # reds until it is deleted, so "converted" cannot be claimed by leaving the entry behind. The line number is where the
 # rows still return 0 on a cold start that never arrived - the exact behaviour kp-178 exists to end.
-f19_dumpfail_selftest.sh 36 fresh
 # fold_rows.sh is NOT a mechanical conversion: its cold start also waits for fg_wait "$PKG" - the app in
 # the foreground - and after an ANR it force-stops, restarts and waits a second sixty-dump window with a fresh
 # dump name. The library does neither. Converting it as it stands would drop a readiness signal and a retry path
