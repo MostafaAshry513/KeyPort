@@ -47,7 +47,9 @@ STUB = re.compile(r'^\s*fresh\s*\(\)\s*\{\s*:?\s*;?\s*\}\s*$')
 SRC = re.compile(r'^\.\s+.*?(lib/[\w.]+\.inc\.sh)"?(.*)$')
 # Any include, not only a lib/ one: a script can reach the cold start through another script's include (f19_pair_rows.sh
 # sources f19_pair.inc.sh), and a reachability check that follows only lib/ would call that unresolved.
-INC = re.compile(r'^\s*\.\s+.*?([\w./-]+\.(?:inc\.)?sh)')
+INC = re.compile(r'^\s*\.\s+.*?([\w./${}-]+\.(?:inc\.)?sh)')
+# The assignment that makes a variable this file's own directory: `HERE=$(cd "$(dirname "$0")" && pwd)` or `D=$(dirname $0)`.
+VAR = re.compile(r'^\s*(\w+)\s*=')
 # A CALL IS A COMMAND, IN COMMAND POSITION: the start of a line, after a separator, after then/do/else/{ or at the start of
 # a command substitution. `grep -q fresh "$F"` is an argument, not a call, and a rule that cannot tell the difference
 # reds on prose and on a fixture's own assertions.
@@ -99,13 +101,41 @@ def code_only(line):
     return QUOTED.sub('""', line).split(' #', 1)[0]
 
 
+def dir_vars(lines):
+    """Variable names this file sets from its own directory, so `$HERE/lib/x.sh` can be read as `lib/x.sh`.
+
+    WHY. The include can be written `"$HERE/../lib/ready.inc.sh"` with `HERE=$(cd "$(dirname "$0")" && pwd)` above it,
+    which is a correct include that the resolver read as a literal directory called HERE - so a correct line reded as an
+    unreachable caller, and the fix at 11:14 was to rewrite the source to suit the lint. A lint that reds on correct
+    code teaches the next person to write code for the lint.
+
+    THE PREFIX IS ONLY DROPPED WHEN THE VARIABLE IS THIS FILE'S OWN DIRECTORY. Any other value would make the resolver
+    guess a path that does not exist and call it reachable - a false pass, which is the direction that hides a defect.
+    A variable set from something else keeps the old behaviour and still reds.
+    """
+    names = set()
+    for line in lines:
+        m = VAR.match(line)
+        if m and 'dirname' in line:
+            names.add(m.group(1))
+    return names
+
+
 def includes(lines):
-    """Paths this file sources, resolved relative to it. A path with a $ left in it is not followed."""
+    """Paths this file sources, resolved relative to it. A path with an unresolved $ in it is not followed."""
     out = []
+    dirs = dir_vars(lines)
     for line in lines:
         m = INC.match(line)
-        if m:
-            out.append(m.group(1).lstrip('/'))
+        if not m:
+            continue
+        got = m.group(1).lstrip('/')
+        for name in dirs:
+            for pre in ('$%s/' % name, '${%s}/' % name, '%s/' % name):
+                if got.startswith(pre):
+                    got = got[len(pre):]
+                    break
+        out.append(got)
     return out
 
 
@@ -268,6 +298,21 @@ def self_test():
         '. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\nfresh clear; fresh\n')
     bad, _ = scan(d)
     cases.append(('the include behind the call is green', not bad))
+    # 11. THE INCLUDE WRITTEN THROUGH THE FILE'S OWN DIRECTORY VARIABLE IS CORRECT AND MUST BE GREEN. kp-233 had to write
+    #     the include as "$(cd "$(dirname "$0")" && pwd)/../lib/ready.inc.sh" because this resolver read `$HERE/...` as a
+    #     literal directory called HERE. A lint that reds on a correct include teaches the next person to write code for
+    #     the lint, so the prefix is resolved when - and only when - the variable is this file's own directory.
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
+        'HERE=$(cd "$(dirname "$0")" && pwd)\n. "$HERE/lib/ready.inc.sh"\nfresh clear\n')
+    bad, _ = scan(d)
+    cases.append(('an include through the file own dirname variable is green', not bad))
+    # 12. AND THE OTHER DIRECTION, which is the one that would hide a defect: a variable set from somewhere else is NOT
+    #     this file's directory, so the path it builds cannot be resolved relative to the file and the call still reds.
+    open(os.path.join(d, 'tools/qa/m_rows.sh'), 'w').write(
+        'HERE=/opt/elsewhere\n. "$HERE/lib/ready.inc.sh"\nfresh clear\n')
+    bad, _ = scan(d)
+    cases.append(('a variable that is not the file directory does not make a call reachable',
+                  any('command not found' in b for b in bad)))
     # 11. reaching it through another include still counts, and a comment that mentions fresh() is not a call.
     d = fixture({'lib/ready.inc.sh': lib, 'mid.inc.sh': '. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"\n',
                  'm_rows.sh': '. "$(cd "$(dirname "$0")" && pwd)/mid.inc.sh"\n# fresh is defined in the lib\nfresh\n'})
