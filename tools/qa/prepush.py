@@ -73,6 +73,20 @@ def self_test():
     return 1 if failed else 0
 
 
+def chunk(reg, start=None):
+    """The subjects from `start` onwards, for a pass too long to finish in one window.
+
+    A RESUMED PASS IS NOT A COMPLETE ONE, so it says where it started and how many it did not run: the caller is
+    expected to have run the earlier chunk, and the count is printed so a reader can see the whole set was covered.
+    """
+    if not start:
+        return reg, 0
+    if start not in reg:
+        return None, 0
+    i = reg.index(start)
+    return reg[i:], i
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
@@ -81,11 +95,33 @@ def main(argv):
             print(n)
         print('prepush: %d subject(s), derived from host_all.CHECKS' % len(derived()))
         return 0
+    start = None
+    if '--from' in argv:
+        i = argv.index('--from')
+        start = argv[i + 1] if i + 1 < len(argv) else ''
+        names, skipped = chunk(registry(), start)
+        if names is None:
+            print('prepush: %r is not a subject in the registry' % start)
+            return 2
+        print('prepush: resuming at %s - %d subject(s) before it are NOT run here; the full set is %d'
+              % (start, skipped, len(registry())))
     gone = missing()
     if gone:
         print('prepush: RED - %d subject(s) in host_all.CHECKS would not run here: %s'
               % (len(gone), ', '.join(gone)))
         return 1
+    if start:
+        # A CHUNK RUNS EXACTLY ITS CHUNK. host_all.main([]) runs the whole registry, so a resumed pass that called it
+        # would print a start point and then quietly run everything - the same "smaller set than you think" defect this
+        # file exists to stop, pointing the other way. Each subject is invoked on its own, in registry order.
+        for n in names:
+            rc = host_all.main(['--only', n])
+            if rc != 0:
+                print('prepush: RED at %s (chunk started at %s)' % (n, start))
+                return rc
+        print('prepush: chunk %s..end passed %d subject(s); %d before it were run in an earlier chunk'
+              % (start, len(names), skipped))
+        return 0
     print('prepush: running all %d subject(s) from host_all.CHECKS, in its order' % len(derived()))
     return host_all.main([])
 
