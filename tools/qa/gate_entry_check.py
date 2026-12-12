@@ -741,6 +741,10 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
     if product_at is None:
         product_at = product_tree_at
     problems = []
+    # THE STALE MEMBERS, AS FIELDS RATHER THAN AS SENTENCES. At 11:23 this check named two stale members in two long
+    # lines that sat inside a block, and only the lines about one member were read - so the report was right and the
+    # reading was partial. A count and one fixed-shape line per member is a shape that cannot be read partly.
+    stale_rows = []
     gaps = {}
     for e in entries:
         if not isinstance(e, dict):
@@ -936,6 +940,7 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if want and got and want != got:
             problems.append("%s is %s in the tree but %s passed: the gate would run a file that has never passed, so "
                             "re-pass it on a solo dispatch and record that run" % (s, got[:12], str(want)[:12]))
+            stale_rows.append(('file', s, got[:12], str(want)[:12], s))
         # THE CLOSURE IS COMPARED TO THE TREE TOO, NOT ONLY TO THE RUN. Until this existed a shared library could change
         # under a member and its entry still held: the script hash was checked against the tree and the closure only
         # against the run the entry cites, which is always consistent because that is how it was filled in. On
@@ -949,6 +954,8 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
                 problems.append("%s's closure is %s in the tree but %s passed, and the file(s) that moved are %s: a file "
                                 "this row runs has changed since it passed, so re-pass it and record that run"
                                 % (s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
+                                   ', '.join(moved) or 'not the same set'))
+                stale_rows.append(('closure', s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
                                    ', '.join(moved) or 'not the same set'))
         # TWO CLOSURES, BOTH STATED. An entry can legitimately certify a closure the tree has since widened - a helper
         # joining the set a row runs - and the honest record is both facts side by side rather than one that describes
@@ -1044,11 +1051,19 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
     # it; the problem lines all name their script first, so the accusation is what the header counts.
     broken = [s for s in scripts if any(p.startswith(s + " ") for p in problems)]
     holding = [s for s in scripts if s in by_script and s not in broken]
+    # THE COUNT IS OF MEMBERS, because the lines below are. Two comparisons on one script are one stale member, and a
+    # header that said "3 problems" over two STALE lines is the same partial reading in the other direction.
+    by_member = {}
+    for kind, s_, tree_h, passed_h, moved in stale_rows:
+        by_member.setdefault(s_, {})[kind] = (tree_h, passed_h, moved)
+    other = [p for p in problems
+             if not any(p.startswith(r[1] + " is ") or p.startswith(r[1] + "'s closure is ") for r in stale_rows)]
     if problems:
-        print("gate entry: %d of %d gate scripts have an entry that holds; %d problem(s) below, %d of them about a "
+        print("gate entry: %d of %d gate scripts have an entry that holds; %d finding(s) below over %d member(s), "
+              "%d of them about a "
               "gate script (%d entries claim a pass, %d of those with a named gap, %d deferred, %d with no entry)"
-              % (len(holding), len(scripts), len(problems), len(broken), len(passed), len(gapped), len(deferred),
-                 len(missing)), file=out)
+              % (len(holding), len(scripts), len(other) + len(by_member), len(by_member), len(broken), len(passed),
+                 len(gapped), len(deferred), len(missing)), file=out)
     else:
         print("gate entry: all %d gate scripts have an entry that holds (%d passed with no gap, %d passed with a named "
               "gap, %d deferred), 0 with no record"
@@ -1060,7 +1075,25 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         d = by_script[s]["deferred"]
         print("  deferred: %s - %s, run %s, review by %s"
               % (s, d.get("reason"), d.get("run"), d.get("review_by") or "unset"), file=out)
+    # ONE LINE PER STALE MEMBER, THEN THE COUNT. The long sentences are kept in `problems` because the header counts
+    # them, but they are not printed: the shape below says the same thing in a fixed set of fields, so a reader can see
+    # at a glance how many members are stale and which files moved them.
+    # ONE LINE PER MEMBER, NOT ONE PER COMPARISON. pty_rows.sh is stale in both ways at once - its own file moved and its
+    # closure moved - and printing two lines with the same script name reads as two members. The two comparisons are
+    # named in one line, so the count below is a count of MEMBERS.
+    for s in [x for x in scripts if x in by_member]:
+        parts = []
+        if 'file' in by_member[s]:
+            parts.append('file tree=%s passed=%s' % by_member[s]['file'][:2])
+        if 'closure' in by_member[s]:
+            parts.append('closure tree=%s passed=%s' % by_member[s]['closure'][:2])
+        moved = by_member[s].get('closure', ('', '', by_member[s].get('file', ('', '', s))[2]))[2]
+        print("STALE %s  %s  moved-by=%s" % (s, '  '.join(parts), moved), file=out)
+    if by_member:
+        print("gate entry: %d stale member(s) of %d" % (len(by_member), len(scripts)), file=out)
     for p in problems:
+        if any(p.startswith(r[1] + " is ") or p.startswith(r[1] + "'s closure is ") for r in stale_rows):
+            continue
         print("  " + p, file=out)
     return 1 if problems else 0
 
