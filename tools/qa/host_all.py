@@ -69,6 +69,13 @@ CHECKS = [
     # A ROW'S CELLS ARE PIPE-DELIMITED AND BOTH READERS SPLIT ON PIPES. Every writer of every gate member is fed a
     # cell with a pipe and a cell with a newline, and the pre-patch writer is fed the same two as a control.
     ('row cells stay in their columns', bash('bash tools/qa/row_cells_selftest.sh'), {}),
+    # A CHECK THAT JUDGES THIS TREE FROM ONE DIRECTORY HAS NOT SAID WHAT THIS TREE CONTAINS. Four checks took every
+    # path as relative to the caller's directory, so from tools/qa - where every other self-test in that directory is
+    # run from - they scanned nothing and printed a clean sentence with exit status 0, and from anywhere else they
+    # judged whatever tree the caller stood in. The world asks the same question from the root and from a directory
+    # with nothing to do with the tree, requires the same sentence and the same exit status, and requires an empty
+    # population to say so differently from a clean one.
+    ('checks find their tree from any directory', bash('bash tools/qa/check_root_selftest.sh'), {}),
     # A REGENERATION MUST NOT BLESS A ROW NOBODY PUT ON THE MAP. The rule has a red direction of its own: --emit refuses
     # a new unlisted id unless --accept-unlisted names it, which is how kp-154 and kp-158 slipped two past a line that
     # printed the defect on every regeneration.
