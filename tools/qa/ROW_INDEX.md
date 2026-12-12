@@ -168,9 +168,9 @@ when it is stale.
 | D13 | diff_frames.sh | 380 | asserting | - | - |
 | D14 | diff_frames.sh | 414 | asserting | - | DJFULL |
 | D15 | diff_frames.sh | 416 | asserting | - | DJFULL |
-| DBG-IMEUP | ime_dbg.sh | 106 | asserting | - | - |
-| DBG-POST-SETTINGS | ime_dbg.sh | 116 | asserting | - | - |
-| DBG-TOGGLE | ime_dbg.sh | 111 | asserting | - | - |
+| DBG-IMEUP | ime_dbg.sh | 107 | asserting | - | - |
+| DBG-POST-SETTINGS | ime_dbg.sh | 117 | asserting | - | - |
+| DBG-TOGGLE | ime_dbg.sh | 112 | asserting | - | - |
 | DBG0 | debug_rows.sh | 107 | manual | - | L1 |
 | DBG0 | debug_rows.sh | 149 | asserting | - | - |
 | DBG1 | debug_rows.sh | 108 | manual | - | L1 |
