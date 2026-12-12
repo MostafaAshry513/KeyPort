@@ -32,7 +32,12 @@ DEFAULT_EXPECT = ['force-stop', 'clear', 'storage_grant', 'am_start', 'boot']
 
 
 def secs(ms):
-    return '%ds.%03d' % (ms // 1000, ms % 1000)
+    # NEGATIVE DURATIONS ARE FORMATTED AS NEGATIVE. '%ds.%03d' on -1447 gives "-2s.553", which is not a number of
+    # seconds anyone can read; the sign belongs in front of the whole quantity, as -1s.447.
+    ms = int(ms)
+    sign = '-' if ms < 0 else ''
+    ms = abs(ms)
+    return '%s%ds.%03d' % (sign, ms // 1000, ms % 1000)
 
 
 def split(total_ms, steps, expect=DEFAULT_EXPECT, tolerance=50):
@@ -50,6 +55,15 @@ def split(total_ms, steps, expect=DEFAULT_EXPECT, tolerance=50):
             return 'nosignal', name, 'step %r carries %r, which is not a number of milliseconds' % (name, value)
     if not named:
         return 'nosignal', 'sum', 'the cold start was split into no steps at all'
+    # A NEGATIVE PART IS A BROKEN REFERENCE, NOT A SMALL STEP. Run 48949307754 printed "am_start -1s.447" in one leg
+    # while the other leg read 0s.172, and the parts still summed to the total within tolerance - so the composition
+    # check, which is arithmetic over the numbers it is given, could not see it. A step whose clock is taken after the
+    # thing it bounds says the split is unreadable, and the row says that rather than printing a total composed from a
+    # number that cannot be a duration.
+    for n, v in named:
+        if v < 0:
+            return 'nosignal', n, ('step %s reads %s, which is negative: its clock was taken after the step it bounds, '
+                                   'so this split cannot be read and the total beside it is not attributed' % (n, secs(v)))
     have = dict(named)
     clause = 'steps: ' + ', '.join('%s %s' % (n, secs(v)) for n, v in named)
     missing = [s for s in expect if s not in have]
@@ -73,6 +87,16 @@ def self_test():
         cases.append(name)
         if not cond:
             fails.append(name)
+
+    # A NEGATIVE PART REDS AND A ZERO PART DOES NOT. Both are cases the composition check cannot decide on its own:
+    # run 48949307754's parts summed to the total with am_start at -1s.447, and storage_grant legitimately reads 0.
+    st, who, cl = split(9351, 'force-stop=231 clear=1797 storage_grant=431 am_start=-1447 boot=7441')
+    chk('a negative step is NO-SIGNAL, not a small step', st == 'nosignal')
+    chk('and the clause blames that step by name', who == 'am_start')
+    chk('and says the split cannot be read', 'cannot be read' in cl and 'negative' in cl)
+    chk('and the value is printed as a negative duration', '-1s.447' in cl)
+    st, _, cl0 = split(8500, 'force-stop=312 clear=2100 storage_grant=0 am_start=180 boot=5908')
+    chk('a zero step is legitimate and still composes', st == 'ok' and 'storage_grant 0s.000' in cl0)
 
     good = 'force-stop=312 clear=2100 storage_grant=90 am_start=180 boot=5818'   # 8500 exactly
     st, who, cl = split(8500, good)
