@@ -2663,60 +2663,73 @@ if rec is None:
     print('WATCH_MISSING=1')
     raise SystemExit
 g = lambda k: '' if rec.get(k) is None else str(rec.get(k))
+# EVERY VALUE IS QUOTED, because this is eval'd: an unquoted timestamp read "12-12 04:00:44.481" as an assignment and then
+# a command, so run 48923376838 printed "at none" for a timestamp the artifact carried.
 print('WATCH_MISSING=0')
-print('WATCH_SECS=%s' % g('watched_s'))
-print('WATCH_LINES=%s' % g('lines'))
-print('WATCH_FIRES=%s' % g('fires'))
-print('WATCH_STALLS=%s' % g('stalls'))
-print('WATCH_MAXF=%s' % g('max_frames'))
-print('WATCH_MAXMS=%s' % g('max_ms'))
-print('WATCH_MAXPID=%s' % g('max_pid'))
-print('WATCH_MAXAT=%s' % g('max_at'))
-print("WATCH_PIDS='%s'" % ' '.join(rec.get('app_pids') or []))
+for k, v in (('WATCH_SECS', g('watched_s')), ('WATCH_LINES', g('lines')), ('WATCH_FIRES', g('fires')),
+             ('WATCH_STALLS', g('stalls')), ('WATCH_MAXF', g('max_frames')), ('WATCH_MAXMS', g('max_ms')),
+             ('WATCH_MAXPID', g('max_pid')), ('WATCH_MAXAT', g('max_at')),
+             ('WATCH_PIDS', ' '.join(rec.get('app_pids') or []))):
+    print("%s='%s'" % (k, v))
 PYE
 }
-anr_stall_leg() { # $1 frames, $2 dir, $3 label: a 3000ms freeze during the app's own startup rendering, watched
-  # THE PROVOCATION IS A COLD START, NOT A GUESSED GESTURE. A cold start renders continuously for about a second, so a
-  # freeze 0.6s into it lands with frames in flight by construction - no document to load, no focus to place, no screen
-  # coordinates to get wrong. The app is frozen for 3000ms, which is over the 2505ms bar and under the framework's 5000ms
-  # budget, so it must skip about 180 frames and must not raise the dialog the row is about.
-  local thr=$1 dir=$2 label=$3 mark stopf W apid
+anr_stall_leg() { # $1 frames, $2 dir, $3 label, $4 freeze ms, $5 lead s: freeze the app while it is drawing, watched
+  # THE FREEZE HAS TO LAND ON A RUNNING FRAME LOOP. Run 48923376838 froze the app 0.6s into a cold start and the app
+  # reported 58 frames - the ordinary startup stall, not the 3000ms it was held for - because at that moment its frame
+  # loop was not yet running and there was no pending frame to be late. So this waits for the editor and keeps frames
+  # scheduled with a key burst, and only then stops the app.
+  local thr=$1 dir=$2 label=$3 freeze=${4:-3000} lead=${5:-1.5} mark stopf W apid B i srs
   WATCH_MISSING=1; WATCH_SECS=""; WATCH_FIRES=""; WATCH_STALLS=""; WATCH_MAXF=""; WATCH_MAXMS=""; WATCH_MAXPID=""; WATCH_MAXAT=""
+  rm -rf "$dir"; mkdir -p "$dir"
   adb shell am force-stop $PKG >/dev/null 2>&1
   mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); mark=${mark:-0}
   stopf="$dir.stop"; rm -f "$stopf"
-  anr_stall_watch "$mark" "$thr" "$dir" "$ANR_WATCH_MAX_FIRES" 24 "$stopf" &
+  anr_stall_watch "$mark" "$thr" "$dir" "$ANR_WATCH_MAX_FIRES" 60 "$stopf" &
   W=$!
   adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
-  sleep 0.6
-  apid=$(anr_pid)
-  APID=$apid
+  for i in $(seq 1 12); do sleep 1; texts boot 2>/dev/null | grep -qE 'Ln [0-9]+, Col' && break; done
+  ( for i in $(seq 1 90); do adb shell input keyevent 20 >/dev/null 2>&1; sleep 0.1; done ) &
+  B=$!
+  sleep "$lead"
+  apid=$(anr_pid); APID=$apid
   if [ -z "$apid" ]; then
-    printf '%s: the app had no pid 0.6s into its own start, so no freeze was applied and this leg measured nothing\n' "$label" >> "$ARM/row.log"
+    printf '%s: the app had no pid when the freeze was due, so this leg measured nothing\n' "$label" >> "$ARM/row.log"
   else
-    adb shell kill -STOP "$apid" >/dev/null 2>&1; local srs=$?
-    sleep 3
+    adb shell kill -STOP "$apid" >/dev/null 2>&1; srs=$?
+    sleep $(( freeze / 1000 ))
     adb shell kill -CONT "$apid" >/dev/null 2>&1
-    printf '%s: froze pid %s for 3000ms 0.6s into its own start (kill -STOP exit %s), then resumed it\n' "$label" "$apid" "${srs:-?}" >> "$ARM/row.log"
+    printf '%s: froze pid %s for %sms with the editor up and a key burst running (kill -STOP exit %s), then resumed it\n' \
+      "$label" "$apid" "$freeze" "${srs:-?}" >> "$ARM/row.log"
   fi
-  sleep 3
-  : > "$stopf"; wait "$W" 2>/dev/null || true
+  sleep 2
+  : > "$stopf"; wait "$W" 2>/dev/null || true; wait "$B" 2>/dev/null || true
   eval "$(anr_stall_end "$dir")"
 }
 anr_stall_row() {
   local ARM="$OUT/anr-stall" mark rep stopf on off ondump offdump W
-  local REPLAY_DUMPS=0 INJ=0 fwline="" mainf=""
+  local REPLAY_DUMPS=0 INJ=0 fwline="" mainf="" FREEZE=3000 LEAD=1.5 RETRY=""
   dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
-  mkdir -p "$ARM"; : > "$ARM/row.log"
-  # ---- LEG 1: the trigger armed, and a 3000ms freeze that must fire it and produce a stack
-  anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on" "leg 1 (trigger armed at $ANR_TRIGGER_FRAMES frames)"
+  rm -rf "$ARM"; mkdir -p "$ARM"; : > "$ARM/row.log"
+  # ---- LEG 1: the trigger armed, and a freeze under a running frame loop that must fire it and produce a stack
+  anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on" "leg 1 (trigger armed at $ANR_TRIGGER_FRAMES frames, 3000ms freeze)" 3000 1.5
   ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
   on="${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack"
   [ "$ondump" -gt 0 ] && on="$on; $(grep -m1 "carries this app's stack" "$ARM/ctl-on/dumps.log" | cut -c1-340)"
+  # A PROVOCATION THAT PRODUCES NOTHING IS RETRIED ONCE, HARDER, AND THE CELL SAYS WHICH ATTEMPT IT READ. One attempt
+  # that misses is a fact about the load, not about the trigger; the retry is a longer hold with the burst already warm,
+  # and leg 2 then uses the same numbers so the pair still differs in the trigger alone.
+  if [ "$ondump" -eq 0 ]; then
+    RETRY="; the first attempt fired nothing, so it was retried with a 4000ms hold under a 3s-warm key burst"
+    anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on2" "leg 1 retry (4000ms hold, 3s-warm burst)" 4000 3
+    ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on2/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
+    on="retry: ${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack (first attempt: $on)"
+    [ "$ondump" -gt 0 ] && on="$on; $(grep -m1 "carries this app's stack" "$ARM/ctl-on2/dumps.log" | cut -c1-340)"
+    FREEZE=4000; LEAD=3
+  fi
   # ---- LEG 2: the same freeze with the trigger out of reach, which must produce no dump while still reporting the stall
-  anr_stall_leg "$ANR_TRIGGER_OFF_FRAMES" "$ARM/ctl-off" "leg 2 (trigger out of reach at $ANR_TRIGGER_OFF_FRAMES frames)"
+  anr_stall_leg "$ANR_TRIGGER_OFF_FRAMES" "$ARM/ctl-off" "leg 2 (trigger out of reach at $ANR_TRIGGER_OFF_FRAMES frames, ${FREEZE}ms freeze)" "$FREEZE" "$LEAD"
   offdump=$(grep -c "carries this app's stack" "$ARM/ctl-off/dumps.log" 2>/dev/null || true); offdump=${offdump:-0}
-  off="$offdump dump(s) with the trigger at $ANR_TRIGGER_OFF_FRAMES frames, while the watcher still saw ${WATCH_STALLS:-?} app stall(s), largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none}"
+  off="$offdump dump(s) with the trigger at $ANR_TRIGGER_OFF_FRAMES frames under the same ${FREEZE}ms hold, while the watcher still saw ${WATCH_STALLS:-?} app stall(s), largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none}"
   # ---- LEG 3: the replay with the trigger armed, so a stall over the bar is dumped while it is happening
   adb shell am force-stop $PKG >/dev/null 2>&1
   mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); mark=${mark:-0}
@@ -2742,9 +2755,9 @@ anr_stall_row() {
   # to take, proved both ways in this run; what the replay found is in the cell, and a caught stall is named there with its
   # stack. A replay that catches nothing is a reading about this stream, never a verdict about the defect.
   if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
-    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a 3000ms freeze 0.6s into the app's own start fired it ($on), and the same freeze with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt)"
+    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a ${FREEZE}ms freeze with the editor up and frames running fired it ($on), and the same hold with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep${RETRY}; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt, row.log)"
   else
-    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep"
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep${RETRY}"
   fi
 }
 ANRROW=1
