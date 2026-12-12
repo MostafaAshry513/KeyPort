@@ -611,10 +611,12 @@ resl L2 "f" 0 "e"
     with contextlib.redirect_stdout(_buf):
         _rc_empty = check_index(isp, empty_ledger)
     _said = 'stopped before it wrote any row' in _buf.getvalue()
-    print('%-58s %s' % ('an empty ledger names its own finding',
-                        'ok' if (_rc_empty == 1 and _said) else 'FAIL'))
-    cases.append((_rc_empty == 1 and _said, 'empty ledger message', [], 0, 0, []))
-    failed += 0 if (_rc_empty == 1 and _said) else 1
+    # ONE VALUE FOR THE LABEL, THE CASE LIST AND THE COUNTER. The label used to re-evaluate the comparison inline, so a
+    # mutation that inverted it printed FAIL while `failed` stayed as it was and the subject still exited 0.
+    _ok_empty = (_rc_empty == 1 and _said)
+    print('%-58s %s' % ('an empty ledger names its own finding', 'ok' if _ok_empty else 'FAIL'))
+    cases.append((_ok_empty, 'empty ledger message', [], 0, 0, []))
+    failed += 0 if _ok_empty else 1
 
     dynok = any(d for _, _, _, _, _, d in cases)
     print(('  ok   ' if dynok else '  FAIL ') + 'a call site with a non-literal id is reported, not skipped')

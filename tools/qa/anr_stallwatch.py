@@ -274,8 +274,12 @@ def self_test():
     finally:
         os.unlink(path)
 
+    # THE LABEL AND THE EXIT COME FROM ONE VALUE, AND THE LABEL IS NOT ITS OWN COMPARISON. This loop used to print
+    # "ok" or "FAIL" from `c not in fails`, which the mutation harness inverts like any other comparison: the flipped
+    # copy printed FAIL for every case and still exited 0, because the flip changed the label and not the verdict. A
+    # self-test whose report and whose exit can disagree is the defect this file exists to catch, one level up.
     for c in cases:
-        print(('ok   ' if c not in fails else 'FAIL ') + c)
+        print('%s %s' % ('FAIL' if fails.count(c) else 'ok  ', c))
     print('%d case(s), %d failed' % (len(cases), len(fails)))
     return 1 if fails else 0
 
