@@ -61,6 +61,7 @@ TARGETS = {
     'unassigned_reads_check.py':    ('scan', 11),
     'verdict_arg_check.py':         ('verdict_defects', 1),
     'wf_lint.py':                   ('lint_text', 1),
+    'window_lint.py':               ('unwindowed', 1),
 
     # ---- shell: the file the subject sources, which is the helper under test
     'bracket_selftest.sh':          ('bracket_rows.sh', 'the F18 bracket predicate the rows judge with'),
@@ -70,6 +71,9 @@ TARGETS = {
     'r12_hover_selftest.sh':        ('r12_hover_pred.sh', 'the R12-HOVER verdict'),
     'type_verified_selftest.sh':    ('lib/type_verified.inc.sh', 'the typing helper the caret rows adopt'),
     'pty_texts_selftest.sh':        ('lib/text_attrs.inc.sh', 'the node reader every pty row now reads the screen through'),
+    # kp-237's fixture drives the library's certified dump: the file this call just wrote, or nothing at all.
+    'fresh_certified_selftest.sh':  ('lib/ready.inc.sh', 'the certified dump read every converted member waits through'),
+    'pty_vline_selftest.sh':        ('lib/type_verified.inc.sh', 'the typing helper vline() drives: type, read back, retry with the suffix'),
     'row_window_selftest.sh':       ('lib/anr.inc.sh', 'the shared crash reader it extracts and drives'),
     'anr_stall_cell_selftest.sh':   ('lib/anr_stall_cell.inc.sh', 'the clause an anr-stall leg that never fired owes its reader'),
     'ready_clock_selftest.sh':      ('lib/ready.inc.sh', 'the clock every cold-start step is measured with'),

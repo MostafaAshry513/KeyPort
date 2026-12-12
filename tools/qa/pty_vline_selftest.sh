@@ -25,6 +25,7 @@ case "$*" in
     case "$mode" in
       drop-first) [ "$n" = 1 ] && t=${t#?} ;;
       drop-last)  [ "$n" = 1 ] && t=${t%?} ;;
+      scramble)   [ "$n" = 1 ] && t=${t//echo/ecoh} ;;   # the shell echoes something that is not what was sent
     esac
     printf '%s' "$t" >> "$state" ;;
   shell\ uiautomator\ dump*) : ;;
@@ -82,6 +83,13 @@ vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
 { [ "$rc" = 0 ] && [ "$TV_ATTEMPT" = 2 ] && [ "$(cat "$STATE")" = "echo first > /sdcard/Download/pty0b.txt" ]; } && ok=1 || ok=0
 check 'a partial delivery is completed on attempt 2, once' "$ok" "rc=$rc attempt=$TV_ATTEMPT state=$(cat "$STATE")"
 
+# 3b. THE ECHO COMES BACK DIFFERENT, NOT MISSING: a shell that received something other than what was typed. This is the
+#     case that reads the comparison itself - a helper that only checks "did anything arrive" passes it.
+reset scramble
+vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
+{ [ "$rc" = 1 ] && [ -n "$TV_WHY" ]; } && ok=1 || ok=0
+check 'an echo that differs from what was typed is refused' "$ok" "rc=$rc why=${TV_WHY:-none} state=$(cat "$STATE")"
+
 # 4-5. THE INTERRUPT'S STATE, NOT A TYPED LINE: the shell is idle only when the pane's last line is a bare prompt. The
 #      world where a command is still on the line must not read as idle, or PTY6 would type its marker into a shell that
 #      is still sleeping and blame the interrupt.
@@ -95,5 +103,5 @@ idle_wait w2 2 && rc=0 || rc=1
 { [ "$rc" = 1 ]; } && ok=1 || ok=0
 check 'a command still on the line does not read as idle' "$ok" "rc=$rc last=$(tv_term_input)"
 
-printf 'pty vline self-test: %d passed, %d failed\n' "$((5-fails))" "$fails"
+printf 'pty vline self-test: %d passed, %d failed\n' "$((6-fails))" "$fails"
 [ "$fails" = 0 ]
