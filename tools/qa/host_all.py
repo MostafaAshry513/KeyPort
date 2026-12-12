@@ -92,6 +92,11 @@ CHECKS = [
     # break its test and nobody would hear it. All six pass on 1a7dfb4 as they stand (36, 10, 10, 4, 25 checks and 13
     # tests, 0 failed), so wiring them adds six green rows and no known red.
     ('doc rows check self-test', bash('bash tools/qa/doc_rows_check_selftest.sh'), {}),
+    # THE COST OF THE DOCUMENT EMITTERS IS A CHECK, NOT A COURTESY. Index emission went 0.74s -> 19.84s in one
+    # change and nothing in the host set had an opinion about it; the ratchet reds at 3x the last accepted
+    # duration, which would have caught that on the first run after it landed.
+    ('emit cost ratchet', bash('python3 tools/qa/emit_cost_check.py --check'), {}),
+    ('emit cost ratchet self-test', bash('python3 tools/qa/emit_cost_check.py --self-test'), {}),
     ('menu bar geometry self-test', bash('bash tools/qa/menubar_seen_selftest.sh'), {}),
     ('status band colour self-test', bash('bash tools/qa/sel_band_selftest.sh'), {}),
     ('F19 dump-failure row self-test', bash('bash tools/qa/f19_dumpfail_selftest.sh'), {}),

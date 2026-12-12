@@ -11,9 +11,11 @@ when it is stale.
 
 A guard marked (proximity) was assigned by the 25-line rule and is NOT read by the row own emitter line, the
 block that encloses it, or a helper it calls: it names a variable near the row, not necessarily one the row
-reads. An unmarked guard was read in one of those places.
+reads. An unmarked guard was read in one of those places. Where the row reads a DIFFERENT default the cell
+names it after the mark - "the row reads X" - so the two disagreeing is stated rather than hedged; the rows
+with a bare (proximity) read no default at all, and that is a fact about the row, not about this reader.
 
-Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proximity (48%).
+Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proximity (48%), and 1 of the proximity rows name the default the row does read. Of the derived rows, 65 are derived only because the walk reached a read above them - a narrower reading (the emitter line and its enclosing conditions) says proximity for those, and that count is the size of the tightening this label is waiting on.
 
 | Row | Script | Line | Kind | Mutation | Guard |
 | --- | --- | --- | --- | --- | --- |
@@ -473,7 +475,7 @@ Counts, computed from the rows below: 421 carry a guard, 221 derived, 200 proxim
 | GAP-FLING-DRAG | gap_rows.sh | 274 | manual | - | FT2 (proximity) |
 | GAP-FLING-DRAG | gap_rows.sh | 276 | asserting | - | FD2 |
 | GAP-FLING-MIDGLIDE | gap_rows.sh | 249 | manual | - | FT2 |
-| GAP-FLING-MIDGLIDE | gap_rows.sh | 251 | asserting | - | FT2 (proximity) |
+| GAP-FLING-MIDGLIDE | gap_rows.sh | 251 | asserting | - | FT2 (proximity; the row reads MG4) |
 | GAP-FLING-TWICE | gap_rows.sh | 224 | manual | - | FT2 |
 | GAP-FLING-TWICE | gap_rows.sh | 226 | manual | - | FT2 (proximity) |
 | GAP-FLING-TWICE | gap_rows.sh | 228 | manual | - | FT2 (proximity) |
