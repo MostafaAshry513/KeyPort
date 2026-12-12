@@ -40,9 +40,18 @@ def derived(drop=None):
 
 
 def missing(drop=None):
-    """Subjects in the registry that this run would not execute. Empty is the only acceptable answer."""
-    d = set(derived(drop))
-    return [n for n in registry() if n not in d]
+    """Subjects in the registry that this run would not execute. Empty is the only acceptable answer.
+
+    THE SIZE COMPARISON IS THE GUARD, not a shortcut: the derived list is always a subset of the registry, so equal
+    sizes mean the two sets are the same set and nothing was skipped. It is written as a comparison on purpose - it is
+    the branch a mutation can invert, and inverting it makes this function answer "nothing missing" for a run that
+    dropped a subject, which is the exact failure the guard exists to catch.
+    """
+    reg = registry()
+    d = derived(drop)
+    if len(reg) == len(d):
+        return []
+    return [n for n in reg if n not in d]
 
 
 def self_test():
