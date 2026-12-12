@@ -35,6 +35,7 @@ mkdir -p "$OUT"; : > "$OUT/results.md"
 . "$(dirname "$0")/lib/storage.inc.sh"
 . "$(dirname "$0")/lib/precondition.inc.sh"
 . "$(dirname "$0")/lib/env_precondition.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_node(): the terminal node's screen, and which attribute it came from
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"   # row_flatten() only: THIS FILE KEEPS ITS OWN res() (line 241) and resn() (line 276), defined after this source line, so a later definition wins and the include's writers are never called here
 . "$(dirname "$0")/lib/dump.inc.sh"
 . "$(dirname "$0")/lib/ready.inc.sh"
@@ -99,24 +100,14 @@ shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 
 texts() { dump "$1" | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$'; }
 
-term_text() { # $1 = dump name : the terminal pane's own visible text
-  # The pane draws on a canvas, so the only reading of what the remote shell printed is the accessibility node it
-  # exposes (TerminalPane.onInitializeAccessibilityNodeInfo): class app.keyport.ide.TerminalPane, one text attribute
-  # holding the visible rows. Returns 1 when that node is not on the screen (a build without it, or a panel that is
-  # not open), so the caller can say NO-SIGNAL instead of claiming the shell printed nothing.
-  python3 - "$OUT/$1.xml" <<'PYT'
-import sys
-import xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception:
-    sys.exit(1)
-for n in root.iter('node'):
-    if n.get('class') == 'app.keyport.ide.TerminalPane':
-        print(n.get('text') or '')
-        sys.exit(0)
-sys.exit(1)
-PYT
+term_text() { # $1 = dump name : the terminal pane's own visible text; $OUT/$1.termattr says which attribute it came from
+  # The pane draws on a canvas, so the only reading of what the remote shell printed is the accessibility node it exposes
+  # (TerminalPane.onInitializeAccessibilityNodeInfo): class app.keyport.ide.TerminalPane, one node holding the visible rows.
+  # IT IS IN content-desc, NOT text: run 48951416345's PTY0b.xml carries the whole screen - echoed command included - in
+  # content-desc with text="". This function read only `text` and reported a terminal that drew nothing while the shell was
+  # on the node. lib/text_attrs.inc.sh reads both and names the one it used, so the cell can say which. Returns 1 when the
+  # node is not on the screen (a build without it, or a panel that is not open), so the caller can say NO-SIGNAL.
+  text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr"
 }
 
 untitled_tabs() { # $1 = dump name : how many tab titles on the strip say untitled
@@ -1028,7 +1019,7 @@ tmark; ctrl j; sleep 1; line "echo SPLIT_TERM"; sleep 2; shot 27-split-term; dum
 TT=$(term_text 27t || true)
 TTW=$(printf '%s' "$TT" | tr -d '[:space:]')
 if [ "$(term_out_line "$TT" SPLIT_TERM)" = 1 ]; then
-  res R06-TERMINAL "terminal works with split on" 1 "the pane's own text carried the shell's output row SPLIT_TERM (terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')')"
+  res R06-TERMINAL "terminal works with split on" 1 "the pane's own node carried the shell's output row SPLIT_TERM, read from $(cat "$OUT/27t.termattr" 2>/dev/null || echo 'no attribute recorded') (terminal text ends: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')')"
 else
   TSHELL=$(tlog 'term: shell started ok=true')
   TSAY="no 'term: shell started' line was logged after Ctrl+J"
@@ -1043,9 +1034,9 @@ else
   fi
   TFW=$(printf '%s' "$TFILE" | tr -d '[:space:]')
   if [ "$TFW" = SPLIT_TERM ]; then
-    res R06-TERMINAL "terminal works with split on" 1 "the split's terminal canvas carries no text in the dump (27t.xml), so the echo is read from 27-split-term.png; $TSAY and the shell executed the typed command: $AF/qa-split-term.txt holds SPLIT_TERM"
+    res R06-TERMINAL "terminal works with split on" 1 "the split's terminal node carries no text in either attribute (27t.xml), so the echo is read from 27-split-term.png; $TSAY and the shell executed the typed command: $AF/qa-split-term.txt holds SPLIT_TERM"
   elif [ -z "$TTW" ] && [ -z "$TFW" ]; then
-    resn R06-TERMINAL "terminal works with split on" "neither reading answered: the dump after 'echo SPLIT_TERM' carries no TerminalPane text (27t.xml) and the shell left no ${AF:-app-files}/qa-split-term.txt ('${TFILE:-nothing}'), so this row cannot say what the terminal did (${TNOTE}${TSAY}; 27-split-term.png is the visual record)"
+    resn R06-TERMINAL "terminal works with split on" "neither reading answered: the dump after 'echo SPLIT_TERM' carries no TerminalPane node in either attribute (27t.xml) and the shell left no ${AF:-app-files}/qa-split-term.txt ('${TFILE:-nothing}'), so this row cannot say what the terminal did (${TNOTE}${TSAY}; 27-split-term.png is the visual record)"
   else
     res R06-TERMINAL "terminal works with split on" 0 "the shell answered '${TFILE:-nothing}' instead of SPLIT_TERM in $AF/qa-split-term.txt (terminal text: '$(printf '%s' "$TT" | tail -n 3 | tr '\n' '|')'; ${TSAY}; 27-split-term.png is the visual record)"
   fi

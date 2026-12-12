@@ -20,9 +20,14 @@ txt()   { local t="${1// /%s}"; t="${t//\'/}"; adb shell "input text '$t'"; slee
 line()  { txt "$1"; key enter; }
 shot()  { adb exec-out screencap -p > "$OUT/$1.png"; }
 dump()  { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null; }
-texts() { dump "$1"; grep -o 'text="[^"]*"' "$OUT/$1.xml" | sed 's/text="//;s/"$//' | grep -v '^$'; }
+# TEXTS READS BOTH ATTRIBUTES A NODE CAN CARRY, IN THE ORDER tap_text MATCHES THEM. The reader itself is
+# lib/text_attrs.inc.sh - one copy, with its sidecar - because R06-TERMINAL in caret_rows.sh reads the same surface and a
+# second copy is how the two would drift into disagreeing about what the terminal said.
+texts() { dump "$1"; text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-both}"; }
+texts_existing() { text_attrs_read "$OUT/$1.xml" "$OUT/$1.textsrc.txt" "${2:-both}"; }   # parse the dump already on disk
 alive() { adb shell pidof $PKG >/dev/null; }
 . "$(cd "$(dirname "$0")" && pwd)/lib/row_cells.inc.sh"
+. "$(cd "$(dirname "$0")" && pwd)/lib/text_attrs.inc.sh"   # text_attrs_read(): text and content-desc, one reader
 . "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"   # fresh(): the cold start, bounded by time and able to fail   # row_flatten(), res(), resm(): the cells, flattened at assembly
 tap_text() { # tap center of first node whose text/content-desc matches $2 (ERE) in dump $1; echoes "x y" if found
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/$1.xml" 2>/dev/null
@@ -122,8 +127,12 @@ fresh clear; ctrl j; sleep 3
 # with the row so a red says where the text went: the file alone cannot tell 'never ran' from 'ran, but wrote nothing there'.
 rmf pty0b.txt; line "echo first > /sdcard/Download/pty0b.txt"; sleep 2
 shot PTY0b; dump PTY0b
+# THE TERMINAL'S OWN NODE IS EVIDENCE HERE, NOT A JUDGEMENT. A red PTY0b has to say whether the shell ever echoed the
+# command, and the screen is on the node - in content-desc, which the reader could not see before lib/text_attrs.inc.sh.
+T0B=$(texts_existing PTY0b | grep -m1 'keyport\$' | cut -c1-160)
+T0BSRC=$(head -1 "$OUT/PTY0b.textsrc.txt" 2>/dev/null | cut -c1-80)
 F=$(rd pty0b.txt); printf '%s\n' "${F:-<absent>}" > "$OUT/pty0b.txt"
-res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "dev-pty0b.txt dev-pty0b.txt.read.txt; screen PTY0b.png; dump PTY0b.xml"
+res PTY0b "the first command typed right after the terminal opens runs ('${F:-nothing}')" $([ "$F" = first ] && echo 1 || echo 0) "dev-pty0b.txt dev-pty0b.txt.read.txt; screen PTY0b.png; dump PTY0b.xml; terminal node: '${T0B:-none}' (${T0BSRC:-no sidecar})"
 line "true"; sleep 1
 # PTY1: is it a tty at all
 rmf pty1.txt; line "tty > /sdcard/Download/pty1.txt"; sleep 2
@@ -182,18 +191,18 @@ res PTY11-REOPEN "Ctrl+J after closing reopens a fresh shell that runs commands 
 # PTY12: app chords reach the app while the terminal has focus (Ctrl+Shift+P/G/E, Ctrl+,); shell chords stay the terminal's
 # A leak shows as stray text in the shell: "zqx" typed while the overlay is open must not prefix the next command.
 fresh clear; ctrl j; sleep 3
-texts a0 | grep -q 'View: Toggle Sidebar' && P0=1 || P0=0
-cshift p; sleep 1; shot PTY12-palette; texts a1 > "$OUT/a1.txt"
+texts a0 text | grep -q 'View: Toggle Sidebar' && P0=1 || P0=0
+cshift p; sleep 1; shot PTY12-palette; texts a1 text > "$OUT/a1.txt"
 grep -q 'View: Toggle Sidebar' "$OUT/a1.txt" && P1=1 || P1=0
 txt zqx; key esc; sleep 1
 rmf pty12a.txt; line 'echo APPCHORD_OK > /sdcard/Download/pty12a.txt'; sleep 3; Z=$(rd pty12a.txt)
 res PTY12-PALETTE "Ctrl+Shift+P with the terminal focused opens the command palette (control before: $P0, expect 0; after: $P1, expect 1), Esc returns to the shell and nothing leaked ('${Z:-nothing}')" $([ "$P0" = 0 ] && [ "$P1" = 1 ] && [ "$Z" = APPCHORD_OK ] && echo 1 || echo 0) "PTY12-palette.png a1.txt dev-pty12a.txt dev-pty12a.txt.read.txt"
-cshift g; sleep 1; shot PTY12-git; texts a2 > "$OUT/a2.txt"
+cshift g; sleep 1; shot PTY12-git; texts a2 text > "$OUT/a2.txt"
 grep -q 'View: Toggle Sidebar' "$OUT/a2.txt" && G1=1 || G1=0
 txt zqx; key esc; sleep 1
 rmf pty12b.txt; line 'echo GIT_OK > /sdcard/Download/pty12b.txt'; sleep 3; Z=$(rd pty12b.txt)
 res PTY12-GIT "Ctrl+Shift+G with the terminal focused opens the git palette, not the commands list (commands list shown: $G1, expect 0; screen differs from the shell: judge PTY12-git.png), Esc returns and nothing leaked ('${Z:-nothing}')" $([ "$G1" = 0 ] && [ "$Z" = GIT_OK ] && echo 1 || echo 0) "PTY12-git.png dev-pty12b.txt dev-pty12b.txt.read.txt"
-ctrl comma; sleep 2; shot PTY12-settings; texts a3 > "$OUT/a3.txt"
+ctrl comma; sleep 2; shot PTY12-settings; texts a3 text > "$OUT/a3.txt"
 grep -q 'settings.json' "$OUT/a3.txt" && S1=1 || S1=0
 res PTY12-SETTINGS "Ctrl+, with the terminal focused opens settings.json (tab text present: $S1, expect 1)" $([ "$S1" = 1 ] && echo 1 || echo 0) "PTY12-settings.png a3.txt"
 
