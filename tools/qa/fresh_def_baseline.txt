@@ -35,7 +35,6 @@ r12_rows.sh 83 fresh
 r15a_rows.sh 48 fresh
 r16_rows.sh 50 fresh
 restore_enc_rows.sh 101 fresh
-run_f01_f22.sh 402 fresh
 split_rows.sh 68 fresh
 stack_restore_rows.sh 56 fresh
 term_chords_rows.sh 36 fresh
