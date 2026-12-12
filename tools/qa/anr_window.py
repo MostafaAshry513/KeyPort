@@ -88,7 +88,7 @@ def self_test():
     return 1 if bad else 0
 
 
-def main():
+def _parser():
     ap = argparse.ArgumentParser()
     ap.add_argument('--logcat')
     ap.add_argument('--raw')
@@ -98,10 +98,15 @@ def main():
     ap.add_argument('--mark1', type=int, default=-1)
     ap.add_argument('--tolerance-ms', type=int, default=1000)
     ap.add_argument('--self-test', action='store_true')
-    a = ap.parse_args()
-    if a.self_test:
-        return self_test()
+    return ap
 
+
+def window_report(a):
+    """The arithmetic, with the arguments already parsed: returns the values the caller prints.
+
+    It is a function rather than the body of main so the mutation operator can break it and require the self-test to red -
+    a subject that declares a target which does not exist is the ceremony this table exists to prevent.
+    """
     stalls = 0
     maxf = ''
     maxms = ''
@@ -162,8 +167,20 @@ def main():
     else:
         check = 'ok'
 
-    print('WIN_STALLS=%d WIN_MAXF=%s WIN_MAXMS=%s WIN_MAXAT=%s WIN_GAP_MS=%s WIN_SELFCHECK=%s'
-          % (stalls, q(maxf), q(maxms), q(maxat), q(gap), q(check)))
+    return {'WIN_STALLS': stalls, 'WIN_MAXF': q(maxf), 'WIN_MAXMS': q(maxms), 'WIN_MAXAT': q(maxat),
+            'WIN_GAP_MS': q(gap), 'WIN_SELFCHECK': q(check)}
+
+
+def main():
+    ap = _parser()
+    a = ap.parse_args()
+    if a.self_test:
+        return self_test()
+    if not a.logcat and not a.raw:
+        print('--raw is required', file=sys.stderr)
+        return 2
+    vals = window_report(a)
+    print(' '.join('%s=%s' % (k, v) for k, v in vals.items()))
     return 0
 
 
