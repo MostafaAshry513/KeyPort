@@ -165,13 +165,16 @@ def main():
         print('--log is required', file=sys.stderr)
         return 2
     w = Watch(a.pkg, a.frames, a.pid, a.max_fires)
+    started = time.time()
 
     def emit(rec):
         sys.stdout.write(json.dumps(rec) + '\n')
         sys.stdout.flush()
 
     def stop(*_):
-        emit(w.end(0))
+        # THE ELAPSED TIME IS THE READING, NOT A PLACEHOLDER. This said end(0) until run 48923376838 printed
+        # "0 fire(s) in 0s" for two legs that had watched for twenty seconds each - a zero beside a real reading.
+        emit(w.end(time.time() - started))
         raise SystemExit(0)
 
     signal.signal(signal.SIGTERM, stop)
