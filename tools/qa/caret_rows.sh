@@ -788,7 +788,7 @@ res F04-GOTO-TAB-CTL "the F04-GOTO-TAB verdict refuses a chord that ate a word a
 # --------------------------------------------------------------------------------------------------------
 # the split fixture and the eight rows it feeds, the per-pane caret among them  (run_f01_f22.sh 1027-1245)
 # --------------------------------------------------------------------------------------------------------
-T0=$(ms); fresh clear; TFRESH=$(since "$T0")
+T0=$(ms); fresh clear; TFRESH=$(since "$T0"); TFRESH_MS=$(( $(ms) - T0 )); fresh_split_check "$TFRESH_MS"
 WD6=0; dismiss_welcome s19w || WD6=1; TOVL=$(since "$T0")
 adb shell input tap 400 600
 # THE RESET IS A PRECONDITION THE ROW CAN CHECK, AND UNTIL THIS IT DID NOT. edready types a probe character, waits for
@@ -808,22 +808,31 @@ r06_reset_ok() { # $1 = editor nodes in the dump after the reset, $2 = the docum
 # THE WORD IS NOT TYPED INTO AN EDITOR THAT HAS NOT ACCEPTED ANYTHING YET. Run 48569875649 read 'ft' where this row typed
 # 'left': two characters went nowhere after the cold start, and the row could not say whether the product dropped them or
 # the fixture typed before the editor was listening.
-RDY=0; T1=$(ms); edready && RDY=1; TREADY=$(since "$T1")   # sets READY_ATTEMPTS: how many probe characters the editor took
+RDY=0; T1=$(ms); edready && RDY=1; TREADY=$(since "$T0")   # sets READY_ATTEMPTS: how many probe characters the editor took
+                         # measured from T0 like every other number in this chain: it used to be from T1, which is why
+                         # the printed parts did not add up to the total (19s.5 + 5s.1 against 28s.0 in 48914267329)
 PROBES=$READY_ATTEMPTS   # read once here, and written with no default on purpose: doc_rows_check reads a dollar-brace
                          # NAME with a -0 default within 25 lines above a row as that row's GUARD, so a default written
                          # here made R05-SECOND, R05-SWITCH, R05-COPYMODE and R05-CLOSE list READY_ATTEMPTS as the guard
                          # they hang on when they never read it
 # THE DOCUMENT IS READ HERE, AFTER THE RESET AND BEFORE THE WORD, which is the only point at which "the typing started
 # from an empty document" is a fact this row has measured. s19z is its own dump so the buffer it reads is not s19pre's.
-texts s19z >/dev/null; BG=$(buf s19z); EDZ=$(pane_count s19z)
+texts s19z >/dev/null; BG=$(buf s19z); EDZ=$(pane_count s19z); TRESET=$(since "$T0")
+# THE RESET AND ITS TWO DUMPS ARE A STEP, NOT A GAP BETWEEN STEPS. In 48914267329 they were the 3s.4 that no printed
+# number owned: between the editor taking a character and the word being typed, this line dumps the screen and reads the
+# buffer, and nothing named it. An untimed segment is where the next 17 minutes hides.
 RV=$(r06_reset_ok "$EDZ" "$BG")
 txt "left"; sleep 1
-TCOST="cold start ${TFRESH:-?} to the app up, ${TOVL:-?} to the Welcome panel gone, ${TREADY:-?} to the editor taking a character ($PROBES probe(s)), $(since "$T0") to the word typed"
+TCOST="cold start ${TFRESH:-?} to the app up, ${TOVL:-?} to the Welcome panel gone, ${TREADY:-?} to the editor taking a character ($PROBES probe(s)), ${TRESET:-?} to the reset and its two dumps, $(since "$T0") to the word typed; ${FRESH_SPLIT:-the cold start was not split}"
 texts s19pre >/dev/null; BUF=$(buf s19pre)
 ctrl bsl; sleep 2; adb shell input tap 400 300; sleep 1; txt "x"; shot 19-split; txt "x"; sleep 1; dump s19 >/dev/null
 MIR=$(grep -o 'leftxx' $OUT/s19.xml | wc -l); SL=$(status s19)
 TV=$(r06_typed_ok "$RDY" "$BUF" "left")
-if [ "$WD6" = 1 ]; then
+if [ -n "${FRESH_SPLIT_WHY:-}" ]; then
+  # THE PARTS MUST ADD UP TO THE NUMBER PRINTED BESIDE THEM, AND A SPLIT THAT DOES NOT IS AN INSTRUMENT DEFECT, NOT A
+  # PRODUCT VERDICT - so it is NO-SIGNAL naming the step and the difference, never FAIL.
+  resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the cold start's parts do not compose into the number this row prints beside them (${FRESH_SPLIT_WHY} is the step to blame; ${FRESH_SPLIT}), so this row's own timing is an instrument defect and it has no reading of the split; $TCOST"
+elif [ "$WD6" = 1 ]; then
   resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the Welcome screen could not be dismissed (s19w.xml), so the typing that came before the split never had an editor to reach ($TCOST)"
 elif [ "$RV" = 2 ]; then
   resn R06-SPLIT-MIRROR "split opens, typing in left pane shows in both (same doc)" "the document could not be read after the reset (s19z.xml carries ${EDZ:-0} editor node(s)), so this row cannot say the typing started from an empty document and nothing below it is a reading of the split (artifact s19z.xml; $TCOST)"

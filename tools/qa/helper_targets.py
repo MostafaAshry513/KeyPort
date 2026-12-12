@@ -32,6 +32,10 @@ TARGETS = {
     'anr_setup_check.py':           ('check', 1),
     'build_guard.py':               ('guard', 1),
     'control_assert.py':            ('measured_verdict', 14),
+    # The two helpers below are the ANR arm's and the cold-start split's: each self_test drives its filter (or its
+    # arithmetic) through the function named here, so breaking that function has to red the fixture.
+    'anr_stallwatch.py':            ('watch_file', 2),
+    'cold_start_split.py':          ('split', 11),
     'control_legs_check.py':        ('check', 6),
     'control_matrix.py':            ('check', 7),
     'doc_citations.py':             ('check_doc', 11),
