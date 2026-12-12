@@ -235,6 +235,7 @@ CHECKS = [
             'gitwrap_perf_selftest', 'doc_rows_check_selftest', 'python_lsp_selftest', 'debug_row_selftest',
             'pty_texts_selftest',   # the dump reader reads content-desc, and the text-only read it replaced cannot
             'pty_vline_selftest',   # vline() only lets a row measure what actually arrived, in three worlds
+            'fresh_certified_selftest',   # the cold-start wait reads a dump it took, not whatever file is on disk
             'f13_grammar_selftest', 'ux2_menuscroll_selftest', 'bracket_selftest', 'f19_dumpfail_selftest',
             'env_precondition_selftest', 'gate_walk_selftest', 'menubar_seen_selftest',
             'qatouch_nocontrol_selftest', 'logcount_selftest', 'row_window_selftest'])), {}),

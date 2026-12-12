@@ -470,8 +470,13 @@ def check_helper(kind, path):
         return False, 'declares %s, which is not on the tree' % target, None
     original = open(target_path, errors='replace').read()
     try:
-        for m in re.finditer(r'(==|!=| -eq | -ne )', original):
-            new = {'==': '!=', '!=': '==', ' -eq ': ' -ne ', ' -ne ': ' -eq '}[m.group(1)]
+        # SHELL COMPARES WITH `=`, `-lt` AND `-gt` FAR MORE THAN WITH `==`. The flip set used to be ==/!=/-eq/-ne only,
+        # so a helper written in the ordinary form could not be broken by this harness at all and its subject was reported
+        # as "not reading what it claims" when the truth was that the operator was invisible. Space-delimited so an
+        # assignment (X=$Y) and a pattern (case ... in a=b) are not mistaken for a comparison.
+        for m in re.finditer(r'(==|!=| = | != | -eq | -ne | -lt | -gt | -le | -ge )', original):
+            new = {'==': '!=', '!=': '==', ' = ': ' != ', ' != ': ' = ', ' -eq ': ' -ne ', ' -ne ': ' -eq ',
+                   ' -lt ': ' -ge ', ' -gt ': ' -le ', ' -le ': ' -gt ', ' -ge ': ' -lt '}[m.group(1)]
             mutated = original[:m.start()] + new + original[m.end():]
             with open(target_path, 'w') as f:
                 f.write(mutated)

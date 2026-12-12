@@ -81,7 +81,10 @@ def unwindowed(text):
         if line.lstrip().startswith("#") or not CAPTURE.search(line):
             continue
         for seg in segments(line):
-            if CAPTURE.search(seg) and CRASH.search(seg) and not WINDOW.search(seg):
+            # A SEGMENT WITH NO WINDOW TOKEN IN IT IS THE FINDING. Written as a count rather than `not ... search(...)`
+            # because that is the shape a reader of this file can see, and a mutation harness flipping it has to be able
+            # to make this helper answer wrongly - which `not` gave it no way to do.
+            if CAPTURE.search(seg) and CRASH.search(seg) and len(WINDOW.findall(seg)) == 0:
                 out.append((n, seg.strip()))
     return out
 

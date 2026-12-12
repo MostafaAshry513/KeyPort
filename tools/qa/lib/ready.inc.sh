@@ -15,6 +15,47 @@
 
 col() { status "$1" | sed -E 's/.*Col ([0-9]+).*/\1/'; }
 
+# THE WAIT READS A DUMP THIS FILE TOOK, NOT WHATEVER FILE IS ON DISK.
+#   The wait used to be `texts boot | grep 'Ln N, Col'`, and `texts` re-runs the dump then reads $OUT/boot.xml whether or
+#   not that dump wrote anything: uiautomator leaves the previous file in place when it fails, which is what happens in the
+#   second or two after a force-stop. So a failed dump handed back the PREVIOUS screen, and when that screen was the editor
+#   from before the restart the wait succeeded on its first pass and reported a cold start that never happened. A host world
+#   proves it against the old code: the dump fails from the second call on, and fresh() returns 0 in one iteration with
+#   boot.xml still holding the pre-restart status line.
+#   THE CERTIFIED READ IS PRIVATE TO THIS FILE, AND DELIBERATELY DOES NOT SOURCE lib/dump.inc.sh. Sourcing it here would
+#   redefine `dump` for every member that defines its own before this include - which is most of them - and quietly change
+#   what every row in those files reads, riding on a patch about the wait. The certification is the same idea in fifteen
+#   lines: delete the device file, empty the local one, run the dump, and require its exit status, a non-empty hierarchy
+#   and an mtime no older than the request. A member's own dump() cannot reach it because nothing here calls one.
+_fresh_dump() { # NAME : the screen as this call took it, or non-zero with _FRESH_DUMP_WHY set
+  local name=$1 dev=${FRESH_DEVICE_PATH:-/sdcard/u.xml} f="${OUT:-}/$1.xml" A=${ADB:-adb} t0 t1 msg rc
+  _FRESH_DUMP_WHY=""
+  if [ -z "${OUT:-}" ]; then _FRESH_DUMP_WHY='OUT is not set, so there is nowhere to keep the evidence'; return 1; fi
+  rm -f "$f"
+  $A shell rm -f "$dev" >/dev/null 2>&1
+  t0=$($A shell date +%s 2>/dev/null | tr -d '\r')
+  msg=$($A shell uiautomator dump "$dev" 2>&1); rc=$?
+  if [ "$rc" -ne 0 ]; then
+    _FRESH_DUMP_WHY="the dump command failed (exit $rc): $(printf '%s' "$msg" | tr -d '\r' | head -1)"
+    return 1
+  fi
+  $A exec-out cat "$dev" > "$f" 2>/dev/null
+  if [ ! -s "$f" ] || ! grep -q '<hierarchy' "$f" 2>/dev/null; then
+    _FRESH_DUMP_WHY="what came back is not a hierarchy dump ($(wc -c < "$f" 2>/dev/null | tr -d ' ') bytes)"
+    return 1
+  fi
+  t1=$($A shell stat -c %Y "$dev" 2>/dev/null | tr -d '\r')
+  if [ -z "$t0" ] || [ -z "$t1" ]; then
+    _FRESH_DUMP_WHY="no freshness proof: the device reported $( [ -z "$t0" ] && printf 'no clock time' || printf 'no mtime for %s' "$dev" ), so there is nothing to compare the file against"
+    return 1
+  fi
+  if [ "$t1" -lt "$t0" ] 2>/dev/null; then
+    _FRESH_DUMP_WHY="the dump is older than the request (mtime $t1 is before $t0), so it is a screen from before the ask"
+    return 1
+  fi
+  return 0
+}
+
 # READY_ATTEMPTS is how many probe characters it took before the editor accepted one: 1 on a warm editor, more when the
 # cold start is slow, 12 when it never took one. It is set on EVERY call and it is the only thing a caller may read for
 # timing - the return value stays 0/1, because qa_features.sh tests it in `if` and `&&` and a helper that starts returning
@@ -119,7 +160,7 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
   while [ "$(date +%s)" -lt "$deadline" ]; do
     i=$((i+1))
     sleep 1
-    if texts boot 2>/dev/null | grep -qE 'Ln [0-9]+, Col|Welcome'; then
+    if _fresh_dump boot && grep -qE 'Ln [0-9]+, Col|Welcome' "${OUT:-}/boot.xml" 2>/dev/null; then
       FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
       sleep 1
       fresh_step boot; fresh_steps_end
@@ -132,6 +173,13 @@ fresh() { # [clear] : force-stop (and optionally clear data), start, wait for th
   done
   FRESH_ITERATIONS=$i; FRESH_SECONDS=$(( $(date +%s) - t0 ))
   fresh_step boot; fresh_steps_end
-  FRESH_FAILED="the app never reached the editor in ${FRESH_SECONDS}s over $i dump(s), so this row has no reading of the feature"
+  # WHY THE WAIT ENDED, IN THE DUMP'S OWN WORDS WHEN THE DUMP IS THE PROBLEM. "no reading of the feature" is true of a
+  # screen that never arrived; it is not true of a dump that could not be taken, and the difference is what a reader needs.
+  local why="${_FRESH_DUMP_WHY:-}"
+  if [ -n "$why" ]; then
+    FRESH_FAILED="no dump could be certified in ${FRESH_SECONDS}s over $i attempt(s), so this row has no reading of the feature: $why"
+  else
+    FRESH_FAILED="the app never reached the editor in ${FRESH_SECONDS}s over $i dump(s), so this row has no reading of the feature"
+  fi
   return 1
 }

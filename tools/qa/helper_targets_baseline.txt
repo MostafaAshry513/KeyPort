@@ -26,14 +26,12 @@ matrix_counts.py
 menubar_seen_selftest.sh
 palcmd_check.py
 qatouch_nocontrol_selftest.sh
-r12_hover_selftest.sh
 row_cells_selftest.sh
 row_window_selftest.sh
 rt_mc_status_selftest.sh
 sel_band_selftest.sh
 table_selftest.sh
 term_text_selftest.sh
-type_verified_selftest.sh
 unassigned_reads_check.py
 ux2_exits_selftest.sh
 ux2_menuscroll_selftest.sh

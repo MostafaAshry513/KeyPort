@@ -20,7 +20,6 @@ fold_rows.sh 101 fresh
 #
 # It converts in one line once the library gates its wait on a certified dump - the same condition that would let
 # term_text_rows.sh convert. Both entries name that one change.
-r11a_hunk_rows.sh 91 fresh
 # r12_rows.sh IS NOT A COLD START EITHER, and for a different reason than fold_rows: its fresh() also WRITES TWO ROWS.
 # After the wait it closes the Welcome tab through lib/welcome.sh, and on the first leg of a run it emits WELCOME-TAB and
 # BOOT - the two precondition rows the sweep is judged on - reading the status line out of boot.xml rather than out of the
@@ -41,10 +40,8 @@ r12_rows.sh 83 fresh
 # lib/ready.inc.sh's fresh() waits with `texts boot` - the read this file replaced. Converting it would put the stale read
 # back and reintroduce a defect that was already found and fixed here. So the entry stays until the library gates its own
 # wait on a certified dump; then this file converts in one line like the others, and every other member gains the same fix.
-term_text_rows.sh 202 fresh
 # viewer_fit.sh IS NOT A MECHANICAL CONVERSION, for the same reason as r11a_hunk_rows.sh and term_text_rows.sh: its cold
 # start dumps to boot.xml and greps the file it just wrote, so a failed dump cannot satisfy it, where lib/ready.inc.sh waits
 # with `texts boot` - a read that whatever dump file exists will answer. Converting it would trade a certified read for a
 # cheaper one. It converts in one line when the library's wait is gated on a certified dump, the same change that unblocks
 # the other two.
-viewer_fit.sh 43 fresh

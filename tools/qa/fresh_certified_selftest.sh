@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# fresh_certified_selftest.sh - the cold-start wait reads a dump it took, not whatever file is on disk. Host only.
+#
+# THE DEFECT THIS PROVES. uiautomator leaves the previous file in place when it fails, which is what happens in the second
+# or two after a force-stop. The wait used to be `texts boot | grep 'Ln N, Col'`, and texts reads $OUT/boot.xml whether or
+# not that dump wrote it - so a failed dump handed back the PREVIOUS screen, and when that screen was the editor from
+# before the restart the wait succeeded on its first pass and reported a cold start that never happened. World 2 below is
+# that fixture, and its negative control is the old wait answering on it.
+#
+# Three worlds, a fake device, no adb: a device whose dump works, a device whose dump fails while an editor screen from
+# before the restart is still on disk, and a member that defines its own dump() after sourcing the library - which must not
+# be able to make the wait uncertified.
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+OUT=$(mktemp -d); trap 'rm -rf "$OUT"' EXIT
+mkdir -p "$OUT/bin"
+export OUT
+PKG=app.keyport.ide
+FRESH_TIMEOUT=4
+export PKG FRESH_TIMEOUT
+
+# THE LIBRARY IS SOURCED ONCE, HERE. The wait resolves its adb command at call time, so a world that changes PATH is
+# enough; re-sourcing it inside each world would be a second definition of the thing under test.
+. "$(cd "$(dirname "$0")" && pwd)/lib/ready.inc.sh"
+
+fake() { # $1 = ok | fail
+  cat > "$OUT/bin/adb" <<FAKE
+#!/usr/bin/env bash
+mode=$1
+case "\$*" in
+  "shell date +%s") date +%s ;;
+  "shell uiautomator dump"*)
+    if [ "\$mode" = fail ]; then exit 1; fi
+    printf '%s' '<hierarchy><node text="Ln 1, Col 1" content-desc="" bounds="[0,0][1,1]" /></hierarchy>' > "\$OUT/u.xml" ;;
+  "shell test -s "*) [ -s "\$OUT/u.xml" ] && exit 0 || exit 1 ;;
+  "shell stat -c %Y "*) [ -s "\$OUT/u.xml" ] && date +%s || exit 1 ;;
+  "exec-out cat "*) cat "\$OUT/u.xml" 2>/dev/null ;;
+  "shell rm -f "*) : ;;
+  *) : ;;
+esac
+exit 0
+FAKE
+  chmod +x "$OUT/bin/adb"
+}
+
+fails=0
+check() { if [ "$2" = 1 ]; then printf '  PASS  %s\n' "$1"; else printf '  FAIL  %s   [%s]\n' "$1" "${3:-}"; fails=$((fails+1)); fi; }
+sab() { [ "${SABOTAGE:-0}" = 1 ] && echo 0 || echo "$1"; }
+
+# the previous screen, on disk before anything starts: the editor's status line from before the restart
+stale_screen() { printf '%s' '<hierarchy><node text="Ln 1, Col 1" content-desc="" bounds="[0,0][1,1]" /></hierarchy>' > "$OUT/u.xml"; rm -f "$OUT/dumps"; }
+
+world() { # $1 = ok|fail : fresh library, fresh state, run fresh() once
+  fake "$1"; stale_screen
+  rm -f "$OUT/boot.xml" "$OUT/dump-stats.txt"
+  PATH="$OUT/bin:$PATH"
+  export PATH
+  ( fresh ) >/dev/null 2>&1
+}
+
+# 1. A DEVICE THAT ANSWERS: the wait succeeds, and it did so on a dump this file took.
+world ok; rc=$?
+check 'a device that answers lets the wait succeed' "$(sab "$([ $rc = 0 ] && echo 1 || echo 0)")" "rc=$rc"
+
+# 2. A DEVICE WHOSE DUMP FAILS, with the pre-restart editor screen still on disk: the wait must NOT succeed.
+world fail; rc=$?
+check 'a failed dump does not satisfy the wait, even with an editor screen on disk' "$([ $rc = 1 ] && echo 1 || echo 0)" "rc=$rc"
+
+# 2b. THE NEGATIVE CONTROL: the old wait, on the same fixture, answers. If this ever stops being true, case 2 proves nothing.
+stale_screen
+texts_old() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb exec-out cat /sdcard/u.xml > "$OUT/old.xml" 2>/dev/null; grep -o 'text="[^"]*"' "$OUT/old.xml"; }
+old_ok=0
+PATH="$OUT/bin:$PATH"
+if texts_old 2>/dev/null | grep -qE 'Ln [0-9]+, Col'; then old_ok=1; fi
+check 'control: the old texts-based wait answers on the same stale fixture' "$old_ok" "old_ok=$old_ok"
+
+# 3. A MEMBER'S OWN dump() CANNOT REACH THE WAIT: with a local dump that always "succeeds", the failed device still fails.
+fake fail; stale_screen; rm -f "$OUT/boot.xml"
+( PATH="$OUT/bin:$PATH"; dump() { printf '%s' '<hierarchy><node text="Ln 1, Col 1" /></hierarchy>'; }; fresh ) >/dev/null 2>&1; rc=$?
+check "a member's own dump() cannot make the wait uncertified" "$([ $rc = 1 ] && echo 1 || echo 0)" "rc=$rc"
+
+# 4. AND THE REASON NAMES THE DUMP, not the app: a wait that ended because no dump could be taken must say so.
+( PATH="$OUT/bin:$PATH"; fresh >/dev/null 2>&1; printf '%s' "${FRESH_FAILED:-}" ) > "$OUT/ff.txt" 2>/dev/null
+FRESH_FAILED=$(cat "$OUT/ff.txt")
+case "${FRESH_FAILED:-}" in
+  *dump*) ok=1 ;;
+  *) ok=0 ;;
+esac
+check 'the failure names the dump when the dump is what failed' "$ok" "FRESH_FAILED=${FRESH_FAILED:-<empty>}"
+
+printf 'fresh certified self-test: %d passed, %d failed\n' "$((5-fails))" "$fails"
+[ "$fails" = 0 ]
