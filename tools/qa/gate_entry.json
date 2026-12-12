@@ -695,16 +695,16 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48956415158,
+   "build_run": 48955586098,
    "date": "2026-12-12",
-   "script_sha256": "ad017a8c9b9d9adaa2dbfdc767215648add98d6f3d0daf9ebe51e0495b4425b9",
-   "run_commit": "d3014043",
+   "script_sha256": "492d76a7c0f84be64538a1c731a1e3eddf3d7ff3690d51f3dd267475bbcfcfd6",
+   "run_commit": "c8d8405d",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/caret_rows.sh",
-     "blob": "2aff99c5c04a8c8cd9b08775466ef329a434019a"
+     "blob": "37cb4aae781e3a7f53548889b83142d9a128467d"
     },
     {
      "path": "tools/qa/cold_start_split.py",
@@ -747,11 +747,15 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     },
     {
+     "path": "tools/qa/lib/text_attrs.inc.sh",
+     "blob": "0b35e00a1650a7b871de73c231122c0b95c66fbc"
+    },
+    {
      "path": "tools/qa/lib/type_verified.inc.sh",
      "blob": "f29c4c83a94e65ba4570322e2f3199402c311f3c"
     }
    ],
-   "sources_sha256": "3daaafebb013479eedf8dbe06a116abbe939305981b773f5266b545b2d6f53fc",
+   "sources_sha256": "b0f531611d695cf99ec757ec62d99cec3dc0114f2903ad5e372bed9d3270fb48",
    "rows": {
     "pass": 33,
     "manual": 1,
@@ -764,8 +768,8 @@
    },
    "scope_note": "REFRESHED for kp-183, which changed what these two rows measure: each cold-type leg now computes its own split and speaks only for itself. Run 48949307754 is a solo dispatch of this script alone on 5fa6c3bc, where caret_rows.sh is the tree's bytes; the closure moved with the change, so sources_sha256 is ce6651041585. THE SPLIT NOW EXISTS IN BOTH CELLS and both compose: COLD-TYPE-WAIT reads force-stop 0s.231, clear 1s.797, storage_grant 0s.431, am_start -1s.447, boot 7s.441, sum 9s.347 against the printed total 9s.351 (difference 0s.004, tolerance 0s.050), and COLD-TYPE-NOWAIT reads force-stop 0s.095, clear 1s.825, storage_grant 0s.042, am_start 0s.172, boot 8s.651, sum 10s.785 against 10s.789. \"cold start not split\" is gone from both. ONE ANOMALY IS RECORDED HERE AND NOT EXPLAINED: COLD-TYPE-WAIT's am_start is NEGATIVE, -1s.447, while the other leg's is 0s.172. The parts still compose into the total, so the composition check passes, but a negative part means that leg's am_start reference was taken after the step it bounds. This entry certifies the row's shape, not that number, and the row does not claim the negative is meaningful. COLD-TYPE-NOWAIT is MANUAL and not counted as covered: it is the observation the two legs are read against. ANR-SAMPLE still lives in run_f01_f22.sh, outside this gate, and nothing here speaks for it.",
    "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it.",
-   "run_sources_sha256": "3daaafebb013479eedf8dbe06a116abbe939305981b773f5266b545b2d6f53fc",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 11-file closure by the checker of that morning; the same commit is 12 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "b0f531611d695cf99ec757ec62d99cec3dc0114f2903ad5e372bed9d3270fb48",
+   "run_closure_delta": "the run and the tree have the same 13-file closure (b0f531611d69), so there is no delta: kp-227 changed caret_rows.sh itself - it now reads the terminal node through lib/text_attrs.inc.sh - and nothing else the row sources moved, so this solo ran exactly the bytes the gate would run."
   }
  ]
 }
