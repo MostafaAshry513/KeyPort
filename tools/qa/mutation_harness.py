@@ -280,6 +280,30 @@ COSMETICS = 'mutation_cosmetics.txt'
 HELPER_BASELINE = 'helper_targets_baseline.txt'
 
 
+def baseline_unactionable(debt=None, subs=None):
+    """Baseline lines whose declaration names a path that is not on the tree, with the reason.
+
+    THE BASELINE EXCUSES A SUBJECT THAT HAS NOT DECLARED YET. It must not excuse a subject that HAS declared - and named
+    a file that does not exist, so its flip has nowhere to land and the leg can never fire. Those two look the same in a
+    count of lines, which is how f19_dumpfail_selftest.sh sat inside a green run declaring lib/consume.inc.sh. This
+    returns them by name so the harness can red on them whatever the baseline says.
+    """
+    import helper_targets
+    debt = helper_debt() if debt is None else debt
+    subs = dict(subs) if subs is not None else {os.path.basename(p): k for k, p in subjects()}
+    out = []
+    for name in sorted(debt):
+        if name not in subs:
+            out.append((name, 'is in the baseline and is not a subject on the tree'))
+            continue
+        decl = helper_targets.TARGETS.get(name)
+        if not decl or subs[name] != 'shell':
+            continue
+        if not os.path.exists(os.path.join(QA, decl[0])):
+            out.append((name, 'is in the baseline and declares %s, which is not on the tree' % decl[0]))
+    return out
+
+
 def helper_debt():
     """The helpers the harness knows it cannot break yet, by name, each one a subject that has not said what it looks at.
 
@@ -591,6 +615,14 @@ def main(argv):
         # a "named" line that looks like progress while proving nothing. Those red regardless of the baseline, and they
         # are printed with the path they name so the fix is a one-line change rather than an investigation.
         unactionable = [n for n in unbroken if 'not on the tree' in why_of.get(n, '')]
+        # AND THE BASELINE ITSELF IS CHECKED, not only the subjects this run walked: a line that excuses a declaration
+        # naming a path absent from the tree is the same finding whether or not the filter happened to include it.
+        # THE FULL SUBJECT SET, NOT THIS RUN'S FILTER: --only narrows what is walked, never what the baseline is
+        # allowed to excuse.
+        for n, why in baseline_unactionable(debt):
+            if n not in unactionable:
+                print('  BASELINE   %-30s %s' % (n, why))
+                bad += 1
         named = [n for n in named if n not in unactionable]
         for n in unactionable:
             bad += 1
