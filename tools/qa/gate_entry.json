@@ -85,15 +85,17 @@
    "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 11-file closure by the checker of that morning; the same commit is 14 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, tools/qa/gap_rows.sh, tools/qa/row_population_check.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
+   "review_by": "2026-12-18",
+   "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved. The ledger's own footer counts 6 MANUAL because it counts a NO-SIGNAL row as MANUAL: this entry's rows.manual is 5 with GAP-FS-REVOKE counted under no_signal, so the 6 and the 5 are the same run read two ways, not a disagreement between the artifact and the entry.",
    "script": "gap_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962828030,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "058bdad8628074d43f4eb43747121e477b62eed3a0ed4fcc357bdf7a428652ff",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -110,7 +112,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -121,12 +123,14 @@
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     }
    ],
-   "sources_sha256": "932414f7b4b057bac398599e63416e74c4b59e5485e23dea01607007190b41c2",
+   "sources_sha256": "e24945a0e25d9fc9e85f6b7003834391322bcb663c603b5b3ab4321a3502a101",
    "rows": {
     "pass": 24,
     "manual": 5,
     "fail": 0,
     "no_signal": 1,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [
      "GAP-FS-REVOKE"
     ],
@@ -134,21 +138,19 @@
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "review_by": "2026-12-18",
-   "gap_note": "GAP-FS-REVOKE is still the one question this run did not answer: after the all-files grant was revoked, fs-cat2 came back empty (device wc none, transport 0 bytes) and the control token arrived 0 times, so the row refused to read an empty capture as a successful revoke - run 48725838529, 17:01 in the rows job. The revoke path is uncovered until a run lands that capture; nothing in this entry counts it as covered. The script now declares the tolerance where the gate reads it (gap_rows.sh:561, `# no-signal allowed: GAP-FS-REVOKE`), on this entry's own date, so the aggregate's NS>0/AL=0 red lifts because the gap is named and dated, not because the rule moved. The ledger's own footer counts 6 MANUAL because it counts a NO-SIGNAL row as MANUAL: this entry's rows.manual is 5 with GAP-FS-REVOKE counted under no_signal, so the 6 and the 5 are the same run read two ways, not a disagreement between the artifact and the entry.",
-   "run_sources_sha256": "932414f7b4b057bac398599e63416e74c4b59e5485e23dea01607007190b41c2",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 5-file closure by the checker of that morning; the same commit is 6 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "e24945a0e25d9fc9e85f6b7003834391322bcb663c603b5b3ab4321a3502a101",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962828030 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "bracket_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962831077,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "8a8cd3a0ed9af56f0f43f66a0b4d20014a45a6010e56e22478ebf7e69ed2df1c",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -165,7 +167,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -180,30 +182,32 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "ee571fbe6e4d4f2e6fc799e7a956706cca20209b727404390fc9d1a3f2664475",
+   "sources_sha256": "34bba237340d90395529d231d466c4bfac2d130107c639b4604d82cafee0bf71",
    "rows": {
     "pass": 12,
     "manual": 2,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "ee571fbe6e4d4f2e6fc799e7a956706cca20209b727404390fc9d1a3f2664475",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "34bba237340d90395529d231d466c4bfac2d130107c639b4604d82cafee0bf71",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962831077 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "bar_clipboard_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962834317,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "65b86546f30daa2a35ef6600ac17891811c7dca551713fe0257b2aa6b526cd2d",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -220,7 +224,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -235,30 +239,32 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "2b9e78d26a00b3c5aa71e624c59f477c86bc3ca3d18b42224e6e5bbfa743cc9f",
+   "sources_sha256": "7e92ba05f2a6aa22b02b0780a9740ee61c0e02f8a1215af673302f102c319c60",
    "rows": {
     "pass": 10,
     "manual": 1,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "2b9e78d26a00b3c5aa71e624c59f477c86bc3ca3d18b42224e6e5bbfa743cc9f",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "7e92ba05f2a6aa22b02b0780a9740ee61c0e02f8a1215af673302f102c319c60",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962834317 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "pal_rail_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962837623,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "b3f7af20b0c368615829e3726af2b5547d180055c08ad5af4983401cbc11386f",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -271,7 +277,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -286,30 +292,32 @@
      "blob": "79abe256e0abd04a8486e4a7f1e3e21b978dcd7b"
     }
    ],
-   "sources_sha256": "5ff5963f1a62c444c30f83b577de4d7a5dcf6c706191d13a14add9379ca68062",
+   "sources_sha256": "fee71ed7e33a70fb3f701af775e7aea3b1a93be68fb349f0fa86e7ddaebdca53",
    "rows": {
     "pass": 3,
     "manual": 0,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "5ff5963f1a62c444c30f83b577de4d7a5dcf6c706191d13a14add9379ca68062",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 5-file closure by the checker of that morning; the same commit is 6 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "fee71ed7e33a70fb3f701af775e7aea3b1a93be68fb349f0fa86e7ddaebdca53",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962837623 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "merged_flip_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962841154,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "d7ac2f00660b1e805c4cb22d8e02c93cfba45a7d7ba06d116fefb4a6837dd2ab",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -326,7 +334,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -345,30 +353,32 @@
      "blob": "9f658533150df402e67894c83e524fe3c9543225"
     }
    ],
-   "sources_sha256": "599cb082b71256432b3ec801f073f82894a60fd03c18a58ebaa9ba54ce2778ef",
+   "sources_sha256": "91ca16a035f3829d9ab5744cb14f5a940ee445cf5d234c4eca70d74839b97cfc",
    "rows": {
     "pass": 8,
     "manual": 1,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "599cb082b71256432b3ec801f073f82894a60fd03c18a58ebaa9ba54ce2778ef",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 7-file closure by the checker of that morning; the same commit is 8 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "91ca16a035f3829d9ab5744cb14f5a940ee445cf5d234c4eca70d74839b97cfc",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962841154 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "completion_ime_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962844661,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "7073d6db8f85bb34421a7f3bc0080681ac1ea9a74b5641dfc6ba58197744e3da",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -385,7 +395,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -400,19 +410,21 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "ab8686588ad51ca2018bc2ec5b2f0d2a5fd8ea9a053f9e1584de2765d023a374",
+   "sources_sha256": "785a5c15367b126c6feda5de526f7936c9780a0e5f9cfb76eae72b802cce63d3",
    "rows": {
     "pass": 8,
     "manual": 2,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "ab8686588ad51ca2018bc2ec5b2f0d2a5fd8ea9a053f9e1584de2765d023a374",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "785a5c15367b126c6feda5de526f7936c9780a0e5f9cfb76eae72b802cce63d3",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962844661 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "pty_rows.sh",
@@ -471,11 +483,11 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962855139,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "39770b350dc5d7e394682586cf81046ba9ff9bcaec699e87420babc454268386",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -492,7 +504,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -507,30 +519,32 @@
      "blob": "04ca502aef56daad6a8723fb762a9d7bf6139f5d"
     }
    ],
-   "sources_sha256": "9192689b7a79a4035ba952214e950546e1ef512f0f07295cea82d4f732172736",
+   "sources_sha256": "51fa4643bebaaaf8ff578c459ec26fbc3d1a2af7b970a73028d033b7abb0ef06",
    "rows": {
     "pass": 4,
     "manual": 2,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "9192689b7a79a4035ba952214e950546e1ef512f0f07295cea82d4f732172736",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "51fa4643bebaaaf8ff578c459ec26fbc3d1a2af7b970a73028d033b7abb0ef06",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962855139 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "tablet_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962858003,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "68856e6fce60a9b3da94231302355a4535ec25526adc866423454d1d693e01fc",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -543,7 +557,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -562,30 +576,32 @@
      "blob": "6def95c59e3878081f4eac642b8134062315d43c"
     }
    ],
-   "sources_sha256": "f7bb416ec1939caca479ce0c05d3fe66df6f75093aef1bbdf9a7cc8a222c5038",
+   "sources_sha256": "dc3250b4433aa15d53ce4b67728f0cc9a16effce0b4e56cd811bf012e521181f",
    "rows": {
     "pass": 11,
     "manual": 4,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "f7bb416ec1939caca479ce0c05d3fe66df6f75093aef1bbdf9a7cc8a222c5038",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 6-file closure by the checker of that morning; the same commit is 7 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "dc3250b4433aa15d53ce4b67728f0cc9a16effce0b4e56cd811bf012e521181f",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962858003 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "qa_touch.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48951416345,
-   "build_run": 48950991069,
+   "passing_run": 48962861201,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "0dcf0c3911d8f6bde12c2be51ebbda2fc337c55d9c59de6b0cc5846bc3a195fa",
-   "run_commit": "d3014043",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -602,7 +618,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -633,19 +649,21 @@
      "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
     }
    ],
-   "sources_sha256": "8e6c65e35b723749c734a2306dcba8e945b4eded856fc16bdfa6dab7b7688696",
+   "sources_sha256": "5fc2cafdd202563b97419d073632fc053f891b726560121979a7021d3cf3d48e",
    "rows": {
     "pass": 72,
     "manual": 4,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "run_sources_sha256": "8e6c65e35b723749c734a2306dcba8e945b4eded856fc16bdfa6dab7b7688696",
-   "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 10-file closure by the checker of that morning; the same commit is 11 files under the closure-follows-execution rule, the difference being tools/qa/cold_start_split.py, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
+   "run_sources_sha256": "5fc2cafdd202563b97419d073632fc053f891b726560121979a7021d3cf3d48e",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962861201 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   },
   {
    "script": "ime_overlay_rows.sh",
@@ -691,15 +709,17 @@
    "run_closure_delta": "refreshed from the full gate run 48951416345 on build 48950991069, not from a solo: a shared library change (lib/ready.inc.sh moving to a monotonic clock) moved every member closure at once, and a solo each would have been thirteen runs for one cause. The run executed an 4-file closure by the checker of that morning; the same commit is 4 files under the closure-follows-execution rule, the difference being nothing, which these rows call through the library and which the old interpreter pattern captured as nothing at all."
   },
   {
+   "scope_note": "REFRESHED for kp-183, which changed what these two rows measure: each cold-type leg now computes its own split and speaks only for itself. Run 48949307754 is a solo dispatch of this script alone on 5fa6c3bc, where caret_rows.sh is the tree's bytes; the closure moved with the change, so sources_sha256 is ce6651041585. THE SPLIT NOW EXISTS IN BOTH CELLS and both compose: COLD-TYPE-WAIT reads force-stop 0s.231, clear 1s.797, storage_grant 0s.431, am_start -1s.447, boot 7s.441, sum 9s.347 against the printed total 9s.351 (difference 0s.004, tolerance 0s.050), and COLD-TYPE-NOWAIT reads force-stop 0s.095, clear 1s.825, storage_grant 0s.042, am_start 0s.172, boot 8s.651, sum 10s.785 against 10s.789. \"cold start not split\" is gone from both. ONE ANOMALY IS RECORDED HERE AND NOT EXPLAINED: COLD-TYPE-WAIT's am_start is NEGATIVE, -1s.447, while the other leg's is 0s.172. The parts still compose into the total, so the composition check passes, but a negative part means that leg's am_start reference was taken after the step it bounds. This entry certifies the row's shape, not that number, and the row does not claim the negative is meaningful. COLD-TYPE-NOWAIT is MANUAL and not counted as covered: it is the observation the two legs are read against. ANR-SAMPLE still lives in run_f01_f22.sh, outside this gate, and nothing here speaks for it.",
+   "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it.",
    "script": "caret_rows.sh",
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48956415158,
-   "build_run": 48955586098,
+   "passing_run": 48962864447,
+   "build_run": 48961910894,
    "date": "2026-12-12",
    "script_sha256": "492d76a7c0f84be64538a1c731a1e3eddf3d7ff3690d51f3dd267475bbcfcfd6",
-   "run_commit": "c8d8405d",
+   "run_commit": "1f8aebd4",
    "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
@@ -728,7 +748,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "6ebc66d2c0498ee95596a20f03ed4c0685f375e9"
+     "blob": "fd760ffc236b8bb87bc9f83482c372de547f69ef"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -748,28 +768,28 @@
     },
     {
      "path": "tools/qa/lib/text_attrs.inc.sh",
-     "blob": "0b35e00a1650a7b871de73c231122c0b95c66fbc"
+     "blob": "4d9b442c72ab611a33040aaf76f9bf50907691b0"
     },
     {
      "path": "tools/qa/lib/type_verified.inc.sh",
-     "blob": "f29c4c83a94e65ba4570322e2f3199402c311f3c"
+     "blob": "ff62bd0702581fe79ebe7e4b20a490f5d0c7259d"
     }
    ],
-   "sources_sha256": "b0f531611d695cf99ec757ec62d99cec3dc0114f2903ad5e372bed9d3270fb48",
+   "sources_sha256": "d349273b0c18202491c754f3b3ac373c1743ed39a07e3115e9b39b10b19cdd0d",
    "rows": {
     "pass": 33,
     "manual": 1,
     "fail": 0,
     "no_signal": 0,
+    "invalid": 0,
+    "precondition": 0,
     "no_signal_ids": [],
     "fail_ids": [],
     "invalid_ids": [],
     "precondition_ids": []
    },
-   "scope_note": "REFRESHED for kp-183, which changed what these two rows measure: each cold-type leg now computes its own split and speaks only for itself. Run 48949307754 is a solo dispatch of this script alone on 5fa6c3bc, where caret_rows.sh is the tree's bytes; the closure moved with the change, so sources_sha256 is ce6651041585. THE SPLIT NOW EXISTS IN BOTH CELLS and both compose: COLD-TYPE-WAIT reads force-stop 0s.231, clear 1s.797, storage_grant 0s.431, am_start -1s.447, boot 7s.441, sum 9s.347 against the printed total 9s.351 (difference 0s.004, tolerance 0s.050), and COLD-TYPE-NOWAIT reads force-stop 0s.095, clear 1s.825, storage_grant 0s.042, am_start 0s.172, boot 8s.651, sum 10s.785 against 10s.789. \"cold start not split\" is gone from both. ONE ANOMALY IS RECORDED HERE AND NOT EXPLAINED: COLD-TYPE-WAIT's am_start is NEGATIVE, -1s.447, while the other leg's is 0s.172. The parts still compose into the total, so the composition check passes, but a negative part means that leg's am_start reference was taken after the step it bounds. This entry certifies the row's shape, not that number, and the row does not claim the negative is meaningful. COLD-TYPE-NOWAIT is MANUAL and not counted as covered: it is the observation the two legs are read against. ANR-SAMPLE still lives in run_f01_f22.sh, outside this gate, and nothing here speaks for it.",
-   "debt_note": "One threshold in this script is still looser than the row it judges, and this entry does not claim otherwise. caret_rows.sh's R06-TOGGLE-RAPID accepts any pane count in the 1..2 band and reds only 0 or 3+, so ten toggles that end on a single pane pass as ten toggles that worked - it proves the panes did not multiply or vanish, not that the toggle kept its parity. The r06_mirror_ok sentence is gone (kp-154 made it false) and the reset read is not a debt: kp-158 added r06_reset_ok with R06-RESET-CTL over five readings, and a reset that fails is NO-SIGNAL rather than FAIL because the reset is a precondition, which reds the aggregate on its own with no allowance behind it.",
-   "run_sources_sha256": "b0f531611d695cf99ec757ec62d99cec3dc0114f2903ad5e372bed9d3270fb48",
-   "run_closure_delta": "the run and the tree have the same 13-file closure (b0f531611d69), so there is no delta: kp-227 changed caret_rows.sh itself - it now reads the terminal node through lib/text_attrs.inc.sh - and nothing else the row sources moved, so this solo ran exactly the bytes the gate would run."
+   "run_sources_sha256": "d349273b0c18202491c754f3b3ac373c1743ed39a07e3115e9b39b10b19cdd0d",
+   "run_closure_delta": "refreshed from the single-script qa-multi run 48962864447 for this script on build 48961910894, not from a certifying gate: kp-237 moved lib/ready.inc.sh, which every member sources, so the shared-library change moved every member closure at once and the gate that would have re-certified them could not start while they were stale. The entry was filled from a per-script run; the POP cells, the W14 tokens and the APK-static row come only from the gate that follows."
   }
  ]
 }
