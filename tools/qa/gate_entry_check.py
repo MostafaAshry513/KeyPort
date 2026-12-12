@@ -68,6 +68,44 @@ WHAT IT ENFORCES, in both directions so the file cannot drift:
 
 Usage: gate_entry_check.py [--workflow PATH] [--file PATH] [--scripts DIR] [--self-test]
 """
+
+
+def closure_moved(entry_sources, tree_sources):
+    """The files that moved between what an entry certifies and what the tree holds, or None when nothing moved.
+
+    A pure function so the two directions can be checked without a repository: the same closure is None, one changed
+    blob names that file, and a file added or removed names 'not the same set' rather than passing quietly.
+    """
+    listed = set((x.get("path"), x.get("blob")) for x in entry_sources)
+    tree = set((p, b) for p, b in tree_sources)
+    if listed == tree:
+        return None
+    moved = [p for p, b in tree_sources if (p, b) not in listed]
+    return moved or ['not the same set']
+
+
+# WHAT IS COMPARED AGAINST WHAT. Two asymmetries were found here on 2026-12-12 - the script was checked against the
+# tree while its closure was checked only against the run, so a shared library could change under a member and no entry
+# went stale. The table below is the answer to "which way does each arrow point", and the self-test reds on a field that
+# has one arrow without saying why: a field only ever compared to the run can never notice the tree moving, and a field
+# only ever compared to the tree can never notice the run being a different build.
+#
+#   field             arrows            what it means
+#   script_sha256     run, tree         the bytes that ran, and the bytes the gate would run now
+#   sources_sha256    run, tree         the closure that ran, and the closure the gate would run now
+#   run_commit        build             the entry's commit against the commit the build was made from
+#   product_tree      run               the app tree recorded against the app tree at run_commit
+#   row               ledger            the verdict entered against the verdict the ledger recorded
+#   rows              ledger            the counts entered against the counts the ledger recorded
+ARROWS = [
+    ('script_sha256', ('run', 'tree'), ''),
+    ('sources_sha256', ('run', 'tree'), ''),
+    ('run_commit', ('build',), 'the run commit is a fact about one run; there is no tree it could be compared to'),
+    ('product_tree', ('run',), 'the app tree is a fact about one run; the tree at HEAD is a different commit by design'),
+    ('row', ('ledger',), 'a verdict is a fact about one run; the tree has no verdict'),
+    ('rows', ('ledger',), 'counts are a fact about one run; the tree has no counts'),
+]
+
 import argparse
 import datetime
 import hashlib
@@ -870,6 +908,20 @@ def check(workflow, path, scripts_dir=SCRIPTS, out=sys.stdout, at_commit=None, p
         if want and got and want != got:
             problems.append("%s is %s in the tree but %s passed: the gate would run a file that has never passed, so "
                             "re-pass it on a solo dispatch and record that run" % (s, got[:12], str(want)[:12]))
+        # THE CLOSURE IS COMPARED TO THE TREE TOO, NOT ONLY TO THE RUN. Until this existed a shared library could change
+        # under a member and its entry still held: the script hash was checked against the tree and the closure only
+        # against the run the entry cites, which is always consistent because that is how it was filled in. On
+        # 2026-12-12 lib/ready.inc.sh moved to a monotonic clock, every member's closure changed, and not one entry went
+        # stale - the check could not see a file the row runs. A row is the script AND the files it runs, so both have to
+        # be the ones that passed.
+        tree_src = sources_at_commit('HEAD', s) if commit else None
+        if tree_src is not None and e.get("sources_sha256"):
+            moved = closure_moved(e.get("sources") or [], tree_src)
+            if moved is not None:
+                problems.append("%s's closure is %s in the tree but %s passed, and the file(s) that moved are %s: a file "
+                                "this row runs has changed since it passed, so re-pass it and record that run"
+                                % (s, sources_hash(tree_src)[:12], str(e.get("sources_sha256"))[:12],
+                                   ', '.join(moved) or 'not the same set'))
         # THE PRODUCT THE ROW WAS MEASURED AGAINST. A row is a claim about the app, not only about the script: an entry
         # that records a product tree the run never had certifies bytes no device ran. When the commit is not in this
         # clone the run_commit problem above already says so, and there is nothing to compare against.
@@ -985,6 +1037,34 @@ SELFTEST_WF = """jobs:
 
 
 def self_test():
+    # THE ARROW TABLE IS ITSELF CHECKED. A field with one arrow and no stated reason is the shape that hid the closure
+    # asymmetry for a day, so it reds here rather than waiting for the next lib change to expose it.
+    for field, arrows, why in ARROWS:
+        if len(arrows) < 2 and not why:
+            print('  FAIL %s has one arrow (%s) and does not say why' % (field, ', '.join(arrows)))
+            return 1
+    two_way = [f for f, a, w in ARROWS if len(a) >= 2]
+    if 'script_sha256' not in two_way or 'sources_sha256' not in two_way:
+        print('  FAIL the two fields that are compared to both the run and the tree must both be two-way: %r' % (two_way,))
+        return 1
+    print('  ok   the arrow table: %d field(s), %d compared two ways, %d one-way with a reason'
+          % (len(ARROWS), len(two_way), len(ARROWS) - len(two_way)))
+
+    # THE TREE-CLOSURE COMPARISON, both ways. Before this existed, a shared library could change under a member and the
+    # entry still held; these cases are what keep it from going quiet again.
+    same = [{'path': 'tools/qa/a.sh', 'blob': 'b1'}, {'path': 'tools/qa/lib/l.inc.sh', 'blob': 'b2'}]
+    tree = [('tools/qa/a.sh', 'b1'), ('tools/qa/lib/l.inc.sh', 'b2')]
+    if closure_moved(same, tree) is not None:
+        print('  FAIL a closure that matches the tree must not be reported as moved')
+        return 1
+    moved = closure_moved(same, [('tools/qa/a.sh', 'b1'), ('tools/qa/lib/l.inc.sh', 'CHANGED')])
+    if moved != ['tools/qa/lib/l.inc.sh']:
+        print('  FAIL a changed lib must be named, got %r' % (moved,))
+        return 1
+    if closure_moved(same, [('tools/qa/a.sh', 'b1')]) != ['not the same set']:
+        print('  FAIL a closure that lost a member must be reported rather than passing quietly')
+        return 1
+    print('  ok   the tree-closure comparison: same is silent, a changed file is named, a missing file is not ignored')
     d = tempfile.mkdtemp(prefix="gate-entry-selftest-")
     wf = os.path.join(d, "wf.yml")
     with open(wf, "w", encoding="utf-8") as f:
