@@ -75,16 +75,16 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830945825,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
-   "script_sha256": "fbdc19cc1e673a7dca8dd1fc9c4a170005c091fd39be23a53ffb7ed8e7edbc12",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "passing_run": 48945355538,
+   "build_run": 48944834421,
+   "date": "2026-12-12",
+   "script_sha256": "058bdad8628074d43f4eb43747121e477b62eed3a0ed4fcc357bdf7a428652ff",
+   "run_commit": "76d2e6e45cd7eca00bd0c243fdb4ac1ae3b79406",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/gap_rows.sh",
-     "blob": "289ddf8ce79e289a4701d74bb96138d5185c03ff"
+     "blob": "832bf74e7422ba22583b565fcc199c196d9df8bb"
     },
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -92,7 +92,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "bd1c64917ded9264016a383c2ddd98039d4441de"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -103,7 +103,7 @@
      "blob": "c4b7b2e059bc5e5f91f7a478da516342b1688fee"
     }
    ],
-   "sources_sha256": "b467dc4de13102a8dabb6506c6faeba9af85372e3579d0a61e816bd7695880f8",
+   "sources_sha256": "845da3184694dcceb41b80e3d7181fafd88f5d095aca5058e81da425271e2732",
    "rows": {
     "pass": 24,
     "manual": 5,
@@ -513,12 +513,12 @@
    "basis": "solo",
    "solo_jobs": 1,
    "row": "PASS",
-   "passing_run": 48830966849,
-   "build_run": 48829596542,
-   "date": "2026-12-11",
-   "script_sha256": "02dc2e050314137d331085c43082cf682642b356ee36ba00e361538f4124a94b",
-   "run_commit": "294d93c0e48b7887f8e324cef3db3c5ade70b790",
-   "product_tree": "f030dd1fdc36cd236ad3db71387d8a7f8e00cff2",
+   "passing_run": 48945357236,
+   "build_run": 48944834421,
+   "date": "2026-12-12",
+   "script_sha256": "0dcf0c3911d8f6bde12c2be51ebbda2fc337c55d9c59de6b0cc5846bc3a195fa",
+   "run_commit": "76d2e6e45cd7eca00bd0c243fdb4ac1ae3b79406",
+   "product_tree": "372ce83a9fbb8cfa1c7816419d60eccaee9f3529",
    "sources": [
     {
      "path": "tools/qa/lib/anr.inc.sh",
@@ -530,7 +530,7 @@
     },
     {
      "path": "tools/qa/lib/ready.inc.sh",
-     "blob": "7930385054f6e99c146028f46ff46d09812ad740"
+     "blob": "bd1c64917ded9264016a383c2ddd98039d4441de"
     },
     {
      "path": "tools/qa/lib/row_cells.inc.sh",
@@ -550,7 +550,7 @@
     },
     {
      "path": "tools/qa/qa_touch.sh",
-     "blob": "7d42195227d0070a9b65befe436be9bcd157608a"
+     "blob": "dddf48caded669b2329cfae9fe4263974e5cb753"
     },
     {
      "path": "tools/qa/qatouch_nocontrol_selftest.sh",
@@ -561,7 +561,7 @@
      "blob": "e9cc02c8358dad9eb5f2a213dc3c6f534270bd03"
     }
    ],
-   "sources_sha256": "ffd632c73555abccec8a918056cd4bb0b56a9ce5eabe42899bf38e66389445a0",
+   "sources_sha256": "7631aa839205f4aee4ae9d9ca5c8afb243119a672a7d0b63ebf066ea1e9bd193",
    "rows": {
     "pass": 72,
     "manual": 4,
