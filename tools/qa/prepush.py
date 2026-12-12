@@ -64,6 +64,23 @@ def self_test():
          'a dropped subject is named, not silently skipped (%r)' % (reg[0],)),
         (derived() == reg, 'the order is the registry order, so a red points where the host would point'),
     ]
+    # THE SUMMARY IS THE THING THAT REPLACED READING A CHECK'S OUTPUT, so it is held to both directions here: a green
+    # run exits 0, a single red exits non-zero and names the subject. A summary that cannot red is the defect it fixes.
+    import io as _io
+    import contextlib as _cl
+    def _quiet(fn):
+        b = _io.StringIO()
+        with _cl.redirect_stdout(b):
+            rc = fn()
+        return rc, b.getvalue()
+    rc, out = _quiet(lambda: summary(['a', 'b'], runner=lambda n: 0))
+    cases.append((rc == 0 and 'PASS  a' in out and 'PASS  b' in out and out.count('PASS  ') == 2,
+                  'every subject green prints one PASS line each and exits 0'))
+    rc, out = _quiet(lambda: summary(['a', 'b'], runner=lambda n: 1 if n == 'b' else 0))
+    cases.append((rc != 0 and 'FAIL  b' in out and '1 red' in out,
+                  'one red subject exits non-zero and is named (the shape a tail -1 lost)'))
+    cases.append((out.count('PASS  ') == 1 and out.count('FAIL  ') == 1,
+                  'a red subject does not turn the others green or hide them'))
     failed = 0
     for ok, label in cases:
         print(('  ok   ' if ok else '  FAIL ') + label)
@@ -87,9 +104,67 @@ def chunk(reg, start=None):
     return reg[i:], i
 
 
+def summary(names=None, runner=None):
+    """Run each subject and print ONE LINE per subject with its verdict - nothing else to read or misread.
+
+    WHY. On 2026-12-12 a red went out because a check's output was piped through `tail -1`: the last line of a failure
+    report reads like a data line, and it was taken for a pass. The fix is not a more careful reader, it is a set that
+    cannot be read wrongly: one line per subject, the verdict first, and a non-zero exit when any of them is red. A
+    failing subject's own output follows its line, indented, because the reason has to be somewhere.
+
+    `runner` exists for the self-test: it takes a subject name and returns its exit code, so a red can be produced
+    without running the suite.
+    """
+    import io
+    import contextlib
+    names = names if names is not None else derived()
+    run = runner or (lambda n: host_all.main(['--only', n]))
+    red = []
+    for n in names:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = run(n)
+        # FLUSHED PER LINE. A piped run buffers, so a pass that is interrupted - or one whose output is being read
+        # while it runs - shows nothing at all until it exits, which is the same "no reading" shape as a silent check.
+        print(('PASS  ' if rc == 0 else 'FAIL  ') + n + ('' if rc == 0 else '  (exit %d)' % rc), flush=True)
+        if rc != 0:
+            red.append(n)
+            for line in buf.getvalue().rstrip().splitlines()[-40:]:
+                print('      ' + line, flush=True)
+    print('prepush: %d subject(s), %d passed, %d red%s'
+          % (len(names), len(names) - len(red), len(red), (': ' + ', '.join(red)) if red else ''))
+    return 1 if red else 0
+
+
 def main(argv):
     if '--self-test' in argv:
         return self_test()
+    if '--summary' in argv:
+        gone = missing()
+        if gone:
+            print('prepush: RED - %d subject(s) in host_all.CHECKS would not run here: %s'
+                  % (len(gone), ', '.join(gone)))
+            return 1
+        return summary()
+    if '--push' in argv:
+        # A PUSH THAT CANNOT SKIP THE SET. The set runs here, and the push only happens if every subject is green: the
+        # refusal is the tool's, not the caller's, because a caller that has to remember is the caller that got it wrong.
+        i = argv.index('--push')
+        rest = argv[i + 1:]
+        if len(rest) != 3:
+            print('prepush: --push needs <url> <branch> <sha>')
+            return 2
+        gone = missing()
+        if gone:
+            print('prepush: RED - %d subject(s) in host_all.CHECKS would not run here: %s'
+                  % (len(gone), ', '.join(gone)))
+            return 1
+        rc = summary()
+        if rc != 0:
+            print('prepush: REFUSED to push - the set above is not green')
+            return rc
+        import subprocess
+        return subprocess.call(['bash', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'push_sha.sh')] + rest)
     if '--list-checks' in argv:
         for n in derived():
             print(n)

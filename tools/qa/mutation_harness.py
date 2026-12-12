@@ -61,6 +61,12 @@ def subjects():
     for p in sorted(glob.glob(os.path.join(QA, '*.py'))):
         if os.path.basename(p) == os.path.basename(__file__):
             continue
+        # A COPY OF A SUBJECT IS NOT A SUBJECT. The operator writes _mut_<stem>.py beside the file it is attacking and
+        # removes it when it is done - but an interrupted pass leaves one behind, and the next run then counts it as a
+        # NEW subject it cannot flip, redding on its own leftovers (which is exactly what happened at 11:16 after a run
+        # was killed mid-pass). Skipping the prefix makes a killed run harmless instead of poisoning the next one.
+        if os.path.basename(p).startswith('_mut_'):
+            continue
         try:
             src = open(p, errors='replace').read()
         except OSError:
