@@ -268,6 +268,11 @@ CHECKS = [
     # an action=1 line, a different key code, midnight, an unreadable reference and a missing log all have to read as they say.
     ('the app key wait is measured from the device clock and the app own line', bash(
         'python3 tools/qa/anr_keyline.py --self-test'), {}),
+    # THE STALL TRIGGER IS A FILTER, SO IT IS TESTED IN BOTH DIRECTIONS. It must fire on this app's own stall at or over
+    # the bar and stay quiet on another process's stall (the 48851744194 failure), under the bar, before the row's mark and
+    # on the same stall twice. A trigger that cannot go quiet is as useless as one that cannot fire.
+    ('the stall trigger fires on the app own report and on nothing else', bash(
+        'python3 tools/qa/anr_stallwatch.py --self-test'), {}),
 ]
 
 
