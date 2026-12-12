@@ -56,6 +56,25 @@ INVERT = {
 ORIGINAL = {v: k for k, v in INVERT.items()}
 
 
+def clean_leftovers(qa=None):
+    """Delete the operator's own copies left behind by an interrupted pass, and say which.
+
+    SKIPPING THE PREFIX IS NOT ENOUGH. A killed pass leaves _mut_<stem>.py beside the file it was attacking; the skip
+    stops the next run from counting it as a subject, but the file is still in the tree, and the next instrument that
+    walks the tree - a lint counting definitions, a doc index, a citation check - reports a finding about a file nobody
+    wrote. So a run starts by removing them. It only ever removes the operator's own prefix, never a subject.
+    """
+    qa = qa or QA
+    gone = []
+    for p in sorted(glob.glob(os.path.join(qa, '_mut_*'))):
+        try:
+            os.remove(p)
+            gone.append(os.path.basename(p))
+        except OSError:
+            pass
+    return gone
+
+
 def subjects():
     out = []
     for p in sorted(glob.glob(os.path.join(QA, '*.py'))):
@@ -296,6 +315,15 @@ def self_test():
     """A subject that cannot fail must be reported, and one that can must be flipped - on fixtures, not the tree."""
     tmp = tempfile.mkdtemp()
     cases = []
+    # A STALE COPY FROM A KILLED PASS IS REMOVED, AND A SUBJECT IS NOT. Both directions on a fixture directory: the
+    # leftover goes, the real file beside it stays, so the cleanup cannot become a deleter.
+    os.makedirs(os.path.join(tmp, 'cleanqa'))
+    open(os.path.join(tmp, 'cleanqa', '_mut_real_rows.py'), 'w').write('x = 1\n')
+    open(os.path.join(tmp, 'cleanqa', 'real_rows.py'), 'w').write('x = 1\n')
+    gone = clean_leftovers(os.path.join(tmp, 'cleanqa'))
+    cases.append((gone == ['_mut_real_rows.py'] and os.path.exists(os.path.join(tmp, 'cleanqa', 'real_rows.py'))
+                  and not os.path.exists(os.path.join(tmp, 'cleanqa', '_mut_real_rows.py')),
+                  'a stale _mut_ copy is removed at entry and a subject beside it is not'))
 
     def subject(name, body, shell=False):
         p = os.path.join(tmp, name)
@@ -460,6 +488,12 @@ def check_helper(kind, path):
             f.write(original)
 
 def main(argv):
+    left = clean_leftovers()
+    if left:
+        # SAID OUT LOUD, because a run that silently deletes files is the shape that hides a mistake. It is only ever the
+        # operator's own prefix, and naming them means a reader can tell a killed pass from a subject that vanished.
+        print('mutation harness: removed %d stale copy(ies) left by an interrupted pass: %s'
+              % (len(left), ', '.join(left)))
     if '--self-test' in argv:
         return self_test()
     subs = subjects()
