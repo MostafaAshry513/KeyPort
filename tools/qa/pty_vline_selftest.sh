@@ -32,6 +32,7 @@ case "$*" in
       scramble)   [ "$n" = 1 ] && t=${t//echo/ecoh} ;;   # the shell echoes something that is not what was sent
     esac
     printf '%s' "$t" >> "$state" ;;
+  "shell input keyevent 66") printf 'enter\n' >> "$OUT/submitted" ;;
   shell\ uiautomator\ dump*) : ;;
   exec-out\ cat*)
     p=$(cat "$PROMPT" 2>/dev/null); s=$(cat "$state")
@@ -116,6 +117,17 @@ reset drop-first
 vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
 { [ "$rc" = 1 ] && [ -n "$TV_WHY" ]; } && ok=1 || ok=0
 check 'from a bare prompt, a lost leading character is refused with a reason' "$ok" "rc=$rc why=${TV_WHY:-none}"
+
+# The access test has to withhold Enter on the very command that went wrong in solo 48988210479.
+want='ls /sdcard/Documents/kpproj > /data/data/app.keyport.ide/files/fs_ls 2>&1'
+reset drop-first; : > "$OUT/submitted"
+vline "$want"; rc=$?
+{ [ "$rc" = 1 ] && [ "$TV_LAST" = "${want#?}" ] && [ ! -s "$OUT/submitted" ]; } && ok=1 || ok=0
+check 'a dropped leading l is named and the storage command is not submitted' "$(sab "$ok")" "rc=$rc why=${TV_WHY:-none}"
+reset exact; : > "$OUT/submitted"
+vline "$want"; rc=$?
+{ [ "$rc" = 0 ] && [ "$TV_LAST" = "$want" ] && [ "$(cat "$OUT/submitted")" = enter ]; } && ok=1 || ok=0
+check 'the same storage command, echoed in full across a wrap, is submitted once' "$(sab "$ok")" "rc=$rc why=${TV_WHY:-none}"
 
 # 0c. THE GENERAL ANDROID PROMPT SHAPE, which the old idle regex could never accept: 'generic_x86:/ $'.
 reset exact 'generic_x86:/ $'
