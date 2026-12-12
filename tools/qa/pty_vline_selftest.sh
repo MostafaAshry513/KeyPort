@@ -40,8 +40,15 @@ case "$*" in
       printf '%s' "<hierarchy><node class=\"android.widget.TextView\" text=\"KeyPort\" content-desc=\"\" bounds=\"[0,0][1,1]\" /></hierarchy>"; exit 0
     fi
     if [ "$mode" = absent ]; then desc=""
-    elif [ -z "$s" ]; then desc="KeyPort shell: BusyBox ash, tty /dev/pts/0&#10;$p"
-    else desc="KeyPort shell: BusyBox ash, tty /dev/pts/0&#10;$p $s"; fi
+    else
+      # THE TERMINAL WRAPS, AND THE DUMP SHOWS THE WRAP. Run 48969726021's PTY0b.xml carries the input line as
+      # "keyport$ echo first > /sdcard/Download/pty0" followed by "b.txt", so a reader that takes the last line alone
+      # reads a fragment of the command the row just typed and refuses it as foreign text. The fixture wraps at the same
+      # 48 columns, because a fake that renders one long line can never reproduce that.
+      if [ -z "$s" ]; then line="$p"; else line="$p $s"; fi
+      desc="KeyPort shell: BusyBox ash, tty /dev/pts/0"
+      while IFS= read -r seg; do desc="$desc&#10;$seg"; done < <(printf '%s\n' "$line" | fold -w 48)
+    fi
     # THE IDLE LINE HAS NO TRAILING SPACE ON THE DEVICE: run 48962848476's PTY0b.xml ends "...&#10;keyport$" and its
     # content-desc is the attribute that answers, with text="". Both facts are rendered here because both decided that run.
     printf '%s' "<hierarchy><node class=\"app.keyport.ide.TerminalPane\" text=\"\" content-desc=\"$desc\" bounds=\"[0,0][1,1]\" /></hierarchy>" ;;
@@ -87,6 +94,21 @@ reset exact
 vline "echo first > /sdcard/Download/pty0b.txt"; rc=$?
 { [ "$rc" = 0 ] && [ "$TV_ATTEMPT" = 1 ]; } && ok=1 || ok=0
 check 'a bare prompt with no trailing space still lets the row type, attempt 1' "$(sab "$ok")" "rc=$rc attempt=$TV_ATTEMPT why=${TV_WHY:-none}"
+
+# 0a2. A COMMAND LONGER THAN THE PANE IS WIDE. The device wraps at about 48 columns, so the input line arrives as two
+#      visual lines and the last of them is a fragment of the command itself. Run 48969726021 failed seven converted rows
+#      exactly here - the cell named 'b.txt' and 'txt', the tails of the commands they had just typed.
+reset exact
+vline "echo wrapped > /sdcard/Download/pty0b-long-name.txt"; rc=$?
+{ [ "$rc" = 0 ] && [ "$TV_ATTEMPT" = 1 ] && [ "$(cat "$STATE")" = "echo wrapped > /sdcard/Download/pty0b-long-name.txt" ]; } && ok=1 || ok=0
+check 'a command that wraps across visual lines still measures' "$(sab "$ok")" "rc=$rc attempt=$TV_ATTEMPT why=${TV_WHY:-none}"
+
+# 0a3. AND THE SAME WRAPPED LINE READS AS BUSY, NOT IDLE: the reconstructed input line is not empty.
+reset exact
+printf '%s' 'echo wrapped > /sdcard/Download/pty0b-long-name.txt' > "$STATE"
+tv_term_idle busywrap >/dev/null; rc=$?
+{ [ "$rc" = 1 ]; } && ok=1 || ok=0
+check 'a wrapped command reads as busy, not idle' "$ok" "rc=$rc"
 
 # 0b. THE SAME STARTING STATE, WITH THE DELIVERY BROKEN: the refusal must name what arrived, not the prompt it could not
 #     strip. This is the field case with the device's own rendering.

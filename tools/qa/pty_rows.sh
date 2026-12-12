@@ -44,6 +44,7 @@ pane_state() { # dump name : sets PANE_CLASS to the attribute that answered, PAN
   # EMPTY MEANS NO NODE, 'absent' MEANS A NODE THAT PUBLISHED NOTHING - two different findings that a default would merge.
   PANE_CLASS=$(cat "$OUT/$1.termattr" 2>/dev/null)
   PANE_LAST=$(printf '%s\n' "$node" | tail -n 1)
+  PANE_TEXT="$node"
 }
 pane_unreadable_why() { # dump name : the sentence a cell prints when the pane could not be read
   # THREE STATES, NOT TWO, and the first is about the harness rather than the product. A dump that was never written, a
@@ -63,22 +64,37 @@ pane_unreadable_why() { # dump name : the sentence a cell prints when the pane c
     *) printf 'the pane node is there and published no text (%s), so the screen cannot be read' "$cls" ;;
   esac
 }
-strip_prompt() { # a line : the input line after the prompt, empty when the shell is sitting at one
-  # THE PROMPT IS THE FIRST MARKER ON THE LINE, not the last. A greedy strip to the last '$' or '#' mangles
-  # 'echo $HOME' into 'HOME' and "awk '$1'" into "1'", so the pattern is anchored on the first marker after any run of
-  # characters that holds neither. A bare 'keyport$' leaves an empty remainder; 'keyport$ echo $HOME' leaves the whole
-  # command; 'generic_x86:/ $ ' leaves empty, so the general Android prompt shape works without this file knowing what
-  # the app prints. This replaced `sed 's/^.*keyport\$ //'`, which stripped the prompt only when a space followed the
-  # dollar sign - and a shell at a fresh prompt renders 'keyport$' with nothing after it, which is the state every
-  # vline() call starts from. It did not match, the prompt survived, tv_type compared 'keyport$' against 'echo first',
-  # found no common prefix and refused: eight rows unmeasured on run 48962848476, eight for eight on the converted set.
-  printf '%s' "$1" | sed -e 's/[[:space:]]*$//' -e 's/^[^$#]*[$#][[:space:]]*//'
+strip_prompt() { # the pane's whole text : the logical input line after the last prompt, wrapped lines joined
+  # THE INPUT LINE IS NOT THE LAST LINE OF THE NODE. The terminal WRAPS at about 48 columns, and the run that proved it is
+  # 48969726021: PTY0b's dump carries
+  #     keyport$ echo first > /sdcard/Download/pty0
+  #     b.txt
+  # so the last line alone reads 'b.txt' - a fragment of the command the row itself had just typed - and tv_type refuses
+  # it as foreign text. Seven of the eight converted rows failed that way, with the cell naming the tail of their own
+  # command ('b.txt', 'txt'). The logical input line is everything after the LAST prompt marker, with the visual line
+  # breaks joined and NO separator: a wrap inserts no character, so joining with a space would invent one.
+  #
+  # THE PROMPT IS STILL THE FIRST MARKER ON ITS LINE, never the last on the line: a greedy strip to the last '$' or '#'
+  # mangles 'echo $HOME' into 'HOME' and "awk '$1'" into "1'", and a command that ends in '$' would read as idle. A line
+  # with no prompt marker anywhere is returned as it is, so a refusal names what the pane showed.
+  printf '%s' "$1" | awk '
+    { line[NR] = $0 }
+    END {
+      start = 0
+      for (i = NR; i >= 1; i--) { if (line[i] ~ /^[^$#]*[$#]/) { start = i; break } }
+      if (start == 0) { printf "%s", line[NR]; exit }
+      out = line[start]
+      sub(/^[^$#]*[$#][[:space:]]*/, "", out)
+      for (i = start + 1; i <= NR; i++) out = out line[i]
+      sub(/[[:space:]]+$/, "", out)
+      printf "%s", out
+    }'
 }
 tv_term_input() { # the terminal's current input line: the pane node's last line, prompt stripped
   dump tvterm >/dev/null 2>&1
   pane_state tvterm
   case "$PANE_CLASS" in
-    text|content-desc) strip_prompt "$PANE_LAST" ;;
+    text|content-desc) strip_prompt "$PANE_TEXT" ;;
     # THE REASON GOES TO STDERR AND THE STATUS SAYS WHY. Printed to stdout it became the reader's CONTENT, so tv_type
     # compared a sentence against the wanted text and the cell read "the fixture holds text the caller did not type
     # ('the dump carries no TerminalPane node...')" - the collapse this patch exists to remove, one layer up.
@@ -98,7 +114,7 @@ tv_term_idle() { # dump name : 0 idle, 1 busy, 2 the pane could not be read
   dump "$1" >/dev/null 2>&1
   pane_state "$1"
   case "$PANE_CLASS" in
-    text|content-desc) [ -z "$(strip_prompt "$PANE_LAST")" ] && return 0 || return 1 ;;
+    text|content-desc) [ -z "$(strip_prompt "$PANE_TEXT")" ] && return 0 || return 1 ;;
     *) return 2 ;;
   esac
 }
