@@ -88,6 +88,8 @@ when it is stale.
 | ANR-REPLAY | run_f01_f22.sh | 2553 | manual | - | INJS |
 | ANR-SAMPLE | run_f01_f22.sh | 2563 | manual | - | INJS |
 | ANR-SAMPLE | run_f01_f22.sh | 2565 | asserting | - | ANR_C |
+| ANR-STALL | run_f01_f22.sh | 2736 | asserting | - | INJ |
+| ANR-STALL | run_f01_f22.sh | 2738 | manual | - | INJ |
 | ANR-TRACE | run_f01_f22.sh | 300 | manual | - | - |
 | ANR-TRACE | run_f01_f22.sh | 321 | asserting | - | ANR_TRACE_OLDER |
 | ANR-TRACE | run_f01_f22.sh | 322 | manual | - | ANR_TRACE_OLDER |

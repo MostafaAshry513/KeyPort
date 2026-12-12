@@ -2565,6 +2565,182 @@ else
   res ANR-SAMPLE "the replayed stream is sampled on the app's main thread while it runs, so a replay that does not reproduce still says what the main thread was doing" 1 "the sampler took $SAMPLES dumps of pid $SPID at $SAMPLE_PTS of 4 wall-clock points across the second, sampled pass (points: ${PTS# }; the stream's own end is not one of them, so a stream that outlived the fourth has no sample past it), run with monkey -v so its event lines exist (${INJS:-0} of $MONKEY_EVENTS events on seed ${SEEDS:-$ANR_SEED}), after an unperturbed pass that raised ${ANR_C:-0} ANR(s) of this app (anr-sample*/ and top-sample*.txt in the arm directory, per-point log in anr-sample-log.txt); last main frame: ${SAMPLE_LAST_MAIN:-not read}; busiest thread at the last point: ${SAMPLE_TOP:-not read}; each dump stops the world, so this stream's timing is not an unperturbed replay's"
 fi
 ANRROW=0
+
+# ===== ANR-STALL: dump the main thread WHEN the app says it is slow, not at four guessed moments =====
+# ANR-SAMPLE takes four dumps at four wall-clock points of the replayed stream, which is a lottery against a block that
+# lasts a second or two: run 48914267329 dumped four times and every dump landed on an idle main thread, while the same
+# run's log carries the app reporting 100, 84, 101, 102, 88 and 30 skipped frames. Choreographer prints "Skipped N frames!"
+# from the thread that missed them, and the framework prints "Input dispatching timed out" - either is the app saying its
+# main thread is in trouble, and this arm takes the dump on that signal instead of on the clock.
+#
+# THE TRIGGER IS THE LADDER'S HALF-BUDGET BAR, IN THE UNIT THE APP PRINTS. The dispatch budget is 5000ms, so the bar is
+# 2500ms; Choreographer counts frames at 60Hz, so the bar is about 150 frames. A stall under the bar is not the defect, and
+# a dump costs four seconds of a world-stopped stream, so this arm does not spend one on ordinary reflow work.
+#
+# THE TRIGGER IS PROVED BOTH WAYS BEFORE THE REPLAY IS BELIEVED. A 3000ms SIGSTOP freeze during a key and swipe burst is
+# over the bar by construction, so the sampler must fire on it and the dump must carry this app's stack. The same freeze
+# with the trigger out of reach must produce no dump while the watcher still reports the same stall. One leg alone proves
+# nothing: a sampler that fires on everything passes the first, a sampler that fires on nothing passes the second, and the
+# pair is what says the trigger is the thing taking the dump.
+ANR_TRIGGER_FRAMES=150        # about 2505ms at 16.7ms a frame: the half-budget bar, in the unit Choreographer prints
+ANR_TRIGGER_OFF_FRAMES=999999 # out of reach by construction, so the second leg's silence is the trigger's doing
+ANR_WATCH_MAX_FIRES=2         # a dump stops the world, so two per stream and no more
+anr_stall_dump() { # $1 = a trigger record (json), $2 = the arm directory: dump the pid the trigger named, or say why not
+  local rec=$1 dir=$2 pid at frames trig n live krc prc f dmp="" top
+  pid=$(printf '%s' "$rec" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("pid") or "")' 2>/dev/null)
+  at=$(printf '%s' "$rec" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("at") or "")' 2>/dev/null)
+  frames=$(printf '%s' "$rec" | python3 -c 'import json,sys;d=json.load(sys.stdin);print("" if d.get("frames") is None else d.get("frames"))' 2>/dev/null)
+  trig=$(printf '%s' "$rec" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(d.get("trigger") or "")' 2>/dev/null)
+  n=$(ls -d "$dir"/dump[0-9]* 2>/dev/null | wc -l | tr -d ' '); n=$((n+1))
+  mkdir -p "$dir/dump$n"
+  # A PID THAT IS GONE IS SAID, NOT DUMPED. kill -3 on a dead pid exits 0 on this device, so the check is the process
+  # directory, and the cell then reads "the pid was gone" instead of a stack header with nothing under it.
+  live=no; adb shell "test -d /proc/$pid" >/dev/null 2>&1 && live=yes
+  if [ "$live" = no ]; then
+    printf 'trigger %s at %s (%s frames): pid %s was gone from the device when the dump was due, so this trigger has no stack\n' \
+      "${trig:-?}" "${at:-?}" "${frames:-none}" "${pid:-none}" >> "$dir/dumps.log"
+    return 0
+  fi
+  adb shell kill -3 "$pid" >/dev/null 2>&1; krc=$?
+  sleep 4
+  adb pull /data/anr/. "$dir/dump$n" >/dev/null 2>&1; prc=$?
+  for f in $(ls -t "$dir/dump$n" 2>/dev/null); do
+    if grep -q "Cmd line: $PKG" "$dir/dump$n/$f" 2>/dev/null; then dmp="$f"; break; fi
+  done
+  top=""
+  [ -n "$dmp" ] && top=$(main_top "$dir/dump$n/$dmp")
+  printf 'trigger %s at %s (%s frames): pid %s, kill -3 exit %s, pull exit %s, %s%s%s\n' \
+    "${trig:-?}" "${at:-?}" "${frames:-none}" "${pid:-none}" "${krc:-?}" "${prc:-?}" \
+    "$( [ -n "$dmp" ] && echo "dump $dmp carries this app's stack" || echo "no file in the pull carries 'Cmd line: $PKG'" )" \
+    "${top:+; main thread: }" "${top:-}" >> "$dir/dumps.log"
+  return 0
+}
+anr_stall_watch() { # $1 from-line $2 frames $3 dir $4 max fires $5 seconds $6 stop file: watch, and dump on every fire
+  local mark=$1 thr=$2 dir=$3 maxf=$4 secs=$5 stop=${6:-} wp seen=0 total
+  mkdir -p "$dir"; : > "$dir/raw.jsonl"; : > "$dir/dumps.log"
+  python3 "${ANR_STALLWATCH:-$(dirname "$0")/anr_stallwatch.py}" --log "$OUT/logcat-full.txt" --from "$mark" \
+    --frames "$thr" --pkg "$PKG" --pid "${APID:-}" --max-fires "$maxf" --timeout "$secs" \
+    > "$dir/raw.jsonl" 2> "$dir/watch.err" &
+  wp=$!
+  while kill -0 "$wp" 2>/dev/null; do
+    if [ -n "$stop" ] && [ -e "$stop" ]; then kill -TERM "$wp" 2>/dev/null; break; fi
+    total=$(wc -l < "$dir/raw.jsonl" 2>/dev/null | tr -d ' '); total=${total:-0}
+    if [ "$total" -gt "$seen" ]; then
+      sed -n "$((seen+1)),${total}p" "$dir/raw.jsonl" | while IFS= read -r rec; do
+        case "$rec" in *'"end"'*) continue;; esac
+        anr_stall_dump "$rec" "$dir"
+      done
+      seen=$total
+    fi
+    sleep 0.2
+  done
+  wait "$wp" 2>/dev/null || true
+}
+anr_stall_end() { # $1 = the arm directory: the watcher's own end record as shell assignments
+  python3 - "$1/raw.jsonl" <<'PYE'
+import json, sys
+rec = None
+try:
+    for line in open(sys.argv[1], errors='replace'):
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        if d.get('end'):
+            rec = d
+except OSError:
+    rec = None
+if rec is None:
+    print('WATCH_MISSING=1')
+    raise SystemExit
+g = lambda k: '' if rec.get(k) is None else str(rec.get(k))
+print('WATCH_MISSING=0')
+print('WATCH_SECS=%s' % g('watched_s'))
+print('WATCH_LINES=%s' % g('lines'))
+print('WATCH_FIRES=%s' % g('fires'))
+print('WATCH_STALLS=%s' % g('stalls'))
+print('WATCH_MAXF=%s' % g('max_frames'))
+print('WATCH_MAXMS=%s' % g('max_ms'))
+print('WATCH_MAXPID=%s' % g('max_pid'))
+print('WATCH_MAXAT=%s' % g('max_at'))
+print("WATCH_PIDS='%s'" % ' '.join(rec.get('app_pids') or []))
+PYE
+}
+anr_stall_leg() { # $1 frames, $2 dir, $3 label: a 3000ms freeze during the app's own startup rendering, watched
+  # THE PROVOCATION IS A COLD START, NOT A GUESSED GESTURE. A cold start renders continuously for about a second, so a
+  # freeze 0.6s into it lands with frames in flight by construction - no document to load, no focus to place, no screen
+  # coordinates to get wrong. The app is frozen for 3000ms, which is over the 2505ms bar and under the framework's 5000ms
+  # budget, so it must skip about 180 frames and must not raise the dialog the row is about.
+  local thr=$1 dir=$2 label=$3 mark stopf W apid
+  WATCH_MISSING=1; WATCH_SECS=""; WATCH_FIRES=""; WATCH_STALLS=""; WATCH_MAXF=""; WATCH_MAXMS=""; WATCH_MAXPID=""; WATCH_MAXAT=""
+  adb shell am force-stop $PKG >/dev/null 2>&1
+  mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); mark=${mark:-0}
+  stopf="$dir.stop"; rm -f "$stopf"
+  anr_stall_watch "$mark" "$thr" "$dir" "$ANR_WATCH_MAX_FIRES" 24 "$stopf" &
+  W=$!
+  adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1
+  sleep 0.6
+  apid=$(anr_pid)
+  APID=$apid
+  if [ -z "$apid" ]; then
+    printf '%s: the app had no pid 0.6s into its own start, so no freeze was applied and this leg measured nothing\n' "$label" >> "$ARM/row.log"
+  else
+    adb shell kill -STOP "$apid" >/dev/null 2>&1; local srs=$?
+    sleep 3
+    adb shell kill -CONT "$apid" >/dev/null 2>&1
+    printf '%s: froze pid %s for 3000ms 0.6s into its own start (kill -STOP exit %s), then resumed it\n' "$label" "$apid" "${srs:-?}" >> "$ARM/row.log"
+  fi
+  sleep 3
+  : > "$stopf"; wait "$W" 2>/dev/null || true
+  eval "$(anr_stall_end "$dir")"
+}
+anr_stall_row() {
+  local ARM="$OUT/anr-stall" mark rep stopf on off ondump offdump W
+  local REPLAY_DUMPS=0 INJ=0 fwline="" mainf=""
+  dump_last_consume; SAF_REASON=""; SAF_RESET=""; SAF12=""
+  mkdir -p "$ARM"; : > "$ARM/row.log"
+  # ---- LEG 1: the trigger armed, and a 3000ms freeze that must fire it and produce a stack
+  anr_stall_leg "$ANR_TRIGGER_FRAMES" "$ARM/ctl-on" "leg 1 (trigger armed at $ANR_TRIGGER_FRAMES frames)"
+  ondump=$(grep -c "carries this app's stack" "$ARM/ctl-on/dumps.log" 2>/dev/null || true); ondump=${ondump:-0}
+  on="${WATCH_FIRES:-?} fire(s) in ${WATCH_SECS:-?}s, ${WATCH_STALLS:-?} app stall(s) seen, largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, $ondump dump(s) carrying this app's stack"
+  [ "$ondump" -gt 0 ] && on="$on; $(grep -m1 "carries this app's stack" "$ARM/ctl-on/dumps.log" | cut -c1-340)"
+  # ---- LEG 2: the same freeze with the trigger out of reach, which must produce no dump while still reporting the stall
+  anr_stall_leg "$ANR_TRIGGER_OFF_FRAMES" "$ARM/ctl-off" "leg 2 (trigger out of reach at $ANR_TRIGGER_OFF_FRAMES frames)"
+  offdump=$(grep -c "carries this app's stack" "$ARM/ctl-off/dumps.log" 2>/dev/null || true); offdump=${offdump:-0}
+  off="$offdump dump(s) with the trigger at $ANR_TRIGGER_OFF_FRAMES frames, while the watcher still saw ${WATCH_STALLS:-?} app stall(s), largest ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none}"
+  # ---- LEG 3: the replay with the trigger armed, so a stall over the bar is dumped while it is happening
+  adb shell am force-stop $PKG >/dev/null 2>&1
+  mark=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' '); mark=${mark:-0}
+  stopf="$ARM/replay.stop"; rm -f "$stopf"
+  anr_stall_watch "$mark" "$ANR_TRIGGER_FRAMES" "$ARM/replay" "$ANR_WATCH_MAX_FIRES" 300 "$stopf" &
+  W=$!
+  stdbuf -oL adb shell monkey -p $PKG -s $ANR_SEED -v --throttle $MONKEY_THROTTLE --pct-syskeys 0 --pct-appswitch 0 \
+    --pct-nav 0 --pct-majornav 0 --ignore-security-exceptions $MONKEY_EVENTS > "$ARM/monkey-stall.txt" 2>&1 || true
+  sleep 2
+  : > "$stopf"; wait "$W" 2>/dev/null || true
+  eval "$(anr_stall_end "$ARM/replay")"
+  REPLAY_DUMPS=$(grep -c "carries this app's stack" "$ARM/replay/dumps.log" 2>/dev/null || true); REPLAY_DUMPS=${REPLAY_DUMPS:-0}
+  INJ=$(grep -o 'Events injected: [0-9]*' "$ARM/monkey-stall.txt" 2>/dev/null | grep -o '[0-9]*$' | head -1); INJ=${INJ:-0}
+  fwline=$(grep -m1 "Input dispatching timed out" "$ARM/replay/raw.jsonl" 2>/dev/null | cut -c1-200)
+  if [ "$REPLAY_DUMPS" -gt 0 ]; then
+    mainf=$(grep -m1 "main thread:" "$ARM/replay/dumps.log" | sed 's/.*main thread: //' | cut -c1-160)
+    rep="the replay caught it: ${WATCH_FIRES:-?} trigger(s) over $ANR_TRIGGER_FRAMES frames and $REPLAY_DUMPS dump(s) carrying this app's stack (${mainf:-the dump read no main frame}); $(grep -m1 "trigger " "$ARM/replay/dumps.log" | cut -c1-300)"
+  else
+    rep="no stall of this app reached $ANR_TRIGGER_FRAMES frames (about 2505ms) in ${WATCH_SECS:-?}s of replay, so no dump was taken; the largest app stall the watcher saw was ${WATCH_MAXF:-none} frames (about ${WATCH_MAXMS:-none}ms) on pid ${WATCH_MAXPID:-none} at ${WATCH_MAXAT:-none}, ${WATCH_STALLS:-?} app stall(s) in the window"
+  fi
+  rep="$rep; the stream injected $INJ of $MONKEY_EVENTS events on seed ${ANR_SEED}; the framework's dispatch-timeout line $( [ -n "$fwline" ] && echo "appeared in the window: $fwline" || echo "did not appear in the replay window" )"
+  # THE ROW ASSERTS THE TRIGGER PATH, NOT THE ABSENCE OF THE DEFECT. Green means the instrument can take the dump it exists
+  # to take, proved both ways in this run; what the replay found is in the cell, and a caught stall is named there with its
+  # stack. A replay that catches nothing is a reading about this stream, never a verdict about the defect.
+  if [ "$ondump" -gt 0 ] && [ "$offdump" -eq 0 ] && [ -n "${WATCH_MAXF:-}" ]; then
+    res ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" 1 "the trigger was proved both ways in this run: a 3000ms freeze 0.6s into the app's own start fired it ($on), and the same freeze with the trigger at $ANR_TRIGGER_OFF_FRAMES frames produced $off, so the trigger and not the freeze is what takes the dump. $rep; the legs' own records are anr-stall/ctl-on, anr-stall/ctl-off and anr-stall/replay (raw.jsonl, dumps.log, monkey-stall.txt)"
+  else
+    resn ANR-STALL "a main-thread dump is taken when the app reports a stall over the bar, so the next occurrence is captured instead of lost" "the trigger path is not proved in this run, so a quiet replay is not evidence about the defect: the armed leg read $on; the out-of-reach leg read $off (both legs must hold - the first says the dump happens, the second says it happens because of the trigger); $rep"
+  fi
+}
+ANRROW=1
+anr_stall_row
+ANRROW=0
 adb logcat -d -s KeyPort AndroidRuntime:E > "$OUT/logcat-keyport.txt"
 # The dump helper's own count goes in the results, next to the rows it served: a run that needed retries, or one where a
 # dump never succeeded, says so here rather than in a log nobody reads.
