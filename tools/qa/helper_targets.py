@@ -43,6 +43,9 @@ TARGETS = {
     'control_matrix.py':            ('check', 7),
     'doc_citations.py':             ('check_doc', 11),
     'dump_anchor_lint.py':          ('run', 2),
+    # The ratchet's own decision is the helper this self-test drives: every case asks verdict() whether a
+    # duration sits within the factor of its baseline, so inverting that comparison has to red the fixture.
+    'emit_cost_check.py':           ('verdict', 6),
     'emitter_args_check.py':        ('arity_of', 4),
     'env_reads_check.py':           ('check_workflow', 1),
     'evidence_cell_lint.py':        ('run', 2),
