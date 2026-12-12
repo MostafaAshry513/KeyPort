@@ -185,6 +185,44 @@ if ! python3 tools/qa/parse_written.py $paths; then
   rollback; echo "apply_patch: REFUSED - a file this patch writes does not parse; rolled back to $base" >&2; exit 1
 fi
 
+# A NEW SUBJECT ARRIVES WITH ITS DECLARATION AND ITS SWITCH, OR IT DOES NOT ARRIVE. Twice on 2026-12-12 a new
+# self-test landed with one of the two missing and the next host run named it: check_root_selftest.sh and
+# kill_restore_selftest.sh had no SABOTAGE switch, and emit_cost_check.py declared no target in
+# helper_targets.py. Both were caught by the mutation walk, which is the right instrument and the wrong moment -
+# the red arrives one push later, on a tree nobody is landing any more. These are the two facts that walk checks
+# first, and both are readable without running anything: a shell self-test carries its switch, a python one carries
+# its declaration. So the landing refuses here, before the commit, and the walk keeps proving the flip where a kill
+# is recoverable because nothing is being committed.
+#
+# The pass has to be as legible as the refusal: it prints the switch line and the declaration it found, not that it
+# looked. A check that only speaks when it fails leaves the next reader unable to tell "verified" from "not run".
+new_subjects=$(git status --porcelain | awk '$1=="??"{print $2}' | grep -E '^tools/qa/[A-Za-z0-9_./-]+(_selftest\.sh|\.py)$' || true)
+missing=0
+for f in $new_subjects; do
+  case "$f" in
+    *_selftest.sh)
+      hit=$(grep -nE 'SABOTAGE|VIOLATION' "$f" | head -1 || true)
+      if [ -z "$hit" ]; then
+        echo "apply_patch: REFUSED - $f is a new self-test with no SABOTAGE switch: no case in it can be flipped, so its green would mean nothing" >&2
+        missing=1
+      else
+        echo "apply_patch: new subject $f: switch at line $(echo "$hit" | cut -d: -f1): $(echo "$hit" | cut -d: -f2- | sed 's/^[[:space:]]*//')"
+      fi
+      ;;
+    *.py)
+      grep -q 'def self_test' "$f" || continue
+      decl=$(grep -n "^[[:space:]]*'$(basename "$f")'" tools/qa/helper_targets.py | head -1 || true)
+      if [ -z "$decl" ]; then
+        echo "apply_patch: REFUSED - $f is a new self-test with no declaration in helper_targets.py: the operator cannot know which helper it looks at" >&2
+        missing=1
+      else
+        echo "apply_patch: new subject $f: declared at helper_targets.py line $(echo "$decl" | cut -d: -f1): $(echo "$decl" | cut -d: -f2- | sed 's/^[[:space:]]*//')"
+      fi
+      ;;
+  esac
+done
+[ "$missing" = 0 ] || { rollback; echo "apply_patch: REFUSED - a new subject arrived without the two things every subject needs; rolled back to $base, nothing committed" >&2; exit 1; }
+
 # Every generated file is regenerated, whether or not the patch carried hunks for it: a patch that changes a
 # script makes ROW_INDEX and the coordinate blocks stale without touching them.
 python3 tools/qa/doc_citations.py --scripts tools/qa --emit   || { rollback; echo "apply_patch: doc_citations --emit failed; rolled back to $base" >&2; exit 1; }
