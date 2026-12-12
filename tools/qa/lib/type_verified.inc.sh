@@ -44,7 +44,23 @@ tv_send() { # $1 = the exact text to send
   adb shell "input text '$t'"
 }
 
-tv_read() { eval "${TV_READER:?tv_read: TV_READER is not set}" | sed -e 's/[[:space:]]*$//' ; }
+# THE READER'S OWN VERDICT SURVIVES. This was `eval "$TV_READER" | sed ...`, a pipeline: the reader's exit status was
+# dropped and its stdout became the content whatever it held. A reader that could not read the fixture at all therefore
+# looked exactly like a fixture holding something, and the cell printed "the fixture holds text the caller did not type
+# ('<the reader's explanation>')" - "I could not look" rendered as "I looked and it held something foreign", which is the
+# collapse this whole helper exists to remove. The reader now says why on STDERR, exits 2, and sets nothing: tv_read_into
+# runs it in THIS shell (not in a command substitution, where a variable it assigned would die with the subshell), keeps
+# its status, and carries its sentence out in TV_READ_WHY.
+tv_read_into() { # sets TV_SEEN and TV_READ_WHY; returns the reader's status
+  local tf out err rc
+  tf=$(mktemp "${TMPDIR:-/tmp}/tvread.XXXXXX") || return 3
+  out=$(eval "${TV_READER:?tv_read: TV_READER is not set}" 2>"$tf"); rc=$?
+  err=$(cat "$tf"); rm -f "$tf"
+  TV_READ_WHY="$err"
+  TV_SEEN=$(printf '%s' "$out" | sed -e 's/[[:space:]]*$//')
+  return "$rc"
+}
+tv_read() { tv_read_into; local rc=$?; printf '%s' "$TV_SEEN"; return "$rc"; }
 
 tv_type() { # $1 = the text that has to arrive
   local want="$1" seen="" again="" missing=""
@@ -58,7 +74,12 @@ tv_type() { # $1 = the text that has to arrive
     TV_ATTEMPT=$((TV_ATTEMPT+1))
     # WHAT IS ALREADY THERE DECIDES WHAT TO SEND. An empty fixture takes the whole text, a fixture holding a prefix of it
     # takes only the missing suffix, and a fixture holding anything else is not this helper's to fix.
-    seen=$(tv_read)
+    tv_read_into; rrc=$?
+    if [ "$rrc" != 0 ]; then
+      TV_WHY="${TV_READ_WHY:-the reader could not read the fixture (exit $rrc)}"
+      return 2
+    fi
+    seen="$TV_SEEN"
     TV_LAST="$seen"
     if [ "$seen" = "$want" ]; then return 0; fi
     case "$want" in
@@ -68,12 +89,16 @@ tv_type() { # $1 = the text that has to arrive
     esac
     tv_send "$missing"
     sleep "$TV_SETTLE"
-    seen=$(tv_read); TV_LAST="$seen"
+    tv_read_into; rrc=$?
+    if [ "$rrc" != 0 ]; then TV_WHY="${TV_READ_WHY:-the reader could not read the fixture (exit $rrc)}"; return 2; fi
+    seen="$TV_SEEN"; TV_LAST="$seen"
     if [ "$seen" = "$want" ]; then return 0; fi
     # STILL ARRIVING IS NOT A REASON TO SEND AGAIN. The second reading is the one that decides: if it moved, the pass
     # ends without a send and the next pass starts from what actually landed.
     sleep "$TV_REREAD"
-    again=$(tv_read); TV_LAST="$again"
+    tv_read_into; rrc=$?
+    if [ "$rrc" != 0 ]; then TV_WHY="${TV_READ_WHY:-the reader could not read the fixture (exit $rrc)}"; return 2; fi
+    again="$TV_SEEN"; TV_LAST="$again"
     if [ "$again" = "$want" ]; then return 0; fi
     if [ "$again" == "$seen" ]; then continue; fi
   done

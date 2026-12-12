@@ -41,16 +41,25 @@ pane_state() { # dump name : sets PANE_CLASS to the attribute that answered, PAN
   rm -f "$OUT/$1.termattr"
   local node
   node=$(text_attrs_node "$OUT/$1.xml" app.keyport.ide.TerminalPane "$OUT/$1.termattr" 2>/dev/null)
-  PANE_CLASS=$(cat "$OUT/$1.termattr" 2>/dev/null); PANE_CLASS=${PANE_CLASS:-absent}
+  # EMPTY MEANS NO NODE, 'absent' MEANS A NODE THAT PUBLISHED NOTHING - two different findings that a default would merge.
+  PANE_CLASS=$(cat "$OUT/$1.termattr" 2>/dev/null)
   PANE_LAST=$(printf '%s\n' "$node" | tail -n 1)
 }
-pane_unreadable_why() { # dump name : the sentence a cell prints when the pane published nothing
-  # A PANE THAT PUBLISHED NOTHING IS NOT AN EMPTY INPUT LINE. text_attrs_node already computes five states and writes the
-  # one that answered to the sidecar - text, content-desc, text-empty, content-desc-empty, absent - and until now every
-  # caller threw that away, so run 48962848476's cells could not tell a hole in the product from a dropped keystroke.
-  local cls; cls=$(cat "$OUT/$1.termattr" 2>/dev/null)
+pane_unreadable_why() { # dump name : the sentence a cell prints when the pane could not be read
+  # THREE STATES, NOT TWO, and the first is about the harness rather than the product. A dump that was never written, a
+  # dump with no TerminalPane node in it, and a node that published nothing are three different findings: the first says
+  # nothing was read at all, the second that the screen had no terminal on it, the third that the terminal drew nothing.
+  # Merging the first two - which is what `absent|'')` did - let a dump command that wrote nothing produce a sentence
+  # claiming what the product published.
+  local cls
+  if [ ! -s "$OUT/$1.xml" ]; then
+    printf 'the dump %s was never written, so nothing was read - a harness failure, not a finding about the product' "$1.xml"
+    return 0
+  fi
+  cls=$(cat "$OUT/$1.termattr" 2>/dev/null)
   case "$cls" in
-    absent|'') printf 'the dump carries no TerminalPane node, so the screen was never readable - that is a hole in the product, not a keystroke that went missing' ;;
+    '') printf 'the dump carries no TerminalPane node, so the screen was never readable - that is a hole in the product, not a keystroke that went missing' ;;
+    absent) printf 'the TerminalPane node is there and publishes neither text nor a content description, so the screen cannot be read - that is a hole in the product' ;;
     *) printf 'the pane node is there and published no text (%s), so the screen cannot be read' "$cls" ;;
   esac
 }
@@ -70,7 +79,10 @@ tv_term_input() { # the terminal's current input line: the pane node's last line
   pane_state tvterm
   case "$PANE_CLASS" in
     text|content-desc) strip_prompt "$PANE_LAST" ;;
-    *) pane_unreadable_why tvterm ;;
+    # THE REASON GOES TO STDERR AND THE STATUS SAYS WHY. Printed to stdout it became the reader's CONTENT, so tv_type
+    # compared a sentence against the wanted text and the cell read "the fixture holds text the caller did not type
+    # ('the dump carries no TerminalPane node...')" - the collapse this patch exists to remove, one layer up.
+    *) pane_unreadable_why tvterm >&2; return 2 ;;
   esac
 }
 # THE SHELL IS IDLE WHEN ITS INPUT LINE IS EMPTY - the same stripped line the typing reads, so the two can never disagree.
