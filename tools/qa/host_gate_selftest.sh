@@ -81,9 +81,9 @@ run_block() { # $1 = the HOST value, or the word unset ; sets RC, leaves $tmp/ag
   # SELFTEST and CANDIDATE are the instrument's own two verdicts, which the aggregate carries beside HOST. They are
   # passed as success here so each case is a reading about the branch it names; the two cases at the end drive them.
   if [ "$1" = unset ]; then
-    ( cd "$tmp" && BUILD_RUN=42 SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   else
-    ( cd "$tmp" && BUILD_RUN=42 HOST="$1" SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST="$1" SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   fi
   RC=$?
 }
@@ -124,13 +124,13 @@ esac
 # a missing value is not a pass - the same three-way reading the host branch gets.
 for pair in "SELFTEST self-tests-can-fail" "CANDIDATE one-candidate-or-refusal"; do
   var=${pair%% *}; tok=${pair##* }
-  ( cd "$tmp" && BUILD_RUN=42 HOST=success SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+  ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   rc_ok=$?
   [ "$rc_ok" -eq 0 ] && ok "case $tok: all three instrument verdicts success exits 0" || nok "case $tok: all success exited $rc_ok"
   if [ "$var" = SELFTEST ]; then
-    ( cd "$tmp" && BUILD_RUN=42 HOST=success SELFTEST=failure CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=failure CANDIDATE=success GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   else
-    ( cd "$tmp" && BUILD_RUN=42 HOST=success SELFTEST=success CANDIDATE=failure GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
+    ( cd "$tmp" && BUILD_RUN=42 POST=green POSTRESULT=success HOST=success SELFTEST=success CANDIDATE=failure GITHUB_STEP_SUMMARY="$tmp/summary.md" bash step.sh > "$tmp/step.log" 2>&1 )
   fi
   rc_bad=$?
   [ "$rc_bad" -ne 0 ] && ok "case $tok: $var=failure exits non-zero ($rc_bad)" || nok "case $tok: $var=failure exited 0"
