@@ -61,6 +61,45 @@ restore_branch() { # $1 = first logcat line; the app's own restore decisions in 
   w=$(tail -n +"$(($1+1))" "$OUT/logcat-full.txt" 2>/dev/null | grep -o "restore branch=[a-z-]*" | sort | uniq -c | awk '{n=$1; $1=""; sub(/^ /,""); printf "%s x%s, ", $0, n}' | sed 's/, $//')
   echo "${w:-none}"
 }
+# THE FOUR PROOFS, one definition each, so both rows and the control read the caret the same way.
+# 1. THE ROTATION HAPPENED. The dump carries rotation="N" on its root and a bounds rectangle; a row that never rotated, or
+# rotated and rotated back before the dump, would otherwise compare two portrait screens and call the caret kept.
+rot_state() { # dump name : prints "<rotation> <W>x<H>" from the hierarchy root, or "none" when it cannot be read
+  python3 - "$OUT/$1.xml" <<'PYR'
+import sys, re
+x = open(sys.argv[1], errors='ignore').read()
+r = re.search(r'rotation="(\d+)"', x)
+b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+if not r or not b:
+    print('none'); raise SystemExit
+x1, y1, x2, y2 = (int(g) for g in b.groups())
+print('%s %dx%d' % (r.group(1), x2 - x1, y2 - y1))
+PYR
+}
+# 2. THE CARET IS READ FROM A SETTLED DUMP, not from a fixed sleep: the app logs perf: drawmarks lines=<n> on every draw, so the
+#    row waits for the next one after its own mark and dumps after it. No new draw inside the wait is a NO-SIGNAL on this read,
+#    never a verdict - the caret may well be right on a screen the row could not read.
+SETTLED=no SETTLE_WHY=""
+settle_dump() { # dump name : wait for a draw the row has not seen, then dump; SETTLED/SETTLE_WHY say what happened
+  local mark=$1 name=$2 i before after
+  before=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); before=${before:-0}
+  for i in 1 2 3 4 5; do
+    sleep 1
+    after=$(grep -c 'perf: drawmarks lines=' "$OUT/logcat-full.txt" 2>/dev/null || true); after=${after:-0}
+    if [ "$after" -gt "$before" ]; then
+      dump "$name" && { SETTLED=yes; SETTLE_WHY="a draw after the row's own mark (drawmarks ${before} -> ${after})"; return 0; }
+      SETTLE_WHY="the draw arrived but the dump failed ($(dump_reason))"; return 1
+    fi
+  done
+  SETTLE_WHY="no drawmarks line after the row's own mark in five seconds (drawmarks stayed ${before})"
+  return 1
+}
+# 3. THE VERDICT COMPARES AGAINST THE COLUMN THIS RUN MEASURED, not against the literal 5: fed a status that matches a different
+#    column it must say 0, which is what the CTL row below proves.
+rotate_ok() { # status, expected column
+  [ -n "$2" ] || { echo 0; return; }
+  printf '%s' "$1" | grep -q "Col $2\$" && echo 1 || echo 0
+}
 # WHICH TAB THE WORD LANDS IN DEPENDS ON THE BUILD, AND THE ROW NOW SAYS WHICH IT SAW. On kp-f20-fix a start with "Don't
 # show this again" opens an empty untitled tab, so the tap and the four characters go into that tab. On the builds before it
 # the cleared start left a doc-less editor, the typing was adopted or lost (F20DIAG, run 48340840561: one of four characters
@@ -68,12 +107,33 @@ restore_branch() { # $1 = first logcat line; the app's own restore decisions in 
 fresh clear; FRESH_RC=$?; WD=0; dismiss_welcome s15w || WD=1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
 # THE PRECONDITION IS THE WORD IN THE BUFFER, read before anything rotates. "Col 5" is the caret after four characters,
 # so a buffer that never received them reports Col 1 and the row used to call that a lost cursor. Same shape as F04.
-texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"; [ -n "$KPW" ] && KP=0
+texts s15pre >/dev/null; KPW=$(edit_reached s15pre keep 5); KP=1; [ "$WD" = 1 ] && KPW="the Welcome screen could not be dismissed"
+PRE_CARET=$(status s15pre); PRE_COL=$(printf '%s' "$PRE_CARET" | grep -o 'Col [0-9]*' | grep -o '[0-9]*')
+PRE_LINE_COUNT=$(grep -o 'perf: drawmarks lines=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d= -f2)
+PRE_ROT=$(rot_state s15pre)
+{ printf 'rotate_pre_caret=%s\nrotate_pre_col=%s\nrotate_pre_lines=%s\nrotate_pre_state=%s\n' \
+    "${PRE_CARET:-none}" "${PRE_COL:-none}" "${PRE_LINE_COUNT:-none}" "${PRE_ROT:-none}" >> "$OUT/paths.txt"; }; [ -n "$KPW" ] && KP=0
 T15=$(texts s15pre | grep -ci untitled)
 F20MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')   # this row's own window, for the restore branches below
 adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape; adb shell settings put system user_rotation 0; sleep 3
-adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; S=$(status s16); shot 16-resumed
+adb shell settings put system user_rotation 1; sleep 3; shot 15-landscape
+# PROOF 1: the rotation is a reading, not an assumption. rotation="1" with the dimensions swapped is what says the screen this
+# row is about actually turned, and it is read while the device is still in landscape.
+dump s15land; LAND=$(rot_state s15land)
+ROT_OK=no; ROT_WHY="the dump after the rotate reads '${LAND:-none}'"
+case "$LAND" in "1 "*) LW=${LAND#1 }; LW=${LW%x*}; LH=${LAND##*x}
+  case "$PRE_ROT" in "0 "*) PW=${PRE_ROT#0 }; PW=${PW%x*}; PH=${PRE_ROT##*x}
+    [ "$LW" -gt "$LH" ] && [ "$PW" -lt "$PH" ] && { ROT_OK=yes; ROT_WHY="rotation=1 and ${PW}x${PH} -> ${LW}x${LH}"; } ;;
+  esac ;;
+esac
+{ printf 'rotate_land_state=%s\nrotate_rot_ok=%s\nrotate_rot_why=%s\n' "${LAND:-none}" "$ROT_OK" "$ROT_WHY" >> "$OUT/paths.txt"; }
+adb shell settings put system user_rotation 0; sleep 3
+adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+# PROOF 3: the caret comes from a dump taken after the next draw, not from a sleep that happens to end.
+SETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+settle_dump "$SETTLE_MARK" s16 && S=$(status s16) || S=$(status s16)
+shot 16-resumed
+{ printf 'rotate_settled=%s\nrotate_settle_why=%s\nrotate_resumed_caret=%s\n' "$SETTLED" "${SETTLE_WHY:-none}" "${S:-none}" >> "$OUT/paths.txt"; }
 if [ "${FRESH_RC:-0}" != 0 ]; then
   # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
   # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
@@ -81,18 +141,40 @@ if [ "${FRESH_RC:-0}" != 0 ]; then
   resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
 elif [ "${KP:-0}" -eq 0 ]; then
   resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the editor was not reached before the rotation (s15pre): $KPW; so the resume had nothing to keep; status after resume $S; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK")"
+elif [ "$ROT_OK" != yes ]; then
+  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the screen never turned, so this row has no rotate to read: $ROT_WHY (s15land paths.txt)"
+elif [ "$SETTLED" != yes ]; then
+  resn F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${S:-none}' is not a reading of the caret after the resume (paths.txt)"
 else
-  ok=0; echo "$S" | grep -q "Col 5" && ok=1; res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "$S (the word was in the buffer before rotating; untitled tab nodes on screen then: ${T15:-?}; the app's restore branches in this window: $(restore_branch "$F20MARK"))"
+  ok=$(rotate_ok "$S" "$PRE_COL")
+  res F20-ROTATE-RESUME "rotate + background + resume keeps text/cursor" $ok "the caret was '$PRE_CARET' before the rotate (${PRE_LINE_COUNT:-?} lines drawn) and '$S' after the resume, compared column to column against the measured $PRE_COL; $ROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); untitled tab nodes on screen then: ${T15:-?}; the app's config-change and restore branches in this window: $(restore_branch "$F20MARK"))"
 fi
 
 
-f20tab_rotate_ok() { printf '%s' "$1" | grep -q 'Col 5' && echo 1 || echo 0; }   # $1 status after the resume
 f20tab_hotexit_ok() { [ "${1:-0}" -ge 1 ] && echo 1 || echo 0; }                  # $1 nodes holding the text after the restart
 fresh clear; FRESH_RC=$?; WD3=0; dismiss_welcome s15tw || WD3=1; ctrl n; sleep 1; adb shell input tap 400 600; sleep 2; txt "keep"; sleep 1
 texts s15tpre >/dev/null; KTW=$(edit_reached s15tpre keep 5); [ "$WD3" = 1 ] && KTW="the Welcome screen could not be dismissed"
+TPRE_CARET=$(status s15tpre); TPRE_COL=$(printf '%s' "$TPRE_CARET" | grep -o 'Col [0-9]*' | grep -o '[0-9]*')
+TPRE_LINES=$(grep -o 'perf: drawmarks lines=[0-9]*' "$OUT/logcat-full.txt" 2>/dev/null | tail -1 | cut -d= -f2)
+TPRE_ROT=$(rot_state s15tpre)
+{ printf 'rotate_tab_pre_caret=%s\nrotate_tab_pre_col=%s\nrotate_tab_pre_lines=%s\nrotate_tab_pre_state=%s\n' \
+    "${TPRE_CARET:-none}" "${TPRE_COL:-none}" "${TPRE_LINES:-none}" "${TPRE_ROT:-none}" >> "$OUT/paths.txt"; }
 adb shell settings put system accelerometer_rotation 0
-adb shell settings put system user_rotation 1; sleep 3; shot 15t-landscape; adb shell settings put system user_rotation 0; sleep 3
-adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3; ST=$(status s16t); shot 16t-resumed
+adb shell settings put system user_rotation 1; sleep 3; shot 15t-landscape
+dump s15tland; TLAND=$(rot_state s15tland)
+TROT_OK=no; TROT_WHY="the dump after the rotate reads '${TLAND:-none}'"
+case "$TLAND" in "1 "*) TLW=${TLAND#1 }; TLW=${TLW%x*}; TLH=${TLAND##*x}
+  case "$TPRE_ROT" in "0 "*) TPW=${TPRE_ROT#0 }; TPW=${TPW%x*}; TPH=${TPRE_ROT##*x}
+    [ "$TLW" -gt "$TLH" ] && [ "$TPW" -lt "$TPH" ] && { TROT_OK=yes; TROT_WHY="rotation=1 and ${TPW}x${TPH} -> ${TLW}x${TLH}"; } ;;
+  esac ;;
+esac
+{ printf 'rotate_tab_land_state=%s\nrotate_tab_rot_ok=%s\nrotate_tab_rot_why=%s\n' "${TLAND:-none}" "$TROT_OK" "$TROT_WHY" >> "$OUT/paths.txt"; }
+adb shell settings put system user_rotation 0; sleep 3
+adb shell input keyevent 3; sleep 15; adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 3
+TSETTLE_MARK=$(wc -l < "$OUT/logcat-full.txt" 2>/dev/null | tr -d ' ')
+settle_dump "$TSETTLE_MARK" s16t && ST=$(status s16t) || ST=$(status s16t)
+shot 16t-resumed
+{ printf 'rotate_tab_settled=%s\nrotate_tab_settle_why=%s\nrotate_tab_resumed_caret=%s\n' "$SETTLED" "${SETTLE_WHY:-none}" "${ST:-none}" >> "$OUT/paths.txt"; }
 if [ "${FRESH_RC:-0}" != 0 ]; then
   # A COLD START THAT NEVER ARRIVED IS NOT A VERDICT ABOUT THE PRODUCT. The library's fresh() returns 1 with the wait in
   # FRESH_SECONDS and the dump count in FRESH_ITERATIONS; a row that reads the screen after that is reading a screen that
@@ -100,9 +182,13 @@ if [ "${FRESH_RC:-0}" != 0 ]; then
   resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the app never reached the editor in ${FRESH_SECONDS:-?}s over ${FRESH_ITERATIONS:-?} dump(s) (the cold-start wait is the library's ${FRESH_TIMEOUT:-90}s deadline), so this row has no reading of the resume"
 elif [ -n "$KTW" ]; then
   resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the editor was not reached before the rotation (s15tpre): $KTW; so the resume had nothing to keep; status after resume $ST"
+elif [ "$TROT_OK" != yes ]; then
+  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the screen never turned, so this row has no rotate to read: $TROT_WHY (s15tland paths.txt)"
+elif [ "$SETTLED" != yes ]; then
+  resn F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" "the caret could not be read from a settled screen: $SETTLE_WHY, so the status line '${ST:-none}' is not a reading of the caret after the resume (paths.txt)"
 else
-  res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(f20tab_rotate_ok "$ST") "$ST (the word was in the buffer before rotating, s15tpre.xml)"
+  res F20-ROTATE-RESUME-TAB "rotate + background + resume keeps text/cursor (a tab opened with Ctrl+N first)" $(rotate_ok "$ST" "$TPRE_COL") "the caret was '$TPRE_CARET' before the rotate (${TPRE_LINES:-?} lines drawn) and '$ST' after the resume, compared column to column against the measured $TPRE_COL; $TROT_WHY; the caret was read from a settled dump ($SETTLE_WHY); the word was in the buffer before rotating (s15tpre.xml)"
 fi
-res F20-ROTATE-RESUME-TAB-CTL "the F20-ROTATE-RESUME-TAB verdict refuses a lost cursor and a wrong column" $([ "$(f20tab_rotate_ok 'Ln 1, Col 1')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 6')" = 0 ] && [ "$(f20tab_rotate_ok '')" = 0 ] && [ "$(f20tab_rotate_ok 'Ln 1, Col 5')" = 1 ] && echo 1 || echo 0) "Col 1 -> 0, Col 6 -> 0, none -> 0, Col 5 -> 1"
+res F20-ROTATE-RESUME-TAB-CTL "the F20-ROTATE-RESUME-TAB verdict refuses a lost cursor and a wrong column" $([ "$(rotate_ok 'Ln 1, Col 5' 5)" = 1 ] && [ "$(rotate_ok 'Ln 1, Col 1' 5)" = 0 ] && [ "$(rotate_ok 'Ln 1, Col 6' 5)" = 0 ] && [ "$(rotate_ok '' 5)" = 0 ] && [ "$(rotate_ok 'Ln 1, Col 5' 6)" = 0 ] && [ "$(rotate_ok 'Ln 1, Col 5' '')" = 0 ] && echo 1 || echo 0) "Col 5 against a measured 5 -> 1, Col 1 -> 0, Col 6 -> 0, no status -> 0, Col 5 against a measured 6 -> 0, no measured column -> 0"
 
 . "$(dirname "$0")/lib/exit_tail.inc.sh"
