@@ -19,6 +19,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/panel.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -169,7 +170,7 @@ run_flow() {
   # ---- a terminal open BEFORE the switch, with a command already running in it --------------------------
   STAGE=0
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15 || { blocked open "the terminal did not reach a prompt after Ctrl+J (see tep-open.xml)"; return 1; }
   # A COMMAND THAT IS STILL RUNNING WHEN THE ROOT MOVES. THE PROCESS LIST CANNOT SEE IT: this shell is BusyBox ash built
@@ -187,7 +188,7 @@ run_flow() {
   local SW_T0; SW_T0=$(date +%s)
 
   # ---- the switch, by keys -----------------------------------------------------------------------------
-  ctrl 38; sleep 1
+  ensure_hidden pane-hidden 4 || { blocked_all "the terminal panel could not be hidden after four Ctrl+J checks, and the picker cannot be driven over it (panel.txt)"; return 1; }
   skipaf || { blocked switch "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
@@ -230,7 +231,7 @@ run_flow() {
   # and no new prompt is drawn, so the line after the last prompt marker is the running command. Two earlier attempts failed
   # on this: the process list cannot see a BusyBox builtin (49087537160) and typing a second command is refused because the
   # line already holds foreign text (49088923827, "the fixture holds text the caller did not type ('sleep 45')").
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   wait_pane pane-open2 12 || { blocked continues "no TerminalPane node appeared within 12s of showing the panel again, so there was no terminal to read (pane-open2.xml)"; return 1; }
   local RUNLINE; RUNLINE=$(strip_prompt "$PANE_TEXT")
   { printf 'input_line_after_switch=%s\n' "$RUNLINE"; } >> "$OUT/paths.txt"

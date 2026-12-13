@@ -27,6 +27,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 # starting ("term: shell started ok=true after=387"): nothing wrote tep-open.xml, so an unreadable pane was read as an
 # unanswered shell. A missing dump is not a terminal that has not answered.
 . "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/panel.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -185,7 +186,7 @@ run_flow() {
   # ---- 0. the witness: does a typed command run and write at all, with no shared folder in the question -----------
   STAGE=0
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   wait_pane pane-open 12 || { blocked witness "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15; local irc=$?
   [ "$irc" != 0 ] && { blocked witness "the terminal pane could not be read after Ctrl+J (idle_wait exit $irc), so nothing here says whether the shell answered"; return 1; }
@@ -241,7 +242,7 @@ run_flow() {
   # ---- 3. the switch, by keys, then where a RELATIVE write lands -------------------------------------------------
   STAGE=3
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ctrl 38; sleep 1
+  ensure_hidden pane-hidden 4 || { blocked switch "the terminal panel could not be hidden, and the picker cannot be driven over it (panel.txt)"; return 1; }
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
@@ -259,7 +260,7 @@ run_flow() {
   clear_path "$S2" || { blocked sub "a leftover $S2 was still on the device after rm"; return 1; }
   { printf 'cwd_sub_child_absent_before=yes\ncwd_sub_root_absent_before=yes\n'; } >> "$OUT/paths.txt"
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   wait_pane pane-open2 12 || { blocked sub "no TerminalPane node appeared within 12s of reopening the terminal (see pane-open2.xml)"; return 1; }
   idle_wait tep-open2 15; irc=$?
   [ "$irc" != 0 ] && { blocked sub "the terminal pane could not be read after reopening it (idle_wait exit $irc)"; return 1; }

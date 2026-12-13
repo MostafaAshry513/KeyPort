@@ -22,6 +22,7 @@ printf '| Step | Feature | Result | Evidence |\n| --- | --- | --- | --- |\n' > "
 . "$HERE/lib/anr.inc.sh"
 . "$HERE/lib/ready.inc.sh"
 . "$HERE/lib/dump.inc.sh"
+. "$HERE/lib/panel.inc.sh"
 . "$HERE/lib/row_cells.inc.sh"
 . "$HERE/lib/storage.inc.sh"
 . "$HERE/lib/text_attrs.inc.sh"
@@ -174,7 +175,7 @@ run_flow() {
   # ---- the shell's own answer, before the switch -------------------------------------------------------
   STAGE=0
   skipaf || { blocked setup "${SKIPAF_WHY:-the app all-files dialog could not be dismissed}"; return 1; }
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   wait_pane pane-open 12 || { blocked open "no TerminalPane node appeared within 12s of Ctrl+J, so there was no terminal to read (see pane-open.xml)"; return 1; }
   idle_wait tep-open 15 || { blocked open "the terminal did not reach a prompt after Ctrl+J (see tep-open.xml)"; return 1; }
   dev_cmd "pwd > $PB" "$PB" 8 || { blocked before "the shell never wrote $PB, so it did not run a command on the granted root"; return 1; }
@@ -183,7 +184,7 @@ run_flow() {
 
   # ---- the switch, by keys -----------------------------------------------------------------------------
   STAGE=0
-  ctrl 38; sleep 1
+  ensure_hidden pane-hidden 4 || { blocked switch "the terminal panel could not be hidden, and the picker cannot be driven over it (panel.txt)"; return 1; }
   skipaf || { blocked switch "the app all-files dialog is up and the tap on NOT NOW did not land"; return 1; }
   cshift 44; sleep 2
   type_text 'File: Open Subfolder'; sleep 1; key $ENTER; sleep 2
@@ -200,7 +201,7 @@ run_flow() {
 
 
   STAGE=0
-  ctrl 38; sleep 2
+  ensure_panel pane-open 4 || { blocked open "no TerminalPane node appeared after four Ctrl+J checks, so the panel never came up (panel.txt)"; return 1; }
   wait_pane pane-open2 12 || { blocked after "no TerminalPane node appeared within 12s of showing the panel again (see pane-open2.xml)"; return 1; }
   dev_cmd "pwd > $PA" "$PA" 8 || { blocked after "the shell never wrote $PA after the switch, so where it runs there is unknown (pane-open2.xml)" fail; return 1; }
   dev_cmd "echo \$\$ > $IA" "$IA" 8 || true
